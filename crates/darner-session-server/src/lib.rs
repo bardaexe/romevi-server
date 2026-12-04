@@ -1,0 +1,714 @@
+//! Darner's dedicated multiplayer server: seats, keys and every co-op rule.
+//!
+//! The client crate (`darner-session`) only knows the wire format and
+//! reports what its title observes; the decisions are made here (who may
+//! host, when the world resets, which motion is accepted, the Story cast).
+//! It speaks protocol 5 only; the old protocol 4, in which the host's client
+//! decided the cast and published it with `STORY`, is refused.
+//! This crate is meant to move to its own private repository before the
+//! client is published, so that a published client does not also contain
+//! the server (docs/coop-server-authority.md, "Crate split"). Nothing in the
+//! client may depend on it.
+
+use std::{
+    collections::BTreeMap,
+    io,
+    net::{SocketAddr, TcpListener, TcpStream},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+use darner_session::{
+    Control, Error, MAX_PLAYERS, Mode, Motion, Player, PlayerId, Role, StoryCast,
+    StoryCheckpoint, StoryState, VERSION, Wire, parse_field, validate_key, validate_name,
+};
+
+mod cast;
+use cast::CastTracker;
+mod progress;
+pub use progress::MissionTable;
+use progress::Verdict;
+mod token;
+mod validate;
+use validate::MotionCheck;
+
+const MAX_SOCKETS: usize = 24;
+const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
+/// How long a member's seat, and a host's story, outlive its connection. A dropped TCP connection on a 15 fps machine then no longer
+/// ends the mission: the client resumes with its token within this time.
+const GRACE: Duration = Duration::from_secs(20);
+
+pub struct ServerOptions {
+    pub listen: SocketAddr,
+    pub mode: Mode,
+    pub capacity: usize,
+    pub host_key: String,
+    pub guest_key: String,
+    /// Server-only story knowledge (`progress`). Empty means every mission
+    /// change is accepted.
+    pub missions: MissionTable,
+}
+
+/// The server's own record of one seat, beside the `Player` every member sees.
+struct Seat {
+    /// The secret that resumes this seat.
+    token: String,
+    /// Which connection holds the seat. A resume takes a new number, so the
+    /// old connection, if it is still open, can no longer act for it.
+    connection: u64,
+    /// When the connection dropped; the seat is freed after `GRACE`.
+    left: Option<Instant>,
+    /// The world epoch this member's title last reported loaded.
+    loaded: Option<u64>,
+    motion: MotionCheck,
+}
+
+struct Lobby {
+    players: BTreeMap<PlayerId, Player>,
+    seats: BTreeMap<PlayerId, Seat>,
+    story: Option<StoryState>,
+    next_id: u64,
+    next_connection: u64,
+    revision: u64,
+    world_epoch: u64,
+    /// The Story cast decision, from the host's reports.
+    cast: CastTracker,
+    /// The mission table forced the current cast; play cannot change it
+    /// until the next mission.
+    forced_cast: bool,
+}
+
+pub struct Server {
+    listener: TcpListener,
+    shared: Arc<Shared>,
+}
+
+struct Shared {
+    mode: Mode,
+    capacity: usize,
+    host_key: String,
+    guest_key: String,
+    missions: MissionTable,
+    open_sockets: AtomicUsize,
+    lobby: Mutex<Lobby>,
+}
+
+impl Server {
+    pub fn bind(options: ServerOptions) -> io::Result<Self> {
+        if !(2..=MAX_PLAYERS).contains(&options.capacity) {
+            return Err(invalid("capacity must be between 2 and 8"));
+        }
+        if options.mode == Mode::Story && options.capacity != 2 {
+            return Err(invalid("Story Co-op has one host and one guest"));
+        }
+        validate_key(&options.host_key).map_err(|_| invalid("invalid host key"))?;
+        validate_key(&options.guest_key).map_err(|_| invalid("invalid guest key"))?;
+        let unsafe_lan_keys = options.host_key.is_empty() || options.guest_key.is_empty();
+        let same_keys = !options.host_key.is_empty() && options.host_key == options.guest_key;
+        if same_keys || (!options.listen.ip().to_canonical().is_loopback() && unsafe_lan_keys) {
+            return Err(invalid(
+                "use separate host and guest keys of 16 to 64 characters",
+            ));
+        }
+        let listener = TcpListener::bind(options.listen)?;
+        let shared = Shared {
+            mode: options.mode,
+            capacity: options.capacity,
+            host_key: options.host_key,
+            guest_key: options.guest_key,
+            missions: options.missions,
+            open_sockets: AtomicUsize::new(0),
+            lobby: Mutex::new(Lobby {
+                players: BTreeMap::new(),
+                seats: BTreeMap::new(),
+                story: (options.mode == Mode::Story).then(StoryState::default),
+                next_id: 1,
+                next_connection: 1,
+                revision: 0,
+                world_epoch: 0,
+                cast: CastTracker::default(),
+                forced_cast: false,
+            }),
+        };
+        Ok(Self {
+            listener,
+            shared: Arc::new(shared),
+        })
+    }
+
+    pub fn local_addr(&self) -> io::Result<SocketAddr> {
+        self.listener.local_addr()
+    }
+
+    pub fn run(self) -> io::Result<()> {
+        for incoming in self.listener.incoming() {
+            let socket = match incoming {
+                Ok(socket) => socket,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(error),
+            };
+            let old = self.shared.open_sockets.fetch_add(1, Ordering::Relaxed);
+            let slot = SocketSlot(Arc::clone(&self.shared));
+            if old >= MAX_SOCKETS {
+                continue;
+            }
+            if let Err(error) = thread::Builder::new().name("darner-session-peer".into()).spawn(move || {
+                let result = slot.serve(socket);
+                if let Err(error) = result
+                    && !matches!(&error, Error::Io(io) if matches!(io.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionReset))
+                {
+                    eprintln!("Peer disconnected: {error}");
+                }
+            }) {
+                eprintln!("Could not start peer worker: {error}");
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SocketSlot(Arc<Shared>);
+
+impl SocketSlot {
+    fn serve(&self, socket: TcpStream) -> Result<(), Error> {
+        self.0.serve(socket)
+    }
+}
+
+impl Drop for SocketSlot {
+    fn drop(&mut self) {
+        self.0.open_sockets.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+struct Member<'a> {
+    server: &'a Shared,
+    id: PlayerId,
+    role: Role,
+    connection: u64,
+}
+
+impl Drop for Member<'_> {
+    fn drop(&mut self) {
+        let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(seat) = lobby.seats.get_mut(&self.id) else {
+            return;
+        };
+        if seat.connection != self.connection {
+            // Resumed on another connection, which now holds the seat.
+            return;
+        }
+        // Keep the seat, and a host's story, for `GRACE`.
+        seat.left = Some(Instant::now());
+        seat.connection = 0;
+        if let Some(player) = lobby.players.get_mut(&self.id) {
+            player.motion = None;
+        }
+        lobby.revision = lobby.revision.saturating_add(1);
+    }
+}
+
+impl Shared {
+    fn serve(&self, socket: TcpStream) -> Result<(), Error> {
+        let mut wire = Wire::new(socket)?;
+        let hello = wire.read()?;
+        if hello.split_whitespace().next() == Some("INSPECT") {
+            let response = authenticate(&hello, &self.guest_key)
+                .and_then(|()| self.state(None))
+                .unwrap_or_else(|error| format!("ERROR {}", error.code()));
+            return wire.write(&response);
+        }
+        let joined = if hello.split_whitespace().next() == Some("RESUME") {
+            self.resume(&hello)
+        } else {
+            self.join(&hello)
+        };
+        let (member, token) = match joined {
+            Ok(joined) => joined,
+            Err(error) => return wire.write(&format!("ERROR {}", error.code())),
+        };
+        wire.write(&format!("JOINED {} {token}", member.id))?;
+        let mut last_request = Instant::now();
+        loop {
+            let frame = wire.read()?;
+            if let Some(wait) = MIN_REQUEST_GAP.checked_sub(last_request.elapsed()) {
+                thread::sleep(wait);
+            }
+            last_request = Instant::now();
+            if !self.holds_seat(&member) {
+                // The member resumed on another connection, which now acts
+                // for the seat; this one stops answering.
+                return Ok(());
+            }
+            match self.request(&member, &frame) {
+                Ok(response) => wire.write(&response)?,
+                Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+            }
+        }
+    }
+
+    /// `JOIN 5 <role> <name> <key>`. Every other version, the client-decided
+    /// protocol 4 included, is refused with `ERROR version`.
+    fn join(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
+        let mut fields = frame.split_whitespace();
+        if fields.next() != Some("JOIN") {
+            return Err(Error::BadFrame);
+        }
+        if fields.next() != Some(VERSION) {
+            return Err(Error::Version);
+        }
+        let role = fields.next().ok_or(Error::BadFrame)?.parse::<Role>()?;
+        let name = fields.next().ok_or(Error::BadFrame)?;
+        validate_name(name)?;
+        let supplied_key = fields.next().ok_or(Error::BadFrame)?;
+        if fields.next().is_some() {
+            return Err(Error::BadFrame);
+        }
+        let supplied_key = if supplied_key == "-" {
+            ""
+        } else {
+            supplied_key
+        };
+        let expected = match role {
+            Role::Host => &self.host_key,
+            Role::Guest => &self.guest_key,
+        };
+        if !key_matches(expected, supplied_key) {
+            return Err(Error::Key);
+        }
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby.expire(Instant::now(), self.mode);
+        let has_host = lobby.players.values().any(|entry| entry.role == Role::Host);
+        if has_host && role == Role::Host {
+            return Err(Error::HostPresent);
+        }
+        let reserved = usize::from(!has_host && role == Role::Guest);
+        if lobby.players.len() >= self.capacity.saturating_sub(reserved) {
+            return Err(Error::Full);
+        }
+        let id = PlayerId::new(lobby.next_id);
+        lobby.next_id = lobby.next_id.checked_add(1).ok_or(Error::Full)?;
+        let previous = lobby.players.insert(
+            id,
+            Player {
+                id,
+                role,
+                name: name.into(),
+                motion: None,
+            },
+        );
+        debug_assert!(previous.is_none());
+        let token = token::issue();
+        let connection = lobby.connect();
+        lobby.seats.insert(
+            id,
+            Seat {
+                token: token.clone(),
+                connection,
+                left: None,
+                loaded: None,
+                motion: MotionCheck::default(),
+            },
+        );
+        if role == Role::Host && self.mode == Mode::Story {
+            lobby.cast = CastTracker::default();
+            lobby.reset_world();
+        }
+        lobby.revision = lobby.revision.saturating_add(1);
+        Ok((
+            Member {
+                server: self,
+                id,
+                role,
+                connection,
+            },
+            token,
+        ))
+    }
+
+    /// `RESUME 5 <token>`: give a member its seat back on a new
+    /// connection, within `GRACE` of losing the old one (or while the old
+    /// one is still open but no longer answering). The world, the story and
+    /// the player id are kept; the token is replaced.
+    fn resume(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
+        let mut fields = frame.split_whitespace();
+        if fields.next() != Some("RESUME") {
+            return Err(Error::BadFrame);
+        }
+        if fields.next() != Some(VERSION) {
+            return Err(Error::Version);
+        }
+        let supplied = fields.next().ok_or(Error::BadFrame)?;
+        token::validate(supplied)?;
+        if fields.next().is_some() {
+            return Err(Error::BadFrame);
+        }
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby.expire(Instant::now(), self.mode);
+        // Every seat is compared, so the time taken does not say which matched.
+        let id = lobby
+            .seats
+            .iter()
+            .fold(None, |found, (id, seat)| {
+                let matches = key_matches(&seat.token, supplied);
+                if matches { Some(*id) } else { found }
+            })
+            .ok_or(Error::Key)?;
+        let role = lobby.players.get(&id).ok_or(Error::Key)?.role;
+        let connection = lobby.connect();
+        let token = token::issue();
+        let seat = lobby.seats.get_mut(&id).ok_or(Error::Key)?;
+        seat.token = token.clone();
+        seat.connection = connection;
+        seat.left = None;
+        lobby.revision = lobby.revision.saturating_add(1);
+        Ok((
+            Member {
+                server: self,
+                id,
+                role,
+                connection,
+            },
+            token,
+        ))
+    }
+
+    fn holds_seat(&self, member: &Member<'_>) -> bool {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        lobby
+            .seats
+            .get(&member.id)
+            .is_some_and(|seat| seat.connection == member.connection)
+    }
+
+    fn request(&self, member: &Member<'_>, frame: &str) -> Result<String, Error> {
+        self.lobby
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .expire(Instant::now(), self.mode);
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
+            Some("POLL") if fields.next().is_none() => self.state(Some(member.id)),
+            Some("SYNC") => {
+                let epoch: u64 = parse_field(fields.next())?;
+                let motion = Motion::parse(&mut fields)?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                let host_present = lobby
+                    .players
+                    .values()
+                    .any(|player| player.role == Role::Host);
+                let world = lobby.world_epoch;
+                let now = Instant::now();
+                let newer = lobby
+                    .players
+                    .get(&member.id)
+                    .ok_or(Error::BadFrame)?
+                    .motion
+                    .is_none_or(|old| motion.is_newer_than(old));
+                let open = newer && epoch == world && (self.mode == Mode::FreeRoam || host_present);
+                // Only after this member reported the world loaded, and only
+                // motion that passes the server's checks.
+                let accepted = open
+                    && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
+                        seat.loaded == Some(world) && seat.motion.accept(motion.transform, now)
+                    });
+                if accepted {
+                    let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
+                    player.motion = Some(motion);
+                    lobby.revision = lobby.revision.saturating_add(1);
+                    // The motion is stored first so that a cast change
+                    // below clears it with the rest of the old world.
+                    if member.role == Role::Host && lobby.story.is_some()
+                        && !lobby.forced_cast
+                        && let Some(cast) = lobby.cast.motion(motion.transform, now)
+                    {
+                        lobby.assign_cast(cast);
+                    }
+                }
+                self.encode_state(&lobby, Some(member.id))
+            }
+            Some("LOADED") => {
+                let epoch: u64 = parse_field(fields.next())?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                // A report for an older world arrives after a reset and
+                // changes nothing; the client reports the new one next.
+                if epoch == lobby.world_epoch
+                    && let Some(seat) = lobby.seats.get_mut(&member.id)
+                {
+                    seat.loaded = Some(epoch);
+                }
+                Ok("OK".into())
+            }
+            Some("OBSERVE") => {
+                let control = Control::parse(&mut fields)?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                if lobby.story.is_none() {
+                    return Err(Error::WrongMode);
+                }
+                if member.role != Role::Host {
+                    return Err(Error::HostOnly);
+                }
+                lobby.cast.observe(control, Instant::now());
+                Ok("OK".into())
+            }
+            Some("PROGRESS") => {
+                let next = StoryCheckpoint {
+                    mission: parse_field(fields.next())?,
+                    checkpoint: parse_field(fields.next())?,
+                };
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                let previous = lobby.story.ok_or(Error::WrongMode)?;
+                if member.role != Role::Host {
+                    return Err(Error::HostOnly);
+                }
+                match self.missions.judge(previous.checkpoint, next) {
+                    Verdict::Unchanged => {}
+                    Verdict::Advance => {
+                        lobby.story = Some(StoryState {
+                            checkpoint: Some(next),
+                            ..previous
+                        });
+                        lobby.revision = lobby.revision.saturating_add(1);
+                    }
+                    Verdict::NewWorld { cast } => {
+                        lobby.story = Some(StoryState {
+                            cast: cast.unwrap_or(previous.cast),
+                            checkpoint: Some(next),
+                        });
+                        lobby.forced_cast = cast.is_some();
+                        lobby.reset_world();
+                        lobby.revision = lobby.revision.saturating_add(1);
+                    }
+                    Verdict::Refused => return Err(Error::Progress),
+                }
+                Ok("OK".into())
+            }
+            _ => Err(Error::BadFrame),
+        }
+    }
+
+    /// The lobby as `viewer` is sent it, or all of it for inspection.
+    fn state(&self, viewer: Option<PlayerId>) -> Result<String, Error> {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        self.encode_state(&lobby, viewer)
+    }
+
+    /// Inspection sees every player's motion. A member sees other players'
+    /// motion only once it has loaded the current world, and only for
+    /// players near its own pose (`validate`); the others are listed without
+    /// motion.
+    fn encode_state(&self, lobby: &Lobby, viewer: Option<PlayerId>) -> Result<String, Error> {
+        use std::fmt::Write as _;
+        let filter = viewer
+            .map(|id| {
+                let loaded = lobby.seats.get(&id).and_then(|seat| seat.loaded) == Some(lobby.world_epoch);
+                let pose = lobby
+                    .players
+                    .get(&id)
+                    .and_then(|player| player.motion)
+                    .and_then(|motion| motion.transform)
+                    .filter(|_| loaded);
+                (id, pose)
+            });
+        let mut frame = format!(
+            "STATE {} {} {} {}",
+            self.mode.name(),
+            lobby.revision,
+            lobby.world_epoch,
+            self.capacity
+        );
+        if let Some(story) = lobby.story {
+            write_story(story, &mut frame)?;
+        }
+        for player in lobby.players.values() {
+            write!(
+                frame,
+                " {}:{}:{}",
+                player.id,
+                player.role.name(),
+                player.name
+            )
+            .map_err(|_| Error::BadFrame)?;
+            let visible = match filter {
+                None => true,
+                Some((id, _)) if id == player.id => true,
+                Some((_, pose)) => pose.is_some_and(|viewer| {
+                    player
+                        .motion
+                        .and_then(|motion| motion.transform)
+                        .is_some_and(|other| validate::within_interest(viewer, other))
+                }),
+            };
+            if let Some(motion) = player.motion.filter(|_| visible) {
+                motion.write(':', &mut frame)?;
+            }
+        }
+        Ok(frame)
+    }
+}
+
+impl Lobby {
+    fn connect(&mut self) -> u64 {
+        let connection = self.next_connection;
+        self.next_connection = self.next_connection.wrapping_add(1).max(1);
+        connection
+    }
+
+    fn reset_world(&mut self) {
+        self.world_epoch = self.world_epoch.saturating_add(1);
+        for player in self.players.values_mut() {
+            player.motion = None;
+        }
+        for seat in self.seats.values_mut() {
+            seat.motion.restart();
+        }
+    }
+
+    /// Free a seat. A Story host leaving ends the story, as it always has.
+    fn remove(&mut self, id: PlayerId, mode: Mode) {
+        self.seats.remove(&id);
+        let Some(player) = self.players.remove(&id) else {
+            return;
+        };
+        if player.role == Role::Host && mode == Mode::Story {
+            self.story = Some(StoryState::default());
+            self.cast = CastTracker::default();
+            self.forced_cast = false;
+            self.reset_world();
+        }
+        self.revision = self.revision.saturating_add(1);
+    }
+
+    /// Free the seats whose connection dropped more than `GRACE` ago.
+    fn expire(&mut self, now: Instant, mode: Mode) {
+        let expired: Vec<PlayerId> = self
+            .seats
+            .iter()
+            .filter(|(_, seat)| seat.left.is_some_and(|left| now.saturating_duration_since(left) >= GRACE))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in expired {
+            self.remove(id, mode);
+        }
+    }
+
+    /// Publish a cast the server decided, resetting the world when it
+    /// changes (`changes_world`).
+    fn assign_cast(&mut self, cast: StoryCast) {
+        let Some(previous) = self.story else { return };
+        let next = StoryState { cast, ..previous };
+        if next == previous {
+            return;
+        }
+        self.story = Some(next);
+        if changes_world(previous, next) {
+            self.reset_world();
+        }
+        self.revision = self.revision.saturating_add(1);
+    }
+}
+
+/// Whether moving from one Story state to the next replaces the world both
+/// players are in: a new cast or a new mission does, a later checkpoint in
+/// the same mission does not. Motion from the old world is then dropped.
+fn changes_world(previous: StoryState, next: StoryState) -> bool {
+    previous.cast != next.cast
+        || previous.checkpoint.map(|mark| mark.mission) != next.checkpoint.map(|mark| mark.mission)
+}
+
+/// Write the Story part of `STATE`: the cast and the checkpoint, which the
+/// client reads with `StoryState::parse`.
+fn write_story(story: StoryState, frame: &mut String) -> Result<(), Error> {
+    use std::fmt::Write as _;
+    let cast = match story.cast {
+        StoryCast::Prologue => "prologue",
+        StoryCast::LuciaSolo => "lucia-solo",
+        StoryCast::Duo => "duo",
+        StoryCast::DuoLuciaHost => "duo-lucia-host",
+    };
+    write!(frame, " {cast}").map_err(|_| Error::BadFrame)?;
+    match story.checkpoint {
+        Some(mark) => write!(frame, " {} {}", mark.mission, mark.checkpoint),
+        None => write!(frame, " -"),
+    }
+    .map_err(|_| Error::BadFrame)
+}
+
+/// Check a one-shot `INSPECT <version> <guest key>` request. Inspection
+/// reads the roster with the guest credential and never occupies a seat.
+fn authenticate(frame: &str, expected_key: &str) -> Result<(), Error> {
+    let mut fields = frame.split_whitespace();
+    if fields.next() != Some("INSPECT") {
+        return Err(Error::BadFrame);
+    }
+    if fields.next() != Some(VERSION) {
+        return Err(Error::Version);
+    }
+    let supplied_key = fields.next().ok_or(Error::BadFrame)?;
+    if fields.next().is_some() {
+        return Err(Error::BadFrame);
+    }
+    let supplied_key = if supplied_key == "-" { "" } else { supplied_key };
+    if !key_matches(expected_key, supplied_key) {
+        return Err(Error::Key);
+    }
+    Ok(())
+}
+
+fn key_matches(expected: &str, supplied: &str) -> bool {
+    expected.len() == supplied.len()
+        && expected
+            .bytes()
+            .zip(supplied.bytes())
+            .fold(0, |diff, (a, b)| diff | (a ^ b))
+            == 0
+}
+
+fn invalid(message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+#[cfg(test)]
+impl Shared {
+    /// Free a seat at once, as if its grace time had passed.
+    fn remove_now(&self, id: PlayerId) {
+        self.lobby
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id, self.mode);
+    }
+}
+
+#[cfg(test)]
+impl Lobby {
+    /// Move every dropped connection's departure into the past instead of
+    /// sleeping through the grace time.
+    fn rewind_departures(&mut self, by: Duration) {
+        for seat in self.seats.values_mut() {
+            if let Some(left) = seat.left.as_mut()
+                && let Some(earlier) = left.checked_sub(by)
+            {
+                *left = earlier;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod story_tests;

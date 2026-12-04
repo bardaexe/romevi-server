@@ -1,0 +1,15 @@
+[package]
+name = "darner-session"
+description = "Private multiplayer sessions: protocol and client (the server is darner-session-server)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[lints]
+workspace = true
+

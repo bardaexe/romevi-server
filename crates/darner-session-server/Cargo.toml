@@ -1,0 +1,22 @@
+[package]
+name = "darner-session-server"
+description = "The dedicated multiplayer server and every co-op rule it decides"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# This crate is meant to leave this repository for a private one before the
+# client is published (docs/coop-server-authority.md, "Crate split"). Nothing
+# in the client (darner-hle, darner-gpu, apps/darner) may depend on it; it
+# depends on darner-session only for the wire format and the client
+# `Connection` its tests drive.
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+darner-session.workspace = true
+
+[lints]
+workspace = true

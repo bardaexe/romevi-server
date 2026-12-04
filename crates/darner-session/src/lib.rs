@@ -1,0 +1,493 @@
+//! Darner's private session protocol. It has no access to the title's saves.
+//!
+//! This crate is the client side only: the message types, their wire format
+//! (`Wire`, the `parse`/`write` functions, `parse_snapshot`), the client's
+//! `Connection` and the title-side exchange in `game`. The client reports
+//! what its title observes and applies what the server decides; it holds no
+//! co-op rule of its own. The dedicated server and every rule it applies
+//! live in `darner-session-server`, which depends on this crate and is meant
+//! to move to a private repository; nothing here depends on it. The format
+//! functions are public so that the server can use them, and they apply no
+//! rules beyond checking that a frame is well formed.
+
+use std::{
+    io::{self, BufRead, BufReader, Write},
+    net::{SocketAddr, TcpStream},
+    str::FromStr,
+    time::{Duration, Instant},
+};
+
+pub mod game;
+
+mod inspect;
+pub use inspect::inspect;
+
+mod control;
+pub use control::Control;
+mod motion;
+pub use motion::{Motion, Transform};
+mod story;
+pub use story::{StoryCast, StoryCharacter, StoryState};
+
+pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
+/// The session protocol. The client reports what its title observes and
+/// applies what the server decides; it makes no co-op decision itself.
+///
+/// - `JOIN 5 <role> <name> <key>`, answered `JOINED <id> <token>`; `RESUME 5
+///   <token>` takes the same seat back after a dropped connection.
+/// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
+///   are answered with `STATE`, the lobby as the server decided it.
+/// - `LOADED <epoch>`: the title has loaded that world. Until it has, the
+///   server sends this client no other player's motion and ignores its own.
+/// - `OBSERVE <seq> <jason|lucia|->` (Story host): the protagonist it
+///   controls.
+/// - `PROGRESS <mission> <checkpoint>` (Story host): the checkpoint its title
+///   is at.
+/// - `INSPECT 5 <guest key>`: read the roster without taking a seat.
+///
+/// Protocol 4, in which the host's client decided the Story cast and
+/// published it with `STORY`, is gone from both ends; a server or client of
+/// another version answers `ERROR version`, and the client never falls back.
+/// Protocol 5 is unreleased and may still grow until its first release
+/// (docs/coop-server-authority.md).
+pub const VERSION: &str = "5";
+const FRAME_LIMIT: usize = 1024;
+pub const MAX_PLAYERS: usize = 8;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Story,
+    FreeRoam,
+}
+
+impl Mode {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Story => "story",
+            Self::FreeRoam => "free-roam",
+        }
+    }
+}
+
+impl FromStr for Mode {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "story" => Ok(Self::Story),
+            "free-roam" => Ok(Self::FreeRoam),
+            _ => Err(Error::BadFrame),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Host,
+    Guest,
+}
+
+impl Role {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Guest => "guest",
+        }
+    }
+}
+
+impl FromStr for Role {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "host" => Ok(Self::Host),
+            "guest" => Ok(Self::Guest),
+            _ => Err(Error::BadFrame),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PlayerId(u64);
+
+impl PlayerId {
+    /// Player IDs are issued by the server; clients only read them.
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+}
+
+impl std::fmt::Display for PlayerId {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{}", self.0)
+    }
+}
+
+/// Title-defined identifiers. The server does not read or distribute save files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoryCheckpoint {
+    pub mission: u32,
+    pub checkpoint: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Player {
+    pub id: PlayerId,
+    pub role: Role,
+    pub name: String,
+    pub motion: Option<Motion>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Snapshot {
+    pub mode: Mode,
+    pub revision: u64,
+    pub world_epoch: u64,
+    pub capacity: usize,
+    pub story: Option<StoryState>,
+    pub players: Vec<Player>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error("invalid session message")]
+    BadFrame,
+    #[error("incompatible session protocol")]
+    Version,
+    #[error("invalid player name (1–20 letters, digits, hyphens or underscores)")]
+    Name,
+    #[error("invalid session key")]
+    Key,
+    #[error("a story host is already connected")]
+    HostPresent,
+    #[error("the lobby is full")]
+    Full,
+    #[error("only the story host can publish story progress")]
+    HostOnly,
+    #[error("this lobby is running in free-roam mode")]
+    WrongMode,
+    #[error("the server did not accept this story progress")]
+    Progress,
+}
+
+impl Error {
+    /// The word sent after `ERROR` on the wire.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::Io(_) | Self::BadFrame => "frame",
+            Self::Version => "version",
+            Self::Name => "name",
+            Self::Key => "key",
+            Self::HostPresent => "host-present",
+            Self::Full => "full",
+            Self::HostOnly => "host-only",
+            Self::WrongMode => "wrong-mode",
+            Self::Progress => "progress",
+        }
+    }
+
+    /// Read the word after `ERROR`. An unknown code reads as a bad frame.
+    pub fn from_code(value: &str) -> Self {
+        match value {
+            "version" => Self::Version,
+            "name" => Self::Name,
+            "key" => Self::Key,
+            "host-present" => Self::HostPresent,
+            "full" => Self::Full,
+            "host-only" => Self::HostOnly,
+            "wrong-mode" => Self::WrongMode,
+            "progress" => Self::Progress,
+            _ => Self::BadFrame,
+        }
+    }
+}
+
+fn word(value: &str, max: usize) -> bool {
+    !value.is_empty()
+        && value.len() <= max
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+}
+
+/// 1 to 20 ASCII letters, digits, hyphens or underscores.
+pub fn validate_name(value: &str) -> Result<(), Error> {
+    if word(value, 20) {
+        Ok(())
+    } else {
+        Err(Error::Name)
+    }
+}
+
+/// Empty (an open LAN lobby) or 16 to 64 of the characters a name allows.
+pub fn validate_key(value: &str) -> Result<(), Error> {
+    if value.is_empty() || (value.len() >= 16 && word(value, 64)) {
+        Ok(())
+    } else {
+        Err(Error::Key)
+    }
+}
+
+/// One TCP connection carrying newline-terminated ASCII frames of at most
+/// `FRAME_LIMIT` bytes, used by both ends.
+pub struct Wire(BufReader<TcpStream>);
+
+impl Wire {
+    pub fn new(socket: TcpStream) -> io::Result<Self> {
+        socket.set_nodelay(true)?;
+        socket.set_write_timeout(Some(FRAME_TIMEOUT))?;
+        Ok(Self(BufReader::new(socket)))
+    }
+
+    pub fn read(&mut self) -> Result<String, Error> {
+        let start = Instant::now();
+        let mut frame = Vec::new();
+        loop {
+            let time_left = FRAME_TIMEOUT
+                .checked_sub(start.elapsed())
+                .filter(|time| !time.is_zero())
+                .ok_or_else(|| io::Error::from(io::ErrorKind::TimedOut))?;
+            self.0
+                .get_ref()
+                .set_read_timeout(Some(time_left.max(Duration::from_millis(1))))?;
+            let input = self.0.fill_buf()?;
+            if input.is_empty() {
+                return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
+            }
+            let end = input.iter().position(|&b| b == b'\n');
+            let chunk = end.map_or(input, |i| &input[..i]);
+            if chunk.len() > FRAME_LIMIT.saturating_sub(frame.len()) || !chunk.is_ascii() {
+                return Err(Error::BadFrame);
+            }
+            frame.extend_from_slice(chunk);
+            let consumed = chunk.len() + usize::from(end.is_some());
+            self.0.consume(consumed);
+            if end.is_some() {
+                return String::from_utf8(frame).map_err(|_| Error::BadFrame);
+            }
+        }
+    }
+
+    pub fn write(&mut self, frame: &str) -> Result<(), Error> {
+        if frame.len() > FRAME_LIMIT || !frame.is_ascii() || frame.contains('\n') {
+            return Err(Error::BadFrame);
+        }
+        let socket = self.0.get_mut();
+        socket.write_all(frame.as_bytes())?;
+        socket.write_all(b"\n")?;
+        Ok(())
+    }
+}
+
+pub struct Connection {
+    wire: Wire,
+    pub player_id: PlayerId,
+    address: SocketAddr,
+    /// The secret that takes this seat back after the connection drops,
+    /// chosen by the server. Never logged or shown.
+    token: String,
+}
+
+/// A session token is opaque to the client: one word of at most 64 ASCII
+/// letters, digits, hyphens or underscores, sent back exactly as received.
+fn check_token(value: &str) -> Result<(), Error> {
+    if word(value, 64) {
+        Ok(())
+    } else {
+        Err(Error::BadFrame)
+    }
+}
+
+/// Read `JOINED <id> <token>`, or the `ERROR` sent instead.
+fn parse_joined(frame: &str) -> Result<(PlayerId, String), Error> {
+    let mut fields = frame.split_whitespace();
+    match fields.next() {
+        Some("ERROR") => return Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
+        Some("JOINED") => {}
+        _ => return Err(Error::BadFrame),
+    }
+    let id = PlayerId(parse_field(fields.next())?);
+    let token = fields.next().ok_or(Error::BadFrame)?;
+    check_token(token)?;
+    if fields.next().is_some() {
+        return Err(Error::BadFrame);
+    }
+    Ok((id, token.to_owned()))
+}
+
+impl Connection {
+    /// Join the lobby at `address`. A server of another protocol version
+    /// refuses with `Error::Version`.
+    pub fn join(address: SocketAddr, role: Role, name: &str, key: &str) -> Result<Self, Error> {
+        validate_name(name)?;
+        validate_key(key)?;
+        let mut wire = Wire::new(TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?)?;
+        let key = if key.is_empty() { "-" } else { key };
+        wire.write(&format!("JOIN {VERSION} {} {name} {key}", role.name()))?;
+        let (player_id, token) = parse_joined(&wire.read()?)?;
+        Ok(Self {
+            wire,
+            player_id,
+            address,
+            token,
+        })
+    }
+
+    /// Take the same seat back on a new connection after this one failed.
+    /// The server keeps a dropped seat, and a host's story, for a while;
+    /// after that this fails and the client must join again. The server
+    /// issues a new token each time.
+    pub fn resume(&mut self) -> Result<(), Error> {
+        let mut wire = Wire::new(TcpStream::connect_timeout(&self.address, CONNECT_TIMEOUT)?)?;
+        wire.write(&format!("RESUME {VERSION} {}", self.token))?;
+        let (player_id, token) = parse_joined(&wire.read()?)?;
+        if player_id != self.player_id {
+            return Err(Error::BadFrame);
+        }
+        self.wire = wire;
+        self.token = token;
+        Ok(())
+    }
+
+    pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
+        self.wire.write("POLL")?;
+        parse_snapshot(&self.wire.read()?)
+    }
+
+    /// Submit this connection's avatar motion and receive all players' latest state.
+    pub fn synchronize(&mut self, world_epoch: u64, motion: Motion) -> Result<Snapshot, Error> {
+        let mut frame = format!("SYNC {world_epoch}");
+        motion.write(' ', &mut frame)?;
+        self.wire.write(&frame)?;
+        parse_snapshot(&self.wire.read()?)
+    }
+
+    /// Report which protagonist the Story host controls. The server decides
+    /// the cast from this and the host's motion; send it before the motion
+    /// it applies to.
+    pub fn observe_control(&mut self, control: Control) -> Result<(), Error> {
+        let mut frame = String::from("OBSERVE");
+        control.write(&mut frame)?;
+        self.wire.write(&frame)?;
+        self.acknowledged()
+    }
+
+    /// Report the story checkpoint the host's title is at. The server
+    /// decides what follows from it; a refusal is `Error::Progress`.
+    pub fn report_progress(&mut self, checkpoint: StoryCheckpoint) -> Result<(), Error> {
+        self.wire.write(&format!(
+            "PROGRESS {} {}",
+            checkpoint.mission, checkpoint.checkpoint
+        ))?;
+        self.acknowledged()
+    }
+
+    /// Report that the title has loaded the world of `world_epoch`. Until it
+    /// has, the server sends this client no other player's motion and
+    /// ignores its own.
+    pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
+        self.wire.write(&format!("LOADED {world_epoch}"))?;
+        self.acknowledged()
+    }
+
+    fn acknowledged(&mut self) -> Result<(), Error> {
+        match self.wire.read()?.as_str() {
+            "OK" => Ok(()),
+            reply => reply
+                .strip_prefix("ERROR ")
+                .map_or(Err(Error::BadFrame), |code| Err(Error::from_code(code))),
+        }
+    }
+}
+
+/// Read a `STATE` frame (or the `ERROR` sent instead of one).
+pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
+    let mut fields = frame.split_whitespace();
+    match fields.next() {
+        Some("ERROR") => return Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
+        Some("STATE") => {}
+        _ => return Err(Error::BadFrame),
+    }
+    let mode = fields.next().ok_or(Error::BadFrame)?.parse::<Mode>()?;
+    let revision = parse_field(fields.next())?;
+    let world_epoch = parse_field(fields.next())?;
+    let capacity = parse_field(fields.next())?;
+    let story = match mode {
+        Mode::Story => Some(StoryState::parse(&mut fields)?),
+        Mode::FreeRoam => None,
+    };
+    let mut players = Vec::new();
+    for player in fields {
+        let mut parts = player.split(':');
+        let id = PlayerId(parse_field(parts.next())?);
+        let role = parts.next().ok_or(Error::BadFrame)?.parse::<Role>()?;
+        let name = parts.next().ok_or(Error::BadFrame)?;
+        validate_name(name)?;
+        let motion = match parts.clone().next() {
+            Some(_) => Some(Motion::parse(&mut parts)?),
+            None => None,
+        };
+        if parts.next().is_some()
+            || players.len() == MAX_PLAYERS
+            || players.iter().any(|entry: &Player| entry.id == id)
+        {
+            return Err(Error::BadFrame);
+        }
+        players.push(Player {
+            id,
+            role,
+            name: name.into(),
+            motion,
+        });
+    }
+    if !(2..=MAX_PLAYERS).contains(&capacity)
+        || players.len() > capacity
+        || (mode == Mode::Story && capacity != 2)
+    {
+        return Err(Error::BadFrame);
+    }
+    Ok(Snapshot {
+        mode,
+        revision,
+        world_epoch,
+        capacity,
+        story,
+        players,
+    })
+}
+
+/// Parse one whitespace-separated field; a missing or bad field is a bad frame.
+pub fn parse_field<T: FromStr>(field: Option<&str>) -> Result<T, Error> {
+    field
+        .ok_or(Error::BadFrame)?
+        .parse()
+        .map_err(|_| Error::BadFrame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn joined_carries_an_opaque_token() {
+        let token = "0123456789abcdef0123456789abcdef";
+        let (id, issued) = parse_joined(&format!("JOINED 7 {token}")).expect("joined");
+        assert_eq!((id, issued.as_str()), (PlayerId(7), token));
+        assert_eq!(parse_joined("JOINED 7 Other_token-1").expect("any word").1, "Other_token-1");
+        for frame in [
+            "JOINED 7",
+            "JOINED 7 not/a/word",
+            &format!("JOINED 7 {}", "a".repeat(65)),
+            &format!("JOINED 7 {token} extra"),
+        ] {
+            assert!(matches!(parse_joined(frame), Err(Error::BadFrame)), "{frame}");
+        }
+        assert!(matches!(parse_joined("ERROR full"), Err(Error::Full)));
+        assert!(matches!(parse_joined("ERROR progress 4-5"), Err(Error::Progress)));
+    }
+}
