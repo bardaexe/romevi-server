@@ -81,7 +81,7 @@ fn other_protocol_versions_and_story_frames_are_refused() {
 
     // Then: protocol 4 (the client deciding), 5 (the client mapping characters), 6 (no speed or gait), 7 (no rides,
     // combat or hostiles) and unknown versions are refused.
-    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 7 guest guest -", "JOIN 9 guest guest -", "JOIN 3 guest guest -"] {
+    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 7 guest guest -", "JOIN 8 guest guest -", "JOIN 10 guest guest -", "JOIN 3 guest guest -"] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
     }
     assert!(matches!(
@@ -365,4 +365,105 @@ fn hostiles_go_only_to_other_members_near_them_while_fresh() {
     lobby.request(&a, &report).expect("again");
     lobby.request(&a, &format!("NEARBY {epoch} 0")).expect("none now");
     assert!(seen_by(&b).is_empty());
+}
+
+fn sync_fighting(epoch: u64, sequence: u32, x: f32, health: u16, wanted: u8) -> String {
+    let pose = darner_session::Transform::new([x, 0.0, 0.0], 0.0)
+        .expect("pose")
+        .with_combat(Some(darner_session::Combat { wanted, weapon: 0, health, aim: None }))
+        .expect("combat");
+    let mut frame = format!("SYNC {epoch}");
+    Motion { sequence, transform: Some(pose) }.write(' ', &mut frame).expect("ascii");
+    frame
+}
+
+#[test]
+fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
+    // Given: a and b stand together, unhurt and not wanted.
+    let server = bind(Mode::FreeRoam, 4);
+    let lobby = &server.shared;
+    let a = join(lobby, &format!("JOIN {VERSION} host a -")).expect("a");
+    let b = join(lobby, &format!("JOIN {VERSION} guest b -")).expect("b");
+    let epoch = parse_snapshot(&lobby.state(None).expect("state")).expect("wire").world_epoch;
+    for (member, x) in [(&a, 0.0), (&b, 10.0)] {
+        lobby.request(member, &format!("LOADED {epoch}")).expect("loaded");
+        lobby.request(member, &sync_fighting(epoch, 1, x, 200, 0)).expect("pose");
+    }
+    let state = |member: &Member<'_>| parse_snapshot(&lobby.request(member, "POLL").expect("state")).expect("wire");
+    let combat = |member: &Member<'_>, of: PlayerId| {
+        state(member)
+            .players
+            .iter()
+            .find(|player| player.id == of)
+            .and_then(|player| player.motion?.transform?.combat())
+            .expect("combat")
+    };
+
+    // When: b shoots a (friendly fire: a quarter, at most 10).
+    lobby.request(&b, &format!("HITS {epoch} 1 p{}:40", a.id)).expect("hit");
+    // Then: a's health is the server's, whatever a's game claims.
+    assert_eq!(combat(&a, a.id).health, 190);
+    lobby.request(&a, &sync_fighting(epoch, 2, 0.0, 200, 3)).expect("a claims full health and gets wanted");
+    assert!(combat(&a, a.id).health < 200);
+
+    // Then: a is wanted more, so a's game runs the police around b too.
+    assert_eq!(state(&b).police_by, Some(a.id));
+    assert_eq!(state(&a).police_by, None);
+
+    // When: b shoots one of a's police.
+    lobby.request(&a, &format!("NEARBY {epoch} 1 {}", hostile(5, 20.0))).expect("a's cop");
+    lobby.request(&b, &format!("HITS {epoch} 2 h{}:5:80 h{}:6:80", a.id, a.id)).expect("hits on a's cop");
+    // Then: a's game is told once to hurt that cop (the unknown one is dropped), and b is wanted.
+    let ordered = state(&a).wounds;
+    assert_eq!(ordered, vec![Wound { id: 5, amount: 80 }]);
+    assert!(state(&a).wounds.is_empty());
+    assert_eq!(combat(&b, b.id).wanted, 1);
+
+    // When: a's police hit b's stand-in; b's own game may not report that about a.
+    lobby.request(&a, &format!("HITS {epoch} 1 l{}:500", b.id)).expect("police hit b");
+    lobby.request(&b, &format!("HITS {epoch} 1 l{}:500", a.id)).expect("ignored");
+    // Then: b loses at most 50 for it, a nothing more.
+    assert_eq!(combat(&b, b.id).health, 150);
+
+    // When: a's wanted level rises while b, who just fought, stands near.
+    lobby.request(&a, &sync_fighting(epoch, 3, 0.0, 200, 4)).expect("a's crime");
+    // Then: the crime is b's too.
+    assert_eq!(combat(&b, b.id).wanted, 4);
+
+    // When: a loses the police; b's level follows, since a's game ran b's police.
+    lobby.request(&a, &sync_fighting(epoch, 4, 0.0, 200, 0)).expect("a escapes");
+    assert_eq!(combat(&b, b.id).wanted, 0);
+
+    // And: bad hits are bad frames.
+    for bad in [format!("HITS {epoch} 9"), format!("HITS {epoch} 1 p{}:0", a.id), format!("HITS {epoch} 1")] {
+        assert!(matches!(lobby.request(&b, &bad), Err(Error::BadFrame)), "{bad}");
+    }
+}
+
+#[test]
+fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
+    fn nobody(_: &str) -> anyhow::Result<auth::DiscordUser> {
+        anyhow::bail!("no Discord in tests")
+    }
+    let server = bind(Mode::FreeRoam, 4);
+    // Without player profiles a ticket proves nothing and is not checked.
+    assert!(join(&server.shared, &format!("JOIN {VERSION} guest early - t1.1.1.00")).is_ok());
+    server.set_accounts(auth::Auth::new(accounts::Store::in_memory(), nobody).expect("accounts"));
+    let store = server.shared.accounts.get().expect("accounts on").store();
+    let profile = store.sign_in(77, "Autumn Leaf", 0).expect("profile");
+    let key = store.ticket_key().expect("key");
+    let good = key.issue(profile.id, u64::MAX / 2);
+
+    let member = join(&server.shared, &format!("JOIN {VERSION} host anything - {good}")).expect("signed in");
+    let lobby = server.shared.lobby.lock().unwrap();
+    assert_eq!(lobby.players[&member.id].name, "Autumn_Leaf");
+    assert_eq!(lobby.seats[&member.id].profile, Some(77));
+    drop(lobby);
+
+    let expired = key.issue(profile.id, 1);
+    for bad in [expired.as_str(), "t1.4d.ffffffff.00", "nonsense"] {
+        assert!(matches!(server.shared.join(&format!("JOIN {VERSION} guest g - {bad}")), Err(Error::Ticket)), "{bad}");
+    }
+    // A plain join still works next to profiles.
+    assert!(join(&server.shared, &format!("JOIN {VERSION} guest plain -")).is_ok());
 }

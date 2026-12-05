@@ -195,6 +195,8 @@ mod tests {
                 story: None,
                 players: vec![player(1), player(2), player(3)],
                 hostiles: hostiles.iter().map(|&(owner, hostile)| Seen { owner: PlayerId(owner), hostile }).collect(),
+                police_by: None,
+                wounds: Vec::new(),
             }),
         }
     }

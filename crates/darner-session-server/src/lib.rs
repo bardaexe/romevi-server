@@ -4,10 +4,13 @@
 //! reports what its title observes; the decisions are made here (who may
 //! host, when the world resets, which motion is accepted, the Story cast).
 //! It speaks only its own protocol version (`darner_session::VERSION`, now
-//! 8); every other one is refused, the old protocol 4 (in which the host's
+//! 9); every other one is refused, the old protocol 4 (in which the host's
 //! client decided the cast and published it with `STORY`) included. From
 //! protocol 8 it also decides which of the people who fight a player in
-//! that player's world (`NEARBY`) other players see.
+//! that player's world (`NEARBY`) other players see; from protocol 9 it
+//! keeps every player's health and wanted level, judges the hits the games
+//! report (`HITS`) and decides whose game runs the police where players are
+//! together (`fights`).
 //! This crate is meant to move to its own private repository before the
 //! client is published, so that a published client does not also contain
 //! the server (docs/coop-server-authority.md, "Crate split"). Nothing in the
@@ -26,13 +29,15 @@ use std::{
 };
 
 use darner_session::{
-    Control, Error, Hostile, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, Mode, Motion, Player,
-    PlayerId, Role, Seen, StoryCast, StoryCharacter, StoryCheckpoint, StoryState, VERSION, Wire,
-    parse_field, validate_key, validate_name,
+    Control, Error, Hit, Hostile, MAX_HITS, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, Mode,
+    Motion, Player, PlayerId, Role, Seen, StoryCast, StoryCharacter, StoryCheckpoint, StoryState,
+    VERSION, Wire, Wound, parse_field, validate_key, validate_name, write_police_by,
 };
 
 mod cast;
 use cast::CastTracker;
+mod fights;
+use fights::{Standing, Wanted};
 mod progress;
 pub use progress::MissionTable;
 use progress::Verdict;
@@ -77,6 +82,12 @@ struct Seat {
     /// server accepted them, and when.
     nearby: Vec<Hostile>,
     nearby_at: Option<Instant>,
+    /// The player's health and wanted level as the server keeps them.
+    standing: Standing,
+    /// The player profile (Discord account id) a sign-in ticket proved,
+    /// when the member joined with one.
+    #[allow(dead_code)]
+    profile: Option<u64>,
 }
 
 struct Lobby {
@@ -278,8 +289,23 @@ impl Shared {
         }
     }
 
-    /// `JOIN 6 <role> <name> <key>`. Every other version, protocols 4 and 5
-    /// included, is refused with `ERROR version`.
+    /// What a sign-in ticket proves: the profile id and its name. No ticket,
+    /// or a server without player profiles, proves nothing; a ticket that
+    /// does not check out is refused.
+    fn signed_in(&self, ticket: Option<&str>) -> Result<Option<(u64, String)>, Error> {
+        let (Some(ticket), Some(accounts)) = (ticket, self.accounts.get()) else {
+            return Ok(None);
+        };
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let store = accounts.store();
+        let id = store.ticket_key().map_err(|_| Error::Ticket)?.check(ticket, now).map_err(|_| Error::Ticket)?;
+        let profile = store.profile(id).map_err(|_| Error::Ticket)?.ok_or(Error::Ticket)?;
+        Ok(Some((id, profile.name)))
+    }
+
+    /// `JOIN <version> <role> <name> <key> [ticket]`. Every other version is
+    /// refused with `ERROR version`. With a ticket from the launcher's
+    /// sign-in, the profile's name is shown instead of `name`.
     fn join(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
         let mut fields = frame.split_whitespace();
         if fields.next() != Some("JOIN") {
@@ -292,6 +318,7 @@ impl Shared {
         let name = fields.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
         let supplied_key = fields.next().ok_or(Error::BadFrame)?;
+        let ticket = fields.next();
         if fields.next().is_some() {
             return Err(Error::BadFrame);
         }
@@ -307,6 +334,12 @@ impl Shared {
         if !key_matches(expected, supplied_key) {
             return Err(Error::Key);
         }
+        let signed = self.signed_in(ticket)?;
+        let profile = signed.as_ref().map(|(id, _)| *id);
+        let name = match &signed {
+            Some((_, profile_name)) if validate_name(profile_name).is_ok() => profile_name.as_str(),
+            _ => name,
+        };
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby.expire(Instant::now(), self.mode);
         let has_host = lobby.players.values().any(|entry| entry.role == Role::Host);
@@ -341,6 +374,8 @@ impl Shared {
                 motion: MotionCheck::default(),
                 nearby: Vec::new(),
                 nearby_at: None,
+                standing: Standing::default(),
+                profile,
             },
         );
         if role == Role::Host && self.mode == Mode::Story {
@@ -455,6 +490,9 @@ impl Shared {
                     let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
                     player.motion = Some(motion);
                     lobby.revision = lobby.revision.saturating_add(1);
+                    if let Some(pose) = motion.transform {
+                        lobby.observe(member.id, pose, now);
+                    }
                     // The motion is stored first so that a cast change
                     // below clears it with the rest of the old world.
                     if member.role == Role::Host && lobby.story.is_some()
@@ -464,7 +502,31 @@ impl Shared {
                         lobby.assign_cast(cast);
                     }
                 }
-                self.encode_state(&lobby, Some(member.id))
+                let wounds = lobby.take_wounds(member.id);
+                self.encode_state(&lobby, Some(member.id), &wounds)
+            }
+            Some("HITS") => {
+                let epoch: u64 = parse_field(fields.next())?;
+                let count: usize = parse_field(fields.next())?;
+                if count > MAX_HITS {
+                    return Err(Error::BadFrame);
+                }
+                let hits = (0..count)
+                    .map(|_| Hit::parse(fields.next().ok_or(Error::BadFrame)?))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                let world = lobby.world_epoch;
+                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)) {
+                    let now = Instant::now();
+                    for hit in hits {
+                        lobby.hit(member.id, hit, now);
+                    }
+                    lobby.revision = lobby.revision.saturating_add(1);
+                }
+                Ok("OK".into())
             }
             Some("NEARBY") => {
                 let epoch: u64 = parse_field(fields.next())?;
@@ -567,15 +629,18 @@ impl Shared {
 
     /// The lobby as `viewer` is sent it, or all of it for inspection.
     fn state(&self, viewer: Option<PlayerId>) -> Result<String, Error> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        self.encode_state(&lobby, viewer)
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let wounds = viewer.map_or_else(Vec::new, |id| lobby.take_wounds(id));
+        self.encode_state(&lobby, viewer, &wounds)
     }
 
     /// Inspection sees every player's motion. A member sees other players'
     /// motion only once it has loaded the current world, and only for
     /// players near its own pose (`validate`); the others are listed without
     /// motion.
-    fn encode_state(&self, lobby: &Lobby, viewer: Option<PlayerId>) -> Result<String, Error> {
+    /// After the players, a member is sent whose game runs its police (when
+    /// not its own) and `wounds`, the damage ordered on its hostiles.
+    fn encode_state(&self, lobby: &Lobby, viewer: Option<PlayerId>, wounds: &[Wound]) -> Result<String, Error> {
         use std::fmt::Write as _;
         let filter = viewer
             .map(|id| {
@@ -618,8 +683,17 @@ impl Shared {
                 }),
             };
             if let Some(motion) = player.motion.filter(|_| visible) {
-                motion.write(':', &mut frame)?;
+                // Health and wanted level as the server keeps them.
+                let standing = lobby.seats.get(&player.id).map(|seat| &seat.standing);
+                let transform = motion.transform.map(|pose| standing.map_or(pose, |standing| standing.apply(pose)));
+                Motion { transform, ..motion }.write(':', &mut frame)?;
             }
+        }
+        if let Some(owner) = viewer.and_then(|id| lobby.police_owner(id)) {
+            write_police_by(owner, &mut frame)?;
+        }
+        for wound in wounds {
+            wound.write(&mut frame)?;
         }
         for seen in self.hostiles_for(lobby, filter, Instant::now()) {
             seen.write(&mut frame)?;
@@ -667,6 +741,10 @@ impl Shared {
 }
 
 impl Lobby {
+    fn take_wounds(&mut self, id: PlayerId) -> Vec<Wound> {
+        self.seats.get_mut(&id).map_or_else(Vec::new, |seat| std::mem::take(&mut seat.standing.wounds))
+    }
+
     fn connect(&mut self) -> u64 {
         let connection = self.next_connection;
         self.next_connection = self.next_connection.wrapping_add(1).max(1);
@@ -682,6 +760,116 @@ impl Lobby {
             seat.motion.restart();
             seat.nearby.clear();
             seat.nearby_at = None;
+            seat.standing = Standing::default();
+        }
+    }
+
+    fn pose(&self, id: PlayerId) -> Option<darner_session::Transform> {
+        self.players.get(&id).and_then(|player| player.motion).and_then(|motion| motion.transform)
+    }
+
+    /// Every member with a pose, its wanted level as the server keeps it.
+    fn wanted(&self) -> Vec<Wanted> {
+        self.seats
+            .iter()
+            .filter(|(_, seat)| seat.left.is_none())
+            .map(|(id, seat)| Wanted { id: *id, pose: self.pose(*id), wanted: seat.standing.wanted })
+            .collect()
+    }
+
+    /// Whose game runs the police around `id`, when not its own.
+    fn police_owner(&self, id: PlayerId) -> Option<PlayerId> {
+        let members = self.wanted();
+        let viewer = members.iter().find(|member| member.id == id)?;
+        fights::police_owner(*viewer, &members)
+    }
+
+    /// Take a member's accepted pose into its standing: its health, its
+    /// wanted level and the crimes it did with others near it.
+    fn observe(&mut self, id: PlayerId, pose: darner_session::Transform, now: Instant) {
+        let owner = self.police_owner(id);
+        let members = self.wanted();
+        // Those whose police this member's game runs, before its level changes.
+        let following: Vec<PlayerId> = members
+            .iter()
+            .filter(|member| member.id != id && fights::police_owner(**member, &members) == Some(id))
+            .map(|member| member.id)
+            .collect();
+        let Some(seat) = self.seats.get_mut(&id) else {
+            return;
+        };
+        let rose = seat.standing.observe(pose, owner.is_some(), now);
+        let wanted = seat.standing.wanted;
+        if wanted == 0 {
+            // The police lost this player: they lost those with it too.
+            for other in &following {
+                if let Some(seat) = self.seats.get_mut(other) {
+                    seat.standing.clear_wanted();
+                }
+            }
+        }
+        if rose {
+            // Crimes done together: those near who fought recently.
+            for member in &members {
+                let near = member.pose.is_some_and(|other| validate::distance(pose, other) <= fights::TOGETHER);
+                if member.id != id
+                    && near
+                    && let Some(seat) = self.seats.get_mut(&member.id)
+                    && seat.standing.fought_recently(now)
+                {
+                    seat.standing.raise(wanted, now);
+                }
+            }
+        }
+    }
+
+    /// Judge one hit `shooter`'s game saw (`fights`).
+    fn hit(&mut self, shooter: PlayerId, hit: Hit, now: Instant) {
+        let Some(from) = self.pose(shooter) else {
+            return;
+        };
+        let reaches = |pose: Option<darner_session::Transform>| {
+            pose.is_some_and(|pose| validate::distance(from, pose) <= fights::HIT_REACH)
+        };
+        if !self.seats.get_mut(&shooter).is_some_and(|seat| seat.standing.may_hit(now)) {
+            return;
+        }
+        match hit {
+            // Friendly fire is not a crime the two share.
+            Hit::Player(target, amount) if target != shooter && reaches(self.pose(target)) => {
+                if let Some(seat) = self.seats.get_mut(&target) {
+                    seat.standing.hurt(fights::friendly(amount));
+                }
+            }
+            Hit::Hostile { owner, id, amount } if owner != shooter => {
+                let fresh = |seat: &Seat| {
+                    seat.left.is_none()
+                        && seat.nearby_at.is_some_and(|at| now.saturating_duration_since(at) <= validate::NEARBY_FRESH)
+                };
+                let known = self.seats.get(&owner).filter(|seat| fresh(seat)).is_some_and(|seat| {
+                    seat.nearby.iter().any(|hostile| hostile.id == id && reaches(Some(hostile.transform)))
+                });
+                if !known {
+                    return;
+                }
+                if let Some(seat) = self.seats.get_mut(&owner) {
+                    seat.standing.wound(Wound { id, amount: amount.min(fights::HOSTILE_MOST) });
+                }
+                if let Some(seat) = self.seats.get_mut(&shooter) {
+                    seat.standing.fought(now);
+                    seat.standing.raise(1, now);
+                }
+            }
+            // Only the game that runs the police around the target may say
+            // its world hurt the target.
+            Hit::Local(target, amount)
+                if target != shooter && reaches(self.pose(target)) && self.police_owner(target) == Some(shooter) =>
+            {
+                if let Some(seat) = self.seats.get_mut(&target) {
+                    seat.standing.hurt(amount.min(fights::LOCAL_MOST));
+                }
+            }
+            _ => {}
         }
     }
 

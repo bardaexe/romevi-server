@@ -29,6 +29,8 @@ pub use motion::{
     action, Action, Combat, Gait, Hostile, Motion, Ride, Transform, DRIVER, MAX_HOSTILES,
     MAX_HOSTILES_SHOWN, MAX_SEAT, MAX_WANTED,
 };
+mod fight;
+pub use fight::{Hit, MAX_HIT, MAX_HITS, MAX_WOUNDS, Wound, write_police_by};
 mod story;
 pub use story::{StoryCast, StoryCharacter, StoryState};
 
@@ -66,7 +68,18 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   of other players' within its interest, as `!<owner>:<hostile>` tokens
 ///   after the players in `STATE`;
 /// - frames of up to 8 KiB, for those.
-pub const VERSION: &str = "8";
+///
+/// Protocol 9 makes the server the judge of fights between the worlds:
+///
+/// - `HITS <epoch> <count> <hit>...`: up to [`MAX_HITS`] hits the game saw
+///   ([`Hit`]), answered `OK`. The server decides what each one does.
+/// - The server keeps every player's health and wanted level and writes them
+///   into the [`Combat`] of each pose it sends; a game applies its own.
+/// - After the players, `STATE` may carry ` ^<id>` (player `id`'s game runs
+///   the police around the viewer, whose game keeps none of its own) and
+///   ` *<id>:<amount>` wounds ([`Wound`]) for the viewer's own hostiles,
+///   each sent once; then the `!` hostiles.
+pub const VERSION: &str = "9";
 const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -167,6 +180,11 @@ pub struct Snapshot {
     pub players: Vec<Player>,
     /// Other players' hostiles near this member, as the server chose them.
     pub hostiles: Vec<Seen>,
+    /// The player whose game runs the police around this member, when that
+    /// is not this member's own game.
+    pub police_by: Option<PlayerId>,
+    /// Damage the server orders on this member's own hostiles.
+    pub wounds: Vec<Wound>,
 }
 
 /// A hostile of another player's world, and whose it is.
@@ -212,6 +230,8 @@ pub enum Error {
     WrongMode,
     #[error("the server did not accept this story progress")]
     Progress,
+    #[error("the sign-in ticket is not valid or has expired")]
+    Ticket,
 }
 
 impl Error {
@@ -227,6 +247,7 @@ impl Error {
             Self::HostOnly => "host-only",
             Self::WrongMode => "wrong-mode",
             Self::Progress => "progress",
+            Self::Ticket => "ticket",
         }
     }
 
@@ -241,6 +262,7 @@ impl Error {
             "host-only" => Self::HostOnly,
             "wrong-mode" => Self::WrongMode,
             "progress" => Self::Progress,
+            "ticket" => Self::Ticket,
             _ => Self::BadFrame,
         }
     }
@@ -260,6 +282,16 @@ pub fn validate_name(value: &str) -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Name)
+    }
+}
+
+/// A launcher sign-in ticket (`t1.<id>.<expiry>.<mac>`): letters, digits and
+/// dots, at most 128. The server checks what it says.
+pub fn validate_ticket(value: &str) -> Result<(), Error> {
+    if !value.is_empty() && value.len() <= 128 && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
+        Ok(())
+    } else {
+        Err(Error::Ticket)
     }
 }
 
@@ -363,11 +395,22 @@ impl Connection {
     /// Join the lobby at `address`. A server of another protocol version
     /// refuses with `Error::Version`.
     pub fn join(address: SocketAddr, role: Role, name: &str, key: &str) -> Result<Self, Error> {
+        Self::join_as(address, role, name, key, None)
+    }
+
+    /// [`Connection::join`] with the launcher's sign-in ticket. A server with
+    /// player profiles checks it and shows the profile's name instead of
+    /// `name`; a bad or expired ticket is refused with `Error::Ticket`.
+    pub fn join_as(address: SocketAddr, role: Role, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> {
         validate_name(name)?;
         validate_key(key)?;
+        if let Some(ticket) = ticket {
+            validate_ticket(ticket)?;
+        }
         let mut wire = Wire::new(TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?)?;
         let key = if key.is_empty() { "-" } else { key };
-        wire.write(&format!("JOIN {VERSION} {} {name} {key}", role.name()))?;
+        let ticket = ticket.map(|t| format!(" {t}")).unwrap_or_default();
+        wire.write(&format!("JOIN {VERSION} {} {name} {key}{ticket}", role.name()))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
             wire,
@@ -438,6 +481,17 @@ impl Connection {
         self.acknowledged()
     }
 
+    /// Report hits the title saw (`HITS`); the server decides what they do.
+    pub fn report_hits(&mut self, world_epoch: u64, hits: &[Hit]) -> Result<(), Error> {
+        let mut frame = format!("HITS {world_epoch} {}", hits.len().min(MAX_HITS));
+        for hit in hits.iter().take(MAX_HITS) {
+            frame.push(' ');
+            hit.write(&mut frame)?;
+        }
+        self.wire.write(&frame)?;
+        self.acknowledged()
+    }
+
     /// Report that the title has loaded the world of `world_epoch`. Until it
     /// has, the server sends this client no other player's motion and
     /// ignores its own.
@@ -474,7 +528,24 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
     };
     let mut players = Vec::new();
     let mut hostiles = Vec::new();
+    let mut police_by = None;
+    let mut wounds = Vec::new();
     for player in fields {
+        if player.starts_with('^') {
+            let id = fight::parse_police_by(player)?;
+            if police_by.is_some() || !hostiles.is_empty() || !players.iter().any(|entry: &Player| entry.id == id) {
+                return Err(Error::BadFrame);
+            }
+            police_by = Some(id);
+            continue;
+        }
+        if player.starts_with('*') {
+            if wounds.len() == MAX_WOUNDS || !hostiles.is_empty() {
+                return Err(Error::BadFrame);
+            }
+            wounds.push(Wound::parse(player)?);
+            continue;
+        }
         if player.starts_with('!') {
             let seen = Seen::parse(player)?;
             if hostiles.len() == MAX_HOSTILES_SHOWN || !players.iter().any(|entry: &Player| entry.id == seen.owner) {
@@ -483,7 +554,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
             hostiles.push(seen);
             continue;
         }
-        if !hostiles.is_empty() {
+        if !hostiles.is_empty() || police_by.is_some() || !wounds.is_empty() {
             return Err(Error::BadFrame);
         }
         let mut parts = player.split(':');
@@ -522,6 +593,8 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         story,
         players,
         hostiles,
+        police_by,
+        wounds,
     })
 }
 
@@ -574,5 +647,29 @@ mod tests {
             Seen { owner: PlayerId(1), hostile }.write(&mut many).expect("ascii");
         }
         assert!(matches!(parse_snapshot(&many), Err(Error::BadFrame)));
+    }
+
+    #[test]
+    fn state_carries_the_police_owner_and_wounds_before_the_hostiles() {
+        let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
+        let mut frame = String::from("STATE free-roam 3 1 4 1:host:alpha 2:guest:beta");
+        write_police_by(PlayerId(1), &mut frame).expect("ascii");
+        Wound { id: 9, amount: 40 }.write(&mut frame).expect("ascii");
+        Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
+        let snapshot = parse_snapshot(&frame).expect("a valid state");
+        assert_eq!(snapshot.police_by, Some(PlayerId(1)));
+        assert_eq!(snapshot.wounds, vec![Wound { id: 9, amount: 40 }]);
+        assert_eq!(snapshot.hostiles.len(), 1);
+
+        // The police of nobody listed, two owners, or a player after them is a bad frame.
+        for bad in [
+            "STATE free-roam 3 1 4 1:host:alpha ^5",
+            "STATE free-roam 3 1 4 1:host:alpha ^1 ^1",
+            "STATE free-roam 3 1 4 1:host:alpha ^1 2:guest:beta",
+            "STATE free-roam 3 1 4 1:host:alpha *3:5 2:guest:beta",
+            "STATE free-roam 3 1 4 1:host:alpha *3:0",
+        ] {
+            assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
+        }
     }
 }

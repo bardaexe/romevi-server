@@ -27,9 +27,12 @@ const MOTION_INTERVAL: Duration = Duration::from_millis(50);
 /// Local avatar transform observed in this title process.
 pub use crate::Transform as AvatarTransform;
 pub use crate::{
-    action, Action, Combat, Gait, Hostile as HostileReport, Ride, Seen, DRIVER, MAX_HOSTILES, MAX_SEAT,
-    MAX_WANTED,
+    action, Action, Combat, Gait, Hit, Hostile as HostileReport, Ride, Seen, Wound, DRIVER, MAX_HIT,
+    MAX_HOSTILES, MAX_SEAT, MAX_WANTED,
 };
+
+/// The most hits that wait for the next exchange.
+const MAX_PENDING_HITS: usize = 4 * crate::MAX_HITS;
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 static ACTIVE: Mutex<Weak<GameLink>> = Mutex::new(Weak::new());
@@ -73,6 +76,8 @@ struct Exchange {
     /// The hostiles near the player its title last found, for that world
     /// epoch; sent once each time the title looks again.
     nearby: Option<(u64, Vec<Hostile>)>,
+    /// Hits the title saw since the last exchange, for that world epoch.
+    hits: Vec<(u64, crate::Hit)>,
     sequence: u32,
     title_attached: bool,
 }
@@ -123,6 +128,19 @@ impl GameLink {
         }
         exchange.nearby = Some((world_epoch, hostiles));
         true
+    }
+
+    /// Hits the title saw (`DARNER_COOP_COMBAT`), sent with the next
+    /// exchange; the server decides what each one does. At most
+    /// `MAX_PENDING_HITS` wait, the oldest are dropped.
+    pub fn report_hits(&self, world_epoch: u64, hits: &[crate::Hit]) {
+        if hits.is_empty() {
+            return;
+        }
+        let mut exchange = self.exchange.lock().unwrap_or_else(|e| e.into_inner());
+        exchange.hits.extend(hits.iter().map(|hit| (world_epoch, *hit)));
+        let extra = exchange.hits.len().saturating_sub(MAX_PENDING_HITS);
+        exchange.hits.drain(..extra);
     }
 
     /// The Story host's observation of the protagonist it controls. The
@@ -191,7 +209,7 @@ impl Worker {
         {
             self.0.update_avatar(frame.snapshot.world_epoch, sample());
         }
-        let (motion, control, progress, loaded, title_attached, nearby) = {
+        let (motion, control, progress, loaded, title_attached, nearby, hits) = {
             let mut slot = self.0.exchange.lock().unwrap_or_else(|e| e.into_inner());
             let sent = slot.control_sent;
             let control = slot.control.take().filter(|control| sent != Some(*control));
@@ -202,7 +220,8 @@ impl Worker {
                 .motion
                 .map(|(epoch, _)| epoch)
                 .filter(|epoch| sent != Some(*epoch));
-            (slot.motion.take(), control, progress, loaded, slot.title_attached, slot.nearby.take())
+            let hits = std::mem::take(&mut slot.hits);
+            (slot.motion.take(), control, progress, loaded, slot.title_attached, slot.nearby.take(), hits)
         };
         // First, so that the motion below is not ignored as from a world
         // this client has not loaded.
@@ -244,6 +263,11 @@ impl Worker {
         // After the motion, which the server measures the report against.
         if let Some((epoch, hostiles)) = nearby.filter(|(epoch, _)| *epoch == snapshot.world_epoch) {
             connection.report_nearby(epoch, &hostiles)?;
+        }
+        let hits: Vec<crate::Hit> =
+            hits.into_iter().filter(|(epoch, _)| *epoch == snapshot.world_epoch).map(|(_, hit)| hit).collect();
+        for batch in hits.chunks(crate::MAX_HITS) {
+            connection.report_hits(snapshot.world_epoch, batch)?;
         }
         self.0
             .exchange

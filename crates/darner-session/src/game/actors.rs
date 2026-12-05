@@ -278,6 +278,8 @@ mod tests {
                     },
                 ],
                 hostiles: Vec::new(),
+                police_by: None,
+                wounds: Vec::new(),
             }),
         }
     }
