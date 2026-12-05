@@ -105,8 +105,9 @@ fn inspection_requires_the_guest_key_and_current_protocol() {
     for (request, expected) in [
         ("INSPECT 3 guest-key-1234567\n", "ERROR version"),
         ("INSPECT 4 guest-key-1234567\n", "ERROR version"),
-        ("INSPECT 5 guest-key-1234567 extra\n", "ERROR frame"),
-        ("INSPECT 5\n", "ERROR frame"),
+        ("INSPECT 5 guest-key-1234567\n", "ERROR version"),
+        ("INSPECT 6 guest-key-1234567 extra\n", "ERROR frame"),
+        ("INSPECT 6\n", "ERROR frame"),
     ] {
         assert_eq!(handshake(server.address, request), expected, "{request}");
     }
@@ -147,7 +148,7 @@ fn story_progress_missions_and_casts_are_consistent_over_tcp() {
     let initial = host.snapshot().expect("initial state");
     assert_eq!(initial.capacity, 2);
     assert_ne!(guest.player_id, host.player_id);
-    let cast = initial.story.expect("story state").cast;
+    let cast = initial.story.expect("story state");
     assert_eq!(cast.character(Role::Host), Some(StoryCharacter::Jason));
     assert_eq!(cast.character(Role::Guest), Some(StoryCharacter::Jason));
     assert!(matches!(Connection::join(server.address, Role::Guest, "third", ""), Err(Error::Full)));
@@ -161,12 +162,16 @@ fn story_progress_missions_and_casts_are_consistent_over_tcp() {
     let switched = guest.synchronize(initial.world_epoch, motion(2)).expect("old pose");
 
     // Then: the guest gets Lucia, and the old world's motion is gone.
-    let duo = StoryState { cast: StoryCast::Duo, checkpoint: Some(mark(32, 4)) };
+    let duo = StoryState {
+        cast: StoryCast::Duo,
+        checkpoint: Some(mark(32, 4)),
+        characters: [Some(StoryCharacter::Jason), Some(StoryCharacter::Lucia)],
+    };
     assert_eq!(switched.story, Some(duo));
     assert!(switched.world_epoch > initial.world_epoch);
     assert!(switched.players.iter().all(|player| player.motion.is_none()));
-    assert_eq!(duo.cast.character(Role::Host), Some(StoryCharacter::Jason));
-    assert_eq!(duo.cast.character(Role::Guest), Some(StoryCharacter::Lucia));
+    assert_eq!(duo.character(Role::Host), Some(StoryCharacter::Jason));
+    assert_eq!(duo.character(Role::Guest), Some(StoryCharacter::Lucia));
 
     // And: a later checkpoint keeps the world, a new mission does not.
     guest.report_loaded(switched.world_epoch).expect("guest loaded the new world");
@@ -179,14 +184,14 @@ fn story_progress_missions_and_casts_are_consistent_over_tcp() {
     let solo = guest.snapshot().expect("guest receives pending character");
     assert!(solo.world_epoch > same_mission.world_epoch);
     assert!(solo.players.iter().all(|player| player.motion.is_none()));
-    let lucia_only = solo.story.expect("story").cast;
-    assert_eq!(lucia_only, StoryCast::LuciaSolo);
+    let lucia_only = solo.story.expect("story");
+    assert_eq!(lucia_only.cast, StoryCast::LuciaSolo);
     assert_eq!(lucia_only.character(Role::Host), Some(StoryCharacter::Lucia));
     assert_eq!(lucia_only.character(Role::Guest), None);
     host.report_progress(mark(34, 0)).expect("host switches to Lucia");
     let swapped = guest.snapshot().expect("guest receives swapped cast").story.expect("story");
-    assert_eq!(swapped.cast.character(Role::Host), Some(StoryCharacter::Lucia));
-    assert_eq!(swapped.cast.character(Role::Guest), Some(StoryCharacter::Jason));
+    assert_eq!(swapped.character(Role::Host), Some(StoryCharacter::Lucia));
+    assert_eq!(swapped.character(Role::Guest), Some(StoryCharacter::Jason));
 
     // And: a mission the table does not allow is refused.
     assert!(matches!(host.report_progress(mark(40, 0)), Err(Error::Progress)));
@@ -275,7 +280,7 @@ fn server_assigns_the_story_cast_from_the_host_report() {
     assert_eq!(story.cast, StoryCast::LuciaSolo);
     assert!(decided.world_epoch > initial.world_epoch);
     assert_eq!(guest.snapshot().expect("guest view").story, Some(story));
-    assert_eq!(story.cast.character(Role::Guest), None);
+    assert_eq!(story.character(Role::Guest), None);
 }
 
 #[test]

@@ -23,7 +23,7 @@ use std::{
 };
 
 use darner_session::{
-    Control, Error, MAX_PLAYERS, Mode, Motion, Player, PlayerId, Role, StoryCast,
+    Control, Error, MAX_PLAYERS, Mode, Motion, Player, PlayerId, Role, StoryCast, StoryCharacter,
     StoryCheckpoint, StoryState, VERSION, Wire, parse_field, validate_key, validate_name,
 };
 
@@ -251,8 +251,8 @@ impl Shared {
         }
     }
 
-    /// `JOIN 5 <role> <name> <key>`. Every other version, the client-decided
-    /// protocol 4 included, is refused with `ERROR version`.
+    /// `JOIN 6 <role> <name> <key>`. Every other version, protocols 4 and 5
+    /// included, is refused with `ERROR version`.
     fn join(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
         let mut fields = frame.split_whitespace();
         if fields.next() != Some("JOIN") {
@@ -490,6 +490,7 @@ impl Shared {
                         lobby.story = Some(StoryState {
                             cast: cast.unwrap_or(previous.cast),
                             checkpoint: Some(next),
+                            ..previous
                         });
                         lobby.forced_cast = cast.is_some();
                         lobby.reset_world();
@@ -632,8 +633,20 @@ fn changes_world(previous: StoryState, next: StoryState) -> bool {
         || previous.checkpoint.map(|mark| mark.mission) != next.checkpoint.map(|mark| mark.mission)
 }
 
-/// Write the Story part of `STATE`: the cast and the checkpoint, which the
-/// client reads with `StoryState::parse`.
+/// The character each role plays in a cast, host first. Only the server
+/// decides this; clients show what `STATE` carries.
+const fn cast_characters(cast: StoryCast) -> [Option<StoryCharacter>; 2] {
+    use StoryCharacter::{Jason, Lucia};
+    match cast {
+        StoryCast::Prologue => [Some(Jason), Some(Jason)],
+        StoryCast::LuciaSolo => [Some(Lucia), None],
+        StoryCast::Duo => [Some(Jason), Some(Lucia)],
+        StoryCast::DuoLuciaHost => [Some(Lucia), Some(Jason)],
+    }
+}
+
+/// Write the Story part of `STATE`: the cast, the checkpoint and each role's
+/// character, which the client reads with `StoryState::parse`.
 fn write_story(story: StoryState, frame: &mut String) -> Result<(), Error> {
     use std::fmt::Write as _;
     let cast = match story.cast {
@@ -647,7 +660,9 @@ fn write_story(story: StoryState, frame: &mut String) -> Result<(), Error> {
         Some(mark) => write!(frame, " {} {}", mark.mission, mark.checkpoint),
         None => write!(frame, " -"),
     }
-    .map_err(|_| Error::BadFrame)
+    .map_err(|_| Error::BadFrame)?;
+    let [host, guest] = cast_characters(story.cast);
+    write!(frame, " {} {}", StoryCharacter::wire(host), StoryCharacter::wire(guest)).map_err(|_| Error::BadFrame)
 }
 
 /// Check a one-shot `INSPECT <version> <guest key>` request. Inspection

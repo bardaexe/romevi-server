@@ -40,8 +40,8 @@ fn a_new_cast_switches_the_guest_to_lucia_and_invalidates_old_motion() {
 
     let initial = snapshot();
     let prologue = initial.story.expect("story state");
-    assert_eq!(prologue.cast.character(Role::Host), Some(StoryCharacter::Jason));
-    assert_eq!(prologue.cast.character(Role::Guest), Some(StoryCharacter::Jason));
+    assert_eq!(prologue.character(Role::Host), Some(StoryCharacter::Jason));
+    assert_eq!(prologue.character(Role::Guest), Some(StoryCharacter::Jason));
     let epoch = initial.world_epoch;
     lobby.request(&guest, &format!("LOADED {epoch}")).expect("guest loaded");
     lobby.request(&guest, &sync(epoch, 1, 1.0)).expect("guest pose");
@@ -54,8 +54,8 @@ fn a_new_cast_switches_the_guest_to_lucia_and_invalidates_old_motion() {
     // Then: the guest gets Lucia and the old world's motion is gone.
     let after = snapshot();
     let story = after.story.expect("story state");
-    assert_eq!(story.cast.character(Role::Host), Some(StoryCharacter::Jason));
-    assert_eq!(story.cast.character(Role::Guest), Some(StoryCharacter::Lucia));
+    assert_eq!(story.character(Role::Host), Some(StoryCharacter::Jason));
+    assert_eq!(story.character(Role::Guest), Some(StoryCharacter::Lucia));
     assert_eq!(story.checkpoint, Some(StoryCheckpoint { mission: 32, checkpoint: 4 }));
     assert!(after.world_epoch > epoch);
     lobby.request(&guest, &sync(epoch, 2, 1.0)).expect("stale pose is ignored");
@@ -79,8 +79,8 @@ fn other_protocol_versions_and_story_frames_are_refused() {
     let lobby = &server.shared;
     let host = join(lobby, &format!("JOIN {VERSION} host host -")).expect("host");
 
-    // Then: protocol 4 (the client deciding) and unknown versions are refused.
-    for frame in ["JOIN 4 guest guest -", "JOIN 6 guest guest -", "JOIN 3 guest guest -"] {
+    // Then: protocol 4 (the client deciding), 5 (the client mapping characters) and unknown versions are refused.
+    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 7 guest guest -", "JOIN 3 guest guest -"] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
     }
     assert!(matches!(
@@ -90,7 +90,7 @@ fn other_protocol_versions_and_story_frames_are_refused() {
     assert!(matches!(lobby.request(&host, "STORY duo 32 4"), Err(Error::BadFrame)));
     assert_eq!(
         parse_snapshot(&lobby.state(None).expect("state")).expect("wire").story,
-        Some(StoryState::default())
+        Some(StoryState { characters: super::cast_characters(StoryCast::Prologue), ..StoryState::default() })
     );
 }
 
@@ -136,7 +136,7 @@ fn the_server_decides_the_cast_from_the_host_reports() {
     let decided = snapshot();
     let story = decided.story.expect("story");
     assert_eq!(story.cast, StoryCast::LuciaSolo);
-    assert_eq!(story.cast.character(Role::Guest), None);
+    assert_eq!(story.character(Role::Guest), None);
     assert!(decided.world_epoch > epoch);
     assert!(decided.players.iter().all(|player| player.motion.is_none()));
 
@@ -224,10 +224,10 @@ fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
     assert_eq!(snapshot().story, before.story);
     assert!(snapshot().players.iter().any(|player| player.id == id));
     assert!(matches!(lobby.join(&format!("JOIN {VERSION} host other -")), Err(Error::HostPresent)));
-    assert!(matches!(lobby.resume("RESUME 5 0123456789abcdef0123456789abcdef"), Err(Error::Key)));
-    assert!(matches!(lobby.resume("RESUME 5 not-a-token"), Err(Error::BadFrame)));
+    assert!(matches!(lobby.resume(&format!("RESUME {VERSION} 0123456789abcdef0123456789abcdef")), Err(Error::Key)));
+    assert!(matches!(lobby.resume(&format!("RESUME {VERSION} not-a-token")), Err(Error::BadFrame)));
     assert!(matches!(lobby.resume(&format!("RESUME 4 {token}")), Err(Error::Version)));
-    let (host, renewed) = lobby.resume(&format!("RESUME 5 {token}")).expect("resume");
+    let (host, renewed) = lobby.resume(&format!("RESUME {VERSION} {token}")).expect("resume");
 
     // Then: same seat, same story and world, a new token; the old one is spent.
     assert_eq!(host.id, id);
@@ -235,10 +235,10 @@ fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
     let after = snapshot();
     assert_eq!(after.story, before.story);
     assert_eq!(after.world_epoch, before.world_epoch);
-    assert!(matches!(lobby.resume(&format!("RESUME 5 {token}")), Err(Error::Key)));
+    assert!(matches!(lobby.resume(&format!("RESUME {VERSION} {token}")), Err(Error::Key)));
 
     // And: a resume while the old connection is still open takes the seat over.
-    let (newest, _) = lobby.resume(&format!("RESUME 5 {renewed}")).expect("take over");
+    let (newest, _) = lobby.resume(&format!("RESUME {VERSION} {renewed}")).expect("take over");
     assert!(!lobby.holds_seat(&host));
     assert!(lobby.holds_seat(&newest));
     drop(host);
@@ -250,7 +250,7 @@ fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
     lobby.request(&guest, "POLL").expect("any request expires old seats");
     let expired = snapshot();
     assert!(expired.players.iter().all(|player| player.id != id));
-    assert_eq!(expired.story, Some(StoryState::default()));
+    assert_eq!(expired.story, Some(StoryState { characters: super::cast_characters(StoryCast::Prologue), ..StoryState::default() }));
 
     // And: the guest's seat is kept the same way, then freed.
     let guest_id = guest.id;

@@ -139,7 +139,7 @@ impl<Actor: Copy> Actors<Actor> {
                 std::collections::btree_map::Entry::Vacant(slot) => {
                     let character = match state.story {
                         Some(story) => {
-                            let Some(character) = story.cast.character(player.role) else {
+                            let Some(character) = story.character(player.role) else {
                                 continue;
                             };
                             Some(character)
@@ -257,6 +257,7 @@ mod tests {
                 capacity: 2,
                 story: Some(StoryState {
                     checkpoint: Some(StoryCheckpoint { mission: 4, checkpoint: 2 }),
+                    characters: [Some(StoryCharacter::Jason), Some(StoryCharacter::Jason)],
                     ..StoryState::default()
                 }),
                 players: vec![

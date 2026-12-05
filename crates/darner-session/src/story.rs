@@ -1,10 +1,5 @@
-//! The Story state the server sends in `STATE`: the cast it decided and the
-//! checkpoint it accepted. The client only reads it; the server writes it
-//! (`darner-session-server`).
-//!
-//! shortcut: the client still maps the cast to each role's character
-//! (`StoryCast::character`). Moving that to the server needs `STATE` to carry
-//! each player's character (docs/coop-server-authority.md, 2.2 B).
+//! The Story state the server sends in `STATE`: the cast, the checkpoint and
+//! each role's character. The client only reads it; the server decides it.
 
 use crate::{Error, Role, StoryCheckpoint, parse_field};
 
@@ -23,14 +18,22 @@ pub enum StoryCharacter {
     Lucia,
 }
 
-impl StoryCast {
-    pub const fn character(self, role: Role) -> Option<StoryCharacter> {
-        match (self, role) {
-            (Self::LuciaSolo, Role::Guest) => None,
-            (Self::LuciaSolo | Self::DuoLuciaHost, Role::Host) | (Self::Duo, Role::Guest) => {
-                Some(StoryCharacter::Lucia)
-            }
-            _ => Some(StoryCharacter::Jason),
+impl StoryCharacter {
+    /// The wire name, `-` for none.
+    pub const fn wire(character: Option<Self>) -> &'static str {
+        match character {
+            Some(Self::Jason) => "jason",
+            Some(Self::Lucia) => "lucia",
+            None => "-",
+        }
+    }
+
+    fn parse(field: Option<&str>) -> Result<Option<Self>, Error> {
+        match field {
+            Some("jason") => Ok(Some(Self::Jason)),
+            Some("lucia") => Ok(Some(Self::Lucia)),
+            Some("-") => Ok(None),
+            _ => Err(Error::BadFrame),
         }
     }
 }
@@ -39,9 +42,19 @@ impl StoryCast {
 pub struct StoryState {
     pub cast: StoryCast,
     pub checkpoint: Option<StoryCheckpoint>,
+    /// The host's and the guest's character, as the server sent them.
+    pub characters: [Option<StoryCharacter>; 2],
 }
 
 impl StoryState {
+    /// The character the server gave this role, if any.
+    pub const fn character(&self, role: Role) -> Option<StoryCharacter> {
+        match role {
+            Role::Host => self.characters[0],
+            Role::Guest => self.characters[1],
+        }
+    }
+
     pub fn parse<'a>(fields: &mut impl Iterator<Item = &'a str>) -> Result<Self, Error> {
         let cast = match fields.next() {
             Some("prologue") => StoryCast::Prologue,
@@ -58,6 +71,8 @@ impl StoryState {
             }),
             None => return Err(Error::BadFrame),
         };
-        Ok(Self { cast, checkpoint })
+        let host = StoryCharacter::parse(fields.next())?;
+        let guest = StoryCharacter::parse(fields.next())?;
+        Ok(Self { cast, checkpoint, characters: [host, guest] })
     }
 }

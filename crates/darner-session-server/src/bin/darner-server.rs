@@ -109,7 +109,7 @@ fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
             Role::Host => "host",
             Role::Guest => "guest",
         };
-        let character = match snapshot.story.and_then(|story| story.cast.character(player.role)) {
+        let character = match snapshot.story.and_then(|story| story.character(player.role)) {
             Some(StoryCharacter::Jason) => " · Jason",
             Some(StoryCharacter::Lucia) => " · Lucia",
             None => "",

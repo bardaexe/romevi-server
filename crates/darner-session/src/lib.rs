@@ -48,9 +48,9 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// Protocol 4, in which the host's client decided the Story cast and
 /// published it with `STORY`, is gone from both ends; a server or client of
 /// another version answers `ERROR version`, and the client never falls back.
-/// Protocol 5 is unreleased and may still grow until its first release
-/// (docs/coop-server-authority.md).
-pub const VERSION: &str = "5";
+/// Protocol 6 adds each role's character to the Story part of `STATE`, so
+/// the client no longer maps the cast to characters itself.
+pub const VERSION: &str = "6";
 const FRAME_LIMIT: usize = 1024;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
