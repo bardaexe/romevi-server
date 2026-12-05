@@ -176,6 +176,7 @@ impl GameLink {
         let Ok(mut exchange) = self.exchange.try_lock() else {
             return false;
         };
+        if !exchange.frame.as_ref().is_some_and(|frame|frame.snapshot.mode==crate::Mode::Story){return false;}
         exchange.progress = Some(checkpoint);
         true
     }

@@ -1,3 +1,12 @@
 target/
 *.log
+server.cfg
+permissions.cfg
+server.env
+population.json
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.redb
+*.redb.*
 

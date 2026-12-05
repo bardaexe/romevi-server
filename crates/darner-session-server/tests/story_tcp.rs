@@ -109,10 +109,12 @@ fn inspection_requires_the_guest_key_and_current_protocol() {
         ("INSPECT 6 guest-key-1234567\n", "ERROR version"),
         ("INSPECT 7 guest-key-1234567\n", "ERROR version"),
         ("INSPECT 8 guest-key-1234567\n", "ERROR version"),
-        ("INSPECT 9 guest-key-1234567 extra\n", "ERROR frame"),
-        ("INSPECT 9\n", "ERROR frame"),
+        ("INSPECT 9 guest-key-1234567\n", "ERROR version"),
     ] {
         assert_eq!(handshake(server.address, request), expected, "{request}");
+    }
+    for request in [format!("INSPECT {} guest-key-1234567 extra\n", darner_session::VERSION), format!("INSPECT {}\n", darner_session::VERSION)] {
+        assert_eq!(handshake(server.address, &request), "ERROR frame");
     }
 
     // Then: accepted and rejected inspections leave the empty lobby untouched.

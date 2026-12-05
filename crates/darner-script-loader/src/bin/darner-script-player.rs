@@ -1,0 +1,39 @@
+//! Headless protocol-10 resource test client, independent of the installed game.
+use std::{net::SocketAddr, path::PathBuf, time::{Duration, Instant}};
+use darner_session::{Connection, Role, resource::{Event, cache::Cache}};
+use darner_script_loader::{Action, Plugin, Output};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut args = std::env::args().skip(1);
+    let address: SocketAddr = args.next().ok_or("usage: darner-script-player address runtime.dll cache-home [name]")?.parse()?;
+    let module = PathBuf::from(args.next().ok_or("runtime DLL path required")?);
+    let home = PathBuf::from(args.next().ok_or("cache home required")?);
+    let name = args.next().unwrap_or_else(|| "scriptplayer".into());
+    let key = std::env::var("DARNER_COOP_GUEST_KEY").unwrap_or_default();
+    let ticket = std::env::var("DARNER_COOP_TICKET").ok();
+    let mut connection = Connection::join_as(address, Role::Guest, &name, &key, ticket.as_deref())?;
+    let state = connection.snapshot()?;
+    connection.report_loaded(state.world_epoch)?;
+    let mut plugin = Plugin::load(&module, None)?;
+    for bundle in Cache::new(&home, &address.to_string())?.sync(&mut connection)? {
+        output(&mut connection, plugin.start(&bundle)?)?;
+    }
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(10) {
+        for event in connection.snapshot()?.events { output(&mut connection, plugin.event(&event)?)?; }
+        output(&mut connection, plugin.tick(start.elapsed())?)?;
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(())
+}
+
+fn output(connection: &mut Connection, output: Output) -> Result<(), Box<dyn std::error::Error>> {
+    for error in output.errors { eprintln!("Script callback failed: {error}"); }
+    for action in output.events {
+        match action {
+            Action::Server(event) => { connection.send_event(&Event::new(&event.name, event.args)?)?; },
+            Action::Local(_) | Action::Client { .. } | Action::Drop { .. } | Action::Teleport { .. } => return Err("invalid client runtime direction".into()),
+        }
+    }
+    Ok(())
+}

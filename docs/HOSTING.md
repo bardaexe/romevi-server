@@ -1,0 +1,98 @@
+# Hosting a Leonida server
+
+Each dedicated server owns a separate world and player database. Co-op and
+Roleplay are different modes. Server Lua runs on the host. Only files declared
+as client/shared scripts or client assets are downloaded by joining players;
+server scripts and databases are excluded. Client cache entries are checked
+against server-provided content hashes.
+
+## Start a host
+
+Unpack the matching server package. On Linux, run `chmod +x darner-server`.
+Run `darner-server init --directory .` (Windows: `./darner-server.exe init`).
+Existing `server.cfg` and `permissions.cfg` files are preserved.
+Edit `server.cfg`, then run `darner-server serve --config server.cfg`.
+
+The example binds loopback until the owner changes `endpoint_add_tcp` and
+`endpoint_add_udp`. Open both configured ports on the host and provider firewall.
+With `accounts_database` configured, online access requires a Leonida account
+and a live launcher session. Shared host/guest passwords are unnecessary.
+Passwords are stored as salted Argon2id hashes; the account database and refresh
+credentials stay private. The launcher pins the account server's public key.
+`darner-server auth-key --accounts profiles.redb` prints that public key; run it
+while the service is stopped. Discord login is disabled in this account mode.
+
+Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
+Any signed-in player can occupy an available Story host seat by default.
+Optionally restrict hosting with `set story_host_profiles "account-id,..."`.
+Account registration never grants administrator privileges.
+Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
+build). Roleplay with the framework requires a verified sign-in and selected
+server character; unsigned LAN guests cannot create persistent characters.
+
+## Resources and configuration
+
+`ensure resource_name` or `start resource_name` selects resources. Manifests
+declare their dependencies, which start first, exactly once. `exec file.cfg`
+includes another file under the configuration directory; cycles, escaping
+includes and unknown directives fail startup with a file and line number.
+CLI options override settings. Without an explicit config resource list, the
+older `resources/resources.txt` start list is retained.
+
+Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
+are checked. Database settings are paths to SQLite/redb files, not a MySQL
+connection string. The supported Lua subset is standard Lua 5.4. FiveM-specific
+syntax, NUI/native calls, ACE permissions and third-party scripts need compatible
+host APIs; they are not automatically supported by this executable.
+
+## Persistence and shared world
+
+Back up the accounts database, `framework.sqlite` and `world.sqlite` while the
+server is stopped (or use an SQLite-aware backup). The world stores its own
+identity, clock/weather configuration, entity IDs and last persisted poses.
+Entity ownership generations advance on handover and restart; late or replayed
+reports from previous owners cannot update the new owner's entity.
+
+`--world-population population.json` (or `set world_population`) accepts a JSON
+array of measured spawn records: `key`, `kind`, `model`, `pose` (`position`,
+`heading` in radians, `velocity`) and `task`. Allowed kinds are `pedestrian`,
+`vehicle` and `police`; vehicles use `parked`, `drive` or `hold`, pedestrians use
+`wander` or `hold`. A stable key preserves a parked vehicle's saved location.
+Changed model/kind/task under the same key fails startup. Unknown or invalid
+model hashes must not be enabled without testing the title adapter.
+
+`endpoint_add_udp` enables authenticated, sequenced movement and world-state
+datagrams on the specified UDP port. The client negotiates this lane over TCP;
+its session credential authenticates packets and its TCP peer IP pins the source.
+Reconnect rotates the credential. Individual packets stay under 1200 bytes;
+larger snapshots are bounded fragments, and incomplete/old frames are discarded.
+Sending backs off with delay/loss, and a three-second outage restores the reliable
+fallback. Login, resources, character saves, wounds and economy remain on TCP.
+This authenticates datagrams; it does not add transport encryption to the legacy
+TCP gameplay connection.
+
+The native population simulation adapter and measured population catalog remain
+integration work. A successful dedicated server build is not proof of working
+in-game traffic. Weather hash zero explicitly means unconfigured native weather.
+Native character appearance/spawn and Story isolation are also unfinished;
+the current CND client keeps Roleplay gameplay blocked after character selection.
+
+## Discovery and launcher downloads
+
+Set `directory_endpoint` and `public_game_port` to advertise an account-backed
+server. The directory verifies the public game endpoint before listing it and
+removes expired registrations. A central account server can enable the embedded
+directory with `set master_directory true`. Community servers can delegate
+identity verification with `identity_broker` and `identity_broker_key`; accounts,
+characters and each server's economy remain separate.
+
+On the central host, configure both `launcher_files` and `game_files` to enable
+read-only release downloads on the game TCP port. The launcher checks signed
+`/Launcher/latest.json` and `/GameFile/latest.json` manifests and verifies artifact
+hashes. Upload versioned artifacts first and their signed manifests last.
+Keep the publishing private key off the host and outside source repositories.
+Only release manifests, versioned installers/runtime ZIPs and
+`/GameFile/release-notes.txt` are served. Directory listings and arbitrary files
+are inaccessible. Edit that UTF-8 text file to update the launcher's public
+release notes. Game archives contain runtime files and dependency notices;
+each player selects their own local game files in the launcher.

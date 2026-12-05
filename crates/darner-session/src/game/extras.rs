@@ -197,6 +197,7 @@ mod tests {
                 hostiles: hostiles.iter().map(|&(owner, hostile)| Seen { owner: PlayerId(owner), hostile }).collect(),
                 police_by: None,
                 wounds: Vec::new(),
+                events: Vec::new(),
             }),
         }
     }

@@ -1,0 +1,5 @@
+fx_version 'cerulean'
+game 'darner'
+lua54 'yes'
+version '0.1.0'
+shared_script 'async.lua'

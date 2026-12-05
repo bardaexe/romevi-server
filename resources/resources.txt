@@ -1,0 +1,4 @@
+# Dependencies start first. Server resources stay outside the launcher.
+dar_jobs
+dar_housing
+dar_admin

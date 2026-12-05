@@ -81,7 +81,7 @@ fn other_protocol_versions_and_story_frames_are_refused() {
 
     // Then: protocol 4 (the client deciding), 5 (the client mapping characters), 6 (no speed or gait), 7 (no rides,
     // combat or hostiles) and unknown versions are refused.
-    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 7 guest guest -", "JOIN 8 guest guest -", "JOIN 10 guest guest -", "JOIN 3 guest guest -"] {
+    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 7 guest guest -", "JOIN 8 guest guest -", "JOIN 9 guest guest -", "JOIN 11 guest guest -", "JOIN 3 guest guest -"] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
     }
     assert!(matches!(

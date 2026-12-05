@@ -29,6 +29,8 @@ use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 
 use crate::accounts::Store;
+mod delegation;
+mod local;
 
 const INFO: &[u8] = b"darner-auth-1";
 /// How long a ticket holds.
@@ -47,6 +49,9 @@ pub struct DiscordUser {
 pub type Verify = fn(&str) -> anyhow::Result<DiscordUser>;
 
 pub struct Auth {
+    local:local::Login,
+    grants:std::sync::Mutex<delegation::Grants>,
+    broker:std::sync::OnceLock<delegation::Broker>,
     store: Store,
     secret: StaticSecret,
     verify: Verify,
@@ -55,8 +60,10 @@ pub struct Auth {
 impl Auth {
     pub fn new(store: Store, verify: Verify) -> anyhow::Result<Self> {
         let secret = StaticSecret::from(store.auth_secret()?);
-        Ok(Self { store, secret, verify })
+        Ok(Self { store, secret, verify,local:local::Login::new()?,grants:std::sync::Mutex::default(),broker:std::sync::OnceLock::new() })
     }
+    /// Production sign-in uses local accounts or broker grants, never Discord.
+    pub fn local_accounts(store:Store)->anyhow::Result<Self>{Self::new(store,|_|anyhow::bail!("external bearer-token login is disabled"))}
 
     pub fn store(&self) -> &Store {
         &self.store
@@ -65,6 +72,15 @@ impl Auth {
     /// This server's public key, for the launcher's settings.
     pub fn public_key(&self) -> String {
         hex(PublicKey::from(&self.secret).as_bytes())
+    }
+    pub(crate) fn launcher_cipher(&self, theirs:[u8;32])->Result<ChaCha20Poly1305,darner_session::Error> {
+        let theirs=PublicKey::from(theirs);
+        let shared=self.secret.diffie_hellman(&theirs);
+        let mut salt=Vec::with_capacity(64);
+        salt.extend_from_slice(theirs.as_bytes());salt.extend_from_slice(PublicKey::from(&self.secret).as_bytes());
+        let mut key=[0;32];
+        Hkdf::<Sha256>::new(Some(&salt),shared.as_bytes()).expand(b"leonida-launcher-presence-1",&mut key).map_err(|_|darner_session::Error::Launcher)?;
+        Ok(ChaCha20Poly1305::new(&key.into()))
     }
 
     /// The answer to one `AUTH` frame.
@@ -94,7 +110,7 @@ impl Auth {
         if token.is_empty() || token.len() > 256 || !token.bytes().all(|b| b.is_ascii_graphic()) {
             return Err(Refused("sealed"));
         }
-        let user = (self.verify)(&token).map_err(|error| {
+        let user = (if token.starts_with("g1."){self.resolve_grant(&token)}else{(self.verify)(&token)}).map_err(|error| {
             eprintln!("Discord did not confirm a sign-in: {error:#}");
             Refused("discord")
         })?;

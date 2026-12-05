@@ -1,0 +1,181 @@
+use std::{collections::{BTreeMap, VecDeque}, path::PathBuf, time::{Duration, Instant}};
+use darner_script::{Runtime, Side, Outbound, ScriptPlayer};
+use darner_session::{Error, FRAME_LIMIT, resource::{self, Event}};
+use super::{catalog::{self, Bundle}, storage};
+
+pub(super) struct Host {
+    pub runtime: Runtime,
+    pub bundles: Vec<Bundle>,
+    pub queues: BTreeMap<u64, VecDeque<Event>>,
+    players: BTreeMap<u64, ScriptPlayer>,
+    rates: BTreeMap<u64, VecDeque<Instant>>,
+    root: PathBuf,
+    starts:Option<Vec<String>>,
+}
+
+pub(super) enum WorldAction {
+    Character(u64,bool),
+    Drop(u64),
+    Teleport(u64, [f32; 3]),
+}
+
+impl Host {
+    pub fn new(root: PathBuf, database: PathBuf, mode: darner_session::Mode) -> anyhow::Result<Self> {
+        Self::with_starts(root,database,mode,None)
+    }
+    pub fn with_starts(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Option<Vec<String>>)->anyhow::Result<Self>{
+        let bundles = match starts.as_deref(){Some(starts)=>catalog::load_selected(&root,Some(starts))?,None=>catalog::load(&root)?};
+        let size: usize = bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum();
+        if size > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
+        let mut runtime = Runtime::new(Side::Server);
+        storage::install(&mut runtime, storage::open(&database)?, mode);
+        for bundle in &bundles { runtime.start(&bundle.scripts, None).map_err(|e| anyhow::anyhow!("{}: {e}", bundle.client.info.name))?; }
+        Ok(Self { runtime, bundles, queues: BTreeMap::new(), players: BTreeMap::new(), rates: BTreeMap::new(), root,starts })
+    }
+
+    pub fn players(&mut self, players: Vec<ScriptPlayer>) {
+        self.runtime.set_players(&players);
+        let next: BTreeMap<_,_> = players.into_iter().map(|p| (p.id,p)).collect();
+        for id in self.players.keys().filter(|id| !next.contains_key(id)) {
+            self.runtime.lifecycle(&Event { name: "playerDropped".into(), args: vec![serde_json::json!("disconnected")] }, *id);
+            self.queues.remove(id); self.rates.remove(id);
+        }
+        for id in next.keys().filter(|id| !self.players.contains_key(id)) {
+            self.queues.entry(*id).or_default();
+            self.runtime.lifecycle(&Event { name: "playerJoining".into(), args: Vec::new() }, *id);
+        }
+        self.players = next;
+    }
+
+    pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
+            Some("RESOURCES") if fields.next().is_none() => {
+                let active = self.runtime.names();
+                let running: Vec<_> = self.bundles.iter().filter(|b| active.contains(&b.client.info.name)).collect();
+                let mut frame = format!("RESOURCES {}", running.len());
+                for bundle in running { frame.push_str(&format!(" {}:{}", bundle.client.info.name, bundle.client.info.version_hash)); }
+                if frame.len() > FRAME_LIMIT { return Err(Error::Resource); }
+                Ok(frame)
+            },
+            Some("FILES") => {
+                let name = fields.next().ok_or(Error::BadFrame)?;
+                if fields.next().is_some() { return Err(Error::BadFrame); }
+                Ok(catalog::file_frame(&self.bundle(name)?.client))
+            },
+            Some("FETCH") => {
+                let name = fields.next().ok_or(Error::BadFrame)?;
+                let path = fields.next().ok_or(Error::BadFrame)?;
+                let offset: usize = darner_session::parse_field(fields.next())?;
+                resource::validate_path(path)?;
+                if fields.next().is_some() { return Err(Error::BadFrame); }
+                let bytes = self.bundle(name)?.client.files.get(path).ok_or(Error::Resource)?;
+                if offset > bytes.len() { return Err(Error::BadFrame); }
+                let chunk = &bytes[offset..bytes.len().min(offset + resource::CHUNK_SIZE)];
+                Ok(format!("CHUNK {offset} {} {}", bytes.len(), if chunk.is_empty() { "-".into() } else { resource::encode(chunk) }))
+            },
+            Some("EVENT") => {
+                let name = fields.next().ok_or(Error::BadFrame)?;
+                let payload = fields.next().ok_or(Error::BadFrame)?;
+                let event = Event::from_request(name, payload)?;
+                if fields.next().is_some() || !self.players.contains_key(&source) { return Err(Error::BadFrame); }
+                let now = Instant::now();
+                let rate = self.rates.entry(source).or_default();
+                while rate.front().is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1)) { rate.pop_front(); }
+                if rate.len() >= resource::MAX_EVENTS_PER_SECOND { return Err(Error::Rate); }
+                rate.push_back(now);
+                self.runtime.dispatch(&event, Some(source));
+                Ok("OK".into())
+            },
+            _ => Err(Error::BadFrame),
+        }
+    }
+
+    fn bundle(&self, name: &str) -> Result<&Bundle, Error> {
+        resource::validate_name(name)?;
+        if !self.runtime.names().iter().any(|n| n == name) { return Err(Error::Resource); }
+        self.bundles.iter().find(|b| b.client.info.name == name).ok_or(Error::Resource)
+    }
+
+    pub fn append(&mut self, source: u64, mut frame: String) -> Result<String, Error> {
+        if let Some(queue) = self.queues.get_mut(&source) {
+            let existing=frame.split_whitespace().filter(|token|token.starts_with('~')).count();
+            for _ in 0..resource::MAX_EVENTS_PER_STATE.saturating_sub(existing) {
+                let Some(event) = queue.front() else { break; };
+                let token = event.token()?;
+                if frame.len() + token.len() + 2 > FRAME_LIMIT { break; }
+                frame.push_str(" ~"); frame.push_str(&token); queue.pop_front();
+            }
+        }
+        Ok(frame)
+    }
+
+    pub fn outgoing(&mut self) -> Vec<WorldAction> {
+        let mut drops = Vec::new();
+        // Bound local event chains as well as network event queues.
+        for _ in 0..16 {
+            let events = self.runtime.drain();
+            if events.is_empty() { break; }
+            for event in events {
+                match event {
+                    Outbound::Local(event) => self.runtime.dispatch(&event, None),
+                    Outbound::Client { target, event } => {
+                        if let Ok(id)=u64::try_from(target){
+                            if event.name=="dar:characterSelected"{drops.push(WorldAction::Character(id,true));}
+                            else if event.name=="dar:characterRequired"{drops.push(WorldAction::Character(id,false));}
+                        }
+                        for (id, queue) in &mut self.queues {
+                            if target == -1 || u64::try_from(target).ok() == Some(*id) {
+                                if queue.len() == resource::MAX_PENDING { queue.pop_front(); eprintln!("Script event queue overflow: player={id}"); }
+                                queue.push_back(event.clone());
+                            }
+                        }
+                    },
+                    Outbound::Drop { player, reason: _ } => drops.push(WorldAction::Drop(player)),
+                    Outbound::Teleport { player, coords } => {
+                        if let Some(queue) = self.queues.get_mut(&player) {
+                            if queue.len() == resource::MAX_PENDING { queue.pop_front(); eprintln!("Script event queue overflow: player={player}"); }
+                            queue.push_back(Event { name: "dar:teleport".into(), args: vec![serde_json::json!(coords)] });
+                            drops.push(WorldAction::Teleport(player, coords));
+                        }
+                    },
+                    Outbound::Server(_) => {},
+                }
+            }
+        }
+        for error in self.runtime.errors.drain(..) { eprintln!("Script callback failed: {error}"); }
+        drops
+    }
+
+    pub fn console(&mut self, line: &str) -> anyhow::Result<()> {
+        let words: Vec<_> = line.split_whitespace().collect();
+        match words.as_slice() {
+            ["stop", name] => {
+                if self.bundles.iter().any(|b| self.runtime.names().contains(&b.client.info.name) && b.manifest.dependencies.iter().any(|d| d == name)) { anyhow::bail!("resource has running dependants"); }
+                self.runtime.stop(name)?;
+            },
+            ["start", name] => {
+                for bundle in &self.bundles {
+                    if bundle.client.info.name == *name {
+                        if bundle.manifest.dependencies.iter().any(|d| !self.runtime.names().contains(d)) { anyhow::bail!("start dependencies first"); }
+                        self.runtime.start(&bundle.scripts, None)?;
+                        self.runtime.set_players(&self.players.values().cloned().collect::<Vec<_>>());
+                        return Ok(());
+                    }
+                }
+                anyhow::bail!("unknown resource");
+            },
+            ["refresh"] | ["restart", _] => {
+                let bundles = catalog::load_selected(&self.root,self.starts.as_deref())?;
+                if bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum::<usize>() > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
+                for bundle in self.bundles.iter().rev() { self.runtime.stop(&bundle.client.info.name)?; }
+                self.bundles = bundles;
+                for bundle in &self.bundles { self.runtime.start(&bundle.scripts, None)?; }
+                let players = self.players.values().cloned().collect();
+                self.players.clear(); self.players(players);
+            },
+            _ => { self.runtime.command(0, line, true)?; },
+        }
+        Ok(())
+    }
+}

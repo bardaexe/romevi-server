@@ -1,0 +1,53 @@
+# Copy to server.cfg, then: darner-server serve --config server.cfg
+# CLI options override settings here. Paths are relative to this file.
+# This is Leonida's supported Lua 5.4 host, not a FiveM executable.
+sv_hostname "Leonida Roleplay"
+endpoint_add_tcp "127.0.0.1:46060"
+endpoint_add_udp "127.0.0.1:46060"
+sv_maxclients 8
+set game_mode "free-roam"
+set resources_path "resources"
+set accounts_database "profiles.redb"
+set script_database "framework.sqlite"
+set world_database "world.sqlite"
+set voice_radius 30
+set require_launcher true
+
+# Player access uses local Leonida accounts and live launcher sessions.
+# Host/guest shared passwords are not used when accounts_database is configured.
+# Empty allows any signed-in player to host Co-op. List account ids to restrict
+# hosting on a private server. A lobby still has only one host. Roleplay has none.
+set story_host_profiles ""
+# Opt in to the public directory (same game TCP port must be reachable):
+# set directory_endpoint "<directory-ip>:46060"
+# set public_game_port 46060
+# Community hosts trust the central account authority's pinned public key:
+# set identity_broker "<account-server-ip>:46060"
+# set identity_broker_key "<64-hex-character-public-key>"
+# On the central authority only, enable the public directory and whitelisted
+# release downloads on this same TCP endpoint. These folders are operator-owned.
+# set master_directory true
+# set launcher_files "/home/leonida/Launcher"
+# set game_files "/home/leonida/GameFile"
+# Open the configured UDP port as well as TCP when hosting online.
+# Enable a verified model/spawn catalog only after the CND population adapter
+# is tested: set world_population "population.json"
+# Weather 0 leaves native weather unconfigured; supply a verified native hash.
+# set world_weather 0
+
+# Optional local permissions/settings include. add_ace/add_principal are not
+# implemented; dar_core/config.lua currently owns server admin identities.
+# exec permissions.cfg
+
+# Dependencies are resolved before dependents. These start exactly once.
+ensure dar_core
+ensure dar_jobs
+ensure dar_housing
+ensure dar_admin
+# Standard Lua 5.4 compatibility APIs over the authoritative dar_core store.
+# See resources/es_extended/COMPATIBILITY.md before porting third-party scripts.
+ensure mysql-async
+ensure essentialmode
+ensure esplugin_mysql
+ensure async
+ensure es_extended

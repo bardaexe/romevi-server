@@ -18,6 +18,7 @@ use std::{
 };
 
 pub mod game;
+pub mod resource;
 
 mod inspect;
 pub use inspect::inspect;
@@ -79,8 +80,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   the police around the viewer, whose game keeps none of its own) and
 ///   ` *<id>:<amount>` wounds ([`Wound`]) for the viewer's own hostiles,
 ///   each sent once; then the `!` hostiles.
-pub const VERSION: &str = "9";
-const FRAME_LIMIT: usize = 8192;
+/// Protocol 10 adds `RESOURCES`, `FILES`, `FETCH`/`CHUNK` and `EVENT`/`OK`.
+/// Client/shared files are hashed with BLAKE3; server scripts stay private.
+/// `STATE` appends bounded `~<base64 JSON event>` tokens, oldest first.
+/// This remains TCP request/answer; shared-world push transport is separate.
+pub const VERSION: &str = "10";
+pub mod shared_world;
+pub mod datagram;
+pub mod discovery;
+pub const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
@@ -147,6 +155,7 @@ impl PlayerId {
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
+    pub const fn get(self) -> u64 { self.0 }
 }
 
 impl std::fmt::Display for PlayerId {
@@ -185,6 +194,7 @@ pub struct Snapshot {
     pub police_by: Option<PlayerId>,
     /// Damage the server orders on this member's own hostiles.
     pub wounds: Vec<Wound>,
+    pub events: Vec<resource::Event>,
 }
 
 /// A hostile of another player's world, and whose it is.
@@ -220,6 +230,8 @@ pub enum Error {
     Name,
     #[error("invalid session key")]
     Key,
+    #[error("Keep launcher open to play online.")]
+    Launcher,
     #[error("a story host is already connected")]
     HostPresent,
     #[error("the lobby is full")]
@@ -232,6 +244,10 @@ pub enum Error {
     Progress,
     #[error("the sign-in ticket is not valid or has expired")]
     Ticket,
+    #[error("script event rate exceeded")]
+    Rate,
+    #[error("script resource is unavailable")]
+    Resource,
 }
 
 impl Error {
@@ -242,12 +258,15 @@ impl Error {
             Self::Version => "version",
             Self::Name => "name",
             Self::Key => "key",
+            Self::Launcher => "launcher",
             Self::HostPresent => "host-present",
             Self::Full => "full",
             Self::HostOnly => "host-only",
             Self::WrongMode => "wrong-mode",
             Self::Progress => "progress",
             Self::Ticket => "ticket",
+            Self::Rate => "rate",
+            Self::Resource => "resource",
         }
     }
 
@@ -257,12 +276,15 @@ impl Error {
             "version" => Self::Version,
             "name" => Self::Name,
             "key" => Self::Key,
+            "launcher" => Self::Launcher,
             "host-present" => Self::HostPresent,
             "full" => Self::Full,
             "host-only" => Self::HostOnly,
             "wrong-mode" => Self::WrongMode,
             "progress" => Self::Progress,
             "ticket" => Self::Ticket,
+            "rate" => Self::Rate,
+            "resource" => Self::Resource,
             _ => Self::BadFrame,
         }
     }
@@ -309,6 +331,9 @@ pub fn validate_key(value: &str) -> Result<(), Error> {
 pub struct Wire(BufReader<TcpStream>);
 
 impl Wire {
+    /// Hand off a one-shot connection after reading its initial request line.
+    /// Buffered input is discarded; callers must not resume the session protocol.
+    pub fn into_inner(self)->TcpStream{self.0.into_inner()}
     pub fn new(socket: TcpStream) -> io::Result<Self> {
         socket.set_nodelay(true)?;
         socket.set_write_timeout(Some(FRAME_TIMEOUT))?;
@@ -356,6 +381,7 @@ impl Wire {
 }
 
 pub struct Connection {
+    datagrams:Option<datagram::Client>,
     wire: Wire,
     pub player_id: PlayerId,
     address: SocketAddr,
@@ -392,6 +418,11 @@ fn parse_joined(frame: &str) -> Result<(PlayerId, String), Error> {
 }
 
 impl Connection {
+    /// Opaque credential for an authenticated companion channel. Never log it
+    /// or send it to any address other than this connection's server.
+    pub fn channel_identity(&self) -> (SocketAddr, &str, &str) {
+        (self.address, VERSION, &self.token)
+    }
     /// Join the lobby at `address`. A server of another protocol version
     /// refuses with `Error::Version`.
     pub fn join(address: SocketAddr, role: Role, name: &str, key: &str) -> Result<Self, Error> {
@@ -402,6 +433,9 @@ impl Connection {
     /// player profiles checks it and shows the profile's name instead of
     /// `name`; a bad or expired ticket is refused with `Error::Ticket`.
     pub fn join_as(address: SocketAddr, role: Role, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> {
+        Self::join_with_launcher(address,role,name,key,ticket,None)
+    }
+    pub fn join_with_launcher(address:SocketAddr,role:Role,name:&str,key:&str,ticket:Option<&str>,launcher:Option<&str>)->Result<Self,Error>{
         validate_name(name)?;
         validate_key(key)?;
         if let Some(ticket) = ticket {
@@ -410,9 +444,11 @@ impl Connection {
         let mut wire = Wire::new(TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?)?;
         let key = if key.is_empty() { "-" } else { key };
         let ticket = ticket.map(|t| format!(" {t}")).unwrap_or_default();
-        wire.write(&format!("JOIN {VERSION} {} {name} {key}{ticket}", role.name()))?;
+        let launcher=match launcher{Some(value) if value.len()==67 && value.starts_with("l1.") && value[3..].bytes().all(|byte|byte.is_ascii_hexdigit())=>format!(" {value}"),Some(_)=>return Err(Error::Launcher),None=>String::new()};
+        wire.write(&format!("JOIN {VERSION} {} {name} {key}{ticket}{launcher}", role.name()))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
+            datagrams:None,
             wire,
             player_id,
             address,
@@ -433,18 +469,39 @@ impl Connection {
         }
         self.wire = wire;
         self.token = token;
+        self.datagrams=None;
         Ok(())
     }
 
     pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
+        if let Some(datagrams)=self.datagrams.as_mut(){datagrams.send(datagram::MOTION,"POLL")?;}
         self.wire.write("POLL")?;
-        parse_snapshot(&self.wire.read()?)
+        let mut snapshot=parse_snapshot(&self.wire.read()?)?;
+        if let Some(datagrams)=self.datagrams.as_mut(){datagrams.critical(&mut snapshot);}
+        Ok(snapshot)
     }
 
     /// Submit this connection's avatar motion and receive all players' latest state.
     pub fn synchronize(&mut self, world_epoch: u64, motion: Motion) -> Result<Snapshot, Error> {
         let mut frame = format!("SYNC {world_epoch}");
         motion.write(' ', &mut frame)?;
+        if let Some(mut datagrams)=self.datagrams.take(){
+            if !datagrams.expired(){
+                datagrams.send(datagram::MOTION,&frame)?;
+                let mut snapshot=datagrams.snapshot.clone();
+                datagrams.critical(&mut snapshot);
+                if datagrams.reliable.elapsed()>=Duration::from_millis(250){
+                    datagrams.reliable=Instant::now();self.wire.write("POLL")?;
+                    let mut reliable=parse_snapshot(&self.wire.read()?)?;
+                    let events=std::mem::take(&mut reliable.events);let wounds=std::mem::take(&mut reliable.wounds);
+                    if reliable.world_epoch>snapshot.world_epoch||reliable.world_epoch==snapshot.world_epoch&&reliable.revision>=snapshot.revision{snapshot=reliable;}
+                    snapshot.events.extend(events);snapshot.wounds.extend(wounds);
+                }
+                datagrams.snapshot=snapshot.clone();
+                datagrams.snapshot.events.retain(|event|event.name=="leonida:world");datagrams.snapshot.wounds.clear();
+                self.datagrams=Some(datagrams);return Ok(snapshot);
+            }
+        }
         self.wire.write(&frame)?;
         parse_snapshot(&self.wire.read()?)
     }
@@ -530,7 +587,14 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
     let mut hostiles = Vec::new();
     let mut police_by = None;
     let mut wounds = Vec::new();
+    let mut events = Vec::new();
     for player in fields {
+        if let Some(token) = player.strip_prefix('~') {
+            if events.len() == resource::MAX_EVENTS_PER_STATE { return Err(Error::BadFrame); }
+            events.push(resource::Event::parse(token)?);
+            continue;
+        }
+        if !events.is_empty() { return Err(Error::BadFrame); }
         if player.starts_with('^') {
             let id = fight::parse_police_by(player)?;
             if police_by.is_some() || !hostiles.is_empty() || !players.iter().any(|entry: &Player| entry.id == id) {
@@ -595,6 +659,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         hostiles,
         police_by,
         wounds,
+        events,
     })
 }
 

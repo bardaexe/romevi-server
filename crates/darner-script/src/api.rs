@@ -1,0 +1,121 @@
+use std::sync::Arc;
+use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use darner_session::resource::Event;
+use crate::runtime::{Game, Outbound, Resource, Side};
+
+pub(crate) fn install(resource: &Resource, context: (&str, Side), game: Option<Arc<dyn Game>>) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let globals = lua.globals();
+    let citizen = lua.create_table()?;
+    citizen.set("InvokeNative", lua.create_function(|_, _: MultiValue| -> mlua::Result<()> { Err(mlua::Error::runtime("native bridge is unavailable")) })?)?;
+    globals.set("Citizen", citizen)?;
+    let name = context.0.to_owned();
+    globals.set("GetCurrentResourceName", lua.create_function(move |_, ()| Ok(name.clone()))?)?;
+    let state = Arc::clone(&resource.state);
+    globals.set("AddEventHandler", lua.create_function(move |_, (name, handler): (String, Function)| {
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.handlers.values().map(Vec::len).sum::<usize>() >= 256 { return Err(mlua::Error::runtime("handler limit")); }
+        state.handlers.entry(name).or_default().push(handler); Ok(())
+    })?)?;
+    let state = Arc::clone(&resource.state);
+    globals.set("RegisterNetEvent", lua.create_function(move |_, (name, handler): (String, Option<Function>)| {
+        Event::new(&name, Vec::new()).map_err(mlua::Error::external)?;
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.net.len() >= 256 { return Err(mlua::Error::runtime("net event limit")); }
+        state.net.insert(name.clone());
+        if let Some(handler) = handler { state.handlers.entry(name).or_default().push(handler); }
+        Ok(())
+    })?)?;
+    for (name, direction) in [("TriggerEvent", 0), ("TriggerServerEvent", 1), ("TriggerClientEvent", 2)] {
+        let state = Arc::clone(&resource.state);
+        let side = context.1;
+        globals.set(name, lua.create_function(move |lua, mut values: MultiValue| {
+            let name = match values.pop_front() { Some(Value::String(name)) => name.to_str()?.to_owned(), _ => return Err(mlua::Error::runtime("event name required")) };
+            let target = if direction == 2 {
+                match values.pop_front() { Some(Value::Integer(id)) if id == -1 || id > 0 => id, _ => return Err(mlua::Error::runtime("player target required")) }
+            } else { 0 };
+            let args = values.into_iter().map(|v| lua.from_value(v)).collect::<mlua::Result<Vec<serde_json::Value>>>()?;
+            let event = Event::new(&name, args).map_err(mlua::Error::external)?;
+            let outbound = match (direction, side) {
+                (0, _) => Outbound::Local(event),
+                (1, Side::Client) => Outbound::Server(event),
+                (2, Side::Server) => Outbound::Client { target, event },
+                _ => return Err(mlua::Error::runtime("event direction is unavailable on this side")),
+            };
+            let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if state.outgoing.len() >= 256 { return Err(mlua::Error::runtime("outgoing event limit")); }
+            state.outgoing.push_back(outbound); Ok(())
+        })?)?;
+    }
+    if context.1 == Side::Server { crate::api::players(resource)?; }
+    if let Some(game) = game { natives(resource, game)?; }
+    let json = lua.create_table()?;
+    json.set("encode", lua.create_function(|lua, value: Value| {
+        serde_json::to_string(&lua.from_value::<serde_json::Value>(value)?).map_err(mlua::Error::external)
+    })?)?;
+    json.set("decode", lua.create_function(|lua, text: String| {
+        lua.to_value_with(&serde_json::from_str::<serde_json::Value>(&text).map_err(mlua::Error::external)?, mlua::SerializeOptions::new().serialize_none_to_null(false).serialize_unit_to_null(false))
+    })?)?;
+    globals.set("json", json)
+}
+
+fn players(resource: &Resource) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("GetPlayers", lua.create_function(move |_, ()| {
+        Ok(state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.players.iter().map(|p| p.id).collect::<Vec<_>>())
+    })?)?;
+    for name in ["GetPlayerName", "GetPlayerIdentifiers", "GetEntityCoords"] {
+        let state = Arc::clone(&resource.state);
+        lua.globals().set(name, lua.create_function(move |lua, id: u64| {
+            let state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            let player = state.players.iter().find(|p| p.id == id);
+            match name {
+                "GetPlayerName" => lua.to_value(&player.map(|p| &p.name)),
+                "GetPlayerIdentifiers" => lua.to_value(&player.and_then(|p| p.identifier.clone()).into_iter().collect::<Vec<_>>()),
+                _ => match player.and_then(|p| p.coords) {
+                    Some([x,y,z]) => { let t = lua.create_table()?; t.set("x",x)?; t.set("y",y)?; t.set("z",z)?; Ok(Value::Table(t)) },
+                    None => Ok(Value::Nil),
+                },
+            }
+        })?)?;
+    }
+    lua.globals().set("GetPlayerPed", lua.create_function(|_, id: u64| Ok(id))?)?;
+    let teleports = Arc::clone(&resource.state);
+    lua.globals().set("SetEntityCoords", lua.create_function(move |_, (player, x, y, z): (u64, f32, f32, f32)| {
+        let coords = [x, y, z];
+        if !coords.iter().all(|v| v.is_finite() && v.abs() <= 20000.0) { return Err(mlua::Error::runtime("invalid teleport")); }
+        let mut state = teleports.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 { return Err(mlua::Error::runtime("outgoing limit")); }
+        state.outgoing.push_back(Outbound::Teleport { player, coords }); Ok(())
+    })?)?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("DropPlayer", lua.create_function(move |_, (player, reason): (u64, String)| {
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 || reason.len() > 256 { return Err(mlua::Error::runtime("drop limit")); }
+        state.outgoing.push_back(Outbound::Drop { player, reason }); Ok(())
+    })?)?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("RegisterCommand", lua.create_function(move |_, (name, handler, restricted): (String, Function, bool)| {
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.commands.len() >= 64 { return Err(mlua::Error::runtime("command limit")); }
+        state.commands.insert(name, (handler, restricted)); Ok(())
+    })?)
+}
+
+fn natives(resource: &Resource, game: Arc<dyn Game>) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let citizen: mlua::Table = lua.globals().get("Citizen")?;
+    let bridge = Arc::clone(&game);
+    citizen.set("InvokeNative", lua.create_function(move |lua, (hash, args): (u64, MultiValue)| {
+        let args = args.into_iter().map(|v| lua.from_value(v)).collect::<mlua::Result<Vec<_>>>()?;
+        bridge.invoke(hash, args).map_err(mlua::Error::runtime)?.into_iter().map(|v| lua.to_value(&v)).collect::<mlua::Result<MultiValue>>()
+    })?)?;
+    lua.globals().set("Citizen", citizen)?;
+    let bridge = Arc::clone(&game);
+    lua.globals().set("PlayerPedId", lua.create_function(move |_, ()| Ok(bridge.player_ped()))?)?;
+    lua.globals().set("GetEntityCoords", lua.create_function(move |lua, entity: u64| {
+        let [x,y,z] = game.coords(entity).map_err(mlua::Error::runtime)?;
+        let coords = lua.create_table()?; coords.set("x",x)?; coords.set("y",y)?; coords.set("z",z)?; Ok(coords)
+    })?)
+}

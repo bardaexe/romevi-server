@@ -1,0 +1,5 @@
+fx_version 'cerulean'
+game 'darner'
+lua54 'yes'
+dependency 'dar_core'
+server_script 'server.lua'

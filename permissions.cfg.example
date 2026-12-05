@@ -1,0 +1,3 @@
+# Optional include for server.cfg. This is intentionally empty.
+# Configure trusted admin identities in resources/dar_core/config.lua.
+# FiveM add_ace/add_principal permissions are not implemented by this host.

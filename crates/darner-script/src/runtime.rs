@@ -1,0 +1,281 @@
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use darner_session::resource::{Event, cache::CachedResource};
+use crate::{sandbox::Sandbox, manifest::Manifest, scheduler::Task, exports::ExportRegistry};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Side { Client, Server }
+
+#[derive(Clone, Debug)]
+pub struct ScriptPlayer {
+    pub id: u64,
+    pub name: String,
+    pub identifier: Option<String>,
+    pub coords: Option<[f32; 3]>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "direction", rename_all = "snake_case")]
+pub enum Outbound {
+    Server(Event),
+    Client { target: i64, event: Event },
+    Local(Event),
+    Drop { player: u64, reason: String },
+    Teleport { player: u64, coords: [f32; 3] },
+}
+
+pub trait Game: Send + Sync {
+    fn invoke(&self, hash: u64, args: Vec<serde_json::Value>) -> Result<Vec<serde_json::Value>, String>;
+    fn player_ped(&self) -> u64;
+    fn coords(&self, entity: u64) -> Result<[f32; 3], String>;
+}
+
+pub(crate) struct State {
+    pub handlers: BTreeMap<String, Vec<Function>>,
+    pub net: BTreeSet<String>,
+    pub tasks: Vec<Task>,
+    pub outgoing: VecDeque<Outbound>,
+    pub players: Vec<ScriptPlayer>,
+    pub now: Duration,
+    pub commands: BTreeMap<String, (Function, bool)>,
+}
+
+pub(crate) struct Resource {
+    pub vm: Sandbox,
+    pub state: Arc<Mutex<State>>,
+}
+
+pub struct Runtime {
+    pub(crate) resources: BTreeMap<String, Resource>,
+    pub(crate) exports: ExportRegistry,
+    side: Side,
+    budget: Arc<std::sync::atomic::AtomicUsize>,
+    initializer: Option<Arc<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>>,
+    tick_cursor: usize,
+    stopped_outgoing: Vec<Outbound>,
+    pub errors: VecDeque<String>,
+}
+
+impl Runtime {
+    pub fn new(side: Side) -> Self {
+        Self { resources: BTreeMap::new(), exports: ExportRegistry::default(), side, budget: Arc::new(std::sync::atomic::AtomicUsize::new(crate::sandbox::INSTRUCTIONS)), initializer: None, tick_cursor: 0, stopped_outgoing: Vec::new(), errors: VecDeque::new() }
+    }
+
+    pub fn configure(&mut self, initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static) {
+        self.initializer = Some(Arc::new(initialize));
+    }
+
+    pub fn start(&mut self, bundle: &CachedResource, game: Option<Arc<dyn Game>>) -> mlua::Result<()> {
+        let name = &bundle.info.name;
+        darner_session::resource::validate_name(name).map_err(mlua::Error::external)?;
+        if self.resources.contains_key(name) { return Err(mlua::Error::runtime("resource already started")); }
+        let manifest = Manifest::parse(bundle.files.get("fxmanifest.lua").ok_or_else(|| mlua::Error::runtime("missing manifest"))?)?;
+        let resource = Resource { vm: Sandbox::with_budget(Arc::clone(&self.budget))?, state: Arc::new(Mutex::new(State {
+            handlers: BTreeMap::new(), net: BTreeSet::new(), tasks: Vec::new(), outgoing: VecDeque::new(), players: Vec::new(), now: Duration::ZERO, commands: BTreeMap::new(),
+        })) };
+        let initialized = (|| {
+            crate::api::install(&resource, (name, self.side), game)?;
+            crate::exports::install(&resource, name, self.exports.clone())?;
+            crate::scheduler::install(&resource)?;
+            if let Some(initialize) = &self.initializer { initialize(name, &resource.vm.lua)?; }
+            install_require(&resource, (&manifest, bundle))?;
+            let scripts = manifest.shared_scripts.iter().chain(match self.side { Side::Client => &manifest.client_scripts, Side::Server => &manifest.server_scripts });
+            for path in scripts {
+                let bytes = bundle.files.get(path).ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
+                resource.vm.exec(bytes, &format!("@{name}/{path}"))?;
+            }
+            Ok::<(), mlua::Error>(())
+        })();
+        if let Err(error) = initialized {
+            if let Err(cleanup) = self.exports.remove(name) { self.record(format!("{name} startup cleanup: {cleanup}")); }
+            return Err(error);
+        }
+        self.resources.insert(name.clone(), resource);
+        self.dispatch(&Event::new("onResourceStart", vec![serde_json::json!(name)]).map_err(mlua::Error::external)?, None);
+        Ok(())
+    }
+
+    pub fn stop(&mut self, name: &str) -> mlua::Result<()> {
+        if !self.resources.contains_key(name) { return Err(mlua::Error::runtime("resource is not running")); }
+        self.dispatch(&Event::new("onResourceStop", vec![serde_json::json!(name)]).map_err(mlua::Error::external)?, None);
+        let drained: mlua::Result<()> = (|| {
+            if let Some(resource) = self.resources.remove(name) {
+                let mut state = resource.state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                self.stopped_outgoing.extend(state.outgoing.drain(..));
+                if self.stopped_outgoing.len() > 256 { self.stopped_outgoing.truncate(256); self.record("resource stop event limit".into()); }
+            }
+            Ok(())
+        })();
+        let removed = self.exports.remove(name);
+        drained.and(removed)
+    }
+
+    pub fn names(&self) -> Vec<String> { self.resources.keys().cloned().collect() }
+
+    pub fn set_players(&self, players: &[ScriptPlayer]) {
+        for resource in self.resources.values() {
+            if let Ok(mut state) = resource.state.lock() { state.players = players.to_vec(); }
+        }
+    }
+
+    pub fn dispatch(&mut self, event: &Event, source: Option<u64>) {
+        self.emit(event, source, source.is_some());
+    }
+
+    pub fn lifecycle(&mut self, event: &Event, source: u64) {
+        self.emit(event, Some(source), false);
+    }
+
+    fn emit(&mut self, event: &Event, source: Option<u64>, network: bool) {
+        let mut errors = Vec::new();
+        for (name, resource) in &self.resources {
+            let handlers = match resource.state.lock() {
+                Ok(state) if !network || state.net.contains(&event.name) => state.handlers.get(&event.name).cloned().unwrap_or_default(),
+                _ => continue,
+            };
+            for handler in handlers {
+                let result = (|| {
+                    resource.vm.lua.globals().set("source", source.unwrap_or(0))?;
+                    let args = event.args.iter().map(|arg| resource.vm.lua.to_value(arg)).collect::<mlua::Result<MultiValue>>()?;
+                    let thread = resource.vm.lua.create_thread(handler)?;
+                    resource.vm.resume(&thread, args)?;
+                    if thread.status() == mlua::ThreadStatus::Resumable { return Err(mlua::Error::runtime("event handlers must schedule Wait in CreateThread")); }
+                    Ok(())
+                })();
+                // Clear source even when the handler errors.
+                if let Err(error) = resource.vm.lua.globals().set("source", 0) { errors.push(format!("{name}: {error}")); }
+                if let Err(error) = result { errors.push(format!("{name}/{}: {error}", event.name)); }
+            }
+        }
+        for error in errors { self.record(error); }
+    }
+
+    pub fn tick(&mut self, now: Duration, budget: Duration) {
+        let started = Instant::now();
+        let mut errors = Vec::new();
+        let names = self.names();
+        let mut processed = 0;
+        for offset in 0..names.len() {
+            if started.elapsed() >= budget { break; }
+            let name = &names[(self.tick_cursor + offset) % names.len()];
+            let Some(resource) = self.resources.get(name) else { continue; };
+            for error in crate::scheduler::tick(resource, (now, started + budget)) { errors.push(format!("{name}: {error}")); }
+            processed += 1;
+        }
+        if !names.is_empty() { self.tick_cursor = (self.tick_cursor + processed) % names.len(); }
+        for error in errors { self.record(error); }
+    }
+
+    pub fn drain(&mut self) -> Vec<Outbound> {
+        let mut output = std::mem::take(&mut self.stopped_outgoing);
+        for resource in self.resources.values() {
+            if let Ok(mut state) = resource.state.lock() { output.extend(state.outgoing.drain(..)); }
+        }
+        output
+    }
+
+    pub(crate) fn record(&mut self, error: String) {
+        if self.errors.len() == 64 { self.errors.pop_front(); }
+        self.errors.push_back(error);
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        for name in self.names() {
+            if let Err(error) = self.stop(&name) { eprintln!("resource {name} teardown failed: {error}"); }
+        }
+    }
+}
+
+fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> mlua::Result<()> {
+    let files: BTreeMap<String, Vec<u8>> = input.0.shared_scripts.iter().chain(&input.0.client_scripts).chain(&input.0.server_scripts)
+        .filter_map(|path| input.1.files.get(path).map(|bytes| (path.clone(), bytes.clone()))).collect();
+    let cache = resource.vm.lua.create_table()?;
+    resource.vm.lua.globals().set("require", resource.vm.lua.create_function(move |lua, name: String| {
+        let path = if name.ends_with(".lua") { name } else { format!("{}.lua", name.replace('.', "/")) };
+        if let Some(value) = cache.get::<Option<Value>>(path.as_str())? { return Ok(value); }
+        let bytes = files.get(&path).ok_or_else(|| mlua::Error::runtime("require is limited to declared resource scripts"))?;
+        cache.set(path.as_str(), true)?;
+        let result = lua.load(bytes).set_mode(mlua::ChunkMode::Text).set_name(format!("@{path}")).eval::<Value>();
+        match result {
+            Ok(Value::Nil) => Ok(Value::Boolean(true)),
+            Ok(value) => { cache.set(path, value.clone())?; Ok(value) },
+            Err(error) => { cache.raw_remove(path)?; Err(error) },
+        }
+    })?)
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use super::*;
+    use darner_session::resource::{ResourceInfo,cache::version_hash};
+    fn bundle(name:&str,script:&str)->CachedResource{
+        let files=BTreeMap::from([("fxmanifest.lua".into(),b"server_script 'main.lua'".to_vec()),("main.lua".into(),script.as_bytes().to_vec())]);
+        CachedResource{info:ResourceInfo{name:name.into(),version_hash:version_hash(&files)},files}
+    }
+    #[test]
+    fn runtime_drop_releases_cross_vm_export_callbacks(){
+        let mut runtime=Runtime::new(Side::Server);
+        runtime.start(&bundle("provider",r#"
+            local callback
+            exports('object',function() return {
+                add=function(a,b) return a+b end,
+                register=function(fn) callback=fn end,
+                fire=function(value) return callback(value) end
+            } end)
+        "#),None).unwrap();
+        runtime.start(&bundle("consumer",r#"
+            local object=exports.provider:object()
+            object.register(function(value) return object.add(value,1) end)
+            assert(object.fire(4)==5)
+            exports('call',function() return object.fire(10) end)
+        "#),None).unwrap();
+        let weak=runtime.resources.values().map(|resource|resource.vm.lua.weak()).collect::<Vec<_>>();
+        drop(runtime);
+        assert!(weak.iter().all(|lua|lua.try_upgrade().is_none()),"stopped runtime retained Lua VMs through export/callback cycles");
+    }
+    #[test]
+    fn provider_stop_releases_vm_and_cached_proxy_returns_error(){
+        let mut runtime=Runtime::new(Side::Server);
+        runtime.start(&bundle("provider","exports('object',function() return {value=function() return 7 end} end)"),None).unwrap();
+        runtime.start(&bundle("consumer",r#"
+            local p=exports.provider:object()
+            exports('check',function()
+                local ok,err=pcall(p.value)
+                assert(not ok and tostring(err):find('export resource stopped',1,true))
+                return ok
+            end)
+        "#),None).unwrap();
+        let weak=runtime.resources["provider"].vm.lua.weak();
+        runtime.stop("provider").unwrap();
+        assert!(weak.try_upgrade().is_none(),"consumer's cached export kept stopped provider alive");
+        runtime.start(&bundle("probe","assert(not exports.consumer:check())"),None).unwrap();
+    }
+    #[test]
+    fn failed_initializer_unregisters_and_releases_vm(){
+        let seen=Arc::new(Mutex::new(Vec::new()));let capture=Arc::clone(&seen);
+        let mut runtime=Runtime::new(Side::Server);
+        runtime.configure(move|_,lua|{capture.lock().unwrap().push(lua.weak());Err(mlua::Error::runtime("fixture initialization failure"))});
+        assert!(runtime.start(&bundle("failed",""),None).is_err());
+        assert!(runtime.names().is_empty());
+        assert!(seen.lock().unwrap().iter().all(|lua|lua.try_upgrade().is_none()),"failed initialization retained the exported VM");
+        runtime.configure(|_,_|Ok(()));runtime.start(&bundle("failed","exports('value',function() return 1 end)"),None).unwrap();
+    }
+    #[test]
+    fn stopping_local_handlers_and_tasks_releases_vm_after_stop_event(){
+        let stopped=Arc::new(std::sync::atomic::AtomicUsize::new(0));let capture=Arc::clone(&stopped);
+        let mut runtime=Runtime::new(Side::Server);
+        runtime.configure(move|_,lua|{let capture=Arc::clone(&capture);lua.globals().set("record_stop",lua.create_function(move|_,()|{capture.fetch_add(1,std::sync::atomic::Ordering::SeqCst);Ok(())})?)}) ;
+        runtime.start(&bundle("local_handlers",r#"
+            AddEventHandler('onResourceStop',function(name) if name=='local_handlers' then record_stop() end end)
+            RegisterNetEvent('unused',function() return true end)
+            CreateThread(function() while true do Wait(1000) end end)
+            RegisterCommand('unused',function() end,false)
+        "#),None).unwrap();
+        let weak=runtime.resources["local_handlers"].vm.lua.weak();runtime.stop("local_handlers").unwrap();
+        assert_eq!(stopped.load(std::sync::atomic::Ordering::SeqCst),1);assert!(weak.try_upgrade().is_none());
+        runtime.start(&bundle("local_handlers","AddEventHandler('onResourceStop',function() record_stop() end)"),None).unwrap();
+        drop(runtime);assert_eq!(stopped.load(std::sync::atomic::Ordering::SeqCst),2,"runtime drop skipped onResourceStop");
+    }
+}

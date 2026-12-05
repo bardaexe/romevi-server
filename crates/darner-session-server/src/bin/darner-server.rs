@@ -14,27 +14,12 @@ struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
+    /// Run the public metadata directory. No game keys or profiles are stored.
+    Directory{#[arg(long,default_value="0.0.0.0:46059")]listen:SocketAddr,#[arg(long,hide=true)]allow_local:bool},
+    /// Generate server.cfg and permissions.cfg without overwriting existing files.
+    Init {#[arg(long,default_value=".")] directory:PathBuf},
     /// Start a dedicated server. With no arguments, starts a local Story lobby.
-    Serve {
-        #[arg(long, default_value = DEFAULT_ADDRESS)]
-        listen: SocketAddr,
-        #[arg(long, default_value = "story")]
-        mode: Mode,
-        /// Defaults to 2 in story and 4 in free-roam.
-        #[arg(long)]
-        capacity: Option<usize>,
-        /// Mission table for the Story host: which mission may follow
-        /// which, and the cast a mission needs. Kept with the server, never
-        /// sent to clients. Without it every mission change is accepted.
-        #[arg(long)]
-        missions: Option<PathBuf>,
-        /// Player profiles database: turns on launcher sign-in (`AUTH`).
-        #[arg(long)]
-        accounts: Option<PathBuf>,
-        /// More blocked words for player names, one per line.
-        #[arg(long, requires = "accounts")]
-        blocked_names: Option<PathBuf>,
-    },
+    Serve(ServeOptions),
     /// Print the server's sign-in public key, for the launcher's settings.
     AuthKey {
         #[arg(long)]
@@ -55,16 +40,71 @@ enum Command {
     },
 }
 
+#[derive(Debug, Default, clap::Args)]
+struct ServeOptions {
+    #[arg(long)]launcher_files:Option<PathBuf>,
+    #[arg(long)]game_files:Option<PathBuf>,
+    #[arg(long)]master_directory:bool,
+    /// Transitional existing installations only. New online hosts use accounts.
+    #[arg(long,hide=true)]legacy_access_keys:bool,
+    /// Account ids allowed to occupy the Story host seat (repeat for each host).
+    #[arg(long)]story_host_profile:Vec<u64>,
+    /// Directory to advertise this server to; omitted servers remain private.
+    #[arg(long)]directory:Option<SocketAddr>,
+    #[arg(long)]public_game_port:Option<u16>,
+    #[arg(long)]name:Option<String>,
+    #[arg(long)]
+    udp_listen:Option<SocketAddr>,
+    /// FiveM-style settings and ordered ensure/start resource directives.
+    #[arg(long)]
+    config:Option<PathBuf>,
+    /// Operator-owned, measured population seeds; never imported from a save.
+    #[arg(long)]
+    world_population:Option<PathBuf>,
+    #[arg(long)]
+    world_database:Option<PathBuf>,
+    #[arg(long)]
+    world_weather:Option<u32>,
+    #[arg(long)]
+    require_launcher:bool,
+
+        #[arg(long)]
+        listen: Option<SocketAddr>,
+        #[arg(long)]
+        mode: Option<Mode>,
+        /// Defaults to 2 in story and 4 in free-roam.
+        #[arg(long)]
+        capacity: Option<usize>,
+        /// Mission table for the Story host: which mission may follow
+        /// which, and the cast a mission needs. Kept with the server, never
+        /// sent to clients. Without it every mission change is accepted.
+        #[arg(long)]
+        missions: Option<PathBuf>,
+        /// Player profiles database: turns on launcher sign-in (`AUTH`).
+        #[arg(long)]
+        accounts: Option<PathBuf>,
+        /// More blocked words for player names, one per line.
+        #[arg(long, requires = "accounts")]
+        blocked_names: Option<PathBuf>,
+    /// Directory containing resources.txt and Lua resource folders.
+    #[arg(long)]
+    resources: Option<PathBuf>,
+    /// SQLite database for Lua resources, separate from launcher accounts.
+    #[arg(long)]
+    script_database: Option<PathBuf>,
+    /// Enable authenticated proximity voice (metres), off unless supplied.
+    #[arg(long)]
+    voice_radius: Option<f32>,
+}
+
 fn main() -> Result<()> {
     match Cli::parse().command {
-        Some(Command::Serve {
-            listen,
-            mode,
-            capacity,
-            missions,
-            accounts,
-            blocked_names,
-        }) => serve(listen, mode, capacity, missions, accounts, blocked_names),
+        Some(Command::Directory{listen,allow_local})=>{let directory=darner_session_server::discovery::Directory::bind(listen,allow_local)?;println!("Leonida server directory on {}",directory.local_addr()?);directory.run().context("running server directory")},
+        Some(Command::Init{directory})=>{
+            for path in darner_session_server::config::Settings::initialize(&directory)?{println!("Created {}",path.display());}
+            println!("Review server.cfg, then run: darner-server serve --config server.cfg");Ok(())
+        },
+        Some(Command::Serve(options)) => serve(options),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
         Some(Command::AuthKey { accounts }) => {
             println!("{}", open_accounts(&accounts, None)?.public_key());
@@ -77,18 +117,29 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        None => serve(DEFAULT_ADDRESS.parse()?, Mode::Story, None, None, None, None),
+        None => serve(ServeOptions::default()),
     }
 }
 
-fn serve(
-    listen: SocketAddr,
-    mode: Mode,
-    capacity: Option<usize>,
-    missions: Option<PathBuf>,
-    accounts: Option<PathBuf>,
-    blocked_names: Option<PathBuf>,
-) -> Result<()> {
+fn serve(options: ServeOptions) -> Result<()> {
+    let ServeOptions { launcher_files,game_files,master_directory,legacy_access_keys,story_host_profile,directory,public_game_port,name,udp_listen,config,world_population,world_database,world_weather,require_launcher,listen, mode, capacity, missions, accounts, blocked_names, resources, script_database, voice_radius } = options;
+    let settings=match config{Some(path)=>darner_session_server::config::Settings::load(&path)?,None=>Default::default()};
+    let listen=listen.or(settings.listen).unwrap_or(DEFAULT_ADDRESS.parse()?);
+    let udp_listen=udp_listen.or(settings.udp);
+    let mode=mode.or(settings.mode).unwrap_or(Mode::Story);
+    let capacity=capacity.or(settings.capacity);
+    let accounts=accounts.or(settings.accounts);
+    let resources=resources.or(settings.resources);
+    let script_database=script_database.or(settings.script_database).unwrap_or_else(||"framework.sqlite".into());
+    let world_database=world_database.or(settings.world_database).unwrap_or_else(||"world.sqlite".into());
+    let world_population=world_population.or(settings.world_population);
+    let world_weather=world_weather.or(settings.world_weather);
+    let voice_radius=voice_radius.or(settings.voice_radius);
+    let require_launcher=require_launcher||settings.require_launcher;
+    let directory=directory.or(settings.directory);let public_game_port=public_game_port.or(settings.public_port).unwrap_or(listen.port());let name=name.or(settings.hostname);
+    anyhow::ensure!(directory.is_none()||accounts.is_some(),"public advertisement requires account-backed launcher access");
+    anyhow::ensure!(world_population.is_none()||mode==Mode::FreeRoam,"population is available only in Roleplay");
+    anyhow::ensure!(!require_launcher || accounts.is_some(),"launcher enforcement requires --accounts for the pinned server identity");
     let missions = match missions {
         Some(path) => {
             let text = std::fs::read_to_string(&path)
@@ -104,29 +155,47 @@ fn serve(
     });
     let host_key = env::var("DARNER_COOP_HOST_KEY").unwrap_or_default();
     let guest_key = env::var("DARNER_COOP_GUEST_KEY").unwrap_or_default();
-    let server = Server::bind(ServerOptions {
+    let server_options = ServerOptions {
         listen,
         mode,
         capacity,
         host_key,
         guest_key,
         missions,
-    })
+    };
+    let hosts=if story_host_profile.is_empty(){settings.story_hosts}else{story_host_profile};
+    let server = if accounts.is_some()&&!legacy_access_keys{Server::bind_accounts(server_options,&hosts)}else{Server::bind(server_options)}
     .with_context(|| format!("starting the dedicated server at {listen}"))?;
+    server.set_name(name.as_deref().unwrap_or("Leonida dedicated server"))?;
+    if master_directory||settings.master_directory{server.enable_directory()?;}
+    match (launcher_files.or(settings.launcher_files),game_files.or(settings.game_files)){(Some(launcher),Some(game))=>server.set_downloads(&launcher,&game)?,(None,None)=>{},_=>anyhow::bail!("launcher_files and game_files must be configured together"),}
+    if require_launcher{server.require_launcher();}
+    if mode==Mode::FreeRoam{server.set_world(&world_database,world_weather)?;}
+    if let Some(path)=world_population{server.set_population(&path)?;}
+    if let Some(root) = resources {
+        server.set_resource_list(root, script_database,(!settings.starts.is_empty()).then_some(settings.starts))?;
+        server.resource_console()?;
+    }
+    if let Some(radius) = voice_radius { server.set_voice(radius)?; }
+    let udp=udp_listen.map(|address|server.set_datagrams(address)).transpose()?;
     println!(
-        "Darner dedicated server on {} · {} lobby · {} slots",
+        "{} on {} · {} lobby · {} slots",
+        name.as_deref().unwrap_or("Leonida dedicated server"),
         server.local_addr()?,
         mode.name(),
         capacity
     );
+    if let Some(address)=udp{println!("Authenticated UDP state on {address}; reliable control remains on TCP");}
     if table_size > 0 {
         println!("Mission table · {table_size} missions");
     }
     if let Some(path) = accounts {
         let accounts = open_accounts(&path, blocked_names.as_deref())?;
+        match (settings.identity_broker,settings.identity_broker_key){(Some(address),Some(key))=>accounts.set_identity_broker(address,&key)?,(None,None)=>{},_=>anyhow::bail!("identity_broker and identity_broker_key must be configured together"),}
         println!("Player profiles · {} · sign-in key {}", path.display(), accounts.public_key());
         server.set_accounts(accounts);
     }
+    if let Some(directory)=directory{server.advertise(directory,public_game_port)?;println!("Advertising to directory {directory}; online access uses accounts and live launcher sessions");}
     server.run().context("running the dedicated server")
 }
 
@@ -181,5 +250,5 @@ fn open_accounts(path: &std::path::Path, blocked: Option<&std::path::Path>) -> R
         rules = rules.with_words(&text);
     }
     let store = darner_session_server::accounts::Store::open(path, rules)?;
-    darner_session_server::auth::Auth::new(store, darner_session_server::auth::discord_user)
+    darner_session_server::auth::Auth::local_accounts(store)
 }

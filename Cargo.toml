@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/darner-session", "crates/darner-session-server"]
+members = ["crates/darner-session", "crates/darner-session-server", "crates/darner-script", "crates/darner-script-plugin", "crates/darner-script-loader", "crates/darner-voice"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,9 @@ darner-session = { path = "crates/darner-session" }
 anyhow = "1.0.104"
 clap = { version = "4.6.9", features = ["derive"] }
 thiserror = "2.0.21"
+opus-pure = "0.2.4"
+tracing = "0.1.44"
+windows = "0.62.2"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

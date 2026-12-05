@@ -15,8 +15,13 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+argon2 = "0.5.3"
+zeroize = "1"
 clap.workspace = true
 darner-session.workspace = true
+darner-script = { path = "../darner-script" }
+darner-voice = { path = "../darner-voice" }
+rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }
 getrandom = "0.3"
 hmac = "0.12"
 redb = "2"

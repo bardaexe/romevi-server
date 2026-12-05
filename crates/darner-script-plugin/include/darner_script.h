@@ -1,0 +1,25 @@
+#ifndef DARNER_SCRIPT_H
+#define DARNER_SCRIPT_H
+#include <stdint.h>
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* ABI 1. All calls for a handle occur on its creating script thread.
+ * UTF-8 JSON buffers are borrowed for a call only. No Rust allocation crosses
+ * the boundary. A bridge must never re-enter this DLL. NULL disables natives.
+ * operation: 0=invoke native hash (JSON argument array -> result array),
+ * 1=local ped (-> JSON integer), 2=coords(entity in hash, -> JSON [x,y,z]).
+ * Bridge result is byte count, negative on refusal. Check output capacity.
+ */
+typedef intptr_t (*DarnerNativeBridge)(uint32_t operation, uint64_t hash,
+    const uint8_t *input, size_t input_length, uint8_t *output, size_t capacity);
+uint32_t darner_script_abi_version(void);
+uint64_t darner_script_create(DarnerNativeBridge bridge);
+int32_t darner_script_request(uint64_t handle, const uint8_t *input, size_t length);
+size_t darner_script_read(uint64_t handle, uint8_t *output, size_t capacity);
+void darner_script_destroy(uint64_t handle);
+#ifdef __cplusplus
+}
+#endif
+#endif
