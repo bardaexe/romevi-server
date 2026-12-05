@@ -2,11 +2,51 @@
 
 use crate::{Error, parse_field};
 
-/// Position in title world units and an angle in radians about the world up axis.
+/// How a player on foot moves, as their own game reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Gait {
+    #[default]
+    Still,
+    Walk,
+    Run,
+    Sprint,
+}
+
+/// What a player is doing, as bits of [`Action::flags`].
+pub mod action {
+    pub const JUMPING: u16 = 1 << 0;
+    /// Off the ground and not swimming: falling or thrown.
+    pub const IN_AIR: u16 = 1 << 1;
+    pub const SWIMMING: u16 = 1 << 2;
+    pub const RAGDOLL: u16 = 1 << 3;
+    pub const DEAD: u16 = 1 << 4;
+    pub const AIMING: u16 = 1 << 5;
+    pub const SHOOTING: u16 = 1 << 6;
+    pub const IN_VEHICLE: u16 = 1 << 7;
+}
+
+/// Movement and state beside the pose: world velocity in units per second,
+/// the gait and [`action`] flags.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Action {
+    pub velocity: [f32; 3],
+    pub gait: Gait,
+    pub flags: u16,
+}
+
+impl Action {
+    pub const fn has(&self, flag: u16) -> bool {
+        self.flags & flag != 0
+    }
+}
+
+/// Position in title world units and an angle in radians about the world up
+/// axis, with what the player is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transform {
     position: [f32; 3],
     heading: f32,
+    action: Action,
 }
 
 impl Transform {
@@ -17,7 +57,19 @@ impl Transform {
         {
             return Err(Error::BadFrame);
         }
-        Ok(Self { position, heading })
+        Ok(Self { position, heading, action: Action::default() })
+    }
+
+    /// The same pose with `action` (non-finite velocity is refused).
+    pub fn with_action(self, action: Action) -> Result<Self, Error> {
+        if action.velocity.iter().any(|v| !v.is_finite()) {
+            return Err(Error::BadFrame);
+        }
+        Ok(Self { action, ..self })
+    }
+
+    pub const fn action(self) -> Action {
+        self.action
     }
 
     pub const fn position(self) -> [f32; 3] {
@@ -41,14 +93,21 @@ impl Motion {
         let sequence = parse_field(fields.next())?;
         let transform = match fields.next() {
             Some("-") => None,
-            Some(x) => Some(Transform::new(
-                [
-                    decode(x)?,
-                    decode(fields.next().ok_or(Error::BadFrame)?)?,
-                    decode(fields.next().ok_or(Error::BadFrame)?)?,
-                ],
-                decode(fields.next().ok_or(Error::BadFrame)?)?,
-            )?),
+            Some(x) => {
+                let mut next = || fields.next().ok_or(Error::BadFrame);
+                let position = [decode(x)?, decode(next()?)?, decode(next()?)?];
+                let heading = decode(next()?)?;
+                let velocity = [decode(next()?)?, decode(next()?)?, decode(next()?)?];
+                let gait = match next()? {
+                    "0" => Gait::Still,
+                    "1" => Gait::Walk,
+                    "2" => Gait::Run,
+                    "3" => Gait::Sprint,
+                    _ => return Err(Error::BadFrame),
+                };
+                let flags = u16::from_str_radix(next()?, 16).map_err(|_| Error::BadFrame)?;
+                Some(Transform::new(position, heading)?.with_action(Action { velocity, gait, flags })?)
+            }
             None => return Err(Error::BadFrame),
         };
         Ok(Self {
@@ -70,13 +129,19 @@ impl Motion {
         if let Some(transform) = self.transform {
             let [x, y, z] = transform.position;
             let heading = transform.heading;
+            let Action { velocity: [vx, vy, vz], gait, flags } = transform.action;
             write!(
                 output,
-                "{:08x}{separator}{:08x}{separator}{:08x}{separator}{:08x}",
+                "{:08x}{separator}{:08x}{separator}{:08x}{separator}{:08x}{separator}{:08x}{separator}{:08x}{separator}{:08x}{separator}{}{separator}{:x}",
                 x.to_bits(),
                 y.to_bits(),
                 z.to_bits(),
                 heading.to_bits(),
+                vx.to_bits(),
+                vy.to_bits(),
+                vz.to_bits(),
+                gait as u8,
+                flags,
             )
             .map_err(|_| Error::BadFrame)
         } else {
@@ -92,4 +157,34 @@ fn decode(field: &str) -> Result<f32, Error> {
     }
     let bits = u32::from_str_radix(field, 16).map_err(|_| Error::BadFrame)?;
     Ok(f32::from_bits(bits))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pose_carries_its_action_both_ways() {
+        let action = Action { velocity: [4.2, -1.0, 0.5], gait: Gait::Sprint, flags: action::JUMPING | action::IN_AIR };
+        let transform = Transform::new([1.0, 2.0, 3.0], 0.5).unwrap().with_action(action).unwrap();
+        let motion = Motion { sequence: 9, transform: Some(transform) };
+        for separator in [' ', ':'] {
+            let mut out = String::new();
+            motion.write(separator, &mut out).unwrap();
+            let back = Motion::parse(&mut out.split(separator).skip(1)).unwrap();
+            assert_eq!(back.sequence, 9);
+            assert_eq!(back.transform, Some(transform));
+            assert!(back.transform.unwrap().action().has(action::JUMPING));
+        }
+    }
+
+    #[test]
+    fn a_pose_without_action_fields_is_refused() {
+        let mut out = String::new();
+        let old = Motion { sequence: 1, transform: Some(Transform::new([0.0; 3], 0.0).unwrap()) };
+        old.write(' ', &mut out).unwrap();
+        let fields: Vec<&str> = out.split(' ').skip(1).take(5).collect();
+        assert!(Motion::parse(&mut fields.into_iter()).is_err());
+        assert!(Transform::new([0.0; 3], 0.0).unwrap().with_action(Action { velocity: [f32::NAN, 0.0, 0.0], ..Action::default() }).is_err());
+    }
 }

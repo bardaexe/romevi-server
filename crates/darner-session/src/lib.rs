@@ -25,7 +25,7 @@ pub use inspect::inspect;
 mod control;
 pub use control::Control;
 mod motion;
-pub use motion::{Motion, Transform};
+pub use motion::{action, Action, Gait, Motion, Transform};
 mod story;
 pub use story::{StoryCast, StoryCharacter, StoryState};
 
@@ -50,7 +50,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// another version answers `ERROR version`, and the client never falls back.
 /// Protocol 6 adds each role's character to the Story part of `STATE`, so
 /// the client no longer maps the cast to characters itself.
-pub const VERSION: &str = "6";
+pub const VERSION: &str = "7";
 const FRAME_LIMIT: usize = 1024;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);

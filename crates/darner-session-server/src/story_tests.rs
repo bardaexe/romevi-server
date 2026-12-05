@@ -23,7 +23,7 @@ fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> {
 }
 
 fn sync(epoch: u64, sequence: u32, x: f32) -> String {
-    format!("SYNC {epoch} {sequence} {:08x} 00000000 00000000 00000000", x.to_bits())
+    format!("SYNC {epoch} {sequence} {:08x} 00000000 00000000 00000000 00000000 00000000 00000000 0 0", x.to_bits())
 }
 
 #[test]
@@ -79,8 +79,8 @@ fn other_protocol_versions_and_story_frames_are_refused() {
     let lobby = &server.shared;
     let host = join(lobby, &format!("JOIN {VERSION} host host -")).expect("host");
 
-    // Then: protocol 4 (the client deciding), 5 (the client mapping characters) and unknown versions are refused.
-    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 7 guest guest -", "JOIN 3 guest guest -"] {
+    // Then: protocol 4 (the client deciding), 5 (the client mapping characters), 6 (no speed or gait) and unknown versions are refused.
+    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 8 guest guest -", "JOIN 3 guest guest -"] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
     }
     assert!(matches!(

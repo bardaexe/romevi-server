@@ -24,6 +24,7 @@ const MOTION_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Local avatar transform observed in this title process.
 pub use crate::Transform as AvatarTransform;
+pub use crate::{action, Action, Gait};
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 static ACTIVE: Mutex<Weak<GameLink>> = Mutex::new(Weak::new());
