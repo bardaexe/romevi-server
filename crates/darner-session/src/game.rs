@@ -13,18 +13,23 @@ use std::{
     time::Duration,
 };
 
-use crate::{Connection, Error, Motion, Snapshot, Transform};
+use crate::{Connection, Error, Hostile, Motion, Snapshot, Transform};
 pub use crate::{Control, PlayerId, Role, StoryCast, StoryCharacter, StoryCheckpoint, StoryState};
 
 mod actors;
 pub use actors::{Actors, Apply, GuestSpawn, World};
+mod extras;
+pub use extras::{Crowd, Extras};
 
 const LOBBY_INTERVAL: Duration = Duration::from_secs(1);
 const MOTION_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Local avatar transform observed in this title process.
 pub use crate::Transform as AvatarTransform;
-pub use crate::{action, Action, Gait};
+pub use crate::{
+    action, Action, Combat, Gait, Hostile as HostileReport, Ride, Seen, DRIVER, MAX_HOSTILES, MAX_SEAT,
+    MAX_WANTED,
+};
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
 static ACTIVE: Mutex<Weak<GameLink>> = Mutex::new(Weak::new());
@@ -65,6 +70,9 @@ struct Exchange {
     progress_sent: Option<StoryCheckpoint>,
     /// The world epoch last reported as loaded.
     loaded_sent: Option<u64>,
+    /// The hostiles near the player its title last found, for that world
+    /// epoch; sent once each time the title looks again.
+    nearby: Option<(u64, Vec<Hostile>)>,
     sequence: u32,
     title_attached: bool,
 }
@@ -96,6 +104,24 @@ impl GameLink {
                 transform: avatar,
             },
         ));
+        true
+    }
+
+    /// The people who fight this player near it, as its title found them
+    /// (`DARNER_COOP_HOSTILES`). Sent after the next motion; the server
+    /// decides who else sees them.
+    pub fn update_nearby(&self, world_epoch: u64, hostiles: Vec<Hostile>) -> bool {
+        let Ok(mut exchange) = self.exchange.try_lock() else {
+            return false;
+        };
+        if !exchange
+            .frame
+            .as_ref()
+            .is_some_and(|frame| frame.snapshot.world_epoch == world_epoch)
+        {
+            return false;
+        }
+        exchange.nearby = Some((world_epoch, hostiles));
         true
     }
 
@@ -165,7 +191,7 @@ impl Worker {
         {
             self.0.update_avatar(frame.snapshot.world_epoch, sample());
         }
-        let (motion, control, progress, loaded, title_attached) = {
+        let (motion, control, progress, loaded, title_attached, nearby) = {
             let mut slot = self.0.exchange.lock().unwrap_or_else(|e| e.into_inner());
             let sent = slot.control_sent;
             let control = slot.control.take().filter(|control| sent != Some(*control));
@@ -176,7 +202,7 @@ impl Worker {
                 .motion
                 .map(|(epoch, _)| epoch)
                 .filter(|epoch| sent != Some(*epoch));
-            (slot.motion.take(), control, progress, loaded, slot.title_attached)
+            (slot.motion.take(), control, progress, loaded, slot.title_attached, slot.nearby.take())
         };
         // First, so that the motion below is not ignored as from a world
         // this client has not loaded.
@@ -215,6 +241,10 @@ impl Worker {
             Some((epoch, motion)) => connection.synchronize(epoch, motion)?,
             None => connection.snapshot()?,
         });
+        // After the motion, which the server measures the report against.
+        if let Some((epoch, hostiles)) = nearby.filter(|(epoch, _)| *epoch == snapshot.world_epoch) {
+            connection.report_nearby(epoch, &hostiles)?;
+        }
         self.0
             .exchange
             .lock()

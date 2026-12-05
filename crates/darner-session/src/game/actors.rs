@@ -277,6 +277,7 @@ mod tests {
                         }),
                     },
                 ],
+                hostiles: Vec::new(),
             }),
         }
     }

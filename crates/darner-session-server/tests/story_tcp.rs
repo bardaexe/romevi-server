@@ -107,8 +107,9 @@ fn inspection_requires_the_guest_key_and_current_protocol() {
         ("INSPECT 4 guest-key-1234567\n", "ERROR version"),
         ("INSPECT 5 guest-key-1234567\n", "ERROR version"),
         ("INSPECT 6 guest-key-1234567\n", "ERROR version"),
-        ("INSPECT 7 guest-key-1234567 extra\n", "ERROR frame"),
-        ("INSPECT 7\n", "ERROR frame"),
+        ("INSPECT 7 guest-key-1234567\n", "ERROR version"),
+        ("INSPECT 8 guest-key-1234567 extra\n", "ERROR frame"),
+        ("INSPECT 8\n", "ERROR frame"),
     ] {
         assert_eq!(handshake(server.address, request), expected, "{request}");
     }

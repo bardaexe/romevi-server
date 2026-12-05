@@ -23,7 +23,7 @@ fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> {
 }
 
 fn sync(epoch: u64, sequence: u32, x: f32) -> String {
-    format!("SYNC {epoch} {sequence} {:08x} 00000000 00000000 00000000 00000000 00000000 00000000 0 0", x.to_bits())
+    format!("SYNC {epoch} {sequence} {:08x} 00000000 00000000 00000000 00000000 00000000 00000000 0 0 - -", x.to_bits())
 }
 
 #[test]
@@ -79,8 +79,9 @@ fn other_protocol_versions_and_story_frames_are_refused() {
     let lobby = &server.shared;
     let host = join(lobby, &format!("JOIN {VERSION} host host -")).expect("host");
 
-    // Then: protocol 4 (the client deciding), 5 (the client mapping characters), 6 (no speed or gait) and unknown versions are refused.
-    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 8 guest guest -", "JOIN 3 guest guest -"] {
+    // Then: protocol 4 (the client deciding), 5 (the client mapping characters), 6 (no speed or gait), 7 (no rides,
+    // combat or hostiles) and unknown versions are refused.
+    for frame in ["JOIN 4 guest guest -", "JOIN 5 guest guest -", "JOIN 6 guest guest -", "JOIN 7 guest guest -", "JOIN 9 guest guest -", "JOIN 3 guest guest -"] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
     }
     assert!(matches!(
@@ -309,4 +310,59 @@ fn members_get_checked_motion_and_only_nearby_players() {
     // And: a member that has not loaded the current world sees nobody.
     let late = join(lobby, &format!("JOIN {VERSION} host late -")).expect("late");
     assert!(seen(&late).is_empty());
+}
+
+/// A hostile token at `x` for `NEARBY`.
+fn hostile(id: u32, x: f32) -> String {
+    let mut token = String::new();
+    darner_session::Hostile { id, model: 0xc0, transform: darner_session::Transform::new([x, 0.0, 0.0], 0.0).expect("pose") }
+        .write(&mut token)
+        .expect("ascii");
+    token
+}
+
+#[test]
+fn hostiles_go_only_to_other_members_near_them_while_fresh() {
+    // Given: three free-roam members; a and b stand together, c far away.
+    let server = bind(Mode::FreeRoam, 4);
+    let lobby = &server.shared;
+    let a = join(lobby, &format!("JOIN {VERSION} host a -")).expect("a");
+    let b = join(lobby, &format!("JOIN {VERSION} guest b -")).expect("b");
+    let c = join(lobby, &format!("JOIN {VERSION} guest c -")).expect("c");
+    let epoch = parse_snapshot(&lobby.state(None).expect("state")).expect("wire").world_epoch;
+    for (member, x) in [(&a, 0.0), (&b, 10.0), (&c, 1000.0)] {
+        lobby.request(member, &format!("LOADED {epoch}")).expect("loaded");
+        lobby.request(member, &sync(epoch, 1, x)).expect("pose");
+    }
+    let seen_by = |member: &Member<'_>| parse_snapshot(&lobby.request(member, "POLL").expect("state")).expect("wire").hostiles;
+
+    // When: a reports a cop beside it and one far beyond its reach.
+    let report = format!("NEARBY {epoch} 2 {} {}", hostile(5, 20.0), hostile(6, 900.0));
+    assert_eq!(lobby.request(&a, &report).expect("report"), "OK");
+
+    // Then: b sees the near cop as a's; a does not see its own; c is too far.
+    let near = seen_by(&b);
+    assert_eq!(near.len(), 1);
+    assert_eq!((near[0].owner, near[0].hostile.id), (a.id, 5));
+    assert!(seen_by(&a).is_empty());
+    assert!(seen_by(&c).is_empty());
+
+    // And: a report for another world, too many hostiles, or a stale one is not forwarded.
+    assert!(matches!(lobby.request(&a, &format!("NEARBY {epoch} 9")), Err(Error::BadFrame)));
+    lobby.request(&a, &format!("NEARBY {} 1 {}", epoch + 1, hostile(7, 20.0))).expect("old world, ignored");
+    assert_eq!(seen_by(&b)[0].hostile.id, 5);
+    lobby
+        .lobby
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .seats
+        .get_mut(&a.id)
+        .expect("seat")
+        .nearby_at = Instant::now().checked_sub(validate::NEARBY_FRESH + Duration::from_millis(1));
+    assert!(seen_by(&b).is_empty());
+
+    // An empty report clears what a reported.
+    lobby.request(&a, &report).expect("again");
+    lobby.request(&a, &format!("NEARBY {epoch} 0")).expect("none now");
+    assert!(seen_by(&b).is_empty());
 }

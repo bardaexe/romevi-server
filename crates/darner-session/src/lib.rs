@@ -25,7 +25,10 @@ pub use inspect::inspect;
 mod control;
 pub use control::Control;
 mod motion;
-pub use motion::{action, Action, Gait, Motion, Transform};
+pub use motion::{
+    action, Action, Combat, Gait, Hostile, Motion, Ride, Transform, DRIVER, MAX_HOSTILES,
+    MAX_HOSTILES_SHOWN, MAX_SEAT, MAX_WANTED,
+};
 mod story;
 pub use story::{StoryCast, StoryCharacter, StoryState};
 
@@ -49,9 +52,22 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// published it with `STORY`, is gone from both ends; a server or client of
 /// another version answers `ERROR version`, and the client never falls back.
 /// Protocol 6 adds each role's character to the Story part of `STATE`, so
-/// the client no longer maps the cast to characters itself.
-pub const VERSION: &str = "7";
-const FRAME_LIMIT: usize = 1024;
+/// the client no longer maps the cast to characters itself. Protocol 7 adds
+/// velocity, gait and action flags to the pose.
+///
+/// Protocol 8 adds the world around the players:
+///
+/// - two more pose fields, the vehicle the player sits in ([`Ride`]) and
+///   their fighting state ([`Combat`]: wanted level, weapon, health, aim);
+/// - `NEARBY <epoch> <count> <hostile>...`: up to [`MAX_HOSTILES`] people
+///   who fight the reporting player in its own world (police, attackers),
+///   answered `OK`. The server keeps them briefly, refuses those far from
+///   the reporter, and sends each member the nearest [`MAX_HOSTILES_SHOWN`]
+///   of other players' within its interest, as `!<owner>:<hostile>` tokens
+///   after the players in `STATE`;
+/// - frames of up to 8 KiB, for those.
+pub const VERSION: &str = "8";
+const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
@@ -149,6 +165,29 @@ pub struct Snapshot {
     pub capacity: usize,
     pub story: Option<StoryState>,
     pub players: Vec<Player>,
+    /// Other players' hostiles near this member, as the server chose them.
+    pub hostiles: Vec<Seen>,
+}
+
+/// A hostile of another player's world, and whose it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seen {
+    pub owner: PlayerId,
+    pub hostile: Hostile,
+}
+
+impl Seen {
+    /// The `STATE` token: `!<owner>:<hostile>`.
+    pub fn write(self, output: &mut String) -> Result<(), Error> {
+        use std::fmt::Write as _;
+        write!(output, " !{}:", self.owner).map_err(|_| Error::BadFrame)?;
+        self.hostile.write(output)
+    }
+
+    fn parse(token: &str) -> Result<Self, Error> {
+        let (owner, hostile) = token.strip_prefix('!').and_then(|t| t.split_once(':')).ok_or(Error::BadFrame)?;
+        Ok(Self { owner: PlayerId(parse_field(Some(owner))?), hostile: Hostile::parse(hostile)? })
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -387,6 +426,18 @@ impl Connection {
         self.acknowledged()
     }
 
+    /// Report the people who fight this player near it in its own world.
+    /// The server decides which of them, if any, other players are shown.
+    pub fn report_nearby(&mut self, world_epoch: u64, hostiles: &[Hostile]) -> Result<(), Error> {
+        let mut frame = format!("NEARBY {world_epoch} {}", hostiles.len().min(MAX_HOSTILES));
+        for hostile in hostiles.iter().take(MAX_HOSTILES) {
+            frame.push(' ');
+            hostile.write(&mut frame)?;
+        }
+        self.wire.write(&frame)?;
+        self.acknowledged()
+    }
+
     /// Report that the title has loaded the world of `world_epoch`. Until it
     /// has, the server sends this client no other player's motion and
     /// ignores its own.
@@ -422,7 +473,19 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         Mode::FreeRoam => None,
     };
     let mut players = Vec::new();
+    let mut hostiles = Vec::new();
     for player in fields {
+        if player.starts_with('!') {
+            let seen = Seen::parse(player)?;
+            if hostiles.len() == MAX_HOSTILES_SHOWN || !players.iter().any(|entry: &Player| entry.id == seen.owner) {
+                return Err(Error::BadFrame);
+            }
+            hostiles.push(seen);
+            continue;
+        }
+        if !hostiles.is_empty() {
+            return Err(Error::BadFrame);
+        }
         let mut parts = player.split(':');
         let id = PlayerId(parse_field(parts.next())?);
         let role = parts.next().ok_or(Error::BadFrame)?.parse::<Role>()?;
@@ -458,6 +521,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         capacity,
         story,
         players,
+        hostiles,
     })
 }
 
@@ -489,5 +553,26 @@ mod tests {
         }
         assert!(matches!(parse_joined("ERROR full"), Err(Error::Full)));
         assert!(matches!(parse_joined("ERROR progress 4-5"), Err(Error::Progress)));
+    }
+
+    #[test]
+    fn state_carries_hostiles_after_the_players_they_belong_to() {
+        let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
+        let mut frame = String::from("STATE free-roam 3 1 4 1:host:alpha 2:guest:beta");
+        Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
+        let snapshot = parse_snapshot(&frame).expect("a valid state");
+        assert_eq!(snapshot.players.len(), 2);
+        assert_eq!(snapshot.hostiles, vec![Seen { owner: PlayerId(1), hostile }]);
+
+        // A hostile of nobody listed, or a player after the hostiles, is a bad frame.
+        let mut orphan = String::from("STATE free-roam 3 1 4 2:guest:beta");
+        Seen { owner: PlayerId(1), hostile }.write(&mut orphan).expect("ascii");
+        assert!(matches!(parse_snapshot(&orphan), Err(Error::BadFrame)));
+        assert!(matches!(parse_snapshot(&format!("{frame} 3:guest:gamma")), Err(Error::BadFrame)));
+        let mut many = String::from("STATE free-roam 3 1 4 1:host:alpha");
+        for _ in 0..=MAX_HOSTILES_SHOWN {
+            Seen { owner: PlayerId(1), hostile }.write(&mut many).expect("ascii");
+        }
+        assert!(matches!(parse_snapshot(&many), Err(Error::BadFrame)));
     }
 }

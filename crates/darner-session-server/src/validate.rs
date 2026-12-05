@@ -15,13 +15,19 @@
 //!   it are still listed, without motion, so the client retires their
 //!   replicas.
 //!
+//! - drops a ride or a combat state it does not believe from a pose
+//!   ([`sanitize`]): a vehicle far from its rider, an aim point out of reach;
+//! - keeps of a member's `NEARBY` report only the hostiles near that member
+//!   ([`nearby`]), each with a pose it believes, and forwards them for
+//!   [`NEARBY_FRESH`] after the report.
+//!
 //! The limits are placeholders chosen to be generous, not values measured
 //! in play; tuning them from real sessions (vehicles, aircraft, the map's
 //! real height range) is server-only work.
 
 use std::time::{Duration, Instant};
 
-use darner_session::Transform;
+use darner_session::{Hostile, MAX_HOSTILES, Transform};
 
 /// Metres per second; faster than any vehicle should move between samples.
 pub(crate) const MAX_SPEED: f32 = 150.0;
@@ -35,6 +41,15 @@ pub(crate) const RESYNC_AFTER: Duration = Duration::from_secs(2);
 /// The distance at which a client still shows another player (the radius
 /// the client used itself before the server chose).
 pub(crate) const INTEREST_RADIUS: f32 = 96.0;
+/// How far from the player its vehicle's own position may be (the seat
+/// is some metres from the vehicle's middle in a long one).
+pub(crate) const RIDE_SLACK: f32 = 15.0;
+/// How far from the player the point it aims at may be.
+pub(crate) const AIM_REACH: f32 = 500.0;
+/// How far from the reporting player a hostile may be.
+pub(crate) const REPORT_RADIUS: f32 = 150.0;
+/// How long a `NEARBY` report is forwarded without a newer one.
+pub(crate) const NEARBY_FRESH: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Default)]
 pub(crate) struct MotionCheck {
@@ -82,6 +97,45 @@ impl MotionCheck {
         self.last = None;
         self.failing_since = None;
     }
+}
+
+/// The pose without a ride or combat state the server does not believe.
+pub(crate) fn sanitize(pose: Transform) -> Transform {
+    let at = pose.position();
+    let ride = pose.ride().filter(|ride| between(at, ride.position) <= RIDE_SLACK);
+    let combat = pose
+        .combat()
+        .map(|combat| darner_session::Combat {
+            aim: combat.aim.filter(|aim| between(at, *aim) <= AIM_REACH),
+            ..combat
+        });
+    // Both were checked well formed when parsed; filtering keeps them so.
+    pose.with_ride(ride).and_then(|pose| pose.with_combat(combat)).unwrap_or(pose)
+}
+
+/// The hostiles of a report from a member at `reporter` that the server
+/// forwards: near the reporter, within the map's heights, one per id, each
+/// with its pose sanitised, at most `MAX_HOSTILES`.
+pub(crate) fn nearby(reporter: Transform, reported: Vec<Hostile>) -> Vec<Hostile> {
+    let mut kept: Vec<Hostile> = Vec::new();
+    for hostile in reported {
+        let pose = hostile.transform;
+        if distance(reporter, pose) > REPORT_RADIUS
+            || !HEIGHT.contains(&pose.position()[2])
+            || kept.iter().any(|other| other.id == hostile.id)
+        {
+            continue;
+        }
+        kept.push(Hostile { transform: sanitize(pose), ..hostile });
+        if kept.len() == MAX_HOSTILES {
+            break;
+        }
+    }
+    kept
+}
+
+fn between(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
 pub(crate) fn distance(a: Transform, b: Transform) -> f32 {
@@ -138,6 +192,37 @@ mod tests {
         assert!(!check.accept(at(0.0, -5000.0), start));
         assert!(!check.accept(at(0.0, 20_000.0), start + RESYNC_AFTER * 2));
         assert!(check.accept(at(0.0, 300.0), start + RESYNC_AFTER * 3));
+    }
+
+    #[test]
+    fn a_far_vehicle_or_aim_point_is_dropped_and_the_pose_kept() {
+        use darner_session::{Combat, Ride};
+        let ride = Ride { model: 7, seat: -1, position: [3.0, 0.0, 0.0], rotation: [0.0; 3], velocity: [0.0; 3] };
+        let combat = Combat { wanted: 2, weapon: 9, health: 100, aim: Some([40.0, 0.0, 0.0]) };
+        let pose = at(0.0, 0.0).unwrap().with_ride(Some(ride)).unwrap().with_combat(Some(combat)).unwrap();
+        assert_eq!(sanitize(pose), pose);
+        let far = pose
+            .with_ride(Some(Ride { position: [RIDE_SLACK + 1.0, 0.0, 0.0], ..ride }))
+            .unwrap()
+            .with_combat(Some(Combat { aim: Some([AIM_REACH + 1.0, 0.0, 0.0]), ..combat }))
+            .unwrap();
+        let kept = sanitize(far);
+        assert_eq!(kept.position(), far.position());
+        assert_eq!(kept.ride(), None);
+        assert_eq!(kept.combat(), Some(Combat { aim: None, ..combat }));
+    }
+
+    #[test]
+    fn a_report_keeps_only_hostiles_near_the_reporter_once_each() {
+        let hostile = |id: u32, x: f32| Hostile { id, model: 0xc0, transform: at(x, 0.0).unwrap() };
+        let reporter = at(0.0, 0.0).unwrap();
+        let mut report = vec![hostile(1, 10.0), hostile(1, 11.0), hostile(2, REPORT_RADIUS + 1.0), hostile(3, -20.0)];
+        report.extend((10..30).map(|id| hostile(id, 1.0)));
+        let kept = nearby(reporter, report);
+        assert_eq!(kept.len(), MAX_HOSTILES);
+        assert_eq!((kept[0].id, kept[0].transform.position()[0]), (1, 10.0));
+        assert_eq!(kept[1].id, 3);
+        assert!(kept.iter().all(|h| h.id != 2));
     }
 
     #[test]

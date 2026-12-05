@@ -3,8 +3,11 @@
 //! The client crate (`darner-session`) only knows the wire format and
 //! reports what its title observes; the decisions are made here (who may
 //! host, when the world resets, which motion is accepted, the Story cast).
-//! It speaks protocol 5 only; the old protocol 4, in which the host's client
-//! decided the cast and published it with `STORY`, is refused.
+//! It speaks only its own protocol version (`darner_session::VERSION`, now
+//! 8); every other one is refused, the old protocol 4 (in which the host's
+//! client decided the cast and published it with `STORY`) included. From
+//! protocol 8 it also decides which of the people who fight a player in
+//! that player's world (`NEARBY`) other players see.
 //! This crate is meant to move to its own private repository before the
 //! client is published, so that a published client does not also contain
 //! the server (docs/coop-server-authority.md, "Crate split"). Nothing in the
@@ -23,8 +26,9 @@ use std::{
 };
 
 use darner_session::{
-    Control, Error, MAX_PLAYERS, Mode, Motion, Player, PlayerId, Role, StoryCast, StoryCharacter,
-    StoryCheckpoint, StoryState, VERSION, Wire, parse_field, validate_key, validate_name,
+    Control, Error, Hostile, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, Mode, Motion, Player,
+    PlayerId, Role, Seen, StoryCast, StoryCharacter, StoryCheckpoint, StoryState, VERSION, Wire,
+    parse_field, validate_key, validate_name,
 };
 
 mod cast;
@@ -69,6 +73,10 @@ struct Seat {
     /// The world epoch this member's title last reported loaded.
     loaded: Option<u64>,
     motion: MotionCheck,
+    /// The hostiles this member last reported near it (`NEARBY`), as the
+    /// server accepted them, and when.
+    nearby: Vec<Hostile>,
+    nearby_at: Option<Instant>,
 }
 
 struct Lobby {
@@ -220,6 +228,9 @@ impl Drop for Member<'_> {
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
+        if let Some(seat) = lobby.seats.get_mut(&self.id) {
+            seat.nearby.clear();
+        }
         lobby.revision = lobby.revision.saturating_add(1);
     }
 }
@@ -328,6 +339,8 @@ impl Shared {
                 left: None,
                 loaded: None,
                 motion: MotionCheck::default(),
+                nearby: Vec::new(),
+                nearby_at: None,
             },
         );
         if role == Role::Host && self.mode == Mode::Story {
@@ -415,6 +428,9 @@ impl Shared {
                 if fields.next().is_some() {
                     return Err(Error::BadFrame);
                 }
+                // A ride or combat state the server does not believe is
+                // dropped; the pose itself is checked below.
+                let motion = Motion { transform: motion.transform.map(validate::sanitize), ..motion };
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 let host_present = lobby
                     .players
@@ -449,6 +465,35 @@ impl Shared {
                     }
                 }
                 self.encode_state(&lobby, Some(member.id))
+            }
+            Some("NEARBY") => {
+                let epoch: u64 = parse_field(fields.next())?;
+                let count: usize = parse_field(fields.next())?;
+                if count > MAX_HOSTILES {
+                    return Err(Error::BadFrame);
+                }
+                let reported = (0..count)
+                    .map(|_| Hostile::parse(fields.next().ok_or(Error::BadFrame)?))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+                let world = lobby.world_epoch;
+                let reporter = lobby
+                    .players
+                    .get(&member.id)
+                    .and_then(|player| player.motion)
+                    .and_then(|motion| motion.transform);
+                let seat = lobby.seats.get_mut(&member.id).ok_or(Error::BadFrame)?;
+                // Only from a member in the current world with an accepted
+                // pose, and only those the server believes (`validate`).
+                if epoch == world && seat.loaded == Some(world) {
+                    seat.nearby = reporter.map_or_else(Vec::new, |pose| validate::nearby(pose, reported));
+                    seat.nearby_at = Some(Instant::now());
+                    lobby.revision = lobby.revision.saturating_add(1);
+                }
+                Ok("OK".into())
             }
             Some("LOADED") => {
                 let epoch: u64 = parse_field(fields.next())?;
@@ -576,7 +621,48 @@ impl Shared {
                 motion.write(':', &mut frame)?;
             }
         }
+        for seen in self.hostiles_for(lobby, filter, Instant::now()) {
+            seen.write(&mut frame)?;
+        }
         Ok(frame)
+    }
+
+    /// The other players' hostiles a member is sent: those still fresh
+    /// (`validate::NEARBY_FRESH`), within its interest, nearest first, at
+    /// most `MAX_HOSTILES_SHOWN`. Inspection (`None`) sees the first of all.
+    /// A member that has not loaded the world or has no pose sees none.
+    fn hostiles_for(
+        &self,
+        lobby: &Lobby,
+        filter: Option<(PlayerId, Option<darner_session::Transform>)>,
+        now: Instant,
+    ) -> Vec<Seen> {
+        let mut seen: Vec<(f32, Seen)> = Vec::new();
+        for (owner, seat) in &lobby.seats {
+            let fresh = seat
+                .nearby_at
+                .is_some_and(|at| now.saturating_duration_since(at) <= validate::NEARBY_FRESH);
+            if !fresh || seat.left.is_some() {
+                continue;
+            }
+            for hostile in &seat.nearby {
+                let distance = match filter {
+                    None => 0.0,
+                    Some((viewer, _)) if viewer == *owner => continue,
+                    Some((_, None)) => continue,
+                    Some((_, Some(pose))) => {
+                        let distance = validate::distance(pose, hostile.transform);
+                        if distance > validate::INTEREST_RADIUS {
+                            continue;
+                        }
+                        distance
+                    }
+                };
+                seen.push((distance, Seen { owner: *owner, hostile: *hostile }));
+            }
+        }
+        seen.sort_by(|a, b| a.0.total_cmp(&b.0));
+        seen.into_iter().take(MAX_HOSTILES_SHOWN).map(|(_, seen)| seen).collect()
     }
 }
 
@@ -594,6 +680,8 @@ impl Lobby {
         }
         for seat in self.seats.values_mut() {
             seat.motion.restart();
+            seat.nearby.clear();
+            seat.nearby_at = None;
         }
     }
 
