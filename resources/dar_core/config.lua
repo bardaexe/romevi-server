@@ -6,6 +6,9 @@ Config = {
     PaycheckMilliseconds = 300000,
     SellMultiplier = 0.6,
     Admins = {}, -- Verified leonida:<account id> identifiers; never sent to clients.
+    -- Set a measured server spawn before enabling native Roleplay entry.
+    -- RoleplaySpawn = {position={x,y,z}, heading=radians},
+    RoleplaySpawn = nil,
     Items = {
         water = { label = 'Water', weight = 500 },
         bread = { label = 'Bread', weight = 250 }

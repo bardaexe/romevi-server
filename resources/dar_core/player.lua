@@ -6,6 +6,12 @@ function DAR.GetPlayers()
     table.sort(ids)
     return ids
 end
+function DAR.GetActivePlayers()
+    local ids={}
+    for id,player in pairs(players) do if player.isReady() then ids[#ids+1]=id end end
+    table.sort(ids)
+    return ids
+end
 function DAR.LoadPlayer(id, selected)
     if players[id] then return players[id] end
     local identifiers = GetPlayerIdentifiers(id)
@@ -21,6 +27,9 @@ function DAR.LoadPlayer(id, selected)
         inventory = {}, job = { name = 'unemployed', grade = 0, duty = false }
     }
     local player = { source = id, identifier = identifier }
+    local nativeReady=GetGameMode()~='free-roam'
+    function player.isReady() return nativeReady end
+    function player.setReady() nativeReady=true end
     function player.getIdentifier() return identifier end
     function player.getName() return record.name end
     function player.getData() return DAR.Copy(record) end
@@ -107,6 +116,12 @@ function DAR.LoadPlayer(id, selected)
 end
 AddEventHandler('playerJoining', function() DAR.LoadPlayer(source) end)
 AddEventHandler('playerDropped', function() players[source] = nil end)
+-- Local lifecycle event from the resource host; it is never registered as a
+-- network event, and character selection alone does not dispatch it.
+AddEventHandler('dar:nativeEntered',function()
+    local player=players[source]
+    if player then player.setReady() end
+end)
 CreateThread(function() for _, id in ipairs(GetPlayers()) do DAR.LoadPlayer(id) end end)
 DAR.RegisterServerCallback('dar:getPlayerData', function(id, reply)
     reply(true, DAR.GetPlayerFromId(id).getData())

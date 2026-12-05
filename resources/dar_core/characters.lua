@@ -36,6 +36,18 @@ local function appearance(value)
     end
     return result
 end
+local function entryData(data)
+    local result=DAR.Copy(data)
+    result.selection=nil
+    result.spawn=nil
+    local spawn=DAR.GetConfig().RoleplaySpawn
+    if type(spawn)=='table' and type(spawn.position)=='table' and #spawn.position==3 and type(spawn.heading)=='number' and spawn.heading==spawn.heading and math.abs(spawn.heading)<=math.pi*2 then
+        local valid=true
+        for _,value in ipairs(spawn.position) do if type(value)~='number' or value~=value or math.abs(value)>30000 then valid=false end end
+        if valid and spawn.position[3]>=-1000 and spawn.position[3]<=10000 then result.spawn={position={spawn.position[1],spawn.position[2],spawn.position[3]},heading=spawn.heading} end
+    end
+    return result
+end
 DAR.RegisterServerCallback('character:list',function(id,reply)
     local owner=profile(id)
     if not owner then reply(false,'verified Roleplay sign-in required'); return end
@@ -65,6 +77,7 @@ DAR.RegisterServerCallback('character:create',function(id,reply,slot,fields)
         remember(owner,slot)
     })
     DAR.LoadPlayer(id,{identifier=identifier,record=data})
+    data=entryData(data)
     TriggerClientEvent('dar:characterSelected',id,slot,data)
     reply(true,data)
 end)
@@ -77,6 +90,7 @@ DAR.RegisterServerCallback('character:select',function(id,reply,slot)
     data=json.decode(data)
     MySQL.transaction({remember(owner,slot)})
     DAR.LoadPlayer(id,{identifier=identifier,record=data})
+    data=entryData(data)
     TriggerClientEvent('dar:characterSelected',id,slot,data)
     reply(true,data)
 end)

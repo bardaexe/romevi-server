@@ -399,10 +399,10 @@ fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
             .expect("combat")
     };
 
-    // When: b shoots a (friendly fire: a quarter, at most 10).
+    // Roleplay player damage is applied in full, unlike Story friendly fire.
     lobby.request(&b, &format!("HITS {epoch} 1 p{}:40", a.id)).expect("hit");
     // Then: a's health is the server's, whatever a's game claims.
-    assert_eq!(combat(&a, a.id).health, 190);
+    assert_eq!(combat(&a, a.id).health, 160);
     lobby.request(&a, &sync_fighting(epoch, 2, 0.0, 200, 3)).expect("a claims full health and gets wanted");
     assert!(combat(&a, a.id).health < 200);
 
@@ -466,4 +466,31 @@ fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
     }
     // A plain join still works next to profiles.
     assert!(join(&server.shared, &format!("JOIN {VERSION} guest plain -")).is_ok());
+}
+
+#[test]
+fn roleplay_player_damage_can_be_lethal_while_coop_friendly_fire_stays_reduced(){
+    for (mode,remaining) in [(Mode::Story,190),(Mode::FreeRoam,160)] {
+        let server=bind(mode,2);let shared=&server.shared;
+        let shooter=join(shared,&format!("JOIN {VERSION} host shooter -")).unwrap();
+        let target=join(shared,&format!("JOIN {VERSION} guest target -")).unwrap();
+        let epoch=parse_snapshot(&shared.state(None).unwrap()).unwrap().world_epoch;
+        for (member,x) in [(&shooter,0.0),(&target,10.0)]{shared.request(member,&format!("LOADED {epoch}")).unwrap();shared.request(member,&sync_fighting(epoch,1,x,200,0)).unwrap();}
+        let health=|member:&Member<'_>,id:PlayerId|parse_snapshot(&shared.request(member,"POLL").unwrap()).unwrap().players.into_iter().find(|player|player.id==id).and_then(|player|player.motion?.transform?.combat()).unwrap().health;
+        shared.request(&shooter,&format!("HITS {epoch} 1 p{}:40",target.id)).unwrap();assert_eq!(health(&target,target.id),remaining);
+        if mode==Mode::FreeRoam{
+            shared.request(&shooter,&format!("HITS {epoch} 1 p{}:200",target.id)).unwrap();assert_eq!(health(&target,target.id),0);
+            shared.request(&target,&format!("HITS {epoch} 1 p{}:100",shooter.id)).unwrap();assert_eq!(health(&shooter,shooter.id),200);
+        }
+    }
+}
+
+#[test]
+fn roleplay_rejects_self_damage_and_out_of_range_or_old_world_player_hits(){
+    let server=bind(Mode::FreeRoam,2);let shared=&server.shared;
+    let shooter=join(shared,&format!("JOIN {VERSION} guest shooter -")).unwrap();
+    let target=join(shared,&format!("JOIN {VERSION} guest target -")).unwrap();
+    for (member,x) in [(&shooter,0.0),(&target,1000.0)]{shared.request(member,"LOADED 0").unwrap();shared.request(member,&sync_fighting(0,1,x,200,0)).unwrap();}
+    for frame in [format!("HITS 0 1 p{}:100",target.id),format!("HITS 0 1 p{}:100",shooter.id),format!("HITS 1 1 p{}:100",target.id)]{shared.request(&shooter,&frame).unwrap();}
+    for member in [&shooter,&target]{let snapshot=parse_snapshot(&shared.request(member,"POLL").unwrap()).unwrap();let health=snapshot.players.into_iter().find(|player|player.id==member.id).and_then(|player|player.motion?.transform?.combat()).unwrap().health;assert_eq!(health,200);}
 }

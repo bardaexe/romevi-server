@@ -8,7 +8,7 @@ struct Lease {role:Role,profile:Option<u64>,expires:Instant,bound:Option<PlayerI
 #[derive(Default)]
 pub(crate) struct Registry(Mutex<BTreeMap<String,Lease>>);
 impl Registry {
-    fn issue(&self,role:Role,profile:Option<u64>)->Result<String,Error> {
+    pub(super) fn issue(&self,role:Role,profile:Option<u64>)->Result<String,Error> {
         let mut leases=self.0.lock().map_err(|_|Error::Launcher)?;
         let now=Instant::now();leases.retain(|_,lease|lease.expires>now);
         if leases.len()>=128{return Err(Error::Launcher);}

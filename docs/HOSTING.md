@@ -23,12 +23,25 @@ credentials stay private. The launcher pins the account server's public key.
 while the service is stopped. Discord login is disabled in this account mode.
 
 Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
+For Co-op, remove the five ESX compatibility `ensure` lines from the example;
+`es_extended` requires Roleplay. The four `dar_*` resources support Co-op.
 Any signed-in player can occupy an available Story host seat by default.
 Optionally restrict hosting with `set story_host_profiles "account-id,..."`.
 Account registration never grants administrator privileges.
 Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
 build). Roleplay with the framework requires a verified sign-in and selected
 server character; unsigned LAN guests cannot create persistent characters.
+Configure `RoleplaySpawn` in the server-only `dar_core/config.lua` using measured
+coordinates and a heading in radians. A missing or invalid spawn keeps native
+entry blocked. Character selection generates a connection-scoped nonce; the
+client acknowledges it after applying the character, spawn and isolation.
+Only the matching confirmation enables movement. Reconnect invalidates the old
+acknowledgement. Pending characters do not receive periodic job paychecks.
+Roleplay enables full player damage, including lethal hits. The server checks
+active entry, loaded world, range and report rate, then applies health updates.
+Dead players cannot continue reporting player attacks. Story Co-op retains
+reduced friendly-fire damage. Native hit detection and health application must
+also be enabled and verified in the client before this is playable in-game.
 
 ## Resources and configuration
 
@@ -58,6 +71,10 @@ array of measured spawn records: `key`, `kind`, `model`, `pose` (`position`,
 `heading` in radians, `velocity`) and `task`. Allowed kinds are `pedestrian`,
 `vehicle` and `police`; vehicles use `parked`, `drive` or `hold`, pedestrians use
 `wander` or `hold`. A stable key preserves a parked vehicle's saved location.
+Driving vehicles require a nonzero, verified pedestrian `driver_model` hash.
+The vehicle and driver share one identity, pose stream and ownership generation;
+parked vehicles and pedestrians omit that field. Changing the driver under an
+existing spawn key is rejected.
 Changed model/kind/task under the same key fails startup. Unknown or invalid
 model hashes must not be enabled without testing the title adapter.
 

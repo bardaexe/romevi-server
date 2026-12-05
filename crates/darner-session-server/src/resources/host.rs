@@ -4,6 +4,10 @@ use darner_session::{Error, FRAME_LIMIT, resource::{self, Event}};
 use super::{catalog::{self, Bundle}, storage};
 
 pub(super) struct Host {
+    entries:super::entry::Entries,
+    connections:BTreeMap<u64,u64>,
+    actions:Vec<WorldAction>,
+    mode:darner_session::Mode,
     pub runtime: Runtime,
     pub bundles: Vec<Bundle>,
     pub queues: BTreeMap<u64, VecDeque<Event>>,
@@ -14,6 +18,7 @@ pub(super) struct Host {
 }
 
 pub(super) enum WorldAction {
+    Enter{player:u64,connection:u64,prepared:super::entry::Prepared},
     Character(u64,bool),
     Drop(u64),
     Teleport(u64, [f32; 3]),
@@ -30,7 +35,7 @@ impl Host {
         let mut runtime = Runtime::new(Side::Server);
         storage::install(&mut runtime, storage::open(&database)?, mode);
         for bundle in &bundles { runtime.start(&bundle.scripts, None).map_err(|e| anyhow::anyhow!("{}: {e}", bundle.client.info.name))?; }
-        Ok(Self { runtime, bundles, queues: BTreeMap::new(), players: BTreeMap::new(), rates: BTreeMap::new(), root,starts })
+        Ok(Self { entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime, bundles, queues: BTreeMap::new(), players: BTreeMap::new(), rates: BTreeMap::new(), root,starts })
     }
 
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
@@ -38,13 +43,27 @@ impl Host {
         let next: BTreeMap<_,_> = players.into_iter().map(|p| (p.id,p)).collect();
         for id in self.players.keys().filter(|id| !next.contains_key(id)) {
             self.runtime.lifecycle(&Event { name: "playerDropped".into(), args: vec![serde_json::json!("disconnected")] }, *id);
-            self.queues.remove(id); self.rates.remove(id);
+            self.queues.remove(id); self.rates.remove(id);self.entries.remove(*id);self.connections.remove(id);
         }
         for id in next.keys().filter(|id| !self.players.contains_key(id)) {
             self.queues.entry(*id).or_default();
             self.runtime.lifecycle(&Event { name: "playerJoining".into(), args: Vec::new() }, *id);
         }
         self.players = next;
+    }
+
+    pub fn connection(&mut self,source:u64,connection:u64){
+        if self.connections.insert(source,connection).is_some_and(|previous|previous!=connection){
+            self.entries.remove(source);self.queues.entry(source).or_default().clear();self.rates.remove(&source);
+            self.runtime.lifecycle(&Event{name:"playerDropped".into(),args:vec![serde_json::json!("reconnected")]},source);
+            self.runtime.lifecycle(&Event{name:"playerJoining".into(),args:Vec::new()},source);
+        }
+    }
+    pub fn entered(&mut self,source:u64,prepared:&super::entry::Prepared){
+        if let Some(event)=self.entries.confirm(source,prepared){
+            self.runtime.lifecycle(&Event{name:"dar:nativeEntered".into(),args:Vec::new()},source);
+            if let Some(queue)=self.queues.get_mut(&source){if queue.len()==resource::MAX_PENDING{queue.pop_front();}queue.push_back(event);}
+        }
     }
 
     pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
@@ -84,6 +103,12 @@ impl Host {
                 while rate.front().is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1)) { rate.pop_front(); }
                 if rate.len() >= resource::MAX_EVENTS_PER_SECOND { return Err(Error::Rate); }
                 rate.push_back(now);
+                if event.name=="dar:characterNativeReady" {
+                    if self.mode!=darner_session::Mode::FreeRoam{return Err(Error::WrongMode);}
+                    let prepared=self.entries.acknowledgement(source,&event.args,now).ok_or(Error::Resource)?;
+                    self.actions.push(WorldAction::Enter{player:source,connection:self.connections.get(&source).copied().unwrap_or(0),prepared});
+                    return Ok("OK".into());
+                }
                 self.runtime.dispatch(&event, Some(source));
                 Ok("OK".into())
             },
@@ -111,7 +136,7 @@ impl Host {
     }
 
     pub fn outgoing(&mut self) -> Vec<WorldAction> {
-        let mut drops = Vec::new();
+        let mut drops = std::mem::take(&mut self.actions);
         // Bound local event chains as well as network event queues.
         for _ in 0..16 {
             let events = self.runtime.drain();
@@ -119,10 +144,13 @@ impl Host {
             for event in events {
                 match event {
                     Outbound::Local(event) => self.runtime.dispatch(&event, None),
-                    Outbound::Client { target, event } => {
+                    Outbound::Client { target, mut event } => {
                         if let Ok(id)=u64::try_from(target){
-                            if event.name=="dar:characterSelected"{drops.push(WorldAction::Character(id,true));}
-                            else if event.name=="dar:characterRequired"{drops.push(WorldAction::Character(id,false));}
+                            if event.name=="dar:characterSelected"{
+                                if self.mode==darner_session::Mode::FreeRoam{if let Err(error)=self.entries.selected(id,&mut event,Instant::now()){eprintln!("Native character preparation rejected: {}",error.code());}}
+                                drops.push(WorldAction::Character(id,false));
+                            }
+                            else if event.name=="dar:characterRequired"{self.entries.remove(id);drops.push(WorldAction::Character(id,false));}
                         }
                         for (id, queue) in &mut self.queues {
                             if target == -1 || u64::try_from(target).ok() == Some(*id) {

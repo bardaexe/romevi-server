@@ -305,6 +305,7 @@ impl Drop for Member<'_> {
 }
 
 impl Shared {
+    fn requires_character(&self)->bool{self.mode==Mode::FreeRoam&&(self.account_only.load(Ordering::Acquire)||self.resources.get().is_some())}
     fn expire_lobby(&self,lobby:&mut Lobby){
         lobby.expire(Instant::now(),self.mode);
         if self.require_launcher.load(Ordering::Acquire){let revoked=lobby.seats.iter().filter_map(|(id,seat)|{let role=lobby.players.get(id)?.role;(!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,role,seat.profile))).then_some(*id)}).collect::<Vec<_>>();for id in revoked{lobby.remove(id,self.mode);}}
@@ -312,7 +313,7 @@ impl Shared {
     fn world_players(&self,lobby:&Lobby)->Vec<(u64,[f32;3])>{
         lobby.players.values().filter_map(|player|{
             let seat=lobby.seats.get(&player.id)?;
-            if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.resources.get().is_some()&&!seat.character_ready){return None;}
+            if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.requires_character()&&!seat.character_ready){return None;}
             if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,player.role,seat.profile)){return None;}
             Some((player.id.get(),player.motion?.transform?.position()))
         }).collect()
@@ -536,6 +537,7 @@ impl Shared {
         seat.token = token.clone();
         seat.connection = connection;
         seat.left = None;
+        if self.mode==Mode::FreeRoam{seat.character_ready=false;seat.loaded=None;seat.motion.restart();if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
         lobby.revision = lobby.revision.saturating_add(1);
         Ok((
             Member {
@@ -568,7 +570,7 @@ impl Shared {
         }
         if matches!(frame.split_whitespace().next(), Some("RESOURCES" | "FILES" | "FETCH" | "EVENT")) {
             return match self.resources.get() {
-                Some(service) => service.frame(member.id, frame),
+                Some(service) => service.frame(member.id,member.connection,frame),
                 None if frame == "RESOURCES" => Ok("RESOURCES 0".into()),
                 None => Err(Error::Resource),
             };
@@ -613,7 +615,7 @@ impl Shared {
                 // motion that passes the server's checks.
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
-                        seat.connection==member.connection && seat.loaded == Some(world) && (self.mode==Mode::Story||self.resources.get().is_none()||seat.character_ready) && seat.motion.accept(motion.transform, now)
+                        seat.connection==member.connection && seat.loaded == Some(world) && (!self.requires_character()||seat.character_ready) && seat.motion.accept(motion.transform, now)
                     });
                 if accepted {
                     let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
@@ -648,10 +650,12 @@ impl Shared {
                 }
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 let world = lobby.world_epoch;
-                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)) {
+                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)&&(!self.requires_character()||seat.character_ready)) {
                     let now = Instant::now();
                     for hit in hits {
-                        lobby.hit(member.id, hit, now);
+                        let target=match hit{Hit::Player(id,_)|Hit::Local(id,_)=>Some(id),Hit::Hostile{..}=>None};
+                        if self.requires_character()&&target.is_some_and(|id|!lobby.seats.get(&id).is_some_and(|seat|seat.character_ready)){continue;}
+                        lobby.hit(member.id,hit,now,self.mode);
                     }
                     lobby.revision = lobby.revision.saturating_add(1);
                 }
@@ -954,10 +958,11 @@ impl Lobby {
     }
 
     /// Judge one hit `shooter`'s game saw (`fights`).
-    fn hit(&mut self, shooter: PlayerId, hit: Hit, now: Instant) {
+    fn hit(&mut self,shooter:PlayerId,hit:Hit,now:Instant,mode:Mode){
         let Some(from) = self.pose(shooter) else {
             return;
         };
+        if mode==Mode::FreeRoam&&self.seats.get(&shooter).is_some_and(|seat|seat.standing.apply(from).combat().is_some_and(|combat|combat.health==0)){return;}
         let reaches = |pose: Option<darner_session::Transform>| {
             pose.is_some_and(|pose| validate::distance(from, pose) <= fights::HIT_REACH)
         };
@@ -965,10 +970,10 @@ impl Lobby {
             return;
         }
         match hit {
-            // Friendly fire is not a crime the two share.
-            Hit::Player(target, amount) if target != shooter && reaches(self.pose(target)) => {
+            Hit::Player(target, amount) if target != shooter && reaches(self.pose(target))&&self.seats.get(&target).is_some_and(|seat|seat.left.is_none()&&seat.connection!=0&&seat.loaded==Some(self.world_epoch)) => {
                 if let Some(seat) = self.seats.get_mut(&target) {
-                    seat.standing.hurt(fights::friendly(amount));
+                    let damage=match mode{Mode::Story=>fights::friendly(amount),Mode::FreeRoam=>amount.min(darner_session::MAX_HIT)};
+                    seat.standing.hurt(damage);
                 }
             }
             Hit::Hostile { owner, id, amount } if owner != shooter => {

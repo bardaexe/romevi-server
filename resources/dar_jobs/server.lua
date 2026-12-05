@@ -9,7 +9,7 @@ end
 CreateThread(function()
     while true do
         Wait(config.PaycheckMilliseconds)
-        for _, id in ipairs(DAR.GetPlayers()) do
+        for _, id in ipairs(DAR.GetActivePlayers()) do
             local player = DAR.GetPlayerFromId(id)
             local job = player.getJob()
             local data = MySQL.scalar('SELECT data FROM dar_jobs WHERE name=?', { job.name })

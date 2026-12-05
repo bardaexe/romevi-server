@@ -6,6 +6,7 @@ use crate::{Server, Shared};
 mod catalog;
 mod host;
 mod storage;
+mod entry;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -14,7 +15,7 @@ mod character_tests;
 mod esx_tests;
 
 enum Request {
-    Frame(u64, String, mpsc::SyncSender<Result<String, Error>>),
+    Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
 }
@@ -28,8 +29,8 @@ impl Service {
         receive.recv_timeout(Duration::from_secs(2)).map_err(|_| Error::Resource)?
     }
 
-    pub fn frame(&self, id: PlayerId, frame: &str) -> Result<String, Error> {
-        self.call(|reply| Request::Frame(id.get(), frame.into(), reply))
+    pub fn frame(&self, id: PlayerId,connection:u64,frame: &str) -> Result<String, Error> {
+        self.call(|reply| Request::Frame(id.get(),connection,frame.into(),reply))
     }
 
     pub fn append(&self, id: PlayerId, frame: String) -> Result<String, Error> {
@@ -90,6 +91,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             }).collect()
         };
         host.players(players);
+        synchronize_connections(&server,&mut host);
         host.runtime.tick(start.elapsed(), Duration::from_millis(5));
         let requests = receive.recv_timeout(Duration::from_millis(10));
         let mut batch = Vec::new();
@@ -111,22 +113,47 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 }).collect()
             };
             host.players(current);
+            synchronize_connections(&server,&mut host);
             match request {
-                Request::Frame(id, frame, reply) => { if reply.send(host.frame(id, &frame)).is_err() { eprintln!("Resource reply receiver closed"); } },
+                Request::Frame(id,connection,frame,reply) => {
+                    let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
+                    let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};
+                    if reply.send(response).is_err(){eprintln!("Resource reply receiver closed");}
+                },
                 Request::Append(id, frame, reply) => { if reply.send(host.append(id, frame)).is_err() { eprintln!("Event reply receiver closed"); } },
                 Request::Console(line) => if let Err(error) = host.console(&line) { eprintln!("Resource console failed: {error}"); },
             }
-            apply(&server, host.outgoing());
+            apply(&server,&mut host);
         }
-        apply(&server, host.outgoing());
+        apply(&server,&mut host);
         drop(server);
     }
 }
 
-fn apply(server: &Shared, actions: Vec<host::WorldAction>) {
+fn synchronize_connections(server:&Shared,host:&mut host::Host){
+    let connections=server.lobby.lock().map(|lobby|lobby.seats.iter().filter(|(_,seat)|seat.left.is_none()&&seat.connection!=0).map(|(id,seat)|(id.get(),seat.connection)).collect::<Vec<_>>()).unwrap_or_default();
+    for (id,connection) in connections{host.connection(id,connection);}
+}
+
+fn apply(server:&Shared,host:&mut host::Host){
+    let actions=host.outgoing();let mut confirmations=Vec::new();
     let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
     for action in actions {
         match action {
+            host::WorldAction::Enter{player,connection,prepared}=>{
+                let id=PlayerId::new(player);let epoch=lobby.world_epoch;
+                if server.mode==darner_session::Mode::FreeRoam {
+                    if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
+                        if !seat.character_ready{
+                            seat.motion.restart();
+                            if !seat.motion.accept(Some(prepared.spawn),Instant::now()){continue;}
+                            seat.character_ready=true;
+                            if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(darner_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
+                        }
+                        confirmations.push((player,prepared));
+                    }
+                }
+            },
             host::WorldAction::Character(id,ready)=>{
                 let id=PlayerId::new(id);
                 if server.mode==darner_session::Mode::FreeRoam {
@@ -145,4 +172,6 @@ fn apply(server: &Shared, actions: Vec<host::WorldAction>) {
             },
         }
     }
+    drop(lobby);
+    for (id,prepared) in confirmations{host.entered(id,&prepared);}
 }

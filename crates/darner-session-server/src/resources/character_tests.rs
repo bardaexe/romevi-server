@@ -62,3 +62,45 @@ fn native_ui_callbacks_are_isolated_and_remembered_slot_survives_server_restart(
     }
     assert!(host.runtime.errors.is_empty(),"{:?}",host.runtime.errors);
 }
+
+#[test]
+fn profile_selection_requires_native_confirmation_and_resume_requires_a_fresh_nonce(){
+    use darner_session::{Motion,Role,Transform};
+    use serde_json::json;
+    let fixture=Fixture::new();let source=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/dar_core");
+    let resource=fixture.0.join("dar_core");std::fs::create_dir(&resource).unwrap();
+    for file in std::fs::read_dir(source).unwrap(){let file=file.unwrap();std::fs::copy(file.path(),resource.join(file.file_name())).unwrap();}
+    let config=resource.join("config.lua");let mut text=std::fs::read_to_string(&config).unwrap();text.push_str("\nConfig.RoleplaySpawn={position={100,200,10},heading=0.5}\n");std::fs::write(config,text).unwrap();
+    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("entry.sqlite"),Mode::FreeRoam,Some(vec!["dar_core".into()])).unwrap();
+    let store=crate::accounts::Store::in_memory();let profile=store.register_login("native_player","hash",1).unwrap().unwrap();
+    let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;
+    let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);
+    let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:crate::MissionTable::default()},&[]).unwrap();
+    server.set_accounts(crate::auth::Auth::local_accounts(store).unwrap());
+    let lease=server.shared.launchers.issue(Role::Guest,Some(profile.id)).unwrap();
+    let (member,resume)=server.shared.join(&format!("JOIN 10 guest native_player - {ticket} {lease}")).unwrap();
+    let id=member.id.get();host.players(vec![darner_script::ScriptPlayer{id,name:"native_player".into(),identifier:Some(format!("leonida:{}",profile.id)),coords:None}]);host.connection(id,member.connection);
+    server.shared.request(&member,"LOADED 0").unwrap();
+    let create=Event::new("dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"jason","components":{}}}])]).unwrap();
+    host.frame(id,&create.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);
+    let selected=host.queues.get_mut(&id).unwrap().drain(..).find(|event|event.name=="dar:characterSelected").unwrap();
+    let selection=selected.args[1]["selection"].clone();assert_eq!(selected.args[1]["spawn"]["position"],json!([100,200,10]));
+    let mut sync="SYNC 0".to_owned();Motion{sequence:1,transform:Some(Transform::new([100.0,200.0,10.0],0.5).unwrap())}.write(' ',&mut sync).unwrap();
+    server.shared.request(&member,&sync).unwrap();assert!(server.shared.lobby.lock().unwrap().players[&member.id].motion.is_none());
+    let ack=Event::new("dar:characterNativeReady",vec![json!(1),selection.clone()]).unwrap();
+    host.frame(id,&ack.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);
+    assert!(server.shared.lobby.lock().unwrap().seats[&member.id].character_ready);
+    assert!(host.queues.get_mut(&id).unwrap().drain(..).any(|event|event.name=="dar:characterEntered"&&event.args==ack.args));
+    let (replacement,_)=server.shared.resume(&format!("RESUME 10 {resume}")).unwrap();
+    assert!(!server.shared.lobby.lock().unwrap().seats[&member.id].character_ready);
+    host.connection(id,replacement.connection);super::apply(&server.shared,&mut host);
+    assert!(host.frame(id,&ack.request().unwrap()).is_err());
+    let choose=Event::new("dar:request",vec![json!(2),json!("character:select"),json!([1])]).unwrap();host.frame(id,&choose.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);
+    let selected=host.queues.get_mut(&id).unwrap().drain(..).find(|event|event.name=="dar:characterSelected").unwrap();
+    assert_ne!(selected.args[1]["selection"],selection);
+    let ack=Event::new("dar:characterNativeReady",vec![json!(1),selected.args[1]["selection"].clone()]).unwrap();
+    host.frame(id,&ack.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);assert!(!server.shared.lobby.lock().unwrap().seats[&member.id].character_ready);
+    server.shared.request(&replacement,"LOADED 0").unwrap();host.frame(id,&ack.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);
+    assert!(server.shared.lobby.lock().unwrap().seats[&member.id].character_ready);
+    assert!(server.shared.request(&member,&sync).is_err());
+}
