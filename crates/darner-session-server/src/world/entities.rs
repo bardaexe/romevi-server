@@ -18,7 +18,7 @@ impl Store {
             let rows=query.query_map([],|row|Ok((row.get::<_,i64>(0)?,row.get::<_,String>(1)?)))?;
             for row in rows {
                 let (stored_id,data)=row?;let id=u64::try_from(stored_id)?;let mut entity:Entity=serde_json::from_str(&data)?;
-                anyhow::ensure!(id!=0&&entity.id==id&&entity.model!=0&&entity.pose.valid(),"invalid persisted entity");
+                anyhow::ensure!(entity.id==id&&entity.valid(),"invalid persisted entity");
                 entity.owner=None;entity.generation=entity.generation.checked_add(1).ok_or_else(||anyhow::anyhow!("ownership generation exhausted"))?;
                 records.insert(id,Record{entity,sequence:0,accepted:now,assigned:now,saved:now,dirty:true});
             }
@@ -39,13 +39,13 @@ impl Store {
             if let Some(id)=existing {
                 let id=u64::try_from(id)?;
                 let record=self.records.get(&id).ok_or_else(||anyhow::anyhow!("stored population key has no entity"))?;
-                anyhow::ensure!(record.entity.kind==spawn.kind&&record.entity.model==spawn.model&&record.entity.task==spawn.task,"population key changed kind, model or task; use a new key");
+                anyhow::ensure!(record.entity.kind==spawn.kind&&record.entity.model==spawn.model&&record.entity.task==spawn.task&&record.entity.driver_model==spawn.driver_model,"population key changed kind, model, driver or task; use a new key");
                 continue;
             }
             anyhow::ensure!(self.records.len()+additions.len()<wire::MAX_ENTITIES,"world entity budget exceeded");
             tx.execute("INSERT INTO world_entities(spawn_key,data) VALUES (?,?)",params![spawn.key,"{}"])?;
             let id=u64::try_from(tx.last_insert_rowid())?;
-            let entity=Entity{id,kind:spawn.kind,model:spawn.model,pose:spawn.pose,task:spawn.task,owner:None,generation:1};
+            let entity=Entity{id,kind:spawn.kind,model:spawn.model,pose:spawn.pose,task:spawn.task,driver_model:spawn.driver_model,owner:None,generation:1};
             tx.execute("UPDATE world_entities SET data=? WHERE id=?",params![serde_json::to_string(&entity)?,i64::try_from(id)?])?;
             additions.push((id,Record{entity,sequence:0,accepted:now,assigned:now,saved:now,dirty:false}));
         }

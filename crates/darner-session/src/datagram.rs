@@ -77,7 +77,7 @@ impl Client {
                 self.pending.remove(&(packet.lane,packet.sequence));self.heard=now;self.spacing=(now.saturating_duration_since(sent)*2).clamp(Duration::from_millis(50),Duration::from_millis(500));
                 match lane {
                     MOTION=>{let snapshot=crate::parse_snapshot(&text)?;if snapshot.world_epoch>self.snapshot.world_epoch||snapshot.world_epoch==self.snapshot.world_epoch&&snapshot.revision>=self.snapshot.revision{self.snapshot=snapshot;}},
-                    ENTITIES=>{let payload=text.strip_prefix("WORLD ").ok_or(Error::BadFrame)?;let state:State=serde_json::from_slice(&crate::resource::decode(payload)?).map_err(|_|Error::BadFrame)?;if state.entities.len()>crate::shared_world::entities::MAX_VISIBLE||state.entities.iter().any(|entity|!entity.pose.valid()){return Err(Error::BadFrame);}self.world=Some(state);},
+                    ENTITIES=>{let payload=text.strip_prefix("WORLD ").ok_or(Error::BadFrame)?;let state:State=serde_json::from_slice(&crate::resource::decode(payload)?).map_err(|_|Error::BadFrame)?;if state.entities.len()>crate::shared_world::entities::MAX_VISIBLE||state.entities.iter().any(|entity|!entity.valid()){return Err(Error::BadFrame);}self.world=Some(state);},
                     _=>return Err(Error::BadFrame),
                 }
             }

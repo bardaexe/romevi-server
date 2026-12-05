@@ -24,16 +24,35 @@ impl Pose {
 }
 #[derive(Clone,Debug,Deserialize,Serialize,PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct Spawn {pub key:String,pub kind:Kind,pub model:u64,pub pose:Pose,pub task:Task}
+pub struct Spawn {
+    pub key:String,pub kind:Kind,pub model:u64,pub pose:Pose,pub task:Task,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub driver_model:Option<u64>,
+}
+fn valid_task(kind:Kind,task:Task,driver:Option<u64>)->bool {
+    match (kind,task,driver) {
+        (Kind::Vehicle,Task::Drive,Some(model))=>model!=0,
+        (Kind::Vehicle,Task::Parked|Task::Hold,None)=>true,
+        (Kind::Pedestrian|Kind::Police,Task::Wander|Task::Hold,None)=>true,
+        _=>false,
+    }
+}
 impl Spawn {
     pub fn valid(&self)->bool{
         !self.key.is_empty()&&self.key.len()<=64&&self.key.bytes().all(|c|c.is_ascii_alphanumeric()||matches!(c,b'-'|b'_'))&&self.model!=0&&self.pose.valid()&&
-        match self.kind{Kind::Vehicle=>matches!(self.task,Task::Drive|Task::Parked|Task::Hold),Kind::Pedestrian|Kind::Police=>matches!(self.task,Task::Wander|Task::Hold)}
+        valid_task(self.kind,self.task,self.driver_model)
     }
 }
 #[derive(Clone,Debug,Deserialize,Serialize,PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct Entity {pub id:u64,pub kind:Kind,pub model:u64,pub pose:Pose,pub task:Task,pub owner:Option<u64>,pub generation:u64}
+pub struct Entity {
+    pub id:u64,pub kind:Kind,pub model:u64,pub pose:Pose,pub task:Task,pub owner:Option<u64>,pub generation:u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub driver_model:Option<u64>,
+}
+impl Entity {
+    pub fn valid(&self)->bool {self.id!=0&&self.generation!=0&&self.model!=0&&self.pose.valid()&&valid_task(self.kind,self.task,self.driver_model)}
+}
 #[derive(Clone,Copy,Debug,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Report {pub id:u64,pub generation:u64,pub sequence:u64,pub pose:Pose}
@@ -70,7 +89,7 @@ impl Connection {
         match parts.next(){Some("ERROR")=>return Err(Error::from_code(parts.next().ok_or(Error::BadFrame)?)),Some("WORLD")=>{},_=>return Err(Error::BadFrame)}
         let payload=parts.next().ok_or(Error::BadFrame)?;if parts.next().is_some(){return Err(Error::BadFrame);}
         let state:State=serde_json::from_slice(&resource::decode(payload)?).map_err(|_|Error::BadFrame)?;
-        if state.world!=update.world||state.entities.len()>MAX_VISIBLE||state.entities.iter().any(|entity|entity.id==0||entity.generation==0||entity.model==0||!entity.pose.valid()){return Err(Error::BadFrame);}
+        if state.world!=update.world||state.entities.len()>MAX_VISIBLE||state.entities.iter().any(|entity|!entity.valid()){return Err(Error::BadFrame);}
         Ok(state)
     }
 }

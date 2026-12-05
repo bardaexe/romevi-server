@@ -40,7 +40,7 @@ fn observe_in(mailbox:&mut Mailbox,id:u64,generation:u64,pose:Pose)->bool{
 #[cfg(test)]mod tests {
     use super::*;use crate::shared_world::entities::{Entity,Kind,Task};
     #[test]fn only_the_current_generation_owner_can_publish_title_observations(){
-        let pose=Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]};let entity=Entity{id:3,kind:Kind::Pedestrian,model:1,pose,task:Task::Wander,owner:Some(9),generation:4};
+        let pose=Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]};let entity=Entity{id:3,kind:Kind::Pedestrian,model:1,driver_model:None,pose,task:Task::Wander,owner:Some(9),generation:4};
         let mut mailbox=Mailbox{local:9,capabilities:1,scene:Some(State{world:"a".repeat(32),revision:1,entities:vec![entity]}),samples:BTreeMap::new()};
         assert!(!observe_in(&mut mailbox,3,3,pose));assert!(!observe_in(&mut mailbox,8,4,pose));assert!(observe_in(&mut mailbox,3,4,pose));assert!(observe_in(&mut mailbox,3,4,pose));assert_eq!(mailbox.samples[&3].sequence,2);
         mailbox.local=10;assert!(!observe_in(&mut mailbox,3,4,pose));

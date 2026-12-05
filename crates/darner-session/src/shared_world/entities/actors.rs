@@ -29,7 +29,7 @@ impl<H:Copy> Actors<H>{
         if self.identity.as_ref()!=Some(&identity){if let Err(error)=self.disconnect(world){return Applied{observations:Vec::new(),error:Some(error)};}self.identity=Some(identity);}
         self.shown.retain(|_,shown|world.alive(shown.handle));
         let wanted=scene.state.entities.iter().filter(|entity|world.capabilities()&capability(entity.kind)!=0).map(|entity|(entity.id,entity)).collect::<BTreeMap<_,_>>();
-        let stale=self.shown.iter().filter(|(id,shown)|wanted.get(id).is_none_or(|entity|entity.model!=shown.entity.model||entity.kind!=shown.entity.kind)).map(|(id,_)|*id).collect::<Vec<_>>();
+        let stale=self.shown.iter().filter(|(id,shown)|wanted.get(id).is_none_or(|entity|entity.model!=shown.entity.model||entity.kind!=shown.entity.kind||entity.driver_model!=shown.entity.driver_model)).map(|(id,_)|*id).collect::<Vec<_>>();
         let mut failure=None;
         for id in stale{if let Some(shown)=self.shown.get(&id){match world.remove(shown.handle){Ok(())=>{self.shown.remove(&id);},Err(error)=>{if failure.is_none(){failure=Some(error);}}}}}
         let mut observations=Vec::new();
@@ -38,7 +38,7 @@ impl<H:Copy> Actors<H>{
             if fresh{match world.spawn(entity){Ok(handle)=>{self.shown.insert(id,Shown{handle,entity:entity.clone(),initialized:false});},Err(error)=>{if failure.is_none(){failure=Some(error);}continue;}}}
             let Some(shown)=self.shown.get_mut(&id) else{continue;};
             // A failed retirement must never reuse the old model as the new one.
-            if shown.entity.model!=entity.model||shown.entity.kind!=entity.kind{continue;}
+            if shown.entity.model!=entity.model||shown.entity.kind!=entity.kind||shown.entity.driver_model!=entity.driver_model{continue;}
             let owned=entity.owner==Some(scene.local);
             let transition=!shown.initialized||shown.entity.owner!=entity.owner||shown.entity.generation!=entity.generation;
             if transition||!owned&&shown.entity.pose!=entity.pose{
@@ -64,7 +64,7 @@ impl<H:Copy> Actors<H>{
         fn sample(&self,handle:u32)->Option<Pose>{self.poses.get(&handle).copied()}
     }
     #[test]fn authority_handover_keeps_handle_reports_actual_pose_and_disconnect_retires_it(){
-        let mut game=Game::default();let mut actors=Actors::default();let mut scene=Scene{local:1,state:State{world:"a".repeat(32),revision:1,entities:vec![Entity{id:3,kind:Kind::Pedestrian,model:7,pose:Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]},task:Task::Wander,owner:Some(2),generation:1}]}};
+        let mut game=Game::default();let mut actors=Actors::default();let mut scene=Scene{local:1,state:State{world:"a".repeat(32),revision:1,entities:vec![Entity{id:3,kind:Kind::Pedestrian,model:7,driver_model:None,pose:Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]},task:Task::Wander,owner:Some(2),generation:1}]}};
         assert!(actors.apply(&mut game,&scene).observations.is_empty());assert_eq!(game.grants,[(1,false)]);
         scene.state.entities[0].owner=Some(1);scene.state.entities[0].generation=2;assert!(actors.apply(&mut game,&scene).error.is_none());assert_eq!(game.next,1);assert_eq!(game.grants,[(1,false),(1,true)]);
         game.poses.get_mut(&1).unwrap().position[0]=1.25;let observed=actors.apply(&mut game,&scene).observations;assert_eq!(observed[0].pose.position[0],1.25);assert_eq!(observed[0].generation,2);

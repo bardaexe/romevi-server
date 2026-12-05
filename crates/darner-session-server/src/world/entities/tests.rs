@@ -1,6 +1,6 @@
 use super::*;
 use wire::{Pose,Report,Task};
-fn spawn()->Spawn{Spawn{key:"measured-car-1".into(),kind:Kind::Vehicle,model:0x1234,pose:Pose{position:[0.0,0.0,0.0],heading:0.0,velocity:[0.0;3]},task:Task::Parked}}
+fn spawn()->Spawn{Spawn{key:"measured-car-1".into(),kind:Kind::Vehicle,model:0x1234,driver_model:None,pose:Pose{position:[0.0,0.0,0.0],heading:0.0,velocity:[0.0;3]},task:Task::Parked}}
 fn update(reports:Vec<Report>)->Update{Update{world:"a".repeat(32),capabilities:wire::VEHICLES,reports}}
 fn report(entity:&Entity,sequence:u64,x:f32)->Report{Report{id:entity.id,generation:entity.generation,sequence,pose:Pose{position:[x,0.0,0.0],..entity.pose}}}
 #[test]
@@ -52,4 +52,27 @@ fn capability_and_interest_gate_ownership_and_catalog_rejects_invalid_seeds(){
     assert!(store.exchange(2,update(vec![]),&[(2,[1000.0;3])],now).unwrap().entities.is_empty());
     let mut bad=spawn();bad.pose.position[0]=f32::NAN;assert!(store.seed(&[bad]).is_err());
     assert!(store.seed(&[spawn(),spawn()]).is_err());assert_eq!(store.records.len(),1);
+}
+#[test]
+fn driving_vehicle_and_driver_keep_one_identity_and_change_owners_together(){
+    let mut vehicle=spawn();vehicle.task=Task::Drive;
+    let mut store=Store::open(Path::new(":memory:")).unwrap();
+    assert!(store.seed(&[vehicle.clone()]).is_err());
+    vehicle.driver_model=Some(0x5678);store.seed(&[vehicle.clone()]).unwrap();
+    let now=Instant::now();let players=[(1,[0.0;3]),(2,[1.0;3])];
+    let first=store.exchange(1,update(vec![]),&players,now).unwrap().entities.remove(0);
+    assert_eq!(first.driver_model,Some(0x5678));assert_eq!(first.owner,Some(1));
+    store.exchange(2,update(vec![]),&players,now).unwrap();
+    store.disconnect(1,&players[1..],now).unwrap();
+    let next=store.exchange(2,update(vec![]),&players[1..],now).unwrap().entities.remove(0);
+    assert_eq!(next.id,first.id);assert_eq!(next.driver_model,first.driver_model);
+    assert_eq!(next.owner,Some(2));assert!(next.generation>first.generation);
+    vehicle.driver_model=Some(0x9999);assert!(store.seed(&[vehicle]).is_err());
+}
+#[test]
+fn parked_catalogs_remain_compatible_and_cannot_acquire_a_driver(){
+    let mut parked=spawn();let encoded=serde_json::to_value(&parked).unwrap();
+    assert!(encoded.get("driver_model").is_none());
+    assert_eq!(serde_json::from_value::<Spawn>(encoded).unwrap(),parked);
+    parked.driver_model=Some(0x5678);assert!(!parked.valid());
 }
