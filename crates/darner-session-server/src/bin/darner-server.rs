@@ -28,6 +28,22 @@ enum Command {
         /// sent to clients. Without it every mission change is accepted.
         #[arg(long)]
         missions: Option<PathBuf>,
+        /// Player profiles database: turns on launcher sign-in (`AUTH`).
+        #[arg(long)]
+        accounts: Option<PathBuf>,
+        /// More blocked words for player names, one per line.
+        #[arg(long, requires = "accounts")]
+        blocked_names: Option<PathBuf>,
+    },
+    /// Print the server's sign-in public key, for the launcher's settings.
+    AuthKey {
+        #[arg(long)]
+        accounts: PathBuf,
+    },
+    /// List the player profiles.
+    Profiles {
+        #[arg(long)]
+        accounts: PathBuf,
     },
     /// List connected players without occupying a lobby seat.
     Inspect {
@@ -46,9 +62,22 @@ fn main() -> Result<()> {
             mode,
             capacity,
             missions,
-        }) => serve(listen, mode, capacity, missions),
+            accounts,
+            blocked_names,
+        }) => serve(listen, mode, capacity, missions, accounts, blocked_names),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
-        None => serve(DEFAULT_ADDRESS.parse()?, Mode::Story, None, None),
+        Some(Command::AuthKey { accounts }) => {
+            println!("{}", open_accounts(&accounts, None)?.public_key());
+            Ok(())
+        }
+        Some(Command::Profiles { accounts }) => {
+            let accounts = open_accounts(&accounts, None)?;
+            for p in accounts.store().profiles()? {
+                println!("{}  {:<20}  {:<5}  discord: {}  last seen {}", p.id, p.name, darner_session::StoryCharacter::wire(p.character), p.discord_name, p.last_seen);
+            }
+            Ok(())
+        }
+        None => serve(DEFAULT_ADDRESS.parse()?, Mode::Story, None, None, None, None),
     }
 }
 
@@ -57,6 +86,8 @@ fn serve(
     mode: Mode,
     capacity: Option<usize>,
     missions: Option<PathBuf>,
+    accounts: Option<PathBuf>,
+    blocked_names: Option<PathBuf>,
 ) -> Result<()> {
     let missions = match missions {
         Some(path) => {
@@ -90,6 +121,11 @@ fn serve(
     );
     if table_size > 0 {
         println!("Mission table · {table_size} missions");
+    }
+    if let Some(path) = accounts {
+        let accounts = open_accounts(&path, blocked_names.as_deref())?;
+        println!("Player profiles · {} · sign-in key {}", path.display(), accounts.public_key());
+        server.set_accounts(accounts);
     }
     server.run().context("running the dedicated server")
 }
@@ -136,4 +172,14 @@ fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn open_accounts(path: &std::path::Path, blocked: Option<&std::path::Path>) -> Result<darner_session_server::auth::Auth> {
+    let mut rules = darner_session_server::names::Rules::default();
+    if let Some(file) = blocked {
+        let text = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+        rules = rules.with_words(&text);
+    }
+    let store = darner_session_server::accounts::Store::open(path, rules)?;
+    darner_session_server::auth::Auth::new(store, darner_session_server::auth::discord_user)
 }

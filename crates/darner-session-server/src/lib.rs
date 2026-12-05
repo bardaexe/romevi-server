@@ -34,6 +34,10 @@ pub use progress::MissionTable;
 use progress::Verdict;
 mod token;
 mod validate;
+pub mod accounts;
+pub mod auth;
+pub mod names;
+pub mod ticket;
 use validate::MotionCheck;
 
 const MAX_SOCKETS: usize = 24;
@@ -95,6 +99,8 @@ struct Shared {
     missions: MissionTable,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
+    /// Profiles and launcher sign-in (`--accounts`); none without it.
+    accounts: std::sync::OnceLock<auth::Auth>,
 }
 
 impl Server {
@@ -122,6 +128,7 @@ impl Server {
             guest_key: options.guest_key,
             missions: options.missions,
             open_sockets: AtomicUsize::new(0),
+            accounts: std::sync::OnceLock::new(),
             lobby: Mutex::new(Lobby {
                 players: BTreeMap::new(),
                 seats: BTreeMap::new(),
@@ -138,6 +145,11 @@ impl Server {
             listener,
             shared: Arc::new(shared),
         })
+    }
+
+    /// Keep profiles and answer the launcher's `AUTH` sign-in.
+    pub fn set_accounts(&self, accounts: auth::Auth) {
+        let _ = self.shared.accounts.set(accounts);
     }
 
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
@@ -220,6 +232,10 @@ impl Shared {
             let response = authenticate(&hello, &self.guest_key)
                 .and_then(|()| self.state(None))
                 .unwrap_or_else(|error| format!("ERROR {}", error.code()));
+            return wire.write(&response);
+        }
+        if hello.split_whitespace().next() == Some("AUTH") {
+            let response = self.accounts.get().map_or_else(|| "ERROR accounts-off".to_owned(), |accounts| accounts.answer(&hello));
             return wire.write(&response);
         }
         let joined = if hello.split_whitespace().next() == Some("RESUME") {
