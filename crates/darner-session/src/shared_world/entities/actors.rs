@@ -27,9 +27,8 @@ impl<H:Copy> Actors<H>{
     pub fn apply<W:World<Handle=H>>(&mut self,world:&mut W,scene:&Scene)->Applied<W::Error>{
         let identity=(scene.state.world.clone(),scene.local);
         if self.identity.as_ref()!=Some(&identity){if let Err(error)=self.disconnect(world){return Applied{observations:Vec::new(),error:Some(error)};}self.identity=Some(identity);}
-        self.shown.retain(|_,shown|world.alive(shown.handle));
         let wanted=scene.state.entities.iter().filter(|entity|world.capabilities()&capability(entity.kind)!=0).map(|entity|(entity.id,entity)).collect::<BTreeMap<_,_>>();
-        let stale=self.shown.iter().filter(|(id,shown)|wanted.get(id).is_none_or(|entity|entity.model!=shown.entity.model||entity.kind!=shown.entity.kind||entity.driver_model!=shown.entity.driver_model)).map(|(id,_)|*id).collect::<Vec<_>>();
+        let stale=self.shown.iter().filter(|(id,shown)|!world.alive(shown.handle)||wanted.get(id).is_none_or(|entity|entity.model!=shown.entity.model||entity.kind!=shown.entity.kind||entity.driver_model!=shown.entity.driver_model)).map(|(id,_)|*id).collect::<Vec<_>>();
         let mut failure=None;
         for id in stale{if let Some(shown)=self.shown.get(&id){match world.remove(shown.handle){Ok(())=>{self.shown.remove(&id);},Err(error)=>{if failure.is_none(){failure=Some(error);}}}}}
         let mut observations=Vec::new();
@@ -40,7 +39,7 @@ impl<H:Copy> Actors<H>{
             // A failed retirement must never reuse the old model as the new one.
             if shown.entity.model!=entity.model||shown.entity.kind!=entity.kind||shown.entity.driver_model!=entity.driver_model{continue;}
             let owned=entity.owner==Some(scene.local);
-            let transition=!shown.initialized||shown.entity.owner!=entity.owner||shown.entity.generation!=entity.generation;
+            let transition=!shown.initialized||shown.entity.owner!=entity.owner||shown.entity.generation!=entity.generation||shown.entity.task!=entity.task;
             if transition||!owned&&shown.entity.pose!=entity.pose{
                 if let Err(error)=world.place(shown.handle,entity){if failure.is_none(){failure=Some(error);}continue;}
             }
@@ -53,12 +52,12 @@ impl<H:Copy> Actors<H>{
 }
 #[cfg(test)]mod tests {
     use super::*;use crate::shared_world::entities::{Kind,State,Task,PEDESTRIANS};
-    #[derive(Default)]struct Game{next:u32,poses:BTreeMap<u32,Pose>,grants:Vec<(u32,bool)>}
+    #[derive(Default)]struct Game{next:u32,poses:BTreeMap<u32,Pose>,grants:Vec<(u32,bool)>,removed:Vec<u32>}
     impl World for Game{
         type Handle=u32;type Error=();fn capabilities(&self)->u8{PEDESTRIANS}
         fn spawn(&mut self,entity:&Entity)->Result<u32,()>{self.next+=1;self.poses.insert(self.next,entity.pose);Ok(self.next)}
         fn alive(&self,handle:u32)->bool{self.poses.contains_key(&handle)}
-        fn remove(&mut self,handle:u32)->Result<(),()>{self.poses.remove(&handle);Ok(())}
+        fn remove(&mut self,handle:u32)->Result<(),()>{self.removed.push(handle);self.poses.remove(&handle);Ok(())}
         fn place(&mut self,handle:u32,entity:&Entity)->Result<(),()>{self.poses.insert(handle,entity.pose);Ok(())}
         fn authority(&mut self,handle:u32,_:&Entity,owned:bool)->Result<(),()>{self.grants.push((handle,owned));Ok(())}
         fn sample(&self,handle:u32)->Option<Pose>{self.poses.get(&handle).copied()}
@@ -68,7 +67,13 @@ impl<H:Copy> Actors<H>{
         assert!(actors.apply(&mut game,&scene).observations.is_empty());assert_eq!(game.grants,[(1,false)]);
         scene.state.entities[0].owner=Some(1);scene.state.entities[0].generation=2;assert!(actors.apply(&mut game,&scene).error.is_none());assert_eq!(game.next,1);assert_eq!(game.grants,[(1,false),(1,true)]);
         game.poses.get_mut(&1).unwrap().position[0]=1.25;let observed=actors.apply(&mut game,&scene).observations;assert_eq!(observed[0].pose.position[0],1.25);assert_eq!(observed[0].generation,2);
+        // A stop/task change must update native AI without requiring handover
+        // or replacing the existing actor.
+        scene.state.entities[0].task=Task::Hold;let grants=game.grants.len();
+        assert!(actors.apply(&mut game,&scene).error.is_none());assert_eq!(game.grants.len(),grants+1);assert_eq!(game.next,1);
         scene.state.entities[0].owner=Some(2);scene.state.entities[0].generation=3;assert!(actors.apply(&mut game,&scene).observations.is_empty());assert_eq!(game.next,1);assert_eq!(game.grants.last(),Some(&(1,false)));
-        actors.disconnect(&mut game).unwrap();assert!(game.poses.is_empty());
+        // A dead driver/handle still requires removal of its attached resources.
+        game.poses.remove(&1);assert!(actors.apply(&mut game,&scene).error.is_none());assert_eq!(game.removed,vec![1]);assert_eq!(game.next,2);
+        actors.disconnect(&mut game).unwrap();assert!(game.poses.is_empty());assert_eq!(game.removed,vec![1,2]);
     }
 }
