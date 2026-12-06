@@ -44,6 +44,7 @@ ensure dar_core
 ensure dar_jobs
 ensure dar_housing
 ensure dar_admin
+ensure dar_chat
 # Standard Lua 5.4 compatibility APIs over the authoritative dar_core store.
 # See resources/es_extended/COMPATIBILITY.md before porting third-party scripts.
 ensure mysql-async

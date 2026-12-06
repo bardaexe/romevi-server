@@ -15,6 +15,8 @@ mod character_tests;
 mod esx_tests;
 #[cfg(test)]
 mod sdk_tests;
+#[cfg(test)]
+mod chat_tests;
 
 enum Request {
     Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),
