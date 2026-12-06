@@ -1,6 +1,6 @@
 [Unit]
 Description=Leonida Discord audit notifications
-After=network-online.target darner-server.service
+After=network-online.target leonida-server.service
 Wants=network-online.target
 
 [Service]

@@ -38,7 +38,7 @@ impl ServerProcess {
     }
 
     fn launch(mode: &str, host_key: &str, guest_key: &str, missions: Option<PathBuf>) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_darner-server"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_leonida-server"));
         command.args(["serve", "--listen", "127.0.0.1:0", "--mode", mode]);
         if let Some(path) = &missions {
             command.arg("--missions").arg(path);
@@ -125,7 +125,7 @@ fn inspection_requires_the_guest_key_and_current_protocol() {
 #[test]
 fn story_cli_rejects_more_than_two_seats() {
     // Given/When: the real CLI is asked for a four-seat Story lobby.
-    let output = Command::new(env!("CARGO_BIN_EXE_darner-server"))
+    let output = Command::new(env!("CARGO_BIN_EXE_leonida-server"))
         .args(["serve", "--listen", "127.0.0.1:0", "--mode", "story", "--capacity", "4"])
         .env_remove("DARNER_COOP_HOST_KEY")
         .env_remove("DARNER_COOP_GUEST_KEY")
@@ -240,7 +240,7 @@ fn server_rejects_old_protocols_and_cli_inspects_the_story_cast() {
     // inspects both occupied seats.
     let v3 = handshake(server.address, "JOIN 3 guest legacy -\n");
     let v4 = handshake(server.address, "JOIN 4 guest legacy -\n");
-    let output = Command::new(env!("CARGO_BIN_EXE_darner-server"))
+    let output = Command::new(env!("CARGO_BIN_EXE_leonida-server"))
         .args(["inspect", "--server", &server.address.to_string()])
         .env_remove("DARNER_COOP_GUEST_KEY")
         .output().expect("inspect CLI");

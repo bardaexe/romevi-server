@@ -1,4 +1,4 @@
-# Copy to server.cfg, then: darner-server serve --config server.cfg
+# Copy to server.cfg, then: leonida-server serve --config server.cfg
 # CLI options override settings here. Paths are relative to this file.
 # This is Leonida's supported Lua 5.4 host, not a FiveM executable.
 sv_hostname "Leonida Roleplay"

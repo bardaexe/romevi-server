@@ -41,8 +41,8 @@ unverified. Population counts default to zero until spawn slots are configured.
 ```
 cargo build --release --locked
 cargo test --release --locked
-target/release/darner-server init --directory .
-target/release/darner-server serve --config server.cfg
+target/release/leonida-server init --directory .
+target/release/leonida-server serve --config server.cfg
 ```
 
 Review the generated configuration before starting. The example uses Roleplay

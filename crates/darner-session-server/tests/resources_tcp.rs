@@ -11,7 +11,7 @@ impl Fixture {
         std::fs::write(root.join("chat/server.lua"),"RegisterNetEvent('chat:send',function(text) TriggerClientEvent('chat:message',-1,source,text) end)").unwrap();
         std::fs::write(root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function() end)").unwrap();
         std::fs::write(root.join("chat/large.txt"),"chunk\n".repeat(4000)).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_darner-server"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_leonida-server"))
             .args(["serve","--listen","127.0.0.1:0","--mode","free-roam","--resources"])
             .arg(&root).arg("--script-database").arg(root.join("framework.sqlite"))
             .arg("--world-database").arg(root.join("world.sqlite"))

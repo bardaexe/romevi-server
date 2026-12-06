@@ -8,10 +8,10 @@ against server-provided content hashes.
 
 ## Start a host
 
-Unpack the matching server package. On Linux, run `chmod +x darner-server`.
-Run `darner-server init --directory .` (Windows: `./darner-server.exe init`).
+Unpack the matching server package. On Linux, run `chmod +x leonida-server`.
+Run `leonida-server init --directory .` (Windows: `./leonida-server.exe init`).
 Existing `server.cfg` and `permissions.cfg` files are preserved.
-Edit `server.cfg`, then run `darner-server serve --config server.cfg`.
+Edit `server.cfg`, then run `leonida-server serve --config server.cfg`.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
@@ -19,7 +19,7 @@ With `accounts_database` configured, online access requires a Leonida account
 and a live launcher session. Shared host/guest passwords are unnecessary.
 Passwords are stored as salted Argon2id hashes; the account database and refresh
 credentials stay private. The launcher pins the account server's public key.
-`darner-server auth-key --accounts profiles.redb` prints that public key; run it
+`leonida-server auth-key --accounts profiles.redb` prints that public key; run it
 while the service is stopped. Discord login is disabled in this account mode.
 
 Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.

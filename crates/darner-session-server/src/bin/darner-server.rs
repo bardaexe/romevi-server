@@ -6,7 +6,7 @@ use darner_session::{DEFAULT_ADDRESS, Mode, Role, StoryCast, StoryCharacter};
 use darner_session_server::{MissionTable, Server, ServerOptions};
 
 #[derive(Debug, Parser)]
-#[command(about = "Dedicated server for private Darner multiplayer sessions")]
+#[command(name = "leonida-server", about = "Dedicated server for Leonida multiplayer sessions")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -35,7 +35,7 @@ enum Command {
         #[arg(long, default_value = DEFAULT_ADDRESS)]
         server: SocketAddr,
         /// Retained for compatibility; read-only inspection has no player name.
-        #[arg(long, default_value = "darner-inspect")]
+        #[arg(long, default_value = "leonida-inspect")]
         name: String,
     },
 }
@@ -102,7 +102,7 @@ fn main() -> Result<()> {
         Some(Command::Directory{listen,allow_local})=>{let directory=darner_session_server::discovery::Directory::bind(listen,allow_local)?;println!("Leonida server directory on {}",directory.local_addr()?);directory.run().context("running server directory")},
         Some(Command::Init{directory})=>{
             for path in darner_session_server::config::Settings::initialize(&directory)?{println!("Created {}",path.display());}
-            println!("Review server.cfg, then run: darner-server serve --config server.cfg");Ok(())
+            println!("Review server.cfg, then run: leonida-server serve --config server.cfg");Ok(())
         },
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
