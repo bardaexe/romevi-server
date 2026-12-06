@@ -1,6 +1,7 @@
 use darner_script::Game;
 
-/// Host callback: operation 0 = invoke hash, 1 = local ped, 2 = coordinates.
+/// Host callback: 0 = legacy invoke, 1 = local ped, 2 = coordinates,
+/// 3 = trusted resource-scoped invoke, 4 = resource cleanup.
 /// Return JSON byte length, or a negative value on failure. The output buffer
 /// has 64 KiB capacity. Callbacks run synchronously on the creating thread.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -21,6 +22,8 @@ impl Bridge {
 
 impl Game for Bridge {
     fn invoke(&self, hash: u64, args: Vec<serde_json::Value>) -> Result<Vec<serde_json::Value>, String> { self.call((0, hash), &args) }
+    fn invoke_for(&self,resource:&str,operation:u64,args:Vec<serde_json::Value>)->Result<Vec<serde_json::Value>,String>{self.call((3,operation),&[serde_json::json!(resource),serde_json::json!(args)])}
+    fn release_resource(&self,resource:&str)->Result<(),String>{let _:Vec<serde_json::Value>=self.call((4,0),&[serde_json::json!(resource)])?;Ok(())}
     fn player_ped(&self) -> u64 { self.call((1, 0), &[]).unwrap_or(0) }
     fn coords(&self, entity: u64) -> Result<[f32; 3], String> { self.call((2, entity), &[]) }
 }

@@ -6,10 +6,25 @@ struct Endpoint { lua: WeakLua, functions: BTreeMap<String, Function>, alive: Ar
 #[derive(Clone, Default)]
 pub(crate) struct ExportRegistry(Arc<Mutex<BTreeMap<String, Endpoint>>>);
 impl ExportRegistry {
+    pub fn boolean(&self,resource:&str,name:&str,source:u64)->mlua::Result<bool>{
+        let endpoint={
+            let resources=self.0.lock().map_err(|error|mlua::Error::runtime(error.to_string()))?;
+            resources.get(resource).and_then(|endpoint|endpoint.functions.get(name).map(|function|(endpoint.lua.clone(),function.clone(),Arc::clone(&endpoint.alive))))
+        };
+        let Some((owner,function,alive))=endpoint else{return Ok(false);};
+        let _owner=owner.try_upgrade().ok_or_else(||mlua::Error::runtime("export resource stopped"))?;
+        if !alive.load(Ordering::Relaxed){return Ok(false);}
+        function.call(i64::try_from(source).map_err(mlua::Error::external)?)
+    }
     pub fn remove(&self, name: &str) -> mlua::Result<()> {
         if let Some(endpoint) = self.0.lock().map_err(|e| mlua::Error::runtime(e.to_string()))?.remove(name) { endpoint.alive.store(false, Ordering::Relaxed); }
         Ok(())
     }
+}
+impl crate::Runtime {
+    /// Ask a trusted server resource for a boolean policy decision. Missing
+    /// resources/exports deny by default; clients never supply the policy name.
+    pub fn export_boolean(&self,resource:&str,name:&str,source:u64)->mlua::Result<bool>{self.exports.boolean(resource,name,source)}
 }
 
 pub(crate) fn install(resource: &Resource, name: &str, registry: ExportRegistry) -> mlua::Result<()> {

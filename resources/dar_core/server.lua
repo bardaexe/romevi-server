@@ -45,3 +45,4 @@ function DAR.SaveStatement(identifier, record)
     return { query = 'INSERT INTO dar_players VALUES (?,?) ON CONFLICT(identifier) DO UPDATE SET data=excluded.data', values = { identifier, json.encode(record) } }
 end
 exports('getSharedObject', function() return DAR end)
+exports('isAdmin', function(id) return DAR.IsAdmin(id) end)

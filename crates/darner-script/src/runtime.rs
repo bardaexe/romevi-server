@@ -17,6 +17,7 @@ pub struct ScriptPlayer {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "direction", rename_all = "snake_case")]
 pub enum Outbound {
+    Log { resource:String, message:String },
     Server(Event),
     Client { target: i64, event: Event },
     Local(Event),
@@ -26,6 +27,8 @@ pub enum Outbound {
 
 pub trait Game: Send + Sync {
     fn invoke(&self, hash: u64, args: Vec<serde_json::Value>) -> Result<Vec<serde_json::Value>, String>;
+    fn invoke_for(&self,_resource:&str,operation:u64,args:Vec<serde_json::Value>)->Result<Vec<serde_json::Value>,String>{self.invoke(operation,args)}
+    fn release_resource(&self,_resource:&str)->Result<(),String>{Ok(())}
     fn player_ped(&self) -> u64;
     fn coords(&self, entity: u64) -> Result<[f32; 3], String>;
 }
@@ -43,6 +46,7 @@ pub(crate) struct State {
 pub(crate) struct Resource {
     pub vm: Sandbox,
     pub state: Arc<Mutex<State>>,
+    game:Option<Arc<dyn Game>>,
 }
 
 pub struct Runtime {
@@ -72,7 +76,7 @@ impl Runtime {
         let manifest = Manifest::parse(bundle.files.get("fxmanifest.lua").ok_or_else(|| mlua::Error::runtime("missing manifest"))?)?;
         let resource = Resource { vm: Sandbox::with_budget(Arc::clone(&self.budget))?, state: Arc::new(Mutex::new(State {
             handlers: BTreeMap::new(), net: BTreeSet::new(), tasks: Vec::new(), outgoing: VecDeque::new(), players: Vec::new(), now: Duration::ZERO, commands: BTreeMap::new(),
-        })) };
+        })),game:game.clone() };
         let initialized = (|| {
             crate::api::install(&resource, (name, self.side), game)?;
             crate::exports::install(&resource, name, self.exports.clone())?;
@@ -88,6 +92,7 @@ impl Runtime {
         })();
         if let Err(error) = initialized {
             if let Err(cleanup) = self.exports.remove(name) { self.record(format!("{name} startup cleanup: {cleanup}")); }
+            if let Some(game)=&resource.game{if let Err(cleanup)=game.release_resource(name){self.record(format!("{name} native cleanup: {cleanup}"));}}
             return Err(error);
         }
         self.resources.insert(name.clone(), resource);
@@ -103,6 +108,8 @@ impl Runtime {
                 let mut state = resource.state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
                 self.stopped_outgoing.extend(state.outgoing.drain(..));
                 if self.stopped_outgoing.len() > 256 { self.stopped_outgoing.truncate(256); self.record("resource stop event limit".into()); }
+                drop(state);
+                if let Some(game)=&resource.game{game.release_resource(name).map_err(mlua::Error::runtime)?;}
             }
             Ok(())
         })();

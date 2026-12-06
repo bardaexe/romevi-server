@@ -1,6 +1,8 @@
 //! Lua 5.4 resource runtime, independent of the title engine.
 #![forbid(unsafe_code)]
 pub mod manifest;
+pub mod native;
+mod output;
 mod sandbox;
 mod runtime;
 mod api;

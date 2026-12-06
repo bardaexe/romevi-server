@@ -103,6 +103,17 @@ impl Host {
                 while rate.front().is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1)) { rate.pop_front(); }
                 if rate.len() >= resource::MAX_EVENTS_PER_SECOND { return Err(Error::Rate); }
                 rate.push_back(now);
+                if event.name=="dar:chatCommand"{
+                    let [serde_json::Value::String(command)]=event.args.as_slice() else{return Err(Error::BadFrame);};
+                    if command.len()>1024||!command.starts_with('/')||command.chars().any(char::is_control){return Err(Error::BadFrame);}
+                    let authorized=self.runtime.export_boolean("dar_core","isAdmin",source).map_err(|error|{eprintln!("Command authorization failed: {error}");Error::Resource})?;
+                    if let Err(error)=self.runtime.command(source,command,authorized){
+                        eprintln!("Player command refused: {error}");
+                        let reply=Event::new("dar:chatLine",vec![serde_json::json!({"author":"Server","text":"Command unavailable or not permitted.","system":true})])?;
+                        if let Some(queue)=self.queues.get_mut(&source){if queue.len()==resource::MAX_PENDING{queue.pop_front();}queue.push_back(reply);}
+                    }
+                    return Ok("OK".into());
+                }
                 if event.name=="dar:characterNativeReady" {
                     if self.mode!=darner_session::Mode::FreeRoam{return Err(Error::WrongMode);}
                     let prepared=self.entries.acknowledgement(source,&event.args,now).ok_or(Error::Resource)?;
@@ -168,6 +179,7 @@ impl Host {
                         }
                     },
                     Outbound::Server(_) => {},
+                    Outbound::Log{resource,message}=>eprintln!("[Lua {resource}] {message}"),
                 }
             }
         }

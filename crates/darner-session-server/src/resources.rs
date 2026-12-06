@@ -13,6 +13,8 @@ mod tests;
 mod character_tests;
 #[cfg(test)]
 mod esx_tests;
+#[cfg(test)]
+mod sdk_tests;
 
 enum Request {
     Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),

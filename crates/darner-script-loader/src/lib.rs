@@ -37,6 +37,7 @@ enum Request<'a> {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "direction", rename_all = "snake_case")]
 pub enum Action {
+    Log {resource:String,message:String},
     Server(Event),
     Client { target: i64, event: Event },
     Local(Event),

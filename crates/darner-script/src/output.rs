@@ -1,0 +1,31 @@
+//! Resource print output shares the bounded runtime queue, never process stdout.
+use std::sync::Arc;
+use mlua::{MultiValue,Value};
+use crate::runtime::{Resource,Outbound};
+
+pub(crate) fn install(resource:&Resource,name:&str)->mlua::Result<()> {
+    let owner=name.to_owned();
+    let state=Arc::clone(&resource.state);
+    resource.vm.lua.globals().set("print",resource.vm.lua.create_function(move |_,values:MultiValue|{
+        let mut message=String::new();
+        for value in values {
+            if !message.is_empty(){message.push(' ');}
+            let text=match value {
+                Value::Nil=>"nil".into(),Value::Boolean(v)=>v.to_string(),Value::Integer(v)=>v.to_string(),Value::Number(v)=>v.to_string(),
+                Value::String(v)=>v.to_string_lossy(),Value::Table(_)=>"<table>".into(),Value::Function(_)=>"<function>".into(),
+                Value::Thread(_)=>"<thread>".into(),Value::UserData(_)=>"<userdata>".into(),Value::LightUserData(_)=>"<userdata>".into(),
+                Value::Error(_)=>"<error>".into(),Value::Other(_)=>"<value>".into(),
+            };
+            for ch in text.chars(){
+                let ch=if ch.is_control(){' '}else{ch};
+                if message.len()+ch.len_utf8()>2048{break;}
+                message.push(ch);
+            }
+            if message.len()>=2048{break;}
+        }
+        let mut state=state.lock().map_err(|e|mlua::Error::runtime(e.to_string()))?;
+        if state.outgoing.len()>=256{return Err(mlua::Error::runtime("output queue limit"));}
+        state.outgoing.push_back(Outbound::Log{resource:owner.clone(),message});
+        Ok(())
+    })?)
+}

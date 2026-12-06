@@ -31,6 +31,7 @@ fn output(connection: &mut Connection, output: Output) -> Result<(), Box<dyn std
     for error in output.errors { eprintln!("Script callback failed: {error}"); }
     for action in output.events {
         match action {
+            Action::Log{resource,message}=>println!("[{resource}] {message}"),
             Action::Server(event) => { connection.send_event(&Event::new(&event.name, event.args)?)?; },
             Action::Local(_) | Action::Client { .. } | Action::Drop { .. } | Action::Teleport { .. } => return Err("invalid client runtime direction".into()),
         }

@@ -18,10 +18,15 @@ impl Cache {
     }
 
     pub fn sync(&self, connection: &mut Connection) -> Result<Vec<CachedResource>, Error> {
+        self.sync_with(connection,|_,_|{})
+    }
+    pub fn sync_with(&self, connection: &mut Connection, mut progress:impl FnMut(&str,&str)) -> Result<Vec<CachedResource>, Error> {
+        progress("resources","Requesting server resource catalog");
         let resources = connection.resources()?;
         let mut bundles = Vec::new();
         let mut total = 0usize;
         for info in resources {
+            progress(&info.name,"Checking client resource manifest and files");
             let entries = connection.files(&info.name)?;
             total = total.checked_add(entries.iter().map(|f| f.size).sum::<usize>()).ok_or(Error::BadFrame)?;
             if total > MAX_DOWNLOAD { return Err(Error::BadFrame); }
@@ -29,17 +34,19 @@ impl Cache {
             directory(&folder)?;
             let mut files = BTreeMap::new();
             for entry in &entries {
+                progress(&info.name,&format!("Verifying {} ({} bytes)",entry.path,entry.size));
                 let path = folder.join(&entry.hash);
                 regular(&path)?;
                 let bytes = match fs::read(&path) {
                     Ok(bytes) if bytes.len() == entry.size && hash(&bytes) == entry.hash => bytes,
-                    Ok(_) => self.download(connection, (&info.name, entry), &path)?,
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => self.download(connection, (&info.name, entry), &path)?,
+                    Ok(_) => {progress(&info.name,&format!("Downloading {}",entry.path));self.download(connection, (&info.name, entry), &path)?},
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {progress(&info.name,&format!("Downloading {}",entry.path));self.download(connection, (&info.name, entry), &path)?},
                     Err(error) => return Err(error.into()),
                 };
                 files.insert(entry.path.clone(), bytes);
             }
             if version_hash(&files) != info.version_hash { return Err(Error::BadFrame); }
+            progress(&info.name,"Client bundle hash verified; queued for Lua startup");
             for old in fs::read_dir(&folder)? {
                 let old = old?;
                 if old.file_type()?.is_file() && !entries.iter().any(|entry| old.file_name().to_str() == Some(&entry.hash)) {

@@ -6,6 +6,7 @@ use crate::runtime::{Game, Outbound, Resource, Side};
 pub(crate) fn install(resource: &Resource, context: (&str, Side), game: Option<Arc<dyn Game>>) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let globals = lua.globals();
+    crate::output::install(resource,context.0)?;
     let citizen = lua.create_table()?;
     citizen.set("InvokeNative", lua.create_function(|_, _: MultiValue| -> mlua::Result<()> { Err(mlua::Error::runtime("native bridge is unavailable")) })?)?;
     globals.set("Citizen", citizen)?;
@@ -48,7 +49,7 @@ pub(crate) fn install(resource: &Resource, context: (&str, Side), game: Option<A
         })?)?;
     }
     if context.1 == Side::Server { crate::api::players(resource)?; }
-    if let Some(game) = game { natives(resource, game)?; }
+    if let Some(game) = game { natives(resource, context.0, game)?; }
     let json = lua.create_table()?;
     json.set("encode", lua.create_function(|lua, value: Value| {
         serde_json::to_string(&lua.from_value::<serde_json::Value>(value)?).map_err(mlua::Error::external)
@@ -103,7 +104,7 @@ fn players(resource: &Resource) -> mlua::Result<()> {
     })?)
 }
 
-fn natives(resource: &Resource, game: Arc<dyn Game>) -> mlua::Result<()> {
+fn natives(resource: &Resource, owner:&str, game: Arc<dyn Game>) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let citizen: mlua::Table = lua.globals().get("Citizen")?;
     let bridge = Arc::clone(&game);
@@ -112,6 +113,13 @@ fn natives(resource: &Resource, game: Arc<dyn Game>) -> mlua::Result<()> {
         bridge.invoke(hash, args).map_err(mlua::Error::runtime)?.into_iter().map(|v| lua.to_value(&v)).collect::<mlua::Result<MultiValue>>()
     })?)?;
     lua.globals().set("Citizen", citizen)?;
+    for (name,operation) in [("AddBlipForCoord",crate::native::ADD_BLIP_FOR_COORD),("DoesBlipExist",crate::native::DOES_BLIP_EXIST),("RemoveBlip",crate::native::REMOVE_BLIP),("SetBlipScale",crate::native::SET_BLIP_SCALE)]{
+        let bridge=Arc::clone(&game);let owner=owner.to_owned();
+        lua.globals().set(name,lua.create_function(move|lua,args:MultiValue|{
+            let args=args.into_iter().map(|value|lua.from_value(value)).collect::<mlua::Result<Vec<serde_json::Value>>>()?;
+            bridge.invoke_for(&owner,operation,args).map_err(mlua::Error::runtime)?.into_iter().map(|value|lua.to_value(&value)).collect::<mlua::Result<MultiValue>>()
+        })?)?;
+    }
     let bridge = Arc::clone(&game);
     lua.globals().set("PlayerPedId", lua.create_function(move |_, ()| Ok(bridge.player_ped()))?)?;
     lua.globals().set("GetEntityCoords", lua.create_function(move |lua, entity: u64| {

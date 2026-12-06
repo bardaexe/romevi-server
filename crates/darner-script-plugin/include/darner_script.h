@@ -10,6 +10,10 @@ extern "C" {
  * the boundary. A bridge must never re-enter this DLL. NULL disables natives.
  * operation: 0=invoke native hash (JSON argument array -> result array),
  * 1=local ped (-> JSON integer), 2=coords(entity in hash, -> JSON [x,y,z]).
+ * 3=resource-scoped operation (hash=operation id, [owner, args] -> result array),
+ * 4=resource cleanup ([owner] -> []). Owner is captured by the trusted Lua VM.
+ * Hosts marshal native mutations to their verified game script context; the
+ * Lua VM itself remains on one dedicated OS thread even if game jobs migrate.
  * Bridge result is byte count, negative on refusal. Check output capacity.
  */
 typedef intptr_t (*DarnerNativeBridge)(uint32_t operation, uint64_t hash,
