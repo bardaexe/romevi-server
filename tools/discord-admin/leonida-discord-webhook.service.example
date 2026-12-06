@@ -1,0 +1,23 @@
+[Unit]
+Description=Leonida Discord audit notifications
+After=network-online.target darner-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=leonida
+Group=leonida
+EnvironmentFile=/etc/leonida/discord-webhook.env
+ExecStart=/usr/bin/python3 -B /opt/leonida/discord-admin/webhook.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

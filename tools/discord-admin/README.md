@@ -26,6 +26,24 @@ Record only server decisions: joins/leaves, motion refusals, rejected resource/w
 
 ## Offline verification
 
+### Python-only notification host
+
+Hosts with Python 3.12 or later can run `python3 -B webhook.py` using only the standard library. This is the preferred notifications-only deployment when Node is unavailable; the signed slash-command bot still requires Node. Use the same `LEONIDA_DISCORD_PRIVATE_CONFIG`, `DARNER_ADMIN_PORT` and `DARNER_ADMIN_TOKEN` environment variables described above. No packages need installing. The Python process issues only `events` requests to the loopback bridge; it cannot receive administrator commands.
+
+The worker validates the private webhook URL before use, connects directly to `discord.com` with default certificate verification, and never follows redirects or environment proxy settings. Bridge reads have a three-second total deadline. HTTPS operations have ten-second socket timeouts and a 64 KiB response limit. The bounded synchronous sender honors `retry_after`, `Retry-After`, and exhausted bucket reset headers; it retries a rate-limited message at most four times. Each bridge response contains at most 128 events, and complete messages stay below 1900 UTF-16 code units. Failures retain the cursor of the last successful chunk. Instance changes restart the cursor; gaps are reported to stderr. As with the Node adapter, restart replay and ambiguous delivery duplicates are possible, and the 512-event server ring is not durable storage.
+
+`leonida-discord-webhook.service.example` is an uninstalled systemd template. Adapt its unprivileged user and executable location to the host. Its `ProtectHome=true` requires the script and private configuration to live outside home directories, such as `/opt/leonida/discord-admin/webhook.py` and `/etc/leonida/discord-webhook.private.json`. The separate `/etc/leonida/discord-webhook.env` should contain only:
+
+```text
+LEONIDA_DISCORD_PRIVATE_CONFIG=/etc/leonida/discord-webhook.private.json
+DARNER_ADMIN_PORT=46070
+DARNER_ADMIN_TOKEN=REPLACE_WITH_THE_SERVER_BRIDGE_SECRET
+```
+
+Restrict the environment and JSON files to the service operator; never commit them. Configure the game's matching loopback listener/token separately. Service installation, enablement and outbound delivery are operational actions, not part of offline testing. Stop the worker with SIGTERM; waits are interruptible, while an in-progress HTTPS operation may take up to its socket timeout.
+
+Run the Python fixture suite with `python3 -B -m unittest -v test_webhook.py`. It uses generated temporary configuration, a real ephemeral loopback socket, and mocked HTTPS transport. It never reads the operator's private file or contacts Discord.
+
 Run `node --test core.test.mjs` from this directory. Tests use generated Ed25519 keys, ephemeral loopback ports and in-memory Discord HTTP fixtures; no token, network connection to Discord, command registration or dependency install is needed. Rust bridge tests belong to `darner-session-server` and must run only under the repository's build gate (all game processes stopped; serial builds). Real Discord delivery and end-to-end live-server moderation require a separately authorized deployment and are not established by offline fixtures.
 
 Protocol references verified against Discord documentation: [interaction signatures, acknowledgement and callbacks](https://docs.discord.com/developers/interactions/receiving-and-responding), [rate-limit headers and retry intervals](https://docs.discord.com/developers/topics/rate-limits), [webhook execution with confirmation and mention suppression](https://docs.discord.com/developers/resources/webhook#execute-webhook).
