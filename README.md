@@ -9,6 +9,12 @@ shared-world updates use authenticated UDP; reliable control, resources and
 economy operations use TCP. The host can also serve the server directory and
 signed launcher/runtime downloads on its game TCP endpoint.
 
+Launcher/runtime 0.1.11 remains compatible with this protocol-10 server. Its
+experimental character-entry and shared-traffic client work does not require
+resetting account, character, economy or world databases. Native Roleplay entry
+and complete shared traffic remain unfinished; server availability does not
+prove that a client has completed native character application.
+
 - `crates/darner-session-server`: dedicated server, authentication and resources.
 - `crates/darner-session`: shared wire format and client connection.
 - `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
