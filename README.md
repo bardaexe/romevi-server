@@ -1,24 +1,41 @@
-# Darner multiplayer server
+# State of Leonida dedicated server
 
-Private. The dedicated co-op server (`darner-server`) and every rule it decides:
-cast, progress, session tokens, motion checks and interest range.
-The game client only speaks the protocol; it holds none of these rules.
+Private dedicated server for Story Co-op and Roleplay, using protocol **10**.
+Each running instance selects one mode in `server.cfg`. Roleplay owns its world,
+characters, balances and resource databases separately from players' Solo saves.
 
-- `crates/darner-session-server`: the server and its rules.
-- `crates/darner-session`: the message format (protocol 5) and the client `Connection`.
-  A copy of the crate in the game client; it holds no server rules. When the protocol
-  changes, update it here and in the client together.
-- `docs/coop-server-authority.md`: the design and every server rule.
+Leonida accounts and live launcher sessions control online access. Movement and
+shared-world updates use authenticated UDP; reliable control, resources and
+economy operations use TCP. The host can also serve the server directory and
+signed launcher/runtime downloads on its game TCP endpoint.
+
+- `crates/darner-session-server`: dedicated server, authentication and resources.
+- `crates/darner-session`: shared wire format and client connection.
+- `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
+- [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
+- [Moderation](docs/moderation.md): authenticated administrator commands.
 
 ## Build and run
 
 ```
-cargo build --release
-cargo test
-target/release/darner-server serve --mode story --listen 127.0.0.1:46060 --capacity 2
+cargo build --release --locked
+cargo test --release --locked
+target/release/darner-server init --directory .
+target/release/darner-server serve --config server.cfg
 ```
 
-Clients connect with `DARNER_COOP_SERVER=<host:port>`, `DARNER_COOP_ROLE=host|guest`,
-`DARNER_COOP_NAME`, and `DARNER_COOP_HOST_KEY` / `DARNER_COOP_GUEST_KEY`.
+Review the generated configuration before starting. The example uses Roleplay
+with eight slots; Story Co-op uses `set game_mode "story"` and two slots.
+Each server needs reachable TCP and UDP endpoints. Shared host/guest passwords
+are unnecessary in account mode. Client and server protocol versions must match.
+
+The current Windows/Linux development server artifacts are attached to
+[release v0.1.10](https://github.com/ViceCityModding/Server-Development/releases/tag/v0.1.10).
+Deploy binaries and resources without overwriting existing account databases,
+world/economy databases or operator configuration.
+
+Native shared traffic, complete character appearance/model switching and Co-op
+host checkpoint adoption remain unfinished on the client. A running Roleplay
+server does not imply the complete native gameplay flow is ready.
 
 Licensed GPL-3.0-or-later.

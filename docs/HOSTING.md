@@ -28,6 +28,20 @@ For Co-op, remove the five ESX compatibility `ensure` lines from the example;
 Any signed-in player can occupy an available Story host seat by default.
 Optionally restrict hosting with `set story_host_profiles "account-id,..."`.
 Account registration never grants administrator privileges.
+
+One running instance owns one game mode. To use the same public endpoint for
+Roleplay instead of Co-op, stop the Co-op service before starting Roleplay on
+that endpoint, and disable the old service's automatic startup. Retain the
+original account database path and remove identity-broker settings if Roleplay
+now serves as the account authority. Keep Roleplay's world and resource
+databases separate, and retain directory/download settings on the new primary
+service so launcher login, browsing and updates remain available.
+
+Only one process may open an account database at a time. When running both modes
+later, use different endpoints and account database files; the secondary server
+can delegate identity to the primary account authority with `identity_broker`.
+Do not point two active services at the same redb file.
+
 Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
 build). Roleplay with the framework requires a verified sign-in and selected
 server character; unsigned LAN guests cannot create persistent characters.
