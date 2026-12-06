@@ -17,7 +17,7 @@ fn host()->(Fixture,Host){
 }
 fn send(host:&mut Host,id:u64,event:&str,args:Vec<Value>){host.frame(id,&Event::new(event,args).unwrap().request().unwrap()).unwrap();host.outgoing();}
 fn select(host:&mut Host,id:u64,last:&str){
-    send(host,id,"dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":last,"dateOfBirth":"2000-01-01","appearance":{"model":"jason","components":{}}}])]);
+    send(host,id,"dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":last,"dateOfBirth":"2000-01-01","appearance":{"model":"lucia","components":{}}}])]);
     // Server lifecycle event represents completed native entry for this Lua routing test.
     host.runtime.lifecycle(&Event::new("dar:nativeEntered",vec![]).unwrap(),id);
     host.outgoing();for queue in host.queues.values_mut(){queue.clear();}

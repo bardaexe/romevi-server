@@ -30,7 +30,7 @@ fn event(host:&mut Host,id:u64,name:&str,args:Vec<Value>)->Vec<Event>{
     host.queues.get_mut(&id).unwrap().drain(..).collect()
 }
 fn create(host:&mut Host,id:u64){
-    let details=json!({"firstName":"Alex","lastName":"River","dateOfBirth":"2000-02-29","appearance":{"model":"jason","components":{}}});
+    let details=json!({"firstName":"Alex","lastName":"River","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{}}});
     let result=event(host,id,"dar:request",vec![json!(1),json!("character:create"),json!([1,details])]);
     assert_eq!(result.iter().find(|event|event.name=="dar:response").unwrap().args[1],true);
 }

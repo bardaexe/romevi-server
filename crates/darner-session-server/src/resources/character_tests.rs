@@ -8,12 +8,36 @@ fn callback(host: &mut Host, id: u64, name: &str, args: Vec<serde_json::Value>) 
 }
 
 #[test]
+fn unavailable_jason_profiles_remain_saved_and_lucia_can_still_join(){
+    use serde_json::json;
+    // Given a saved profile from before the temporary Jason restriction.
+    let fixture=Fixture::new();let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");let database=fixture.0.join("restricted.sqlite");
+    let mut host=Host::new(root.clone(),database.clone(),Mode::FreeRoam).unwrap();host.players(vec![player(1)]);
+    let mut details=json!({"firstName":"Alex","lastName":"River","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{}}});
+    assert_eq!(callback(&mut host,1,"character:create",vec![json!(1),details.clone()])[0],true);drop(host);
+    let db=rusqlite::Connection::open(&database).unwrap();
+    let original:String=db.query_row("SELECT data FROM dar_players",[],|row|row.get(0)).unwrap();let mut saved:serde_json::Value=serde_json::from_str(&original).unwrap();saved["appearance"]["model"]=json!("jason");
+    let saved=saved.to_string();db.execute("UPDATE dar_players SET data=?",[&saved]).unwrap();
+    details["appearance"]["model"]=json!("jason");let metadata=details.to_string();db.execute("UPDATE dar_characters SET metadata=?",[&metadata]).unwrap();
+    let mut host=Host::new(root,database,Mode::FreeRoam).unwrap();host.players(vec![player(1)]);
+    // When an old or modified client attempts creation or selection.
+    assert_eq!(callback(&mut host,1,"character:create",vec![json!(2),details.clone()])[0],false);
+    assert_eq!(callback(&mut host,1,"character:select",vec![json!(1)])[0],false);
+    let list=callback(&mut host,1,"character:list",vec![]);assert_eq!(list[1][0]["available"],false);
+    // Then the original profile is untouched, and another Lucia slot can join.
+    assert_eq!(db.query_row("SELECT data FROM dar_players",[],|row|row.get::<_,String>(0)).unwrap(),saved);
+    assert_eq!(db.query_row("SELECT metadata FROM dar_characters",[],|row|row.get::<_,String>(0)).unwrap(),metadata);
+    details["appearance"]["model"]=json!("lucia");assert_eq!(callback(&mut host,1,"character:create",vec![json!(2),details])[0],true);
+    assert!(host.runtime.errors.is_empty(),"{:?}",host.runtime.errors);
+}
+
+#[test]
 fn roleplay_slots_are_profile_owned_persisted_and_keep_separate_balances() {
     let fixture = Fixture::new();
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
     let mut host = Host::new(root, fixture.0.join("roleplay.sqlite"), Mode::FreeRoam).unwrap();
     host.players(vec![player(1), player(2)]);
-    let details = serde_json::json!({"firstName":"Alex","lastName":"Owner","dateOfBirth":"2000-02-29","appearance":{"model":"jason","components":{"0":{"drawable":1,"texture":0}}}});
+    let details = serde_json::json!({"firstName":"Alex","lastName":"Owner","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{"0":{"drawable":1,"texture":0}}}});
     assert_eq!(callback(&mut host,1,"character:list",vec![])[0],true);
     assert_eq!(callback(&mut host,1,"character:create",vec![serde_json::json!(4),details.clone()])[0],false);
     let created = callback(&mut host,1,"character:create",vec![serde_json::json!(1),details.clone()]);
@@ -27,7 +51,7 @@ fn roleplay_slots_are_profile_owned_persisted_and_keep_separate_balances() {
     let selected = callback(&mut host,1,"character:select",vec![serde_json::json!(1)]);
     assert_eq!(selected[0],true);
     assert_eq!(selected[1]["accounts"]["cash"],600);
-    assert_eq!(selected[1]["appearance"]["model"],"jason");
+    assert_eq!(selected[1]["appearance"]["model"],"lucia");
     let listed=callback(&mut host,1,"character:list",vec![]);
     assert_eq!(listed[3],1);
     host.players(vec![player(2)]); host.players(vec![player(1),player(2)]);
@@ -81,7 +105,7 @@ fn profile_selection_requires_native_confirmation_and_resume_requires_a_fresh_no
     let (member,resume)=server.shared.join(&format!("JOIN 10 guest native_player - {ticket} {lease}")).unwrap();
     let id=member.id.get();host.players(vec![darner_script::ScriptPlayer{id,name:"native_player".into(),identifier:Some(format!("leonida:{}",profile.id)),coords:None}]);host.connection(id,member.connection);
     server.shared.request(&member,"LOADED 0").unwrap();
-    let create=Event::new("dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"jason","components":{}}}])]).unwrap();
+    let create=Event::new("dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"lucia","components":{}}}])]).unwrap();
     host.frame(id,&create.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);
     let selected=host.queues.get_mut(&id).unwrap().drain(..).find(|event|event.name=="dar:characterSelected").unwrap();
     let selection=selected.args[1]["selection"].clone();assert_eq!(selected.args[1]["spawn"]["position"],json!([100,200,10]));

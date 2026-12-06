@@ -21,7 +21,7 @@ fn select(h:&mut TestHost,id:u64){
     h.runtime.lifecycle(&Event::new("dar:nativeEntered",vec![]).unwrap(),id);h.outgoing();
 }
 fn create(h:&mut TestHost,id:u64){
-    let result=event(h,id,"dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"jason","components":{}}}])]);assert_eq!(result.iter().find(|e|e.name=="dar:response").unwrap().args[1],true);
+    let result=event(h,id,"dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"lucia","components":{}}}])]);assert_eq!(result.iter().find(|e|e.name=="dar:response").unwrap().args[1],true);
 }
 fn phone(h:&mut TestHost,id:u64,operation:&str,args:Value)->Vec<Value>{event(h,id,"dar:phoneRequest",vec![json!(7),json!(operation),args]).into_iter().find(|e|e.name=="dar:phoneResponse").unwrap().args}
 fn probe(h:&mut TestHost,name:&str,source:&str){let files=BTreeMap::from([("fxmanifest.lua".into(),b"server_script 'probe.lua'".to_vec()),("probe.lua".into(),source.as_bytes().to_vec())]);let bundle=CachedResource{info:resource::ResourceInfo{name:name.into(),version_hash:resource::cache::version_hash(&files)},files};h.runtime.start(&bundle,None).unwrap();}

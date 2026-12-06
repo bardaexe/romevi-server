@@ -36,6 +36,9 @@ local function appearance(value)
     end
     return result
 end
+local function available(value)
+    return type(value)=='table' and value.model=='lucia'
+end
 local function entryData(data)
     local result=DAR.Copy(data)
     result.selection=nil
@@ -55,7 +58,7 @@ DAR.RegisterServerCallback('character:list',function(id,reply)
     local output={}
     for _,row in ipairs(rows) do
         local metadata=json.decode(row.metadata)
-        output[#output+1]={slot=row.slot,name=metadata.firstName..' '..metadata.lastName,appearance=metadata.appearance,dateOfBirth=metadata.dateOfBirth}
+        output[#output+1]={slot=row.slot,name=metadata.firstName..' '..metadata.lastName,appearance=metadata.appearance,dateOfBirth=metadata.dateOfBirth,available=available(metadata.appearance)}
     end
     local selected=MySQL.scalar('SELECT selected_slot FROM dar_character_profiles WHERE profile=?',{owner})
     reply(true,output,MAX_CHARACTERS,selected)
@@ -66,6 +69,7 @@ DAR.RegisterServerCallback('character:create',function(id,reply,slot,fields)
     if not DAR.Integer(slot,MAX_CHARACTERS) or slot==0 or type(fields)~='table' or not validName(fields.firstName) or not validName(fields.lastName) or not birthday(fields.dateOfBirth) then reply(false,'invalid character details');return end
     local skin=appearance(fields.appearance)
     if not skin then reply(false,'invalid appearance');return end
+    if not available(skin) then reply(false,'Jason is temporarily unavailable online. Choose Lucia.');return end
     if MySQL.scalar('SELECT slot FROM dar_characters WHERE profile=? AND slot=?',{owner,slot}) then reply(false,'slot already used');return end
     local identifier=owner..':character:'..slot
     local metadata={firstName=fields.firstName,lastName=fields.lastName,dateOfBirth=fields.dateOfBirth,appearance=skin}
@@ -88,6 +92,7 @@ DAR.RegisterServerCallback('character:select',function(id,reply,slot)
     local data=identifier and MySQL.scalar('SELECT data FROM dar_players WHERE identifier=?',{identifier})
     if not data then reply(false,'character not found');return end
     data=json.decode(data)
+    if not available(data.appearance) then reply(false,'This Jason profile is saved but temporarily unavailable online. Choose or create a Lucia character.');return end
     MySQL.transaction({remember(owner,slot)})
     DAR.LoadPlayer(id,{identifier=identifier,record=data})
     data=entryData(data)

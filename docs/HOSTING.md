@@ -108,6 +108,11 @@ in-game traffic. Weather hash zero explicitly means unconfigured native weather.
 Native character appearance/spawn and Story isolation are also unfinished;
 the current CND client keeps Roleplay gameplay blocked after character selection.
 
+Jason creation and selection are temporarily disabled online while native model
+switching is repaired. Existing Jason profiles, balances and inventories remain
+saved. Players can use a separate Lucia slot; this does not convert an existing
+character or affect Story Mode.
+
 ## Discovery and launcher downloads
 
 Set `directory_endpoint` and `public_game_port` to advertise an account-backed
