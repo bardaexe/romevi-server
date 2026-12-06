@@ -600,7 +600,7 @@ impl Shared {
                 let payload=fields.next().ok_or(Error::BadFrame)?;if fields.next().is_some(){return Err(Error::BadFrame);}
                 let players={let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.world_players(&lobby)};
                 let result=self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players);
-                if result.is_err(){self.audit.refusal("world_refused",member.id.get(),"invalid shared-world state or simulation report");}
+                if result.is_err()&&players.iter().any(|(id,_)|*id==member.id.get()){self.audit.refusal("world_refused",member.id.get(),"invalid shared-world state or simulation report");}
                 result
             },
             Some("POLL") if fields.next().is_none() => {

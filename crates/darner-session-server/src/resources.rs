@@ -144,7 +144,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 Request::Frame(id,connection,frame,reply) => {
                     let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
                     let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};
-                    if response.is_err(){server.audit.refusal("resource_refused",id,"resource request refused by server validation");}
+                    if current&&response.is_err(){server.audit.refusal("resource_refused",id,"resource request refused by server validation");}
                     if reply.send(response).is_err(){eprintln!("Resource reply receiver closed");}
                 },
                 Request::Append(id, frame, reply) => { if reply.send(host.append(id, frame)).is_err() { eprintln!("Event reply receiver closed"); } },
