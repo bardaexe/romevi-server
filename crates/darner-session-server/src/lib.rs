@@ -38,6 +38,7 @@ mod cast;
 mod resources;
 mod voice;
 mod launcher;
+mod moderation;
 mod world;
 mod datagrams;
 pub mod discovery;
@@ -131,6 +132,7 @@ struct Shared {
     world:std::sync::OnceLock<world::Service>,
     require_launcher:AtomicBool,
     launchers:launcher::Registry,
+    removals:moderation::Pending,
     mode: Mode,
     capacity: usize,
     host_key: String,
@@ -182,6 +184,7 @@ impl Server {
             world:std::sync::OnceLock::new(),
             require_launcher:AtomicBool::new(story_hosts.is_some()),
             launchers:launcher::Registry::default(),
+            removals:moderation::Pending::default(),
             mode: options.mode,
             capacity: options.capacity,
             host_key: options.host_key,
@@ -277,6 +280,7 @@ struct Requester {id:PlayerId,role:Role,connection:u64}
 impl Drop for Member<'_> {
     fn drop(&mut self) {
         let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        self.server.removals.forget(self.connection);
         if self.server.require_launcher.load(Ordering::Acquire) && lobby.seats.get(&self.id).is_some_and(|seat|seat.connection==self.connection && !seat.launcher.as_deref().is_some_and(|lease|self.server.launchers.valid(lease,self.role,seat.profile))) {
             lobby.remove(self.id,self.server.mode);
             let players=self.server.world_players(&lobby);drop(lobby);
@@ -355,6 +359,10 @@ impl Shared {
         let mut last_request = Instant::now();
         loop {
             let frame = wire.read()?;
+            if let Some(error)=self.removals.take(member.connection) {
+                wire.write(&format!("ERROR {}",error.code()))?;
+                return Ok(());
+            }
             if let Some(wait) = MIN_REQUEST_GAP.checked_sub(last_request.elapsed()) {
                 thread::sleep(wait);
             }
@@ -394,6 +402,7 @@ impl Shared {
         let store = accounts.store();
         let id = store.ticket_key().map_err(|_| Error::Ticket)?.check(ticket, now).map_err(|_| Error::Ticket)?;
         let profile = store.profile(id).map_err(|_| Error::Ticket)?.ok_or(Error::Ticket)?;
+        if store.is_banned(id).map_err(|_|Error::Ticket)? { return Err(Error::Banned); }
         Ok(Some((id, profile.name)))
     }
 

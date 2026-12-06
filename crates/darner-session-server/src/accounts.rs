@@ -23,6 +23,7 @@ use redb::{Database, ReadableTable, TableDefinition};
 use crate::names::{self, NameError, Rules};
 use crate::ticket::Key;
 pub(crate) mod login;
+pub(crate) mod moderation;
 
 const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
 const NAMES: TableDefinition<&str, u64> = TableDefinition::new("names");
@@ -105,6 +106,7 @@ impl Store {
         let write = db.begin_write()?;
         {
             login::ready(&write)?;
+            moderation::ready(&write)?;
             write.open_table(PROFILES)?;
             write.open_table(NAMES)?;
             write.open_table(CREWS)?;

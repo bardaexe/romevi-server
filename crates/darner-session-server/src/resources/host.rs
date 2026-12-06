@@ -18,9 +18,9 @@ pub(super) struct Host {
 }
 
 pub(super) enum WorldAction {
+    Moderate(crate::moderation::Command),
     Enter{player:u64,connection:u64,prepared:super::entry::Prepared},
     Character(u64,bool),
-    Drop(u64),
     Teleport(u64, [f32; 3]),
 }
 
@@ -107,6 +107,11 @@ impl Host {
                     let [serde_json::Value::String(command)]=event.args.as_slice() else{return Err(Error::BadFrame);};
                     if command.len()>1024||!command.starts_with('/')||command.chars().any(char::is_control){return Err(Error::BadFrame);}
                     let authorized=self.runtime.export_boolean("dar_core","isAdmin",source).map_err(|error|{eprintln!("Command authorization failed: {error}");Error::Resource})?;
+                    if let Some(result)=crate::moderation::parse(command,source,&self.connections){
+                        if !authorized{self.system(source,"Command unavailable or not permitted.");}
+                        else {match result{Ok(command)=>self.actions.push(WorldAction::Moderate(command)),Err(error)=>self.system(source,error)}}
+                        return Ok("OK".into());
+                    }
                     if let Err(error)=self.runtime.command(source,command,authorized){
                         eprintln!("Player command refused: {error}");
                         let reply=Event::new("dar:chatLine",vec![serde_json::json!({"author":"Server","text":"Command unavailable or not permitted.","system":true})])?;
@@ -170,7 +175,13 @@ impl Host {
                             }
                         }
                     },
-                    Outbound::Drop { player, reason: _ } => drops.push(WorldAction::Drop(player)),
+                    Outbound::Drop { player, reason } => {
+                        if let Some(connection)=self.connections.get(&player).copied().filter(|connection|*connection!=0){
+                            if let Some(reason)=crate::accounts::moderation::Reason::parse(if reason.is_empty(){"Removed by a server resource."}else{&reason}){
+                                drops.push(WorldAction::Moderate(crate::moderation::Command{source:0,connection:0,action:crate::moderation::Action::Remove{target:player,connection,removal:crate::moderation::Removal::Kick,reason}}));
+                            }else{eprintln!("Resource attempted a player removal with an invalid reason");}
+                        }
+                    },
                     Outbound::Teleport { player, coords } => {
                         if let Some(queue) = self.queues.get_mut(&player) {
                             if queue.len() == resource::MAX_PENDING { queue.pop_front(); eprintln!("Script event queue overflow: player={player}"); }
@@ -188,6 +199,10 @@ impl Host {
     }
 
     pub fn console(&mut self, line: &str) -> anyhow::Result<()> {
+        if let Some(command)=crate::moderation::parse(line,0,&self.connections){
+            self.actions.push(WorldAction::Moderate(command.map_err(anyhow::Error::msg)?));
+            return Ok(());
+        }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             ["stop", name] => {
@@ -217,5 +232,13 @@ impl Host {
             _ => { self.runtime.command(0, line, true)?; },
         }
         Ok(())
+    }
+
+    pub(super) fn system(&mut self,player:u64,text:&str){
+        if player==0{eprintln!("{text}");return;}
+        if let Some(queue)=self.queues.get_mut(&player){
+            if queue.len()==resource::MAX_PENDING{queue.pop_front();}
+            queue.push_back(Event{name:"dar:chatLine".into(),args:vec![serde_json::json!({"author":"Server","text":text,"system":true})]});
+        }
     }
 }

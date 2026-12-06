@@ -45,12 +45,30 @@ impl Auth{
                 _=>return Err("frame"),
             };self.store.rotate_session(None,Some(profile_id),timestamp).map_err(|_|"server")?.ok_or("server")?
         };
-        let (profile,refresh)=session;let expires=timestamp.saturating_add(15*60);let ticket=self.store.ticket_key().map_err(|_|"server")?.issue(profile.id,expires);
+        let (profile,refresh)=session;
+        if self.store.is_banned(profile.id).map_err(|_|"server")?{return Err("banned");}
+        let expires=timestamp.saturating_add(15*60);let ticket=self.store.ticket_key().map_err(|_|"server")?.issue(profile.id,expires);
         Ok(serde_json::json!({"ticket":ticket,"refresh":refresh,"expires_at":expires,"user":{"id":profile.id.to_string(),"username":profile.name,"displayName":profile.name}}))
     }
 }
 #[cfg(test)]mod tests{
     use super::*;
+    #[test]
+    fn account_ban_refuses_verified_password_and_preexisting_refresh_token(){
+        // Given a signed-in local account and its still-current refresh token.
+        let auth=Auth::local_accounts(crate::accounts::Store::in_memory()).unwrap();
+        let request=serde_json::json!({"op":"register","username":"player_one"});
+        let session=auth.account_operation(&request,"a long test password").unwrap();
+        let player=session["user"]["id"].as_str().unwrap().parse().unwrap();
+        let admin=auth.store.register_login("owner_one","hash",now()).unwrap().unwrap();
+        // When an authenticated administrator commits its account ban.
+        auth.store.ban_account(player,admin.id,&crate::accounts::moderation::Reason::parse("Test account ban").unwrap(),now()).unwrap();
+        // Then neither verified credentials nor the old refresh token grant access.
+        let login=serde_json::json!({"op":"login","username":"player_one"});
+        assert_eq!(auth.account_operation(&login,"a wrong test password"),Err("credentials"));
+        assert_eq!(auth.account_operation(&login,"a long test password"),Err("banned"));
+        assert_eq!(auth.account_operation(&serde_json::json!({"op":"refresh","refresh":session["refresh"]}),""),Err("banned"));
+    }
     #[test]fn password_hashes_are_argon2id_salted_and_never_plaintext(){let first=hash("a long test password").unwrap();let second=hash("a long test password").unwrap();assert_ne!(first,second);assert!(first.starts_with("$argon2id$v=19$m=65536,t=3,p=1$"));assert!(!first.contains("a long test password"));assert!(verifies("a long test password",&first));assert!(!verifies("wrong password",&first));}
     #[test]fn local_registration_login_refresh_and_logout_require_real_credentials(){let auth=Auth::local_accounts(crate::accounts::Store::in_memory()).unwrap();let request=serde_json::json!({"op":"register","username":"Player_one"});let registered=auth.account_operation(&request,"a long test password").unwrap();let login=serde_json::json!({"op":"login","username":"PLAYER_ONE"});assert_eq!(auth.account_operation(&login,"a wrong test password"),Err("credentials"));let signed=auth.account_operation(&login,"a long test password").unwrap();assert_eq!(signed["user"]["id"],registered["user"]["id"]);let refresh=signed["refresh"].as_str().unwrap();let renewed=auth.account_operation(&serde_json::json!({"op":"refresh","refresh":refresh}),"").unwrap();assert_eq!(auth.account_operation(&serde_json::json!({"op":"refresh","refresh":refresh}),""),Err("expired"));auth.account_operation(&serde_json::json!({"op":"logout","refresh":renewed["refresh"]}),"").unwrap();assert_eq!(auth.account_operation(&serde_json::json!({"op":"refresh","refresh":renewed["refresh"]}),""),Err("expired"));}
 }

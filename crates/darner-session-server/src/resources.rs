@@ -17,8 +17,12 @@ mod esx_tests;
 mod sdk_tests;
 #[cfg(test)]
 mod chat_tests;
+#[cfg(test)]
+mod moderation_tests;
 
 enum Request {
+    #[cfg(test)]
+    Stop(mpsc::SyncSender<()>),
     Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
@@ -27,6 +31,12 @@ enum Request {
 pub(crate) struct Service(mpsc::SyncSender<Request>);
 
 impl Service {
+    #[cfg(test)]
+    fn stop_for_test(&self){
+        let (send,receive)=mpsc::sync_channel(1);
+        self.0.send(Request::Stop(send)).expect("resource worker accepts stop");
+        receive.recv_timeout(Duration::from_secs(3)).expect("resource database closed");
+    }
     fn call(&self, build: impl FnOnce(mpsc::SyncSender<Result<String, Error>>) -> Request) -> Result<String, Error> {
         let (send, receive) = mpsc::sync_channel(1);
         self.0.try_send(build(send)).map_err(|_| Error::Resource)?;
@@ -119,6 +129,12 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             host.players(current);
             synchronize_connections(&server,&mut host);
             match request {
+                #[cfg(test)]
+                Request::Stop(reply)=>{
+                    drop(host);drop(server);
+                    if reply.send(()).is_err(){eprintln!("Resource shutdown receiver closed");}
+                    return;
+                },
                 Request::Frame(id,connection,frame,reply) => {
                     let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
                     let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};
@@ -140,10 +156,11 @@ fn synchronize_connections(server:&Shared,host:&mut host::Host){
 }
 
 fn apply(server:&Shared,host:&mut host::Host){
-    let actions=host.outgoing();let mut confirmations=Vec::new();
+    let actions=host.outgoing();let mut confirmations=Vec::new();let mut moderation=Vec::new();
     let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
     for action in actions {
         match action {
+            host::WorldAction::Moderate(command)=>moderation.push(command),
             host::WorldAction::Enter{player,connection,prepared}=>{
                 let id=PlayerId::new(player);let epoch=lobby.world_epoch;
                 if server.mode==darner_session::Mode::FreeRoam {
@@ -165,7 +182,6 @@ fn apply(server:&Shared,host:&mut host::Host){
                     if !ready{if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
                 }
             },
-            host::WorldAction::Drop(id) => lobby.remove(PlayerId::new(id), server.mode),
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
                 if let Some(seat) = lobby.seats.get_mut(&id) { seat.motion.restart(); }
@@ -177,5 +193,12 @@ fn apply(server:&Shared,host:&mut host::Host){
         }
     }
     drop(lobby);
+    for command in moderation{
+        let source=command.source;
+        match server.moderate(command){
+            Ok(message)=>host.system(source,&message),
+            Err(error)=>{eprintln!("Moderation command failed: {error:#}");host.system(source,"Moderation failed; check the target and server console.");},
+        }
+    }
     for (id,prepared) in confirmations{host.entered(id,&prepared);}
 }

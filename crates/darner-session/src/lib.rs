@@ -232,6 +232,10 @@ pub enum Error {
     Key,
     #[error("Keep launcher open to play online.")]
     Launcher,
+    #[error("You were removed from this server by an administrator.")]
+    Kicked,
+    #[error("This account is banned from this server.")]
+    Banned,
     #[error("a story host is already connected")]
     HostPresent,
     #[error("the lobby is full")]
@@ -259,6 +263,8 @@ impl Error {
             Self::Name => "name",
             Self::Key => "key",
             Self::Launcher => "launcher",
+            Self::Kicked => "kicked",
+            Self::Banned => "banned",
             Self::HostPresent => "host-present",
             Self::Full => "full",
             Self::HostOnly => "host-only",
@@ -277,6 +283,8 @@ impl Error {
             "name" => Self::Name,
             "key" => Self::Key,
             "launcher" => Self::Launcher,
+            "kicked" => Self::Kicked,
+            "banned" => Self::Banned,
             "host-present" => Self::HostPresent,
             "full" => Self::Full,
             "host-only" => Self::HostOnly,

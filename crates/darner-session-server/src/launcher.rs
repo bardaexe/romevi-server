@@ -4,7 +4,7 @@ use darner_session::{Error,PlayerId,Role,Wire};
 use serde_json::Value;
 use crate::{Shared,key_matches};
 const LIFE:Duration=Duration::from_secs(8);
-struct Lease {role:Role,profile:Option<u64>,expires:Instant,bound:Option<PlayerId>}
+struct Lease {role:Role,profile:Option<u64>,expires:Instant,bound:Option<PlayerId>,banned:bool}
 #[derive(Default)]
 pub(crate) struct Registry(Mutex<BTreeMap<String,Lease>>);
 impl Registry {
@@ -14,26 +14,38 @@ impl Registry {
         if leases.len()>=128{return Err(Error::Launcher);}
         let mut bytes=[0;32];getrandom::fill(&mut bytes).map_err(|_|Error::Launcher)?;
         let token=format!("l1.{}",hex(&bytes));
-        leases.insert(token.clone(),Lease{role,profile,expires:now+LIFE,bound:None});Ok(token)
+        leases.insert(token.clone(),Lease{role,profile,expires:now+LIFE,bound:None,banned:false});Ok(token)
     }
     pub(crate) fn valid(&self,token:&str,role:Role,profile:Option<u64>)->bool {
-        self.0.lock().is_ok_and(|leases|leases.get(token).is_some_and(|lease|lease.expires>Instant::now() && lease.role==role && lease.profile==profile))
+        self.0.lock().is_ok_and(|leases|leases.get(token).is_some_and(|lease|!lease.banned && lease.expires>Instant::now() && lease.role==role && lease.profile==profile))
     }
     pub(crate) fn bind(&self,token:&str,id:PlayerId)->Result<(),Error> {
         let mut leases=self.0.lock().map_err(|_|Error::Launcher)?;
-        let lease=leases.get_mut(token).filter(|lease|lease.expires>Instant::now() && lease.bound.is_none()).ok_or(Error::Launcher)?;
+        let lease=leases.get_mut(token).filter(|lease|!lease.banned && lease.expires>Instant::now() && lease.bound.is_none()).ok_or(Error::Launcher)?;
         lease.bound=Some(id);Ok(())
     }
     fn ping(&self,token:&str)->Result<(),Error> {
         let mut leases=self.0.lock().map_err(|_|Error::Launcher)?;
         let lease=leases.get_mut(token).filter(|lease|lease.expires>Instant::now()).ok_or(Error::Launcher)?;
+        if lease.banned{return Err(Error::Banned);}
         lease.expires=Instant::now()+LIFE;Ok(())
+    }
+    pub(crate) fn revoke_profile(&self,profile:u64){
+        match self.0.lock(){
+            Ok(mut leases)=>for lease in leases.values_mut().filter(|lease|lease.profile==Some(profile)){lease.banned=true;},
+            Err(error)=>eprintln!("Launcher moderation revocation failed: {error}"),
+        }
     }
 }
 struct Owner<'a>{registry:&'a Registry,token:String}
 impl Drop for Owner<'_>{fn drop(&mut self){match self.registry.0.lock(){Ok(mut leases)=>{leases.remove(&self.token);},Err(error)=>eprintln!("Launcher lease cleanup failed: {error}"),}}}
 impl Shared {
     pub(super) fn authorize_profile(&self,role:Role,profile:Option<u64>)->Result<(),Error>{
+        if let Some(profile)=profile {
+            if let Some(accounts)=self.accounts.get(){
+                if accounts.store().is_banned(profile).map_err(|_|Error::Ticket)?{return Err(Error::Banned);}
+            }
+        }
         if !self.account_only.load(std::sync::atomic::Ordering::Acquire){return Ok(());}
         let profile=profile.ok_or(Error::Ticket)?;
         if role==Role::Host&&(self.mode!=darner_session::Mode::Story||!self.story_hosts.get().is_some_and(|hosts|hosts.is_empty()||hosts.contains(&profile))){return Err(Error::Launcher);}
@@ -51,8 +63,12 @@ impl Shared {
                     Some("open") if owner.is_none()=>{
                         let role=request.get("role").and_then(Value::as_str).ok_or(Error::Launcher)?.parse::<Role>()?;
                         let ticket=request.get("ticket").and_then(Value::as_str).filter(|value|!value.is_empty());
-                        let profile=self.signed_in(ticket)?.map(|(id,_)|id);
-                        self.authorize_profile(role,profile)?;
+                        let authorized=self.signed_in(ticket).and_then(|signed|{let profile=signed.map(|(id,_)|id);self.authorize_profile(role,profile)?;Ok(profile)});
+                        let profile=match authorized{
+                            Ok(profile)=>profile,
+                            Err(Error::Banned)=>return seal(&cipher,&serde_json::json!({"error":"banned"})),
+                            Err(error)=>return Err(error),
+                        };
                         let supplied=request.get("key").and_then(Value::as_str).unwrap_or("");
                         let expected=match role{Role::Host=>&self.host_key,Role::Guest=>&self.guest_key};
                         if profile.is_none() && (expected.is_empty() || !key_matches(expected,supplied)){return Err(Error::Launcher);}
@@ -63,7 +79,12 @@ impl Shared {
                     Some("ping")=>{
                         let next=request.get("sequence").and_then(Value::as_u64).filter(|next|*next>sequence).ok_or(Error::Launcher)?;
                         let current=owner.as_ref().ok_or(Error::Launcher)?;
-                        self.launchers.ping(&current.token)?;sequence=next;
+                        match self.launchers.ping(&current.token){
+                            Ok(())=>{},
+                            Err(Error::Banned)=>return seal(&cipher,&serde_json::json!({"error":"banned"})),
+                            Err(error)=>return Err(error),
+                        }
+                        sequence=next;
                         serde_json::json!({"sequence":sequence,"ttl_ms":LIFE.as_millis()})
                     },
                     Some("close") if owner.is_some()=>{drop(owner.take());serde_json::json!({"closed":true})},
@@ -103,6 +124,17 @@ fn decode(text:&str)->Result<Vec<u8>,Error>{
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn account_ban_invalidates_its_leases_and_preserves_a_typed_heartbeat_refusal(){
+        // Given live leases for two different authenticated accounts.
+        let registry=Registry::default();let banned=registry.issue(Role::Guest,Some(7)).unwrap();let other=registry.issue(Role::Guest,Some(8)).unwrap();
+        // When an administrator bans the first account.
+        registry.revoke_profile(7);
+        // Then gameplay authorization stops immediately, and only its owner receives a ban refusal.
+        assert!(!registry.valid(&banned,Role::Guest,Some(7)));
+        assert!(matches!(registry.ping(&banned),Err(Error::Banned)));
+        assert!(registry.valid(&other,Role::Guest,Some(8)));assert!(registry.ping(&other).is_ok());
+    }
     #[test]
     fn account_access_needs_a_real_profile_live_lease_and_host_allowlist(){
         let store=crate::accounts::Store::in_memory();let profile=store.register_login("player_one","hash",1).unwrap().unwrap();let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);

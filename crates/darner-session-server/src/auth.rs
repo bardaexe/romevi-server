@@ -119,6 +119,7 @@ impl Auth {
             eprintln!("Could not keep a profile: {error:#}");
             Refused("server")
         })?;
+        if self.store.is_banned(profile.id).map_err(|_|Refused("server"))? { return Err(Refused("banned")); }
         let key = self.store.ticket_key().map_err(|_| Refused("server"))?;
         let ticket = key.issue(profile.id, now + TICKET_LIFE.as_secs());
         let reply = format!("{ticket}\t{}\t{}", profile.name, StoryCharacter::wire(profile.character));
