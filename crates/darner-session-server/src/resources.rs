@@ -18,6 +18,8 @@ mod sdk_tests;
 #[cfg(test)]
 mod chat_tests;
 #[cfg(test)]
+mod phone_tests;
+#[cfg(test)]
 mod moderation_tests;
 
 enum Request {

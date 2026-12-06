@@ -1,4 +1,25 @@
 local players = {}
+local installRecords = {}
+-- Persist both balances before publishing either in-memory record. Lua resource
+-- handlers do not yield during this transaction or the following installations.
+function DAR.TransferBank(sender, recipient, amount)
+    local from, to = players[sender], players[recipient]
+    if sender == recipient or not from or not to or not from.isReady() or not to.isReady()
+        or not from.getIdentifier() or not to.getIdentifier()
+        or from.getIdentifier() == to.getIdentifier()
+        or not DAR.Integer(amount, Config.MaxBalance) or amount == 0 then return false end
+    local debit, credit = from.getData(), to.getData()
+    if debit.accounts.bank < amount or credit.accounts.bank > Config.MaxBalance - amount then return false end
+    debit.accounts.bank = debit.accounts.bank - amount
+    credit.accounts.bank = credit.accounts.bank + amount
+    local committed, failure = pcall(MySQL.transaction, { DAR.SaveStatement(from.getIdentifier(), debit), DAR.SaveStatement(to.getIdentifier(), credit) })
+    if not committed then print('Bank transfer transaction failed: ' .. tostring(failure)); return false end
+    installRecords[sender](debit)
+    installRecords[recipient](credit)
+    TriggerClientEvent('dar:playerData', sender, debit)
+    TriggerClientEvent('dar:playerData', recipient, credit)
+    return true
+end
 function DAR.GetPlayerFromId(id) return players[tonumber(id)] end
 function DAR.GetPlayers()
     local ids = {}
@@ -27,6 +48,7 @@ function DAR.LoadPlayer(id, selected)
         inventory = {}, job = { name = 'unemployed', grade = 0, duty = false }
     }
     local player = { source = id, identifier = identifier }
+    installRecords[id] = function(nextRecord) record = DAR.Copy(nextRecord) end
     local nativeReady=GetGameMode()~='free-roam'
     function player.isReady() return nativeReady end
     function player.setReady() nativeReady=true end
@@ -115,7 +137,7 @@ function DAR.LoadPlayer(id, selected)
     return player
 end
 AddEventHandler('playerJoining', function() DAR.LoadPlayer(source) end)
-AddEventHandler('playerDropped', function() players[source] = nil end)
+AddEventHandler('playerDropped', function() players[source] = nil; installRecords[source] = nil end)
 -- Local lifecycle event from the resource host; it is never registered as a
 -- network event, and character selection alone does not dispatch it.
 AddEventHandler('dar:nativeEntered',function()
