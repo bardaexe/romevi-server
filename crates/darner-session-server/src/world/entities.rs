@@ -7,7 +7,7 @@ const LEASE:Duration=Duration::from_secs(3);
 const SAVE_INTERVAL:Duration=Duration::from_secs(2);
 struct Peer {capabilities:u8,seen:Instant}
 struct Record {entity:Entity,sequence:u64,accepted:Instant,assigned:Instant,saved:Instant,dirty:bool}
-pub(super) struct Store {db:Connection,records:BTreeMap<u64,Record>,peers:BTreeMap<u64,Peer>,revision:u64}
+pub(super) struct Store {db:Connection,records:BTreeMap<u64,Record>,peers:BTreeMap<u64,Peer>,revision:u64,resource_owners:std::collections::BTreeSet<String>}
 impl Store {
     pub fn open(path:&Path)->anyhow::Result<Self>{
         let db=Connection::open(path)?;db.busy_timeout(Duration::from_secs(1))?;
@@ -24,7 +24,11 @@ impl Store {
             }
         }
         anyhow::ensure!(records.len()<=wire::MAX_ENTITIES,"world entity budget exceeded");
-        let mut store=Self{db,records,peers:BTreeMap::new(),revision:1};store.flush(true,now)?;Ok(store)
+        let resource_owners={
+            let mut query=db.prepare("SELECT spawn_key FROM world_entities WHERE substr(spawn_key,1,4)='lua/'")?;
+            query.query_map([],|row|row.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?
+        }.into_iter().filter_map(|key|key.split('/').nth(1).map(str::to_owned)).collect();
+        let mut store=Self{db,records,peers:BTreeMap::new(),revision:1,resource_owners};store.flush(true,now)?;Ok(store)
     }
     /// Only operator-provided measured spawns enter the table. Clients cannot
     /// choose model IDs, mint entities or import their single-player traffic.
@@ -50,6 +54,49 @@ impl Store {
             additions.push((id,Record{entity,sequence:0,accepted:now,assigned:now,saved:now,dirty:false}));
         }
         tx.commit()?;self.records.extend(additions);Ok(())
+    }
+    /// Replace only one trusted server resource's population. Persistent cars
+    /// and other resources' entities cannot be addressed through this API.
+    pub fn replace_resource(&mut self,owner:&str,spawns:&[Spawn])->anyhow::Result<()>{
+        resource::validate_name(owner)?;
+        anyhow::ensure!(spawns.len()<=wire::MAX_ENTITIES&&spawns.iter().all(Spawn::valid),"invalid resource population");
+        let mut keys=std::collections::BTreeSet::new();
+        anyhow::ensure!(spawns.iter().all(|spawn|keys.insert(&spawn.key)),"duplicate resource population key");
+        let prefix=format!("lua/{owner}/");
+        let old={
+            let mut query=self.db.prepare("SELECT id,spawn_key FROM world_entities WHERE substr(spawn_key,1,?)=?")?;
+            query.query_map(params![i64::try_from(prefix.len())?,prefix],|row|Ok((row.get::<_,i64>(0)?,row.get::<_,String>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        anyhow::ensure!(self.records.len().saturating_sub(old.len())+spawns.len()<=wire::MAX_ENTITIES,"world entity budget exceeded");
+        let desired=spawns.iter().map(|spawn|(format!("{prefix}{}",spawn.key),spawn)).collect::<BTreeMap<_,_>>();
+        let mut removed=Vec::new();let mut retained=std::collections::BTreeSet::new();
+        for (stored,key) in old{
+            let id=u64::try_from(stored)?;
+            let record=self.records.get(&id).ok_or_else(||anyhow::anyhow!("population entity missing"))?;
+            let same=desired.get(&key).is_some_and(|spawn|record.entity.kind==spawn.kind&&record.entity.model==spawn.model&&record.entity.task==spawn.task&&record.entity.driver_model==spawn.driver_model);
+            if same{retained.insert(key);}else{removed.push(id);}
+        }
+        let now=Instant::now();let tx=self.db.transaction()?;let mut added=Vec::new();
+        for id in &removed{tx.execute("DELETE FROM world_entities WHERE id=?",[i64::try_from(*id)?])?;}
+        for (key,spawn) in desired.iter().filter(|(key,_)|!retained.contains(*key)){
+            tx.execute("INSERT INTO world_entities(spawn_key,data) VALUES (?,?)",params![key,"{}"])?;
+            let id=u64::try_from(tx.last_insert_rowid())?;
+            let entity=Entity{id,kind:spawn.kind,model:spawn.model,pose:spawn.pose,task:spawn.task,driver_model:spawn.driver_model,owner:None,generation:1};
+            tx.execute("UPDATE world_entities SET data=? WHERE id=?",params![serde_json::to_string(&entity)?,i64::try_from(id)?])?;
+            added.push((id,Record{entity,sequence:0,accepted:now,assigned:now,saved:now,dirty:false}));
+        }
+        tx.commit()?;
+        let changed=!removed.is_empty()||!added.is_empty();
+        for id in removed{self.records.remove(&id);}
+        self.records.extend(added);
+        if spawns.is_empty(){self.resource_owners.remove(owner);}else{self.resource_owners.insert(owner.to_owned());}
+        if changed{self.revision=self.revision.saturating_add(1);}
+        Ok(())
+    }
+    pub fn prune_resources(&mut self,active:&[String])->anyhow::Result<()>{
+        let owners=self.resource_owners.iter().filter(|owner|!active.contains(owner)).cloned().collect::<Vec<_>>();
+        for owner in owners{if !active.contains(&owner){self.replace_resource(&owner,&[])?;}}
+        Ok(())
     }
     fn flush(&mut self,force:bool,now:Instant)->anyhow::Result<()>{
         let due=self.records.values().any(|record|record.dirty&&(force||now.saturating_duration_since(record.saved)>=SAVE_INTERVAL));

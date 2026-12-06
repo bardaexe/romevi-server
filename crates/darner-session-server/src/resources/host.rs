@@ -4,6 +4,7 @@ use darner_session::{Error, FRAME_LIMIT, resource::{self, Event}};
 use super::{catalog::{self, Bundle}, storage};
 
 pub(super) struct Host {
+    world:Option<std::sync::Weak<crate::Shared>>,
     entries:super::entry::Entries,
     connections:BTreeMap<u64,u64>,
     actions:Vec<WorldAction>,
@@ -17,6 +18,14 @@ pub(super) struct Host {
     starts:Option<Vec<String>>,
 }
 
+impl Drop for Host{
+    fn drop(&mut self){
+        if let Some(shared)=self.world.as_ref().and_then(std::sync::Weak::upgrade){
+            if let Some(world)=shared.world.get(){if let Err(error)=world.prune_resources(&[]){eprintln!("Resource population shutdown failed: {error:#}");}}
+        }
+    }
+}
+
 pub(super) enum WorldAction {
     Moderate(crate::moderation::Command),
     Enter{player:u64,connection:u64,prepared:super::entry::Prepared},
@@ -25,17 +34,33 @@ pub(super) enum WorldAction {
 }
 
 impl Host {
+    #[cfg(test)]
     pub fn new(root: PathBuf, database: PathBuf, mode: darner_session::Mode) -> anyhow::Result<Self> {
         Self::with_starts(root,database,mode,None)
     }
+    #[cfg(test)]
     pub fn with_starts(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Option<Vec<String>>)->anyhow::Result<Self>{
+        Self::with_world(root,database,mode,starts,None)
+    }
+    pub fn with_world(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Option<Vec<String>>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
         let bundles = match starts.as_deref(){Some(starts)=>catalog::load_selected(&root,Some(starts))?,None=>catalog::load(&root)?};
         let size: usize = bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum();
         if size > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
         let mut runtime = Runtime::new(Side::Server);
-        storage::install(&mut runtime, storage::open(&database)?, mode);
-        for bundle in &bundles { runtime.start(&bundle.scripts, None).map_err(|e| anyhow::anyhow!("{}: {e}", bundle.client.info.name))?; }
-        Ok(Self { entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime, bundles, queues: BTreeMap::new(), players: BTreeMap::new(), rates: BTreeMap::new(), root,starts })
+        storage::install_with_world(&mut runtime, storage::open(&database)?, mode,world.clone());
+        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles,queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts };
+        if let Some(shared)=host.world.as_ref().and_then(std::sync::Weak::upgrade){
+            if let Some(world)=shared.world.get(){world.prune_resources(&host.bundles.iter().map(|bundle|bundle.client.info.name.clone()).collect::<Vec<_>>())?;}
+        }
+        for bundle in &host.bundles { host.runtime.start(&bundle.scripts, None).map_err(|e| anyhow::anyhow!("{}: {e}", bundle.client.info.name))?; }
+        host.prune_population()?;
+        Ok(host)
+    }
+    fn prune_population(&self)->anyhow::Result<()>{
+        if let Some(shared)=self.world.as_ref().and_then(std::sync::Weak::upgrade){
+            if let Some(world)=shared.world.get(){world.prune_resources(&self.runtime.names())?;}
+        }
+        Ok(())
     }
 
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
@@ -108,7 +133,10 @@ impl Host {
                     if command.len()>1024||!command.starts_with('/')||command.chars().any(char::is_control){return Err(Error::BadFrame);}
                     let authorized=self.runtime.export_boolean("dar_core","isAdmin",source).map_err(|error|{eprintln!("Command authorization failed: {error}");Error::Resource})?;
                     if let Some(result)=crate::moderation::parse(command,source,&self.connections){
-                        if !authorized{self.system(source,"Command unavailable or not permitted.");}
+                        if !authorized{
+                            if let Some(server)=self.world.as_ref().and_then(std::sync::Weak::upgrade){server.audit.refusal("admin_refused",source,"moderation command denied to ordinary account");}
+                            self.system(source,"Command unavailable or not permitted.");
+                        }
                         else {match result{Ok(command)=>self.actions.push(WorldAction::Moderate(command)),Err(error)=>self.system(source,error)}}
                         return Ok("OK".into());
                     }
@@ -195,6 +223,7 @@ impl Host {
             }
         }
         for error in self.runtime.errors.drain(..) { eprintln!("Script callback failed: {error}"); }
+        if let Err(error)=self.prune_population(){eprintln!("Resource population cleanup failed: {error:#}");}
         drops
     }
 
@@ -207,7 +236,7 @@ impl Host {
         match words.as_slice() {
             ["stop", name] => {
                 if self.bundles.iter().any(|b| self.runtime.names().contains(&b.client.info.name) && b.manifest.dependencies.iter().any(|d| d == name)) { anyhow::bail!("resource has running dependants"); }
-                self.runtime.stop(name)?;
+                self.runtime.stop(name)?;self.prune_population()?;
             },
             ["start", name] => {
                 for bundle in &self.bundles {

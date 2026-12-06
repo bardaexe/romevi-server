@@ -35,6 +35,12 @@ impl Service {
         let state=self.entities.lock().map_err(|_|Error::BadFrame)?.exchange(id,update,players,Instant::now())?;
         entities::encode(state)
     }
+    pub fn resource_population(&self,owner:&str,spawns:&[darner_session::shared_world::entities::Spawn])->anyhow::Result<()>{
+        self.entities.lock().map_err(|_|anyhow::anyhow!("world store poisoned"))?.replace_resource(owner,spawns)
+    }
+    pub fn prune_resources(&self,active:&[String])->anyhow::Result<()>{
+        self.entities.lock().map_err(|_|anyhow::anyhow!("world store poisoned"))?.prune_resources(active)
+    }
     pub fn disconnect(&self,id:u64,players:&[(u64,[f32;3])]){
         if let Err(error)=self.entities.lock().map_err(|_|Error::BadFrame).and_then(|mut store|store.disconnect(id,players,Instant::now())){eprintln!("shared-world disconnect: {error}");}
     }

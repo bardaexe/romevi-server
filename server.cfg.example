@@ -46,6 +46,8 @@ ensure dar_housing
 ensure dar_admin
 ensure dar_chat
 ensure dar_phone
+# Optional shared population: configure measured slots/counts first.
+# ensure dar_population
 # Standard Lua 5.4 compatibility APIs over the authoritative dar_core store.
 # See resources/es_extended/COMPATIBILITY.md before porting third-party scripts.
 ensure mysql-async

@@ -7,6 +7,10 @@ mod catalog;
 mod host;
 mod storage;
 mod entry;
+mod population;
+mod security_audit;
+#[cfg(test)]
+mod population_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -65,7 +69,7 @@ impl Server {
         let shared = Arc::downgrade(&self.shared);
         let mode = self.shared.mode;
         thread::Builder::new().name("darner-resources".into()).spawn(move || {
-            let host=match starts{Some(starts)=>host::Host::with_starts(root,database,mode,Some(starts)),None=>host::Host::new(root,database,mode)};
+            let host=host::Host::with_world(root,database,mode,starts,Some(shared.clone()));
             match host {
                 Ok(host) => {
                     if ready.send(Ok(())).is_ok() { run(host, receive, shared); }
@@ -140,6 +144,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 Request::Frame(id,connection,frame,reply) => {
                     let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
                     let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};
+                    if response.is_err(){server.audit.refusal("resource_refused",id,"resource request refused by server validation");}
                     if reply.send(response).is_err(){eprintln!("Resource reply receiver closed");}
                 },
                 Request::Append(id, frame, reply) => { if reply.send(host.append(id, frame)).is_err() { eprintln!("Event reply receiver closed"); } },
@@ -168,8 +173,7 @@ fn apply(server:&Shared,host:&mut host::Host){
                 if server.mode==darner_session::Mode::FreeRoam {
                     if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
                         if !seat.character_ready{
-                            seat.motion.restart();
-                            if !seat.motion.accept(Some(prepared.spawn),Instant::now()){continue;}
+                            if !seat.motion.authorize_teleport(prepared.spawn,Instant::now()){continue;}
                             seat.character_ready=true;
                             if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(darner_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
                         }
@@ -186,10 +190,10 @@ fn apply(server:&Shared,host:&mut host::Host){
             },
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
-                if let Some(seat) = lobby.seats.get_mut(&id) { seat.motion.restart(); }
+                let Ok(pose)=darner_session::Transform::new(coords,0.0) else{continue;};
+                if !lobby.seats.get_mut(&id).is_some_and(|seat|seat.motion.authorize_teleport(pose,Instant::now())){continue;}
                 if let Some(player) = lobby.players.get_mut(&id)
                     && let Some(motion) = &mut player.motion
-                    && let Ok(pose) = darner_session::Transform::new(coords, 0.0)
                 { motion.transform = Some(pose); }
             },
         }

@@ -18,10 +18,14 @@ function DAR.RegisterServerCallback(name, handler)
 end
 local function requestCallback(response, characterOnly, request, name, args)
     local id = source
-    if not DAR.Integer(request, 1000000000) or request == 0 or type(name) ~= 'string' or type(args) ~= 'table' or #args > 16 then return end
+    if not DAR.Integer(request, 1000000000) or request == 0 or type(name) ~= 'string' or type(args) ~= 'table' or #args > 16 then
+        RecordSecurityRefusal('callback_refused', 'invalid callback envelope')
+        return
+    end
     local handler = callbacks[name]
     local selecting = name == 'character:list' or name == 'character:create' or name == 'character:select'
     if not handler or (characterOnly and not selecting) or (not selecting and not DAR.GetPlayerFromId(id)) then
+        RecordSecurityRefusal('callback_refused', 'unknown callback or unavailable player')
         TriggerClientEvent(response, id, request, false, 'unknown callback or player')
         return
     end

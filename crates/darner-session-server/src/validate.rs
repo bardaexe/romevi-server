@@ -36,6 +36,9 @@ pub(crate) const HEIGHT: std::ops::RangeInclusive<f32> = -1000.0..=10_000.0;
 /// Samples arrive about every 50 ms; a shorter gap is measured as this long,
 /// so a burst after a stall is not mistaken for a jump.
 const MIN_INTERVAL: Duration = Duration::from_millis(50);
+/// A silent Roleplay peer cannot bank arbitrary travel time. Beyond this
+/// receive gap, a far-away sample requires a server-authorized destination.
+const MAX_ROLEPLAY_INTERVAL:Duration=Duration::from_secs(3);
 /// How long failing samples are refused before the next one is a new start.
 pub(crate) const RESYNC_AFTER: Duration = Duration::from_secs(2);
 /// The distance at which a client still shows another player (the radius
@@ -63,22 +66,40 @@ impl MotionCheck {
     /// Whether to store this sample. A sample without a pose (the avatar is
     /// loading or gone) is always stored, and the next pose starts afresh.
     pub(crate) fn accept(&mut self, pose: Option<Transform>, now: Instant) -> bool {
+        self.accept_policy(pose, now, true)
+    }
+
+    /// Roleplay has server-authorized spawn/teleport resets. A missing client
+    /// pose cannot erase that baseline, and repeated implausible samples do
+    /// not gain Story's automatic load/cutscene resynchronization exception.
+    pub(crate) fn accept_roleplay(&mut self, pose: Option<Transform>, now: Instant) -> bool {
+        self.accept_policy(pose, now, false)
+    }
+
+    /// Seed the precise server-selected destination so the next client sample
+    /// cannot choose an unrelated location after an authorized teleport.
+    pub(crate) fn authorize_teleport(&mut self, pose: Transform, now: Instant) -> bool {
+        if !HEIGHT.contains(&pose.position()[2]) { return false; }
+        self.last = Some((pose,now));
+        self.failing_since = None;
+        true
+    }
+
+    fn accept_policy(&mut self, pose: Option<Transform>, now: Instant, story_resync: bool) -> bool {
         let Some(pose) = pose else {
-            *self = Self {
-                refused: self.refused,
-                ..Self::default()
-            };
+            if story_resync { self.restart(); }
             return true;
         };
         if !HEIGHT.contains(&pose.position()[2]) {
-            self.refused += 1;
+            self.refused = self.refused.saturating_add(1);
             return false;
         }
         let plausible = self.last.is_none_or(|(last, at)| {
             let elapsed = now.saturating_duration_since(at).max(MIN_INTERVAL);
+            let elapsed=if story_resync{elapsed}else{elapsed.min(MAX_ROLEPLAY_INTERVAL)};
             distance(last, pose) <= MAX_SPEED * elapsed.as_secs_f32()
         });
-        let resync = self
+        let resync = story_resync && self
             .failing_since
             .is_some_and(|since| now.saturating_duration_since(since) >= RESYNC_AFTER);
         if plausible || resync {
@@ -87,12 +108,13 @@ impl MotionCheck {
             true
         } else {
             self.failing_since.get_or_insert(now);
-            self.refused += 1;
+            self.refused = self.refused.saturating_add(1);
             false
         }
     }
 
-    /// Forget the last pose, after the world was reset.
+    /// Forget the last pose only after a server-authorized world reset, spawn
+    /// or teleport. Never call this because a client merely reports no pose.
     pub(crate) fn restart(&mut self) {
         self.last = None;
         self.failing_since = None;
@@ -192,6 +214,69 @@ mod tests {
         assert!(!check.accept(at(0.0, -5000.0), start));
         assert!(!check.accept(at(0.0, 20_000.0), start + RESYNC_AFTER * 2));
         assert!(check.accept(at(0.0, 300.0), start + RESYNC_AFTER * 3));
+    }
+
+    #[test]
+    fn roleplay_repeated_jumps_do_not_receive_story_resync() {
+        // Given a server-accepted Roleplay origin and repeated implausible movement.
+        let start = Instant::now(); let mut check = MotionCheck::default();
+        assert!(check.accept_roleplay(at(0.0,0.0),start));
+        assert!(!check.accept_roleplay(at(5000.0,0.0),start+Duration::from_millis(50)));
+        // When Story's resync deadline has elapsed, then Roleplay still refuses the jump.
+        assert!(!check.accept_roleplay(at(5000.0,0.0),start+RESYNC_AFTER+Duration::from_millis(50)));
+        assert_eq!(check.refused,2);
+    }
+
+    #[test]
+    fn roleplay_missing_pose_does_not_erase_the_authority_baseline() {
+        // Given an accepted origin followed by a client reporting no pose.
+        let start = Instant::now(); let mut check = MotionCheck::default();
+        assert!(check.accept_roleplay(at(0.0,0.0),start));
+        assert!(check.accept_roleplay(None,start+Duration::from_millis(50)));
+        // When the client reappears across the map, then the original baseline still refuses it.
+        assert!(!check.accept_roleplay(at(5000.0,0.0),start+Duration::from_millis(100)));
+    }
+
+    #[test]
+    fn roleplay_silence_cannot_accumulate_an_unbounded_teleport_allowance(){
+        // Given a server-authorized origin and no newer accepted movement.
+        let start=Instant::now();let mut check=MotionCheck::default();
+        assert!(check.authorize_teleport(at(0.0,0.0).unwrap(),start));
+        // When the peer withholds reports then supplies a distant position.
+        assert!(check.accept_roleplay(None,start+Duration::from_secs(30)));
+        // Then elapsed silence cannot authorize a cross-map teleport.
+        assert!(!check.accept_roleplay(at(5000.0,0.0),start+Duration::from_secs(60)));
+    }
+
+    #[test]
+    fn roleplay_authorized_teleport_can_establish_a_new_baseline() {
+        // Given a previous pose and an explicit server-authorized reset.
+        let start = Instant::now(); let mut check = MotionCheck::default();
+        assert!(check.accept_roleplay(at(0.0,0.0),start));
+        // When the server installs its teleport destination, then nearby later movement is accepted.
+        assert!(check.authorize_teleport(at(5000.0,0.0).unwrap(),start+Duration::from_millis(50)));
+        assert!(check.accept_roleplay(at(5001.0,0.0),start+Duration::from_millis(100)));
+        assert_eq!(check.refused,0);
+    }
+
+    #[test]
+    fn authorized_destination_does_not_authorize_an_unrelated_client_jump() {
+        // Given a server-selected teleport destination.
+        let start = Instant::now(); let mut check = MotionCheck::default();
+        assert!(check.authorize_teleport(at(5000.0,0.0).unwrap(),start));
+        // When the next client sample selects another location, then it is refused against that destination.
+        assert!(!check.accept_roleplay(at(-5000.0,0.0),start+Duration::from_millis(50)));
+    }
+
+    #[test]
+    fn roleplay_bursts_and_receive_delay_retain_generous_movement_allowance() {
+        // Given a valid origin, the same receive-time floor and delayed-arrival budget as Story.
+        let start = Instant::now(); let mut check = MotionCheck::default();
+        assert!(check.accept_roleplay(at(0.0,0.0),start));
+        // When plausible samples arrive in a burst then after delay, neither is labelled a refusal.
+        assert!(check.accept_roleplay(at(5.0,0.0),start));
+        assert!(check.accept_roleplay(at(105.0,0.0),start+Duration::from_secs(1)));
+        assert_eq!(check.refused,0);
     }
 
     #[test]

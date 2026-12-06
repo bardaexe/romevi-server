@@ -196,6 +196,7 @@ fn serve(options: ServeOptions) -> Result<()> {
         server.set_accounts(accounts);
     }
     if let Some(directory)=directory{server.advertise(directory,public_game_port)?;println!("Advertising to directory {directory}; online access uses accounts and live launcher sessions");}
+    server.start_admin_bridge_from_env()?;
     server.run().context("running the dedicated server")
 }
 
