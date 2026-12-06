@@ -20,6 +20,21 @@ prove that a client has completed native character application.
 - `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
+- [Shared population](resources/dar_population/README.md): server Lua controls
+  pedestrian, moving-traffic and parked-car counts using measured spawn slots.
+- [Phone services](resources/dar_phone/README.md): character-owned contacts,
+  messages and atomic bank transfers. Original-phone custom apps are pending.
+- [Discord administration](tools/discord-admin/README.md): private webhook
+  notifications or allowlisted signed commands through a loopback-only bridge.
+
+Current source adds strict Roleplay movement validation and throttled,
+server-authored refusal logs. Story retains its loading resynchronization.
+These checks do not establish complete client tamper or native weapon detection.
+The audit bridge and Discord adapter require private operator configuration;
+no tokens or webhook URLs belong in this repository. The native population
+adapter has passed a single-client pedestrian/car/driver test; two-native-client
+handover, full character appearance and clean Story-free map integration remain
+unverified. Population counts default to zero until spawn slots are configured.
 
 ## Build and run
 
