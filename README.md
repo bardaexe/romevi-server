@@ -9,11 +9,11 @@ shared-world updates use authenticated UDP; reliable control, resources and
 economy operations use TCP. The host can also serve the server directory and
 signed launcher/runtime downloads on its game TCP endpoint.
 
-Launcher/runtime 0.1.11 remains compatible with this protocol-10 server. Its
-experimental character-entry and shared-traffic client work does not require
-resetting account, character, economy or world databases. Native Roleplay entry
-and complete shared traffic remain unfinished; server availability does not
-prove that a client has completed native character application.
+Launcher/runtime 0.1.13 remains compatible with this protocol-10 server. It wires
+isolated Roleplay storage and restricted Lucia entry into the normal launcher.
+Character entry requires native application and server confirmation. No account,
+character, economy or world database reset is needed. Complete shared traffic
+and character model switching remain unfinished.
 
 - `crates/darner-session-server`: dedicated server, authentication and resources.
 - `crates/darner-session`: shared wire format and client connection.
@@ -33,8 +33,9 @@ These checks do not establish complete client tamper or native weapon detection.
 The audit bridge and Discord adapter require private operator configuration;
 no tokens or webhook URLs belong in this repository. The native population
 adapter has passed a single-client pedestrian/car/driver test; two-native-client
-handover, full character appearance and clean Story-free map integration remain
-unverified. Population counts default to zero until spawn slots are configured.
+handover and full character appearance remain unverified. The client supports
+native map open/close; complete Story-blip filtering is still integration work.
+Population counts default to zero until spawn slots are configured.
 
 ## Build and run
 
@@ -51,7 +52,7 @@ Each server needs reachable TCP and UDP endpoints. Shared host/guest passwords
 are unnecessary in account mode. Client and server protocol versions must match.
 
 The current Windows/Linux development server artifacts are attached to
-[release v0.1.10](https://github.com/ViceCityModding/Server-Development/releases/tag/v0.1.10).
+[release v0.1.13](https://github.com/ViceCityModding/Server-Development/releases/tag/v0.1.13).
 Deploy binaries and resources without overwriting existing account databases,
 world/economy databases or operator configuration.
 
