@@ -45,6 +45,7 @@ impl Shared {
             relay.update(&roster);
             let response = match relay.answer(id.get(), &frame, Instant::now()) {
                 Ok(response) => response,
+                Err(darner_voice::VoiceError::Position) => "ERROR voice-position".into(),
                 Err(_) => "ERROR voice".into(),
             };
             drop(relay);

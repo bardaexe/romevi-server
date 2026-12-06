@@ -26,7 +26,11 @@ pub struct Received { pub speaker: u64, pub packet: Packet }
 pub fn parse_reply(frame: &str) -> Result<Vec<Received>, VoiceError> {
     if frame.len() > 8192 { return Err(VoiceError::Frame); }
     let mut fields = frame.split_whitespace();
-    if fields.next() != Some("VOICES") { return Err(VoiceError::Protocol); }
+    match fields.next(){
+        Some("VOICES")=>{},
+        Some("ERROR") if fields.next()==Some("voice-position")&&fields.next().is_none()=>return Err(VoiceError::Position),
+        _=>return Err(VoiceError::Protocol),
+    }
     let count = fields.next().ok_or(VoiceError::Frame)?.parse::<usize>().map_err(|_| VoiceError::Frame)?;
     if count > 4 { return Err(VoiceError::Frame); }
     let mut packets = Vec::with_capacity(count);

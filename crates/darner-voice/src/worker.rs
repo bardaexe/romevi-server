@@ -22,7 +22,7 @@ impl Drop for Handle {
         self.stop.store(true,Ordering::Release);
         control::set_push_to_talk(false);
         let mut state=control::state().lock().unwrap_or_else(|e|e.into_inner());
-        state.status.enabled=false;state.status.transmitting=false;state.lips=None;
+        state.status.enabled=false;state.status.transmitting=false;state.scene=None;state.lips=None;
     }
 }
 pub(crate) fn report(message:impl Into<String>) {
@@ -58,11 +58,14 @@ pub fn start(config:Config)->Result<Handle,VoiceError> {
             Err(error)=>{report(format!("Proximity unavailable: {error}; local companion speech may still work"));return;},
         };
         report("Voice connected; hold V to talk");
+        let mut waiting=false;
         while !network.load(Ordering::Acquire) {
             let start=Instant::now();
-            let packet=audio_rx.try_recv().ok().filter(|(at,_)|at.elapsed()<Duration::from_millis(200)).map(|(_,packet)|packet);
+            let positioned=control::state().lock().unwrap_or_else(|e|e.into_inner()).scene.as_ref().is_some_and(|(at,_)|at.elapsed()<Duration::from_secs(2));
+            let packet=audio_rx.try_recv().ok().filter(|(at,_)|positioned&&at.elapsed()<Duration::from_millis(200)).map(|(_,packet)|packet);
             match client.exchange(packet.as_ref()) {
-                Ok(received)=>for audio in received {if play_tx.try_send(playback::Audio::Peer(Instant::now(),audio)).is_err(){break;}},
+                Ok(received)=>{if waiting{report("Voice connected; hold V to talk");waiting=false;}for audio in received {if play_tx.try_send(playback::Audio::Peer(Instant::now(),audio)).is_err(){break;}}},
+                Err(VoiceError::Position)=>{if !waiting{report("Voice waiting for your world position");waiting=true;}},
                 Err(error)=>{report(format!("Voice disconnected: {error}"));break;},
             }
             thread::sleep(Duration::from_millis(crate::FRAME_MS).saturating_sub(start.elapsed()));

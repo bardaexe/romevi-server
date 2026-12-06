@@ -50,3 +50,19 @@ impl Client {
         String::from_utf8(bytes).map_err(|_| VoiceError::Frame)
     }
 }
+
+#[cfg(test)]mod tests{
+    use super::*;
+    #[test]fn position_gap_does_not_close_the_authenticated_voice_socket(){
+        let listener=std::net::TcpListener::bind("127.0.0.1:0").unwrap();let address=listener.local_addr().unwrap();
+        let server=std::thread::spawn(move||{
+            let (socket,_)=listener.accept().unwrap();socket.set_read_timeout(Some(Duration::from_secs(3))).unwrap();let mut socket=BufReader::new(socket);
+            for (expected,reply) in [("VOICEJOIN 10 abcdef0123456789","VOICEJOINED 1\n"),("VOICES","ERROR voice-position\n"),("VOICES","VOICES 0\n")]{
+                let mut line=String::new();socket.read_line(&mut line).unwrap();assert_eq!(line.trim_end(),expected);socket.get_mut().write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        let mut client=Client::attach(address,VoiceIdentity{version:"10".into(),token:"abcdef0123456789".into()}).unwrap();
+        assert!(matches!(client.exchange(None),Err(VoiceError::Position)));
+        assert!(client.exchange(None).unwrap().is_empty());server.join().unwrap();
+    }
+}
