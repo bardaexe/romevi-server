@@ -3,4 +3,5 @@ dar_jobs
 dar_housing
 dar_admin
 dar_chat
+dar_respawn
 dar_phone

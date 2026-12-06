@@ -51,7 +51,7 @@ function DAR.LoadPlayer(id, selected)
     installRecords[id] = function(nextRecord) record = DAR.Copy(nextRecord) end
     local nativeReady=GetGameMode()~='free-roam'
     function player.isReady() return nativeReady end
-    function player.setReady() nativeReady=true end
+    function player.setReady(ready) nativeReady=ready~=false end
     function player.getIdentifier() return identifier end
     function player.getName() return record.name end
     function player.getData() return DAR.Copy(record) end

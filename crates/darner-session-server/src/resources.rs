@@ -16,6 +16,8 @@ mod tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]
+mod respawn_tests;
+#[cfg(test)]
 mod esx_tests;
 #[cfg(test)]
 mod sdk_tests;
@@ -107,7 +109,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             lobby.players.values().filter_map(|player| {
                 let seat = lobby.seats.get(&player.id)?;
                 if seat.left.is_some() { return None; }
-                Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("{}:{id}",if id&(1u64<<63)!=0{"leonida"}else{"discord"})), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()) })
+                Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("{}:{id}",if id&(1u64<<63)!=0{"leonida"}else{"discord"})), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()), dead: player.motion.and_then(|m|m.transform).map(|pose|pose.action().has(darner_session::action::DEAD)||pose.combat().is_some_and(|combat|combat.health==0)) })
             }).collect()
         };
         host.players(players);
@@ -129,7 +131,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 lobby.players.values().filter_map(|player| {
                     let seat = lobby.seats.get(&player.id)?;
                     if seat.left.is_some() { return None; }
-                    Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("{}:{id}",if id&(1u64<<63)!=0{"leonida"}else{"discord"})), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()) })
+                    Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("{}:{id}",if id&(1u64<<63)!=0{"leonida"}else{"discord"})), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()), dead: player.motion.and_then(|m|m.transform).map(|pose|pose.action().has(darner_session::action::DEAD)||pose.combat().is_some_and(|combat|combat.health==0)) })
                 }).collect()
             };
             host.players(current);

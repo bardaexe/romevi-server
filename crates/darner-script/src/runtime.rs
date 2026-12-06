@@ -12,6 +12,8 @@ pub struct ScriptPlayer {
     pub name: String,
     pub identifier: Option<String>,
     pub coords: Option<[f32; 3]>,
+    /// Accepted server motion's death state; absent until a pose is available.
+    pub dead: Option<bool>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]

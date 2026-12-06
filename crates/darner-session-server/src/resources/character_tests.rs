@@ -103,7 +103,7 @@ fn profile_selection_requires_native_confirmation_and_resume_requires_a_fresh_no
     server.set_accounts(crate::auth::Auth::local_accounts(store).unwrap());
     let lease=server.shared.launchers.issue(Role::Guest,Some(profile.id)).unwrap();
     let (member,resume)=server.shared.join(&format!("JOIN 10 guest native_player - {ticket} {lease}")).unwrap();
-    let id=member.id.get();host.players(vec![darner_script::ScriptPlayer{id,name:"native_player".into(),identifier:Some(format!("leonida:{}",profile.id)),coords:None}]);host.connection(id,member.connection);
+    let id=member.id.get();host.players(vec![darner_script::ScriptPlayer{id,name:"native_player".into(),identifier:Some(format!("leonida:{}",profile.id)),coords:None,dead:None}]);host.connection(id,member.connection);
     server.shared.request(&member,"LOADED 0").unwrap();
     let create=Event::new("dar:request",vec![json!(1),json!("character:create"),json!([1,{"firstName":"Alex","lastName":"River","dateOfBirth":"2000-01-01","appearance":{"model":"lucia","components":{}}}])]).unwrap();
     host.frame(id,&create.request().unwrap()).unwrap();super::apply(&server.shared,&mut host);

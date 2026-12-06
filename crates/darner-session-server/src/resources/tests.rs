@@ -23,7 +23,7 @@ impl Drop for Fixture {
     fn drop(&mut self) { if let Err(error) = std::fs::remove_dir_all(&self.0) { eprintln!("fixture cleanup: {error}"); } }
 }
 pub(super) fn player(id: u64) -> ScriptPlayer {
-    ScriptPlayer { id, name: format!("p{id}"), identifier: Some(format!("discord:{id}")), coords: Some([0.0,0.0,10.0]) }
+    ScriptPlayer { id, name: format!("p{id}"), identifier: Some(format!("discord:{id}")), coords: Some([0.0,0.0,10.0]), dead: Some(false) }
 }
 
 #[test]

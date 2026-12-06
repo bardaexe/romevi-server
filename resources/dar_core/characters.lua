@@ -39,17 +39,32 @@ end
 local function available(value)
     return type(value)=='table' and value.model=='lucia'
 end
-local function entryData(data)
+local function entryData(data, respawn)
     local result=DAR.Copy(data)
     result.selection=nil
     result.spawn=nil
-    local spawn=DAR.GetConfig().RoleplaySpawn
+    local spawn=respawn or DAR.GetConfig().RoleplaySpawn
     if type(spawn)=='table' and type(spawn.position)=='table' and #spawn.position==3 and type(spawn.heading)=='number' and spawn.heading==spawn.heading and math.abs(spawn.heading)<=math.pi*2 then
         local valid=true
         for _,value in ipairs(spawn.position) do if type(value)~='number' or value~=value or math.abs(value)>30000 then valid=false end end
         if valid and spawn.position[3]>=-1000 and spawn.position[3]<=10000 then result.spawn={position={spawn.position[1],spawn.position[2],spawn.position[3]},heading=spawn.heading} end
     end
     return result
+end
+-- Trusted server resources only. Re-enter the existing character through a new
+-- host-generated selection nonce; never recreate or reset its stored record.
+function DAR.RespawnPlayer(id, spawn)
+    local owner=profile(id)
+    local player=owner and DAR.GetPlayerFromId(id)
+    if not player or not player.isReady() then return false end
+    local slot=MySQL.scalar('SELECT selected_slot FROM dar_character_profiles WHERE profile=?',{owner})
+    if not DAR.Integer(slot,MAX_CHARACTERS) or slot==0
+        or player.getIdentifier()~=owner..':character:'..slot then return false end
+    local data=entryData(player.getData(),spawn)
+    if not data.spawn or not available(data.appearance) then return false end
+    player.setReady(false)
+    TriggerClientEvent('dar:characterSelected',id,slot,data)
+    return true
 end
 DAR.RegisterServerCallback('character:list',function(id,reply)
     local owner=profile(id)

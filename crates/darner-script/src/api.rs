@@ -12,6 +12,11 @@ pub(crate) fn install(resource: &Resource, context: (&str, Side), game: Option<A
     globals.set("Citizen", citizen)?;
     let name = context.0.to_owned();
     globals.set("GetCurrentResourceName", lua.create_function(move |_, ()| Ok(name.clone()))?)?;
+    let clock = Arc::clone(&resource.state);
+    globals.set("GetGameTimer", lua.create_function(move |_, ()| {
+        let milliseconds = clock.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.now.as_millis();
+        i64::try_from(milliseconds).map_err(mlua::Error::external)
+    })?)?;
     let state = Arc::clone(&resource.state);
     globals.set("AddEventHandler", lua.create_function(move |_, (name, handler): (String, Function)| {
         let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
@@ -66,7 +71,7 @@ fn players(resource: &Resource) -> mlua::Result<()> {
     lua.globals().set("GetPlayers", lua.create_function(move |_, ()| {
         Ok(state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.players.iter().map(|p| p.id).collect::<Vec<_>>())
     })?)?;
-    for name in ["GetPlayerName", "GetPlayerIdentifiers", "GetEntityCoords"] {
+    for name in ["GetPlayerName", "GetPlayerIdentifiers", "GetEntityCoords", "IsPlayerDead"] {
         let state = Arc::clone(&resource.state);
         lua.globals().set(name, lua.create_function(move |lua, id: u64| {
             let state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
@@ -74,6 +79,7 @@ fn players(resource: &Resource) -> mlua::Result<()> {
             match name {
                 "GetPlayerName" => lua.to_value(&player.map(|p| &p.name)),
                 "GetPlayerIdentifiers" => lua.to_value(&player.and_then(|p| p.identifier.clone()).into_iter().collect::<Vec<_>>()),
+                "IsPlayerDead" => Ok(player.and_then(|p| p.dead).map_or(Value::Nil, Value::Boolean)),
                 _ => match player.and_then(|p| p.coords) {
                     Some([x,y,z]) => { let t = lua.create_table()?; t.set("x",x)?; t.set("y",y)?; t.set("z",z)?; Ok(Value::Table(t)) },
                     None => Ok(Value::Nil),

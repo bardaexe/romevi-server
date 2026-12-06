@@ -41,6 +41,7 @@ set story_host_profiles ""
 
 # Dependencies are resolved before dependents. These start exactly once.
 ensure dar_core
+ensure dar_respawn
 ensure dar_jobs
 ensure dar_housing
 ensure dar_admin
