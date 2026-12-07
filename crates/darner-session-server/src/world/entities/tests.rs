@@ -76,3 +76,30 @@ fn parked_catalogs_remain_compatible_and_cannot_acquire_a_driver(){
     assert_eq!(serde_json::from_value::<Spawn>(encoded).unwrap(),parked);
     parked.driver_model=Some(0x5678);assert!(!parked.valid());
 }
+
+#[test]
+fn one_peer_simulates_its_visible_population_in_bounded_report_batches(){
+    let now=Instant::now();let players=[(1,[0.0;3])];
+    let mut store=Store::open(Path::new(":memory:")).unwrap();
+    let spawns=(0..=wire::MAX_VISIBLE).map(|index|Spawn{key:format!("nearby-{index}"),..spawn()}).collect::<Vec<_>>();
+    store.seed(&spawns).unwrap();
+    let first=store.exchange(1,update(vec![]),&players,now).unwrap();
+    assert_eq!(first.entities.len(),wire::MAX_VISIBLE);
+    assert!(first.entities.iter().all(|entity|entity.owner==Some(1)),"the packet report limit must not cap simulation ownership");
+    assert_eq!(store.records.values().filter(|record|record.entity.owner==Some(1)).count(),wire::MAX_VISIBLE);
+    assert_eq!(store.records.values().filter(|record|record.entity.owner.is_none()).count(),1);
+
+    // The title mailbox rotates through all owned entities without enlarging a packet.
+    for (batch,entities) in first.entities.chunks(wire::MAX_REPORTS).enumerate(){
+        let reports=entities.iter().map(|entity|report(entity,1,1.0)).collect();
+        let elapsed=Duration::from_millis(100*(u64::try_from(batch).unwrap()+1));
+        store.exchange(1,update(reports),&players,now+elapsed).unwrap();
+    }
+    for entity in &first.entities{
+        let accepted=&store.records[&entity.id].entity;
+        assert_eq!(accepted.pose.position,[1.0,0.0,0.0]);
+        assert_eq!(accepted.generation,entity.generation);
+    }
+    let oversized=first.entities.iter().take(wire::MAX_REPORTS+1).map(|entity|report(entity,2,2.0)).collect();
+    assert!(matches!(store.exchange(1,update(oversized),&players,now+Duration::from_millis(400)),Err(Error::BadFrame)));
+}

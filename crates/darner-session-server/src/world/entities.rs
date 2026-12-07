@@ -118,7 +118,9 @@ impl Store {
             let eligible=|id:u64,position:[f32;3]|self.peers.get(&id).is_some_and(|peer|peer.capabilities&wire::capability(entity.kind)!=0)&&entity.pose.distance_squared(position)<=wire::INTEREST.powi(2);
             let current=entity.owner.and_then(|id|players.iter().find(|(player,position)|*player==id&&eligible(id,*position)).map(|(_,position)|(id,entity.pose.distance_squared(*position))));
             let expired=now.saturating_duration_since(record.accepted)>=LEASE;
-            let candidate=players.iter().filter(|(id,position)|eligible(*id,*position)&&(!expired||entity.owner!=Some(*id))&&(entity.owner==Some(*id)||owned.get(id).copied().unwrap_or(0)<wire::MAX_REPORTS))
+            // Report batches rotate across the owned scene; packet size is not
+            // the number of entities a client can simulate and keep visible.
+            let candidate=players.iter().filter(|(id,position)|eligible(*id,*position)&&(!expired||entity.owner!=Some(*id))&&(entity.owner==Some(*id)||owned.get(id).copied().unwrap_or(0)<wire::MAX_VISIBLE))
                 .map(|(id,position)|(*id,entity.pose.distance_squared(*position))).min_by(|a,b|a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
             let next=match (current,candidate){
                 (Some((id,distance)),Some((candidate,next))) if !expired && (candidate==id||now.saturating_duration_since(record.assigned)<LEASE||next+400.0>=distance*0.49)=>Some(id),
