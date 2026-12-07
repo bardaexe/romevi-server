@@ -4,17 +4,26 @@ use darner_session::{Mode,resource::{self,cache::CachedResource}};
 use std::{path::PathBuf,sync::Arc};
 
 fn setup()->(Fixture,Server,Host){
+    setup_with_enabled(None)
+}
+fn setup_with_enabled(enabled: Option<bool>)->(Fixture,Server,Host){
     let f=Fixture::new();let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
     for name in ["dar_core","dar_population"]{
         std::fs::create_dir(f.0.join(name)).unwrap();
         for entry in std::fs::read_dir(root.join(name)).unwrap(){let entry=entry.unwrap();if entry.path().extension().is_some_and(|ext|ext=="lua"){std::fs::copy(entry.path(),f.0.join(name).join(entry.file_name())).unwrap();}}
     }
-    std::fs::write(f.0.join("dar_population/config.lua"),r#"
+    let mut config = String::from(r#"
         local slots={{position={0.0,0.0,3.0},heading=0.0},{position={10.0,0.0,3.0},heading=0.5}}
         Population={Pedestrians={count=2,models={'10960347306310371564'},slots=slots},
           Traffic={count=1,models={'1721641515765811298'},driverModels={'10960347306310371564'},slots=slots},
-          ParkedCars={count=1,models={'9348849574835162371'},slots=slots}}
-    "#).unwrap();
+          ParkedCars={count=1,models={'9348849574835162371'},slots=slots},
+          Presets={off={pedestrians=0,traffic=0,parked=0},
+            normal={pedestrians=6,traffic=4,parked=2}}}
+    "#);
+    if let Some(enabled) = enabled {
+        config.push_str(&format!("\nPopulation.Enabled={enabled}; Population.Preset='normal'"));
+    }
+    std::fs::write(f.0.join("dar_population/config.lua"), config).unwrap();
     let server=Server::bind(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:MissionTable::default()}).unwrap();
     server.set_world(&f.0.join("world.sqlite"),None).unwrap();
     let mut h=Host::with_world(f.0.clone(),f.0.join("scripts.sqlite"),Mode::FreeRoam,Some(vec!["dar_population".into()]),Some(Arc::downgrade(&server.shared))).unwrap();h.outgoing();
@@ -65,4 +74,46 @@ fn remote_event_cannot_mint_population_and_unprivileged_commands_are_refused(){
     assert!(h.runtime.command(7,"population traffic 0",false).is_err());
     // Then only trusted server code can alter the catalog.
     assert_eq!(rows(&f),before);
+}
+
+#[test]
+fn population_presets_scale_shared_counts_and_bound_them_by_measured_slots() {
+    let (fixture, _server, mut host) = setup();
+    let before = rows(&fixture);
+    let pedestrian_id = before.iter().find(|row| row.1.ends_with("pedestrians_1")).unwrap().0;
+    host.console("population preset normal").unwrap();
+    let normal = rows(&fixture);
+    assert_eq!(normal.len(), 6, "targets clamp to two measured slots per group");
+    assert!(normal.iter().any(|row| row.0 == pedestrian_id));
+    host.console("population density 0.25").unwrap();
+    assert_eq!(rows(&fixture).len(), 2);
+    let reduced = rows(&fixture);
+    for command in ["population density -1", "population density 3", "population density nan", "population preset unknown"] {
+        host.console(command).unwrap();
+        assert_eq!(rows(&fixture), reduced, "invalid command changed persistent population: {command}");
+    }
+    host.console("population preset off").unwrap();
+    assert!(rows(&fixture).is_empty());
+}
+
+#[test]
+fn disabled_population_needs_an_admin_command_and_failed_preset_keeps_command_state() {
+    let (fixture, _server, _host) = setup_with_enabled(Some(true));
+    assert_eq!(rows(&fixture).len(), 6, "enabled startup applies the configured preset");
+    let (fixture, _server, mut host) = setup_with_enabled(Some(false));
+    assert!(rows(&fixture).is_empty());
+    host.console("population preset normal").unwrap();
+    assert_eq!(rows(&fixture).len(), 6);
+
+    let (fixture, _server, mut host) = setup();
+    let before = rows(&fixture);
+    let database = rusqlite::Connection::open(fixture.0.join("world.sqlite")).unwrap();
+    database.execute_batch("CREATE TRIGGER population_fail BEFORE INSERT ON world_entities WHEN NEW.spawn_key='lua/dar_population/traffic_2' BEGIN SELECT RAISE(ABORT,'injected failure'); END;").unwrap();
+    host.console("population preset normal").unwrap();
+    assert_eq!(rows(&fixture), before);
+    database.execute_batch("DROP TRIGGER population_fail").unwrap();
+    host.console("population density 0").unwrap();
+    assert_eq!(rows(&fixture), before, "failed preset must preserve custom command state");
+    host.console("population preset normal").unwrap();
+    assert_eq!(rows(&fixture).len(), 6);
 }
