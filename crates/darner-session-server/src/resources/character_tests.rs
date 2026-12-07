@@ -1,6 +1,11 @@
 use super::{host::Host, tests::{Fixture, player}};
 use darner_session::{Mode, resource::Event};
 
+fn character_host(root:std::path::PathBuf,database:std::path::PathBuf)->Host{
+    // These persistence tests need the real character/admin Lua, but no live world.
+    Host::with_starts(root,database,Mode::FreeRoam,Some(vec!["dar_admin".into()])).unwrap()
+}
+
 fn callback(host: &mut Host, id: u64, name: &str, args: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
     let event = Event::new("dar:request", vec![serde_json::json!(1), serde_json::json!(name), serde_json::Value::Array(args)]).unwrap();
     host.frame(id, &event.request().unwrap()).unwrap(); host.outgoing();
@@ -12,14 +17,14 @@ fn unavailable_jason_profiles_remain_saved_and_lucia_can_still_join(){
     use serde_json::json;
     // Given a saved profile from before the temporary Jason restriction.
     let fixture=Fixture::new();let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");let database=fixture.0.join("restricted.sqlite");
-    let mut host=Host::new(root.clone(),database.clone(),Mode::FreeRoam).unwrap();host.players(vec![player(1)]);
+    let mut host=character_host(root.clone(),database.clone());host.players(vec![player(1)]);
     let mut details=json!({"firstName":"Alex","lastName":"River","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{}}});
     assert_eq!(callback(&mut host,1,"character:create",vec![json!(1),details.clone()])[0],true);drop(host);
     let db=rusqlite::Connection::open(&database).unwrap();
     let original:String=db.query_row("SELECT data FROM dar_players",[],|row|row.get(0)).unwrap();let mut saved:serde_json::Value=serde_json::from_str(&original).unwrap();saved["appearance"]["model"]=json!("jason");
     let saved=saved.to_string();db.execute("UPDATE dar_players SET data=?",[&saved]).unwrap();
     details["appearance"]["model"]=json!("jason");let metadata=details.to_string();db.execute("UPDATE dar_characters SET metadata=?",[&metadata]).unwrap();
-    let mut host=Host::new(root,database,Mode::FreeRoam).unwrap();host.players(vec![player(1)]);
+    let mut host=character_host(root,database);host.players(vec![player(1)]);
     // When an old or modified client attempts creation or selection.
     assert_eq!(callback(&mut host,1,"character:create",vec![json!(2),details.clone()])[0],false);
     assert_eq!(callback(&mut host,1,"character:select",vec![json!(1)])[0],false);
@@ -35,7 +40,7 @@ fn unavailable_jason_profiles_remain_saved_and_lucia_can_still_join(){
 fn roleplay_slots_are_profile_owned_persisted_and_keep_separate_balances() {
     let fixture = Fixture::new();
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let mut host = Host::new(root, fixture.0.join("roleplay.sqlite"), Mode::FreeRoam).unwrap();
+    let mut host = character_host(root, fixture.0.join("roleplay.sqlite"));
     host.players(vec![player(1), player(2)]);
     let details = serde_json::json!({"firstName":"Alex","lastName":"Owner","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{"0":{"drawable":1,"texture":0}}}});
     assert_eq!(callback(&mut host,1,"character:list",vec![])[0],true);
@@ -66,12 +71,12 @@ fn native_ui_callbacks_are_isolated_and_remembered_slot_survives_server_restart(
     let fixture=Fixture::new();
     let root=std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
     let database=fixture.0.join("characters.sqlite");
-    let mut host=Host::new(root.clone(),database.clone(),Mode::FreeRoam).unwrap();
+    let mut host=character_host(root.clone(),database.clone());
     host.players(vec![player(1),player(2)]);
     let details=serde_json::json!({"firstName":"Alex","lastName":"River","dateOfBirth":"2000-02-29","appearance":{"model":"lucia","components":{}}});
     assert_eq!(callback(&mut host,1,"character:create",vec![serde_json::json!(2),details])[0],true);
     drop(host);
-    let mut host=Host::new(root,database,Mode::FreeRoam).unwrap();
+    let mut host=character_host(root,database);
     host.players(vec![player(1),player(2)]);
     for (id,name) in [(1,"character:list"),(2,"character:list"),(1,"dar:setDuty")] {
         let event=Event::new("dar:uiRequest",vec![serde_json::json!(7),serde_json::json!(name),serde_json::json!([])]).unwrap();
