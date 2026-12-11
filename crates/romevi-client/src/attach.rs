@@ -34,7 +34,7 @@ pub unsafe extern "C" fn romevi_storage_context_v1(roleplay: u32, world: *const 
     }
 }
 
-/// The runtime hands over its table: check the game, set the environment, install the frame
+/// The runtime hands over its table: check the game, fill in the environment, install the frame
 /// driver. Hooks can only be installed during this call.
 ///
 /// # Safety
@@ -70,7 +70,7 @@ fn attach(host: &HostV1) -> Result<(), String> {
         }
         None => Default::default(),
     };
-    let values = settings::resolve(|name| std::env::var(name).ok(), &voice, home.as_deref(), dll_dir().as_deref());
+    let values = settings::resolve(|name| std::env::var(name).ok(), &voice, dll_dir().as_deref());
     for (name, value) in &values {
         // SAFETY: the runtime attaches the framework before any game thread starts, and this DLL
         // has started none: nothing else reads or writes the environment now.

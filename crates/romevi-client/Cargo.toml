@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 romevi-abi.workspace = true
 romevi-game.workspace = true
-darner-session.workspace = true
+romevi-session.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 hmac.workspace = true

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice"]
+members = ["crates/romevi-session", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,16 @@ publish = false
 
 [workspace.dependencies]
 romevi-session = { path = "crates/romevi-session" }
+romevi-abi = { path = "crates/romevi-abi" }
+romevi-game = { path = "crates/romevi-game" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hmac = "0.12"
+sha2 = "0.10"
+getrandom = "0.3"
+base64 = "0.22"
+hex = "0.4"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 anyhow = "1.0.104"
 clap = { version = "4.6.9", features = ["derive"] }
 thiserror = "2.0.21"

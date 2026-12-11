@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use darner_session::{Connection, Motion, Role, Snapshot, Transform};
+use romevi_session::{Connection, Motion, Role, Snapshot, Transform};
 use romevi_game::player::Pose;
 
 use crate::launcher::{self, Joined, Link, Request};

@@ -1,33 +1,39 @@
-//! What the framework's parts read from the environment, decided once at attach.
+//! What the framework's parts read from the environment, settled once at attach.
 //!
-//! The launcher sets `ROMEVI_*`; the shared session, Lua and voice crates read `DARNER_*`. Each
-//! feature switch is taken from its `ROMEVI_` name, or else its default. Local voice settings may
-//! also come from `client-settings.json` in the ROME VI home folder.
+//! The launcher sets `ROMEVI_*`, and the session, Lua and voice crates read the same names. At
+//! attach the framework fills in what the launcher left out: each feature switch's default, the
+//! local voice settings from `client-settings.json` in the ROME VI home folder, and where the Lua
+//! runtime is.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
 pub const SWITCHES: [(&str, &str); 9] = [
-    ("COOP_GUEST_ACTORS", "1"),
-    ("COOP_FULL_PED", "1"),
-    ("COOP_SCRIPT_THREAD", "1"),
-    ("COOP_WALK", "1"),
-    ("COMPANION_INTERACTION", "1"),
-    ("PROXIMITY_VOICE", "1"),
-    ("COMPANION_VOICE", "1"),
-    ("SCRIPTS", "1"),
-    ("SHARED_WORLD_PEDS", "0"),
+    ("ROMEVI_COOP_GUEST_ACTORS", "1"),
+    ("ROMEVI_COOP_FULL_PED", "1"),
+    ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
+    ("ROMEVI_COOP_WALK", "1"),
+    ("ROMEVI_COMPANION_INTERACTION", "1"),
+    ("ROMEVI_PROXIMITY_VOICE", "1"),
+    ("ROMEVI_COMPANION_VOICE", "1"),
+    ("ROMEVI_SCRIPTS", "1"),
+    ("ROMEVI_SHARED_WORLD_PEDS", "0"),
 ];
 
-/// Passed through when the launcher sets them.
-const PASSED: [&str; 2] = ["COMPANION_NAME", "COMPANION_TASK_FILE"];
-
 /// Local voice settings `client-settings.json` may hold.
-pub const VOICE: [&str; 6] = ["ASR_MODEL", "ASR_PYTHON", "TTS_PYTHON", "TTS_REFERENCE", "TTS_REFERENCE_TEXT_FILE", "TTS_ROOT"];
+pub const VOICE: [&str; 6] = [
+    "ROMEVI_ASR_MODEL",
+    "ROMEVI_ASR_PYTHON",
+    "ROMEVI_TTS_PYTHON",
+    "ROMEVI_TTS_REFERENCE",
+    "ROMEVI_TTS_REFERENCE_TEXT_FILE",
+    "ROMEVI_TTS_ROOT",
+];
 
 /// The Lua runtime the framework loads, beside this DLL.
 pub const LUA_PLUGIN: &str = "romevi-lua.dll";
+const LUA_PLUGIN_VARIABLE: &str = "ROMEVI_SCRIPT_PLUGIN";
 pub const SETTINGS_FILE: &str = "client-settings.json";
 const SETTINGS_LIMIT: u64 = 64 * 1024;
 
@@ -43,40 +49,36 @@ pub enum Error {
     Unsupported(String),
 }
 
-/// The `DARNER_*` values to set, from the launcher's environment (`get`), the voice settings file,
-/// the home folder and this DLL's folder.
+/// The values to set: everything here the launcher's environment (`get`) does not already hold
+/// validly. A switch must be `0` or `1`; anything else gets its default.
 pub fn resolve(
     get: impl Fn(&str) -> Option<String>,
     voice: &BTreeMap<String, String>,
-    home: Option<&Path>,
     dll_dir: Option<&Path>,
 ) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for (name, default) in SWITCHES {
-        let value = get(&format!("ROMEVI_{name}")).filter(|v| v == "0" || v == "1").unwrap_or_else(|| default.into());
-        out.insert(format!("DARNER_{name}"), value);
-    }
-    for name in PASSED {
-        if let Some(value) = get(&format!("ROMEVI_{name}")) {
-            out.insert(format!("DARNER_{name}"), value);
+        if !get(name).is_some_and(|v| v == "0" || v == "1") {
+            out.insert(name.to_string(), default.to_string());
         }
     }
     for name in VOICE {
         // The launcher's environment wins over the file.
-        if let Some(value) = get(&format!("ROMEVI_{name}")).or_else(|| voice.get(&format!("ROMEVI_{name}")).cloned()) {
-            out.insert(format!("DARNER_{name}"), value);
+        if get(name).is_none()
+            && let Some(value) = voice.get(name)
+        {
+            out.insert(name.to_string(), value.clone());
         }
     }
-    if let Some(home) = home {
-        out.insert("DARNER_HOME".into(), home.display().to_string());
-    }
-    if let Some(dir) = dll_dir {
-        out.insert("DARNER_SCRIPT_PLUGIN".into(), dir.join(LUA_PLUGIN).display().to_string());
+    if get(LUA_PLUGIN_VARIABLE).is_none()
+        && let Some(dir) = dll_dir
+    {
+        out.insert(LUA_PLUGIN_VARIABLE.into(), dir.join(LUA_PLUGIN).display().to_string());
     }
     out
 }
 
-/// Read the voice settings from `home`: a JSON object of `ROMEVI_<voice setting>` strings. A
+/// Read the voice settings from `home`: a JSON object of voice setting names to strings. A
 /// missing file is no settings.
 pub fn voice_settings(home: &Path) -> Result<BTreeMap<String, String>, Error> {
     let path = home.join(SETTINGS_FILE);
@@ -91,11 +93,8 @@ pub fn voice_settings(home: &Path) -> Result<BTreeMap<String, String>, Error> {
 
 pub fn parse_voice(text: &str) -> Result<BTreeMap<String, String>, Error> {
     let values: BTreeMap<String, String> = serde_json::from_str(text)?;
-    for key in values.keys() {
-        let known = key.strip_prefix("ROMEVI_").is_some_and(|name| VOICE.contains(&name));
-        if !known {
-            return Err(Error::Unsupported(key.clone()));
-        }
+    if let Some(key) = values.keys().find(|key| !VOICE.contains(&key.as_str())) {
+        return Err(Error::Unsupported(key.clone()));
     }
     Ok(values)
 }
@@ -110,30 +109,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn switches_default_and_follow_the_launcher() {
+    fn fills_in_only_what_the_launcher_left_out() {
         let env = |name: &str| match name {
             "ROMEVI_COOP_WALK" => Some("0".to_string()),
-            "ROMEVI_SCRIPTS" => Some("yes".to_string()), // not 0/1: the default stays
-            "ROMEVI_COMPANION_NAME" => Some("Ana".to_string()),
+            "ROMEVI_SCRIPTS" => Some("yes".to_string()), // not 0/1: the default replaces it
             _ => None,
         };
-        let out = resolve(env, &BTreeMap::new(), Some(Path::new("C:/home")), Some(Path::new("C:/fw")));
-        assert_eq!(out["DARNER_COOP_WALK"], "0");
-        assert_eq!(out["DARNER_SCRIPTS"], "1");
-        assert_eq!(out["DARNER_SHARED_WORLD_PEDS"], "0");
-        assert_eq!(out["DARNER_COMPANION_NAME"], "Ana");
-        assert!(!out.contains_key("DARNER_COMPANION_TASK_FILE"));
-        assert_eq!(out["DARNER_HOME"], "C:/home");
-        assert!(out["DARNER_SCRIPT_PLUGIN"].ends_with(LUA_PLUGIN));
+        let out = resolve(env, &BTreeMap::new(), Some(Path::new("C:/fw")));
+        assert!(!out.contains_key("ROMEVI_COOP_WALK"));
+        assert_eq!(out["ROMEVI_SCRIPTS"], "1");
+        assert_eq!(out["ROMEVI_SHARED_WORLD_PEDS"], "0");
+        assert!(out["ROMEVI_SCRIPT_PLUGIN"].ends_with(LUA_PLUGIN));
+
+        let launcher_chose_plugin = |name: &str| (name == LUA_PLUGIN_VARIABLE).then(|| "D:/lua.dll".to_string());
+        assert!(!resolve(launcher_chose_plugin, &BTreeMap::new(), Some(Path::new("C:/fw"))).contains_key(LUA_PLUGIN_VARIABLE));
     }
 
     #[test]
     fn voice_settings_take_only_known_keys_and_the_environment_wins() {
         let voice = parse_voice(r#"{"ROMEVI_TTS_ROOT":"D:/tts","ROMEVI_ASR_MODEL":"D:/m"}"#).unwrap();
         let env = |name: &str| (name == "ROMEVI_ASR_MODEL").then(|| "E:/m".to_string());
-        let out = resolve(env, &voice, None, None);
-        assert_eq!(out["DARNER_TTS_ROOT"], "D:/tts");
-        assert_eq!(out["DARNER_ASR_MODEL"], "E:/m");
+        let out = resolve(env, &voice, None);
+        assert_eq!(out["ROMEVI_TTS_ROOT"], "D:/tts");
+        assert!(!out.contains_key("ROMEVI_ASR_MODEL"));
         assert!(matches!(parse_voice(r#"{"ROMEVI_CLIENT_DLL":"x"}"#), Err(Error::Unsupported(_))));
         assert!(parse_voice(r#"{"ROMEVI_TTS_ROOT":1}"#).is_err());
     }

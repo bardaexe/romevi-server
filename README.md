@@ -17,6 +17,11 @@ and character model switching remain unfinished.
 
 - `crates/romevi-server`: dedicated server, authentication and resources.
 - `crates/romevi-session`: shared wire format and client connection.
+- `crates/romevi-client`, `romevi-game`, `romevi-abi`: the in-game client DLL the game runtime
+  loads (`romevi-client.dll`), built from the same crates as the server. See
+  [the framework](docs/framework/README.md).
+- `crates/romevi-script-plugin`, `romevi-script-loader`: the client Lua runtime (`romevi-lua.dll`).
+- `crates/romevi-voice`: proximity voice.
 - `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
