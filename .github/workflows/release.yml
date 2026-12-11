@@ -52,10 +52,10 @@ jobs:
       id-token: write # Claude sign-in by Workload Identity Federation, for the patch notes
     env:
       # The Claude Console's GitHub Actions workload (Workload Identity Federation): not
-      # secret. Empty: the notes are the commit list.
-      ANTHROPIC_FEDERATION_RULE_ID: ''
-      ANTHROPIC_ORGANIZATION_ID: ''
-      ANTHROPIC_WORKSPACE_ID: ''
+      # secret. Rule romevi-release-notes: pushes to main of the three release repos, inference only.
+      ANTHROPIC_FEDERATION_RULE_ID: fdrl_01B24RJWnibYFfsgpW9s9aDQ
+      ANTHROPIC_ORGANIZATION_ID: 5c548ca2-8e7a-4c0b-84da-0ecea960732f
+      ANTHROPIC_WORKSPACE_ID: wrkspc_019mtZAxcoDU9AgN2SyJv7cd
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ github.workspace }}/../gha-jwt
     outputs:
       version: ${{ steps.pick.outputs.version }}
