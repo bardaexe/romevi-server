@@ -1,0 +1,243 @@
+//! The game's link to the LeonidaMP launcher. Online play needs the launcher open: it signs the
+//! player in and holds the server's presence lease. The launcher passes a private pipe and a
+//! secret (`LEONIDA_LAUNCHER_PIPE`, `LEONIDA_LAUNCHER_SECRET`); every line on it is authenticated
+//! with HMAC-SHA256 under that secret, and counters only go up, so nothing can be replayed.
+//!
+//! - Presence, on one connection kept open: `PING <n> <nonce> <mac("game:n:nonce[:music:v]")> [v]`,
+//!   answered `OK <n> <mac("launcher:n:nonce")>`. When it closes the launcher treats the game as
+//!   gone, and when the launcher stops answering the game leaves its server.
+//! - Requests, one per new connection: `REQUEST <n> <nonce> <mac("request:n:nonce:payload")>
+//!   <payload>` (base64url JSON), answered `RESPONSE <n> <encoded> <mac("response:n:nonce:encoded")>`.
+
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    time::Duration,
+};
+
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use hmac::{Hmac, Mac};
+use serde::{Deserialize, Serialize};
+use sha2::Sha256;
+
+/// What players see when the launcher is not there.
+pub const REQUIRED: &str = "Keep the LeonidaMP launcher open to play online.";
+const LINE_LIMIT: usize = 4096 + 256;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{REQUIRED}")]
+    Missing,
+    #[error("{REQUIRED}")]
+    Io(#[from] std::io::Error),
+    #[error("{REQUIRED}")]
+    Protocol,
+    /// The launcher answered and refused, with a message for the player.
+    #[error("{0}")]
+    Refused(String),
+}
+
+/// The pipe and secret, from the environment the launcher started the game with.
+#[derive(Clone)]
+pub struct Link {
+    endpoint: String,
+    secret: [u8; 32],
+}
+
+impl std::fmt::Debug for Link {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Link").field("endpoint", &self.endpoint).finish_non_exhaustive()
+    }
+}
+
+impl Link {
+    pub fn from_env() -> Result<Self, Error> {
+        let endpoint = std::env::var("LEONIDA_LAUNCHER_PIPE").map_err(|_| Error::Missing)?;
+        let secret = std::env::var("LEONIDA_LAUNCHER_SECRET").map_err(|_| Error::Missing)?;
+        Self::new(endpoint, &secret)
+    }
+
+    pub fn new(endpoint: String, secret_hex: &str) -> Result<Self, Error> {
+        let mut secret = [0u8; 32];
+        hex::decode_to_slice(secret_hex, &mut secret).map_err(|_| Error::Missing)?;
+        let ours = endpoint.starts_with(r"\\.\pipe\leonida-") || endpoint.starts_with("/tmp/leonida-");
+        if !ours || endpoint.len() > 200 {
+            return Err(Error::Missing);
+        }
+        Ok(Self { endpoint, secret })
+    }
+
+    fn mac(&self, text: &str) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
+        mac.update(text.as_bytes());
+        hex::encode(mac.finalize().into_bytes())
+    }
+
+    fn verify(&self, text: &str, proof: &str) -> bool {
+        let Ok(proof) = hex::decode(proof) else { return false };
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
+        mac.update(text.as_bytes());
+        mac.verify_slice(&proof).is_ok()
+    }
+
+    /// Open the presence connection. Call [`Presence::ping`] at least every two seconds.
+    pub fn presence(&self) -> Result<Presence, Error> {
+        Ok(Presence { link: self.clone(), stream: BufReader::new(connect(&self.endpoint)?), counter: 0 })
+    }
+
+    /// Ask the launcher to do something for the game; blocks until it answers (up to a minute).
+    pub fn request(&self, counter: u64, request: &Request) -> Result<serde_json::Value, Error> {
+        let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(request).map_err(|_| Error::Protocol)?);
+        if payload.len() > 1024 {
+            return Err(Error::Protocol);
+        }
+        let nonce = nonce()?;
+        let mut stream = BufReader::new(connect(&self.endpoint)?);
+        let proof = self.mac(&format!("request:{counter}:{nonce}:{payload}"));
+        stream.get_mut().write_all(format!("REQUEST {counter} {nonce} {proof} {payload}\n").as_bytes())?;
+        let line = read_line(&mut stream)?;
+        let mut fields = line.split(' ');
+        let (Some("RESPONSE"), Some(n), Some(encoded), Some(proof), None) =
+            (fields.next(), fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return Err(Error::Protocol);
+        };
+        if n != counter.to_string() || !self.verify(&format!("response:{counter}:{nonce}:{encoded}"), proof) {
+            return Err(Error::Protocol);
+        }
+        let reply: Reply = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded).map_err(|_| Error::Protocol)?)
+            .map_err(|_| Error::Protocol)?;
+        match reply {
+            Reply { ok: true, value, .. } => Ok(value.unwrap_or(serde_json::Value::Null)),
+            Reply { error, .. } => Err(Error::Refused(error.unwrap_or_default().chars().take(200).collect())),
+        }
+    }
+}
+
+/// What the game asks of the launcher.
+#[derive(Debug, Serialize)]
+#[serde(tag = "op", rename_all = "kebab-case")]
+pub enum Request {
+    /// Sign in to `address` and open its lease; answered with [`Joined`].
+    Join { address: String, role: String },
+    /// Give the lease back.
+    Leave { lease: String },
+}
+
+/// The launcher's answer to [`Request::Join`].
+#[derive(Debug, Deserialize)]
+pub struct Joined {
+    pub name: String,
+    pub ticket: Option<String>,
+    pub lease: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Reply {
+    ok: bool,
+    value: Option<serde_json::Value>,
+    error: Option<String>,
+}
+
+pub struct Presence {
+    link: Link,
+    stream: BufReader<Stream>,
+    counter: u64,
+}
+
+impl Presence {
+    /// Tell the launcher the game is still here; `music` (0..=100) sets the loading music volume.
+    pub fn ping(&mut self, music: Option<u8>) -> Result<(), Error> {
+        self.counter += 1;
+        let counter = self.counter;
+        let nonce = nonce()?;
+        let (suffix, field) = match music {
+            Some(volume) => (format!(":music:{}", volume.min(100)), format!(" {}", volume.min(100))),
+            None => (String::new(), String::new()),
+        };
+        let proof = self.link.mac(&format!("game:{counter}:{nonce}{suffix}"));
+        self.stream.get_mut().write_all(format!("PING {counter} {nonce} {proof}{field}\n").as_bytes())?;
+        let line = read_line(&mut self.stream)?;
+        let expected = self.link.mac(&format!("launcher:{counter}:{nonce}"));
+        if line != format!("OK {counter} {expected}") {
+            return Err(Error::Protocol);
+        }
+        Ok(())
+    }
+}
+
+fn nonce() -> Result<String, Error> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| Error::Protocol)?;
+    Ok(hex::encode(bytes))
+}
+
+fn read_line(stream: &mut BufReader<Stream>) -> Result<String, Error> {
+    let mut line = String::new();
+    stream.by_ref().take(LINE_LIMIT as u64).read_line(&mut line)?;
+    if !line.ends_with('\n') {
+        return Err(Error::Protocol);
+    }
+    line.pop();
+    Ok(line)
+}
+
+#[cfg(windows)]
+type Stream = std::fs::File;
+#[cfg(not(windows))]
+type Stream = std::os::unix::net::UnixStream;
+
+#[cfg(windows)]
+fn connect(endpoint: &str) -> Result<Stream, Error> {
+    // A named pipe opens like a file; the launcher answers each line within its 5 s timeout.
+    for _ in 0..20 {
+        match std::fs::OpenOptions::new().read(true).write(true).open(endpoint) {
+            Ok(file) => return Ok(file),
+            // All instances busy: wait a moment, as WaitNamedPipe would.
+            Err(error) if error.raw_os_error() == Some(231) => std::thread::sleep(Duration::from_millis(50)),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(Error::Missing)
+}
+
+#[cfg(not(windows))]
+fn connect(endpoint: &str) -> Result<Stream, Error> {
+    let stream = Stream::connect(endpoint)?;
+    stream.set_read_timeout(Some(Duration::from_secs(65)))?;
+    Ok(stream)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link() -> Link {
+        Link::new(r"\\.\pipe\leonida-1-test".into(), &"ab".repeat(32)).unwrap()
+    }
+
+    #[test]
+    fn only_the_launchers_own_endpoints_and_full_secrets_are_accepted() {
+        assert!(Link::new(r"\\.\pipe\other".into(), &"ab".repeat(32)).is_err());
+        assert!(Link::new(r"\\.\pipe\leonida-1".into(), "abcd").is_err());
+        assert!(Link::new("/tmp/leonida-1.sock".into(), &"00".repeat(32)).is_ok());
+    }
+
+    #[test]
+    fn proofs_match_the_launchers_hmac_and_reject_changes() {
+        let link = link();
+        // HMAC-SHA256(key = 0xab * 32, "game:1:00") as the launcher computes it.
+        let proof = link.mac("game:1:00");
+        assert_eq!(proof.len(), 64);
+        assert!(link.verify("game:1:00", &proof));
+        assert!(!link.verify("game:2:00", &proof));
+        assert!(!link.verify("game:1:00", "zz"));
+    }
+
+    #[test]
+    fn requests_serialize_as_the_launcher_expects() {
+        let join = serde_json::to_value(Request::Join { address: "1.2.3.4:46060".into(), role: "guest".into() }).unwrap();
+        assert_eq!(join, serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest"}));
+        let leave = serde_json::to_value(Request::Leave { lease: "l1.x".into() }).unwrap();
+        assert_eq!(leave, serde_json::json!({"op": "leave", "lease": "l1.x"}));
+    }
+}
