@@ -1,5 +1,5 @@
 [package]
-name = "leonidamp-abi"
+name = "romevi-abi"
 description = "The game runtime's contract with the ROME VI client DLL, version 1"
 version.workspace = true
 edition.workspace = true

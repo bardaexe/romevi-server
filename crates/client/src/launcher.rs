@@ -1,6 +1,6 @@
 //! The game's link to the ROME VI launcher. Online play needs the launcher open: it signs the
 //! player in and holds the server's presence lease. The launcher passes a private pipe and a
-//! secret (`LEONIDA_LAUNCHER_PIPE`, `LEONIDA_LAUNCHER_SECRET`); every line on it is authenticated
+//! secret (`ROMEVI_LAUNCHER_PIPE`, `ROMEVI_LAUNCHER_SECRET`); every line on it is authenticated
 //! with HMAC-SHA256 under that secret, and counters only go up, so nothing can be replayed.
 //!
 //! - Presence, on one connection kept open: `PING <n> <nonce> <mac("game:n:nonce[:music:v]")> [v]`,
@@ -51,15 +51,15 @@ impl std::fmt::Debug for Link {
 
 impl Link {
     pub fn from_env() -> Result<Self, Error> {
-        let endpoint = std::env::var("LEONIDA_LAUNCHER_PIPE").map_err(|_| Error::Missing)?;
-        let secret = std::env::var("LEONIDA_LAUNCHER_SECRET").map_err(|_| Error::Missing)?;
+        let endpoint = std::env::var("ROMEVI_LAUNCHER_PIPE").map_err(|_| Error::Missing)?;
+        let secret = std::env::var("ROMEVI_LAUNCHER_SECRET").map_err(|_| Error::Missing)?;
         Self::new(endpoint, &secret)
     }
 
     pub fn new(endpoint: String, secret_hex: &str) -> Result<Self, Error> {
         let mut secret = [0u8; 32];
         hex::decode_to_slice(secret_hex, &mut secret).map_err(|_| Error::Missing)?;
-        let ours = endpoint.starts_with(r"\\.\pipe\leonida-") || endpoint.starts_with("/tmp/leonida-");
+        let ours = endpoint.starts_with(r"\\.\pipe\romevi-") || endpoint.starts_with("/tmp/romevi-");
         if !ours || endpoint.len() > 200 {
             return Err(Error::Missing);
         }
@@ -212,14 +212,14 @@ mod tests {
     use super::*;
 
     fn link() -> Link {
-        Link::new(r"\\.\pipe\leonida-1-test".into(), &"ab".repeat(32)).unwrap()
+        Link::new(r"\\.\pipe\romevi-1-test".into(), &"ab".repeat(32)).unwrap()
     }
 
     #[test]
     fn only_the_launchers_own_endpoints_and_full_secrets_are_accepted() {
         assert!(Link::new(r"\\.\pipe\other".into(), &"ab".repeat(32)).is_err());
-        assert!(Link::new(r"\\.\pipe\leonida-1".into(), "abcd").is_err());
-        assert!(Link::new("/tmp/leonida-1.sock".into(), &"00".repeat(32)).is_ok());
+        assert!(Link::new(r"\\.\pipe\romevi-1".into(), "abcd").is_err());
+        assert!(Link::new("/tmp/romevi-1.sock".into(), &"00".repeat(32)).is_ok());
     }
 
     #[test]

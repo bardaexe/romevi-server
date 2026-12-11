@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use leonidamp_abi::HostV1;
+use romevi_abi::HostV1;
 
 /// BLAKE3 of the one original executable these offsets were taken from.
 pub const SUPPORTED_BLAKE3: [u8; 32] = [
@@ -37,7 +37,7 @@ static IMAGE: OnceLock<Image> = OnceLock::new();
 impl Image {
     /// Check the runtime's table and the game build, then keep them. Call once, from attach.
     pub fn attach(host: &HostV1) -> Result<&'static Image, Error> {
-        if host.version != leonidamp_abi::HOST_VERSION || host.size as usize != std::mem::size_of::<HostV1>() {
+        if host.version != romevi_abi::HOST_VERSION || host.size as usize != std::mem::size_of::<HostV1>() {
             return Err(Error::Abi);
         }
         if host.image_blake3 != SUPPORTED_BLAKE3 {

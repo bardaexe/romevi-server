@@ -1,6 +1,6 @@
 # What the framework knows about the game
 
-Everything here was recovered from the previous prebuilt `leonida-client.dll` (protocol 10,
+Everything here was recovered from the previous prebuilt client DLL (protocol 10,
 manifest of 2026-12-06), which shipped without source. Addresses are offsets from the game
 executable's image base. They hold only for the executable whose BLAKE3 is
 
@@ -14,12 +14,12 @@ calls `+0x3DEC110`.
 
 ## The runtime's contract
 
-The runtime (`leonida_host.rs` in the runtime repository) loads the DLL named by
-`LEONIDA_CLIENT_DLL` before any game thread starts and calls, in order:
+The runtime (`romevi_host.rs` in the runtime repository) loads the DLL named by
+`ROMEVI_CLIENT_DLL` before any game thread starts and calls, in order:
 
-1. `leonida_storage_context_v1(roleplay, world, len)` when exported: 0 accepts the save scope.
-2. `leonida_attach_host_v1(&HostV1)`: register hooks now; this is the only time it is allowed.
-3. `leonida_ui_v1` / `leonida_ui_bitmap_v1` each frame, when exported (see `crates/client/src/abi.rs`).
+1. `romevi_storage_context_v1(roleplay, world, len)` when exported: 0 accepts the save scope.
+2. `romevi_attach_host_v1(&HostV1)`: register hooks now; this is the only time it is allowed.
+3. `romevi_ui_v1` / `romevi_ui_bitmap_v1` each frame, when exported (see `crates/client/src/abi.rs`).
 
 ## Hooks
 

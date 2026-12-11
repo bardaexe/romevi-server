@@ -15,8 +15,8 @@ publish = false
 darner-session = { path = "../leonidamp-server/crates/darner-session" }
 darner-script-loader = { path = "../leonidamp-server/crates/darner-script-loader" }
 darner-voice = { path = "../leonidamp-server/crates/darner-voice" }
-leonidamp-abi = { path = "crates/abi" }
-leonidamp-game = { path = "crates/game" }
+romevi-abi = { path = "crates/abi" }
+romevi-game = { path = "crates/game" }
 anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

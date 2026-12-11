@@ -1,5 +1,5 @@
-//! The game runtime's side of the contract, version 1: what it passes to `leonida_attach_host_v1`
-//! and the UI callbacks. Layouts are fixed by the runtime (larp-hle `leonida_host/abi.rs` and
+//! The game runtime's side of the contract, version 1: what it passes to `romevi_attach_host_v1`
+//! and the UI callbacks. Layouts are fixed by the runtime (larp-hle `romevi_host/abi.rs` and
 //! `ui/bitmap.rs`); the asserts below keep them byte-for-byte.
 
 /// The registers a hook sees before the hooked code runs, in the runtime's order.
@@ -19,7 +19,7 @@ pub struct Regs {
 
 pub type Before = unsafe extern "C" fn(*mut Regs);
 
-/// The host table. Only valid during `leonida_attach_host_v1`; hooks may only be registered then.
+/// The host table. Only valid during `romevi_attach_host_v1`; hooks may only be registered then.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct HostV1 {
@@ -44,7 +44,7 @@ pub struct HostV1 {
 
 pub const HOST_VERSION: u32 = 1;
 
-/// Input for one UI frame (`leonida_ui_bitmap_v1`).
+/// Input for one UI frame (`romevi_ui_bitmap_v1`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct UiInput {
