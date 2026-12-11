@@ -15,11 +15,14 @@ Copy-Item -LiteralPath $binary -Destination $destination
 foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
 # Only declared source resources ship. No working databases, configs or keys.
+# The package gets an empty resources folder when the repo has none (CI: resources/ is not in git).
 $resources=Join-Path $repo 'resources'
 $resourceOutput=Join-Path $destination 'resources'
 New-Item -ItemType Directory -Path $resourceOutput | Out-Null
-Copy-Item -LiteralPath (Join-Path $resources 'resources.txt') -Destination $resourceOutput
-foreach($folder in Get-ChildItem -LiteralPath $resources -Directory) {
+$resourceList=Join-Path $resources 'resources.txt'
+if (Test-Path -LiteralPath $resourceList) { Copy-Item -LiteralPath $resourceList -Destination $resourceOutput }
+$folders=if (Test-Path -LiteralPath $resources) { Get-ChildItem -LiteralPath $resources -Directory } else { @() }
+foreach($folder in $folders) {
     if (!(Test-Path -LiteralPath (Join-Path $folder.FullName 'manifest.lua'))) { continue }
     foreach($file in Get-ChildItem -LiteralPath $folder.FullName -Recurse -File) {
         $relative=[IO.Path]::GetRelativePath($resources,$file.FullName)

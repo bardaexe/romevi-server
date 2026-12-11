@@ -8,7 +8,11 @@ against server-provided content hashes.
 
 ## Start a host
 
-Unpack the matching server package. On Linux, run `chmod +x romevi-server`.
+Download the server for your system (Windows or Linux) from the Downloads page of the
+ROME VI portal (https://portal.romevi.net/downloads) and unpack it. On Linux, run
+`chmod +x romevi-server`. New versions appear there; to update, stop the server, replace
+the `romevi-server` program with the new one and start it again (your `server.cfg`,
+resources and databases stay as they are).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
 Existing `server.cfg` and `permissions.cfg` files are preserved.
 Edit `server.cfg`, then run `romevi-server serve --config server.cfg`.
@@ -88,6 +92,10 @@ WantedBy=multi-user.target
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now romevi`;
 `journalctl -u romevi -f` follows the console. Stop the service before
 `auth-key` or a backup: only one process may open the account database.
+
+Releases: every push to `main` builds both packages and publishes them on the portal with
+the next version (`.github/workflows/release.yml`, `scripts/next-version.sh`). It needs the
+repository secret `PORTAL_RELEASE_TOKEN`.
 
 ## Resources and configuration
 

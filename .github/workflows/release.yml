@@ -1,0 +1,135 @@
+name: Release
+
+# Every push to main builds the dedicated server for Windows and Linux, gives it the next version
+# (scripts/next-version.sh: major.minor from Cargo.toml, the patch counts up from the last tag)
+# and publishes it on the portal's Downloads page with patch notes written from the commits.
+# Pull requests only build and test.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release at a time on main, so two pushes never take the same version.
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Pick the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      previous: ${{ steps.pick.outputs.previous }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          current=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
+          version=$(bash scripts/next-version.sh "$current")
+          previous=$(git tag -l 'v*' | sed 's/^v//' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=${previous:+v$previous}" >> "$GITHUB_OUTPUT"
+          echo "publish=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
+          echo "Version $version (previous ${previous:-none})"
+
+  windows:
+    name: Windows server
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the server
+        run: cargo test --locked -p romevi-server
+      - name: Set the version
+        shell: bash
+        run: sed -i '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "${{ needs.version.outputs.version }}"/}' Cargo.toml
+      - name: Build
+        run: cargo build --release -p romevi-server --bin romevi-server
+      - name: Package
+        run: |
+          ./scripts/Package-Server.ps1 -Platform Windows -OutputDirectory "$env:RUNNER_TEMP/romevi-server-windows"
+          Move-Item "$env:RUNNER_TEMP/romevi-server-windows.zip" romevi-server-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: romevi-server-windows
+          path: romevi-server-windows.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux server
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # A static (musl) binary runs on any 64-bit Linux, whatever its glibc.
+      - name: Install the musl tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - name: Set the version
+        run: sed -i '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "${{ needs.version.outputs.version }}"/}' Cargo.toml
+      - name: Build
+        run: cargo build --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server
+      - name: Package
+        shell: pwsh
+        run: |
+          ./scripts/Package-Server.ps1 -Platform Linux -OutputDirectory "$env:RUNNER_TEMP/romevi-server-linux"
+          Move-Item "$env:RUNNER_TEMP/romevi-server-linux.zip" romevi-server-linux.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: romevi-server-linux
+          path: romevi-server-linux.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish on the portal
+    needs: [version, windows, linux]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the version tag
+      models: read # GitHub Models, for the patch notes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Write the patch notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release-notes.py "ROME VI server" "${{ needs.version.outputs.version }}" "${{ needs.version.outputs.previous }}" > notes.md
+          cat notes.md
+      - name: Publish
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+        run: |
+          v="${{ needs.version.outputs.version }}"
+          python3 scripts/publish-to-portal.py server release windows "$v" out/romevi-server-windows.zip --notes notes.md
+          python3 scripts/publish-to-portal.py server release linux "$v" out/romevi-server-linux.zip --notes notes.md
+      - name: Tag the version
+        run: |
+          git tag "v${{ needs.version.outputs.version }}" "$GITHUB_SHA"
+          git push origin "v${{ needs.version.outputs.version }}"
