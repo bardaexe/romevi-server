@@ -3,10 +3,12 @@
 
     python scripts/release-notes.py <product name> <version> [previous tag] > notes.md
 
-With ANTHROPIC_API_KEY set (a repository secret in CI) and the `anthropic` package installed
-(`pip install anthropic`), Claude Haiku 5.5 turns the commits into short notes for players
-(about a cent a release). Without either, or if the call fails, the notes are the commit
-subjects. Correct them on the portal afterwards with publish-to-portal.py's `notes` command.
+Claude Haiku 5.5 turns the commits into notes for players (about a cent a release), with the
+`anthropic` package installed and a Claude credential: in CI, Workload Identity Federation (the
+workflow's GitHub token is exchanged for a short-lived Claude token: ANTHROPIC_FEDERATION_RULE_ID,
+ANTHROPIC_ORGANIZATION_ID and ANTHROPIC_IDENTITY_TOKEN_FILE; no stored key); elsewhere
+ANTHROPIC_API_KEY or an `ant auth login` profile. Without one, or if the call fails, the notes
+are the commit subjects. Correct them on the portal with publish-to-portal.py's `notes` command.
 """
 
 import os
@@ -43,15 +45,26 @@ def fallback(log):
 
 
 def claude(product, version, log):
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("No ANTHROPIC_API_KEY: the notes are the commit list", file=sys.stderr)
+    # An empty ANTHROPIC_* variable still takes its place in the SDK's credential order.
+    for name in [n for n, v in os.environ.items() if n.startswith("ANTHROPIC_") and not v.strip()]:
+        del os.environ[name]
+    token_file = os.environ.get("ANTHROPIC_IDENTITY_TOKEN_FILE", "")
+    federated = all(os.environ.get(n) for n in ("ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID")) and (
+        os.environ.get("ANTHROPIC_IDENTITY_TOKEN") or (token_file and os.path.getsize(token_file) if os.path.isfile(token_file) else False)
+    )
+    if not (federated or os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_PROFILE")):
+        print("No Claude credential: the notes are the commit list", file=sys.stderr)
         return None
     try:
         import anthropic
     except ImportError:
         print("The anthropic package is not installed: the notes are the commit list", file=sys.stderr)
         return None
-    client = anthropic.Anthropic(timeout=120.0)
+    try:
+        client = anthropic.Anthropic(timeout=120.0)
+    except Exception as error:  # noqa: BLE001 - no usable credential: the commit list
+        print(f"No Claude client ({error}): the notes are the commit list", file=sys.stderr)
+        return None
     try:
         response = client.messages.create(
             model=MODEL,
@@ -61,7 +74,7 @@ def claude(product, version, log):
             messages=[{"role": "user", "content": f"Patch notes for {product} {version}. The commits:\n\n{log}"}],
         )
     except anthropic.AuthenticationError:
-        print("Claude refused the API key: the notes are the commit list", file=sys.stderr)
+        print("Claude refused the credential: the notes are the commit list", file=sys.stderr)
         return None
     except anthropic.RateLimitError:
         print("Claude is rate limited: the notes are the commit list", file=sys.stderr)
