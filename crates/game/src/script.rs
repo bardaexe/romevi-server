@@ -1,0 +1,275 @@
+//! The framework's own script thread.
+//!
+//! Natives only work on a script thread, inside that thread's scope. The framework starts its own
+//! instance of a game script that is always running, raises it to priority 100, and enters its
+//! scope once per frame to run every feature's tick. Each step checks the game did what it
+//! should: a mismatch stops the ticks instead of guessing.
+
+use crate::image::Image;
+use crate::natives::{self, Verified};
+
+/// `1` once the game has finished booting.
+const GAME_READY: u64 = 0x98C_1938;
+/// The script factory slot, and the synchronous factory it must hold: the only one the framework's
+/// script start is safe with.
+const SCRIPT_FACTORY_SLOT: u64 = 0x6C3_2278;
+const SCRIPT_FACTORY: u64 = 0x29D_E990;
+/// The game's script threads: a count (at most [`MAX_THREADS`]) and an array of pointers.
+const THREAD_COUNT: u64 = 0x9DF_7260;
+const THREAD_LIST: u64 = 0x9DF_7258;
+const MAX_THREADS: u32 = 0x200;
+/// Every script thread starts with this vtable.
+const THREAD_VTABLE: u64 = 0x630_8C90;
+/// Game functions: thread id -> thread, current thread id, enter and leave a thread's scope.
+const LOOKUP_THREAD: u64 = 0x4F6_1F30;
+const CURRENT_THREAD_ID: u64 = 0x4F6_1F00;
+const ENTER_SCOPE: u64 = 0x6_6080;
+const LEAVE_SCOPE: u64 = 0x6_5FD0;
+
+/// The game script the framework runs a copy of, and the state it is in while running.
+pub const HOST_SCRIPT_HASH: u32 = 0x5B5E_EFFE;
+const HOST_RUNNING: u32 = 2;
+/// What the framework's copy must report once set up.
+const OWNED_STATE: u32 = 1;
+pub const OWNED_PRIORITY: u32 = 100;
+
+/// The natives the owner needs before it can start.
+pub const REQUIRED: [usize; 3] = [natives::START_SCRIPT, natives::SET_THREAD_PRIORITY, natives::TERMINATE_THREAD];
+
+/// Where the fields this module reads sit in a script thread.
+mod field {
+    pub const CONTEXT: usize = 0x270;
+    pub const HASH: usize = 0x2B8;
+    pub const STACK: usize = 0x2E8;
+    pub const STATE: usize = 0x344;
+    pub const ID: usize = 0x348;
+    pub const PRIORITY: usize = 0x34C;
+    /// Bytes to read to cover them all.
+    pub const SPAN: usize = 0x350;
+}
+
+/// What the game reports about one script thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Thread {
+    pub address: u64,
+    pub id: u32,
+    pub hash: u32,
+    pub state: u32,
+    pub priority: u32,
+    pub stack: u64,
+    pub context: u64,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum Error {
+    #[error("the game is still starting")]
+    NotReady,
+    #[error("the script natives the framework needs are missing: {0:?}")]
+    Natives(Vec<usize>),
+    #[error("the game's script factory is not the one the framework supports")]
+    Factory,
+    #[error("the game script the framework runs beside is not running")]
+    NoHost,
+    #[error("the game refused to start the framework's script")]
+    Start,
+    #[error("the framework's script did not take priority {OWNED_PRIORITY}")]
+    Priority,
+    #[error("the framework's script thread is gone")]
+    Lost,
+    #[error("the game did not enter or restore a script scope as expected")]
+    Scope,
+}
+
+/// Decode the fields of a thread from its first [`field::SPAN`] bytes.
+pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
+    if block.len() < field::SPAN {
+        return None;
+    }
+    let u32_at = |at: usize| u32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));
+    let u64_at = |at: usize| u64::from_le_bytes(block[at..at + 8].try_into().expect("8 bytes"));
+    if u64_at(0) != image_base + THREAD_VTABLE {
+        return None;
+    }
+    Some(Thread {
+        address,
+        id: u32_at(field::ID),
+        hash: u32_at(field::HASH),
+        state: u32::from(block[field::STATE]),
+        priority: u32_at(field::PRIORITY),
+        stack: u64_at(field::STACK),
+        context: u64_at(field::CONTEXT),
+    })
+}
+
+/// Read the thread at `address`.
+pub fn thread_at(image: &Image, address: u64) -> Option<Thread> {
+    if address < 0x10000 {
+        return None;
+    }
+    let mut block = [0u8; field::SPAN];
+    image.read_into(address, &mut block).then(|| decode(image.base, address, &block)).flatten()
+}
+
+/// Every script thread the game is running.
+pub fn threads(image: &Image) -> Vec<Thread> {
+    let (Some(count), Some(list)) = (image.read_u32(image.at(THREAD_COUNT)), image.read_u64(image.at(THREAD_LIST))) else {
+        return Vec::new();
+    };
+    if count > MAX_THREADS {
+        return Vec::new();
+    }
+    (0..u64::from(count))
+        .filter_map(|i| image.read_u64(list + i * 8))
+        .filter_map(|address| thread_at(image, address))
+        .filter(|thread| thread.id != 0)
+        .collect()
+}
+
+/// The running game script the framework starts its copy from.
+pub fn host(image: &Image) -> Option<Thread> {
+    threads(image)
+        .into_iter()
+        .find(|t| t.hash == HOST_SCRIPT_HASH && t.state == HOST_RUNNING && t.context != 0)
+}
+
+/// Whether the game has booted and uses the script factory the framework supports.
+pub fn game_ready(image: &Image) -> Result<(), Error> {
+    if image.read_u32(image.at(GAME_READY)) != Some(1) {
+        return Err(Error::NotReady);
+    }
+    if image.read_u64(image.at(SCRIPT_FACTORY_SLOT)) != Some(image.at(SCRIPT_FACTORY)) {
+        return Err(Error::Factory);
+    }
+    Ok(())
+}
+
+/// The thread with `id`, through the game's own lookup.
+///
+/// # Safety
+/// On the game's main thread (from a hook), after [`game_ready`].
+pub unsafe fn lookup(image: &Image, id: u32) -> Option<Thread> {
+    // SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
+    let lookup: unsafe extern "C" fn(u32) -> u64 = unsafe { std::mem::transmute(image.at(LOOKUP_THREAD) as usize) };
+    let address = unsafe { lookup(id) };
+    thread_at(image, address).filter(|t| t.id == id)
+}
+
+/// The id of the thread whose scope the game is in.
+///
+/// # Safety
+/// As [`lookup`].
+unsafe fn current_id(image: &Image) -> u32 {
+    let current: unsafe extern "C" fn(*mut u32) = unsafe { std::mem::transmute(image.at(CURRENT_THREAD_ID) as usize) };
+    let mut id = 0u32;
+    unsafe { current(&mut id) };
+    id
+}
+
+/// Run `body` inside `thread`'s scope: enter, check the game switched to it, run, leave, and check
+/// the game restored the scope it was in before. `body` only runs if the switch happened.
+///
+/// # Safety
+/// On the game's main thread (from a hook), after [`game_ready`], with `thread` freshly read.
+pub unsafe fn within<R>(image: &Image, thread: &Thread, body: impl FnOnce() -> R) -> Result<R, Error> {
+    let enter: unsafe extern "C" fn(u64, u64, *mut u8, u8, u32) = unsafe { std::mem::transmute(image.at(ENTER_SCOPE) as usize) };
+    let leave: unsafe extern "C" fn(*mut u8) = unsafe { std::mem::transmute(image.at(LEAVE_SCOPE) as usize) };
+    // The game keeps what it needs to restore in here; 128 bytes, zeroed, with room to spare.
+    let mut saved = [0u8; 176];
+    let before = unsafe { current_id(image) };
+    unsafe { enter(thread.address, 0, saved.as_mut_ptr(), 1, 0) };
+    let entered = unsafe { current_id(image) } == thread.id;
+    let result = entered.then(body);
+    unsafe { leave(saved.as_mut_ptr()) };
+    if unsafe { current_id(image) } != before {
+        return Err(Error::Scope);
+    }
+    result.ok_or(Error::Scope)
+}
+
+/// The framework's script thread, once started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Owner {
+    pub id: u32,
+}
+
+impl Owner {
+    /// Start the framework's script: a copy of the host script, at priority 100. A copy that
+    /// cannot be set up is ended again.
+    ///
+    /// # Safety
+    /// On the game's main thread (from a hook), once.
+    pub unsafe fn start(image: &Image, verified: Verified) -> Result<Owner, Error> {
+        if !verified.all(&REQUIRED) {
+            return Err(Error::Natives(REQUIRED.iter().copied().filter(|&i| !verified.has(i)).collect()));
+        }
+        game_ready(image)?;
+        let host = host(image).ok_or(Error::NoHost)?;
+
+        // SAFETY (all calls below): main thread, game ready, natives verified, inside a scope.
+        let started = unsafe {
+            within(image, &host, || natives::call(image, natives::START_SCRIPT, &[u64::from(host.hash), 0, host.stack]))?
+        };
+        let id = u32::try_from(started[0]).ok().filter(|&id| id != 0).ok_or(Error::Start)?;
+        let ours = unsafe { lookup(image, id) }.filter(|t| t.hash == host.hash).ok_or(Error::Start)?;
+
+        let prioritised = unsafe {
+            within(image, &ours, || {
+                natives::call(image, natives::SET_THREAD_PRIORITY, &[u64::from(OWNED_PRIORITY)]);
+            })
+        };
+        let set = prioritised.is_ok()
+            && unsafe { lookup(image, id) }.is_some_and(|t| {
+                t.hash == host.hash && t.state == OWNED_STATE && t.priority == OWNED_PRIORITY && t.context != 0
+            });
+        if !set {
+            // End the half-set-up copy from the host's scope so it does not run on its own.
+            let _ = unsafe { within(image, &host, || natives::call(image, natives::TERMINATE_THREAD, &[u64::from(id)])) };
+            return Err(Error::Priority);
+        }
+        Ok(Owner { id })
+    }
+
+    /// Run `body` inside the framework's script scope, after checking the thread is still ours.
+    ///
+    /// # Safety
+    /// On the game's main thread (from a hook).
+    pub unsafe fn tick<R>(&self, image: &Image, body: impl FnOnce() -> R) -> Result<R, Error> {
+        let thread = unsafe { lookup(image, self.id) }
+            .filter(|t| t.hash == HOST_SCRIPT_HASH && t.state == OWNED_STATE && t.priority == OWNED_PRIORITY)
+            .ok_or(Error::Lost)?;
+        unsafe { within(image, &thread, body) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn block(base: u64) -> Vec<u8> {
+        let mut b = vec![0u8; field::SPAN];
+        b[..8].copy_from_slice(&(base + THREAD_VTABLE).to_le_bytes());
+        b[field::CONTEXT..field::CONTEXT + 8].copy_from_slice(&0xAAAA_0000u64.to_le_bytes());
+        b[field::HASH..field::HASH + 4].copy_from_slice(&HOST_SCRIPT_HASH.to_le_bytes());
+        b[field::STACK..field::STACK + 8].copy_from_slice(&0x1000u64.to_le_bytes());
+        b[field::STATE] = 2;
+        b[field::STATE + 1] = 0xFF; // only the low byte is the state
+        b[field::ID..field::ID + 4].copy_from_slice(&42u32.to_le_bytes());
+        b[field::PRIORITY..field::PRIORITY + 4].copy_from_slice(&100u32.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn decodes_a_script_thread() {
+        let t = decode(0x1_4000_0000, 0x5000_0000, &block(0x1_4000_0000)).unwrap();
+        assert_eq!(
+            t,
+            Thread { address: 0x5000_0000, id: 42, hash: HOST_SCRIPT_HASH, state: 2, priority: 100, stack: 0x1000, context: 0xAAAA_0000 }
+        );
+    }
+
+    #[test]
+    fn rejects_anything_that_is_not_a_script_thread() {
+        assert!(decode(0x1_4000_0000, 0x5000_0000, &block(0x1_5000_0000)).is_none());
+        assert!(decode(0x1_4000_0000, 0x5000_0000, &block(0x1_4000_0000)[..0x100]).is_none());
+    }
+}

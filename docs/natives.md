@@ -85,3 +85,28 @@ the framework does with them; see GAME.md for the calling convention.
 | 77 | `895CEAF912BFC7FF` | `+0x44fcdc0` | catalogued only |
 | 78 | `0430B50DC8065BD9` | `+0x3cd48c0` | 0x1801e6810 |
 | 79 | `6F9A64F38E2B40A7` | `+0x3cce040` | 0x1801e6810 |
+| 80 | `93551A734004CA67` | `+0x4503310` | not yet traced |
+| 81 | `D21824F5CAB09D98` | `+0x4460540` | not yet traced |
+| 82 | `62CC82FFB7FEBD6A` | `+0x44c9430` | not yet traced |
+| 83 | `03D84ECC9F9C8B14` | `+0x4a92990` | not yet traced |
+| 84 | `6F1E15F3E06E2BBB` | `+0x4a90fd0` | not yet traced |
+| 85 | `C729E2B501205689` | `+0x4a908c0` | not yet traced |
+| 86 | `09692FFDAAB262AC` | `+0x44bbfe0` | not yet traced |
+| 87 | `BF7F4C4E327D05E8` | `+0x44bdb20` | 0x1801fdf90 |
+| 88 | `B8555AB50D3C3625` | `+0x44c2080` | not yet traced |
+| 89 | `84D05DA82C78BBE9` | `+0x44bce30` | not yet traced |
+| 90 | `AD6886E212DF34E0` | `+0x445fe00` | not yet traced |
+| 91 | `13D4BE90ACAD1FDA` | `+0x3cd2f10` | not yet traced |
+| 92 | `8B7745B99260A055` | `+0x4bd10a0` | not yet traced |
+| 93 | `5ACCC56D14E3983C` | `+0x3ddf420` | 0x1801a3f50 |
+| 94 | `0D120D5EBD49A211` | `+0x3ddf2c0` | 0x1801a3380, 0x1801a3990 |
+| 95 | `BF15E5AD7812AD51` | `+0x4468b10` | 0x1801a3680 |
+| 96 | `DA47D31E9BE29968` | `+0x4500980` | not yet traced |
+| 97 | `2DFE46C8D8A0DAA1` | `+0x45013e0` | not yet traced |
+| 98 | `37B27ED0E86B4B03` | `+0x3c14f80` | not yet traced |
+| 99 | `34DBCCABDC3002B3` | `+0x445dbe0` | 0x1801bbbe0 |
+| 100 | `9D5FCC36F5C8DF0E` | `+0x4469e80` | not yet traced |
+| 101 | `AD4630A3414E9FF6` | `+0x3c0ce60` | not yet traced |
+| 102 | `294E68AB82610485` | `+0x3c08a00` | not yet traced |
+| 103 | `1B6C104179335083` | `+0x445c750` | not yet traced |
+| 104 | `99BABF1DDA091077` | `+0x446a220` | not yet traced |

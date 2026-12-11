@@ -5,6 +5,8 @@
 //! Nothing here keeps multiplayer state. The client decides what to do; this crate does it in the
 //! game.
 
+pub mod frame;
 pub mod image;
 pub mod natives;
 pub mod player;
+pub mod script;

@@ -24,9 +24,16 @@ struct Context {
 pub const MAX_ARGS: usize = 24;
 pub const RESULT_SLOTS: usize = 4;
 
+/// Start a new instance of a script by name hash: `(hash, 0, stack size)` -> thread id.
+pub const START_SCRIPT: usize = 93;
+/// Set the current script thread's priority: `(priority)`.
+pub const SET_THREAD_PRIORITY: usize = 94;
+/// End a script thread: `(thread id)`.
+pub const TERMINATE_THREAD: usize = 95;
+
 /// The natives ROME VI uses, in the previous framework's order (indices are referred to by the
 /// features). `docs/natives.md` lists what each one is used for.
-pub const CATALOG: [Native; 80] = [
+pub const CATALOG: [Native; 105] = [
     Native { id: 0xD1F0E9882BD42914, offset: 0x3C07510 }, // 0
     Native { id: 0x6C660BB25792A0F9, offset: 0x3C09D00 }, // 1
     Native { id: 0x91D0AAF83DCF226A, offset: 0x3C09ED0 }, // 2
@@ -107,6 +114,31 @@ pub const CATALOG: [Native; 80] = [
     Native { id: 0x895CEAF912BFC7FF, offset: 0x44FCDC0 }, // 77
     Native { id: 0x0430B50DC8065BD9, offset: 0x3CD48C0 }, // 78
     Native { id: 0x6F9A64F38E2B40A7, offset: 0x3CCE040 }, // 79
+    Native { id: 0x93551A734004CA67, offset: 0x4503310 }, // 80
+    Native { id: 0xD21824F5CAB09D98, offset: 0x4460540 }, // 81
+    Native { id: 0x62CC82FFB7FEBD6A, offset: 0x44C9430 }, // 82
+    Native { id: 0x03D84ECC9F9C8B14, offset: 0x4A92990 }, // 83
+    Native { id: 0x6F1E15F3E06E2BBB, offset: 0x4A90FD0 }, // 84
+    Native { id: 0xC729E2B501205689, offset: 0x4A908C0 }, // 85
+    Native { id: 0x09692FFDAAB262AC, offset: 0x44BBFE0 }, // 86
+    Native { id: 0xBF7F4C4E327D05E8, offset: 0x44BDB20 }, // 87
+    Native { id: 0xB8555AB50D3C3625, offset: 0x44C2080 }, // 88
+    Native { id: 0x84D05DA82C78BBE9, offset: 0x44BCE30 }, // 89
+    Native { id: 0xAD6886E212DF34E0, offset: 0x445FE00 }, // 90
+    Native { id: 0x13D4BE90ACAD1FDA, offset: 0x3CD2F10 }, // 91
+    Native { id: 0x8B7745B99260A055, offset: 0x4BD10A0 }, // 92
+    Native { id: 0x5ACCC56D14E3983C, offset: 0x3DDF420 }, // 93
+    Native { id: 0x0D120D5EBD49A211, offset: 0x3DDF2C0 }, // 94
+    Native { id: 0xBF15E5AD7812AD51, offset: 0x4468B10 }, // 95
+    Native { id: 0xDA47D31E9BE29968, offset: 0x4500980 }, // 96
+    Native { id: 0x2DFE46C8D8A0DAA1, offset: 0x45013E0 }, // 97
+    Native { id: 0x37B27ED0E86B4B03, offset: 0x3C14F80 }, // 98
+    Native { id: 0x34DBCCABDC3002B3, offset: 0x445DBE0 }, // 99
+    Native { id: 0x9D5FCC36F5C8DF0E, offset: 0x4469E80 }, // 100
+    Native { id: 0xAD4630A3414E9FF6, offset: 0x3C0CE60 }, // 101
+    Native { id: 0x294E68AB82610485, offset: 0x3C08A00 }, // 102
+    Native { id: 0x1B6C104179335083, offset: 0x445C750 }, // 103
+    Native { id: 0x99BABF1DDA091077, offset: 0x446A220 }, // 104
 ];
 
 /// How a handler identifies itself: `mov rcx, <id>; mov [rax], rcx` within its first kilobyte.
