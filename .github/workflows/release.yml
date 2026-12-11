@@ -22,6 +22,10 @@ on:
       - permissions.cfg.example
       - docs/HOSTING.md
       - scripts/Package-Server.ps1
+      - scripts/next-version.sh
+      - scripts/last-tag.sh
+      - scripts/release-notes.py
+      - scripts/publish-to-portal.py
       - .github/workflows/release.yml
   pull_request:
   workflow_dispatch:
