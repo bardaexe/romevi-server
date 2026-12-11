@@ -42,7 +42,7 @@ impl Server {
         self.set_resources_with_assets(root,database,starts,Assets::new())
     }
 
-    /// As `set_resource_list`; a name in `assets` (protected assets from the portal, kept only
+    /// As `set_resource_list`; a name in `assets` (assets from the portal, kept only
     /// in memory) is used before a folder of the same name.
     pub fn set_resources_with_assets(&self,root:PathBuf,database:PathBuf,starts:Vec<String>,assets:Assets)->anyhow::Result<()>{
         if self.shared.resources.get().is_some() { anyhow::bail!("resource host already configured"); }

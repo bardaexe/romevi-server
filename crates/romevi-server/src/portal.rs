@@ -1,10 +1,11 @@
 //! The ROME VI portal: the license lease that lets this server run and puts it in the server
-//! list, and the protected assets assigned to it.
+//! list, and the assets assigned to it.
 //!
 //! A license key runs one server at a time. On start the server opens a lease with a random
 //! instance id, renews it every `heartbeat_seconds` with its player count, and releases it on
 //! shutdown. A lease that is not renewed expires after `lease_seconds`; a server that loses its
-//! lease to another instance stops. Assets are decrypted in memory and never written to disk.
+//! lease to another instance stops. Assets are checked against their SHA-256 and unpacked in
+//! memory; they are never written to disk.
 use std::{
     collections::BTreeMap,
     io::Read,
@@ -15,11 +16,6 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use base64::{Engine, engine::general_purpose::STANDARD};
-use chacha20poly1305::{
-    XChaCha20Poly1305, XNonce,
-    aead::{Aead, KeyInit, Payload},
-};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -167,28 +163,12 @@ impl Portal {
             .collect()
     }
 
-    /// Fetches, decrypts and unpacks one asset: its files, by path.
+    /// Fetches, checks and unpacks one asset: its files, by path.
     pub fn fetch(&self, asset: &AssignedAsset) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
         if !asset.version_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') || asset.version_id.len() != 36 {
             bail!("the portal sent an invalid version id");
         }
-        let secret = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
-        let public = x25519_dalek::PublicKey::from(&secret);
-        let reply = self.post(
-            &format!("/api/v1/game/assets/{}/key", asset.version_id),
-            &json!({ "instance_id": self.instance, "public_key": STANDARD.encode(public.as_bytes()) }),
-        )?;
-        let sealed = reply
-            .get("sealed_key")
-            .and_then(Value::as_str)
-            .and_then(|s| STANDARD.decode(s).ok())
-            .context("the portal sent no asset key")?;
-        let key_context = format!("romevi-asset-key:{}", asset.version_id);
-        let key = open_from(&secret, public.as_bytes(), &sealed, key_context.as_bytes())?;
-        let key: [u8; 32] = key.as_slice().try_into().context("asset key length")?;
-        let package = self.package(&asset.version_id)?;
-        let package_context = format!("romevi-asset-package:{}", asset.version_id);
-        let zip = open(&key, &package, package_context.as_bytes()).context("decrypting the asset")?;
+        let zip = self.package(&asset.version_id)?;
         let digest = hex(&Sha256::digest(&zip[..]));
         if !digest.eq_ignore_ascii_case(&asset.sha256) {
             bail!("the asset does not match its checksum");
@@ -328,7 +308,7 @@ pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
     for asset in portal.assets()? {
         romevi_session::resource::validate_name(&asset.name).with_context(|| format!("asset name {}", asset.name))?;
         let files = portal.fetch(&asset).with_context(|| format!("asset {}", asset.name))?;
-        println!("Protected asset {} v{} · {} files", asset.name, asset.version, files.len());
+        println!("Portal asset {} v{} · {} files", asset.name, asset.version, files.len());
         assets.insert(asset.name, files);
     }
     Ok(assets)
@@ -405,37 +385,6 @@ fn loopback(host: &str) -> bool {
     name.eq_ignore_ascii_case("localhost") || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-/// XChaCha20-Poly1305: nonce (24 bytes) ‖ ciphertext.
-fn open(key: &[u8; 32], sealed: &[u8], context: &[u8]) -> anyhow::Result<Zeroizing<Vec<u8>>> {
-    if sealed.len() < 24 + 16 {
-        bail!("sealed data is too short");
-    }
-    let (nonce, ciphertext) = sealed.split_at(24);
-    XChaCha20Poly1305::new(key.into())
-        .decrypt(XNonce::from_slice(nonce), Payload { msg: ciphertext, aad: context })
-        .map(Zeroizing::new)
-        .map_err(|_| anyhow::anyhow!("authentication failed"))
-}
-
-/// Opens a key sealed to our X25519 key: sender public (32) ‖ nonce ‖ ciphertext, with the key
-/// HKDF-SHA256(salt = sender ‖ recipient, info = "romevi-asset-key-1").
-fn open_from(secret: &x25519_dalek::StaticSecret, own: &[u8; 32], sealed: &[u8], context: &[u8]) -> anyhow::Result<Zeroizing<Vec<u8>>> {
-    let (sender, rest) = sealed.split_at_checked(32).context("sealed key is too short")?;
-    let sender: [u8; 32] = sender.try_into()?;
-    let shared = secret.diffie_hellman(&x25519_dalek::PublicKey::from(sender));
-    if !shared.was_contributory() {
-        bail!("invalid sender key");
-    }
-    let mut salt = [0u8; 64];
-    salt[..32].copy_from_slice(&sender);
-    salt[32..].copy_from_slice(own);
-    let mut key = Zeroizing::new([0u8; 32]);
-    hkdf::Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
-        .expand(b"romevi-asset-key-1", &mut key[..])
-        .map_err(|_| anyhow::anyhow!("key derivation"))?;
-    open(&key, rest, context)
-}
-
 /// The resource's files from the package zip, with the same limits the resource loader applies.
 fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("reading the asset package")?;
@@ -470,63 +419,9 @@ fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
     Ok(files)
 }
 
-/// x25519-dalek wants a `rand_core` RNG; this one reads the operating system's.
-struct Rng;
-
-impl rand_core::RngCore for Rng {
-    fn next_u32(&mut self) -> u32 {
-        let mut b = [0; 4];
-        self.fill_bytes(&mut b);
-        u32::from_le_bytes(b)
-    }
-    fn next_u64(&mut self) -> u64 {
-        let mut b = [0; 8];
-        self.fill_bytes(&mut b);
-        u64::from_le_bytes(b)
-    }
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        getrandom::fill(dest).expect("the operating system's random source");
-    }
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rand_core::Error> {
-        self.fill_bytes(dest);
-        Ok(())
-    }
-}
-
-impl rand_core::CryptoRng for Rng {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The portal's `seal_to`, reproduced: proves both sides agree on the format.
-    fn seal_to(recipient: &[u8; 32], secret: &[u8], context: &[u8]) -> Vec<u8> {
-        let ephemeral = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
-        let sender = x25519_dalek::PublicKey::from(&ephemeral);
-        let shared = ephemeral.diffie_hellman(&x25519_dalek::PublicKey::from(*recipient));
-        let mut salt = [0u8; 64];
-        salt[..32].copy_from_slice(sender.as_bytes());
-        salt[32..].copy_from_slice(recipient);
-        let mut key = [0u8; 32];
-        hkdf::Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes()).expand(b"romevi-asset-key-1", &mut key).unwrap();
-        let mut nonce = [0u8; 24];
-        getrandom::fill(&mut nonce).unwrap();
-        let mut out = sender.as_bytes().to_vec();
-        out.extend(nonce);
-        out.extend(XChaCha20Poly1305::new((&key).into()).encrypt(XNonce::from_slice(&nonce), Payload { msg: secret, aad: context }).unwrap());
-        out
-    }
-
-    #[test]
-    fn sealed_keys_open_only_with_their_context() {
-        let secret = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
-        let public = x25519_dalek::PublicKey::from(&secret);
-        let sealed = seal_to(public.as_bytes(), b"package key", b"romevi-asset-key:1");
-        assert_eq!(&open_from(&secret, public.as_bytes(), &sealed, b"romevi-asset-key:1").unwrap()[..], b"package key");
-        assert!(open_from(&secret, public.as_bytes(), &sealed, b"romevi-asset-key:2").is_err());
-        let other = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
-        assert!(open_from(&other, x25519_dalek::PublicKey::from(&other).as_bytes(), &sealed, b"romevi-asset-key:1").is_err());
-    }
 
     #[test]
     fn configuration_is_checked() {

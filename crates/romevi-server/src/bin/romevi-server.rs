@@ -170,10 +170,10 @@ fn serve(options: ServeOptions) -> Result<()> {
             }
             Some(lease)
         }
-        None=>{eprintln!("No license_key in server.cfg: this server is private (not in the server list, no protected assets).");None}
+        None=>{eprintln!("No license_key in server.cfg: this server is private (not in the server list, no portal assets).");None}
     };
     let report=portal::Report{max_players:capacity,..report};
-    let assets=match &license{Some(portal)=>portal::load_assets(portal).context("loading protected assets")?,None=>Default::default()};
+    let assets=match &license{Some(portal)=>portal::load_assets(portal).context("loading portal assets")?,None=>Default::default()};
     let host_key = env::var("ROMEVI_COOP_HOST_KEY").unwrap_or_default();
     let guest_key = env::var("ROMEVI_COOP_GUEST_KEY").unwrap_or_default();
     let server_options = ServerOptions {

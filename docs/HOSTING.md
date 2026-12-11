@@ -91,10 +91,10 @@ While licensed and listed, the server appears in the launcher's server list at
 the address it connects from, on `public_game_port`. Player slots are capped by
 the owner's plan.
 
-Protected assets assigned to the server in the portal are downloaded, decrypted
-and kept in memory only; `ensure <asset name>` starts one like any resource.
-New asset versions load on the next server start. Without a license key the
-server runs privately: not listed, no protected assets.
+Assets assigned to the server in the portal are downloaded, checked against
+their SHA-256 and kept in memory only; `ensure <asset name>` starts one like any
+resource. New asset versions load on the next server start. Without a license
+key the server runs privately: not listed, no portal assets.
 
 Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
 are checked. Database settings are paths to SQLite/redb files, not a MySQL

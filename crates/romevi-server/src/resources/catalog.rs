@@ -9,7 +9,7 @@ pub(super) struct Bundle {
     pub manifest: Manifest,
 }
 
-/// Resources held only in memory (protected assets from the portal): name → path → bytes.
+/// Resources held only in memory (assets from the portal): name → path → bytes.
 pub type Assets = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
 
 /// What loading the start list produced: the resources that loaded, in start order
