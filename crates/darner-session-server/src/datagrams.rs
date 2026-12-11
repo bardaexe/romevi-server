@@ -11,7 +11,7 @@ impl Server {
         let socket=UdpSocket::bind(address)?;let address=socket.local_addr()?;socket.set_read_timeout(Some(Duration::from_millis(100)))?;
         self.shared.datagram_port.set(address.port()).map_err(|_|std::io::Error::other("UDP already configured"))?;
         let weak=Arc::downgrade(&self.shared);
-        thread::Builder::new().name("leonida-udp-state".into()).spawn(move||{
+        thread::Builder::new().name("romevi-udp-state".into()).spawn(move||{
             let mut buffer=[0;datagram::MTU+1];
             loop {
                 if weak.strong_count()==0{break;}

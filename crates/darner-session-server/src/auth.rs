@@ -79,7 +79,7 @@ impl Auth {
         let mut salt=Vec::with_capacity(64);
         salt.extend_from_slice(theirs.as_bytes());salt.extend_from_slice(PublicKey::from(&self.secret).as_bytes());
         let mut key=[0;32];
-        Hkdf::<Sha256>::new(Some(&salt),shared.as_bytes()).expand(b"leonida-launcher-presence-1",&mut key).map_err(|_|darner_session::Error::Launcher)?;
+        Hkdf::<Sha256>::new(Some(&salt),shared.as_bytes()).expand(b"romevi-launcher-presence-1",&mut key).map_err(|_|darner_session::Error::Launcher)?;
         Ok(ChaCha20Poly1305::new(&key.into()))
     }
 

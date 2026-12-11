@@ -1,14 +1,14 @@
 [Unit]
-Description=Leonida Discord audit notifications
-After=network-online.target leonida-server.service
+Description=ROME VI Discord audit notifications
+After=network-online.target romevi-server.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=leonida
-Group=leonida
-EnvironmentFile=/etc/leonida/discord-webhook.env
-ExecStart=/usr/bin/python3 -B /opt/leonida/discord-admin/webhook.py
+User=romevi
+Group=romevi
+EnvironmentFile=/etc/romevi/discord-webhook.env
+ExecStart=/usr/bin/python3 -B /opt/romevi/discord-admin/webhook.py
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=15

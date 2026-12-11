@@ -35,7 +35,7 @@ fn missing_reports_expire_and_teleports_and_replays_do_not_move_entities(){
 }
 #[test]
 fn persistent_car_keeps_identity_and_position_without_reusing_ownership(){
-    let mut random=[0;8];getrandom::fill(&mut random).unwrap();let path=std::env::temp_dir().join(format!("leonida-entities-{}.sqlite",u64::from_le_bytes(random)));let now=Instant::now();let players=[(1,[0.0;3])];
+    let mut random=[0;8];getrandom::fill(&mut random).unwrap();let path=std::env::temp_dir().join(format!("romevi-entities-{}.sqlite",u64::from_le_bytes(random)));let now=Instant::now();let players=[(1,[0.0;3])];
     let mut store=Store::open(&path).unwrap();store.seed(&[spawn()]).unwrap();
     let first=store.exchange(1,update(vec![]),&players,now).unwrap().entities.remove(0);
     store.exchange(1,update(vec![report(&first,1,1.0)]),&players,now+Duration::from_millis(100)).unwrap();

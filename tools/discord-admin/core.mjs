@@ -1,9 +1,9 @@
 import { createPublicKey, verify } from 'node:crypto';
 import { createConnection } from 'node:net';
 
-export const commands = [{ name: 'leonida', description: 'Leonida server administration', default_member_permissions: '0', contexts: [0], options: [
+export const commands = [{ name: 'romevi', description: 'ROME VI server administration', default_member_permissions: '0', contexts: [0], options: [
   { type: 1, name: 'status', description: 'List connected players' },
-  ...['kick', 'ban', 'unban'].map(name => ({ type: 1, name, description: `${name} a Leonida ${name === 'unban' ? 'account' : 'player'}`, options: [
+  ...['kick', 'ban', 'unban'].map(name => ({ type: 1, name, description: `${name} a ROME VI ${name === 'unban' ? 'account' : 'player'}`, options: [
     { type: 3, name: 'target', description: name === 'unban' ? 'Account ID' : 'Player ID from status', required: true },
     ...(name === 'unban' ? [] : [{ type: 3, name: 'reason', description: 'Audit reason', required: true, min_length: 1, max_length: 200 }]),
   ] })),
@@ -17,7 +17,7 @@ export function verifyInteraction(publicKey, signature, timestamp, raw, now = Da
 }
 
 export function authorize(interaction, config) {
-  if (interaction.type !== 2 || interaction.application_id !== config.applicationId || interaction.guild_id !== config.guildId || interaction.data?.name !== 'leonida') throw new Error('Not authorized');
+  if (interaction.type !== 2 || interaction.application_id !== config.applicationId || interaction.guild_id !== config.guildId || interaction.data?.name !== 'romevi') throw new Error('Not authorized');
   const actor = interaction.member?.user?.id;
   const roles = interaction.member?.roles;
   if (!actor || (!config.users.includes(actor) && !(Array.isArray(roles) && roles.some(role => config.roles.includes(role))))) throw new Error('Not authorized');

@@ -3,7 +3,7 @@ use darner_session::{Connection,Mode,Motion,Role,Transform,shared_world::entitie
 use crate::{Server,ServerOptions,MissionTable};
 #[test]
 fn two_tcp_clients_share_entity_identity_and_disconnect_transfers_simulation(){
-    let mut random=[0;8];getrandom::fill(&mut random).unwrap();let base=std::env::temp_dir().join(format!("leonida-world-wire-{}",u64::from_le_bytes(random)));std::fs::create_dir(&base).unwrap();
+    let mut random=[0;8];getrandom::fill(&mut random).unwrap();let base=std::env::temp_dir().join(format!("romevi-world-wire-{}",u64::from_le_bytes(random)));std::fs::create_dir(&base).unwrap();
     let server=Server::bind(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:MissionTable::default()}).unwrap();
     server.set_world(&base.join("world.sqlite"),None).unwrap();
     let population=base.join("population.json");std::fs::write(&population,serde_json::to_vec(&vec![Spawn{key:"measured-test-car".into(),kind:Kind::Vehicle,model:0x1234,driver_model:None,pose:Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]},task:Task::Parked}]).unwrap()).unwrap();

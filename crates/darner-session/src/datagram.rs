@@ -8,7 +8,7 @@ const HEADER:usize=26;
 const MAC:usize=32;
 pub const MOTION:u8=0;
 pub const ENTITIES:u8=1;
-pub fn key(token:&str)->[u8;32]{blake3::derive_key("Leonida authenticated UDP state v1",token.as_bytes())}
+pub fn key(token:&str)->[u8;32]{blake3::derive_key("romevi authenticated UDP state v1",token.as_bytes())}
 pub struct Packet<'a>{pub lane:u8,pub response:bool,pub player:u64,pub sequence:u64,pub part:u8,pub count:u8,pub payload:&'a [u8]}
 pub fn encode(packet:&Packet<'_>,key:&[u8;32])->Result<Vec<u8>,Error>{
     if packet.lane>ENTITIES||packet.player==0||packet.sequence==0||packet.count==0||packet.count>MAX_PARTS||packet.part>=packet.count||packet.payload.len()>CHUNK{return Err(Error::BadFrame);}

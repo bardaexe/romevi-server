@@ -47,14 +47,14 @@ mod tests {
         for file in std::fs::read_dir(source).unwrap() { let file=file.unwrap(); std::fs::copy(file.path(),core.join(file.file_name())).unwrap(); }
         let server = server(); let database = fixture.0.join("audit.sqlite");
         let mut host = super::super::host::Host::with_world(fixture.0.clone(),database.clone(),Mode::Story,vec!["dar_core".into()],Some(Arc::downgrade(&server.shared))).unwrap();
-        host.players(vec![ScriptPlayer { id:1,name:"Fixture".into(),identifier:Some("leonida:1".into()),coords:None,dead:None }]);
+        host.players(vec![ScriptPlayer { id:1,name:"Fixture".into(),identifier:Some("romevi:1".into()),coords:None,dead:None }]);
         let db = rusqlite::Connection::open(database).unwrap();
-        let before: String = db.query_row("SELECT data FROM dar_players WHERE identifier='leonida:1'",[],|row|row.get(0)).unwrap();
+        let before: String = db.query_row("SELECT data FROM dar_players WHERE identifier='romevi:1'",[],|row|row.get(0)).unwrap();
         // When the client tries an unregistered grant callback with another player ID in its arguments.
         let request = Event::new("dar:request",vec![json!(1),json!("grantMoney"),json!([999,1000000])]).unwrap();
         host.frame(1,&request.request().unwrap()).unwrap(); host.outgoing();
         // Then the real database is unchanged and the server audit attributes refusal to sender 1.
-        let after: String = db.query_row("SELECT data FROM dar_players WHERE identifier='leonida:1'",[],|row|row.get(0)).unwrap();
+        let after: String = db.query_row("SELECT data FROM dar_players WHERE identifier='romevi:1'",[],|row|row.get(0)).unwrap();
         assert_eq!(before,after);
         let audit = server.shared.audit.snapshot();
         assert!(audit["events"].as_array().unwrap().iter().any(|e|e["category"]=="callback_refused" && e["player"]=="1"));

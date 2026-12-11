@@ -8,7 +8,7 @@ impl Paths{
     fn path(&self,uri:&str)->Option<PathBuf>{
         let (root,name)=if let Some(name)=uri.strip_prefix("/Launcher/"){(&self.launcher,name)}else if let Some(name)=uri.strip_prefix("/GameFile/"){(&self.game,name)}else{return None;};
         if name.len()>120||name.contains("..")||!name.bytes().all(|byte|byte.is_ascii_alphanumeric()||matches!(byte,b'-'|b'_'|b'.')){return None;}
-        let allowed=name=="latest.json"||(uri.starts_with("/GameFile/")&&name=="release-notes.txt")||(uri.starts_with("/Launcher/")&&name.starts_with("Leonida-Launcher-")&&name.ends_with("-Setup.exe"))||(uri.starts_with("/GameFile/")&&name.starts_with("leonida-cnd-win64-")&&name.ends_with(".zip"));
+        let allowed=name=="latest.json"||(uri.starts_with("/GameFile/")&&name=="release-notes.txt")||(uri.starts_with("/Launcher/")&&name.starts_with("romevi-launcher-")&&name.ends_with("-Setup.exe"))||(uri.starts_with("/GameFile/")&&name.starts_with("romevi-cnd-win64-")&&name.ends_with(".zip"));
         if !allowed{return None;}let file=root.join(name).canonicalize().ok()?;(file.starts_with(root)&&file.is_file()).then_some(file)
     }
     pub(super) fn answer(&self,mut socket:TcpStream,line:&str)->io::Result<()>{
@@ -28,5 +28,5 @@ pub(super) fn status(socket:&mut TcpStream,status:&str)->io::Result<()>{write!(s
 impl Server{pub fn set_downloads(&self,launcher:&Path,game:&Path)->io::Result<()>{self.shared.downloads.set(Paths::new(launcher,game)?).map_err(|_|io::Error::other("download paths already configured"))}}
 #[cfg(test)]mod tests{
     use super::*;
-    #[test]fn downloads_allow_only_release_paths(){let root=std::env::temp_dir().join(format!("leonida-download-paths-{}",std::process::id()));std::fs::create_dir_all(&root).unwrap();for name in ["latest.json","secret.pem","Leonida-Launcher-1.0.0-Setup.exe","leonida-cnd-win64-1.0.0.zip"]{std::fs::write(root.join(name),b"fixture").unwrap();}let paths=Paths::new(&root,&root).unwrap();assert!(paths.path("/Launcher/latest.json").is_some());assert!(paths.path("/GameFile/leonida-cnd-win64-1.0.0.zip").is_some());for uri in ["/Launcher/secret.pem","/Launcher/../secret.pem","/GameFile/%2e%2e/secret.pem","/GameFile/Leonida-Launcher-1.0.0-Setup.exe","/home/leonida/latest.json"]{assert!(paths.path(uri).is_none());}std::fs::remove_dir_all(root).unwrap();}
+    #[test]fn downloads_allow_only_release_paths(){let root=std::env::temp_dir().join(format!("romevi-download-paths-{}",std::process::id()));std::fs::create_dir_all(&root).unwrap();for name in ["latest.json","secret.pem","romevi-launcher-1.0.0-Setup.exe","romevi-cnd-win64-1.0.0.zip"]{std::fs::write(root.join(name),b"fixture").unwrap();}let paths=Paths::new(&root,&root).unwrap();assert!(paths.path("/Launcher/latest.json").is_some());assert!(paths.path("/GameFile/romevi-cnd-win64-1.0.0.zip").is_some());for uri in ["/Launcher/secret.pem","/Launcher/../secret.pem","/GameFile/%2e%2e/secret.pem","/GameFile/romevi-launcher-1.0.0-Setup.exe","/home/romevi/latest.json"]{assert!(paths.path(uri).is_none());}std::fs::remove_dir_all(root).unwrap();}
 }

@@ -3,11 +3,11 @@ param(
     [string]$OutputDirectory
 )
 $ErrorActionPreference='Stop'
-if (Get-Process leonida-game,darner,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the game before packaging a server build.' }
+if (Get-Process romevi-game,darner,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the game before packaging a server build.' }
 $repo=Split-Path -Parent $PSScriptRoot
-$binary=if($Platform -eq 'Windows'){Join-Path $repo 'target\release\leonida-server.exe'}else{Join-Path $repo 'target\x86_64-unknown-linux-musl\release\leonida-server'}
+$binary=if($Platform -eq 'Windows'){Join-Path $repo 'target\release\romevi-server.exe'}else{Join-Path $repo 'target\x86_64-unknown-linux-musl\release\romevi-server'}
 if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Build the $Platform server first." }
-if (!$OutputDirectory) { $OutputDirectory=Join-Path $repo ('target\packages\leonida-server-'+$Platform.ToLowerInvariant()+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')) }
+if (!$OutputDirectory) { $OutputDirectory=Join-Path $repo ('target\packages\romevi-server-'+$Platform.ToLowerInvariant()+'-'+(Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $destination=[IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new output directory; existing host data will never be overwritten.' }
 New-Item -ItemType Directory -Path $destination | Out-Null

@@ -9,7 +9,7 @@ publish.workspace = true
 autobins = false
 
 [[bin]]
-name = "leonida-server"
+name = "romevi-server"
 path = "src/bin/darner-server.rs"
 
 # This crate is meant to leave this repository for a private one before the

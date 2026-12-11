@@ -11,7 +11,7 @@ impl Fixture {
         std::fs::write(root.join("chat/server.lua"),"RegisterNetEvent('chat:send',function(text) TriggerClientEvent('chat:message',-1,source,text) end)").unwrap();
         std::fs::write(root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function() end)").unwrap();
         std::fs::write(root.join("chat/large.txt"),"chunk\n".repeat(4000)).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_leonida-server"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_romevi-server"))
             .args(["serve","--listen","127.0.0.1:0","--mode","free-roam","--config"])
             .arg(root.join("server.cfg")).arg("--resources").arg(&root).arg("--script-database").arg(root.join("framework.sqlite"))
             .arg("--world-database").arg(root.join("world.sqlite"))
@@ -19,7 +19,7 @@ impl Fixture {
             .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let mut banner=String::new();
         BufReader::new(child.stdout.take().unwrap()).read_line(&mut banner).unwrap();
-        let address=banner.split_whitespace().nth(4).unwrap().parse().unwrap();
+        let address=banner.split_whitespace().find_map(|word|word.parse().ok()).expect("address in banner");
         Self {child,root,address}
     }
 }
@@ -47,7 +47,7 @@ fn two_headless_clients_download_cache_reload_and_exchange_script_events() {
     assert!(received.events.iter().any(|e|e.name=="chat:message" && e.args[1]=="hello from bob"));
     let next=a.snapshot().unwrap();
     assert!(!next.events.iter().any(|event|event.name=="chat:message"));
-    assert!(next.events.iter().any(|event|event.name=="leonida:world"));
+    assert!(next.events.iter().any(|event|event.name=="romevi:world"));
     assert!(b.snapshot().unwrap().events.iter().any(|e|e.name=="chat:message"));
     std::fs::write(fixture.root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function(text) assert(text) end)").unwrap();
     fixture.child.stdin.as_mut().unwrap().write_all(b"refresh\n").unwrap();

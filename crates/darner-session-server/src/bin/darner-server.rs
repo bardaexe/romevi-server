@@ -6,7 +6,7 @@ use darner_session::{DEFAULT_ADDRESS, Mode, Role, StoryCast, StoryCharacter};
 use darner_session_server::{MissionTable, Server, ServerOptions, portal};
 
 #[derive(Debug, Parser)]
-#[command(name = "leonida-server", about = "Dedicated server for Leonida multiplayer sessions")]
+#[command(name = "romevi-server", about = "Dedicated server for ROME VI multiplayer sessions")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -35,7 +35,7 @@ enum Command {
         #[arg(long, default_value = DEFAULT_ADDRESS)]
         server: SocketAddr,
         /// Retained for compatibility; read-only inspection has no player name.
-        #[arg(long, default_value = "leonida-inspect")]
+        #[arg(long, default_value = "romevi-inspect")]
         name: String,
     },
 }
@@ -99,10 +99,10 @@ struct ServeOptions {
 
 fn main() -> Result<()> {
     match Cli::parse().command {
-        Some(Command::Directory{listen,allow_local})=>{let directory=darner_session_server::discovery::Directory::bind(listen,allow_local)?;println!("Leonida server directory on {}",directory.local_addr()?);directory.run().context("running server directory")},
+        Some(Command::Directory{listen,allow_local})=>{let directory=darner_session_server::discovery::Directory::bind(listen,allow_local)?;println!("ROME VI server directory on {}",directory.local_addr()?);directory.run().context("running server directory")},
         Some(Command::Init{directory})=>{
             for path in darner_session_server::config::Settings::initialize(&directory)?{println!("Created {}",path.display());}
-            println!("Review server.cfg, then run: leonida-server serve --config server.cfg");Ok(())
+            println!("Review server.cfg, then run: romevi-server serve --config server.cfg");Ok(())
         },
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
@@ -159,7 +159,7 @@ fn serve(options: ServeOptions) -> Result<()> {
         Mode::FreeRoam => 4,
     });
     // The license lease comes first: a key runs one server at a time.
-    let report=portal::Report{hostname:name.clone().unwrap_or_else(||"Leonida dedicated server".into()),game_mode:mode.name().into(),version:darner_session::VERSION.into(),port:public_game_port,max_players:capacity};
+    let report=portal::Report{hostname:name.clone().unwrap_or_else(||"ROME VI dedicated server".into()),game_mode:mode.name().into(),version:darner_session::VERSION.into(),port:public_game_port,max_players:capacity};
     let lease=match &license{
         Some(portal)=>{
             let lease=portal::open_lease(portal,&report).context("opening the license lease")?;
@@ -187,7 +187,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     let hosts=if story_host_profile.is_empty(){settings.story_hosts}else{story_host_profile};
     let server = if accounts.is_some()&&!legacy_access_keys{Server::bind_accounts(server_options,&hosts)}else{Server::bind(server_options)}
     .with_context(|| format!("starting the dedicated server at {listen}"))?;
-    server.set_name(name.as_deref().unwrap_or("Leonida dedicated server"))?;
+    server.set_name(name.as_deref().unwrap_or("ROME VI dedicated server"))?;
     if master_directory||settings.master_directory{server.enable_directory()?;}
     match (launcher_files.or(settings.launcher_files),game_files.or(settings.game_files)){(Some(launcher),Some(game))=>server.set_downloads(&launcher,&game)?,(None,None)=>{},_=>anyhow::bail!("launcher_files and game_files must be configured together"),}
     if require_launcher{server.require_launcher();}
@@ -202,7 +202,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     let udp=udp_listen.map(|address|server.set_datagrams(address)).transpose()?;
     println!(
         "{} on {} · {} lobby · {} slots",
-        name.as_deref().unwrap_or("Leonida dedicated server"),
+        name.as_deref().unwrap_or("ROME VI dedicated server"),
         server.local_addr()?,
         mode.name(),
         capacity

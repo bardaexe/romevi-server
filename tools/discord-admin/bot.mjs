@@ -82,9 +82,9 @@ export async function pollEvents(config, rest, signal, report = message => conso
 }
 
 async function main() {
-  if (process.env.LEONIDA_DISCORD_PRIVATE_CONFIG) {
+  if (process.env.ROMEVI_DISCORD_PRIVATE_CONFIG) {
     if (process.argv.includes('--register')) throw new Error('Webhook mode has no administrator commands');
-    const privateConfig = JSON.parse(await readFile(process.env.LEONIDA_DISCORD_PRIVATE_CONFIG, 'utf8'));
+    const privateConfig = JSON.parse(await readFile(process.env.ROMEVI_DISCORD_PRIVATE_CONFIG, 'utf8'));
     const rest = new WebhookRest(privateConfig.webhookUrl);
     const port = Number(process.env.DARNER_ADMIN_PORT);
     const token = process.env.DARNER_ADMIN_TOKEN ?? '';

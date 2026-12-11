@@ -47,7 +47,7 @@ impl Service {
     pub fn append(&self,frame:&mut String)->Result<(),Error>{
         let wall=now();
         let state=serde_json::json!({"schema":1,"id":self.id,"seconds":self.seconds_at(wall),"weather":self.weather,"revision":wall});
-        let token=Event::new("leonida:world",vec![state])?.token()?;
+        let token=Event::new("romevi:world",vec![state])?.token()?;
         if frame.len()+token.len()+2>darner_session::FRAME_LIMIT{return Err(Error::BadFrame);}
         frame.push_str(" ~");frame.push_str(&token);Ok(())
     }
@@ -56,5 +56,5 @@ impl Service {
 mod tests{
     use super::*;
     #[test]fn clock_advances_from_server_anchor_and_wraps_at_midnight(){let mut service=Service::open(Path::new(":memory:"),None).unwrap();service.anchor=100;service.start=86390;assert_eq!(service.seconds_at(101),20);assert_eq!(service.seconds_at(99),86390);}
-    #[test]fn independent_world_identity_survives_restart(){let mut random=[0;8];getrandom::fill(&mut random).unwrap();let path=std::env::temp_dir().join(format!("leonida-world-{}.sqlite",u64::from_le_bytes(random)));let first=Service::open(&path,Some(12)).unwrap();let second=Service::open(&path,None).unwrap();assert_eq!(first.id,second.id);assert_eq!(second.weather,12);drop(first);drop(second);std::fs::remove_file(path).unwrap();}
+    #[test]fn independent_world_identity_survives_restart(){let mut random=[0;8];getrandom::fill(&mut random).unwrap();let path=std::env::temp_dir().join(format!("romevi-world-{}.sqlite",u64::from_le_bytes(random)));let first=Service::open(&path,Some(12)).unwrap();let second=Service::open(&path,None).unwrap();assert_eq!(first.id,second.id);assert_eq!(second.weather,12);drop(first);drop(second);std::fs::remove_file(path).unwrap();}
 }

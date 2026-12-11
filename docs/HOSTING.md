@@ -1,4 +1,4 @@
-# Hosting a Leonida server
+# Hosting a ROME VI server
 
 Each dedicated server owns a separate world and player database. Co-op and
 Roleplay are different modes. Server Lua runs on the host. Only files declared
@@ -8,18 +8,18 @@ against server-provided content hashes.
 
 ## Start a host
 
-Unpack the matching server package. On Linux, run `chmod +x leonida-server`.
-Run `leonida-server init --directory .` (Windows: `./leonida-server.exe init`).
+Unpack the matching server package. On Linux, run `chmod +x romevi-server`.
+Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
 Existing `server.cfg` and `permissions.cfg` files are preserved.
-Edit `server.cfg`, then run `leonida-server serve --config server.cfg`.
+Edit `server.cfg`, then run `romevi-server serve --config server.cfg`.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
-With `accounts_database` configured, online access requires a Leonida account
+With `accounts_database` configured, online access requires a ROME VI account
 and a live launcher session. Shared host/guest passwords are unnecessary.
 Passwords are stored as salted Argon2id hashes; the account database and refresh
 credentials stay private. The launcher pins the account server's public key.
-`leonida-server auth-key --accounts profiles.redb` prints that public key; run it
+`romevi-server auth-key --accounts profiles.redb` prints that public key; run it
 while the service is stopped. Discord login is disabled in this account mode.
 
 Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
@@ -69,12 +69,12 @@ with a resources folder but no `ensure` lines refuses to start. The
 
 ## License key and the server list
 
-Create a server in the LeonidaMP portal to get its license key (shown once),
+Create a server in the ROME VI portal to get its license key (shown once),
 then add to server.cfg:
 
 ```cfg
 set license_key "lmp_sk_..."
-set portal_url "https://portal.example.com"
+set portal_url "https://portal.romevi.net"
 ```
 
 On start the server opens a lease on the key, renews it every 30 seconds with

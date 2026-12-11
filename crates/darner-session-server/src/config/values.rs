@@ -79,7 +79,7 @@ impl Settings {
             }
             "portal_url" => {
                 if !value.starts_with("https://") && !value.starts_with("http://") {
-                    bail!("portal_url must be the portal's address, like https://portal.example.com");
+                    bail!("portal_url must be the portal's address, like https://portal.romevi.net");
                 }
                 self.portal_url = Some(value.to_owned());
             }

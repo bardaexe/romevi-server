@@ -1,4 +1,4 @@
-//! The LeonidaMP portal: the license lease that lets this server run and puts it in the server
+//! The ROME VI portal: the license lease that lets this server run and puts it in the server
 //! list, and the protected assets assigned to it.
 //!
 //! A license key runs one server at a time. On start the server opens a lease with a random
@@ -102,14 +102,14 @@ impl Portal {
             .context("portal_url must start with https://")?;
         let host = host.split('/').next().unwrap_or_default();
         if host.is_empty() || base.contains(['?', '#', ' ']) {
-            bail!("portal_url must be the portal's address, like https://portal.example.com");
+            bail!("portal_url must be the portal's address, like https://portal.romevi.net");
         }
         if base.starts_with("http://") && !loopback(host) {
             bail!("portal_url must use https:// (http:// only for a local portal)");
         }
         let key = license_key.trim();
         if !key.starts_with(LICENSE_PREFIX) || key.len() > 96 || !key.bytes().all(|b| b.is_ascii_graphic()) {
-            bail!("license_key is not a LeonidaMP license key (it starts with {LICENSE_PREFIX})");
+            bail!("license_key is not a ROME VI license key (it starts with {LICENSE_PREFIX})");
         }
         let agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
@@ -117,7 +117,7 @@ impl Portal {
             .http_status_as_error(false)
             // Package downloads redirect to storage; that hop must not carry the license.
             .max_redirects(0)
-            .user_agent(concat!("leonida-server/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("romevi-server/", env!("CARGO_PKG_VERSION")))
             .build()
             .into();
         Ok(Self { agent, base, authorization: Zeroizing::new(format!("License {key}")), instance: instance_id() })
@@ -339,7 +339,7 @@ impl Server {
     /// one taken by another server ends this process, since a key runs one server at a time.
     pub fn keep_lease(&self, portal: Arc<Portal>, report: Report, lease: Lease) -> std::io::Result<()> {
         let weak = Arc::downgrade(&self.shared);
-        thread::Builder::new().name("leonida-portal-lease".into()).spawn(move || {
+        thread::Builder::new().name("romevi-portal-lease".into()).spawn(move || {
             let mut lease = lease;
             let mut renewed = Instant::now();
             let mut next = Instant::now() + lease.heartbeat;
@@ -418,7 +418,7 @@ fn open(key: &[u8; 32], sealed: &[u8], context: &[u8]) -> anyhow::Result<Zeroizi
 }
 
 /// Opens a key sealed to our X25519 key: sender public (32) ‖ nonce ‖ ciphertext, with the key
-/// HKDF-SHA256(salt = sender ‖ recipient, info = "leonidamp-asset-key-1").
+/// HKDF-SHA256(salt = sender ‖ recipient, info = "romevi-asset-key-1").
 fn open_from(secret: &x25519_dalek::StaticSecret, own: &[u8; 32], sealed: &[u8], context: &[u8]) -> anyhow::Result<Zeroizing<Vec<u8>>> {
     let (sender, rest) = sealed.split_at_checked(32).context("sealed key is too short")?;
     let sender: [u8; 32] = sender.try_into()?;
@@ -431,7 +431,7 @@ fn open_from(secret: &x25519_dalek::StaticSecret, own: &[u8; 32], sealed: &[u8],
     salt[32..].copy_from_slice(own);
     let mut key = Zeroizing::new([0u8; 32]);
     hkdf::Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
-        .expand(b"leonidamp-asset-key-1", &mut key[..])
+        .expand(b"romevi-asset-key-1", &mut key[..])
         .map_err(|_| anyhow::anyhow!("key derivation"))?;
     open(&key, rest, context)
 }
@@ -508,7 +508,7 @@ mod tests {
         salt[..32].copy_from_slice(sender.as_bytes());
         salt[32..].copy_from_slice(recipient);
         let mut key = [0u8; 32];
-        hkdf::Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes()).expand(b"leonidamp-asset-key-1", &mut key).unwrap();
+        hkdf::Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes()).expand(b"romevi-asset-key-1", &mut key).unwrap();
         let mut nonce = [0u8; 24];
         getrandom::fill(&mut nonce).unwrap();
         let mut out = sender.as_bytes().to_vec();

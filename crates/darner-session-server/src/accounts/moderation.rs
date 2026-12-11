@@ -87,7 +87,7 @@ mod tests {
     fn committed_account_bans_survive_database_reopen() {
         // Given a dedicated temporary on-disk account database.
         let mut random=[0;8];getrandom::fill(&mut random).unwrap();
-        let path=std::env::temp_dir().join(format!("leonida-ban-test-{}.redb",u64::from_le_bytes(random)));
+        let path=std::env::temp_dir().join(format!("romevi-ban-test-{}.redb",u64::from_le_bytes(random)));
         let store=Store::open(&path,crate::names::Rules::default()).unwrap();
         let admin=store.register_login("owner_one","hash",1).unwrap().unwrap();
         let player=store.register_login("player_one","hash",1).unwrap().unwrap();

@@ -19,7 +19,7 @@ pub fn clear(){*ENVIRONMENT.lock().unwrap_or_else(|error|error.into_inner())=Non
 pub fn current()->Option<Environment>{ENVIRONMENT.lock().ok()?.clone()}
 pub fn receive(mode:Mode,events:&[Event])->Result<(),Error>{
     if mode!=Mode::FreeRoam{clear();return Ok(());}
-    for event in events.iter().filter(|event|event.name=="leonida:world"){
+    for event in events.iter().filter(|event|event.name=="romevi:world"){
         let state=Environment::parse(event.args.first().ok_or(Error::BadFrame)?)?;
         let mut current=ENVIRONMENT.lock().map_err(|_|Error::BadFrame)?;
         if current.as_ref().is_none_or(|previous|previous.id!=state.id || previous.revision<=state.revision){*current=Some(state);}

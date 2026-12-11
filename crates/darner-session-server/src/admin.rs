@@ -65,7 +65,7 @@ impl Server {
         ensure!(secret.len() >= 32 && secret.len() <= 256, "admin token must contain 32 to 256 bytes");
         let listener = TcpListener::bind(address)?;
         let shared = Arc::downgrade(&self.shared);
-        thread::Builder::new().name("leonida-admin".into()).spawn(move || {
+        thread::Builder::new().name("romevi-admin".into()).spawn(move || {
             // One bounded request at a time: local callers cannot grow an unbounded worker pool.
             for socket in listener.incoming() {
                 let Some(server) = shared.upgrade() else { break; };
@@ -81,9 +81,9 @@ impl Server {
 
 fn authenticated(supplied: &str, secret: &str) -> bool {
     let Ok(mut expected) = Hmac::<Sha256>::new_from_slice(secret.as_bytes()) else { return false; };
-    expected.update(b"leonida-admin-token-check");
+    expected.update(b"romevi-admin-token-check");
     let Ok(mut actual) = Hmac::<Sha256>::new_from_slice(supplied.as_bytes()) else { return false; };
-    actual.update(b"leonida-admin-token-check");
+    actual.update(b"romevi-admin-token-check");
     expected.verify_slice(&actual.finalize().into_bytes()).is_ok()
 }
 

@@ -6,7 +6,7 @@ import { authorize, bridgeRequest, DiscordRest, WebhookRest, verifyInteraction }
 import { createInteractionServer, pollEvents } from './bot.mjs';
 
 const config = { applicationId: '10', guildId: '20', users: ['30'], roles: ['40'], bridgeToken: 'x'.repeat(64) };
-function interaction(overrides = {}) { return { id: '100', token: 'fixture-token', type: 2, application_id: '10', guild_id: '20', member: { user: { id: '30' }, roles: [] }, data: { name: 'leonida', options: [{ type: 1, name: 'kick', options: [{ type: 3, name: 'target', value: '18446744073709551615' }, { type: 3, name: 'reason', value: 'Fixture reason' }] }] }, ...overrides }; }
+function interaction(overrides = {}) { return { id: '100', token: 'fixture-token', type: 2, application_id: '10', guild_id: '20', member: { user: { id: '30' }, roles: [] }, data: { name: 'romevi', options: [{ type: 1, name: 'kick', options: [{ type: 3, name: 'target', value: '18446744073709551615' }, { type: 3, name: 'reason', value: 'Fixture reason' }] }] }, ...overrides }; }
 function keys() { const pair = generateKeyPairSync('ed25519'); return { ...pair, publicHex: pair.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex') }; }
 function signature(pair, raw, timestamp) { return sign(null, Buffer.concat([Buffer.from(timestamp), raw]), pair.privateKey).toString('hex'); }
 

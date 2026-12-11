@@ -25,7 +25,7 @@ fn setup()->(Fixture,Server,[(u64,String);2]){
     let key=store.ticket_key().unwrap();let accounts=profiles.map(|profile|(profile.id,key.issue(profile.id,now+600)));
     let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/dar_core");let core=fixture.0.join("dar_core");std::fs::create_dir(&core).unwrap();
     for file in std::fs::read_dir(root).unwrap(){let file=file.unwrap();std::fs::copy(file.path(),core.join(file.file_name())).unwrap();}
-    let config=core.join("config.lua");let mut text=std::fs::read_to_string(&config).unwrap();text.push_str(&format!("\nConfig.Admins={{'leonida:{}'}}\n",accounts[0].0));std::fs::write(config,text).unwrap();
+    let config=core.join("config.lua");let mut text=std::fs::read_to_string(&config).unwrap();text.push_str(&format!("\nConfig.Admins={{'romevi:{}'}}\n",accounts[0].0));std::fs::write(config,text).unwrap();
     let server=Server::bind_accounts(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::Story,capacity:2,host_key:String::new(),guest_key:String::new(),missions:MissionTable::default()},&[]).unwrap();
     server.set_accounts(Auth::local_accounts(store).unwrap());
     server.set_resource_list(fixture.0.clone(),fixture.0.join("framework.sqlite"),vec!["dar_core".into()]).unwrap();

@@ -1,10 +1,10 @@
-# State of Leonida dedicated server
+# ROME VI dedicated server (Rage Online Modding Engine VI)
 
 Private dedicated server for Story Co-op and Roleplay, using protocol **10**.
 Each running instance selects one mode in `server.cfg`. Roleplay owns its world,
 characters, balances and resource databases separately from players' Solo saves.
 
-Leonida accounts and live launcher sessions control online access. Movement and
+ROME VI accounts and live launcher sessions control online access. Movement and
 shared-world updates use authenticated UDP; reliable control, resources and
 economy operations use TCP. The host can also serve the server directory and
 signed launcher/runtime downloads on its game TCP endpoint.
@@ -42,8 +42,8 @@ Population counts default to zero until spawn slots are configured.
 ```
 cargo build --release --locked
 cargo test --release --locked
-target/release/leonida-server init --directory .
-target/release/leonida-server serve --config server.cfg
+target/release/romevi-server init --directory .
+target/release/romevi-server serve --config server.cfg
 ```
 
 Review the generated configuration before starting. The example uses Roleplay

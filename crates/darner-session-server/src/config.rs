@@ -226,7 +226,7 @@ mod tests {
     fn initialization_preserves_owner_files_and_include_cycles_fail() {
         let mut random = [0; 8];
         getrandom::fill(&mut random).unwrap();
-        let root = std::env::temp_dir().join(format!("leonida-cfg-{}", u64::from_le_bytes(random)));
+        let root = std::env::temp_dir().join(format!("romevi-cfg-{}", u64::from_le_bytes(random)));
         assert_eq!(Settings::initialize(&root).unwrap().len(), 2);
         std::fs::write(
             root.join("server.cfg"),

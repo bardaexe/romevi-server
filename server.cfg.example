@@ -1,6 +1,6 @@
-# Copy to server.cfg, then: leonida-server serve --config server.cfg
+# Copy to server.cfg, then: romevi-server serve --config server.cfg
 # CLI options override settings here. Paths are relative to this file.
-# This is Leonida's supported Lua 5.4 host, not a FiveM executable.
+# This is ROME VI's supported Lua 5.4 host, not a FiveM executable.
 sv_hostname "Leonida Roleplay"
 endpoint_add_tcp "127.0.0.1:46060"
 endpoint_add_udp "127.0.0.1:46060"
@@ -13,7 +13,7 @@ set world_database "world.sqlite"
 set voice_radius 30
 set require_launcher true
 
-# Player access uses local Leonida accounts and live launcher sessions.
+# Player access uses local ROME VI accounts and live launcher sessions.
 # Host/guest shared passwords are not used when accounts_database is configured.
 # Empty allows any signed-in player to host Co-op. List account ids to restrict
 # hosting on a private server. A lobby still has only one host. Roleplay has none.
@@ -27,8 +27,8 @@ set story_host_profiles ""
 # On the central authority only, enable the public directory and whitelisted
 # release downloads on this same TCP endpoint. These folders are operator-owned.
 # set master_directory true
-# set launcher_files "/home/leonida/Launcher"
-# set game_files "/home/leonida/GameFile"
+# set launcher_files "/home/romevi/Launcher"
+# set game_files "/home/romevi/GameFile"
 # Open the configured UDP port as well as TCP when hosting online.
 # Enable a verified model/spawn catalog only after the CND population adapter
 # is tested: set world_population "population.json"

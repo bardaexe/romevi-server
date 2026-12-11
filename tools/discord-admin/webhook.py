@@ -49,7 +49,7 @@ class Config:
     def load(cls, env: Mapping[str, str]) -> Config:
         """Read only a bounded private file; never interpolate its contents into errors."""
         try:
-            path = Path(env["LEONIDA_DISCORD_PRIVATE_CONFIG"])
+            path = Path(env["ROMEVI_DISCORD_PRIVATE_CONFIG"])
             with path.open("rb") as source:
                 raw = source.read(16385)
             if len(raw) > 16384:
@@ -168,7 +168,7 @@ def https_post(url: str, payload: bytes) -> Response:
     path = webhook_path(url)
     try:
         with closing(http.client.HTTPSConnection("discord.com", timeout=10, context=ssl.create_default_context())) as connection:
-            connection.request("POST", path, body=payload, headers={"Content-Type": "application/json", "User-Agent": "LeonidaAudit/1.0"})
+            connection.request("POST", path, body=payload, headers={"Content-Type": "application/json", "User-Agent": "ROMEVI-Audit/1.0"})
             with connection.getresponse() as response:
                 body = response.read(65537)
                 if len(body) > 65536:

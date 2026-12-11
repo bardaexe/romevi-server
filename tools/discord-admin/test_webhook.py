@@ -40,7 +40,7 @@ class WebhookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "private.json"
             path.write_text(json.dumps({"webhookUrl": URL}), encoding="utf-8")
-            env = {"LEONIDA_DISCORD_PRIVATE_CONFIG": str(path), "DARNER_ADMIN_PORT": "46070", "DARNER_ADMIN_TOKEN": CONFIG.token}
+            env = {"ROMEVI_DISCORD_PRIVATE_CONFIG": str(path), "DARNER_ADMIN_PORT": "46070", "DARNER_ADMIN_TOKEN": CONFIG.token}
             # When loaded, then exact private values remain usable but absent from repr.
             config = Config.load(env)
         self.assertEqual(config.webhook, URL)

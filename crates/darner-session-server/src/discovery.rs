@@ -37,7 +37,7 @@ impl Directory{
             if open.load(Ordering::Acquire)>=32||(!rates.contains_key(&peer.ip())&&rates.len()>=1024){continue;}
             let rate=rates.entry(peer.ip()).or_insert((now,0));if rate.1>=32{continue;}rate.1=rate.1.saturating_add(1);
             let listings=Arc::clone(&self.listings);let local=self.local;let slot=Slot(Arc::clone(&open));open.fetch_add(1,Ordering::AcqRel);
-            if let Err(error)=thread::Builder::new().name("leonida-directory-peer".into()).spawn(move||{let _slot=slot;if let Err(error)=answer(socket,&listings,local){if !matches!(error,Error::Io(_)){eprintln!("Directory request rejected: {}",error.code());}}}){eprintln!("Directory worker unavailable: {error}");}
+            if let Err(error)=thread::Builder::new().name("romevi-directory-peer".into()).spawn(move||{let _slot=slot;if let Err(error)=answer(socket,&listings,local){if !matches!(error,Error::Io(_)){eprintln!("Directory request rejected: {}",error.code());}}}){eprintln!("Directory worker unavailable: {error}");}
         }Ok(())
     }
 }
@@ -67,7 +67,7 @@ impl Shared{
     pub(super) fn public_info(&self)->Result<Info,Error>{
         let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;
         let players=lobby.seats.values().filter(|seat|seat.left.is_none()&&seat.connection!=0).count();
-        Ok(Info{name:self.public_name.get().cloned().unwrap_or_else(||"Leonida dedicated server".into()),protocol:darner_session::VERSION.into(),mode:self.mode.name().into(),players,capacity:self.capacity,password:!self.account_only.load(Ordering::Acquire)&&!self.guest_key.is_empty(),sign_in:self.accounts.get().is_some(),launcher:self.require_launcher.load(Ordering::Acquire),public_key:self.accounts.get().map(|accounts|accounts.public_key())})
+        Ok(Info{name:self.public_name.get().cloned().unwrap_or_else(||"ROME VI dedicated server".into()),protocol:darner_session::VERSION.into(),mode:self.mode.name().into(),players,capacity:self.capacity,password:!self.account_only.load(Ordering::Acquire)&&!self.guest_key.is_empty(),sign_in:self.accounts.get().is_some(),launcher:self.require_launcher.load(Ordering::Acquire),public_key:self.accounts.get().map(|accounts|accounts.public_key())})
     }
 }
 impl Server{
@@ -77,7 +77,7 @@ impl Server{
     pub fn advertise(&self,directory:SocketAddr,public_port:u16)->std::io::Result<()>{
         if public_port<1024{return Err(std::io::Error::other("public game port must be 1024 or higher"));}
         let weak=Arc::downgrade(&self.shared);
-        thread::Builder::new().name("leonida-directory-heartbeat".into()).spawn(move||{
+        thread::Builder::new().name("romevi-directory-heartbeat".into()).spawn(move||{
             // run() starts accepting immediately after configuration completes.
             let mut next=Instant::now()+Duration::from_secs(1);
             loop{if weak.strong_count()==0{break;}if Instant::now()>=next{match discovery::exchange(directory,&format!("ANNOUNCE 1 {public_port}")){Ok(reply) if reply=="ANNOUNCED 1 90"=>{},Ok(_)=>eprintln!("Directory rejected registration"),Err(error)=>eprintln!("Directory registration unavailable: {}",error.code()),}next=Instant::now()+HEARTBEAT;}thread::sleep(Duration::from_millis(100));}

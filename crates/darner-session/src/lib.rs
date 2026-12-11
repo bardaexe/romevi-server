@@ -506,7 +506,7 @@ impl Connection {
                     snapshot.events.extend(events);snapshot.wounds.extend(wounds);
                 }
                 datagrams.snapshot=snapshot.clone();
-                datagrams.snapshot.events.retain(|event|event.name=="leonida:world");datagrams.snapshot.wounds.clear();
+                datagrams.snapshot.events.retain(|event|event.name=="romevi:world");datagrams.snapshot.wounds.clear();
                 self.datagrams=Some(datagrams);return Ok(snapshot);
             }
         }
