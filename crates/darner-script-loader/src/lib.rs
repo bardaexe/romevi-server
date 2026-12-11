@@ -2,6 +2,7 @@
 use std::{marker::PhantomData, path::Path, rc::Rc};
 use darner_session::resource::{Event, cache::CachedResource};
 use serde::{Deserialize, Serialize};
+pub mod host;
 
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
 type Create = extern "C" fn(Option<NativeBridge>) -> u64;
