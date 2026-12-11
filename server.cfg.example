@@ -13,17 +13,19 @@ set world_database "world.sqlite"
 set voice_radius 30
 set require_launcher true
 
-# Player access uses local ROME VI accounts and live launcher sessions.
-# Host/guest shared passwords are not used when accounts_database is configured.
+# Players sign in with their ROME VI portal account (a join ticket from the portal)
+# and keep the launcher open while they play. No shared passwords.
 # Empty allows any signed-in player to host Co-op. List account ids to restrict
 # hosting on a private server. A lobby still has only one host. Roleplay has none.
 set story_host_profiles ""
-# Opt in to the public directory (same game TCP port must be reachable):
-# set directory_endpoint "<directory-ip>:46060"
+# The license key from the portal (Servers > New server; shown once) lists the
+# server in the launcher and loads its portal assets. Without it the server is
+# private.
+# set license_key "romevi_sk_..."
+# The port players connect to, if it differs from the one above (port forwarding).
 # set public_game_port 46060
-# Community hosts trust the central account authority's pinned public key:
-# set identity_broker "<account-server-ip>:46060"
-# set identity_broker_key "<64-hex-character-public-key>"
+# Only for a portal other than https://portal.romevi.net:
+# set portal_url "https://portal.example.com"
 # On the central authority only, enable the public directory and whitelisted
 # release downloads on this same TCP endpoint. These folders are operator-owned.
 # set master_directory true

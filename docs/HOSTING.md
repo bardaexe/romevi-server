@@ -59,6 +59,36 @@ Dead players cannot continue reporting player attacks. Story Co-op retains
 reduced friendly-fire damage. Native hit detection and health application must
 also be enabled and verified in the client before this is playable in-game.
 
+## On a Linux machine (systemd)
+
+Run the server as its own user from its folder (here `/home/romevi/server`), and
+let systemd start it at boot and restart it after a crash. Save as
+`/etc/systemd/system/romevi.service`:
+
+```ini
+[Unit]
+Description=ROME VI server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=romevi
+WorkingDirectory=/home/romevi/server
+ExecStart=/home/romevi/server/romevi-server serve --config server.cfg
+Restart=on-failure
+RestartSec=5
+# Ctrl-C equivalent: the server releases its license lease on SIGINT.
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then `sudo systemctl daemon-reload && sudo systemctl enable --now romevi`;
+`journalctl -u romevi -f` follows the console. Stop the service before
+`auth-key` or a backup: only one process may open the account database.
+
 ## Resources and configuration
 
 `ensure resource_name` or `start resource_name` selects resources. Each resource
