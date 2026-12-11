@@ -5,5 +5,6 @@ pub mod attach;
 mod features;
 pub mod launcher;
 mod log;
+pub mod session;
 pub mod settings;
 pub mod storage;
