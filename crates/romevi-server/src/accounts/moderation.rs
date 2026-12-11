@@ -58,8 +58,8 @@ mod tests {
     fn account_ban_does_not_change_other_accounts_or_character_profiles() {
         // Given two registered accounts with their normal profiles.
         let store = Store::in_memory();
-        let admin = store.register_login("owner_one", "hash", 1).unwrap().unwrap();
-        let player = store.register_login("player_one", "hash", 1).unwrap().unwrap();
+        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
+        let player = store.sign_in("player-account", "player_one", 1).unwrap();
         let reason = Reason::parse("Repeated disruption").unwrap();
         // When the administrator bans the player.
         store.ban_account(player.id, admin.id, &reason, 2).unwrap();
@@ -73,7 +73,7 @@ mod tests {
     fn self_ban_and_invalid_reasons_cannot_lock_out_an_administrator() {
         // Given an existing administrator account.
         let store = Store::in_memory();
-        let admin = store.register_login("owner_one", "hash", 1).unwrap().unwrap();
+        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
         // When a command attempts to ban the same account.
         let result = store.ban_account(admin.id, admin.id, &Reason::parse("mistake").unwrap(), 2);
         // Then no ban is committed, and multiline or oversized reasons are rejected.
@@ -89,8 +89,8 @@ mod tests {
         let mut random=[0;8];getrandom::fill(&mut random).unwrap();
         let path=std::env::temp_dir().join(format!("romevi-ban-test-{}.redb",u64::from_le_bytes(random)));
         let store=Store::open(&path,crate::names::Rules::default()).unwrap();
-        let admin=store.register_login("owner_one","hash",1).unwrap().unwrap();
-        let player=store.register_login("player_one","hash",1).unwrap().unwrap();
+        let admin=store.sign_in("owner-account","owner_one",1).unwrap();
+        let player=store.sign_in("player-account","player_one",1).unwrap();
         store.ban_account(player.id,admin.id,&Reason::parse("Persistent test ban").unwrap(),2).unwrap();
         drop(store);
         // When the server reopens its database.

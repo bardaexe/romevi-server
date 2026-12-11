@@ -1,9 +1,10 @@
-//! Sign-in tickets: what the launcher gets from the server after Discord
-//! confirmed who the player is, and what the game later shows to join.
+//! Sign-in tickets: what the launcher gets from the server after the portal's
+//! join ticket proved who the player is ([`crate::auth`]), and what the game
+//! later shows to join.
 //!
 //! `t1.<profile id hex>.<expiry, unix seconds hex>.<HMAC-SHA256 hex>`. Only
 //! the server knows the key, so only the server can make one; checking one
-//! needs no call to Discord. A ticket holds no Discord token.
+//! needs no call to the portal. A ticket holds no portal token.
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;

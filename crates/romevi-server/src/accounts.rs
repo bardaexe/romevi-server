@@ -1,15 +1,17 @@
 //! Player profiles and co-op crews, kept in one `redb` database file on the
 //! server.
 //!
-//! - A profile is keyed by the player's Discord account id: their in-game
-//!   name (unique, checked by [`names`]), the character they chose, their
-//!   Discord display name and when they were first and last seen.
+//! - A profile belongs to one ROME VI portal account ([`crate::auth`]): its
+//!   id comes from the account's id, the same on every server. It holds the
+//!   in-game name (unique here, checked by [`names`]), the character they
+//!   chose, the portal account id and when they were first and last seen.
 //! - A crew is two profiles that play the Story together: where in the story
 //!   they are (the Story part of `STATE` as the server last sent it) and when
 //!   they last played. Game saves stay on the players' PCs; this is all the
 //!   server keeps.
 //! - The ticket key ([`crate::ticket::Key`]) and the sign-in key
-//!   ([`crate::auth`]) are made on first start and kept here.
+//!   ([`crate::auth`]) are made on first start and kept here, with the
+//!   portal's published sign-in keys from the last start.
 //!
 //! Records are short tab-separated text, so the file stays readable with the
 //! server's own commands and needs no serialization crate.
@@ -22,7 +24,6 @@ use redb::{Database, ReadableTable, TableDefinition};
 
 use crate::names::{self, NameError, Rules};
 use crate::ticket::Key;
-pub(crate) mod login;
 pub(crate) mod moderation;
 
 const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
@@ -31,14 +32,16 @@ const CREWS: TableDefinition<&str, &str> = TableDefinition::new("crews");
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta");
 const TICKET_KEY: &str = "ticket_key";
 const AUTH_SECRET: &str = "auth_secret";
+const PORTAL_KEYS: &str = "portal_keys";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Profile {
-    /// The Discord account id.
+    /// The profile id ([`profile_id`] of the account).
     pub id: u64,
     pub name: String,
     pub character: Option<StoryCharacter>,
-    pub discord_name: String,
+    /// The ROME VI portal account id.
+    pub account: String,
     /// Unix seconds.
     pub first_seen: u64,
     pub last_seen: u64,
@@ -52,13 +55,13 @@ impl Profile {
             StoryCharacter::wire(self.character),
             self.first_seen,
             self.last_seen,
-            plain(&self.discord_name)
+            plain(&self.account)
         )
     }
 
     fn parse(id: u64, record: &str) -> anyhow::Result<Self> {
         let mut f = record.splitn(5, '\t');
-        let (Some(name), Some(character), Some(first), Some(last), Some(discord)) = (f.next(), f.next(), f.next(), f.next(), f.next())
+        let (Some(name), Some(character), Some(first), Some(last), Some(account)) = (f.next(), f.next(), f.next(), f.next(), f.next())
         else {
             bail!("profile {id}: damaged record");
         };
@@ -66,7 +69,7 @@ impl Profile {
             id,
             name: name.to_owned(),
             character: character_of(character).with_context(|| format!("profile {id}: character"))?,
-            discord_name: discord.to_owned(),
+            account: account.to_owned(),
             first_seen: first.parse()?,
             last_seen: last.parse()?,
         })
@@ -105,7 +108,6 @@ impl Store {
     fn ready(db: Database, rules: Rules) -> anyhow::Result<Self> {
         let write = db.begin_write()?;
         {
-            login::ready(&write)?;
             moderation::ready(&write)?;
             write.open_table(PROFILES)?;
             write.open_table(NAMES)?;
@@ -142,33 +144,50 @@ impl Store {
         bytes.value().try_into().context("sign-in key length")
     }
 
-    /// A player Discord confirmed: their profile, made with a free default
-    /// name on their first sign-in.
-    pub fn sign_in(&self, discord_id: u64, discord_name: &str, now: u64) -> anyhow::Result<Profile> {
+    /// The portal's sign-in keys as last fetched (JSON), if any.
+    pub fn portal_keys(&self) -> anyhow::Result<Option<Vec<u8>>> {
+        let read = self.db.begin_read()?;
+        let meta = read.open_table(META)?;
+        Ok(meta.get(PORTAL_KEYS)?.map(|v| v.value().to_vec()))
+    }
+
+    pub fn save_portal_keys(&self, json: &[u8]) -> anyhow::Result<()> {
+        let write = self.db.begin_write()?;
+        write.open_table(META)?.insert(PORTAL_KEYS, json)?;
+        write.commit()?;
+        Ok(())
+    }
+
+    /// A player the portal vouched for: their profile, made with a free
+    /// default name (from `display_name`) on their first sign-in here.
+    pub fn sign_in(&self, account: &str, display_name: &str, now: u64) -> anyhow::Result<Profile> {
+        if account.is_empty() || account.len() > 64 || account.chars().any(char::is_control) {
+            bail!("not a portal account id");
+        }
+        let id = profile_id(account);
         let write = self.db.begin_write()?;
         let profile = {
             let mut profiles = write.open_table(PROFILES)?;
             let mut taken = write.open_table(NAMES)?;
-            let known = profiles.get(discord_id)?.map(|r| r.value().to_owned());
+            let known = profiles.get(id)?.map(|r| r.value().to_owned());
             let profile = match known {
-                Some(record) => Profile {
-                    discord_name: plain(discord_name),
-                    last_seen: now,
-                    ..Profile::parse(discord_id, &record)?
-                },
+                Some(record) => Profile { last_seen: now, ..Profile::parse(id, &record)? },
                 None => {
-                    let wanted = self.rules.default_name(discord_name);
+                    let wanted = self.rules.default_name(display_name);
                     let mut name = wanted.clone();
                     let mut n = 2;
                     while taken.get(names::key(&name).as_str())?.is_some() {
                         name = names::numbered(&wanted, n);
                         n += 1;
                     }
-                    taken.insert(names::key(&name).as_str(), discord_id)?;
-                    Profile { id: discord_id, name, character: None, discord_name: plain(discord_name), first_seen: now, last_seen: now }
+                    taken.insert(names::key(&name).as_str(), id)?;
+                    Profile { id, name, character: None, account: plain(account), first_seen: now, last_seen: now }
                 }
             };
-            profiles.insert(discord_id, profile.record().as_str())?;
+            if profile.account != account {
+                bail!("profile {id} belongs to another account");
+            }
+            profiles.insert(id, profile.record().as_str())?;
             profile
         };
         write.commit()?;
@@ -277,6 +296,13 @@ impl Store {
     }
 }
 
+/// The profile id of a portal account: the same on every server, top bit set.
+pub fn profile_id(account: &str) -> u64 {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("romevi-account:{account}").as_bytes());
+    u64::from_be_bytes(digest[..8].try_into().expect("8 bytes")) | (1 << 63)
+}
+
 fn pair(a: u64, b: u64) -> [u64; 2] {
     [a.min(b), a.max(b)]
 }
@@ -311,34 +337,35 @@ mod tests {
     #[test]
     fn a_first_sign_in_makes_a_profile_with_a_free_name() {
         let store = Store::in_memory();
-        let first = store.sign_in(1, "Autumn Leaf", 100).unwrap();
+        let first = store.sign_in("account-1", "Autumn Leaf", 100).unwrap();
         assert_eq!(first.name, "Autumn_Leaf");
-        let second = store.sign_in(2, "autumn leaf", 100).unwrap();
+        assert_eq!(first.id, profile_id("account-1"));
+        let second = store.sign_in("account-2", "autumn leaf", 100).unwrap();
         assert_eq!(second.name, "autumn_leaf2", "names clash without regard to case");
-        let again = store.sign_in(1, "New Display", 200).unwrap();
+        let again = store.sign_in("account-1", "New Display", 200).unwrap();
         assert_eq!((again.name.as_str(), again.first_seen, again.last_seen), ("Autumn_Leaf", 100, 200));
-        assert_eq!(again.discord_name, "New Display");
+        assert_eq!(again.account, "account-1");
         assert_eq!(store.profiles().unwrap().len(), 2);
     }
 
     #[test]
     fn a_rename_is_checked_and_frees_the_old_name() {
         let store = Store::in_memory();
-        store.sign_in(1, "Jesse", 0).unwrap();
-        store.sign_in(2, "Kim", 0).unwrap();
-        assert_eq!(store.rename(2, "JESSE").unwrap(), Err(NameError::Taken));
-        assert_eq!(store.rename(2, "sh1t").unwrap(), Err(NameError::Blocked));
-        assert_eq!(store.rename(1, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()));
-        assert_eq!(store.rename(2, "jesse").unwrap().map(|p| p.name), Ok("jesse".to_owned()));
-        assert_eq!(store.rename(1, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()), "keeping one's own name is fine");
+        let one = store.sign_in("account-1", "Jesse", 0).unwrap().id;
+        let two = store.sign_in("account-2", "Kim", 0).unwrap().id;
+        assert_eq!(store.rename(two, "JESSE").unwrap(), Err(NameError::Taken));
+        assert_eq!(store.rename(two, "sh1t").unwrap(), Err(NameError::Blocked));
+        assert_eq!(store.rename(one, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()));
+        assert_eq!(store.rename(two, "jesse").unwrap().map(|p| p.name), Ok("jesse".to_owned()));
+        assert_eq!(store.rename(one, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()), "keeping one's own name is fine");
     }
 
     #[test]
     fn the_chosen_character_is_kept() {
         let store = Store::in_memory();
-        store.sign_in(5, "Lu", 0).unwrap();
-        store.choose(5, Some(StoryCharacter::Lucia)).unwrap();
-        assert_eq!(store.profile(5).unwrap().unwrap().character, Some(StoryCharacter::Lucia));
+        let lu = store.sign_in("account-5", "Lu", 0).unwrap().id;
+        store.choose(lu, Some(StoryCharacter::Lucia)).unwrap();
+        assert_eq!(store.profile(lu).unwrap().unwrap().character, Some(StoryCharacter::Lucia));
         assert!(store.profile(6).unwrap().is_none());
     }
 

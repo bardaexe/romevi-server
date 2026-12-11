@@ -98,7 +98,7 @@ struct Seat {
     nearby_at: Option<Instant>,
     /// The player's health and wanted level as the server keeps them.
     standing: Standing,
-    /// The player profile (Discord account id) a sign-in ticket proved,
+    /// The player profile (from their portal account) a sign-in ticket proved,
     /// when the member joined with one.
     #[allow(dead_code)]
     profile: Option<u64>,
@@ -333,8 +333,6 @@ impl Shared {
         if matches!(hello.split_whitespace().next(),Some("GET"|"HEAD")){let mut socket=wire.into_inner();return match self.downloads.get(){Some(paths)=>paths.answer(socket,&hello),None=>updates::status(&mut socket,"404 Not Found")}.map_err(Error::from);}
         if matches!(hello.split_whitespace().next(),Some("BROWSE"|"ANNOUNCE")){if let Some(directory)=self.directory.get(){return discovery::answer_wire(wire,peer_address,&hello,directory,false);}return wire.write("ERROR discovery-off");}
         if hello=="PUBLIC 1"{return wire.write(&format!("SERVER 1 {}",romevi_session::discovery::encode(&self.public_info()?)?));}
-        if hello.split_whitespace().next()==Some("ACCOUNT"){return wire.write(&self.accounts.get().map_or_else(||"ERROR accounts-off".into(),|accounts|accounts.account_answer(&hello,peer)));}
-        if matches!(hello.split_whitespace().next(),Some("GRANT"|"REDEEM")){return wire.write(&self.accounts.get().map_or_else(||"ERROR accounts-off".into(),|accounts|accounts.delegation_answer(&hello)));}
         if hello.split_whitespace().next()==Some("LAUNCHER"){return self.serve_launcher(wire,&hello);}
         if hello.split_whitespace().next() == Some("VOICEJOIN") {
             return self.serve_voice(wire, &hello);

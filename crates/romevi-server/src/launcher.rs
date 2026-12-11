@@ -137,8 +137,8 @@ mod tests {
     }
     #[test]
     fn account_access_needs_a_real_profile_live_lease_and_host_allowlist(){
-        let store=crate::accounts::Store::in_memory();let profile=store.register_login("player_one","hash",1).unwrap().unwrap();let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);
-        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::Story,capacity:2,host_key:"old-host-key-123456".into(),guest_key:"old-guest-key-123456".into(),missions:crate::MissionTable::default()},&[profile.id]).unwrap();server.set_accounts(crate::auth::Auth::local_accounts(store).unwrap());
+        let store=crate::accounts::Store::in_memory();let profile=store.sign_in("player-account","player_one",1).unwrap();let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);
+        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::Story,capacity:2,host_key:"old-host-key-123456".into(),guest_key:"old-guest-key-123456".into(),missions:crate::MissionTable::default()},&[profile.id]).unwrap();server.set_accounts(crate::auth::Auth::new(store,crate::auth::portal::testing::keys()).unwrap());
         assert!(matches!(server.shared.join("JOIN 10 guest testplayer -"),Err(Error::Ticket)));
         assert!(matches!(server.shared.join(&format!("JOIN 10 guest testplayer - {ticket}")),Err(Error::Launcher)));
         assert!(server.shared.authorize_profile(Role::Host,Some(profile.id)).is_ok());assert!(server.shared.authorize_profile(Role::Host,Some(profile.id+1)).is_err());
@@ -148,12 +148,12 @@ mod tests {
     #[test]
     fn any_verified_account_can_host_but_cannot_replace_an_occupied_host(){
         let store=crate::accounts::Store::in_memory();
-        let first=store.register_login("first_player","hash",1).unwrap().unwrap();
-        let second=store.register_login("second_player","hash",1).unwrap().unwrap();
+        let first=store.sign_in("first-account","first_player",1).unwrap();
+        let second=store.sign_in("second-account","second_player",1).unwrap();
         let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;
         let tickets=[store.ticket_key().unwrap().issue(first.id,expiry),store.ticket_key().unwrap().issue(second.id,expiry)];
         let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::Story,capacity:2,host_key:String::new(),guest_key:String::new(),missions:crate::MissionTable::default()},&[]).unwrap();
-        server.set_accounts(crate::auth::Auth::local_accounts(store).unwrap());
+        server.set_accounts(crate::auth::Auth::new(store,crate::auth::portal::testing::keys()).unwrap());
         assert!(matches!(server.shared.join("JOIN 10 host first_player -"),Err(Error::Ticket)));
         assert!(matches!(server.shared.join(&format!("JOIN 10 host first_player - {}",tickets[0])),Err(Error::Launcher)));
         let first_lease=server.shared.launchers.issue(Role::Host,Some(first.id)).unwrap();

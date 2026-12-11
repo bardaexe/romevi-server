@@ -20,7 +20,7 @@ path = "src/bin/romevi-server.rs"
 
 [dependencies]
 anyhow.workspace = true
-argon2 = "0.5.3"
+ed25519-dalek = "2"
 zeroize = "1"
 clap.workspace = true
 romevi-session.workspace = true

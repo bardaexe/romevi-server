@@ -15,12 +15,18 @@ Edit `server.cfg`, then run `romevi-server serve --config server.cfg`.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
-With `accounts_database` configured, online access requires a ROME VI account
-and a live launcher session. Shared host/guest passwords are unnecessary.
-Passwords are stored as salted Argon2id hashes; the account database and refresh
-credentials stay private. The launcher pins the account server's public key.
-`romevi-server auth-key --accounts profiles.redb` prints that public key; run it
-while the service is stopped. Discord login is disabled in this account mode.
+With `accounts_database` configured, online access requires a ROME VI portal
+account and a live launcher session. Shared host/guest passwords are unnecessary.
+Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
+the portal for a one-minute join ticket for this server, signed by the portal and
+naming this server's sign-in key, and the server checks it against the portal's
+published keys (`/api/v1/oauth/jwks`). The server never sees a password or a
+token that works on the portal, and a ticket for another server is refused. The
+keys are fetched on start and kept in the account database, so the server still
+signs players in if it restarts while the portal is down. Players come from
+`https://portal.romevi.net` unless `set portal_url` names another portal.
+`romevi-server auth-key --accounts profiles.redb` prints the sign-in key (the
+launcher also reads it from the server); run it while the service is stopped.
 
 Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
 Any signed-in player can occupy an available Story host seat by default.
@@ -30,14 +36,13 @@ Account registration never grants administrator privileges.
 One running instance owns one game mode. To use the same public endpoint for
 Roleplay instead of Co-op, stop the Co-op service before starting Roleplay on
 that endpoint, and disable the old service's automatic startup. Retain the
-original account database path and remove identity-broker settings if Roleplay
-now serves as the account authority. Keep Roleplay's world and resource
+original account database path. Keep Roleplay's world and resource
 databases separate, and retain directory/download settings on the new primary
 service so launcher login, browsing and updates remain available.
 
 Only one process may open an account database at a time. When running both modes
-later, use different endpoints and account database files; the secondary server
-can delegate identity to the primary account authority with `identity_broker`.
+later, use different endpoints and account database files; both sign players in
+through the portal, and a player's profile id is the same on each.
 Do not point two active services at the same redb file.
 
 Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
@@ -80,8 +85,10 @@ then add to server.cfg:
 
 ```cfg
 set license_key "romevi_sk_..."
-set portal_url "https://portal.romevi.net"
 ```
+
+`portal_url` defaults to `https://portal.romevi.net`; set it only for another
+portal (a local one in development).
 
 On start the server opens a lease on the key, renews it every 30 seconds with
 its player count, and releases it on Ctrl-C. One key runs one server at a time:
@@ -148,9 +155,8 @@ character or affect Story Mode.
 Set `directory_endpoint` and `public_game_port` to advertise an account-backed
 server. The directory verifies the public game endpoint before listing it and
 removes expired registrations. A central account server can enable the embedded
-directory with `set master_directory true`. Community servers can delegate
-identity verification with `identity_broker` and `identity_broker_key`; accounts,
-characters and each server's economy remain separate.
+directory with `set master_directory true`. Every server signs players in with
+their portal account; characters and each server's economy remain separate.
 
 On the central host, configure both `launcher_files` and `game_files` to enable
 read-only release downloads on the game TCP port. The launcher checks signed

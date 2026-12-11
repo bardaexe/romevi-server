@@ -16,8 +16,6 @@ pub struct Settings {
     pub directory: Option<SocketAddr>,
     pub public_port: Option<u16>,
     pub story_hosts: Vec<u64>,
-    pub identity_broker: Option<SocketAddr>,
-    pub identity_broker_key: Option<String>,
     pub hostname: Option<String>,
     pub listen: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,

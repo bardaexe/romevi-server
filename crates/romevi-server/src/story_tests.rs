@@ -442,22 +442,19 @@ fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
 
 #[test]
 fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
-    fn nobody(_: &str) -> anyhow::Result<auth::DiscordUser> {
-        anyhow::bail!("no Discord in tests")
-    }
     let server = bind(Mode::FreeRoam, 4);
     // Without player profiles a ticket proves nothing and is not checked.
     assert!(join(&server.shared, &format!("JOIN {VERSION} guest early - t1.1.1.00")).is_ok());
-    server.set_accounts(auth::Auth::new(accounts::Store::in_memory(), nobody).expect("accounts"));
+    server.set_accounts(auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys()).expect("accounts"));
     let store = server.shared.accounts.get().expect("accounts on").store();
-    let profile = store.sign_in(77, "Autumn Leaf", 0).expect("profile");
+    let profile = store.sign_in("account-77", "Autumn Leaf", 0).expect("profile");
     let key = store.ticket_key().expect("key");
     let good = key.issue(profile.id, u64::MAX / 2);
 
     let member = join(&server.shared, &format!("JOIN {VERSION} host anything - {good}")).expect("signed in");
     let lobby = server.shared.lobby.lock().unwrap();
     assert_eq!(lobby.players[&member.id].name, "Autumn_Leaf");
-    assert_eq!(lobby.seats[&member.id].profile, Some(77));
+    assert_eq!(lobby.seats[&member.id].profile, Some(profile.id));
     drop(lobby);
 
     let expired = key.issue(profile.id, 1);

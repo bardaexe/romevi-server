@@ -15,16 +15,6 @@ impl Settings {
                     _ => bail!("master_directory must be true or false"),
                 }
             }
-            "identity_broker" => {
-                self.identity_broker =
-                    Some(value.parse().context("invalid identity broker endpoint")?)
-            }
-            "identity_broker_key" => {
-                if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                    bail!("invalid identity broker public key");
-                }
-                self.identity_broker_key = Some(value.to_owned());
-            }
             "directory_endpoint" => {
                 self.directory = Some(value.parse().context("invalid directory endpoint")?)
             }

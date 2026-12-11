@@ -1,5 +1,5 @@
 //! In-game names: what a player may call themself, and the default made from
-//! their Discord display name.
+//! their portal nickname.
 //!
 //! A name is 1 to 20 letters, digits, `-` or `_` (the same rule the wire
 //! format checks, `romevi_session::validate_name`). Names are unique without
@@ -84,7 +84,7 @@ impl Rules {
         Ok(())
     }
 
-    /// A name made from a Discord display name: allowed characters only,
+    /// A name made from a display name (the portal nickname): allowed characters only,
     /// spaces as `_`, cut to fit; `Player` when nothing usable is left or
     /// the result is blocked.
     pub fn default_name(&self, display: &str) -> String {
@@ -160,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn a_discord_name_becomes_a_usable_default() {
+    fn a_display_name_becomes_a_usable_default() {
         let rules = Rules::default();
         assert_eq!(rules.default_name("Autumn Leaf"), "Autumn_Leaf");
         assert_eq!(rules.default_name("✨✨"), "Player");

@@ -107,13 +107,13 @@ fn main() -> Result<()> {
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
         Some(Command::AuthKey { accounts }) => {
-            println!("{}", open_accounts(&accounts, None)?.public_key());
+            println!("{}", open_accounts(&accounts, None, None)?.public_key());
             Ok(())
         }
         Some(Command::Profiles { accounts }) => {
-            let accounts = open_accounts(&accounts, None)?;
+            let accounts = open_accounts(&accounts, None, None)?;
             for p in accounts.store().profiles()? {
-                println!("{}  {:<20}  {:<5}  discord: {}  last seen {}", p.id, p.name, romevi_session::StoryCharacter::wire(p.character), p.discord_name, p.last_seen);
+                println!("{}  {:<20}  {:<5}  account: {}  last seen {}", p.id, p.name, romevi_session::StoryCharacter::wire(p.character), p.account, p.last_seen);
             }
             Ok(())
         }
@@ -124,10 +124,11 @@ fn main() -> Result<()> {
 fn serve(options: ServeOptions) -> Result<()> {
     let ServeOptions { launcher_files,game_files,master_directory,legacy_access_keys,story_host_profile,directory,public_game_port,name,udp_listen,config,world_population,world_database,world_weather,require_launcher,listen, mode, capacity, missions, accounts, blocked_names, resources, script_database, voice_radius } = options;
     let mut settings=match config{Some(path)=>romevi_server::config::Settings::load(&path)?,None=>Default::default()};
-    let license=match (settings.license_key.take(),settings.portal_url.take()){
-        (Some(key),Some(url))=>Some(Arc::new(portal::Portal::new(&url,&key)?)),
-        (None,None)=>None,
-        _=>anyhow::bail!("license_key and portal_url must be set together in server.cfg"),
+    // Players sign in with their portal account; the license (if any) uses the same portal.
+    let portal_url=settings.portal_url.take().unwrap_or_else(||romevi_server::auth::portal::DEFAULT_PORTAL.to_owned());
+    let license=match settings.license_key.take(){
+        Some(key)=>Some(Arc::new(portal::Portal::new(&portal_url,&key)?)),
+        None=>None,
     };
     let listen=listen.or(settings.listen).unwrap_or(DEFAULT_ADDRESS.parse()?);
     let udp_listen=udp_listen.or(settings.udp);
@@ -212,9 +213,8 @@ fn serve(options: ServeOptions) -> Result<()> {
         println!("Mission table · {table_size} missions");
     }
     if let Some(path) = accounts {
-        let accounts = open_accounts(&path, blocked_names.as_deref())?;
-        match (settings.identity_broker,settings.identity_broker_key){(Some(address),Some(key))=>accounts.set_identity_broker(address,&key)?,(None,None)=>{},_=>anyhow::bail!("identity_broker and identity_broker_key must be configured together"),}
-        println!("Player profiles · {} · sign-in key {}", path.display(), accounts.public_key());
+        let accounts = open_accounts(&path, blocked_names.as_deref(), Some(&portal_url))?;
+        println!("Player profiles · {} · sign-in key {} · accounts from {}", path.display(), accounts.public_key(), accounts.portal());
         server.set_accounts(accounts);
     }
     if let Some(directory)=directory{server.advertise(directory,public_game_port)?;println!("Advertising to directory {directory}; online access uses accounts and live launcher sessions");}
@@ -270,12 +270,18 @@ fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
     Ok(())
 }
 
-fn open_accounts(path: &std::path::Path, blocked: Option<&std::path::Path>) -> Result<romevi_server::auth::Auth> {
+/// The profile store with sign-in; `portal` fetches the portal's keys (None for commands that
+/// only read the store).
+fn open_accounts(path: &std::path::Path, blocked: Option<&std::path::Path>, portal: Option<&str>) -> Result<romevi_server::auth::Auth> {
     let mut rules = romevi_server::names::Rules::default();
     if let Some(file) = blocked {
         let text = std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
         rules = rules.with_words(&text);
     }
     let store = romevi_server::accounts::Store::open(path, rules)?;
-    romevi_server::auth::Auth::local_accounts(store)
+    let keys = match portal {
+        Some(url) => romevi_server::auth::PortalKeys::online(url, &store),
+        None => romevi_server::auth::PortalKeys::fixed(romevi_server::auth::portal::DEFAULT_PORTAL, Vec::new()),
+    };
+    romevi_server::auth::Auth::new(store, keys)
 }
