@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/darner-session", "crates/darner-session-server", "crates/darner-script", "crates/darner-script-plugin", "crates/darner-script-loader", "crates/darner-voice"]
+members = ["crates/romevi-session", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,7 +10,7 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.dependencies]
-darner-session = { path = "crates/darner-session" }
+romevi-session = { path = "crates/romevi-session" }
 anyhow = "1.0.104"
 clap = { version = "4.6.9", features = ["derive"] }
 thiserror = "2.0.21"

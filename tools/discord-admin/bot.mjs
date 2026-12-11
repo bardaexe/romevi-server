@@ -8,7 +8,7 @@ export function configFromEnv(env) {
   const snowflake = name => { const value = required(name); if (!/^\d{1,20}$/.test(value)) throw new Error(`Invalid ${name}`); return value; };
   const list = name => (env[name] ?? '').split(',').map(s => s.trim()).filter(Boolean).map(s => { if (!/^\d{1,20}$/.test(s)) throw new Error(`Invalid ${name}`); return s; });
   const port = name => { const value = Number(required(name)); if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error(`Invalid ${name}`); return value; };
-  const config = { applicationId: snowflake('DISCORD_APPLICATION_ID'), guildId: snowflake('DISCORD_GUILD_ID'), channelId: snowflake('DISCORD_ALERT_CHANNEL_ID'), users: list('DISCORD_ADMIN_USERS'), roles: list('DISCORD_ADMIN_ROLES'), publicKey: required('DISCORD_PUBLIC_KEY'), botToken: required('DISCORD_BOT_TOKEN'), bridgeToken: required('DARNER_ADMIN_TOKEN'), bridgePort: port('DARNER_ADMIN_PORT'), port: port('DISCORD_HTTP_PORT') };
+  const config = { applicationId: snowflake('DISCORD_APPLICATION_ID'), guildId: snowflake('DISCORD_GUILD_ID'), channelId: snowflake('DISCORD_ALERT_CHANNEL_ID'), users: list('DISCORD_ADMIN_USERS'), roles: list('DISCORD_ADMIN_ROLES'), publicKey: required('DISCORD_PUBLIC_KEY'), botToken: required('DISCORD_BOT_TOKEN'), bridgeToken: required('ROMEVI_ADMIN_TOKEN'), bridgePort: port('ROMEVI_ADMIN_PORT'), port: port('DISCORD_HTTP_PORT') };
   if (!config.users.length && !config.roles.length) throw new Error('Configure at least one Discord administrator user or role');
   if (!/^[a-f0-9]{64}$/i.test(config.publicKey) || config.bridgeToken.length < 32 || config.bridgeToken.length > 256) throw new Error('Invalid public key or bridge token');
   return config;
@@ -86,8 +86,8 @@ async function main() {
     if (process.argv.includes('--register')) throw new Error('Webhook mode has no administrator commands');
     const privateConfig = JSON.parse(await readFile(process.env.ROMEVI_DISCORD_PRIVATE_CONFIG, 'utf8'));
     const rest = new WebhookRest(privateConfig.webhookUrl);
-    const port = Number(process.env.DARNER_ADMIN_PORT);
-    const token = process.env.DARNER_ADMIN_TOKEN ?? '';
+    const port = Number(process.env.ROMEVI_ADMIN_PORT);
+    const token = process.env.ROMEVI_ADMIN_TOKEN ?? '';
     if (!Number.isInteger(port) || port < 1 || port > 65535 || token.length < 32 || token.length > 256) throw new Error('Invalid private bridge configuration');
     const stop = new AbortController();
     for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => stop.abort());

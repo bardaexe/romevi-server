@@ -421,87 +421,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "darner-script"
-version = "0.1.0"
-dependencies = [
- "darner-session",
- "mlua",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "darner-script-loader"
-version = "0.1.0"
-dependencies = [
- "darner-session",
- "libloading",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "darner-script-plugin"
-version = "0.1.0"
-dependencies = [
- "darner-script",
- "darner-session",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "darner-session"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "blake3",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "darner-session-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "argon2",
- "base64 0.22.1",
- "chacha20poly1305",
- "clap",
- "ctrlc",
- "darner-script",
- "darner-session",
- "darner-voice",
- "getrandom 0.3.4",
- "hkdf",
- "hmac",
- "rand_core",
- "redb",
- "rusqlite",
- "serde_json",
- "sha2",
- "ureq",
- "x25519-dalek",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "darner-voice"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "opus-pure",
- "thiserror",
- "tracing",
- "windows",
-]
-
-[[package]]
 name = "derive_arbitrary"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1081,6 +1000,87 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "romevi-script"
+version = "0.1.0"
+dependencies = [
+ "mlua",
+ "romevi-session",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "romevi-script-loader"
+version = "0.1.0"
+dependencies = [
+ "libloading",
+ "romevi-session",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "romevi-script-plugin"
+version = "0.1.0"
+dependencies = [
+ "romevi-script",
+ "romevi-session",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "romevi-server"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "clap",
+ "ctrlc",
+ "getrandom 0.3.4",
+ "hkdf",
+ "hmac",
+ "rand_core",
+ "redb",
+ "romevi-script",
+ "romevi-session",
+ "romevi-voice",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "ureq",
+ "x25519-dalek",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "romevi-session"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "romevi-voice"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "opus-pure",
+ "thiserror",
+ "tracing",
+ "windows",
 ]
 
 [[package]]

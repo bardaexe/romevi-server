@@ -1,9 +1,9 @@
-# Server-authoritative co-op for Darner
+# Server-authoritative co-op for ROME VI
 
-Design, 2026-12-04, against `D:\TSTI\darner new` at `e24d58c` (main).
+Design, 2026-12-04, against `D:\TSTI\romevi new` at `e24d58c` (main).
 Line numbers in sections 1 to 4 refer to that tree, and those sections
 describe the starting point and the plan, including the switch
-`DARNER_COOP_SERVER_AUTHORITY` that no longer exists. The branch
+`ROMEVI_COOP_SERVER_AUTHORITY` that no longer exists. The branch
 `coop-server-authority` has since moved the server, and the branch
 `coop-cleanup` removed the client-decided path and the switch (see
 "Progress on the branch" and "Cleanup" at the end).
@@ -26,19 +26,19 @@ other player is on another PC.
 
 | Decision | Where | Notes |
 |---|---|---|
-| **Story cast** (Prologue / Lucia only / Duo / Duo with Lucia as host): which protagonist the guest gets | `crates/darner-hle/src/coop_avatar.rs:49-73` (`TitleSample::cast`), published at `:150-159` | The only real game rule in co-op. 3 s settle (`:21`), "moved 1 m from where control began" proves a protagonist, both proven → guest gets the other one. The server just stores what the host says. |
+| **Story cast** (Prologue / Lucia only / Duo / Duo with Lucia as host): which protagonist the guest gets | `crates/romevi-hle/src/coop_avatar.rs:49-73` (`TitleSample::cast`), published at `:150-159` | The only real game rule in co-op. 3 s settle (`:21`), "moved 1 m from where control began" proves a protagonist, both proven → guest gets the other one. The server just stores what the host says. |
 | Which protagonist the local avatar is | `coop_avatar.rs:76-87` (`story_character`, model ids `:24-25`) | Observation of title memory; must stay on the client. |
 | Local avatar pose and heading | `coop_avatar.rs:312-353` (`read_local_avatar`, `decode`) | Observation; stays. |
-| Motion sequence numbers | `crates/darner-session/src/game.rs:63-85` (`update_avatar`) | Client numbers its own samples. |
+| Motion sequence numbers | `crates/romevi-session/src/game.rs:63-85` (`update_avatar`) | Client numbers its own samples. |
 | Exchange timing (50 ms in game, 1 s in lobby) | `game.rs:17-18`, `:155-160` | Client polls; the server only answers. |
-| Cast → character mapping per role | `crates/darner-session/src/story.rs:18-26` (`StoryCast::character`) | Used by the client to pick the replica's model (`game/actors.rs:145-153`) and the status line (`crates/darner-gpu/src/host/menu/coop.rs:172`). |
+| Cast → character mapping per role | `crates/romevi-session/src/story.rs:18-26` (`StoryCast::character`) | Used by the client to pick the replica's model (`game/actors.rs:145-153`) and the status line (`crates/romevi-gpu/src/host/menu/coop.rs:172`). |
 | Stale-frame ordering, world change detection | `game/actors.rs:89-103` | (session, world_epoch, revision) ordering. |
 | Guest waits for host / for the story to load | `game/actors.rs:105-118`; `coop_avatar/guests/native.rs:195-199` | `follow_story` does not load the host's checkpoint; both players start from the same save. |
-| Which remote players get a replica (interest) | `coop_avatar/guests.rs:21` (`REPLICA_RADIUS` 96 m), `:113-117` (`nearby`), `:90` (`DARNER_COOP_SHOW_HOST`) | Pure client decision. |
+| Which remote players get a replica (interest) | `coop_avatar/guests.rs:21` (`REPLICA_RADIUS` 96 m), `:113-117` (`nearby`), `:90` (`ROMEVI_COOP_SHOW_HOST`) | Pure client decision. |
 | Spawn / move / retire replicas | `game/actors.rs:120-170`, `guests/native.rs:202-280` | Engine calls; must stay local. |
 | Role request (host/guest), name | `coop.rs:138-153`, `coop/window.rs:734-739` | Client chooses its role with the key it holds. |
 
-### Server (`crates/darner-session/src/server.rs`)
+### Server (`crates/romevi-session/src/server.rs`)
 
 | Rule | Where |
 |---|---|
@@ -59,10 +59,10 @@ Accept `JOIN 4 role name key`, answer `JOINED n`; keep a map of players; answer
 `POLL`/`SYNC` with `STATE …` (format: `server.rs:295-321`); store `STORY` from
 the host; bump `world_epoch` on the four events above; drop motion with an old
 epoch. Every message type, every field and the client that drives it are in
-the published crate (`darner-session` contains the server too). A skilled
-person rebuilds this in an afternoon, or simply builds `darner-server` from
+the published crate (`romevi-session` contains the server too). A skilled
+person rebuilds this in an afternoon, or simply builds `romevi-server` from
 the published source, because **the server is in the same crate as the
-client** (`crates/darner-session/src/server.rs`, `src/bin/darner-server.rs`).
+client** (`crates/romevi-session/src/server.rs`, `src/bin/romevi-server.rs`).
 
 ## 2. Target design
 
@@ -79,36 +79,36 @@ crate. Final layout:
 
 | Crate | Repo | Contents (current files) |
 |---|---|---|
-| `darner-session` (public, GPL) — protocol + client | this repo | `lib.rs`: `Mode`, `Role`, `PlayerId`, `Player`, `Snapshot`, `Error` (+ `code`/`from_code`), `Wire`, `Connection`, `parse_snapshot`, `validate_name`, `validate_key`, `parse_field`, constants `VERSION`/`AUTHORITY_VERSION`/`FRAME_LIMIT`/timeouts. `motion.rs` (`Motion`, `Transform`, parse/write; `is_newer_than` stays for the client's own ordering). `story.rs`: `StoryState`, `StoryCheckpoint`, `StoryCharacter`, parse/write — **without** `changes_world` (`story.rs:75-78`, server-only) and, from step 4, without `StoryCast::character` (`:18-26`). `control.rs` (staged). `inspect.rs:12-18` (`inspect`, client side). `game.rs`, `game/actors.rs` (title-side exchange and replica application). Writers that the server needs (`Motion::write`, `StoryState::write`, `Control::parse`, a new `Snapshot::write` replacing `encode_state`) become `pub` in a `codec` module: format only, no rules. |
-| `darner-session-server` (private) — every rule | separate private repo (recommended) | `server.rs` (all of it: `Server`, `ServerOptions`, `Lobby`, `Member`, `Shared::join/request`, `key_matches`, `MAX_SOCKETS`, `MIN_REQUEST_GAP`), `server/cast.rs` (staged), `server/story_tests.rs`, `inspect.rs:20-37` (`authenticate`), `story.rs:75-78` (`changes_world`), `src/bin/darner-server.rs`, `tests/story_tcp.rs` (it spawns the server binary; depends on `darner-session` as a dev-dependency for `Connection`). Later steps add `progress`, `session` (tokens), `interest`, `validate`. |
+| `romevi-session` (public, GPL) — protocol + client | this repo | `lib.rs`: `Mode`, `Role`, `PlayerId`, `Player`, `Snapshot`, `Error` (+ `code`/`from_code`), `Wire`, `Connection`, `parse_snapshot`, `validate_name`, `validate_key`, `parse_field`, constants `VERSION`/`AUTHORITY_VERSION`/`FRAME_LIMIT`/timeouts. `motion.rs` (`Motion`, `Transform`, parse/write; `is_newer_than` stays for the client's own ordering). `story.rs`: `StoryState`, `StoryCheckpoint`, `StoryCharacter`, parse/write — **without** `changes_world` (`story.rs:75-78`, server-only) and, from step 4, without `StoryCast::character` (`:18-26`). `control.rs` (staged). `inspect.rs:12-18` (`inspect`, client side). `game.rs`, `game/actors.rs` (title-side exchange and replica application). Writers that the server needs (`Motion::write`, `StoryState::write`, `Control::parse`, a new `Snapshot::write` replacing `encode_state`) become `pub` in a `codec` module: format only, no rules. |
+| `romevi-server` (private) — every rule | separate private repo (recommended) | `server.rs` (all of it: `Server`, `ServerOptions`, `Lobby`, `Member`, `Shared::join/request`, `key_matches`, `MAX_SOCKETS`, `MIN_REQUEST_GAP`), `server/cast.rs` (staged), `server/story_tests.rs`, `inspect.rs:20-37` (`authenticate`), `story.rs:75-78` (`changes_world`), `src/bin/romevi-server.rs`, `tests/story_tcp.rs` (it spawns the server binary; depends on `romevi-session` as a dev-dependency for `Connection`). Later steps add `progress`, `session` (tokens), `interest`, `validate`. |
 
 Done on the branch (see "Progress on the branch"): the server now lives in
-`crates/darner-session-server`, **still inside this workspace** so that it
-builds and tests with `cargo test -p darner-session-server` while the work
+`crates/romevi-server`, **still inside this workspace** so that it
+builds and tests with `cargo test -p romevi-server` while the work
 continues. It is meant to move to its own private repository before the
 client is published; until then, publishing this tree publishes the server
 too. Moving it is: copy the folder into the private repo, give it a
-`[workspace]` of its own, change `darner-session.workspace = true` to a path
+`[workspace]` of its own, change `romevi-session.workspace = true` to a path
 or git dependency on this repository, and delete the folder here (plus its
 three lines in `Cargo.lock`).
 
 Rules for the split:
-- `darner-session-server` depends on `darner-session` (path or git). Nothing
-  depends on `darner-session-server`; verify with
-  `cargo tree -i darner-session-server` from the client workspace (must fail:
+- `romevi-server` depends on `romevi-session` (path or git). Nothing
+  depends on `romevi-server`; verify with
+  `cargo tree -i romevi-server` from the client workspace (must fail:
   not a member) and from the server workspace (only the binary).
 - Put the server crate **outside** this workspace. The workspace takes
   `members = ["crates/*", …]` (`Cargo.toml:3`), so any crate under `crates/`
   ships with a published tree. A private repo with
-  `darner-session = { git = "…", rev = "…" }` or a path to a checkout keeps
+  `romevi-session = { git = "…", rev = "…" }` or a path to a checkout keeps
   versions in step.
-- `darner-gpu` (`crates/darner-gpu/Cargo.toml:11`) and `darner-hle` (via
-  `darner_gpu::multiplayer`, `crates/darner-hle/src/lib.rs:47`) keep depending
-  on `darner-session` only.
+- `romevi-gpu` (`crates/romevi-gpu/Cargo.toml:11`) and `romevi-hle` (via
+  `romevi_gpu::multiplayer`, `crates/romevi-hle/src/lib.rs:47`) keep depending
+  on `romevi-session` only.
 - Licence note (not legal advice): GPL obligations attach to distributing a
   binary. A server that you only run yourself need not be published. If you
   ever hand the server binary to others, it links GPL code from
-  `darner-session` and the obligations apply to it.
+  `romevi-session` and the obligations apply to it.
 
 ### 2.2 Per-piece design
 
@@ -225,14 +225,14 @@ the switch then goes away (on by default, then removed).
 
 | Step | Change | Switch | Client code that is dead once proven (deleted in the cleanup step) |
 |---|---|---|---|
-| **1 (staged)** | Server decides the Story cast from `OBSERVE` + motion (`server/cast.rs`). Protocol 5. | `DARNER_COOP_SERVER_AUTHORITY=1` on the host's client (`asked_for!`, off by default) | — |
-| **2 cleanup** | Client always speaks 5 for Story; server keeps 4 for one release, then drops it. | removed | `crates/darner-hle/src/coop_avatar.rs:21` (`CONTROL_SETTLE`), `:37-38` + `:44-45` (`actor`, `seen` fields), `:49-73` (`TitleSample::cast`), `:150-159` (legacy publish branch); staged `coop_avatar.rs` shortcut comment above `cast`. `crates/darner-session/src/game.rs:52` (`Exchange::story`), `:87-103` (`update_story`), `:138-140` (publish in `exchange`). `crates/darner-session/src/lib.rs:285-296` (`publish_story`) — the real client never publishes a checkpoint. `Connection::join` v4 path and the switch read in staged `coop.rs`. Server side (private, may stay): `server.rs:267-285` legacy `STORY`. |
-| **3** | `PROGRESS` observation; server owns checkpoint ordering, mission table, world-reset rule. Protocol 6. | `DARNER_COOP_SERVER_PROGRESS=1` | After cleanup: `story.rs:75-78` `changes_world` leaves the public crate (server only); `StoryState::parse/write` lose the cast-from-client path; `STORY` frame removed from the client. |
-| **4** | `STATE` carries each player's assigned character; client stops mapping cast → character. Protocol 7. | `DARNER_COOP_SERVER_CHARACTERS=1` | `story.rs:8-26` (`StoryCast` and `StoryCast::character`) leave the public crate; `game/actors.rs:145-153` mapping replaced by `player.character`; `coop.rs:172` status reads the player's character; `bin/darner-server.rs:90-111` moves with the server. |
-| **5** | Session tokens, `RESUME`, host grace, server-decided host seat. Protocol 8. | `DARNER_COOP_RESUME=1` | `coop.rs:138-180`: on connection loss the client stops failing out and resumes with its token (new code, nothing large deleted). |
-| **6** | Motion validation, server time stamps, `LOADED <epoch>` gate. Protocol 9. | `DARNER_COOP_SERVER_VALIDATE=1` | `game.rs:68-74` epoch gate on the client becomes advisory only. |
-| **7** | Server interest management and replica ids. Protocol 10. | `DARNER_COOP_SERVER_INTEREST=1` | `coop_avatar/guests.rs:21` (`REPLICA_RADIUS`), `:106-117` (`guest_shows_host`, `nearby`), `:90`; `game/actors.rs:82-88` (`apply_visible` predicate), `:89-130` (client-side ordering/visibility); `DARNER_COOP_SHOW_HOST` becomes a server lobby option. |
-| **8** | Crate split (2.1). Can be done any time after step 2; doing it right after step 2 means steps 3-7 land straight in the private crate. | — | `crates/darner-session/src/server.rs`, `src/server/`, `src/bin/darner-server.rs`, `src/inspect.rs:20-37`, `tests/story_tcp.rs` leave this repo. |
+| **1 (staged)** | Server decides the Story cast from `OBSERVE` + motion (`server/cast.rs`). Protocol 5. | `ROMEVI_COOP_SERVER_AUTHORITY=1` on the host's client (`asked_for!`, off by default) | — |
+| **2 cleanup** | Client always speaks 5 for Story; server keeps 4 for one release, then drops it. | removed | `crates/romevi-hle/src/coop_avatar.rs:21` (`CONTROL_SETTLE`), `:37-38` + `:44-45` (`actor`, `seen` fields), `:49-73` (`TitleSample::cast`), `:150-159` (legacy publish branch); staged `coop_avatar.rs` shortcut comment above `cast`. `crates/romevi-session/src/game.rs:52` (`Exchange::story`), `:87-103` (`update_story`), `:138-140` (publish in `exchange`). `crates/romevi-session/src/lib.rs:285-296` (`publish_story`) — the real client never publishes a checkpoint. `Connection::join` v4 path and the switch read in staged `coop.rs`. Server side (private, may stay): `server.rs:267-285` legacy `STORY`. |
+| **3** | `PROGRESS` observation; server owns checkpoint ordering, mission table, world-reset rule. Protocol 6. | `ROMEVI_COOP_SERVER_PROGRESS=1` | After cleanup: `story.rs:75-78` `changes_world` leaves the public crate (server only); `StoryState::parse/write` lose the cast-from-client path; `STORY` frame removed from the client. |
+| **4** | `STATE` carries each player's assigned character; client stops mapping cast → character. Protocol 7. | `ROMEVI_COOP_SERVER_CHARACTERS=1` | `story.rs:8-26` (`StoryCast` and `StoryCast::character`) leave the public crate; `game/actors.rs:145-153` mapping replaced by `player.character`; `coop.rs:172` status reads the player's character; `bin/romevi-server.rs:90-111` moves with the server. |
+| **5** | Session tokens, `RESUME`, host grace, server-decided host seat. Protocol 8. | `ROMEVI_COOP_RESUME=1` | `coop.rs:138-180`: on connection loss the client stops failing out and resumes with its token (new code, nothing large deleted). |
+| **6** | Motion validation, server time stamps, `LOADED <epoch>` gate. Protocol 9. | `ROMEVI_COOP_SERVER_VALIDATE=1` | `game.rs:68-74` epoch gate on the client becomes advisory only. |
+| **7** | Server interest management and replica ids. Protocol 10. | `ROMEVI_COOP_SERVER_INTEREST=1` | `coop_avatar/guests.rs:21` (`REPLICA_RADIUS`), `:106-117` (`guest_shows_host`, `nearby`), `:90`; `game/actors.rs:82-88` (`apply_visible` predicate), `:89-130` (client-side ordering/visibility); `ROMEVI_COOP_SHOW_HOST` becomes a server lobby option. |
+| **8** | Crate split (2.1). Can be done any time after step 2; doing it right after step 2 means steps 3-7 land straight in the private crate. | — | `crates/romevi-session/src/server.rs`, `src/server/`, `src/bin/romevi-server.rs`, `src/inspect.rs:20-37`, `tests/story_tcp.rs` leave this repo. |
 
 Only one authority switch should be live at a time; each cleanup removes its
 switch before the next step starts, so the matrix of old/new paths stays at
@@ -243,28 +243,28 @@ two.
 Files (full copies under this folder, same repo-relative paths; unified diff
 in `server-authority.diff`):
 
-- `crates/darner-session/src/control.rs` (new): `Control { sequence, character }`,
+- `crates/romevi-session/src/control.rs` (new): `Control { sequence, character }`,
   wire `OBSERVE <seq> <jason|lucia|->`, round-trip tests.
-- `crates/darner-session/src/server/cast.rs` (new): `CastTracker` — the rule
+- `crates/romevi-session/src/server/cast.rs` (new): `CastTracker` — the rule
   from `coop_avatar.rs:49-73`, moved; five unit tests with synthetic
   `Instant`s, plus a `#[cfg(test)] rewind`.
-- `crates/darner-session/src/server.rs`: accepts `JOIN 5`; `Member::authority`;
+- `crates/romevi-session/src/server.rs`: accepts `JOIN 5`; `Member::authority`;
   `OBSERVE` (host only, Story only, protocol 5 only); the host's accepted
   `SYNC` feeds the tracker and `Lobby::assign_cast` publishes with the same
   world reset as a `STORY`; tracker reset on host join/leave; a protocol 5
   host's `STORY` keeps the server's cast (checkpoint still accepted).
-- `crates/darner-session/src/lib.rs`: `AUTHORITY_VERSION = "5"`,
+- `crates/romevi-session/src/lib.rs`: `AUTHORITY_VERSION = "5"`,
   `Connection::join_with(…, server_authority)`, `server_authority()`,
   `observe_control()`; `join` unchanged (v4).
-- `crates/darner-session/src/game.rs`: `GameLink::server_authority()`,
+- `crates/romevi-session/src/game.rs`: `GameLink::server_authority()`,
   `update_control()`; the worker sends `OBSERVE` only when it changed, before
   the `SYNC` it belongs to; `Worker::attach_with`.
-- `crates/darner-hle/src/coop_avatar.rs`: `TitleSample::control()` reports the
+- `crates/romevi-hle/src/coop_avatar.rs`: `TitleSample::control()` reports the
   protagonist and an avatar-change counter; with the switch the legacy
   `cast()` path is skipped.
-- `crates/darner-gpu/src/host/menu/coop.rs`: reads
-  `DARNER_COOP_SERVER_AUTHORITY` with `asked_for!`, joins with protocol 5, and
-  says "SERVER DOES NOT SUPPORT DARNER_COOP_SERVER_AUTHORITY" on a version
+- `crates/romevi-gpu/src/host/menu/coop.rs`: reads
+  `ROMEVI_COOP_SERVER_AUTHORITY` with `asked_for!`, joins with protocol 5, and
+  says "SERVER DOES NOT SUPPORT ROMEVI_COOP_SERVER_AUTHORITY" on a version
   refusal.
 - Tests: `server/story_tests.rs` (+2), `tests/story_tcp.rs` (+1, real CLI,
   sleeps 3.2 s once), `control.rs` (+2), `server/cast.rs` (+5).
@@ -288,15 +288,15 @@ Known behaviour differences from the client rule it replaces:
 
 Automated (to run when cargo is free; not run for this staging):
 
-    cargo test -p darner-session
-    cargo test -p darner-gpu coop
-    cargo clippy -p darner-session -p darner-hle -p darner-gpu --all-targets -- -D warnings
+    cargo test -p romevi-session
+    cargo test -p romevi-gpu coop
+    cargo clippy -p romevi-session -p romevi-hle -p romevi-gpu --all-targets -- -D warnings
 
 - Existing, must stay green unchanged: `server/story_tests.rs`
   (`host_switches_the_guest_from_jason_to_lucia…`, `free_roam_round_trips…`),
   `tests/story_tcp.rs` (all five: inspection, capacity, cast/missions/
   reconnect, free roam, v3 rejection), `game/actors.rs` tests and
-  `removal_tests.rs`, `darner-gpu` `coop/tests.rs` (`INSPECT 4 -`). These prove
+  `removal_tests.rs`, `romevi-gpu` `coop/tests.rs` (`INSPECT 4 -`). These prove
   protocol 4 is untouched.
 - New for step 1: `control.rs` round trip and rejection;
   `server/cast.rs` settle, both-protagonists, re-anchor on new avatar, no
@@ -314,8 +314,8 @@ Automated (to run when cargo is free; not run for this staging):
   assignment`). The trace is numbers only, no game data, but keep it outside
   the repository per the asset policy.
 - Manual, two PCs (when the user chooses, not while building): server built
-  from the staged tree; host with `DARNER_COOP_SERVER_AUTHORITY=1`, guest
-  without; play Jason, switch to Lucia, walk; `darner-server inspect` must show
+  from the staged tree; host with `ROMEVI_COOP_SERVER_AUTHORITY=1`, guest
+  without; play Jason, switch to Lucia, walk; `romevi-server inspect` must show
   `host · Lucia`, then `guest · Jason` after switching back, exactly as
   without the switch. Then the old server with the switched client: expect the
   version message in the co-op window.
@@ -344,7 +344,7 @@ The branch `coop-server-authority` did the steps in a different order from
 the table in section 3: the crate split (table step 8) came second, so that
 every later rule was written straight into the server crate. Until the
 cleanup below, every new rule was behind the one switch
-`DARNER_COOP_SERVER_AUTHORITY=1` on the client, and protocol 4 clients kept
+`ROMEVI_COOP_SERVER_AUTHORITY=1` on the client, and protocol 4 clients kept
 working against the same server.
 
 Protocol 5 is the authority protocol of this branch. It has never been
@@ -356,8 +356,8 @@ from the same commit of this branch.
 | Order | Step | State |
 |---|---|---|
 | 1 | Server decides the Story cast (`OBSERVE`, `cast.rs`). | compiled, tested |
-| 2 | Crate split: `crates/darner-session-server` holds the server, its rules, `darner-server` and the TCP tests; `darner-session` keeps the protocol, `Connection` and the client. `cargo tree -i darner-session-server` lists nothing but itself. | compiled, tested |
-| 3 | Story progress: the host reports `PROGRESS <mission> <checkpoint>`; the server orders checkpoints (later = advance, earlier = reload and world reset), allows mission changes along a server-only mission table (`darner-server serve --missions <file>`, format in `progress.rs`; no table is shipped) and applies the cast a mission forces. **Title side missing:** nothing reads the checkpoint id from the title yet, so `GameLink::update_progress` has no caller, and the lobby's checkpoint stays empty until that integration exists. | compiled, tested (server and TCP) |
+| 2 | Crate split: `crates/romevi-server` holds the server, its rules, `romevi-server` and the TCP tests; `romevi-session` keeps the protocol, `Connection` and the client. `cargo tree -i romevi-server` lists nothing but itself. | compiled, tested |
+| 3 | Story progress: the host reports `PROGRESS <mission> <checkpoint>`; the server orders checkpoints (later = advance, earlier = reload and world reset), allows mission changes along a server-only mission table (`romevi-server serve --missions <file>`, format in `progress.rs`; no table is shipped) and applies the cast a mission forces. **Title side missing:** nothing reads the checkpoint id from the title yet, so `GameLink::update_progress` has no caller, and the lobby's checkpoint stays empty until that integration exists. | compiled, tested (server and TCP) |
 | 4 | Session tokens and resume: `JOINED <id> <token>` (128 bits, `token.rs`), `RESUME 5 <token>`; a seat and a host's story outlive a dropped connection for 20 s (`GRACE`); the token is replaced on each resume; a resume takes over a half-open old connection. The client (`coop.rs`) retries for 15 s before showing "connection lost". Not done: the server choosing the host seat and handing it to a guest with the host key. | compiled, tested (server and TCP); client path needs the two-PC test |
 | 5 | Motion checks and the `LOADED <epoch>` gate (`validate.rs`): a member's motion counts only after it reported the current world loaded, and only if it is plausible (speed, height) against the server's receive time; failing samples for 2 s are taken as a teleport. The limits are generous placeholders, not measured values. | compiled, tested (server) |
 | 6 | The server chooses whom each client sees: a member gets other players' motion only within 96 m of its own last pose and only after `LOADED`; others are listed without motion. The client (`guests.rs`, `Actors::apply`) shows every pose it is sent. Not done: server-issued replica ids (2.2 F). | compiled, tested (server); client path needs the two-PC test |
@@ -385,12 +385,12 @@ Deleted from the client (public):
 
 | Step | What went |
 |---|---|
-| 1 Cast | `crates/darner-hle/src/coop_avatar.rs`: `CONTROL_SETTLE`, the `actor` and `seen` fields of `TitleSample`, `TitleSample::cast` (the cast rule), and the branch in `publish_local_avatar` that published the cast. The Story host now always reports `Control`. `crates/darner-session/src/game.rs`: `Exchange::story`, `GameLink::update_story` and the `STORY` publication in `Worker::exchange`. |
-| 3 Progress | `crates/darner-session/src/lib.rs`: `Connection::publish_story`; the client never sends `STORY`. `StoryState::write` moved to the server (`write_story` in its `lib.rs`); `StoryState::parse` stays, because the client reads `STATE`. |
-| 1+3 Handshake | `Connection::join` always speaks protocol 5 (`VERSION` is now `"5"`, `AUTHORITY_VERSION` is gone), and `join_with`, `server_authority()` and the `server_authority` flags in `Connection`, `GameLink` and `Worker` (`attach_with`) are gone. `crates/darner-gpu/src/host/menu/coop.rs` no longer reads `DARNER_COOP_SERVER_AUTHORITY`, and its "SERVER DOES NOT SUPPORT …" message is gone; a version refusal reads "SERVER USES A DIFFERENT MULTIPLAYER VERSION". `INSPECT` sends version 5. |
+| 1 Cast | `crates/romevi-hle/src/coop_avatar.rs`: `CONTROL_SETTLE`, the `actor` and `seen` fields of `TitleSample`, `TitleSample::cast` (the cast rule), and the branch in `publish_local_avatar` that published the cast. The Story host now always reports `Control`. `crates/romevi-session/src/game.rs`: `Exchange::story`, `GameLink::update_story` and the `STORY` publication in `Worker::exchange`. |
+| 3 Progress | `crates/romevi-session/src/lib.rs`: `Connection::publish_story`; the client never sends `STORY`. `StoryState::write` moved to the server (`write_story` in its `lib.rs`); `StoryState::parse` stays, because the client reads `STATE`. |
+| 1+3 Handshake | `Connection::join` always speaks protocol 5 (`VERSION` is now `"5"`, `AUTHORITY_VERSION` is gone), and `join_with`, `server_authority()` and the `server_authority` flags in `Connection`, `GameLink` and `Worker` (`attach_with`) are gone. `crates/romevi-gpu/src/host/menu/coop.rs` no longer reads `ROMEVI_COOP_SERVER_AUTHORITY`, and its "SERVER DOES NOT SUPPORT …" message is gone; a version refusal reads "SERVER USES A DIFFERENT MULTIPLAYER VERSION". `INSPECT` sends version 5. |
 | 4 Resume | Every connection has a token, so `can_resume` is gone and the client always tries to take its seat back. The client treats the token as an opaque word (`check_token`); the 32-hex-digit format check moved to the server (`token::validate`). The client's comment no longer states the server's grace time. |
 | 5 Loaded | `LOADED` is always reported. The epoch test in `GameLink::update_avatar` stays: it costs nothing and keeps a stale frame from the title. |
-| 6 Interest | `crates/darner-hle/src/coop_avatar/guests.rs`: `REPLICA_RADIUS` and `nearby`; `crates/darner-session/src/game/actors.rs`: `apply_visible` folded into `apply`, which shows exactly the players sent with a pose. `DARNER_COOP_SHOW_HOST` stays a local display choice. |
+| 6 Interest | `crates/romevi-hle/src/coop_avatar/guests.rs`: `REPLICA_RADIUS` and `nearby`; `crates/romevi-session/src/game/actors.rs`: `apply_visible` folded into `apply`, which shows exactly the players sent with a pose. `ROMEVI_COOP_SHOW_HOST` stays a local display choice. |
 
 Deleted from the server (still in this workspace): the `JOIN 4` path, the
 protocol 4 `STORY` arm, the per-seat and per-member `authority` flags, and
@@ -401,7 +401,7 @@ protocol 4. The tests that drove the server with `STORY` now reach the same
 states through `PROGRESS` and a mission table that forces a cast.
 
 What the two-PC test must still show (section 5, without the switch): the
-host plays Jason, switches to Lucia and walks, and `darner-server inspect`
+host plays Jason, switches to Lucia and walks, and `romevi-server inspect`
 shows `host · Lucia`, then `guest · Jason` after switching back; drop a
 connection on purpose and see the seat resume; walk the guest away past
 96 m and back and see its replica retire and return.

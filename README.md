@@ -15,8 +15,8 @@ Character entry requires native application and server confirmation. No account,
 character, economy or world database reset is needed. Complete shared traffic
 and character model switching remain unfinished.
 
-- `crates/darner-session-server`: dedicated server, authentication and resources.
-- `crates/darner-session`: shared wire format and client connection.
+- `crates/romevi-server`: dedicated server, authentication and resources.
+- `crates/romevi-session`: shared wire format and client connection.
 - `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.

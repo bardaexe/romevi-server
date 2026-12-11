@@ -1,6 +1,6 @@
 param([string]$ZigPath)
 $ErrorActionPreference = 'Stop'
-if (Get-Process romevi-game,darner,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the running game before building the Linux server.' }
+if (Get-Process romevi-game,romevi,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the running game before building the Linux server.' }
 $repo = Split-Path -Parent $PSScriptRoot
 $savedPath = $env:PATH
 try {
@@ -14,7 +14,7 @@ try {
     Get-Command cargo-zigbuild -ErrorAction Stop | Out-Null
     Push-Location $repo
     try {
-        cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p darner-session-server --bin romevi-server
+        cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server
         if ($LASTEXITCODE -ne 0) { throw 'Linux server cross-build failed.' }
     } finally { Pop-Location }
 } finally { $env:PATH = $savedPath }

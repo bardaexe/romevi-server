@@ -60,8 +60,8 @@ class Config:
                     webhook_path(url)
                 case _:
                     raise AdapterError("Invalid private webhook configuration")
-            port = int(env["DARNER_ADMIN_PORT"])
-            token = env["DARNER_ADMIN_TOKEN"]
+            port = int(env["ROMEVI_ADMIN_PORT"])
+            token = env["ROMEVI_ADMIN_TOKEN"]
             if not 1 <= port <= 65535 or not 32 <= len(token.encode("utf-8")) <= 256:
                 raise AdapterError("Invalid private bridge configuration")
             return cls(port, token, url)

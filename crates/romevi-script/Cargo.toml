@@ -1,0 +1,18 @@
+[package]
+name = "romevi-script"
+description = "Sandboxed Lua 5.4 resources for ROME VI clients and servers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+romevi-session = { path = "../romevi-session" }
+mlua = { version = "0.11", features = ["lua54", "vendored", "serialize", "send"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror.workspace = true
+
+[lints]
+workspace = true
