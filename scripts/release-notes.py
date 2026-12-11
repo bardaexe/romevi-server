@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 MODEL = os.environ.get("NOTES_MODEL", "openai/gpt-4.1-mini")
@@ -50,14 +51,24 @@ def ai(product, version, log):
     request = urllib.request.Request(
         "https://models.github.ai/inference/chat/completions",
         data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "romevi-release-notes",
+        },
     )
+    raw = b""
     try:
         with urllib.request.urlopen(request, timeout=90) as response:
-            return json.load(response)["choices"][0]["message"]["content"].strip()
+            raw = response.read()
+            return json.loads(raw)["choices"][0]["message"]["content"].strip()
+    except urllib.error.HTTPError as error:
+        print(f"GitHub Models: HTTP {error.code} {error.read()[:300]!r}; using the commit list", file=sys.stderr)
     except Exception as error:  # noqa: BLE001 - notes fall back to the commit list
-        print(f"GitHub Models failed ({error}); using the commit list", file=sys.stderr)
-        return None
+        print(f"GitHub Models failed ({error}; answer {raw[:300]!r}); using the commit list", file=sys.stderr)
+    return None
 
 
 def main(argv):

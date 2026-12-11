@@ -93,8 +93,11 @@ Then `sudo systemctl daemon-reload && sudo systemctl enable --now romevi`;
 `journalctl -u romevi -f` follows the console. Stop the service before
 `auth-key` or a backup: only one process may open the account database.
 
-Releases: every push to `main` builds both packages and publishes them on the portal with
-the next version (`.github/workflows/release.yml`, `scripts/next-version.sh`). It needs the
+Releases: each push to `main` that changes the server builds the Windows and Linux packages
+and publishes each on the portal under the next server version (`server-v*` tags;
+`.github/workflows/release.yml`). Each platform publishes on its own, on the same count, so a
+version can have one or both; **Run workflow** on GitHub can build just one. The in-game client
+has its own workflow and version series (`client-release.yml`, `client-v*` tags). Both need the
 repository secret `PORTAL_RELEASE_TOKEN`.
 
 ## Resources and configuration

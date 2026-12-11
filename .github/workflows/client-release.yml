@@ -1,0 +1,118 @@
+name: Client release
+
+# Each push to main that changes the in-game client builds it (romevi_client.dll, which the game
+# runtime loads, and romevi-lua.dll, its Lua runtime) and publishes it on the portal's Downloads
+# page under the next client version: its own count (client-v* tags, the version in
+# crates/romevi-client/Cargo.toml), apart from the server's. Patch notes are written from the
+# commits (GitHub Models). Pull requests only build and test. Windows only: the game is.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/romevi-client/**
+      - crates/romevi-abi/**
+      - crates/romevi-game/**
+      - crates/romevi-session/**
+      - crates/romevi-script/**
+      - crates/romevi-script-plugin/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/client-release.yml
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Pick the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      models: read # GitHub Models, for the patch notes
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          current=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/romevi-client/Cargo.toml | head -n 1)
+          version=$(bash scripts/next-version.sh "$current" client-v)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$(bash scripts/last-tag.sh client-v)" >> "$GITHUB_OUTPUT"
+          echo "publish=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
+          echo "Client $version"
+      - name: Write the patch notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-notes
+          path: notes.md
+
+  windows:
+    name: Windows client
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the client
+        run: cargo test --locked -p romevi-client -p romevi-script-plugin
+      - name: Set the version
+        run: sed -i '0,/^version = ".*"/s//version = "${{ needs.version.outputs.version }}"/' crates/romevi-client/Cargo.toml
+      - name: Build
+        run: cargo build --release -p romevi-client -p romevi-script-plugin
+      - name: Package
+        run: |
+          mkdir -p package
+          cp target/release/romevi_client.dll package/
+          cp target/release/romevi_script_plugin.dll package/romevi-lua.dll
+          cp LICENSE package/
+          (cd package && sha256sum * > SHA256SUMS && 7z a -tzip ../romevi-client-windows.zip ./*)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: romevi-client-windows
+          path: romevi-client-windows.zip
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: needs.version.outputs.publish == 'true'
+        with:
+          name: client-notes
+      - name: Publish on the portal
+        if: needs.version.outputs.publish == 'true'
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+        run: python scripts/publish-to-portal.py client release windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md
+
+  tag:
+    name: Tag the version
+    needs: [version, windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          git tag "client-v${{ needs.version.outputs.version }}" "$GITHUB_SHA"
+          git push origin "client-v${{ needs.version.outputs.version }}"

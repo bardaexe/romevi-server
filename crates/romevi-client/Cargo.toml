@@ -1,7 +1,8 @@
 [package]
 name = "romevi-client"
 description = "The in-game ROME VI client: loaded by the game runtime, joins servers through the launcher"
-version.workspace = true
+# Its own release series (client-v* tags), apart from the server's: .github/workflows/client-release.yml.
+version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
