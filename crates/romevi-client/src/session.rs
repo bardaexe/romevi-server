@@ -1,0 +1,218 @@
+//! Being online: the launcher link and the server connection, on their own threads.
+//!
+//! The game's frame tick never waits on the network. It publishes the local player's pose here
+//! and reads the latest snapshot back; the session thread does the talking. Playing needs the
+//! launcher: it signs the player in to the server and holds the server's lease, and the game
+//! leaves the server as soon as the launcher stops answering.
+
+use std::net::{SocketAddr, ToSocketAddrs};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use darner_session::{Connection, Motion, Role, Snapshot, Transform};
+use romevi_game::player::Pose;
+
+use crate::launcher::{self, Joined, Link, Request};
+
+/// How often the game sends its motion and reads everyone else's.
+const SYNC_EVERY: Duration = Duration::from_millis(50);
+/// How often the game tells the launcher it is still running.
+const PING_EVERY: Duration = Duration::from_secs(2);
+/// Attempts to take the seat back after the connection drops, a second apart.
+const RESUME_ATTEMPTS: u32 = 10;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    Connecting,
+    Online { player: u64 },
+    /// Not playing, and why, in words for the player.
+    Offline(String),
+}
+
+#[derive(Default)]
+struct State {
+    pose: Option<Pose>,
+    snapshot: Option<Snapshot>,
+    status: Option<Status>,
+}
+
+/// What the game tick and the session thread share.
+#[derive(Clone, Default)]
+pub struct Session {
+    state: Arc<Mutex<State>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Session {
+    /// Start connecting to the server the launcher chose (`ROMEVI_SERVER`).
+    pub fn start() -> Session {
+        let session = Session::default();
+        session.set_status(Status::Connecting);
+        let worker = session.clone();
+        let spawned = std::thread::Builder::new().name("romevi-session".into()).spawn(move || {
+            let reason = match worker.run() {
+                Ok(()) => "You left the server.".to_string(),
+                Err(reason) => reason,
+            };
+            tracing::info!("offline: {reason}");
+            worker.set_status(Status::Offline(reason));
+        });
+        if spawned.is_err() {
+            session.set_status(Status::Offline("The session could not start.".into()));
+        }
+        session
+    }
+
+    /// The local player's latest pose, from the frame tick.
+    pub fn publish(&self, pose: Option<Pose>) {
+        if let Ok(mut state) = self.state.lock() {
+            state.pose = pose;
+        }
+    }
+
+    /// The latest snapshot of the server, taken (so each is handled once).
+    pub fn take_snapshot(&self) -> Option<Snapshot> {
+        self.state.lock().ok()?.snapshot.take()
+    }
+
+    pub fn status(&self) -> Status {
+        self.state.lock().ok().and_then(|s| s.status.clone()).unwrap_or(Status::Connecting)
+    }
+
+    /// Leave the server and give the lease back.
+    pub fn leave(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
+    fn set_status(&self, status: Status) {
+        if let Ok(mut state) = self.state.lock() {
+            state.status = Some(status);
+        }
+    }
+
+    fn pose(&self) -> Option<Pose> {
+        self.state.lock().ok().and_then(|s| s.pose)
+    }
+
+    fn run(&self) -> Result<(), String> {
+        let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
+        let server = std::env::var("ROMEVI_SERVER").map_err(|_| "No server was chosen in the launcher.".to_string())?;
+        let address = resolve(&server).ok_or_else(|| format!("The server address {server} could not be found."))?;
+
+        // The launcher has to stay with the game: lose it, and the game goes offline.
+        let mut presence = link.presence().map_err(|_| launcher::REQUIRED.to_string())?;
+        presence.ping(None).map_err(|_| launcher::REQUIRED.to_string())?;
+        let launcher_lost = Arc::new(AtomicBool::new(false));
+        {
+            let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
+            std::thread::Builder::new()
+                .name("romevi-launcher".into())
+                .spawn(move || {
+                    while !stop.load(Ordering::Relaxed) {
+                        std::thread::sleep(PING_EVERY);
+                        if presence.ping(None).is_err() {
+                            lost.store(true, Ordering::Relaxed);
+                            return;
+                        }
+                    }
+                })
+                .map_err(|_| "The session could not start.".to_string())?;
+        }
+
+        let reply = link
+            .request(1, &Request::Join { address: server.clone(), role: Role::Guest.name().into() })
+            .map_err(|error| match error {
+                launcher::Error::Refused(reason) if !reason.is_empty() => reason,
+                _ => launcher::REQUIRED.to_string(),
+            })?;
+        let joined: Joined = serde_json::from_value(reply).map_err(|_| launcher::REQUIRED.to_string())?;
+        let mut connection = Connection::join_with_launcher(
+            address,
+            Role::Guest,
+            &joined.name,
+            "",
+            joined.ticket.as_deref(),
+            joined.lease.as_deref(),
+        )
+        .map_err(|error| format!("The server refused to let you in: {error}."))?;
+        tracing::info!("joined {server} as player {}", connection.player_id);
+        self.set_status(Status::Online { player: connection.player_id.get() });
+
+        let result = self.play(&mut connection, &launcher_lost);
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(lease) = joined.lease {
+            let _ = link.request(2, &Request::Leave { lease });
+        }
+        result
+    }
+
+    fn play(&self, connection: &mut Connection, launcher_lost: &AtomicBool) -> Result<(), String> {
+        let mut sequence = 0u32;
+        let mut epoch = 0u64;
+        while !self.stop.load(Ordering::Relaxed) {
+            if launcher_lost.load(Ordering::Relaxed) {
+                return Err(launcher::REQUIRED.to_string());
+            }
+            let started = Instant::now();
+            sequence = sequence.wrapping_add(1);
+            let transform = self.pose().and_then(|pose| Transform::new(pose.position, pose.heading).ok());
+            match connection.synchronize(epoch, Motion { sequence, transform }) {
+                Ok(snapshot) => {
+                    epoch = snapshot.world_epoch;
+                    if let Ok(mut state) = self.state.lock() {
+                        state.snapshot = Some(snapshot);
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!("connection lost ({error}); taking the seat back");
+                    self.set_status(Status::Connecting);
+                    resume(connection, &self.stop)?;
+                    self.set_status(Status::Online { player: connection.player_id.get() });
+                }
+            }
+            std::thread::sleep(SYNC_EVERY.saturating_sub(started.elapsed()));
+        }
+        Ok(())
+    }
+}
+
+fn resume(connection: &mut Connection, stop: &AtomicBool) -> Result<(), String> {
+    for _ in 0..RESUME_ATTEMPTS {
+        if stop.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        if connection.resume().is_ok() {
+            return Ok(());
+        }
+    }
+    Err("The connection to the server was lost.".into())
+}
+
+/// The server as `host:port`, as the launcher passes it.
+fn resolve(server: &str) -> Option<SocketAddr> {
+    let (_, port) = server.rsplit_once(':')?;
+    port.parse::<u16>().ok().filter(|&port| port != 0)?;
+    server.to_socket_addrs().ok()?.next()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_only_host_and_port() {
+        assert_eq!(resolve("127.0.0.1:4000"), Some("127.0.0.1:4000".parse().unwrap()));
+        assert_eq!(resolve("[::1]:4000"), Some("[::1]:4000".parse().unwrap()));
+        assert_eq!(resolve("127.0.0.1"), None);
+        assert_eq!(resolve("127.0.0.1:0"), None);
+    }
+
+    #[test]
+    fn offline_without_the_launcher() {
+        // No ROMEVI_LAUNCHER_PIPE in the test environment.
+        let session = Session::default();
+        assert_eq!(session.run(), Err(launcher::REQUIRED.to_string()));
+    }
+}

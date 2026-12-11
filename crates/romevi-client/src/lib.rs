@@ -1,0 +1,10 @@
+//! The in-game ROME VI client. The game runtime loads this DLL (`ROMEVI_CLIENT_DLL`), tells it the
+//! save scope (`romevi_storage_context_v1`) and calls `romevi_attach_host_v1` before the game starts.
+pub use romevi_abi as abi;
+pub mod attach;
+mod features;
+pub mod launcher;
+mod log;
+pub mod session;
+pub mod settings;
+pub mod storage;

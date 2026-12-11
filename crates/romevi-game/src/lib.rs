@@ -1,0 +1,12 @@
+//! What ROME VI knows about the game: the one executable build it supports, where its functions
+//! are, its script natives and how its memory is laid out. Every address here is an offset from the
+//! game's image base and only holds for [`image::SUPPORTED_BLAKE3`]; `docs/GAME.md` explains them.
+//!
+//! Nothing here keeps multiplayer state. The client decides what to do; this crate does it in the
+//! game.
+
+pub mod frame;
+pub mod image;
+pub mod natives;
+pub mod player;
+pub mod script;

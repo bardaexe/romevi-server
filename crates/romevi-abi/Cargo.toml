@@ -1,0 +1,11 @@
+[package]
+name = "romevi-abi"
+description = "The game runtime's contract with the ROME VI client DLL, version 1"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
