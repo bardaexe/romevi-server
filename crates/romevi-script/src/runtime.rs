@@ -75,7 +75,7 @@ impl Runtime {
         let name = &bundle.info.name;
         romevi_session::resource::validate_name(name).map_err(mlua::Error::external)?;
         if self.resources.contains_key(name) { return Err(mlua::Error::runtime("resource already started")); }
-        let manifest = Manifest::parse(bundle.files.get("fxmanifest.lua").ok_or_else(|| mlua::Error::runtime("missing manifest"))?)?;
+        let manifest = Manifest::parse(bundle.files.get("manifest.lua").ok_or_else(|| mlua::Error::runtime("missing manifest"))?)?;
         let resource = Resource { vm: Sandbox::with_budget(Arc::clone(&self.budget))?, state: Arc::new(Mutex::new(State {
             handlers: BTreeMap::new(), net: BTreeSet::new(), tasks: Vec::new(), outgoing: VecDeque::new(), players: Vec::new(), now: Duration::ZERO, commands: BTreeMap::new(),
         })),game:game.clone() };
@@ -220,7 +220,7 @@ mod lifecycle_tests {
     use super::*;
     use romevi_session::resource::{ResourceInfo,cache::version_hash};
     fn bundle(name:&str,script:&str)->CachedResource{
-        let files=BTreeMap::from([("fxmanifest.lua".into(),b"server_script 'main.lua'".to_vec()),("main.lua".into(),script.as_bytes().to_vec())]);
+        let files=BTreeMap::from([("manifest.lua".into(),b"server_script 'main.lua'".to_vec()),("main.lua".into(),script.as_bytes().to_vec())]);
         CachedResource{info:ResourceInfo{name:name.into(),version_hash:version_hash(&files)},files}
     }
     #[test]

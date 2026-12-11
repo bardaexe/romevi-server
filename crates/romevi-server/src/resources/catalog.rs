@@ -12,21 +12,53 @@ pub(super) struct Bundle {
 /// Resources held only in memory (protected assets from the portal): name → path → bytes.
 pub type Assets = BTreeMap<String, BTreeMap<String, Vec<u8>>>;
 
+/// What loading the start list produced: the resources that loaded, in start order
+/// (dependencies first), and the ones that did not, each with why.
+#[derive(Default)]
+pub(super) struct Loaded {
+    pub bundles: Vec<Bundle>,
+    pub failed: Vec<(String, String)>,
+}
+
 /// Loads the resources server.cfg starts (`ensure`), their dependencies first.
-pub(super) fn load_selected(root:&Path,names:&[String])->anyhow::Result<Vec<Bundle>>{
+#[cfg(test)]
+pub(super) fn load_selected(root:&Path,names:&[String])->Loaded{
     load_with_assets(root,names,&Assets::new())
 }
 
 /// As `load_selected`, looking for each name among `assets` before the folders in `root`.
-pub(super) fn load_with_assets(root:&Path,names:&[String],assets:&Assets)->anyhow::Result<Vec<Bundle>>{
-    let root = root.canonicalize().context("resources directory")?;
+///
+/// A resource that cannot load (a missing folder or file, a bad manifest, a dependency that
+/// failed, the download limit) is left out and reported; it never stops the others.
+pub(super) fn load_with_assets(root:&Path,names:&[String],assets:&Assets)->Loaded{
+    let root = root.canonicalize().ok();
     let mut bundles = BTreeMap::new();
     let mut order = Vec::new();
-    let mut visiting = BTreeSet::new();
+    let mut failed = BTreeMap::new();
     for name in names {
-        visit((&root, assets, name), (&mut bundles, &mut order), &mut visiting)?;
+        let mut visiting = BTreeSet::new();
+        if let Err(error) = visit((root.as_deref(), assets, name), (&mut bundles, &mut order), &mut visiting, &mut failed) {
+            failed.entry(name.clone()).or_insert_with(|| format!("{error:#}"));
+        }
     }
-    order.into_iter().map(|name| bundles.remove(&name).context("ordered resource missing")).collect()
+    let mut loaded = Loaded::default();
+    let mut download = 0usize;
+    for name in order {
+        let Some(bundle) = bundles.remove(&name) else { continue };
+        if let Some(dependency) = bundle.manifest.dependencies.iter().find(|d| failed.contains_key(*d)) {
+            failed.insert(name, format!("its dependency {dependency} did not load"));
+            continue;
+        }
+        let size: usize = bundle.client.files.values().map(Vec::len).sum();
+        if download + size > resource::MAX_DOWNLOAD {
+            failed.insert(name, "client downloads would exceed 8 MiB".into());
+            continue;
+        }
+        download += size;
+        loaded.bundles.push(bundle);
+    }
+    loaded.failed = failed.into_iter().collect();
+    loaded
 }
 
 enum Source<'a> { Folder(PathBuf), Memory(&'a BTreeMap<String, Vec<u8>>) }
@@ -45,34 +77,44 @@ impl Source<'_> {
     }
 }
 
-fn visit(location: (&Path, &Assets, &str), output: (&mut BTreeMap<String, Bundle>, &mut Vec<String>), visiting: &mut BTreeSet<String>) -> anyhow::Result<()> {
+fn visit(location: (Option<&Path>, &Assets, &str), output: (&mut BTreeMap<String, Bundle>, &mut Vec<String>), visiting: &mut BTreeSet<String>, failed: &mut BTreeMap<String, String>) -> anyhow::Result<()> {
     let (root, assets, name) = location;
     resource::validate_name(name)?;
     if output.0.contains_key(name) { return Ok(()); }
+    if let Some(reason) = failed.get(name) { bail!("{name} did not load: {reason}"); }
     if !visiting.insert(name.into()) { bail!("resource dependency cycle: {name}"); }
+    let result = load_one((root, assets, name), output, visiting, failed);
+    visiting.remove(name);
+    if let Err(error) = &result { failed.insert(name.into(), format!("{error:#}")); }
+    result
+}
+
+fn load_one(location: (Option<&Path>, &Assets, &str), output: (&mut BTreeMap<String, Bundle>, &mut Vec<String>), visiting: &mut BTreeSet<String>, failed: &mut BTreeMap<String, String>) -> anyhow::Result<()> {
+    let (root, assets, name) = location;
     if visiting.len() > resource::MAX_RESOURCES || output.0.len() >= resource::MAX_RESOURCES { bail!("resource count limit"); }
     let folder = match assets.get(name) {
         Some(files) => Source::Memory(files),
         None => {
+            let root = root.context("the resources folder does not exist")?;
             let folder = root.join(name).canonicalize().with_context(|| format!("resource {name}"))?;
             if !folder.starts_with(root) { bail!("resource escapes root"); }
             Source::Folder(folder)
         }
     };
-    let source = folder.read("fxmanifest.lua")?;
-    let manifest = Manifest::parse(&source).with_context(|| format!("{name}/fxmanifest.lua"))?;
-    for dependency in &manifest.dependencies { visit((root, assets, dependency), (output.0, output.1), visiting)?; }
+    let source = folder.read("manifest.lua")?;
+    let manifest = Manifest::parse(&source).with_context(|| format!("{name}/manifest.lua"))?;
+    for dependency in &manifest.dependencies { visit((root, assets, dependency), (output.0, output.1), visiting, failed).with_context(|| format!("dependency {dependency}"))?; }
     let mut all = BTreeMap::new();
     let mut client = BTreeMap::new();
     let server_files: BTreeSet<_> = manifest.server_scripts.iter().collect();
     for path in manifest.client_scripts.iter().chain(&manifest.shared_scripts).chain(&manifest.files) {
         if server_files.contains(path) { bail!("{name}: server script declared as downloadable: {path}"); }
-        if path == "fxmanifest.lua" { bail!("manifest is generated by the host"); }
+        if path == "manifest.lua" { bail!("manifest is generated by the host"); }
         client.insert(path.clone(), folder.read(path)?);
     }
-    client.insert("fxmanifest.lua".into(), manifest.client_manifest()?);
+    client.insert("manifest.lua".into(), manifest.client_manifest()?);
     all.extend(client.clone());
-    all.insert("fxmanifest.lua".into(), source);
+    all.insert("manifest.lua".into(), source);
     for path in &manifest.server_scripts { all.insert(path.clone(), folder.read(path)?); }
     let client = CachedResource { info: ResourceInfo { name: name.into(), version_hash: version_hash(&client) }, files: client };
     let scripts = CachedResource { info: client.info.clone(), files: all };
@@ -81,7 +123,6 @@ fn visit(location: (&Path, &Assets, &str), output: (&mut BTreeMap<String, Bundle
     if metadata.len() > romevi_session::FRAME_LIMIT { bail!("{name}: FILES exceeds frame limit"); }
     output.0.insert(name.into(), Bundle { scripts, client, manifest });
     output.1.push(name.into());
-    visiting.remove(name);
     Ok(())
 }
 

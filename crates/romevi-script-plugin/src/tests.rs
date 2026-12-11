@@ -15,7 +15,7 @@ fn abi_runs_lua_events_and_rejects_bad_handles_and_packets() {
     let handle = romevi_script_create(None);
     assert_ne!(handle, 0);
     let request = serde_json::json!({"op":"start","name":"test","files":{
-        "fxmanifest.lua":"client_script 'client.lua'",
+        "manifest.lua":"client_script 'client.lua'",
         "client.lua":"RegisterNetEvent('ping', function(value) TriggerServerEvent('pong',value) end)"
     }}).to_string();
     assert_eq!(submit(handle, &request).0, 0);

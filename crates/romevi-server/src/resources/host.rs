@@ -17,6 +17,8 @@ pub(super) struct Host {
     root: PathBuf,
     starts:Vec<String>,
     assets:catalog::Assets,
+    /// Resources that did not load or start, and why. They are left out; everything else runs.
+    pub failed: Vec<(String, String)>,
 }
 
 impl Drop for Host{
@@ -39,22 +41,38 @@ impl Host {
     pub fn with_starts(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>)->anyhow::Result<Self>{
         Self::with_world(root,database,mode,starts,None)
     }
+    #[cfg(test)]
     pub fn with_world(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
         Self::with_assets(root,database,mode,starts,catalog::Assets::new(),world)
     }
     pub fn with_assets(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>,assets:catalog::Assets,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
-        let bundles = catalog::load_with_assets(&root,&starts,&assets)?;
-        let size: usize = bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum();
-        if size > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
+        let loaded = catalog::load_with_assets(&root,&starts,&assets);
         let mut runtime = Runtime::new(Side::Server);
         storage::install_with_world(&mut runtime, storage::open(&database)?, mode,world.clone());
-        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles,queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts,assets };
+        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles:Vec::new(),queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts,assets,failed:Vec::new() };
+        host.start_loaded(loaded);
         if let Some(shared)=host.world.as_ref().and_then(std::sync::Weak::upgrade){
             if let Some(world)=shared.world.get(){world.prune_resources(&host.bundles.iter().map(|bundle|bundle.client.info.name.clone()).collect::<Vec<_>>())?;}
         }
-        for bundle in &host.bundles { host.runtime.start(&bundle.scripts, None).map_err(|e| anyhow::anyhow!("{}: {e}", bundle.client.info.name))?; }
         host.prune_population()?;
         Ok(host)
+    }
+    /// Start what loaded, dependencies first. A resource that fails to start, or whose
+    /// dependency did, is flagged and left out; the others start regardless.
+    fn start_loaded(&mut self, loaded: catalog::Loaded) {
+        self.failed = loaded.failed;
+        for bundle in loaded.bundles {
+            let name = bundle.client.info.name.clone();
+            let started = match bundle.manifest.dependencies.iter().find(|d| !self.runtime.names().contains(*d)) {
+                Some(dependency) => Err(format!("its dependency {dependency} did not start")),
+                None => self.runtime.start(&bundle.scripts, None).map_err(|error| error.to_string()),
+            };
+            match started {
+                Ok(()) => self.bundles.push(bundle),
+                Err(reason) => self.failed.push((name, reason)),
+            }
+        }
+        for (name, reason) in &self.failed { eprintln!("Resource {name} is not running: {reason}"); }
     }
     fn prune_population(&self)->anyhow::Result<()>{
         if let Some(shared)=self.world.as_ref().and_then(std::sync::Weak::upgrade){
@@ -250,11 +268,9 @@ impl Host {
                 anyhow::bail!("unknown resource");
             },
             ["refresh"] | ["restart", _] => {
-                let bundles = catalog::load_with_assets(&self.root,&self.starts,&self.assets)?;
-                if bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum::<usize>() > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
-                for bundle in self.bundles.iter().rev() { self.runtime.stop(&bundle.client.info.name)?; }
-                self.bundles = bundles;
-                for bundle in &self.bundles { self.runtime.start(&bundle.scripts, None)?; }
+                let loaded = catalog::load_with_assets(&self.root,&self.starts,&self.assets);
+                for bundle in std::mem::take(&mut self.bundles).iter().rev() { self.runtime.stop(&bundle.client.info.name)?; }
+                self.start_loaded(loaded);
                 let players = self.players.values().cloned().collect();
                 self.players.clear(); self.players(players);
             },

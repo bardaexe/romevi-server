@@ -464,8 +464,8 @@ fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
         }
         files.insert(path, bytes);
     }
-    if !files.contains_key("fxmanifest.lua") {
-        bail!("the asset has no fxmanifest.lua");
+    if !files.contains_key("manifest.lua") {
+        bail!("the asset has no manifest.lua");
     }
     Ok(files)
 }
@@ -558,13 +558,13 @@ mod tests {
         use std::io::Write;
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
-        out.start_file("fxmanifest.lua", options).unwrap();
+        out.start_file("manifest.lua", options).unwrap();
         out.write_all(b"server_script 'server.lua'").unwrap();
         out.start_file("server.lua", options).unwrap();
         out.write_all(b"print(1)").unwrap();
         let zip = out.finish().unwrap().into_inner();
         let files = unpack(&zip).unwrap();
-        assert_eq!(files.keys().collect::<Vec<_>>(), ["fxmanifest.lua", "server.lua"]);
+        assert_eq!(files.keys().collect::<Vec<_>>(), ["manifest.lua", "server.lua"]);
 
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         out.start_file("../escape.lua", options).unwrap();

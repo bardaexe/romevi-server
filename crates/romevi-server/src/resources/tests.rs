@@ -1,5 +1,5 @@
 use super::{host::Host, storage};
-use std::{path::PathBuf, sync::atomic::{AtomicU64, Ordering}, time::Duration};
+use std::{path::PathBuf, sync::atomic::{AtomicU64, Ordering}};
 use romevi_script::{Runtime, Side, ScriptPlayer};
 use romevi_session::{Error, resource::{self, Event}};
 
@@ -13,7 +13,7 @@ impl Fixture {
     fn resource(&self, name: &str, manifest: &str, server: &str) {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("fxmanifest.lua"), manifest).unwrap();
+        std::fs::write(root.join("manifest.lua"), manifest).unwrap();
         std::fs::write(root.join("server.lua"), server).unwrap();
         std::fs::write(root.join("client.lua"), b"RegisterNetEvent('pong',function() end)").unwrap();
     }
@@ -38,8 +38,41 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     assert!(matches!(host.frame(1,"FETCH base server.lua 0"),Err(Error::Resource)));
     assert!(host.console("stop base").is_err());
     host.console("restart consumer").unwrap();
+    // A dependency cycle leaves both resources out, flagged, and does not stop the host.
     fixture.resource("base", "dependency 'consumer'; server_script 'server.lua'", "");
-    assert!(Host::with_starts(fixture.0.clone(), fixture.0.join("other.sqlite"), romevi_session::Mode::Story, vec!["consumer".into()]).is_err());
+    let host = Host::with_starts(fixture.0.clone(), fixture.0.join("other.sqlite"), romevi_session::Mode::Story, vec!["consumer".into()]).unwrap();
+    assert!(host.bundles.is_empty());
+    assert!(host.failed.iter().any(|(name, reason)| name == "consumer" && reason.contains("cycle")), "{:?}", host.failed);
+}
+
+#[test]
+fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
+    let fixture = Fixture::new();
+    fixture.resource("good", "server_script 'server.lua'", "exports('ready',function() return true end)");
+    fixture.resource("bad_manifest", "server_script 'server.lua'; this is not lua", "");
+    fixture.resource("bad_script", "server_script 'server.lua'", "error('broken on start')");
+    fixture.resource("needs_bad", "dependency 'bad_script'; server_script 'server.lua'", "");
+    fixture.resource("needs_good", "dependency 'good'; server_script 'server.lua'", "assert(exports.good:ready())");
+    let starts = ["good", "bad_manifest", "missing_folder", "bad_script", "needs_bad", "needs_good"];
+    let mut host = fixture.host(&starts);
+    assert_eq!(host.runtime.names(), ["good", "needs_good"]);
+    assert_eq!(host.bundles.iter().map(|b| b.client.info.name.as_str()).collect::<Vec<_>>(), ["good", "needs_good"]);
+    let mut failed: Vec<_> = host.failed.iter().map(|(name, _)| name.as_str()).collect();
+    failed.sort_unstable();
+    assert_eq!(failed, ["bad_manifest", "bad_script", "missing_folder", "needs_bad"]);
+    // Players are never offered a resource that did not start.
+    assert!(matches!(host.frame(1, "FILES bad_script"), Err(Error::Resource)));
+    // Refreshing keeps the same outcome rather than failing.
+    host.console("refresh").unwrap();
+    assert_eq!(host.runtime.names(), ["good", "needs_good"]);
+}
+
+#[test]
+fn no_resources_folder_still_starts_a_host() {
+    let fixture = Fixture::new();
+    let host = Host::with_starts(fixture.0.join("not-there"), fixture.0.join("db.sqlite"), romevi_session::Mode::Story, vec!["anything".into()]).unwrap();
+    assert!(host.bundles.is_empty());
+    assert_eq!(host.failed.len(), 1);
 }
 
 #[test]
@@ -99,44 +132,10 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
     let mut runtime = Runtime::new(Side::Server); storage::install(&mut runtime, db, romevi_session::Mode::Story);
-    let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).unwrap();
+    let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
     let a = bundles.remove(0);
     let mut scripts = a.scripts;
     scripts.files.insert("server.lua".into(),b"assert(GetResourceKvp('state')=='saved')".to_vec());
     runtime.start(&scripts,None).unwrap();
 }
 
-#[test]
-fn framework_economy_is_server_only_persistent_and_inventory_bounded() {
-    let fixture = Fixture::new();
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let mut host = Host::with_starts(root,fixture.0.join("framework.sqlite"), romevi_session::Mode::Story, ["dar_jobs","dar_housing","dar_admin","dar_chat","dar_respawn","dar_phone","dar_population"].map(String::from).to_vec()).unwrap();
-    host.players(vec![player(1)]);
-    host.console("givemoney 1 cash 100").unwrap();
-    host.runtime.tick(Duration::ZERO,Duration::from_secs(1));
-    let assertion = r#"
-        local DAR=exports.dar_core:getSharedObject()
-        local p=DAR.GetPlayerFromId(1)
-        assert(p.getMoney()==600)
-        assert(not p.addMoney(-5))
-        assert(not p.removeMoney(999999))
-        assert(p.addInventoryItem('water',2))
-        assert(not p.addInventoryItem('water',1000))
-        assert(not p.removeInventoryItem('water',3))
-        assert(p.setJob('police',0))
-        assert(not p.setJob('missing',0))
-        assert(p.setDuty(true))
-    "#;
-    let files = std::collections::BTreeMap::from([
-        ("fxmanifest.lua".into(),b"server_script 'server.lua'".to_vec()),
-        ("server.lua".into(),assertion.as_bytes().to_vec()),
-    ]);
-    let bundle = resource::cache::CachedResource { info: resource::ResourceInfo { name:"assertion".into(),version_hash:resource::cache::version_hash(&files) },files };
-    host.runtime.start(&bundle,None).unwrap();
-    host.players(vec![]); host.players(vec![player(1)]);
-    host.runtime.stop("assertion").unwrap();
-    let mut bundle = bundle;
-    bundle.files.insert("server.lua".into(),b"local p=exports.dar_core:getSharedObject().GetPlayerFromId(1); assert(p.getMoney()==600); assert(p.getInventoryItem('water').count==2); assert(p.getJob().name=='police')".to_vec());
-    host.runtime.start(&bundle,None).unwrap();
-    assert!(host.runtime.errors.is_empty());
-}

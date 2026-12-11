@@ -20,7 +20,7 @@ $resourceOutput=Join-Path $destination 'resources'
 New-Item -ItemType Directory -Path $resourceOutput | Out-Null
 Copy-Item -LiteralPath (Join-Path $resources 'resources.txt') -Destination $resourceOutput
 foreach($folder in Get-ChildItem -LiteralPath $resources -Directory) {
-    if (!(Test-Path -LiteralPath (Join-Path $folder.FullName 'fxmanifest.lua'))) { continue }
+    if (!(Test-Path -LiteralPath (Join-Path $folder.FullName 'manifest.lua'))) { continue }
     foreach($file in Get-ChildItem -LiteralPath $folder.FullName -Recurse -File) {
         $relative=[IO.Path]::GetRelativePath($resources,$file.FullName)
         if ($file.Extension -notin @('.lua','.md') -and $file.Name -notin @('LICENSE','COPYING','NOTICE')) { throw "Unexpected resource file type: $relative" }

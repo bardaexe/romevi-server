@@ -23,8 +23,6 @@ credentials stay private. The launcher pins the account server's public key.
 while the service is stopped. Discord login is disabled in this account mode.
 
 Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
-For Co-op, remove the five ESX compatibility `ensure` lines from the example;
-`es_extended` requires Roleplay. The four `dar_*` resources support Co-op.
 Any signed-in player can occupy an available Story host seat by default.
 Optionally restrict hosting with `set story_host_profiles "account-id,..."`.
 Account registration never grants administrator privileges.
@@ -45,9 +43,8 @@ Do not point two active services at the same redb file.
 Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
 build). Roleplay with the framework requires a verified sign-in and selected
 server character; unsigned LAN guests cannot create persistent characters.
-Configure `RoleplaySpawn` in the server-only `dar_core/config.lua` using measured
-coordinates and a heading in radians. A missing or invalid spawn keeps native
-entry blocked. Character selection generates a connection-scoped nonce; the
+The spawn point comes from your resources (measured coordinates and a heading
+in radians); a missing or invalid spawn keeps native entry blocked. Character selection generates a connection-scoped nonce; the
 client acknowledges it after applying the character, spawn and isolation.
 Only the matching confirmation enables movement. Reconnect invalidates the old
 acknowledgement. Pending characters do not receive periodic job paychecks.
@@ -59,13 +56,22 @@ also be enabled and verified in the client before this is playable in-game.
 
 ## Resources and configuration
 
-`ensure resource_name` or `start resource_name` selects resources. Manifests
-declare their dependencies, which start first, exactly once. `exec file.cfg`
-includes another file under the configuration directory; cycles, escaping
-includes and unknown directives fail startup with a file and line number.
-CLI options override settings. server.cfg is the only start list: a server
-with a resources folder but no `ensure` lines refuses to start. The
-`resources/` folder is yours and is not tracked by git.
+`ensure resource_name` or `start resource_name` selects resources. Each resource
+folder has a `manifest.lua` naming its scripts, files and dependencies; the
+server reads those and ignores any other lines (such as `fx_version` or
+`author`). Dependencies start first, exactly once.
+
+Resources never stop the server. A resource that cannot load (missing folder or
+file, broken manifest, a dependency that failed, the 8 MiB download limit) or
+whose script fails on start is reported on the console and left out; the others
+start normally, and players are never sent a resource that is not running.
+`refresh` loads the list again the same way.
+
+`exec file.cfg` includes another file under the configuration directory; cycles,
+escaping includes and unknown directives fail startup with a file and line
+number. CLI options override settings. server.cfg is the only start list; a
+server with no `ensure` lines starts without resources. The `resources/` folder
+is yours and is not tracked by git.
 
 ## License key and the server list
 

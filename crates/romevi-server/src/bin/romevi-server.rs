@@ -194,7 +194,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     if mode==Mode::FreeRoam{server.set_world(&world_database,world_weather)?;}
     if let Some(path)=world_population{server.set_population(&path)?;}
     if let Some(root) = resources {
-        anyhow::ensure!(!settings.starts.is_empty(),"server.cfg starts no resources: add `ensure <name>` lines");
+        if settings.starts.is_empty(){eprintln!("server.cfg starts no resources; add `ensure <name>` lines to run some");}
         server.set_resources_with_assets(root, script_database,settings.starts,assets)?;
         server.resource_console()?;
     }

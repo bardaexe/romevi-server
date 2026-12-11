@@ -4,7 +4,7 @@ use romevi_session::resource::{self, Event, cache::CachedResource};
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("fxmanifest.lua".into(), b"client_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"client_script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource { info: resource::ResourceInfo { name: name.into(), version_hash: resource::cache::version_hash(&files) }, files }

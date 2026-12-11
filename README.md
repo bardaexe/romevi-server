@@ -22,13 +22,10 @@ and character model switching remain unfinished.
   [the framework](docs/framework/README.md).
 - `crates/romevi-script-plugin`, `romevi-script-loader`: the client Lua runtime (`romevi-lua.dll`).
 - `crates/romevi-voice`: proximity voice.
-- `resources`: standard Lua 5.4 resources and the supported ESX-style subset.
+- `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken
+  one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
-- [Shared population](resources/dar_population/README.md): server Lua controls
-  pedestrian, moving-traffic and parked-car counts using measured spawn slots.
-- [Phone services](resources/dar_phone/README.md): character-owned contacts,
-  messages and atomic bank transfers. Original-phone custom apps are pending.
 - [Discord administration](tools/discord-admin/README.md): private webhook
   notifications or allowlisted signed commands through a loopback-only bridge.
 

@@ -11,27 +11,9 @@ mod entry;
 mod population;
 mod security_audit;
 #[cfg(test)]
-mod population_tests;
-#[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod character_tests;
-#[cfg(test)]
-mod respawn_tests;
-#[cfg(test)]
-mod esx_tests;
-#[cfg(test)]
-mod sdk_tests;
-#[cfg(test)]
-mod chat_tests;
-#[cfg(test)]
-mod phone_tests;
-#[cfg(test)]
-mod moderation_tests;
 
 enum Request {
-    #[cfg(test)]
-    Stop(mpsc::SyncSender<()>),
     Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
@@ -40,12 +22,6 @@ enum Request {
 pub(crate) struct Service(mpsc::SyncSender<Request>);
 
 impl Service {
-    #[cfg(test)]
-    fn stop_for_test(&self){
-        let (send,receive)=mpsc::sync_channel(1);
-        self.0.send(Request::Stop(send)).expect("resource worker accepts stop");
-        receive.recv_timeout(Duration::from_secs(3)).expect("resource database closed");
-    }
     fn call(&self, build: impl FnOnce(mpsc::SyncSender<Result<String, Error>>) -> Request) -> Result<String, Error> {
         let (send, receive) = mpsc::sync_channel(1);
         self.0.try_send(build(send)).map_err(|_| Error::Resource)?;
@@ -142,12 +118,6 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             host.players(current);
             synchronize_connections(&server,&mut host);
             match request {
-                #[cfg(test)]
-                Request::Stop(reply)=>{
-                    drop(host);drop(server);
-                    if reply.send(()).is_err(){eprintln!("Resource shutdown receiver closed");}
-                    return;
-                },
                 Request::Frame(id,connection,frame,reply) => {
                     let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
                     let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};

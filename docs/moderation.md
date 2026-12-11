@@ -1,6 +1,6 @@
 # Account moderation
 
-With `dar_core` running, administrators configured by their verified account identifier in `Config.Admins` can use these commands in multiplayer chat:
+Administrators, as your resources identify them by verified account identifier (`romevi:<account id>`), can use these commands in multiplayer chat:
 
 - `/kick <player ID> [reason]` removes the current connection. The account can reconnect through the launcher.
 - `/ban <player ID> [reason]` saves an account ban in the host's accounts database, removes the current connection, and revokes that account's launcher leases.

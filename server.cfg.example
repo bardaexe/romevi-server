@@ -36,23 +36,11 @@ set story_host_profiles ""
 # set world_weather 0
 
 # Optional local permissions/settings include. add_ace/add_principal are not
-# implemented; dar_core/config.lua currently owns server admin identities.
+# implemented; admin identities are up to your resources.
 # exec permissions.cfg
 
-# Dependencies are resolved before dependents. These start exactly once.
-ensure dar_core
-ensure dar_respawn
-ensure dar_jobs
-ensure dar_housing
-ensure dar_admin
-ensure dar_chat
-ensure dar_phone
-# Optional shared population: configure measured slots/counts first.
-# ensure dar_population
-# Standard Lua 5.4 compatibility APIs over the authoritative dar_core store.
-# See resources/es_extended/COMPATIBILITY.md before porting third-party scripts.
-ensure mysql-async
-ensure essentialmode
-ensure esplugin_mysql
-ensure async
-ensure es_extended
+# Resources to start, one `ensure` line each, from the resources/ folder (or a
+# protected asset from the portal). Dependencies start first, exactly once. A
+# resource that fails to load or start is reported and left out; the server and
+# the other resources keep running.
+# ensure my_resource
