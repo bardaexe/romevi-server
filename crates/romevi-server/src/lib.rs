@@ -598,8 +598,7 @@ impl Shared {
                 if self.mode!=Mode::FreeRoam{return Err(Error::WrongMode);}
                 let payload=fields.next().ok_or(Error::BadFrame)?;if fields.next().is_some(){return Err(Error::BadFrame);}
                 let players={let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.world_players(&lobby)};
-                let result=self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players);
-                result
+                self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players)
             },
             Some("POLL") if fields.next().is_none() => {
                 if unreliable {let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.encode_state(&lobby,Some(member.id),&[])}else{self.state(Some(member.id))}
@@ -632,8 +631,7 @@ impl Shared {
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
                         if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_character()&&!seat.character_ready){return false;}
-                        let accepted=match self.mode{Mode::FreeRoam=>seat.motion.accept_roleplay(motion.transform,now),Mode::Story=>seat.motion.accept(motion.transform,now)};
-                        accepted
+                        match self.mode{Mode::FreeRoam=>seat.motion.accept_roleplay(motion.transform,now),Mode::Story=>seat.motion.accept(motion.transform,now)}
                     });
                 if accepted {
                     let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
