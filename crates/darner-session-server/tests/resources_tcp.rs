@@ -6,14 +6,14 @@ impl Fixture {
     fn start() -> Self {
         let root = std::env::temp_dir().join(format!("darner-resources-tcp-{}",std::process::id()));
         std::fs::create_dir_all(root.join("chat")).unwrap();
-        std::fs::write(root.join("resources.txt"),"chat\n").unwrap();
+        std::fs::write(root.join("server.cfg"),"ensure chat\n").unwrap();
         std::fs::write(root.join("chat/fxmanifest.lua"),"server_script 'server.lua'; client_script 'client.lua'; file 'large.txt'").unwrap();
         std::fs::write(root.join("chat/server.lua"),"RegisterNetEvent('chat:send',function(text) TriggerClientEvent('chat:message',-1,source,text) end)").unwrap();
         std::fs::write(root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function() end)").unwrap();
         std::fs::write(root.join("chat/large.txt"),"chunk\n".repeat(4000)).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_leonida-server"))
-            .args(["serve","--listen","127.0.0.1:0","--mode","free-roam","--resources"])
-            .arg(&root).arg("--script-database").arg(root.join("framework.sqlite"))
+            .args(["serve","--listen","127.0.0.1:0","--mode","free-roam","--config"])
+            .arg(root.join("server.cfg")).arg("--resources").arg(&root).arg("--script-database").arg(root.join("framework.sqlite"))
             .arg("--world-database").arg(root.join("world.sqlite"))
             .env_remove("DARNER_COOP_HOST_KEY").env_remove("DARNER_COOP_GUEST_KEY")
             .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();

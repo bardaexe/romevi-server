@@ -12,7 +12,7 @@ fn fixture()->Fixture{
     for name in ["dar_core","dar_phone"]{let destination=fixture.0.join(name);std::fs::create_dir(&destination).unwrap();for entry in std::fs::read_dir(root.join(name)).unwrap(){let entry=entry.unwrap();if entry.path().extension().is_some_and(|ext|ext=="lua"){std::fs::copy(entry.path(),destination.join(entry.file_name())).unwrap();}}}
     fixture
 }
-fn open(f:&Fixture)->TestHost{TestHost{host:Host::with_starts(f.0.clone(),f.0.join("phone.sqlite"),Mode::FreeRoam,Some(vec!["dar_phone".into()])).unwrap(),now:Duration::ZERO}}
+fn open(f:&Fixture)->TestHost{TestHost{host:Host::with_starts(f.0.clone(),f.0.join("phone.sqlite"),Mode::FreeRoam,vec!["dar_phone".into()]).unwrap(),now:Duration::ZERO}}
 fn dispatch(h:&mut TestHost,id:u64,name:&str,args:Vec<Value>)->Vec<Event>{h.frame(id,&Event::new(name,args).unwrap().request().unwrap()).unwrap();h.outgoing();assert!(h.runtime.errors.is_empty(),"{:?}",h.runtime.errors);h.queues.get_mut(&id).unwrap().drain(..).collect()}
 fn event(h:&mut TestHost,id:u64,name:&str,args:Vec<Value>)->Vec<Event>{h.now=h.now.saturating_add(Duration::from_secs(1));let now=h.now;h.runtime.tick(now,Duration::from_secs(1));h.outgoing();dispatch(h,id,name,args)}
 fn successful(reply:&[Value])->&Value{assert_eq!(reply[1],true,"phone response: {reply:?}");&reply[2]}

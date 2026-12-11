@@ -71,6 +71,18 @@ impl Settings {
                     _ => bail!("require_launcher must be true or false"),
                 }
             }
+            "license_key" => {
+                if !value.starts_with("lmp_sk_") || value.len() > 96 {
+                    bail!("license_key must be the key from the portal (lmp_sk_...)");
+                }
+                self.license_key = Some(value.to_owned());
+            }
+            "portal_url" => {
+                if !value.starts_with("https://") && !value.starts_with("http://") {
+                    bail!("portal_url must be the portal's address, like https://portal.example.com");
+                }
+                self.portal_url = Some(value.to_owned());
+            }
             _ => bail!("unsupported setting; see server.cfg.example (values are not logged)"),
         }
         Ok(())

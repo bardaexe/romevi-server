@@ -29,7 +29,7 @@ fn smoke_resource_runs_lua_roundtrip_and_rejects_another_players_nonce(){
     // Given real server/client Lua resources, SQLite storage and two connected players.
     let fixture=Fixture::new();
     let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let mut host=Host::with_starts(root,fixture.0.join("framework.sqlite"),darner_session::Mode::Story,Some(vec!["sdk_smoketest".into()])).unwrap();
+    let mut host=Host::with_starts(root,fixture.0.join("framework.sqlite"),darner_session::Mode::Story,vec!["sdk_smoketest".into()]).unwrap();
     host.players(vec![player(7),player(8)]);
     let markers=Arc::new(Markers::default());let mut client=Runtime::new(Side::Client);
     client.start(&host.bundles[0].client,Some(markers.clone())).unwrap();

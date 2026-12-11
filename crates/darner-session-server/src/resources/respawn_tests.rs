@@ -49,7 +49,7 @@ fn respawn_reenters_the_same_character_without_resetting_its_record() {
     // Given a selected, natively entered server character with a persistent balance.
     let fixture = core_fixture();
     let database = fixture.0.join("framework.sqlite");
-    let mut host = Host::with_starts(fixture.0.clone(), database.clone(), Mode::FreeRoam, Some(vec!["dar_core".into()])).unwrap();
+    let mut host = Host::with_starts(fixture.0.clone(), database.clone(), Mode::FreeRoam,vec!["dar_core".into()]).unwrap();
     host.players(vec![player(1)]);
     let original = select_entered(&mut host);
     let db = rusqlite::Connection::open(database).unwrap();
@@ -83,7 +83,7 @@ fn death_resource_waits_then_reenters_once_without_trusting_a_client_request() {
             std::fs::copy(entry.path(), target.join(entry.file_name())).unwrap();
         }
     }
-    let mut host = Host::with_starts(fixture.0.clone(), fixture.0.join("framework.sqlite"), Mode::FreeRoam, Some(vec!["dar_respawn".into()])).unwrap();
+    let mut host = Host::with_starts(fixture.0.clone(), fixture.0.join("framework.sqlite"), Mode::FreeRoam,vec!["dar_respawn".into()]).unwrap();
     let mut member = player(1);
     member.dead = Some(true);
     host.players(vec![member.clone()]);

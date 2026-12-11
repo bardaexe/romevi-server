@@ -4,6 +4,7 @@ use darner_script::ScriptPlayer;
 use darner_session::{Error, PlayerId};
 use crate::{Server, Shared};
 mod catalog;
+pub use catalog::Assets;
 mod host;
 mod storage;
 mod entry;
@@ -61,17 +62,21 @@ impl Service {
 }
 
 impl Server {
-    pub fn set_resources(&self, root: PathBuf, database: PathBuf) -> anyhow::Result<()> {
-        self.set_resource_list(root,database,None)
+    /// Starts the resources server.cfg lists (`ensure`), in order, from `root`.
+    pub fn set_resource_list(&self,root:PathBuf,database:PathBuf,starts:Vec<String>)->anyhow::Result<()>{
+        self.set_resources_with_assets(root,database,starts,Assets::new())
     }
-    pub fn set_resource_list(&self,root:PathBuf,database:PathBuf,starts:Option<Vec<String>>)->anyhow::Result<()>{
+
+    /// As `set_resource_list`; a name in `assets` (protected assets from the portal, kept only
+    /// in memory) is used before a folder of the same name.
+    pub fn set_resources_with_assets(&self,root:PathBuf,database:PathBuf,starts:Vec<String>,assets:Assets)->anyhow::Result<()>{
         if self.shared.resources.get().is_some() { anyhow::bail!("resource host already configured"); }
         let (send, receive) = mpsc::sync_channel(128);
         let (ready, startup) = mpsc::sync_channel(1);
         let shared = Arc::downgrade(&self.shared);
         let mode = self.shared.mode;
         thread::Builder::new().name("darner-resources".into()).spawn(move || {
-            let host=host::Host::with_world(root,database,mode,starts,Some(shared.clone()));
+            let host=host::Host::with_assets(root,database,mode,starts,assets,Some(shared.clone()));
             match host {
                 Ok(host) => {
                     if ready.send(Ok(())).is_ok() { run(host, receive, shared); }

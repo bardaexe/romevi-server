@@ -14,9 +14,9 @@ fn fixture()->Fixture {
             if entry.path().extension().is_some_and(|extension|extension=="lua") {std::fs::copy(entry.path(),destination.join(entry.file_name())).unwrap();}
         }
     }
-    std::fs::write(fixture.0.join("resources.txt"),"es_extended\n").unwrap();fixture
+    fixture
 }
-fn open_host(fixture:&Fixture)->Host {Host::new(fixture.0.clone(),fixture.0.join("players.sqlite"),Mode::FreeRoam).unwrap()}
+fn open_host(fixture:&Fixture)->Host {Host::with_starts(fixture.0.clone(),fixture.0.join("players.sqlite"),Mode::FreeRoam,vec!["es_extended".into()]).unwrap()}
 fn assertion(runtime:&mut Runtime,name:&str,source:&str,client:bool){
     let files=BTreeMap::from([
         ("fxmanifest.lua".into(),format!("{}_script 'probe.lua'",if client{"client"}else{"server"}).into_bytes()),
@@ -200,5 +200,5 @@ fn esx_dependency_order_server_privacy_and_client_profile_events_are_real(){
     client.dispatch(&Event::new("dar:characterRequired",vec![]).unwrap(),None);
     assertion(&mut client,"client_logout","local ESX=exports.es_extended:getSharedObject(); assert(not ESX.IsPlayerLoaded() and next(ESX.GetPlayerData())==nil)",true);
     assert!(client.errors.is_empty(),"{:?}",client.errors);
-    assert!(Host::new(fixture.0.clone(),fixture.0.join("story.sqlite"),Mode::Story).is_err());
+    assert!(Host::with_starts(fixture.0.clone(),fixture.0.join("story.sqlite"),Mode::Story,vec!["es_extended".into()]).is_err());
 }

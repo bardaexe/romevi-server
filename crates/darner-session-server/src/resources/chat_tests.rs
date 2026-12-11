@@ -10,7 +10,7 @@ fn host()->(Fixture,Host){
         for file in std::fs::read_dir(root.join(name)).unwrap(){let file=file.unwrap();std::fs::copy(file.path(),destination.join(file.file_name())).unwrap();}
     }
     let config=fixture.0.join("dar_core/config.lua");let mut text=std::fs::read_to_string(&config).unwrap();text.push_str("\nConfig.Admins={'discord:1'}\n");std::fs::write(config,text).unwrap();
-    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("chat.sqlite"),Mode::FreeRoam,Some(vec!["dar_chat".into()])).unwrap();
+    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("chat.sqlite"),Mode::FreeRoam,vec!["dar_chat".into()]).unwrap();
     let mut players=vec![player(1),player(2),player(3),player(4)];players[0].name="account_handle".into();players[1].coords=Some([20.0,0.0,10.0]);players[2].coords=Some([100.0,0.0,10.0]);
     host.players(players);
     (fixture,host)

@@ -32,6 +32,9 @@ pub struct Settings {
     pub world_weather: Option<u32>,
     pub voice_radius: Option<f32>,
     pub require_launcher: bool,
+    /// From the portal (Servers → your server); never logged.
+    pub license_key: Option<String>,
+    pub portal_url: Option<String>,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.

@@ -26,7 +26,7 @@ fn setup_with_enabled(enabled: Option<bool>)->(Fixture,Server,Host){
     std::fs::write(f.0.join("dar_population/config.lua"), config).unwrap();
     let server=Server::bind(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:MissionTable::default()}).unwrap();
     server.set_world(&f.0.join("world.sqlite"),None).unwrap();
-    let mut h=Host::with_world(f.0.clone(),f.0.join("scripts.sqlite"),Mode::FreeRoam,Some(vec!["dar_population".into()]),Some(Arc::downgrade(&server.shared))).unwrap();h.outgoing();
+    let mut h=Host::with_world(f.0.clone(),f.0.join("scripts.sqlite"),Mode::FreeRoam,vec!["dar_population".into()],Some(Arc::downgrade(&server.shared))).unwrap();h.outgoing();
     (f,server,h)
 }
 fn rows(f:&Fixture)->Vec<(i64,String,String)>{

@@ -17,7 +17,7 @@ impl Fixture {
         std::fs::write(root.join("server.lua"), server).unwrap();
         std::fs::write(root.join("client.lua"), b"RegisterNetEvent('pong',function() end)").unwrap();
     }
-    fn host(&self) -> Host { Host::new(self.0.clone(), self.0.join("framework.sqlite"), darner_session::Mode::Story).unwrap() }
+    fn host(&self, starts: &[&str]) -> Host { Host::with_starts(self.0.clone(), self.0.join("framework.sqlite"), darner_session::Mode::Story, starts.iter().map(|s| (*s).into()).collect()).unwrap() }
 }
 impl Drop for Fixture {
     fn drop(&mut self) { if let Err(error) = std::fs::remove_dir_all(&self.0) { eprintln!("fixture cleanup: {error}"); } }
@@ -31,8 +31,7 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     let fixture = Fixture::new();
     fixture.resource("base", "server_script 'server.lua'; client_script 'client.lua'", "exports('ready',function() return true end)");
     fixture.resource("consumer", "dependency 'base'; server_script 'server.lua'", "assert(exports.base:ready())");
-    std::fs::write(fixture.0.join("resources.txt"), "consumer\n").unwrap();
-    let mut host = fixture.host();
+    let mut host = fixture.host(&["consumer"]);
     assert_eq!(host.bundles.iter().map(|b| b.client.info.name.as_str()).collect::<Vec<_>>(), ["base","consumer"]);
     let files = host.frame(1,"FILES base").unwrap();
     assert!(files.contains("client.lua:")); assert!(!files.contains("server.lua:"));
@@ -40,7 +39,7 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     assert!(host.console("stop base").is_err());
     host.console("restart consumer").unwrap();
     fixture.resource("base", "dependency 'consumer'; server_script 'server.lua'", "");
-    assert!(Host::new(fixture.0.clone(), fixture.0.join("other.sqlite"), darner_session::Mode::Story).is_err());
+    assert!(Host::with_starts(fixture.0.clone(), fixture.0.join("other.sqlite"), darner_session::Mode::Story, vec!["consumer".into()]).is_err());
 }
 
 #[test]
@@ -48,8 +47,8 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it(){
     let fixture=Fixture::new();fixture.resource("base","server_script 'server.lua'","exports('ready',function() return true end)");
     fixture.resource("consumer","dependency 'base'; server_script 'server.lua'","assert(exports.base:ready())");
     fixture.resource("unused","server_script 'server.lua'","error('must not start')");
-    // No resources.txt: the config's explicit start list is authoritative.
-    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("framework.sqlite"),darner_session::Mode::Story,Some(vec!["consumer".into()])).unwrap();
+    // The config's start list is authoritative: unlisted resources never start.
+    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("framework.sqlite"),darner_session::Mode::Story,vec!["consumer".into()]).unwrap();
     assert_eq!(host.runtime.names(),["base","consumer"]);
     host.console("refresh").unwrap();assert_eq!(host.bundles.len(),2);assert!(host.runtime.errors.is_empty());
 }
@@ -58,8 +57,7 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it(){
 fn events_are_rate_limited_queued_once_and_frame_bounded() {
     let fixture = Fixture::new();
     fixture.resource("chat", "server_script 'server.lua'", "RegisterNetEvent('ping', function(value) TriggerClientEvent('pong',source,value) end)");
-    std::fs::write(fixture.0.join("resources.txt"), "chat\n").unwrap();
-    let mut host = fixture.host(); host.players(vec![player(1)]);
+    let mut host = fixture.host(&["chat"]); host.players(vec![player(1)]);
     let request = Event::new("ping",vec![serde_json::json!(42)]).unwrap().request().unwrap();
     for _ in 0..resource::MAX_EVENTS_PER_SECOND { assert_eq!(host.frame(1,&request).unwrap(),"OK"); }
     assert!(matches!(host.frame(1,&request),Err(Error::Rate)));
@@ -96,13 +94,12 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
         assert(MySQL.scalar('SELECT COUNT(*) FROM sample',{})==1)
     "#);
     fixture.resource("b", "server_script 'server.lua'", "assert(GetResourceKvp('state')==nil)");
-    std::fs::write(fixture.0.join("resources.txt"), "a\nb\n").unwrap();
-    let host = fixture.host();
+    let host = fixture.host(&["a", "b"]);
     assert!(host.runtime.errors.is_empty());
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
     let mut runtime = Runtime::new(Side::Server); storage::install(&mut runtime, db, darner_session::Mode::Story);
-    let mut bundles = super::catalog::load(&fixture.0).unwrap();
+    let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).unwrap();
     let a = bundles.remove(0);
     let mut scripts = a.scripts;
     scripts.files.insert("server.lua".into(),b"assert(GetResourceKvp('state')=='saved')".to_vec());
@@ -113,7 +110,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
 fn framework_economy_is_server_only_persistent_and_inventory_bounded() {
     let fixture = Fixture::new();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let mut host = Host::new(root,fixture.0.join("framework.sqlite"), darner_session::Mode::Story).unwrap();
+    let mut host = Host::with_starts(root,fixture.0.join("framework.sqlite"), darner_session::Mode::Story, ["dar_jobs","dar_housing","dar_admin","dar_chat","dar_respawn","dar_phone","dar_population"].map(String::from).to_vec()).unwrap();
     host.players(vec![player(1)]);
     host.console("givemoney 1 cash 100").unwrap();
     host.runtime.tick(Duration::ZERO,Duration::from_secs(1));

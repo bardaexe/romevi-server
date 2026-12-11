@@ -15,7 +15,8 @@ pub(super) struct Host {
     players: BTreeMap<u64, ScriptPlayer>,
     rates: BTreeMap<u64, VecDeque<Instant>>,
     root: PathBuf,
-    starts:Option<Vec<String>>,
+    starts:Vec<String>,
+    assets:catalog::Assets,
 }
 
 impl Drop for Host{
@@ -35,20 +36,19 @@ pub(super) enum WorldAction {
 
 impl Host {
     #[cfg(test)]
-    pub fn new(root: PathBuf, database: PathBuf, mode: darner_session::Mode) -> anyhow::Result<Self> {
-        Self::with_starts(root,database,mode,None)
-    }
-    #[cfg(test)]
-    pub fn with_starts(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Option<Vec<String>>)->anyhow::Result<Self>{
+    pub fn with_starts(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Vec<String>)->anyhow::Result<Self>{
         Self::with_world(root,database,mode,starts,None)
     }
-    pub fn with_world(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Option<Vec<String>>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
-        let bundles = match starts.as_deref(){Some(starts)=>catalog::load_selected(&root,Some(starts))?,None=>catalog::load(&root)?};
+    pub fn with_world(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Vec<String>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
+        Self::with_assets(root,database,mode,starts,catalog::Assets::new(),world)
+    }
+    pub fn with_assets(root:PathBuf,database:PathBuf,mode:darner_session::Mode,starts:Vec<String>,assets:catalog::Assets,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
+        let bundles = catalog::load_with_assets(&root,&starts,&assets)?;
         let size: usize = bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum();
         if size > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
         let mut runtime = Runtime::new(Side::Server);
         storage::install_with_world(&mut runtime, storage::open(&database)?, mode,world.clone());
-        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles,queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts };
+        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles,queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts,assets };
         if let Some(shared)=host.world.as_ref().and_then(std::sync::Weak::upgrade){
             if let Some(world)=shared.world.get(){world.prune_resources(&host.bundles.iter().map(|bundle|bundle.client.info.name.clone()).collect::<Vec<_>>())?;}
         }
@@ -250,7 +250,7 @@ impl Host {
                 anyhow::bail!("unknown resource");
             },
             ["refresh"] | ["restart", _] => {
-                let bundles = catalog::load_selected(&self.root,self.starts.as_deref())?;
+                let bundles = catalog::load_with_assets(&self.root,&self.starts,&self.assets)?;
                 if bundles.iter().flat_map(|b| b.client.files.values()).map(Vec::len).sum::<usize>() > resource::MAX_DOWNLOAD { anyhow::bail!("client resources exceed 8 MiB"); }
                 for bundle in self.bundles.iter().rev() { self.runtime.stop(&bundle.client.info.name)?; }
                 self.bundles = bundles;

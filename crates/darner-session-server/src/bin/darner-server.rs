@@ -1,9 +1,9 @@
-use std::{env, net::SocketAddr, path::PathBuf};
+use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::{Context, Result};
 use clap::Parser;
 use darner_session::{DEFAULT_ADDRESS, Mode, Role, StoryCast, StoryCharacter};
-use darner_session_server::{MissionTable, Server, ServerOptions};
+use darner_session_server::{MissionTable, Server, ServerOptions, portal};
 
 #[derive(Debug, Parser)]
 #[command(name = "leonida-server", about = "Dedicated server for Leonida multiplayer sessions")]
@@ -86,7 +86,7 @@ struct ServeOptions {
         /// More blocked words for player names, one per line.
         #[arg(long, requires = "accounts")]
         blocked_names: Option<PathBuf>,
-    /// Directory containing resources.txt and Lua resource folders.
+    /// Folder of Lua resources; server.cfg `ensure` lines choose which start.
     #[arg(long)]
     resources: Option<PathBuf>,
     /// SQLite database for Lua resources, separate from launcher accounts.
@@ -123,7 +123,12 @@ fn main() -> Result<()> {
 
 fn serve(options: ServeOptions) -> Result<()> {
     let ServeOptions { launcher_files,game_files,master_directory,legacy_access_keys,story_host_profile,directory,public_game_port,name,udp_listen,config,world_population,world_database,world_weather,require_launcher,listen, mode, capacity, missions, accounts, blocked_names, resources, script_database, voice_radius } = options;
-    let settings=match config{Some(path)=>darner_session_server::config::Settings::load(&path)?,None=>Default::default()};
+    let mut settings=match config{Some(path)=>darner_session_server::config::Settings::load(&path)?,None=>Default::default()};
+    let license=match (settings.license_key.take(),settings.portal_url.take()){
+        (Some(key),Some(url))=>Some(Arc::new(portal::Portal::new(&url,&key)?)),
+        (None,None)=>None,
+        _=>anyhow::bail!("license_key and portal_url must be set together in server.cfg"),
+    };
     let listen=listen.or(settings.listen).unwrap_or(DEFAULT_ADDRESS.parse()?);
     let udp_listen=udp_listen.or(settings.udp);
     let mode=mode.or(settings.mode).unwrap_or(Mode::Story);
@@ -149,10 +154,26 @@ fn serve(options: ServeOptions) -> Result<()> {
         None => MissionTable::default(),
     };
     let table_size = missions.len();
-    let capacity = capacity.unwrap_or(match mode {
+    let mut capacity = capacity.unwrap_or(match mode {
         Mode::Story => 2,
         Mode::FreeRoam => 4,
     });
+    // The license lease comes first: a key runs one server at a time.
+    let report=portal::Report{hostname:name.clone().unwrap_or_else(||"Leonida dedicated server".into()),game_mode:mode.name().into(),version:darner_session::VERSION.into(),port:public_game_port,max_players:capacity};
+    let lease=match &license{
+        Some(portal)=>{
+            let lease=portal::open_lease(portal,&report).context("opening the license lease")?;
+            if lease.max_players<capacity{
+                anyhow::ensure!(lease.max_players>=2,"the license's plan allows {} players; a server needs 2",lease.max_players);
+                println!("Player slots capped at {} by the license's plan",lease.max_players);
+                capacity=lease.max_players;
+            }
+            Some(lease)
+        }
+        None=>{eprintln!("No license_key in server.cfg: this server is private (not in the server list, no protected assets).");None}
+    };
+    let report=portal::Report{max_players:capacity,..report};
+    let assets=match &license{Some(portal)=>portal::load_assets(portal).context("loading protected assets")?,None=>Default::default()};
     let host_key = env::var("DARNER_COOP_HOST_KEY").unwrap_or_default();
     let guest_key = env::var("DARNER_COOP_GUEST_KEY").unwrap_or_default();
     let server_options = ServerOptions {
@@ -173,7 +194,8 @@ fn serve(options: ServeOptions) -> Result<()> {
     if mode==Mode::FreeRoam{server.set_world(&world_database,world_weather)?;}
     if let Some(path)=world_population{server.set_population(&path)?;}
     if let Some(root) = resources {
-        server.set_resource_list(root, script_database,(!settings.starts.is_empty()).then_some(settings.starts))?;
+        anyhow::ensure!(!settings.starts.is_empty(),"server.cfg starts no resources: add `ensure <name>` lines");
+        server.set_resources_with_assets(root, script_database,settings.starts,assets)?;
         server.resource_console()?;
     }
     if let Some(radius) = voice_radius { server.set_voice(radius)?; }
@@ -196,6 +218,11 @@ fn serve(options: ServeOptions) -> Result<()> {
         server.set_accounts(accounts);
     }
     if let Some(directory)=directory{server.advertise(directory,public_game_port)?;println!("Advertising to directory {directory}; online access uses accounts and live launcher sessions");}
+    if let (Some(portal),Some(lease))=(license,lease){
+        server.keep_lease(portal.clone(),report,lease)?;
+        ctrlc::set_handler(move||{portal.release();std::process::exit(0);}).context("installing the shutdown handler")?;
+        println!("Licensed · listed on the portal while running");
+    }
     server.start_admin_bridge_from_env()?;
     server.run().context("running the dedicated server")
 }

@@ -63,8 +63,32 @@ also be enabled and verified in the client before this is playable in-game.
 declare their dependencies, which start first, exactly once. `exec file.cfg`
 includes another file under the configuration directory; cycles, escaping
 includes and unknown directives fail startup with a file and line number.
-CLI options override settings. Without an explicit config resource list, the
-older `resources/resources.txt` start list is retained.
+CLI options override settings. server.cfg is the only start list: a server
+with a resources folder but no `ensure` lines refuses to start. The
+`resources/` folder is yours and is not tracked by git.
+
+## License key and the server list
+
+Create a server in the LeonidaMP portal to get its license key (shown once),
+then add to server.cfg:
+
+```cfg
+set license_key "lmp_sk_..."
+set portal_url "https://portal.example.com"
+```
+
+On start the server opens a lease on the key, renews it every 30 seconds with
+its player count, and releases it on Ctrl-C. One key runs one server at a time:
+a second server on the same key waits up to 90 seconds (in case the first one
+crashed) and then refuses to start; a server whose lease is taken over stops.
+While licensed and listed, the server appears in the launcher's server list at
+the address it connects from, on `public_game_port`. Player slots are capped by
+the owner's plan.
+
+Protected assets assigned to the server in the portal are downloaded, decrypted
+and kept in memory only; `ensure <asset name>` starts one like any resource.
+New asset versions load on the next server start. Without a license key the
+server runs privately: not listed, no protected assets.
 
 Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
 are checked. Database settings are paths to SQLite/redb files, not a MySQL

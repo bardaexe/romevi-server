@@ -3,7 +3,7 @@ use darner_session::{Mode, resource::Event};
 
 fn character_host(root:std::path::PathBuf,database:std::path::PathBuf)->Host{
     // These persistence tests need the real character/admin Lua, but no live world.
-    Host::with_starts(root,database,Mode::FreeRoam,Some(vec!["dar_admin".into()])).unwrap()
+    Host::with_starts(root,database,Mode::FreeRoam,vec!["dar_admin".into()]).unwrap()
 }
 
 fn callback(host: &mut Host, id: u64, name: &str, args: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
@@ -100,7 +100,7 @@ fn profile_selection_requires_native_confirmation_and_resume_requires_a_fresh_no
     let resource=fixture.0.join("dar_core");std::fs::create_dir(&resource).unwrap();
     for file in std::fs::read_dir(source).unwrap(){let file=file.unwrap();std::fs::copy(file.path(),resource.join(file.file_name())).unwrap();}
     let config=resource.join("config.lua");let mut text=std::fs::read_to_string(&config).unwrap();text.push_str("\nConfig.RoleplaySpawn={position={100,200,10},heading=0.5}\n");std::fs::write(config,text).unwrap();
-    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("entry.sqlite"),Mode::FreeRoam,Some(vec!["dar_core".into()])).unwrap();
+    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("entry.sqlite"),Mode::FreeRoam,vec!["dar_core".into()]).unwrap();
     let store=crate::accounts::Store::in_memory();let profile=store.register_login("native_player","hash",1).unwrap().unwrap();
     let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;
     let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);

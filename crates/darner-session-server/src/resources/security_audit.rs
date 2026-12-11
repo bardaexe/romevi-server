@@ -46,7 +46,7 @@ mod tests {
         let source = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../resources/dar_core");
         for file in std::fs::read_dir(source).unwrap() { let file=file.unwrap(); std::fs::copy(file.path(),core.join(file.file_name())).unwrap(); }
         let server = server(); let database = fixture.0.join("audit.sqlite");
-        let mut host = super::super::host::Host::with_world(fixture.0.clone(),database.clone(),Mode::Story,Some(vec!["dar_core".into()]),Some(Arc::downgrade(&server.shared))).unwrap();
+        let mut host = super::super::host::Host::with_world(fixture.0.clone(),database.clone(),Mode::Story,vec!["dar_core".into()],Some(Arc::downgrade(&server.shared))).unwrap();
         host.players(vec![ScriptPlayer { id:1,name:"Fixture".into(),identifier:Some("leonida:1".into()),coords:None,dead:None }]);
         let db = rusqlite::Connection::open(database).unwrap();
         let before: String = db.query_row("SELECT data FROM dar_players WHERE identifier='leonida:1'",[],|row|row.get(0)).unwrap();

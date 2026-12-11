@@ -10,3 +10,6 @@ population.json
 *.redb
 *.redb.*
 
+
+# Server owners put their own resources here; server.cfg `ensure` lines start them.
+/resources/*

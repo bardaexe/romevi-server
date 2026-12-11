@@ -36,6 +36,7 @@ use darner_session::{
 
 mod cast;
 mod resources;
+pub use resources::Assets;
 mod voice;
 mod launcher;
 mod moderation;
@@ -43,6 +44,7 @@ mod admin;
 mod world;
 mod datagrams;
 pub mod discovery;
+pub mod portal;
 mod updates;
 pub mod config;
 use cast::CastTracker;
