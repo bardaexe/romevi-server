@@ -24,7 +24,7 @@ struct Context {
 pub const MAX_ARGS: usize = 24;
 pub const RESULT_SLOTS: usize = 4;
 
-/// The natives LeonidaMP uses, in the previous framework's order (indices are referred to by the
+/// The natives ROME VI uses, in the previous framework's order (indices are referred to by the
 /// features). `docs/natives.md` lists what each one is used for.
 pub const CATALOG: [Native; 80] = [
     Native { id: 0xD1F0E9882BD42914, offset: 0x3C07510 }, // 0

@@ -16,7 +16,7 @@ pub const MIN_IMAGE_SIZE: u64 = 0xABB_6921;
 pub enum Error {
     #[error("the game runtime's interface is not version 1")]
     Abi,
-    #[error("this game build is not supported; LeonidaMP needs the build it was made for")]
+    #[error("this game build is not supported; ROME VI needs the build it was made for")]
     Unsupported,
     #[error("the game image is not mapped as expected")]
     Bounds,

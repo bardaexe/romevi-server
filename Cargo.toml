@@ -6,7 +6,7 @@ members = ["crates/*"]
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
-license = "LicenseRef-LeonidaMP-Private"
+license = "LicenseRef-ROMEVI-Private"
 publish = false
 
 # The session protocol, Lua runtime and voice are shared with the dedicated server, so both ends
