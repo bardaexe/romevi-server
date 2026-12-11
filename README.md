@@ -1,6 +1,6 @@
-# LeonidaMP framework
+# ROME VI framework
 
-The in-game half of LeonidaMP: the DLL the game runtime loads to put players online. It replaces
+The in-game half of ROME VI (Rage Online Modding Engine VI): the DLL the game runtime loads to put players online. It replaces
 the prebuilt `leonida-client.dll` and `leonida-companion.exe` that used to ship without source.
 Every file the launcher installs is now built from source in these repositories.
 

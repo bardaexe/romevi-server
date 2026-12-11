@@ -1,0 +1,15 @@
+[package]
+name = "leonidamp-game"
+description = "ROME VI's knowledge of the game: its build, hooks, script natives and memory layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+leonidamp-abi.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

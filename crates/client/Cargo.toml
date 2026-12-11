@@ -1,6 +1,6 @@
 [package]
 name = "leonidamp-client"
-description = "The in-game LeonidaMP client: loaded by the game runtime, joins servers through the launcher"
+description = "The in-game ROME VI client: loaded by the game runtime, joins servers through the launcher"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,8 @@ name = "leonida_client"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+leonidamp-abi.workspace = true
+leonidamp-game.workspace = true
 darner-session.workspace = true
 serde.workspace = true
 serde_json.workspace = true

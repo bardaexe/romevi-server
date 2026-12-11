@@ -1,4 +1,4 @@
-//! The game's link to the LeonidaMP launcher. Online play needs the launcher open: it signs the
+//! The game's link to the ROME VI launcher. Online play needs the launcher open: it signs the
 //! player in and holds the server's presence lease. The launcher passes a private pipe and a
 //! secret (`LEONIDA_LAUNCHER_PIPE`, `LEONIDA_LAUNCHER_SECRET`); every line on it is authenticated
 //! with HMAC-SHA256 under that secret, and counters only go up, so nothing can be replayed.
@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 /// What players see when the launcher is not there.
-pub const REQUIRED: &str = "Keep the LeonidaMP launcher open to play online.";
+pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
 const LINE_LIMIT: usize = 4096 + 256;
 
 #[derive(Debug, thiserror::Error)]

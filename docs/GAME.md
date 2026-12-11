@@ -8,6 +8,10 @@ executable's image base. They hold only for the executable whose BLAKE3 is
 
 and whose mapped image is at least `0xABB6921` bytes. The framework refuses any other build.
 
+Checked against that executable on 2026-12-11: all 80 natives identify themselves at their
+offsets, the three hook sites hold the expected bytes, and the replaced call at `+0x29ED097`
+calls `+0x3DEC110`.
+
 ## The runtime's contract
 
 The runtime (`leonida_host.rs` in the runtime repository) loads the DLL named by
