@@ -85,6 +85,9 @@ def claude(product, version, log):
     except anthropic.APIConnectionError:
         print("Could not reach Claude: the notes are the commit list", file=sys.stderr)
         return None
+    except Exception as error:  # noqa: BLE001 - e.g. a refused sign-in: never stop a release
+        print(f"Claude failed ({type(error).__name__}: {error}): the notes are the commit list", file=sys.stderr)
+        return None
     if response.stop_reason == "refusal":
         print("Claude declined: the notes are the commit list", file=sys.stderr)
         return None
