@@ -50,9 +50,11 @@ impl ServerProcess {
             .spawn()
             .expect("start isolated server");
         let mut banner = String::new();
-        BufReader::new(child.stdout.take().expect("server stdout"))
-            .read_line(&mut banner)
-            .expect("read listening address");
+        let mut stdout = BufReader::new(child.stdout.take().expect("server stdout"));
+        stdout.read_line(&mut banner).expect("read listening address");
+        // Keep reading what the server prints: with the pipe closed, its next line would make
+        // it panic ("failed printing to stdout") and drop every connection.
+        std::thread::spawn(move || std::io::copy(&mut stdout, &mut std::io::sink()));
         let address = banner.split_whitespace().find_map(|word| word.parse().ok())
             .expect("socket address in banner");
         Self { child, address, missions }

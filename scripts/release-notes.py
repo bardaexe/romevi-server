@@ -1,74 +1,85 @@
 #!/usr/bin/env python3
-"""Patch notes for a release, from the commits since the last release tag.
+"""Patch notes for a release, from the commits since the product's last release tag.
 
     python scripts/release-notes.py <product name> <version> [previous tag] > notes.md
 
-With GITHUB_TOKEN (a workflow with `permissions: models: read`), GitHub Models turns the
-commits into short notes for players; without it, or if that fails, the notes are the commit
-subjects. Standard library only. Edit the notes on the portal afterwards if needed.
+With ANTHROPIC_API_KEY set (a repository secret in CI) and the `anthropic` package installed
+(`pip install anthropic`), Claude Haiku 5.5 turns the commits into short notes for players
+(about a cent a release). Without either, or if the call fails, the notes are the commit
+subjects. Correct them on the portal afterwards with publish-to-portal.py's `notes` command.
 """
 
-import json
 import os
 import re
 import subprocess
 import sys
-import urllib.error
-import urllib.request
 
-MODEL = os.environ.get("NOTES_MODEL", "openai/gpt-4.1-mini")
-# Never named in anything players read.
-HIDDEN = re.compile(r"darner|cnf|victory", re.IGNORECASE)
+MODEL = os.environ.get("NOTES_MODEL", "claude-haiku-5-5")
+# Never named in anything players read: taken out of a line, never the line itself.
+HIDDEN = re.compile(r"\b(darner|cnf|victory)\b", re.IGNORECASE)
+
+SYSTEM = (
+    "You write patch notes for players of ROME VI, a multiplayer mod. You get every commit since "
+    "the last release. Cover every commit: none may be left out, however small or internal. Write "
+    "plain English as a markdown bullet list, grouped under the bold labels New, Improved, Fixed "
+    "and Under the hood (internal work: build, tests, tooling, code cleanup), using only the "
+    "groups that have something. One bullet per change; commits that make one change together "
+    "may share a bullet. No heading, no version line, no links, no commit hashes, no preamble."
+)
 
 
 def commits(previous):
-    span = f"{previous}..HEAD" if previous else "HEAD~30..HEAD"
-    out = subprocess.run(["git", "log", "--no-merges", "--format=%s%n%b%n---", span], capture_output=True, text=True)
+    # Every commit since the last release; with none yet, every commit there is.
+    span = [f"{previous}..HEAD"] if previous else []
+    out = subprocess.run(["git", "log", "--no-merges", "--format=%s%n%b%n---", *span], capture_output=True, text=True)
     if out.returncode != 0:
-        out = subprocess.run(["git", "log", "--no-merges", "-30", "--format=%s%n%b%n---"], capture_output=True, text=True, check=True)
-    text = re.sub(r"(?m)^Co-Authored-By:.*$\n?", "", out.stdout)
-    return text.strip()[:20000]
+        out = subprocess.run(["git", "log", "--no-merges", "--format=%s%n%b%n---"], capture_output=True, text=True, check=True)
+    return re.sub(r"(?m)^Co-Authored-By:.*$\n?", "", out.stdout).strip()
 
 
 def fallback(log):
     subjects = [block.strip().splitlines()[0] for block in log.split("---") if block.strip()]
-    return "\n".join(f"- {s}" for s in subjects[:40]) or "- Maintenance and fixes."
+    return "\n".join(f"- {s}" for s in subjects) or "- Maintenance and fixes."
 
 
-def ai(product, version, log):
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
+def claude(product, version, log):
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("No ANTHROPIC_API_KEY: the notes are the commit list", file=sys.stderr)
         return None
-    prompt = (
-        f"Write the patch notes for {product} {version} from these commit messages.\n"
-        "Players read them: plain English, a short markdown bullet list (at most 12 bullets), "
-        "grouped as New, Improved and Fixed when there is something for each. Leave out "
-        "refactors, tests, CI, formatting and internal details. No heading, no version line, "
-        "no links, no commit hashes. If nothing affects players, write '- Maintenance and fixes.'\n\n"
-        + log
-    )
-    body = {"model": MODEL, "messages": [{"role": "user", "content": prompt}], "max_tokens": 700, "temperature": 0.2}
-    request = urllib.request.Request(
-        "https://models.github.ai/inference/chat/completions",
-        data=json.dumps(body).encode(),
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "romevi-release-notes",
-        },
-    )
-    raw = b""
     try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            raw = response.read()
-            return json.loads(raw)["choices"][0]["message"]["content"].strip()
-    except urllib.error.HTTPError as error:
-        print(f"GitHub Models: HTTP {error.code} {error.read()[:300]!r}; using the commit list", file=sys.stderr)
-    except Exception as error:  # noqa: BLE001 - notes fall back to the commit list
-        print(f"GitHub Models failed ({error}; answer {raw[:300]!r}); using the commit list", file=sys.stderr)
-    return None
+        import anthropic
+    except ImportError:
+        print("The anthropic package is not installed: the notes are the commit list", file=sys.stderr)
+        return None
+    client = anthropic.Anthropic(timeout=120.0)
+    try:
+        response = client.messages.create(
+            model=MODEL,
+            max_tokens=16000,
+            output_config={"effort": "low"},
+            system=SYSTEM,
+            messages=[{"role": "user", "content": f"Patch notes for {product} {version}. The commits:\n\n{log}"}],
+        )
+    except anthropic.AuthenticationError:
+        print("Claude refused the API key: the notes are the commit list", file=sys.stderr)
+        return None
+    except anthropic.RateLimitError:
+        print("Claude is rate limited: the notes are the commit list", file=sys.stderr)
+        return None
+    except anthropic.APIStatusError as error:
+        print(f"Claude answered HTTP {error.status_code} ({error.message}): the notes are the commit list", file=sys.stderr)
+        return None
+    except anthropic.APIConnectionError:
+        print("Could not reach Claude: the notes are the commit list", file=sys.stderr)
+        return None
+    if response.stop_reason == "refusal":
+        print("Claude declined: the notes are the commit list", file=sys.stderr)
+        return None
+    if response.stop_reason == "max_tokens":
+        print("Claude's notes were cut short: the notes are the commit list", file=sys.stderr)
+        return None
+    text = "".join(block.text for block in response.content if block.type == "text").strip()
+    return text or None
 
 
 def main(argv):
@@ -77,9 +88,9 @@ def main(argv):
     product, version = argv[0], argv[1]
     previous = argv[2] if len(argv) > 2 and argv[2] else None
     log = commits(previous)
-    notes = ai(product, version, log) or fallback(log)
-    notes = "\n".join(line for line in notes.splitlines() if not HIDDEN.search(line)).strip()
-    print((notes or "- Maintenance and fixes.")[:4000])
+    notes = claude(product, version, log) or fallback(log)
+    notes = "\n".join(re.sub(r"  +", " ", HIDDEN.sub("", line)).rstrip() for line in notes.splitlines()).strip()
+    print(notes or "- Maintenance and fixes.")
 
 
 if __name__ == "__main__":

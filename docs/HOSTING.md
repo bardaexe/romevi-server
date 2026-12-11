@@ -96,9 +96,9 @@ Then `sudo systemctl daemon-reload && sudo systemctl enable --now romevi`;
 Releases: each push to `main` that changes the server builds the Windows and Linux packages
 and publishes each on the portal under the next server version (`server-v*` tags;
 `.github/workflows/release.yml`). Each platform publishes on its own, on the same count, so a
-version can have one or both; **Run workflow** on GitHub can build just one. The in-game client
-has its own workflow and version series (`client-release.yml`, `client-v*` tags). Both need the
-repository secret `PORTAL_RELEASE_TOKEN`.
+version can have one or both; **Run workflow** on GitHub can build just one. It needs the
+repository secret `PORTAL_RELEASE_TOKEN`. The game client (the runtime, with this repository's
+in-game framework) is released from romevi-client-artifacts.
 
 ## Resources and configuration
 

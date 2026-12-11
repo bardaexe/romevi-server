@@ -3,7 +3,7 @@ name: Server release
 # Each push to main that changes the server builds it for Windows and Linux and publishes each
 # on the portal's Downloads page under the next server version (tags server-v*). Each platform
 # publishes on its own: a version can have only the build that succeeded, or the one chosen
-# when the workflow is run by hand. Patch notes are written from the commits (GitHub Models).
+# when the workflow is run by hand. Patch notes are written from the commits by Claude.
 # Pull requests only build and test.
 
 on:
@@ -47,9 +47,6 @@ jobs:
   version:
     name: Pick the version
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      models: read # GitHub Models, for the patch notes
     outputs:
       version: ${{ steps.pick.outputs.version }}
       publish: ${{ steps.pick.outputs.publish }}
@@ -65,11 +62,17 @@ jobs:
           echo "previous=$(bash scripts/last-tag.sh server-v v)" >> "$GITHUB_OUTPUT"
           echo "publish=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
           echo "Server $version"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      # Claude Haiku 5.5 writes the notes from the commits (secret ANTHROPIC_API_KEY); without
+      # the secret they are the commit list.
       - name: Write the patch notes
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          python3 scripts/release-notes.py "ROME VI server" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          pip install --quiet anthropic
+          python scripts/release-notes.py "ROME VI server" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7
         with:
