@@ -1,0 +1,137 @@
+//! The DLL's entry points, called by the game runtime before the game starts.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use romevi_abi::HostV1;
+use romevi_game::image::Image;
+use romevi_game::natives::Verified;
+use romevi_game::script::{self, Owner};
+use romevi_game::{frame, player};
+
+use crate::{settings, storage};
+
+static ATTACHED: AtomicBool = AtomicBool::new(false);
+
+/// Results the runtime understands.
+const OK: i32 = 0;
+const REFUSED: i32 = -1;
+
+/// The runtime tells the framework which save scope the game uses. 0 accepts it.
+///
+/// # Safety
+/// `world` points to `length` readable bytes, or is null with `length` 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn romevi_storage_context_v1(roleplay: u32, world: *const u8, length: usize) -> i32 {
+    if length > 32 || (world.is_null() && length != 0) {
+        return REFUSED;
+    }
+    let world = if length == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(world, length) } };
+    match storage::parse(roleplay, world) {
+        Some(scope) if storage::accept(&scope) => OK,
+        _ => REFUSED,
+    }
+}
+
+/// The runtime hands over its table: check the game, set the environment, install the frame
+/// driver. Hooks can only be installed during this call.
+///
+/// # Safety
+/// `host` points to a valid [`HostV1`] for the duration of the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn romevi_attach_host_v1(host: *const HostV1) -> i32 {
+    if host.is_null() || ATTACHED.swap(true, Ordering::SeqCst) {
+        return REFUSED;
+    }
+    let host = unsafe { *host };
+    match std::panic::catch_unwind(|| attach(&host)) {
+        Ok(Ok(())) => OK,
+        Ok(Err(error)) => {
+            tracing::error!("ROME VI could not attach: {error}");
+            REFUSED
+        }
+        Err(_) => REFUSED,
+    }
+}
+
+fn attach(host: &HostV1) -> Result<(), String> {
+    let home = settings::home();
+    if let Some(home) = &home {
+        crate::log::init(home);
+    }
+    let image = Image::attach(host).map_err(|e| e.to_string())?;
+
+    let voice = match home.as_deref().map(settings::voice_settings) {
+        Some(Ok(voice)) => voice,
+        Some(Err(error)) => {
+            tracing::warn!("ignoring local voice settings: {error}");
+            Default::default()
+        }
+        None => Default::default(),
+    };
+    let values = settings::resolve(|name| std::env::var(name).ok(), &voice, home.as_deref(), dll_dir().as_deref());
+    for (name, value) in &values {
+        // SAFETY: the runtime attaches the framework before any game thread starts, and this DLL
+        // has started none: nothing else reads or writes the environment now.
+        unsafe { std::env::set_var(name, value) };
+    }
+
+    let verified = Verified::check(image);
+    let missing = verified.missing();
+    if !missing.is_empty() {
+        tracing::warn!("script natives missing in this game: {missing:?}; the features that use them stay off");
+    }
+    *TICK.lock().map_err(|_| "tick state poisoned")? = Some(Tick { verified, owner: None, failed: false });
+    frame::install(image, tick).map_err(|e| e.to_string())?;
+    tracing::info!("ROME VI attached: game {:#x} ({} bytes)", image.base, image.size);
+    Ok(())
+}
+
+/// The folder this DLL was loaded from.
+fn dll_dir() -> Option<PathBuf> {
+    std::env::var_os("ROMEVI_CLIENT_DLL").map(PathBuf::from).and_then(|p| p.parent().map(PathBuf::from))
+}
+
+struct Tick {
+    verified: Verified,
+    owner: Option<Owner>,
+    /// The owner could not be started for a reason that will not change this session.
+    failed: bool,
+}
+
+static TICK: Mutex<Option<Tick>> = Mutex::new(None);
+
+/// Once per frame, on the game's main thread.
+fn tick() {
+    let Some(image) = Image::get() else { return };
+    let Ok(mut guard) = TICK.lock() else { return };
+    let Some(state) = guard.as_mut() else { return };
+    if state.failed {
+        return;
+    }
+    let owner = match state.owner {
+        Some(owner) => owner,
+        // The game script the owner copies runs once the player is in the world.
+        None if player::local(image).is_none() => return,
+        // SAFETY: the frame driver runs on the game's main thread.
+        None => match unsafe { Owner::start(image, state.verified) } {
+            Ok(owner) => {
+                tracing::info!("framework script thread {} started", owner.id);
+                state.owner = Some(owner);
+                owner
+            }
+            Err(script::Error::NotReady | script::Error::NoHost) => return,
+            Err(error) => {
+                tracing::error!("framework script thread refused: {error}; online features stay off");
+                state.failed = true;
+                return;
+            }
+        },
+    };
+    // SAFETY: as above.
+    if let Err(error) = unsafe { owner.tick(image, || crate::features::tick(image)) } {
+        tracing::error!("framework tick stopped: {error}");
+        state.failed = true;
+    }
+}

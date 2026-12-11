@@ -1,0 +1,18 @@
+//! `framework.log` in the ROME VI home folder: what the framework did, for bug reports.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+pub const FILE: &str = "framework.log";
+
+/// Start logging to `home/framework.log`, replacing the previous session's log. Logging is best
+/// effort: a folder that cannot be written leaves the framework running without a log.
+pub fn init(home: &Path) {
+    let Ok(file) = std::fs::File::create(home.join(FILE)) else { return };
+    let _ = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_target(false)
+        .with_max_level(tracing::Level::INFO)
+        .with_writer(Mutex::new(file))
+        .try_init();
+}
