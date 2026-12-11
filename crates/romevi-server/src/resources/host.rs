@@ -152,7 +152,6 @@ impl Host {
                     let authorized=self.runtime.export_boolean("dar_core","isAdmin",source).map_err(|error|{eprintln!("Command authorization failed: {error}");Error::Resource})?;
                     if let Some(result)=crate::moderation::parse(command,source,&self.connections){
                         if !authorized{
-                            if let Some(server)=self.world.as_ref().and_then(std::sync::Weak::upgrade){server.audit.refusal("admin_refused",source,"moderation command denied to ordinary account");}
                             self.system(source,"Command unavailable or not permitted.");
                         }
                         else {match result{Ok(command)=>self.actions.push(WorldAction::Moderate(command)),Err(error)=>self.system(source,error)}}

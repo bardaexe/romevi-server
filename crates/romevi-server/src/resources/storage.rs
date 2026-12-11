@@ -28,7 +28,6 @@ pub(super) fn install(runtime: &mut Runtime, db: Arc<Mutex<Connection>>, mode: r
 pub(super) fn install_with_world(runtime:&mut Runtime,db:Arc<Mutex<Connection>>,mode:romevi_session::Mode,server:Option<std::sync::Weak<crate::Shared>>){
     runtime.configure(move |name, lua| {
         super::population::install(lua,name,server.clone())?;
-        super::security_audit::install(lua,name,server.clone())?;
         lua.globals().set("GetGameMode", lua.create_function(move |_, ()| Ok(mode.name()))?)?;
         let owner = name.to_owned();
         let kvp = Arc::clone(&db);

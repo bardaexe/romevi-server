@@ -223,7 +223,6 @@ fn serve(options: ServeOptions) -> Result<()> {
         ctrlc::set_handler(move||{portal.release();std::process::exit(0);}).context("installing the shutdown handler")?;
         println!("Licensed · listed on the portal while running");
     }
-    server.start_admin_bridge_from_env()?;
     server.run().context("running the dedicated server")
 }
 

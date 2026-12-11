@@ -26,14 +26,10 @@ and character model switching remain unfinished.
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
-- [Discord administration](tools/discord-admin/README.md): private webhook
-  notifications or allowlisted signed commands through a loopback-only bridge.
 
-Current source adds strict Roleplay movement validation and throttled,
-server-authored refusal logs. Story retains its loading resynchronization.
-These checks do not establish complete client tamper or native weapon detection.
-The audit bridge and Discord adapter require private operator configuration;
-no tokens or webhook URLs belong in this repository. The native population
+Current source adds strict Roleplay movement validation. Story retains its loading
+resynchronization. These checks do not establish complete client tamper or native weapon
+detection. The native population
 adapter has passed a single-client pedestrian/car/driver test; two-native-client
 handover and full character appearance remain unverified. The client supports
 native map open/close; complete Story-blip filtering is still integration work.

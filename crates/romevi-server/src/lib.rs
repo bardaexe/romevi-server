@@ -40,7 +40,6 @@ pub use resources::Assets;
 mod voice;
 mod launcher;
 mod moderation;
-mod admin;
 mod world;
 mod datagrams;
 pub mod discovery;
@@ -126,7 +125,6 @@ pub struct Server {
 }
 
 struct Shared {
-    audit:admin::Audit,
     downloads:std::sync::OnceLock<updates::Paths>,
     directory:std::sync::OnceLock<Mutex<discovery::Listings>>,
     public_name:std::sync::OnceLock<String>,
@@ -179,7 +177,6 @@ impl Server {
         }
         let listener = TcpListener::bind(options.listen)?;
         let shared = Shared {
-            audit:admin::Audit::default(),
             downloads:std::sync::OnceLock::new(),
             directory:std::sync::OnceLock::new(),
             public_name:std::sync::OnceLock::new(),
@@ -287,7 +284,7 @@ impl Drop for Member<'_> {
         let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         self.server.removals.forget(self.connection);
         if self.server.require_launcher.load(Ordering::Acquire) && lobby.seats.get(&self.id).is_some_and(|seat|seat.connection==self.connection && !seat.launcher.as_deref().is_some_and(|lease|self.server.launchers.valid(lease,self.role,seat.profile))) {
-            self.server.audit.record("player_left",self.id.get(),"launcher session closed");
+            eprintln!("Player {} left: launcher session closed",self.id.get());
             lobby.remove(self.id,self.server.mode);
             let players=self.server.world_players(&lobby);drop(lobby);
             if let Some(world)=self.server.world.get(){world.disconnect(self.id.get(),&players);}return;
@@ -302,7 +299,7 @@ impl Drop for Member<'_> {
         // Keep the seat, and a host's story, for `GRACE`.
         seat.left = Some(Instant::now());
         seat.connection = 0;
-        self.server.audit.record("player_left",self.id.get(),"connection closed; reconnect grace started");
+        eprintln!("Player {} disconnected; they can reconnect for a short while",self.id.get());
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
@@ -506,7 +503,7 @@ impl Shared {
             lobby.reset_world();
         }
         lobby.revision = lobby.revision.saturating_add(1);
-        self.audit.record("player_joined",id.get(),name);
+        eprintln!("Player {} joined as {name:?}",id.get());
         Ok((
             Member {
                 server: self,
@@ -556,7 +553,7 @@ impl Shared {
         seat.left = None;
         if self.mode==Mode::FreeRoam{seat.character_ready=false;seat.loaded=None;seat.motion.restart();if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
         lobby.revision = lobby.revision.saturating_add(1);
-        self.audit.record("player_resumed",id.get(),"authenticated connection resumed");
+        eprintln!("Player {} reconnected",id.get());
         Ok((
             Member {
                 server: self,
@@ -602,7 +599,6 @@ impl Shared {
                 let payload=fields.next().ok_or(Error::BadFrame)?;if fields.next().is_some(){return Err(Error::BadFrame);}
                 let players={let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.world_players(&lobby)};
                 let result=self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players);
-                if result.is_err()&&players.iter().any(|(id,_)|*id==member.id.get()){self.audit.refusal("world_refused",member.id.get(),"invalid shared-world state or simulation report");}
                 result
             },
             Some("POLL") if fields.next().is_none() => {
@@ -636,9 +632,7 @@ impl Shared {
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
                         if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_character()&&!seat.character_ready){return false;}
-                        let before=seat.motion.refused;
                         let accepted=match self.mode{Mode::FreeRoam=>seat.motion.accept_roleplay(motion.transform,now),Mode::Story=>seat.motion.accept(motion.transform,now)};
-                        if seat.motion.refused>before{self.audit.refusal("motion_refused",member.id.get(),"movement exceeded server plausibility bounds; heuristic only");}
                         accepted
                     });
                 if accepted {
