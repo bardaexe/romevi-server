@@ -26,7 +26,7 @@ use zeroize::Zeroizing;
 
 use crate::{Server, resources::Assets};
 
-const LICENSE_PREFIX: &str = "lmp_sk_";
+const LICENSE_PREFIX: &str = "romevi_sk_";
 /// Responses other than packages are small; packages are capped like portal uploads.
 const MAX_REPLY: u64 = 1 << 20;
 const MAX_PACKAGE: u64 = 64 << 20;
@@ -183,11 +183,11 @@ impl Portal {
             .and_then(Value::as_str)
             .and_then(|s| STANDARD.decode(s).ok())
             .context("the portal sent no asset key")?;
-        let key_context = format!("lmp-asset-key:{}", asset.version_id);
+        let key_context = format!("romevi-asset-key:{}", asset.version_id);
         let key = open_from(&secret, public.as_bytes(), &sealed, key_context.as_bytes())?;
         let key: [u8; 32] = key.as_slice().try_into().context("asset key length")?;
         let package = self.package(&asset.version_id)?;
-        let package_context = format!("lmp-asset-package:{}", asset.version_id);
+        let package_context = format!("romevi-asset-package:{}", asset.version_id);
         let zip = open(&key, &package, package_context.as_bytes()).context("decrypting the asset")?;
         let digest = hex(&Sha256::digest(&zip[..]));
         if !digest.eq_ignore_ascii_case(&asset.sha256) {
@@ -202,7 +202,7 @@ impl Portal {
             .agent
             .get(&url)
             .header("authorization", self.authorization.as_str())
-            .header("x-lmp-instance", &self.instance)
+            .header("x-romevi-instance", &self.instance)
             .call()
             .map_err(|e| PortalError::Unavailable(e.to_string()))?;
         let status = response.status().as_u16();
@@ -246,7 +246,7 @@ impl Portal {
             .agent
             .get(format!("{}{path}", self.base))
             .header("authorization", self.authorization.as_str())
-            .header("x-lmp-instance", &self.instance)
+            .header("x-romevi-instance", &self.instance)
             .call();
         reply(response)
     }
@@ -521,19 +521,19 @@ mod tests {
     fn sealed_keys_open_only_with_their_context() {
         let secret = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
         let public = x25519_dalek::PublicKey::from(&secret);
-        let sealed = seal_to(public.as_bytes(), b"package key", b"lmp-asset-key:1");
-        assert_eq!(&open_from(&secret, public.as_bytes(), &sealed, b"lmp-asset-key:1").unwrap()[..], b"package key");
-        assert!(open_from(&secret, public.as_bytes(), &sealed, b"lmp-asset-key:2").is_err());
+        let sealed = seal_to(public.as_bytes(), b"package key", b"romevi-asset-key:1");
+        assert_eq!(&open_from(&secret, public.as_bytes(), &sealed, b"romevi-asset-key:1").unwrap()[..], b"package key");
+        assert!(open_from(&secret, public.as_bytes(), &sealed, b"romevi-asset-key:2").is_err());
         let other = x25519_dalek::StaticSecret::random_from_rng(&mut Rng);
-        assert!(open_from(&other, x25519_dalek::PublicKey::from(&other).as_bytes(), &sealed, b"lmp-asset-key:1").is_err());
+        assert!(open_from(&other, x25519_dalek::PublicKey::from(&other).as_bytes(), &sealed, b"romevi-asset-key:1").is_err());
     }
 
     #[test]
     fn configuration_is_checked() {
-        assert!(Portal::new("https://portal.example.com/", "lmp_sk_abc").is_ok());
-        assert!(Portal::new("http://127.0.0.1:8080", "lmp_sk_abc").is_ok());
-        assert!(Portal::new("http://portal.example.com", "lmp_sk_abc").is_err());
-        assert!(Portal::new("ftp://portal.example.com", "lmp_sk_abc").is_err());
+        assert!(Portal::new("https://portal.example.com/", "romevi_sk_abc").is_ok());
+        assert!(Portal::new("http://127.0.0.1:8080", "romevi_sk_abc").is_ok());
+        assert!(Portal::new("http://portal.example.com", "romevi_sk_abc").is_err());
+        assert!(Portal::new("ftp://portal.example.com", "romevi_sk_abc").is_err());
         assert!(Portal::new("https://portal.example.com", "not-a-key").is_err());
     }
 

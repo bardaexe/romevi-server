@@ -72,8 +72,8 @@ impl Settings {
                 }
             }
             "license_key" => {
-                if !value.starts_with("lmp_sk_") || value.len() > 96 {
-                    bail!("license_key must be the key from the portal (lmp_sk_...)");
+                if !value.starts_with("romevi_sk_") || value.len() > 96 {
+                    bail!("license_key must be the key from the portal (romevi_sk_...)");
                 }
                 self.license_key = Some(value.to_owned());
             }

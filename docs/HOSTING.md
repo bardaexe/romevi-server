@@ -79,7 +79,7 @@ Create a server in the ROME VI portal to get its license key (shown once),
 then add to server.cfg:
 
 ```cfg
-set license_key "lmp_sk_..."
+set license_key "romevi_sk_..."
 set portal_url "https://portal.romevi.net"
 ```
 
