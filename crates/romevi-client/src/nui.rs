@@ -2,8 +2,9 @@
 //!
 //! The pages run in `romevi-nui.exe`, a process beside the game (crate `romevi-nui`). This
 //! module starts it, tells it which pages to show and what the server says to them, and is
-//! what the game runtime calls for the picture and with the mouse and keyboard
-//! (`romevi_nui_v1`). Resources have no say here: every word to a page comes from the server.
+//! what the game runtime calls with the mouse and keyboard (`romevi_input_v1`); `crate::compose`
+//! draws the picture into the game's frames (`romevi_present_v1`). Resources have no say here:
+//! every word to a page comes from the server.
 //! The pages' sound follows the game's ([`romevi_nui::audio`]): this side measures the game,
 //! the host sets its own sound to match.
 use romevi_nui::{
@@ -18,7 +19,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Mutex, OnceLock,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         mpsc,
     },
     time::Duration,
@@ -29,7 +30,7 @@ use std::{
 const HOST: &str = "romevi-nui.exe";
 const HOST_FOLDER: &str = "nui";
 
-/// What the runtime gives each poll (`romevi_nui_v1`).
+/// What the runtime gives each poll (`romevi_input_v1`).
 #[repr(C)]
 pub struct Input {
     pub size: u32,
@@ -45,20 +46,13 @@ pub struct Input {
     pub dpi: u32,
 }
 
-/// What the runtime gets back: the picture's size and who has the input.
-#[repr(C)]
-#[derive(Default)]
-pub struct Frame {
-    pub width: u32,
-    pub height: u32,
-    /// Bit 0: a page has the keyboard. Bit 1: a page has the mouse.
-    pub flags: u32,
-    pub reserved: u32,
-}
+// The runtime's ABI: 56 bytes.
+const _: () = assert!(std::mem::size_of::<Input>() == 56);
 
-/// Results of `romevi_nui_v1`: bytes of a new picture, or one of these.
-pub const KEEP: isize = 0;
-pub const HIDDEN: isize = -1;
+/// The answer to `romevi_input_v1`: a page has the keyboard (the game gets no keys) ...
+pub const KEYBOARD: u32 = 1;
+/// ... a page has the mouse (the game's camera rests and the cursor shows).
+pub const POINTER: u32 = 2;
 
 /// What the runtime's last poll said, to tell what changed.
 #[derive(Default)]
@@ -77,8 +71,6 @@ struct Nui {
     focus: Mutex<BTreeMap<String, bool>>,
     keys: AtomicBool,
     cursor: AtomicBool,
-    /// The picture the runtime was last given.
-    shown: AtomicU64,
     polled: Mutex<Polled>,
     /// Pages the host shows, and their versions.
     pages: Mutex<BTreeMap<String, String>>,
@@ -216,7 +208,6 @@ fn launch() -> Result<Nui, String> {
         focus: Mutex::default(),
         keys: AtomicBool::new(false),
         cursor: AtomicBool::new(false),
-        shown: AtomicU64::new(0),
         polled: Mutex::default(),
         pages: Mutex::default(),
         waiting: Mutex::default(),
@@ -494,25 +485,29 @@ fn changes(polled: &mut Polled, input: &Input, keys: &[u32], focus: (bool, bool)
     out
 }
 
-/// The runtime's poll: take the input, give the picture.
+/// The pages' picture, for `crate::compose` to draw; `None` without a host.
+pub fn picture() -> Option<&'static Shared> {
+    nui().map(|nui| &nui.picture)
+}
+
+/// Whether a page has the focus (then the pages are drawn even when nothing on them shows).
+pub fn focused() -> bool {
+    nui().is_some_and(|nui| nui.keys.load(Ordering::Acquire) || nui.cursor.load(Ordering::Acquire))
+}
+
+/// The runtime's poll: take the input, and say who has it ([`KEYBOARD`], [`POINTER`]).
 ///
 /// # Safety
-/// `input` and `frame` are valid for the call, `input.keys` points to `input.count` values and
-/// `buffer` to `capacity` writable bytes.
-pub unsafe fn poll(
-    input: *const Input,
-    frame: *mut Frame,
-    buffer: *mut u8,
-    capacity: usize,
-) -> isize {
-    let Some(nui) = nui() else { return HIDDEN };
-    if input.is_null() || frame.is_null() || buffer.is_null() {
-        return HIDDEN;
+/// `input` is valid for the call and `input.keys` points to `input.count` values.
+pub unsafe fn input(input: *const Input) -> u32 {
+    let Some(nui) = nui() else { return 0 };
+    if input.is_null() {
+        return 0;
     }
     // SAFETY: the caller's contract.
-    let (input, frame) = unsafe { (&*input, &mut *frame) };
+    let input = unsafe { &*input };
     if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
-        return HIDDEN;
+        return 0;
     }
     let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
         &[]
@@ -520,45 +515,22 @@ pub unsafe fn poll(
         // SAFETY: the caller's contract; at most 512 are read.
         unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
     };
-    let focus = (
-        nui.keys.load(Ordering::Acquire),
-        nui.cursor.load(Ordering::Acquire),
-    );
+    // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
+    // them) hold nothing, whatever their focus.
+    let focus = if crate::compose::drawn_lately() {
+        (
+            nui.keys.load(Ordering::Acquire),
+            nui.cursor.load(Ordering::Acquire),
+        )
+    } else {
+        (false, false)
+    };
     if let Ok(mut polled) = nui.polled.lock() {
         for message in changes(&mut polled, input, keys, focus) {
             nui.send(message);
         }
     }
-    frame.flags = u32::from(focus.0) | (u32::from(focus.1) << 1);
-    let Some(picture) = nui.picture.peek() else {
-        return if nui.shown.load(Ordering::Acquire) == 0 {
-            HIDDEN
-        } else {
-            KEEP
-        };
-    };
-    if !picture.visible && !focus.0 && !focus.1 {
-        nui.shown.store(0, Ordering::Release);
-        return HIDDEN;
-    }
-    frame.width = picture.width;
-    frame.height = picture.height;
-    if nui.shown.load(Ordering::Acquire) == picture.sequence {
-        return KEEP;
-    }
-    // SAFETY: the caller's contract.
-    let output = unsafe { std::slice::from_raw_parts_mut(buffer, capacity) };
-    match nui.picture.read(output) {
-        Some(read) => {
-            nui.shown.store(read.sequence, Ordering::Release);
-            frame.width = read.width;
-            frame.height = read.height;
-            (read.width as usize * read.height as usize * 4) as isize
-        }
-        // Being written, or larger than the runtime takes: next poll.
-        None if nui.shown.load(Ordering::Acquire) == 0 => HIDDEN,
-        None => KEEP,
-    }
+    (if focus.0 { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
 }
 
 #[cfg(test)]
@@ -677,11 +649,9 @@ mod tests {
         // The host was never started in the test environment.
         let keys = [];
         let poll_input = input(&keys, 0, 0, 0, 0);
-        let mut frame = Frame::default();
-        let mut buffer = [0u8; 16];
         // SAFETY: valid pointers for the call.
-        let result = unsafe { poll(&poll_input, &mut frame, buffer.as_mut_ptr(), buffer.len()) };
-        assert_eq!(result, HIDDEN);
+        assert_eq!(unsafe { super::input(&poll_input) }, 0);
+        assert!(picture().is_none() && !focused());
         assert!(callbacks().is_empty() && pages().is_empty() && !waiting());
         release_focus();
         unload("hud");

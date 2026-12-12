@@ -73,9 +73,9 @@ runs in the game's process:
 server ── UI / BLOB (files by hash) ──────────────▶ romevi-client.dll ── page, messages, input ─▶ romevi-nui.exe
        ── STATE "+n", PULL (messages, focus, replies) ▶   (session thread)                          (Servo, one view,
        ◀─ PUSH (callbacks) ────────────────────────────                    ◀─ callbacks ──────────   a frame a resource)
-                                                    romevi_nui_v1 ◀── picture (shared memory, BGRA premultiplied)
-                                                         │
-                                                    game runtime: draws it over the frame, gives keys and mouse
+                                                    compose.rs ◀── picture (shared memory, BGRA premultiplied)
+                                                         │ romevi_present_v1: draws it into the frame
+                                                    game runtime ── romevi_input_v1: keys and mouse ─▶ DLL
 ```
 
 1. **Files.** The session thread lists the running resources every 5 seconds, asks `UI <name>` for
@@ -92,10 +92,19 @@ server ── UI / BLOB (files by hash) ─────────────�
    file to the host's web server (with a token only the page knows), held there until the server
    answers, and travels as a packet (`PUSH`). Packets from the server wait in a queue the game
    empties with `PULL` when `STATE` ends with `+<count>`.
-4. **Picture and input.** The runtime calls `romevi_nui_v1` on every input poll. It gets the
-   newest picture when it changed (nothing when every page is transparent and none has the
-   focus), and the DLL forwards the mouse and keyboard to the host while a page has the focus:
-   `SetNuiFocus(player, true, false)` gives the keyboard, `true, true` the mouse as well.
+4. **Picture and input.** The runtime knows nothing of pages. It calls two hooks of the DLL
+   (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
+   once a frame on both of its present paths (with frame generation too), hands over the
+   Direct3D 12 device, its open command list and the back buffer (a render target), after the
+   game's picture and before the runtime's own panels: `compose.rs` copies the newest picture
+   into a texture when it changed and blends it over the whole frame (premultiplied alpha; on
+   HDR10 converted to PQ at the runtime's paper white). It draws nothing when every page is
+   transparent and none has the focus, and the objects the list uses go to the runtime's `keep`,
+   which holds them until the list has run. `romevi_input_v1`, on every input poll, gives the
+   keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
+   answers who has them: `SetNuiFocus(player, true, false)` gives the keyboard, `true, true` the
+   mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
+   focus. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
 
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,
@@ -126,9 +135,10 @@ Servo plays an element once, and an MP3 that reaches its end with `loop` set abo
 ended element again by loading it afresh.
 
 The picture is read back from the engine and copied twice on the CPU (engine to shared memory,
-shared memory to the runtime's texture) only when it changed. That is simple, works the same
+shared memory to an upload buffer for the frame's texture) only when it changed. That is simple, works the same
 under Proton, and costs nothing while pages are still; sharing a GPU texture with the runtime
-is the next step if animated full-screen pages prove too slow.
+is the next step if animated full-screen pages prove too slow. `compose.rs`'s test draws on
+Direct3D 12's software device (WARP) and reads the frame back.
 
 ## Build and test
 

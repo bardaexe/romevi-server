@@ -2,6 +2,7 @@
 //! save scope (`romevi_storage_context_v1`) and calls `romevi_attach_host_v1` before the game starts.
 pub use romevi_abi as abi;
 pub mod attach;
+pub mod compose;
 mod features;
 pub mod launcher;
 mod log;
