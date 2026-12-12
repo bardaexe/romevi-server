@@ -3,6 +3,12 @@ use romevi_script::{Runtime, Side, Outbound, ScriptPlayer};
 use romevi_session::{Error, FRAME_LIMIT, resource::{self, Event}};
 use super::{catalog::{self, Bundle}, storage};
 
+/// To a player: the answer to their command, as text.
+const COMMAND_REPLY:&str="romevi:commandReply";
+/// To a player: a resource moved them to `[x, y, z]`.
+const TELEPORT:&str="romevi:teleport";
+const NOT_PERMITTED:&str="Command unavailable or not permitted.";
+
 pub(super) struct Host {
     world:Option<std::sync::Weak<crate::Shared>>,
     entries:super::entry::Entries,
@@ -31,7 +37,8 @@ impl Drop for Host{
 pub(super) enum WorldAction {
     Moderate(crate::moderation::Command),
     Enter{player:u64,connection:u64,prepared:super::entry::Prepared},
-    Character(u64,bool),
+    /// Hide the player until a resource spawns them (again).
+    Despawn(u64),
     Teleport(u64, [f32; 3]),
 }
 
@@ -103,7 +110,7 @@ impl Host {
     }
     pub fn entered(&mut self,source:u64,prepared:&super::entry::Prepared){
         if let Some(event)=self.entries.confirm(source,prepared){
-            self.runtime.lifecycle(&Event{name:"dar:nativeEntered".into(),args:Vec::new()},source);
+            self.runtime.lifecycle(&event,source);
             if let Some(queue)=self.queues.get_mut(&source){if queue.len()==resource::MAX_PENDING{queue.pop_front();}queue.push_back(event);}
         }
     }
@@ -145,25 +152,24 @@ impl Host {
                 while rate.front().is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1)) { rate.pop_front(); }
                 if rate.len() >= resource::MAX_EVENTS_PER_SECOND { return Err(Error::Rate); }
                 rate.push_back(now);
-                if event.name=="dar:chatCommand"{
+                if event.name==romevi_script::COMMAND_EVENT{
                     let [serde_json::Value::String(command)]=event.args.as_slice() else{return Err(Error::BadFrame);};
                     if command.len()>1024||!command.starts_with('/')||command.chars().any(char::is_control){return Err(Error::BadFrame);}
-                    let authorized=self.runtime.export_boolean("dar_core","isAdmin",source).map_err(|error|{eprintln!("Command authorization failed: {error}");Error::Resource})?;
+                    let authorized=self.players.get(&source).is_some_and(|player|player.admin);
                     if let Some(result)=crate::moderation::parse(command,source,&self.connections){
                         if !authorized{
-                            self.system(source,"Command unavailable or not permitted.");
+                            self.reply(source,NOT_PERMITTED);
                         }
-                        else {match result{Ok(command)=>self.actions.push(WorldAction::Moderate(command)),Err(error)=>self.system(source,error)}}
+                        else {match result{Ok(command)=>self.actions.push(WorldAction::Moderate(command)),Err(error)=>self.reply(source,error)}}
                         return Ok("OK".into());
                     }
                     if let Err(error)=self.runtime.command(source,command,authorized){
                         eprintln!("Player command refused: {error}");
-                        let reply=Event::new("dar:chatLine",vec![serde_json::json!({"author":"Server","text":"Command unavailable or not permitted.","system":true})])?;
-                        if let Some(queue)=self.queues.get_mut(&source){if queue.len()==resource::MAX_PENDING{queue.pop_front();}queue.push_back(reply);}
+                        self.reply(source,NOT_PERMITTED);
                     }
                     return Ok("OK".into());
                 }
-                if event.name=="dar:characterNativeReady" {
+                if event.name==super::entry::SPAWNED {
                     let prepared=self.entries.acknowledgement(source,&event.args,now).ok_or(Error::Resource)?;
                     self.actions.push(WorldAction::Enter{player:source,connection:self.connections.get(&source).copied().unwrap_or(0),prepared});
                     return Ok("OK".into());
@@ -203,14 +209,7 @@ impl Host {
             for event in events {
                 match event {
                     Outbound::Local(event) => self.runtime.dispatch(&event, None),
-                    Outbound::Client { target, mut event } => {
-                        if let Ok(id)=u64::try_from(target){
-                            if event.name=="dar:characterSelected"{
-                                if let Err(error)=self.entries.selected(id,&mut event,Instant::now()){eprintln!("Native character preparation rejected: {}",error.code());}
-                                drops.push(WorldAction::Character(id,false));
-                            }
-                            else if event.name=="dar:characterRequired"{self.entries.remove(id);drops.push(WorldAction::Character(id,false));}
-                        }
+                    Outbound::Client { target, event } => {
                         for (id, queue) in &mut self.queues {
                             if target == -1 || u64::try_from(target).ok() == Some(*id) {
                                 if queue.len() == resource::MAX_PENDING { queue.pop_front(); eprintln!("Script event queue overflow: player={id}"); }
@@ -228,10 +227,20 @@ impl Host {
                     Outbound::Teleport { player, coords } => {
                         if let Some(queue) = self.queues.get_mut(&player) {
                             if queue.len() == resource::MAX_PENDING { queue.pop_front(); eprintln!("Script event queue overflow: player={player}"); }
-                            queue.push_back(Event { name: "dar:teleport".into(), args: vec![serde_json::json!(coords)] });
+                            queue.push_back(Event { name: TELEPORT.into(), args: vec![serde_json::json!(coords)] });
                             drops.push(WorldAction::Teleport(player, coords));
                         }
                     },
+                    Outbound::Spawn { player, position, heading } => {
+                        drops.push(WorldAction::Despawn(player));
+                        let Some(spawn)=super::entry::pose(position,heading) else{eprintln!("Spawn refused: player={player} is not placed on the map");continue;};
+                        if !self.queues.contains_key(&player){continue;}
+                        match self.entries.prepare(player,spawn,Instant::now()){
+                            Ok(event)=>{if let Some(queue)=self.queues.get_mut(&player){if queue.len()==resource::MAX_PENDING{queue.pop_front();}queue.push_back(event);}},
+                            Err(error)=>eprintln!("Spawn refused: {}",error.code()),
+                        }
+                    },
+                    Outbound::Despawn { player } => {self.entries.remove(player);drops.push(WorldAction::Despawn(player));},
                     Outbound::Server(_) => {},
                     Outbound::Log{resource,message}=>eprintln!("[Lua {resource}] {message}"),
                 }
@@ -276,11 +285,12 @@ impl Host {
         Ok(())
     }
 
-    pub(super) fn system(&mut self,player:u64,text:&str){
+    /// The answer to a player's command (the server console prints it). A resource shows it.
+    pub(super) fn reply(&mut self,player:u64,text:&str){
         if player==0{eprintln!("{text}");return;}
         if let Some(queue)=self.queues.get_mut(&player){
             if queue.len()==resource::MAX_PENDING{queue.pop_front();}
-            queue.push_back(Event{name:"dar:chatLine".into(),args:vec![serde_json::json!({"author":"Server","text":text,"system":true})]});
+            queue.push_back(Event{name:COMMAND_REPLY.into(),args:vec![serde_json::json!(text)]});
         }
     }
 }

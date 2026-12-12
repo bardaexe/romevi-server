@@ -107,8 +107,8 @@ fn net_registration_source_reset_and_scheduled_threads_are_observed() {
 #[test]
 fn shared_object_exports_keep_functions_across_resource_states() {
     let mut runtime = Runtime::new(Side::Client);
-    runtime.start(&bundle("dar_core", "local count=0; exports('getSharedObject',function() return { add=function(n) count=count+n; return count end } end)"), None).unwrap();
-    runtime.start(&bundle("consumer", "local DAR=exports.dar_core:getSharedObject(); assert(DAR.add(4)==4); assert(DAR.add(3)==7)"), None).unwrap();
+    runtime.start(&bundle("core", "local count=0; exports('getSharedObject',function() return { add=function(n) count=count+n; return count end } end)"), None).unwrap();
+    runtime.start(&bundle("consumer", "local core=exports.core:getSharedObject(); assert(core.add(4)==4); assert(core.add(3)==7)"), None).unwrap();
     runtime.stop("consumer").unwrap();
-    runtime.start(&bundle("consumer", "local DAR=exports.dar_core:getSharedObject(); assert(DAR.add(2)==9)"), None).unwrap();
+    runtime.start(&bundle("consumer", "local core=exports.core:getSharedObject(); assert(core.add(2)==9)"), None).unwrap();
 }

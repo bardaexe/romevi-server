@@ -316,3 +316,24 @@ fn self_damage_and_out_of_range_or_old_world_player_hits_are_refused(){
     for frame in [format!("HITS 0 1 p{}:100",target.id),format!("HITS 0 1 p{}:100",shooter.id),format!("HITS 1 1 p{}:100",target.id)]{shared.request(&shooter,&frame).unwrap();}
     for member in [&shooter,&target]{let snapshot=parse_snapshot(&shared.request(member,"POLL").unwrap()).unwrap();let health=snapshot.players.into_iter().find(|player|player.id==member.id).and_then(|player|player.motion?.transform?.combat()).unwrap().health;assert_eq!(health,200);}
 }
+
+#[test]
+fn the_owner_and_listed_accounts_are_admins_and_no_one_else(){
+    let server=bind(4);
+    server.set_accounts(auth::Auth::new(accounts::Store::in_memory(),auth::portal::testing::keys()).expect("accounts"));
+    let store=server.shared.accounts.get().expect("accounts on").store();
+    let key=store.ticket_key().expect("key");
+    let join_as=|account:&str|{
+        let profile=store.sign_in(account,account,0).expect("profile");
+        join(&server.shared,&format!("JOIN {VERSION} guest x - {}",key.issue(profile.id,u64::MAX/2))).expect("signed in").id
+    };
+    let (owner,listed,other)=(join_as("owner-1"),join_as("friend-2"),join_as("player-3"));
+    let plain=join(&server.shared,&format!("JOIN {VERSION} guest plain -")).expect("plain").id;
+    let admins=|server:&Server|{let lobby=server.shared.lobby.lock().unwrap();[owner,listed,other,plain].map(|id|server.shared.is_admin(&lobby.seats[&id]))};
+    assert_eq!(admins(&server),[false;4]);
+    server.set_admins(Some("owner-1".into()),["friend-2".to_owned()]);
+    assert_eq!(admins(&server),[true,true,false,false]);
+    // A portal that does not name the owner leaves only the listed admins.
+    server.set_admins(None,["friend-2".to_owned()]);
+    assert_eq!(admins(&server),[false,true,false,false]);
+}

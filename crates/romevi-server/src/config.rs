@@ -30,6 +30,10 @@ pub struct Settings {
     pub voice_radius: Option<f32>,
     /// From the portal (Servers → your server); never logged.
     pub license_key: Option<String>,
+    /// Portal account ids that may run admin commands, from
+    /// `add_principal identifier.account:<id> group.admin` (usually in permissions.cfg).
+    /// The server's owner is always an admin and needs no line.
+    pub admins: Vec<String>,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.
@@ -122,6 +126,24 @@ impl Settings {
                     self.starts.push(name.clone());
                 }
             }
+            "add_principal" => {
+                let [principal, group] = tail else {
+                    bail!("add_principal needs an identifier and a group: add_principal identifier.account:<portal account id> group.admin");
+                };
+                let account = principal
+                    .strip_prefix("identifier.account:")
+                    .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+                    .context("the identifier must be identifier.account:<portal account id>")?;
+                if group != "group.admin" {
+                    bail!("only group.admin is supported");
+                }
+                if !self.admins.iter().any(|known| known == account) {
+                    if self.admins.len() >= 256 {
+                        bail!("at most 256 admins");
+                    }
+                    self.admins.push(account.to_owned());
+                }
+            }
             "endpoint_add_tcp" => {
                 let [value] = tail else {
                     bail!("one TCP endpoint supported");
@@ -193,12 +215,12 @@ mod tests {
         let mut settings = Settings::default();
         let root = Path::new(".");
         let mut stack = Vec::new();
-        for name in ["base", "es_extended", "base"] {
+        for name in ["base", "core", "base"] {
             settings
                 .directive(root, &["ensure".into(), name.into()], &mut stack)
                 .unwrap();
         }
-        assert_eq!(settings.starts, ["base", "es_extended"]);
+        assert_eq!(settings.starts, ["base", "core"]);
         assert!(settings
             .directive(
                 root,
@@ -237,13 +259,19 @@ mod tests {
         assert_eq!(Settings::initialize(&root).unwrap().len(), 2);
         std::fs::write(
             root.join("server.cfg"),
-            "sv_hostname \"Owner's server\"\nexec permissions.cfg\nensure dar_core\n",
+            "sv_hostname \"Owner's server\"\nexec permissions.cfg\nensure core\n",
         )
         .unwrap();
         assert!(Settings::initialize(&root).unwrap().is_empty());
         let settings = Settings::load(&root.join("server.cfg")).unwrap();
         assert_eq!(settings.hostname.as_deref(), Some("Owner's server"));
-        assert_eq!(settings.starts, ["dar_core"]);
+        assert_eq!(settings.starts, ["core"]);
+        std::fs::write(root.join("permissions.cfg"), "add_principal identifier.account:3f2a-77 group.admin\nadd_principal identifier.account:3f2a-77 group.admin\n").unwrap();
+        assert_eq!(Settings::load(&root.join("server.cfg")).unwrap().admins, ["3f2a-77"]);
+        for bad in ["add_principal identifier.romevi:7 group.admin", "add_principal identifier.account:3f2a group.mod", "add_ace group.admin command allow"] {
+            std::fs::write(root.join("permissions.cfg"), format!("{bad}\n")).unwrap();
+            assert!(Settings::load(&root.join("server.cfg")).is_err(), "{bad}");
+        }
         std::fs::write(root.join("permissions.cfg"), "exec server.cfg\n").unwrap();
         assert!(Settings::load(&root.join("server.cfg")).is_err());
         std::fs::remove_dir_all(root).unwrap();

@@ -1,23 +1,24 @@
 //! Which save scope the game runs with. The runtime asks before the game loads its saves: a
-//! roleplay world (32 hex characters, kept in lower case) or none.
+//! server's world (32 hex characters, kept in lower case) or none (single player).
 
 use std::sync::OnceLock;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Scope {
-    /// No roleplay world.
+    /// Single player: the game's own saves.
     None,
-    Roleplay(String),
+    /// Online: the saves of this server's world, apart from single-player ones.
+    Server(String),
 }
 
 static SCOPE: OnceLock<Scope> = OnceLock::new();
 
 /// Check what the runtime passes. `None` refuses it.
-pub fn parse(roleplay: u32, world: &[u8]) -> Option<Scope> {
-    match roleplay {
+pub fn parse(online: u32, world: &[u8]) -> Option<Scope> {
+    match online {
         0 if world.is_empty() => Some(Scope::None),
         1 if world.len() == 32 && world.iter().all(u8::is_ascii_hexdigit) => {
-            Some(Scope::Roleplay(String::from_utf8_lossy(world).to_ascii_lowercase()))
+            Some(Scope::Server(String::from_utf8_lossy(world).to_ascii_lowercase()))
         }
         _ => None,
     }
@@ -40,7 +41,7 @@ mod tests {
     #[test]
     fn only_a_32_hex_world_or_no_world() {
         assert_eq!(parse(0, b""), Some(Scope::None));
-        assert_eq!(parse(1, b"0123456789ABCDEF0123456789abcdef"), Some(Scope::Roleplay("0123456789abcdef0123456789abcdef".into())));
+        assert_eq!(parse(1, b"0123456789ABCDEF0123456789abcdef"), Some(Scope::Server("0123456789abcdef0123456789abcdef".into())));
         assert_eq!(parse(1, b"0123456789abcdef"), None);
         assert_eq!(parse(1, b"0123456789abcdef0123456789abcdeg"), None);
         assert_eq!(parse(0, b"x"), None);

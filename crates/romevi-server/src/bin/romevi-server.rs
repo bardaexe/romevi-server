@@ -152,6 +152,9 @@ fn serve(options: ServeOptions) -> Result<()> {
     println!("Player profiles · {} · sign-in key {} · accounts from {}", accounts.display(), profiles.public_key(), profiles.portal());
     server.set_accounts(profiles);
     if let Some(directory)=directory{server.advertise(directory,public_game_port)?;println!("Advertising to directory {directory}; online access uses accounts and live launcher sessions");}
+    // The license's owner is always an admin; permissions.cfg names any others.
+    if lease.owner.is_none(){eprintln!("The portal did not name this server's owner; only permissions.cfg's admins can run admin commands");}
+    server.set_admins(lease.owner.clone(),settings.admins.clone());
     server.keep_lease(license.clone(),report,lease)?;
     ctrlc::set_handler(move||{license.release();std::process::exit(0);}).context("installing the shutdown handler")?;
     println!("Licensed · listed on the portal while running");

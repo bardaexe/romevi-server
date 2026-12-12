@@ -67,7 +67,8 @@ pub struct ServerOptions {
 /// The server's own record of one seat, beside the `Player` every member sees.
 struct Seat {
     datagram:Option<datagrams::Peer>,
-    character_ready:bool,
+    /// A resource spawned the player and their game confirmed it (`SpawnPlayer`).
+    spawned:bool,
     launcher:Option<String>,
     /// The secret that resumes this seat.
     token: String,
@@ -87,8 +88,9 @@ struct Seat {
     standing: Standing,
     /// The player profile (from their portal account) a sign-in ticket proved,
     /// when the member joined with one.
-    #[allow(dead_code)]
     profile: Option<u64>,
+    /// That profile's portal account, which decides whether the player is an admin.
+    account: Option<String>,
 }
 
 struct Lobby {
@@ -123,7 +125,14 @@ struct Shared {
     accounts: std::sync::OnceLock<auth::Auth>,
     resources: std::sync::OnceLock<resources::Service>,
     voice: std::sync::OnceLock<Mutex<voice::Relay>>,
+    /// Who may run admin commands: the server's owner and permissions.cfg's admins.
+    admins: std::sync::RwLock<Admins>,
 }
+
+/// Portal account ids with admin rights. Never stored: the owner comes from the license's
+/// lease at every start, the rest from permissions.cfg.
+#[derive(Default)]
+struct Admins { owner: Option<String>, listed: std::collections::BTreeSet<String> }
 
 impl Server {
     pub fn bind(options: ServerOptions) -> io::Result<Self> {
@@ -160,6 +169,7 @@ impl Server {
             accounts: std::sync::OnceLock::new(),
             resources: std::sync::OnceLock::new(),
             voice: std::sync::OnceLock::new(),
+            admins: Default::default(),
             lobby: Mutex::new(Lobby {
                 players: BTreeMap::new(),
                 seats: BTreeMap::new(),
@@ -271,8 +281,23 @@ impl Drop for Member<'_> {
     }
 }
 
+impl Server {
+    /// Who may run admin commands: the server's owner (the portal account that holds the
+    /// license) and the portal accounts permissions.cfg names. Replaces the earlier list.
+    pub fn set_admins(&self, owner: Option<String>, listed: impl IntoIterator<Item = String>) {
+        let mut admins = self.shared.admins.write().unwrap_or_else(|e| e.into_inner());
+        *admins = Admins { owner, listed: listed.into_iter().collect() };
+    }
+}
+
 impl Shared {
-    fn requires_character(&self)->bool{self.account_only.load(Ordering::Acquire)||self.resources.get().is_some()}
+    /// The seat's player signed in with an admin's portal account.
+    fn is_admin(&self, seat: &Seat) -> bool {
+        let Some(account) = seat.account.as_deref() else { return false };
+        let admins = self.admins.read().unwrap_or_else(|e| e.into_inner());
+        admins.owner.as_deref() == Some(account) || admins.listed.contains(account)
+    }
+    fn requires_spawn(&self)->bool{self.account_only.load(Ordering::Acquire)||self.resources.get().is_some()}
     fn expire_lobby(&self,lobby:&mut Lobby){
         lobby.expire(Instant::now());
         if self.require_launcher.load(Ordering::Acquire){let revoked=lobby.seats.iter().filter_map(|(id,seat)|(!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))).then_some(*id)).collect::<Vec<_>>();for id in revoked{lobby.remove(id);}}
@@ -280,7 +305,7 @@ impl Shared {
     fn world_players(&self,lobby:&Lobby)->Vec<(u64,[f32;3])>{
         lobby.players.values().filter_map(|player|{
             let seat=lobby.seats.get(&player.id)?;
-            if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.requires_character()&&!seat.character_ready){return None;}
+            if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.requires_spawn()&&!seat.spawned){return None;}
             if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)){return None;}
             Some((player.id.get(),player.motion?.transform?.position()))
         }).collect()
@@ -355,7 +380,7 @@ impl Shared {
     /// What a sign-in ticket proves: the profile id and its name. No ticket,
     /// or a server without player profiles, proves nothing; a ticket that
     /// does not check out is refused.
-    fn signed_in(&self, ticket: Option<&str>) -> Result<Option<(u64, String)>, Error> {
+    fn signed_in(&self, ticket: Option<&str>) -> Result<Option<(u64, String, String)>, Error> {
         let (Some(ticket), Some(accounts)) = (ticket, self.accounts.get()) else {
             return Ok(None);
         };
@@ -364,7 +389,7 @@ impl Shared {
         let id = store.ticket_key().map_err(|_| Error::Ticket)?.check(ticket, now).map_err(|_| Error::Ticket)?;
         let profile = store.profile(id).map_err(|_| Error::Ticket)?.ok_or(Error::Ticket)?;
         if store.is_banned(id).map_err(|_|Error::Ticket)? { return Err(Error::Banned); }
-        Ok(Some((id, profile.name)))
+        Ok(Some((id, profile.name, profile.account)))
     }
 
     /// `JOIN <version> guest <name> <key> [ticket] [lease]`. Every other
@@ -401,11 +426,11 @@ impl Shared {
             return Err(Error::Key);
         }
         let signed = self.signed_in(ticket)?;
-        let profile = signed.as_ref().map(|(id, _)| *id);
+        let profile = signed.as_ref().map(|(id, _, _)| *id);
         self.authorize_profile(profile)?;
         if self.require_launcher.load(Ordering::Acquire) && !launcher.is_some_and(|lease|self.launchers.valid(lease,profile)){return Err(Error::Launcher);}
         let name = match &signed {
-            Some((_, profile_name)) if validate_name(profile_name).is_ok() => profile_name.as_str(),
+            Some((_, profile_name, _)) if validate_name(profile_name).is_ok() => profile_name.as_str(),
             _ => name,
         };
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -434,7 +459,7 @@ impl Shared {
             id,
             Seat {
                 datagram:None,
-                character_ready:false,
+                spawned:false,
                 launcher:launcher.map(str::to_owned),
                 token: token.clone(),
                 connection,
@@ -445,6 +470,7 @@ impl Shared {
                 nearby_at: None,
                 standing: Standing::default(),
                 profile,
+                account: signed.as_ref().map(|(_, _, account)| account.clone()),
             },
         );
         lobby.revision = lobby.revision.saturating_add(1);
@@ -494,7 +520,7 @@ impl Shared {
         seat.token = token.clone();
         seat.connection = connection;
         seat.left = None;
-        seat.character_ready=false;seat.loaded=None;seat.motion.restart();
+        seat.spawned=false;seat.loaded=None;seat.motion.restart();
         if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}
         lobby.revision = lobby.revision.saturating_add(1);
         eprintln!("Player {} reconnected",id.get());
@@ -568,7 +594,7 @@ impl Shared {
                 // motion that passes the server's checks.
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
-                        if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_character()&&!seat.character_ready){return false;}
+                        if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_spawn()&&!seat.spawned){return false;}
                         seat.motion.accept(motion.transform,now)
                     });
                 if accepted {
@@ -596,11 +622,11 @@ impl Shared {
                 }
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 let world = lobby.world_epoch;
-                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)&&(!self.requires_character()||seat.character_ready)) {
+                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)&&(!self.requires_spawn()||seat.spawned)) {
                     let now = Instant::now();
                     for hit in hits {
                         let target=match hit{Hit::Player(id,_)|Hit::Local(id,_)=>Some(id),Hit::Hostile{..}=>None};
-                        if self.requires_character()&&target.is_some_and(|id|!lobby.seats.get(&id).is_some_and(|seat|seat.character_ready)){continue;}
+                        if self.requires_spawn()&&target.is_some_and(|id|!lobby.seats.get(&id).is_some_and(|seat|seat.spawned)){continue;}
                         lobby.hit(member.id,hit,now);
                     }
                     lobby.revision = lobby.revision.saturating_add(1);

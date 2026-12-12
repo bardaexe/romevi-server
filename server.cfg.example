@@ -1,8 +1,9 @@
-sv_hostname "Leonida Roleplay"
+sv_hostname "My ROME VI server"
 
 endpoint_add_tcp "127.0.0.1:46060"
 endpoint_add_udp "127.0.0.1:46060"
 
 sv_maxclients 8
+exec permissions.cfg
 set voice_radius 30
 set license_key ""

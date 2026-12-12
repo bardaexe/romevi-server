@@ -46,13 +46,32 @@ endpoint; each signs players
 in through the portal, and a player's profile id is the same on each.
 
 `sv_maxclients` sets the player limit (2 to 8 in this build; the license's plan
-may allow fewer). Roleplay with the framework requires a verified sign-in and selected
-server character; unsigned LAN guests cannot create persistent characters.
-The spawn point comes from your resources (measured coordinates and a heading
-in radians); a missing or invalid spawn keeps native entry blocked. Character selection generates a connection-scoped nonce; the
-client acknowledges it after applying the character, spawn and isolation.
-Only the matching confirmation enables movement. Reconnect invalidates the old
-acknowledgement. Pending characters do not receive periodic job paychecks.
+may allow fewer).
+
+## What the server does and what resources do
+
+The server has no gamemode or framework built in: chat, characters, jobs, money and
+spawn points are all resources. It gives them these:
+
+- **Spawning.** Players are hidden until a resource spawns them:
+  `SpawnPlayer(source, x, y, z, heading)` (heading in radians). The player's game
+  gets `romevi:spawn` with `{ x, y, z, heading }` and a one-time token, puts the
+  player there, and answers `TriggerServerEvent("romevi:spawned", token)`. Only
+  then are they shown, and resources on both sides get `romevi:playerSpawned`. A
+  wrong, old or reused token is refused; reconnecting needs a new spawn.
+  `DespawnPlayer(source)` hides the player again.
+- **Admins.** The server's owner (the portal account holding the license) is always
+  an admin; `permissions.cfg` adds others with
+  `add_principal identifier.account:<portal account id> group.admin`.
+  `IsPlayerAdmin(source)` tells resources. Commands registered as restricted
+  (`RegisterCommand(name, handler, true)`) and `/kick`, `/ban`, `/unban` need an admin.
+- **Commands.** A client resource sends one with `ExecuteCommand("/name args")`;
+  the answer to a refused or moderation command arrives as `romevi:commandReply`.
+- **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
+  `romevi:teleport` with `[x, y, z]`.
+
+Event names starting `romevi:` belong to the server.
+
 Player damage is applied in full, including lethal hits. The server checks
 active entry, loaded world, range and report rate, then applies health updates.
 Dead players cannot continue reporting player attacks. Native hit detection and health application must
@@ -184,8 +203,7 @@ The native population simulation adapter and measured population catalog remain
 integration work. A successful dedicated server build is not proof of working
 in-game traffic. Weather hash zero explicitly means unconfigured native weather.
 Native character appearance/spawn and hiding the single-player missions online
-are also unfinished; the current CND client keeps Roleplay gameplay blocked after
-character selection.
+are also unfinished.
 
 What a character looks like is a ped model your resources choose; no ped (Jason,
 Lucia or any other) is special to the server. Native model switching is still

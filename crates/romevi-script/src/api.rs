@@ -53,7 +53,7 @@ pub(crate) fn install(resource: &Resource, context: (&str, Side), game: Option<A
             state.outgoing.push_back(outbound); Ok(())
         })?)?;
     }
-    if context.1 == Side::Server { crate::api::players(resource)?; }
+    if context.1 == Side::Server { crate::api::players(resource)?; } else { commands(resource)?; }
     if let Some(game) = game { natives(resource, context.0, game)?; }
     let json = lua.create_table()?;
     json.set("encode", lua.create_function(|lua, value: Value| {
@@ -97,6 +97,26 @@ fn players(resource: &Resource) -> mlua::Result<()> {
         state.outgoing.push_back(Outbound::Teleport { player, coords }); Ok(())
     })?)?;
     let state = Arc::clone(&resource.state);
+    lua.globals().set("IsPlayerAdmin", lua.create_function(move |_, id: u64| {
+        Ok(state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.players.iter().any(|p| p.id == id && p.admin))
+    })?)?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("SpawnPlayer", lua.create_function(move |_, (player, x, y, z, heading): (u64, f32, f32, f32, Option<f32>)| {
+        let (position, heading) = ([x, y, z], heading.unwrap_or(0.0));
+        if !position.iter().all(|v| v.is_finite() && v.abs() <= 30000.0) || !heading.is_finite() || heading.abs() > std::f32::consts::TAU {
+            return Err(mlua::Error::runtime("invalid spawn: x, y, z within the map and a heading in radians"));
+        }
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 { return Err(mlua::Error::runtime("outgoing limit")); }
+        state.outgoing.push_back(Outbound::Spawn { player, position, heading }); Ok(())
+    })?)?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("DespawnPlayer", lua.create_function(move |_, player: u64| {
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 { return Err(mlua::Error::runtime("outgoing limit")); }
+        state.outgoing.push_back(Outbound::Despawn { player }); Ok(())
+    })?)?;
+    let state = Arc::clone(&resource.state);
     lua.globals().set("DropPlayer", lua.create_function(move |_, (player, reason): (u64, String)| {
         let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
         if state.outgoing.len() >= 256 || reason.len() > 256 { return Err(mlua::Error::runtime("drop limit")); }
@@ -109,6 +129,23 @@ fn players(resource: &Resource) -> mlua::Result<()> {
         state.commands.insert(name, (handler, restricted)); Ok(())
     })?)
 }
+
+/// Client side: run a command the server's resources registered, as this player.
+fn commands(resource: &Resource) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set("ExecuteCommand", lua.create_function(move |_, text: String| {
+        let text = text.trim().trim_start_matches('/');
+        if text.is_empty() || text.len() > 1023 || text.chars().any(char::is_control) { return Err(mlua::Error::runtime("invalid command")); }
+        let event = Event::new(COMMAND_EVENT, vec![serde_json::json!(format!("/{text}"))]).map_err(mlua::Error::external)?;
+        let mut state = state.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 { return Err(mlua::Error::runtime("outgoing event limit")); }
+        state.outgoing.push_back(Outbound::Server(event)); Ok(())
+    })?)
+}
+
+/// What a client's `ExecuteCommand` sends to the server.
+pub const COMMAND_EVENT: &str = "romevi:command";
 
 fn natives(resource: &Resource, owner:&str, game: Arc<dyn Game>) -> mlua::Result<()> {
     let lua = &resource.vm.lua;

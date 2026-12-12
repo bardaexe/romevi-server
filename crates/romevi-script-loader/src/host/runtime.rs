@@ -38,7 +38,7 @@ impl Host {
             }
         }
         for event in incoming {
-            if std::env::var("ROMEVI_ROLEPLAY_DIAGNOSTICS").as_deref()==Ok("1"){super::log("runtime",&format!("Incoming Lua event {} on {:?}, {} active resources",event.name,std::thread::current().id(),active.names.len()));}
+            if std::env::var("ROMEVI_SCRIPT_DIAGNOSTICS").as_deref()==Ok("1"){super::log("runtime",&format!("Incoming Lua event {} on {:?}, {} active resources",event.name,std::thread::current().id(),active.names.len()));}
             emit(generation,active.plugin.event(&event),&mut errors);
         }
         emit(generation,active.plugin.tick(active.started.elapsed()),&mut errors);

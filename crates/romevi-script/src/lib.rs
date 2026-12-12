@@ -10,4 +10,5 @@ mod scheduler;
 mod exports;
 mod commands;
 pub use runtime::{Runtime, Side, Outbound, Game, ScriptPlayer};
+pub use api::COMMAND_EVENT;
 pub use mlua;

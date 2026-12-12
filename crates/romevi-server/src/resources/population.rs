@@ -7,8 +7,8 @@ use crate::Shared;
 pub(super) fn install(lua:&Lua,owner:&str,server:Option<Weak<Shared>>)->mlua::Result<()>{
     let owner=owner.to_owned();
     lua.globals().set("SetWorldPopulation",lua.create_function(move|lua,entries:Table|{
-        let shared=server.as_ref().and_then(Weak::upgrade).ok_or_else(||mlua::Error::runtime("Roleplay world unavailable"))?;
-        let world=shared.world.get().ok_or_else(||mlua::Error::runtime("population requires a Roleplay world"))?;
+        let shared=server.as_ref().and_then(Weak::upgrade).ok_or_else(||mlua::Error::runtime("the world is unavailable"))?;
+        let world=shared.world.get().ok_or_else(||mlua::Error::runtime("population needs the server's world"))?;
         if entries.raw_len()>512{return Err(mlua::Error::runtime("population exceeds 512 entities"));}
         let mut spawns=Vec::new();
         for entry in entries.sequence_values::<Table>(){

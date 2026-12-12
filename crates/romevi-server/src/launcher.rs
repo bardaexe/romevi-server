@@ -62,7 +62,7 @@ impl Shared {
                     Some("open") if owner.is_none()=>{
                         // Released launchers also send `"role":"guest"`; there is no other role.
                         let ticket=request.get("ticket").and_then(Value::as_str).filter(|value|!value.is_empty());
-                        let authorized=self.signed_in(ticket).and_then(|signed|{let profile=signed.map(|(id,_)|id);self.authorize_profile(profile)?;Ok(profile)});
+                        let authorized=self.signed_in(ticket).and_then(|signed|{let profile=signed.map(|(id,_,_)|id);self.authorize_profile(profile)?;Ok(profile)});
                         let profile=match authorized{
                             Ok(profile)=>profile,
                             Err(Error::Banned)=>return seal(&cipher,&serde_json::json!({"error":"banned"})),

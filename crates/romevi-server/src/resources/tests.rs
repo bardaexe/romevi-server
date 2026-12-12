@@ -23,7 +23,7 @@ impl Drop for Fixture {
     fn drop(&mut self) { if let Err(error) = std::fs::remove_dir_all(&self.0) { eprintln!("fixture cleanup: {error}"); } }
 }
 pub(super) fn player(id: u64) -> ScriptPlayer {
-    ScriptPlayer { id, name: format!("p{id}"), identifier: Some(format!("romevi:{id}")), coords: Some([0.0,0.0,10.0]), dead: Some(false) }
+    ScriptPlayer { id, name: format!("p{id}"), identifier: Some(format!("romevi:{id}")), coords: Some([0.0,0.0,10.0]), admin: false, dead: Some(false) }
 }
 
 #[test]
@@ -139,3 +139,60 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     runtime.start(&scripts,None).unwrap();
 }
 
+
+#[test]
+fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms() {
+    let fixture = Fixture::new();
+    fixture.resource("spawner", "server_script 'server.lua'", "
+        AddEventHandler('playerJoining', function() SpawnPlayer(source, 1.0, 2.0, 10.0, 0.5) end)
+        AddEventHandler('romevi:playerSpawned', function() TriggerClientEvent('welcome', source) end)
+        RegisterNetEvent('later', function() DespawnPlayer(source) end)");
+    let mut host = fixture.host(&["spawner"]);
+    host.players(vec![player(1)]);
+    let names = |host: &Host| host.queues[&1].iter().map(|event| event.name.clone()).collect::<Vec<_>>();
+    // Hidden until confirmed; the game is told where, with a one-time token.
+    assert!(host.outgoing().iter().any(|action| matches!(action, super::host::WorldAction::Despawn(1))));
+    let spawn = host.queues[&1].iter().find(|event| event.name == "romevi:spawn").cloned().expect("spawn sent");
+    assert_eq!((spawn.args[0]["x"].as_f64(), spawn.args[0]["heading"].as_f64()), (Some(1.0), Some(0.5)));
+    let answer = |token: serde_json::Value| Event::new("romevi:spawned", vec![token]).unwrap().request().unwrap();
+    assert!(matches!(host.frame(1, &answer(serde_json::json!("not-the-token"))), Err(Error::Resource)));
+    assert_eq!(host.frame(1, &answer(spawn.args[1].clone())).unwrap(), "OK");
+    let prepared = host.outgoing().into_iter().find_map(|action| match action {
+        super::host::WorldAction::Enter { player: 1, prepared, .. } => Some(prepared),
+        _ => None,
+    }).expect("enter the world");
+    host.entered(1, &prepared);
+    host.outgoing();
+    assert!(names(&host).ends_with(&["romevi:playerSpawned".to_owned(), "welcome".to_owned()]), "{:?}", names(&host));
+    // A resource can take the player out again.
+    host.frame(1, &Event::new("later", vec![]).unwrap().request().unwrap()).unwrap();
+    assert!(host.outgoing().iter().any(|action| matches!(action, super::host::WorldAction::Despawn(1))));
+    assert!(matches!(host.frame(1, &answer(spawn.args[1].clone())), Err(Error::Resource)));
+}
+
+#[test]
+fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
+    let fixture = Fixture::new();
+    fixture.resource("tools", "server_script 'server.lua'", "
+        RegisterCommand('heal', function(player) TriggerClientEvent('healed', player) end, true)
+        RegisterCommand('wave', function(player) TriggerClientEvent('waved', player) end, false)
+        RegisterNetEvent('whoami', function() TriggerClientEvent('admin', source, IsPlayerAdmin(source)) end)");
+    let mut host = fixture.host(&["tools"]);
+    host.players(vec![player(1), ScriptPlayer { admin: true, ..player(2) }]);
+    let run = |host: &mut Host, id: u64, frame: &str| {
+        host.queues.get_mut(&id).unwrap().clear();
+        host.frame(id, &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!(frame)]).unwrap().request().unwrap()).unwrap();
+        host.frame(id, &Event::new("whoami", vec![]).unwrap().request().unwrap()).unwrap();
+        host.outgoing();
+        host.queues[&id].iter().map(|event| (event.name.clone(), event.args.first().cloned())).collect::<Vec<_>>()
+    };
+    let player_one = run(&mut host, 1, "/heal");
+    assert_eq!(player_one[0].0, "romevi:commandReply");
+    assert!(player_one.contains(&("admin".into(), Some(serde_json::json!(false)))));
+    assert!(run(&mut host, 1, "/wave").iter().any(|(name, _)| name == "waved"));
+    let admin = run(&mut host, 2, "/heal");
+    assert!(admin.iter().any(|(name, _)| name == "healed"));
+    assert!(admin.contains(&("admin".into(), Some(serde_json::json!(true)))));
+    // Kicking is an admin command too.
+    assert_eq!(run(&mut host, 1, "/kick 2 no")[0].0, "romevi:commandReply");
+}

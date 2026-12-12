@@ -65,12 +65,15 @@ pub struct Report {
     pub max_players: usize,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Lease {
     pub lease: Duration,
     pub heartbeat: Duration,
     /// The most players the owner's plan allows.
     pub max_players: usize,
+    /// The portal account that owns the license: always an admin on this server. Older
+    /// portals do not say.
+    pub owner: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -278,6 +281,11 @@ fn lease(reply: &Value) -> Result<Lease, PortalError> {
             .and_then(Value::as_u64)
             .and_then(|n| usize::try_from(n).ok())
             .ok_or_else(|| unexpected("lease"))?,
+        owner: reply
+            .get("owner_id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .map(str::to_owned),
     })
 }
 

@@ -91,11 +91,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
         let players = {
             let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
             lobby.expire(Instant::now());
-            lobby.players.values().filter_map(|player| {
-                let seat = lobby.seats.get(&player.id)?;
-                if seat.left.is_some() { return None; }
-                Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("romevi:{id}")), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()), dead: player.motion.and_then(|m|m.transform).map(|pose|pose.action().has(romevi_session::action::DEAD)||pose.combat().is_some_and(|combat|combat.health==0)) })
-            }).collect()
+            script_players(&server, &lobby)
         };
         host.players(players);
         synchronize_connections(&server,&mut host);
@@ -113,11 +109,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             // Refresh identities before dispatching any player event.
             let current = {
                 let lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                lobby.players.values().filter_map(|player| {
-                    let seat = lobby.seats.get(&player.id)?;
-                    if seat.left.is_some() { return None; }
-                    Some(ScriptPlayer { id: player.id.get(), name: player.name.clone(), identifier: seat.profile.map(|id| format!("romevi:{id}")), coords: player.motion.and_then(|m| m.transform).map(|p| p.position()), dead: player.motion.and_then(|m|m.transform).map(|pose|pose.action().has(romevi_session::action::DEAD)||pose.combat().is_some_and(|combat|combat.health==0)) })
-                }).collect()
+                script_players(&server, &lobby)
             };
             host.players(current);
             synchronize_connections(&server,&mut host);
@@ -137,6 +129,23 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
     }
 }
 
+/// The players as resources see them.
+fn script_players(server:&Shared,lobby:&crate::Lobby)->Vec<ScriptPlayer>{
+    lobby.players.values().filter_map(|player| {
+        let seat = lobby.seats.get(&player.id)?;
+        if seat.left.is_some() { return None; }
+        let pose = player.motion.and_then(|m| m.transform);
+        Some(ScriptPlayer {
+            id: player.id.get(),
+            name: player.name.clone(),
+            identifier: seat.profile.map(|id| format!("romevi:{id}")),
+            coords: pose.map(|p| p.position()),
+            dead: pose.map(|pose| pose.action().has(romevi_session::action::DEAD) || pose.combat().is_some_and(|combat| combat.health == 0)),
+            admin: server.is_admin(seat),
+        })
+    }).collect()
+}
+
 fn synchronize_connections(server:&Shared,host:&mut host::Host){
     let connections=server.lobby.lock().map(|lobby|lobby.seats.iter().filter(|(_,seat)|seat.left.is_none()&&seat.connection!=0).map(|(id,seat)|(id.get(),seat.connection)).collect::<Vec<_>>()).unwrap_or_default();
     for (id,connection) in connections{host.connection(id,connection);}
@@ -151,18 +160,18 @@ fn apply(server:&Shared,host:&mut host::Host){
             host::WorldAction::Enter{player,connection,prepared}=>{
                 let id=PlayerId::new(player);let epoch=lobby.world_epoch;
                 if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
-                    if !seat.character_ready{
+                    if !seat.spawned{
                         if !seat.motion.authorize_teleport(prepared.spawn,Instant::now()){continue;}
-                        seat.character_ready=true;
+                        seat.spawned=true;
                         if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(romevi_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
                     }
                     confirmations.push((player,prepared));
                 }
             },
-            host::WorldAction::Character(id,ready)=>{
+            host::WorldAction::Despawn(id)=>{
                 let id=PlayerId::new(id);
-                if let Some(seat)=lobby.seats.get_mut(&id){seat.character_ready=ready&&seat.profile.is_some();if !seat.character_ready{seat.motion.restart();}}
-                if !ready{if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
+                if let Some(seat)=lobby.seats.get_mut(&id){seat.spawned=false;seat.motion.restart();}
+                if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}
             },
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
@@ -178,8 +187,8 @@ fn apply(server:&Shared,host:&mut host::Host){
     for command in moderation{
         let source=command.source;
         match server.moderate(command){
-            Ok(message)=>host.system(source,&message),
-            Err(error)=>{eprintln!("Moderation command failed: {error:#}");host.system(source,"Moderation failed; check the target and server console.");},
+            Ok(message)=>host.reply(source,&message),
+            Err(error)=>{eprintln!("Moderation command failed: {error:#}");host.reply(source,"Moderation failed; check the target and server console.");},
         }
     }
     for (id,prepared) in confirmations{host.entered(id,&prepared);}

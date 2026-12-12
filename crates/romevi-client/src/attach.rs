@@ -23,12 +23,12 @@ const REFUSED: i32 = -1;
 /// # Safety
 /// `world` points to `length` readable bytes, or is null with `length` 0.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn romevi_storage_context_v1(roleplay: u32, world: *const u8, length: usize) -> i32 {
+pub unsafe extern "C" fn romevi_storage_context_v1(online: u32, world: *const u8, length: usize) -> i32 {
     if length > 32 || (world.is_null() && length != 0) {
         return REFUSED;
     }
     let world = if length == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(world, length) } };
-    match storage::parse(roleplay, world) {
+    match storage::parse(online, world) {
         Some(scope) if storage::accept(&scope) => OK,
         _ => REFUSED,
     }

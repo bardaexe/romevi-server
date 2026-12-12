@@ -1,3 +1,4 @@
-# Optional include for server.cfg. This is intentionally empty.
-# Trusted admin identities are configured by your resources.
-# FiveM add_ace/add_principal permissions are not implemented by this host.
+# Who may run admin commands (kick, ban and the commands resources restrict).
+# The server's owner, the portal account that holds the license, is always an admin.
+# Add more by their portal account id (romevi-server profiles lists the players' ids):
+# add_principal identifier.account:<portal account id> group.admin

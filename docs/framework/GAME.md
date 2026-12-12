@@ -17,7 +17,8 @@ calls `+0x3DEC110`.
 The runtime (`romevi_host.rs` in the runtime repository) loads the DLL named by
 `ROMEVI_CLIENT_DLL` before any game thread starts and calls, in order:
 
-1. `romevi_storage_context_v1(roleplay, world, len)` when exported: 0 accepts the save scope.
+1. `romevi_storage_context_v1(online, world, len)` when exported: 0 accepts the save scope
+   (`online` 1 with the server's 32-hex world id, or 0 with none for single player).
 2. `romevi_attach_host_v1(&HostV1)`: register hooks now; this is the only time it is allowed.
 3. `romevi_ui_v1` / `romevi_ui_bitmap_v1` each frame, when exported (see `crates/client/src/abi.rs`).
 
@@ -67,7 +68,7 @@ Natives must run inside a game script. The previous framework started one of its
    `1` with priority `100` (the qword `0x64_00000001` in the thread).
 4. Enter its scope: remember the current thread id (`+0x4F61F00(&id)`), make the owner current
    (`+0x66080(thread, 0, &saved, 1, 0)`), check the current id is now the owner's.
-5. Run the feature ticks, in order: Roleplay entry, player activation, Story isolation, other
-   players' avatars, phone, map, road measurement.
+5. Run the feature ticks, in order: spawn, player activation, hiding single-player missions,
+   other players' avatars, phone, map, road measurement.
 6. Leave (`+0x65FD0(&saved)`) and check the current thread id is the one remembered in step 4.
    A mismatch stops every native tick for the rest of the session.

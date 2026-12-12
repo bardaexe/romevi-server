@@ -14,6 +14,8 @@ pub struct ScriptPlayer {
     pub coords: Option<[f32; 3]>,
     /// Accepted server motion's death state; absent until a pose is available.
     pub dead: Option<bool>,
+    /// The server's owner, or listed as an admin in permissions.cfg.
+    pub admin: bool,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -25,6 +27,10 @@ pub enum Outbound {
     Local(Event),
     Drop { player: u64, reason: String },
     Teleport { player: u64, coords: [f32; 3] },
+    /// Put the player in the world here; the server shows them once their game confirms.
+    Spawn { player: u64, position: [f32; 3], heading: f32 },
+    /// Take the player out of the world until they are spawned again.
+    Despawn { player: u64 },
 }
 
 pub trait Game: Send + Sync {
