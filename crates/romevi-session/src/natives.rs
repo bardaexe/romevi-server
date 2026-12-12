@@ -120,6 +120,26 @@ pub struct Native {
 }
 
 impl Native {
+    /// Whether the native has a name, proven or proposed (`_NAME`). Only those run.
+    pub fn named(&self) -> bool {
+        self.confidence != "unnamed"
+    }
+
+    /// Why this native never runs, if it does not: only natives registered in the table
+    /// under a name do, and the ones known to crash the game are out.
+    pub fn refusal(&self) -> Option<String> {
+        if self.denied {
+            Some(format!("{} is refused: it crashes the game", self.name))
+        } else if !self.named() {
+            Some(format!(
+                "native 0x{:016X} is refused: it has no name in ROME VI's table, and only named natives run",
+                self.hash
+            ))
+        } else {
+            None
+        }
+    }
+
     /// The argument cells a call fills.
     pub fn cells(&self) -> usize {
         self.parameters.iter().map(|p| p.kind.cells()).sum()
@@ -369,8 +389,8 @@ fn mistake(native: &Native, index: usize, expected: &str) -> String {
 /// Arguments left off the end are zero: `0`, `false`, no entity, the origin, an empty string,
 /// and for a pointer parameter a buffer the game makes.
 pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
-    if native.denied {
-        return Err(format!("{} is refused: it crashes the game", native.name));
+    if let Some(refusal) = native.refusal() {
+        return Err(refusal);
     }
     let mut given = given.iter().peekable();
     let mut args = Vec::with_capacity(native.parameters.len());
@@ -515,8 +535,8 @@ fn as_float(cell: u64) -> f64 {
 /// Lay out wire arguments (see [`prepare`]) for `native`'s handler. Nothing is taken on trust:
 /// a value of the wrong kind is refused, and no cell is ever an address the server chose.
 pub fn marshal(native: &Native, args: &[Value]) -> Result<Call, String> {
-    if native.denied {
-        return Err(format!("{} is refused", native.name));
+    if let Some(refusal) = native.refusal() {
+        return Err(refusal);
     }
     if args.len() != native.parameters.len() {
         return Err(format!(
@@ -902,6 +922,37 @@ mod tests {
     }
 
     #[test]
+    fn only_natives_registered_under_a_name_run() {
+        let table = table();
+        let unnamed: Vec<&Native> = table.all().iter().filter(|n| !n.named()).collect();
+        assert_eq!(unnamed.len(), 11);
+        for native in unnamed {
+            // By its hash, the only way to name it: refused by the server and by the game.
+            let found = table.find(&format!("0x{:016X}", native.hash)).unwrap();
+            for error in [prepare(found, &[]), marshal(found, &[]).map(|_| Vec::new())] {
+                let error = error.unwrap_err();
+                assert!(
+                    error.contains("has no name") && error.contains("0x"),
+                    "{error}"
+                );
+            }
+        }
+        // A proposed name (`_NAME`) is a name, and a hash that maps to a named native is it.
+        let proposed = table
+            .all()
+            .iter()
+            .find(|n| n.named() && n.name.starts_with('_') && n.parameters.is_empty() && !n.denied)
+            .unwrap();
+        assert!(proposed.named() && proposed.refusal().is_none());
+        assert!(prepare(proposed, &[]).is_ok());
+        let heading = table.find("SET_ENTITY_HEADING").unwrap();
+        let by_hash = table.find(&format!("0x{:016X}", heading.hash)).unwrap();
+        assert!(prepare(by_hash, &[Value::Null, json!(1.0)]).is_ok());
+        // A hash nobody registered is no native at all.
+        assert!(table.find("0x0000000000000001").is_none());
+    }
+
+    #[test]
     fn natives_that_crash_the_game_are_refused_on_both_ends() {
         let table = table();
         let denied: Vec<&Native> = table.all().iter().filter(|n| n.denied).collect();
@@ -924,7 +975,7 @@ mod tests {
     fn every_native_can_be_laid_out_with_plain_values() {
         // Whatever the table says a native takes, a call for it can be built: no type in the
         // table is left without a way to pass it.
-        for native in table().all().iter().filter(|n| !n.denied) {
+        for native in table().all().iter().filter(|n| n.refusal().is_none()) {
             let given: Vec<Value> = native
                 .parameters
                 .iter()

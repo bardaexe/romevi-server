@@ -6,6 +6,7 @@
 //! game.
 
 pub mod frame;
+pub mod guard;
 pub mod image;
 pub mod natives;
 pub mod player;

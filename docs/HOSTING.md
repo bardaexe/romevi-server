@@ -543,8 +543,10 @@ end, false)
 
 - **Names.** Any name [the reference](natives/README.md) lists, in either spelling
   (`SET_ENTITY_HEALTH` or FiveM's `SetEntityHealth`), or the hash as a string
-  (`'0x742054EA53D89812'`). A name that starts with `_` was proposed by somebody without
-  proof, and 11 natives have no name yet and go by their hash. These are GTA VI's natives:
+  (`'0x742054EA53D89812'`). A hash only stands for the named native it belongs to: a native
+  runs only if the reference lists it under a name. A name that starts with `_` was
+  proposed by somebody without proof and counts; the 11 natives nobody has named
+  (`_0x…`) and hashes the reference does not know are refused. These are GTA VI's natives:
   many share a name with GTA V's, and some of those take other arguments. The reference
   gives each one's parameters as far as they are known.
 - **Arguments** are checked against the reference before anything is sent, and a mistake is
@@ -568,8 +570,12 @@ end, false)
 - **Trust.** The answer comes from the player's game, and a cheater controls their game.
   Use natives to show and to do; decide money, items and permissions from what the server
   itself knows.
-- **Care.** A native runs in the player's game exactly as given. Wrong arguments to the
-  wrong native can crash that game; the two natives known to always crash it are refused.
+- **Care.** A native runs in the player's game exactly as given. The game guards each
+  call: one that faults (a wrong handle, a bad pointer inside the game) fails with an
+  error naming the native, and the game goes on. That catches the common crash, not
+  everything: a native that never returns, overflows the stack or damages the game's
+  memory without faulting is not caught, and one stopped half-way may leave the game in
+  a state it does not recover from. The two natives known to always crash are refused.
   Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
   after that.
 

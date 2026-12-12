@@ -5,7 +5,7 @@ Game build 1.0.2.1 (PE timestamp 1794606036). How to call one from a server scri
 Where the names and types come from, and their licences: [tools/natives/NOTICE.md](../../tools/natives/NOTICE.md).
 
 6829 natives. A name starting `_` was proposed by somebody without proof; `_0x…` has no
-name yet and is called by its hash. The confidence column is the source's own word for how the
+name yet and does not run: only natives listed here under a name do. The confidence column is the source's own word for how the
 name is known; parameter names like `arg2` and types like `Any` are not known yet.
 
 | Namespace | Natives | Named |

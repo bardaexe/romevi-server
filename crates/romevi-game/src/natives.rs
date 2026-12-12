@@ -533,9 +533,20 @@ pub const RESULT_CELLS: usize = 16;
 #[repr(C, align(16))]
 struct Aligned<const N: usize>([u64; N]);
 
+/// Why [`invoke`] did not return a native's results.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum Refused {
+    /// The handler at that offset is not the native's: another game build.
+    #[error("this game build has no such native")]
+    Absent,
+    /// The native faulted (a wrong argument, most often); the game goes on.
+    #[error("the native failed in the game with {0}: check its arguments")]
+    Faulted(crate::guard::Fault),
+}
+
 /// Call the native whose handler is at `offset`, if it is the one registered as `id`, with
 /// `args` laid out as the game's script VM lays them out (an entity and a vector two cells
-/// each). `None` when the handler there is not that native's.
+/// each). The call is guarded ([`crate::guard`]): a native that faults fails this call.
 ///
 /// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
 /// build (`romevi_session::natives`) names each by id and handler.
@@ -549,16 +560,16 @@ pub unsafe fn invoke(
     id: u64,
     offset: u64,
     args: &[u64],
-) -> Option<[u64; RESULT_CELLS]> {
+) -> Result<[u64; RESULT_CELLS], Refused> {
     if offset >= crate::image::MIN_IMAGE_SIZE {
-        return None;
+        return Err(Refused::Absent);
     }
     let mut code = [0u8; 1024];
     if !image.read_into(image.at(offset), &mut code) || !identifies(&code, id) {
-        return None;
+        return Err(Refused::Absent);
     }
     if args.len() > MAX_CALL_ARGS {
-        return None;
+        return Err(Refused::Absent);
     }
     let mut slots = Aligned([0u64; MAX_CALL_ARGS]);
     slots.0[..args.len()].copy_from_slice(args);
@@ -571,13 +582,13 @@ pub unsafe fn invoke(
     };
     // SAFETY: the handler is this native's (its id is in its code); the caller guarantees
     // the script context and the cells. It reads `argc` slots and writes its result cells,
-    // all of which live on this stack frame for the call.
+    // all of which live on this stack frame for the call. A handler takes one pointer.
     unsafe {
-        let handler: unsafe extern "C" fn(*mut Context) =
+        let handler: unsafe extern "C" fn(*mut std::ffi::c_void) =
             std::mem::transmute(image.at(offset) as usize);
-        handler(&mut context);
+        crate::guard::call(handler, (&raw mut context).cast()).map_err(Refused::Faulted)?;
     }
-    Some(results.0)
+    Ok(results.0)
 }
 
 /// Argument cells a call by handler may fill: more than any native of this build takes.

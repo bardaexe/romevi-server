@@ -112,11 +112,21 @@ pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Ve
     // SAFETY: the caller's promise for the thread and scope. The cells are laid out by
     // `marshal` for this native's parameters; its pointers point into `call`, which lives
     // until after the results are read.
-    let cells: Option<[u64; RESULT_CELLS]> =
-        unsafe { romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells) };
-    cells
-        .map(|cells| call.results(&cells))
-        .ok_or_else(|| "this game build has no such native".to_owned())
+    let cells: [u64; RESULT_CELLS] =
+        unsafe { romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells) }
+            .map_err(|refused| faulted(native, refused))?;
+    Ok(call.results(&cells))
+}
+
+/// Why the game did not run `native`, for the server; a fault is logged here too.
+pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::Refused) -> String {
+    if let romevi_game::natives::Refused::Faulted(fault) = refused {
+        tracing::warn!(
+            "native {} failed with {fault}; the game goes on",
+            native.name
+        );
+    }
+    format!("{}: {refused}", native.name)
 }
 
 /// Run the queued natives. Once per frame, from the features' tick.
@@ -136,12 +146,11 @@ pub unsafe fn tick(image: &Image) {
             // SAFETY: the caller's promise for the thread and scope. The cells are laid out
             // by `marshal` for this native's parameters; its pointers point into `call`,
             // which lives until after the results are read.
-            let cells: Option<[u64; RESULT_CELLS]> = unsafe {
+            let cells: [u64; RESULT_CELLS] = unsafe {
                 romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells)
-            };
-            cells
-                .map(|cells| call.results(&cells))
-                .ok_or_else(|| "this game build has no such native".to_owned())
+            }
+            .map_err(|refused| faulted(native, refused))?;
+            Ok(call.results(&cells))
         });
         answer(request.id, outcome);
     }
