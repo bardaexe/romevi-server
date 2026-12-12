@@ -1,494 +1,369 @@
-# Server authority: what "the server owns everything" can mean
+# Server authority: the server manages, the games simulate
 
-Status: a proposal for the project owner to decide on. Nothing here is built. Written
-2026-12-13 against protocol 12 (commit 3b04804).
+Status: decided by the project owner on 2026-12-13. Nothing here is built. This replaces the
+first version of this page (commit 6e13172), which had the server check and model far more
+than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
 inputs, vehicles, hit registration, explosions, etc... (everything that the game offers that
-both players need to see)."
-
-This page says what that can mean for each shared thing, what the choices are, what each
-costs, and what to build first. Section 7 lists the questions only the owner can answer.
+both players need to see)." And on the first version: "While yes the server owns everything it
+doesn't need to simulate everything to run. It just needs to manage."
 
 ## Summary
 
-- The server cannot run the game: it has no physics, no map, no AI. So "the server owns it"
-  means the server owns **what exists, who simulates it, what is true about it, and every
-  decision that matters** (who was hit, who died, what exploded). Players' games do the
-  physics as contractors: on the server's order, checked, and replaceable.
-- Three tools cover everything. **Validated reports**: a game says what happened, the server
-  checks it and decides. **Assigned simulation**: the server names one game to simulate an
-  entity and the others show a copy. **Server-issued events**: the server decides something
-  happens and every game carries it out.
-- Recommendation: build in phases. First make players see each other properly, then fight
-  (hits decided by the server with lag compensation), then drive (a server entity registry
-  with vehicles), then explosions, then server-created NPCs and objects. A shared ambient
-  population and shared police come last, if at all.
-- A copy of the game running on the server ("headless game") is not a sound base for
-  authority. It may be useful later as an optional trusted simulator a host adds.
+- **The server manages.** It keeps the list of what exists and which player's game simulates
+  each thing, passes state between games, makes the decisions (damage, death, seats, spawns)
+  and sends them as orders, applies the hit-rewind rule, and that is all.
+- **Players' games do the physics.** Each game simulates its own player, the vehicle its
+  player drives, and whatever else the server assigned to it. The other games show copies.
+- **The server stays a small machine with no game on it.** No game runs on a server, and
+  there are no referee machines.
+- **Anti-cheat is not developed now.** Everything that exists only to catch cheaters is
+  collected in section 9 for later. What is built now is the telemetry it will need
+  (section 8).
+- **Designed for optimisation from the start**, though a server holds 8 players for now:
+  only what is near you, compact binary updates, deltas.
+- **The game's own network layer is being studied** (`docs/design/GAME-NETWORK.md`, written
+  by another study). Whether entities are synchronised by the game's own code or by ours
+  depends on it; section 4 and the phases say where.
 
 ## 1. Where we are today
-
-What exists (protocol 12):
 
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Request/answer connection | `romevi-session/src/lib.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/lib.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
-| UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams (keyed BLAKE3 from the seat's token, source IP pinned, at most one every 50 ms a player). One lane exists: `MOTION`. A `STATE` larger than 1000 bytes is split in up to 9 parts |
-| Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them. About 0.3 ms on a local server |
+| UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
+| Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world.rs`, `natives.rs` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
-| Motion checks | `romevi-server/src/validate.rs` | `MotionCheck::accept`: a move faster than `MAX_SPEED` (150 m/s) or outside the height range is not stored; only a server-ordered spawn or teleport moves a player far. `sanitize` drops a vehicle far from its rider or an aim point out of reach. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report: health may fall at once, rise only 5 a second or after a respawn; a wanted level that rises spreads to players who fought nearby |
-| Clock and weather | `romevi-server/src/world.rs` (`Service::event`) | The server's clock (30 game seconds a real second) and weather, sent as `romevi:world` when a stream opens and every minute |
+| Motion checks | `romevi-server/src/validate.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
+| Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report |
+| Clock and weather | `romevi-server/src/world.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
 
-What is missing, and matters for this page:
+Findings that matter for this page:
 
 - **The game sends only a position and a heading.** The wire format can carry more
   (`romevi-session/src/motion.rs`: `Action` with velocity, gait and flags such as aiming and
-  shooting; `Ride`, the vehicle; `Combat` with weapon, health, wanted level and aim point), and
-  the server already checks those parts, but `romevi-client/src/session.rs` builds the motion
-  with `Transform::new(position, heading)` only. So `Standing` has nothing to keep yet.
+  shooting; `Ride`, the vehicle; `Combat` with weapon, health and aim point), but
+  `romevi-client/src/session.rs` builds the motion with `Transform::new(position, heading)`
+  only.
 - **The game draws no other players.** `romevi-client/src/features.rs` ends with the comment
   "Other players are drawn from `session.take_snapshot()` once guests are in."
-- **Nothing applies the clock.** `romevi-session/src/shared_world.rs` parses `romevi:world`,
-  and nothing in `romevi-client` calls it.
-- **No player can hurt another through the server.** 3b04804 removed `HITS`, `NEARBY` and
-  `WORLD`, with `romevi-session/src/fight.rs`, `game.rs`, `shared_world/entities.rs` and the
-  server's `world/entities.rs`.
-- `docs/HOSTING.md` still has a paragraph ("Player damage is applied in full...") about the
-  removed `HITS` path. It should go when this is decided.
+- **Nothing applies the clock or the weather.** `romevi-session/src/shared_world.rs` parses
+  `romevi:world`, and nothing in `romevi-client` calls it.
+- **No player can hurt another through the server.** Commit 3b04804 removed `HITS`, `NEARBY`
+  and `WORLD`, with the server's entity store (`world/entities.rs`).
+- **The removed entity store is the shape to build again**: ids issued by the server, one
+  simulating game an entity, a `generation` number raised at each hand-over so a report from a
+  former simulator is dropped, and a lease a silent simulator loses.
 
-What the removed code did, since parts of it are worth building again in another shape:
+## 2. Who does what
 
-| Removed | What it was | What to keep of the idea |
-| --- | --- | --- |
-| `HITS` (`fight.rs`: `Hit::Player`, `Hit::Hostile`, `Hit::Local`) | A game reported "I hit player P for N health". The server checked range (`HIT_REACH` 150 m) and rate (15 a second), scaled friendly fire, and lowered the health it kept | The server deciding damage. Not the game naming the amount (up to 1000 a hit was accepted), and it had no position history |
-| `NEARBY` and hostiles (`game/extras.rs`) | A game reported the NPCs fighting its player; others showed stand-ins keyed by (player, that game's number) | Nothing: ids belonged to a game, not the server |
-| Police tokens (`fights.rs`: `police_owner`) | Where players stood together, the most wanted one's game ran the police and the others showed copies | The idea of one game running the police for a group (section 3.3) |
-| `WORLD` and the entity store (`world/entities.rs`, `shared_world/entities.rs`) | Server-issued entity ids, a simulating owner with a `generation` number (a report from a former owner is refused), a 3-second lease, at most 512 entities, 24 visible, 180 m interest, saved to SQLite | Almost all of it: this is assigned simulation. It was fed from an operator's population file only, carried poses over TCP, and had no script API |
-
-## 2. The core constraint
-
-### The server has no copy of the game
-
-GTA VI's simulation (physics, collisions, AI, animation, damage) runs inside each player's
-game. The dedicated server is a small Rust program: it knows numbers players' games send it.
-It does not have the map, so it cannot tell whether a wall stands between two players, whether
-a car fits through a gap, or where a grenade bounces.
-
-So two meanings of "the server owns X" have to be kept apart:
-
-| Meaning | Possible? | Example |
-| --- | --- | --- |
-| The server **decides** what is true about X and what happens to it | Yes, for everything | Health, death, who is in which seat, whether an explosion happened, whether an entity exists, the time of day |
-| The server **computes** X's physics | No | Where a car ends up after a crash, a ragdoll, an NPC's path |
-
-Where physics is needed, the server picks which game computes it, checks the result against
-what is possible, and can take the job away. That is still the architecture's principle (the
-server says "do this", the game does it and answers): simulating an entity is a standing order
-("simulate entity 17 and report it until told otherwise"), and the reports are its answers.
-
-One limit follows and cannot be designed away: **the player's own game always simulates the
-player's own character and the vehicle they drive.** Every fast game works this way, even those
-with a full simulation on the server, because waiting for the server before the character
-moves makes controls feel 50 to 200 ms late. Here it is also the only game that can.
-
-"The server owns the inputs" then means: the game sends what the player is doing (moving,
-aiming, firing, steering); nothing a player does changes shared state until the server accepts
-it; and the server can refuse or switch off an input (it already can, with natives). It cannot
-mean the server turns key presses into movement.
-
-### Could a game run on the server (a "headless" instance)?
-
-Conceivable, and it is what would turn "decides" into "computes". What it costs:
-
-| Cost | Why |
+| The server | A player's game |
 | --- | --- |
-| A gaming PC a server, not a small VPS | The game needs a GPU, tens of GB of memory and disk, and Windows or Proton. `docs/HOSTING.md` describes a Linux service today |
-| A licensed copy of the game on every server | And the game's terms for running it unattended are the owner's legal question |
-| One instance covers one place | The game only simulates the world around its own player (a few hundred metres). Players spread over the map need an instance each, or a few that jump between groups |
-| It still is not "the" simulation | Each player's game would still simulate its own character and car for responsiveness; the server's game would be one more opinion, slightly behind |
-| Fragile | A third program to keep working with every game update, with no screen, sound or input, on hardware we do not control |
+| Keeps the registry: every shared thing, its id, which game simulates it | Simulates its own player, its player's vehicle, and what the server assigned to it |
+| Relays state: each game gets the state of what is near its player | Shows copies of everything else, moved smoothly between updates (interpolation) |
+| Decides: damage, death, seats, spawns, what enters the shared world | Reports what its player did (moved, shot, hit, entered a seat) and proposes; never decides for others |
+| Sends decisions as orders | Carries orders out and answers |
+| Applies the hit-rewind rule and the weapon table | Sends telemetry to the portal (section 8) |
+| Holds the clock, the weather and the population settings | Applies them every frame |
 
-Verdict: not as the base. But the design below allows it later with no change: a host could
-run one or more games that join as hidden, trusted players ("referee games"), and the server
-would prefer them as the simulator of NPCs and empty vehicles, or ask them whether a wall is
-in the way. That is assigned simulation with a simulator the host trusts.
+What the server never does: physics, collisions, pathfinding, line-of-sight. It has no map and
+needs none.
 
-### An option we have not tested: the game's own network layer
+One fixed rule: **a player's own game always simulates that player's character and the
+vehicle they drive.** Waiting for a server before the character moves would make the controls
+feel late; every fast multiplayer game works this way.
 
-The native table lists 107 `NETWORK_` natives (`NETWORK_REQUEST_CONTROL_OF_NETWORK_ID`,
-`NETWORK_GET_ENTITY_IS_NETWORKED`...). If this build contains a working replication layer of
-its own, the route FiveM took with GTA V (the game replicates every entity type itself, the
-server carries, reads and arbitrates the data) would synchronise far more of "everything the
-game offers" than we can write by hand. It would also be a large reverse-engineering job tied
-to each game build, and nobody has checked that the layer is present and usable. Question 14
-asks whether to spend a time-boxed study on it. The rest of this page assumes we write the
-synchronisation ourselves.
+"The server owns the inputs" means: the game reports what its player is doing, nothing a
+player does changes shared state until the server accepts it, and the server can switch an
+input off (it already can, with natives). It does not mean the server turns key presses into
+movement.
 
-## 3. The three tools
+## 3. Each shared thing
 
-| | A. Validated reports | B. Assigned simulation | C. Server-issued events |
-| --- | --- | --- | --- |
-| In one line | A game says what happened; the server checks and decides | The server names one game to simulate an entity; the others show a copy | The server decides; every game carries it out |
-| Fits | Things only one game can know: its own player's motion, what its player shot at | Things with physics that last: vehicles, NPCs, loose objects, projectiles | Things with an outcome but no physics worth sharing: damage, death, explosions, weather, creating and deleting |
-| Server needs | Limits, history of positions, rates | A registry, ids, hand-over rules, checks on the simulator's reports | Almost nothing beyond the push stream |
-| Stops | Impossible claims (too far, too fast, too often, dead, unarmed) | A game moving what it was not given; stale reports after a hand-over | Anything a game invents: only the server issues them |
-| Does not stop | Possible-looking lies (an aimbot's perfect but legal shot) | The simulator bending its own entity within the limits | A game refusing to carry one out for itself (others still see the truth) |
-| Feel | Instant for the acting player | Smooth for the simulator; others see it about 100 ms late | One trip to the server late (ping), for everyone |
-
-They combine. A fight is A then C: the shooter's game reports a hit (A), the server decides and
-orders the damage (C). A vehicle is B with C around it: created and deleted by the server (C),
-simulated by its driver (B).
-
-Two words used below. **Lag compensation**: the server keeps about a second of each player's
-past positions, so that a hit claimed by a player who sees the world 120 ms late is judged
-against where the target was 120 ms ago, as the shooter saw it. **Interpolation**: a game shows
-other players and entities slightly in the past (about two updates, 100 ms) and glides between
-updates, so 20 updates a second look smooth.
-
-## 4. Each shared thing
-
-Sizes: S is days, M is 2 to 4 weeks, L is 1 to 2 months, XL is more. For one developer who
-knows the code, with tests, without tuning from real play. They are estimates.
-
-### 4.1 Players' movement and inputs
-
-The player's own game simulates the player. The choices are about how much it reports and how
-hard the server checks.
-
-| Option | What | Stops | Does not stop | Cost | Feel | Size |
-| --- | --- | --- | --- | --- | --- | --- |
-| A1. Today | Position and heading, speed and height limits (`MotionCheck`) | Teleporting, gross speed hacks | Flying and walking through walls under 150 m/s, anything about fighting | None | Instant | Built |
-| A2. Full state, tighter checks (recommended) | The game fills `Action`, `Ride` and `Combat`; limits by mode (on foot, swimming, vehicle class); a refused move is corrected by a teleport back, not just ignored; position history kept | Speed hacks on foot, flying on foot, firing with no weapon the server gave | Walking through walls (the server has no map), small speed gains | About 60 to 100 bytes a player 20 times a second each way; trivial CPU | Instant | M (mostly in the game) |
-| A3. Raw inputs too | Keys and stick values in every report | Little more than A2: without a simulation the server cannot replay them | | Small | Instant | S, low value |
-| C. Orders | Spawn, teleport, freeze, switch controls off, set health: exist as events and natives | | | | One trip late | Built |
-
-Assigned simulation does not apply: a player's character is never handed to another game.
-
-To see other players at all, the game must draw them: a stand-in ped for each player the
-server sends with a pose, moved by interpolation, with its gait, aim and weapon. That is
-phase 0 and all of it is in `romevi-client` and `romevi-game`.
-
-Today the owner of a refused move is never corrected (`validate.rs` says why: a correction
-fights the game). With A2 a correction is a `romevi:teleport` to the last accepted place after
-several refusals in a row; one late packet must not cause one.
-
-### 4.2 Vehicles
-
-| Option | What | Stops | Does not stop | Cost | Feel | Size |
-| --- | --- | --- | --- | --- | --- | --- |
-| A. The vehicle as part of its driver's report (the `Ride` in `motion.rs`) | A vehicle exists for others only while someone sits in it; it has no id | Vehicle far from its rider (`RIDE_SLACK`) | Two players in one car are two cars to everyone else; an empty car vanishes; no damage, no trunk, no ownership | None extra | Instant for the driver | Wire format built; drawing S |
-| B. Registry entity, the driver's game simulates (recommended) | Every shared vehicle has a server id. Its simulator is its driver; with no driver, the nearest player's game. Others show a copy moved by interpolation. Passengers are "player P in seat S of entity V" | Moving a vehicle one does not simulate; reports after a hand-over (generation number); speed and jump limits per class; spawning vehicles (only the server creates) | The driver cheating with their own car inside the limits (a faster or indestructible car) | 50 to 80 bytes a vehicle in sight, 10 to 20 times a second; a registry on the server | Instant for the driver; others 100 ms late | L |
-| C alone. The server moves vehicles by orders | No game simulates; the server sends positions | Everything | Unusable: the server cannot drive | | | |
-
-Hand-over rules (B): entering the driver's seat makes that game the simulator at once (the
-server confirms; a second claimant is told no). Leaving keeps it with the last driver until
-they go farther than about 100 m or disconnect, then the nearest player's game takes it, or
-nobody: the vehicle rests at its last reported place and the server keeps it. Each hand-over
-raises the generation, so a late report from the former simulator is dropped, as the removed
-`world/entities.rs` did.
-
-Collisions between two players' vehicles are the hard part, in every game of this kind. Each
-driver's game simulates its own car fully and the other car as a copy. When they meet:
-
-| Choice | What happens | Verdict |
+| Shared thing | Who simulates | What the server does |
 | --- | --- | --- |
-| Each owns their own (recommended) | Each game works out its own car's reaction against the copy. The copy carries its speed, so it has weight. Both feel a crash; the two games can disagree about how hard, and a ram seen on one screen may be a near miss on the other at high ping | What GTA Online and FiveM do. Good under 100 ms, visibly wrong above 200 ms |
-| One game simulates both during contact | Consistent result | The other driver steers with their ping added: not acceptable |
-| No contact between players' cars ("ghosting") | No disagreement possible | A server option for races or safe zones, not the default |
+| Players | Each player's own game | Relays state; holds health, alive or dead; orders spawns, teleports, damage and death |
+| Vehicles | The driver's game; with no driver, the last driver's or the nearest player's; else nobody (it rests where it was) | Registry entry and id; decides seats and hand-over; relays state; holds health |
+| Hits and damage | Nobody | Decides each hit with the rewind rule, takes damage from the weapon table and the resources' rules, orders the result |
+| Death and respawn | Nobody | Declares the death, orders it, tells resources; coming back is `SpawnPlayer` |
+| Explosions | Nobody; each game shows it | Issues the explosion to the games in range; computes damage from distance |
+| Projectiles (rockets, grenades) | The thrower's game | Relays the launch; the detonation is an explosion |
+| Fire | Each game spreads its own flames | Issues "fire starts here" |
+| NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
+| Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
+| Police | Off | Nothing; wanted level is the resources' business |
+| Clock and weather | Nobody | Holds both; every game applies them |
+| Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |
 
-Damage to a vehicle is judged by its simulator's game and reported as state (health, burst
-tyres, doors); the server keeps the value of record, limits how fast it can rise, and decides
-"destroyed" (an explosion it issues, section 4.5).
+### 3.1 Players
 
-### 4.3 Peds, NPCs, police and wanted level
+The game fills the parts of the motion it leaves empty today (`Action`, `Ride`, `Combat`), and
+draws each other player the server sends as a stand-in ped: placed by interpolation, with its
+gait, aim, weapon and seat. The server relays; the motion checks in `validate.rs` stay as they
+are.
 
-Each game fills its own streets: the pedestrians and traffic one player sees are not the ones
-another sees. That is the starting fact.
+To verify in the game before fighting is built: a stand-in must not hurt the local player by
+itself (its bullets are for show), and damage and death must be applicable by order
+(`SET_ENTITY_INVINCIBLE`, `APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH` look sufficient; untried on
+this build).
 
-| Option | What players see | Stops | Cost | Size |
-| --- | --- | --- | --- | --- |
-| P0. No ambient population | Empty streets; only players and what resources create | Everything about ambient NPCs (none exist) | None | S (a framework setting that holds the game's density at zero) |
-| P1. Private ambience | Each player has their own traffic and pedestrians, which no one else sees. A player may be run over by a car the others cannot see. A car taken from one's own traffic becomes a shared vehicle when the player gets in (question 7) | Nothing; nothing private can hurt another player | None | S to M |
-| P2. Server-created NPCs (recommended as the first shared NPCs) | A resource creates a ped on the server; it gets an id; the nearest player's game simulates it with the task the server gave; others show a copy. Its health is the server's | Games inventing NPCs; damage to NPCs is decided like damage to players | 40 to 80 bytes an NPC in sight, 10 times a second | L (after vehicles: most of the registry is shared) |
-| P3. Shared ambient population | Everyone sees the same traffic and pedestrians: each game's ambient spawns are adopted into the registry and the other games stop spawning there | The same as P2 | Hundreds of entities; this is where bandwidth and tuning go | XL |
+### 3.2 Fighting: hits, damage, death
 
-Police and wanted level:
+1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
+   its own game saw a hit, the target and the place hit.
+2. The server applies the **hit-rewind rule**: it judges the hit against where the target was
+   when the shooter saw it, looking back at most **200 ms** (convar, proposed
+   `hit_rewind_ms`). A shooter on a slow connection is not punished for it beyond that limit.
+   For this the server keeps a short history of positions, and numbers its updates so a
+   report can say which one the game was showing.
+3. The server takes the damage from its **weapon table** (a default for every weapon), then
+   applies the resources' rules: **weapon damage, friendly fire and safe zones** can be set by
+   resources. The game never names an amount.
+4. The server lowers the health it holds and orders the victim's game to apply it. At zero it
+   declares the death, orders it, and tells resources who killed whom with what.
+5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.
 
-| Option | What | Notes | Size |
-| --- | --- | --- | --- |
-| W0. Wanted level is the server's number; no game police | A resource decides what stars mean (player police, fines) | The usual choice of roleplay servers. Needs the game's own police kept off | S |
-| W1. Private police | Each game's police chase only its own player; others do not see them | Cheap and confusing: a player shoots at officers nobody else sees | S |
-| W2. One game runs the police for a group | The server names the police simulator where wanted players stand together (the removed `police_owner` chose the most wanted player's game); the officers are registry NPCs | Needs P2. Hand-over when that player leaves or dies is the difficult case | L, on top of P2 |
+Damage from a player's own surroundings (a fall, drowning) stays that game's report, as today.
+Melee is the same rule with a short reach. Hits on registry vehicles and NPCs go the same
+way, with the order sent to the entity's simulator.
 
-In every option the wanted level of record is the server's (`Standing` already keeps it, and
-spreads a rise to players who fought nearby); a game only proposes a rise.
+### 3.3 Vehicles
 
-### 4.4 Hit registration, damage and death
+A shared vehicle is a registry entity. Taking the driver's seat makes that game its simulator
+(the server decides; a second claimant is told no). Passengers are "player P in seat S of
+entity V". After the driver leaves, their game keeps it until they are far away or gone; then
+the nearest player's game takes it, or nobody and it rests. Every hand-over raises the
+generation.
 
-The server holds every player's health (it does: `Standing`), and from here on **nothing but
-the server lowers it for a hit by another player.** How the server learns of a hit:
+**Collisions between two players' vehicles are accepted as each driver's game simulates
+them**: each game works out its own car against the copy of the other. At high ping the two
+screens can disagree about a crash. There is no host option for this; a resource that wants
+no contact (a race, a safe zone) turns collision off itself with the game's natives.
 
-| Option | What | Stops | Does not stop | Cost | Feel | Size |
-| --- | --- | --- | --- | --- | --- | --- |
-| H1. Shooter's claim, server-validated with lag compensation (recommended) | The shooter's game reports "I fired weapon W from here, at this time, and hit player P about there". The server checks: both alive and in the world; W is in the shooter's hands by the server's record; the weapon's rate of fire and range; the shooter was where they say; P was within a tolerance of the claimed point at the time the shooter saw (history, rewound by at most a cap such as 200 ms); the shooter was aiming that way. Damage comes from the server's weapon table, never from the claim | Damage hacks, rapid fire, hits across the map or on players out of sight range, killing everyone at once, hits by the dead or unarmed, "god mode" (the server's health is what counts) | An aimbot (a perfect but possible shot); shots through walls (no map on the server) | About 40 bytes a hit; a short history a player (20 positions) | Hits register at once for the shooter. A target at high ping can die just after reaching cover, by at most the cap | M |
-| H2. The server computes the hit from the shot alone | The game reports only the shot (origin, direction, weapon, time); the server tests the line against simple shapes (a capsule and a head sphere) at the rewound positions and decides whom it hit | As H1, and a game cannot name its victim | As H1. Body parts are approximate: the server has no skeletons, so a headshot is "the line passed through the head sphere" | A little maths a shot | As H1, with more "that was a hit on my screen" complaints when the shapes are off | M to L |
-| H3. The victim's game decides | Other games replay the shot; the victim's game notices the damage and reports it | Nothing: a cheater's game never notices | God mode | Lowest | Shots that looked like hits miss | S, not recommended |
-| H4. A witness checks the wall | For a doubtful hit, the server asks the victim's game or a referee game for a line-of-sight test (the table has `START_SHAPE_TEST_LOS_PROBE`) | Shots through walls, partly | A victim's game that lies in its own favour; costs a round trip | One native call a doubtful hit | The hit lands a round trip late | M, later if cheating shows the need |
+### 3.4 Explosions, projectiles, fire
 
-Start with H1 and write the check so that H2's line test can replace the tolerance test
-without a protocol change (the claim carries the origin and hit point either way).
+A game reports that its player's grenade, rocket or destroyed vehicle exploded. The server
+issues the explosion to every game in range, to be shown without harming players there, and
+**computes the damage itself from distance**. That cannot be cheated and it ignores walls: a
+player behind cover near a blast is still hurt. Projectiles are flown by the thrower's game;
+the others get the launch and fly their own copy, and the server's detonation point wins.
+Fire is lit by the server's order and spreads in each game by itself.
 
-Then, for every option, damage and death are server-issued events (C):
+### 3.5 Bringing things into the shared world
 
-1. The server lowers the victim's health and sends the victim's game the new value (the order
-   to apply it), and tells resources.
-2. At zero the server declares the death, orders the victim's game to kill the character, and
-   tells resources who killed whom with what. Hits claimed by a dead player are refused.
-3. Coming back is only `SpawnPlayer`, which already needs the game's one-time token.
+A player's game may propose that something of its own become shared: the usual case is a car
+taken from traffic. **The game proposes, the server decides, and resources can refuse.** If
+accepted, the server gives it an id and it is a registry entity like any other. Until phase 5
+this is how an ambient car becomes visible to others.
 
-Damage a player's own world does (a fall, drowning, a private car) stays a report from that
-game, accepted downwards as today; health rises only by the server's order or the slow
-regeneration `Standing` allows. A game that ignores the order to die is still dead to
-everyone else and can hurt nobody.
+Entities a **legacy client script** creates are seen by its own player only and are never
+proposed.
 
-Melee is H1 with a reach of about 3 m and the weapon's rate. Hits on registry NPCs and
-vehicles go the same way: a claim against an entity id, the server's health, an order to the
-entity's simulator (the removed `Wound`).
+### 3.6 Streets: population
 
-One thing must be verified in the game before any of this: other players' stand-ins must not
-hurt the local player by themselves (their bullets are for show), and the local player must
-not be hurt twice. The natives look sufficient (`SET_ENTITY_INVINCIBLE`,
-`APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH`); it has not been tried on this build.
+The streets are **always shared**: there is no private-streets or empty-by-design mode to
+choose between. How full they are is the server owner's choice, with two convars (proposed
+names):
 
-### 4.5 Explosions, projectiles and fire
-
-An explosion is a moment at a place, so it is a server-issued event by nature.
-
-| Thing | Recommended | How | Stops | Does not stop | Size |
-| --- | --- | --- | --- | --- | --- |
-| Explosion | A then C | A game claims "my grenade (rocket, the car I destroyed) exploded here". The server checks the cause (a weapon and ammunition of record, a projectile launched moments ago, a vehicle whose health reached zero), the place (within reach) and the rate, then issues the explosion to every game in range (`ADD_EXPLOSION`), without damage to players there. The server works out damage to players itself from distance | Explosion spam, the classic GTA cheat: a game's own explosions reach nobody; explosions without a weapon; far-away explosions | Cover: the server's distance formula does not know a wall stood between (question 12) | M |
-| Projectile (rocket, grenade, thrown weapon) | B, short-lived | The thrower's game simulates it. Others get only the launch (place, velocity, type) and fly their own copy; then the detonation as above | A detonation far from any possible flight path | Copies can bounce differently; the server-issued detonation point wins | Included |
-| Fire | C for ignition, local spread | The server issues "fire starts here" (`START_SCRIPT_FIRE`); each game spreads its own flames; burning hurts through each game's own-world damage report | Fires nobody caused | Flames differ a little between games; a cheater does not burn | S to M |
-
-Loose things an explosion throws (cars, props) move in the game that simulates them and
-reach the others as ordinary entity updates.
-
-### 4.6 World props and objects
-
-| Kind | Recommended | Notes | Size |
-| --- | --- | --- | --- |
-| Map props (lamp posts, fences, bins) | Not shared | Each game breaks its own. Sharing "this one is knocked over" is possible later as an event keyed by the prop's place | None |
-| Objects a resource creates | C to create, move and delete; B only if it should have physics | A registry entity with an id; still unless given a simulator (the nearest player's game) | M, after vehicles |
-| Doors, gates, barriers | C | A state the server keeps ("door 12 locked, open 40%") sent to games in range | S each, as needed |
-| Pickups, dropped items | A then C | A game claims the pickup; the server gives it to the first valid claim and removes it for all | S |
-
-### 4.7 Time and weather
-
-Server-issued events throughout; no other model makes sense.
-
-| Option | What | Size |
+| Convar | Sets | Natives, called by the framework in every game, every frame |
 | --- | --- | --- |
-| T1 (recommended) | The game applies `romevi:world` (it arrives already: `world.rs`), holds its own clock to the server's and changes weather when the server does. Resources get calls to set the time, its speed and the weather | S |
-| T2 | Weather by region, or per player (interiors, events) | S more, when a resource needs it |
+| `population_crowd` | Pedestrians, 0 (none) to 1.5 | `SET_PED_DENSITY_MULTIPLIER_THIS_FRAME`, `SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME` |
+| `population_traffic` | Moving and parked vehicles, 0 (none) to 1.5 | `SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME`, `SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME` |
 
-A cheater can only change what they see themselves.
+On a server the owner's value **replaces the player's own density setting** from the runtime
+(VODKA's `crowd_density` and `traffic_density`), so every player's streets match. The server
+sends the two values with the clock and weather; a value outside 0 to 1.5 is clamped by the
+game. All four natives are in the table (`romevi-session/data/natives.tsv`, `docs/framework/natives.md`)
+but untraced; that they behave as named is checked when this is built.
 
-### 4.8 One table
+The convars come first (phase 0) and the sharing last (phase 5). In between, every game fills
+its streets to the same density but with its own pedestrians and cars: one player's are not
+another's, and they reach others only through 3.5. In phase 5 they become registry entities:
+one game simulates each, the others stop spawning there and show copies. How that is done
+depends most of all on the game-network study.
 
-| Shared thing | Recommended model | Who does the physics | What the server holds as true |
-| --- | --- | --- | --- |
-| Player movement | A (validated) | The player's own game | Position, state, health, wanted level, alive or dead |
-| Vehicles | B, with C for creating and deleting | The driver's game; else the nearest; else nobody | Existence, id, simulator, seats, position, health |
-| Server-created NPCs | B, with C | The nearest player's game | Existence, id, simulator, task, health |
-| Ambient NPCs and traffic | Off or private first; shared last | Each game for itself | Nothing, until shared |
-| Police | Off or private first; one game for a group later | The named game | Wanted level |
-| Hits, damage, death | A (claim) then C (outcome) | None needed | Health, deaths, weapons held |
-| Explosions | A then C | None; each game shows it | That it happened, where, damage |
-| Projectiles | B, short-lived | The thrower's game | Launch and detonation |
-| Fire | C for ignition | Each game spreads its own | Where it was lit |
-| Created objects | C; B if physical | Nobody, or the nearest | Existence, place, state |
-| Time and weather | C | None | All of it |
+### 3.7 Police and wanted level
 
-## 5. What the server needs
+The game's police are **off and not shared**: the framework keeps them from appearing in
+every game. The wanted level is **the resources' business**: a resource decides what stars
+mean and shows them on one player, some, or all, with natives. The server keeps no wanted
+level of its own; the one in `Standing` (`fights.rs`), and its spreading to nearby players,
+goes.
 
-### An entity registry
+### 3.8 Created NPCs, objects, doors, pickups
 
-One table on the server for everything shared that is not a player: id (issued by the server,
-never a game's handle; `docs/HOSTING.md` already says a handle means nothing in another
-game), kind, model, who created it (a resource, or a player's game by an accepted claim), the
-simulator (a player or nobody), a generation number raised at every hand-over, and the state
-of record (place, velocity, health, flags, seats). Each game keeps the map from server ids to
-its own handles, in the framework, and tells the server nothing about handles.
+A resource creates a ped or an object on the server; it gets an id; the server assigns the
+nearest player's game to simulate it (an object without physics needs nobody) and relays its
+state. Its health is the server's. Doors and gates are a state the server holds and sends to
+games in range. A pickup goes to the first player whose game reports taking it, and the
+server removes it for all. Map props (lamp posts, fences) are not shared.
 
-Resources then create and address entities on the server, and a native run in a player's
-game takes a server entity where it took a handle. That script interface is a design of its
-own (it touches `InvokeNative` and the porting guide) and is not settled here.
+### 3.9 Clock and weather
 
-The removed store's limits are a sensible start: 512 entities, a few dozen visible to a
-player, a 3-second lease after which a silent simulator loses its entities.
+The game applies `romevi:world`, which already arrives, and holds its clock and weather to the
+server's. Resources get calls to set the time, its speed and the weather.
 
-### A server tick, and time
+### 3.10 Saving across restarts
 
-Today the server answers each `SYNC` when it arrives and has no clock of its own on the wire.
-Lag compensation needs one: the server numbers its `STATE`s (a tick, 20 a second), and each
-`SYNC` and each claim says which tick the game was showing when it happened. From that and
-the interpolation delay the server knows what the player saw. A claim that names a tick too
-far in the past (beyond the cap) is judged at the cap.
+Whether vehicles and objects survive a restart is **the resources' business** by default: a
+resource saves what it cares about and creates it again. A server-side save exists only as an
+**experimental feature, off by default**, which the owner will come back to; it is not
+designed here.
 
-### Snapshots and interpolation
+## 4. The game's own network layer
 
-- **Server to game**: the `STATE` answer grows from "the players" to "the players and the
-  entities near you". Today it is text (floats as 8 hex digits) under 8192 bytes, split into
-  up to 9 datagrams of 1000 bytes; one lost part loses the whole. Rule for the new format:
-  one snapshot fits one datagram, by sending the nearest and fastest-changing things first
-  and the rest in turn (the removed entity code already rotated its reports). A binary
-  layout, about 30 to 50 bytes an entity, makes that 20 entities a datagram.
-- **Game to server**: the `SYNC` carries the player's full state and the poses of the
-  entities that game simulates (a few: its vehicle, some NPCs).
-- **In the game**: each stand-in and copy is shown about 100 ms in the past, gliding between
-  the last two snapshots, and coasting on its velocity for a moment when one is lost.
+The game is never updated: the build is frozen, and the framework refuses any other
+(`docs/framework/GAME.md`). So learning the game's own network code is a cost paid once, not
+with every update.
 
-Rough traffic, for 32 players in one place with 40 entities in sight: 20 snapshots a second
-of about 1 kB is 20 kB/s down a player, about 650 kB/s for the server. For the 8 players
-allowed today (`MAX_PLAYERS`) it is a fraction of that. CPU on the server is arithmetic on a
-few hundred numbers a tick: not a concern before hundreds of players.
+The native table (`romevi-session/data/natives.tsv`) lists dozens of `NETWORK_` natives. If the build holds a working entity
+synchronisation of its own, it could be used the way FiveM's OneSync uses GTA V's: the game
+copies every kind of entity between games itself, and the server carries and arbitrates the
+data. That would cover far more of "everything the game offers" than code written by hand.
 
-### Lag compensation
+A study of this is under way and will be written up in `docs/design/GAME-NETWORK.md`. Until
+it is, this page fixes what does not depend on it and leaves open what does:
 
-A ring of past positions for every player and entity (one second, 20 entries). A hit check
-looks up the target at the time the shooter saw and compares. The owner's decision is the cap
-(question 4): larger is fairer to shooters with poor connections and worse for their targets.
-
-### Rate and plausibility checks
-
-An extension of `validate.rs` and `fights.rs`: speed by mode and vehicle class, reach, rate
-of fire by weapon, ammunition, health rising, entity speed and acceleration, claims a second.
-Each refusal is counted for the player (`MotionCheck::refused` does this for motion). What
-follows a count that is too high (drop, correct, kick, tell a resource) is question 8. The
-limits in `validate.rs` are placeholders by its own account and need values from real play.
-
-### Interest management
-
-Who is sent what. Today: a sphere of 96 m around the viewer, players only
-(`within_interest`), computed for each pair on each answer. To extend:
-
-- entities as well as players, with a radius by kind (vehicles and aircraft farther than
-  pedestrians);
-- events too: a shot, an explosion or a fire goes to the games in range, not to all;
-- a grid of cells once player counts grow, so each viewer is compared with neighbours only.
-
-It is also the only defence against "see everyone" cheats: a game cannot show what it was
-never sent.
-
-### Which channel carries what
-
-| Data | Channel | Why |
-| --- | --- | --- |
-| Poses: players, vehicles, NPCs, both directions | UDP lane (`datagram.rs`), a new binary frame beside `MOTION` | Frequent; a lost one is replaced by the next; must never wait for a retransmission |
-| Shot effects for others (flash, sound, tracer) | In the pose (the `SHOOTING` flag and aim point exist in `motion.rs`) | Cosmetic; loss is harmless |
-| Entity created, deleted, handed over; damage, death; explosions; fire; weather | Push stream, as events or packets (`push.rs`: `EVENTS`, `DATA`) | Must arrive, in order. It is TCP: under packet loss one of these can be 200 ms late, which is acceptable for a decision but is why poses do not go here |
-| Claims from the game: hit, shot, explosion, pickup, entering a seat | `PUSH` packets (`packet.rs`: new `ToServer` kinds), with a budget of their own beside the 60 a second pages have | Must arrive; each is the player's word, to be checked |
-
-A fight over TCP alone (when a host sets no `endpoint_add_udp`, or a network blocks UDP) will
-feel poor: question 10.
-
-This is a new protocol version (13), and `docs/framework/SECURITY.md`'s list "What the game
-sends" grows by: the full state of its player, the poses of entities the server told it to
-simulate, and claims. All three fit its rule: nothing is sent that the server did not set up.
-
-### Where the code lives
-
-Synchronisation belongs in ROME VI's own code (the server and `romevi-client.dll`), not in
-resources and not in the planned in-game functions. It runs every frame, it must be the same
-on every server, and it is the part players have to trust. Resources decide rules on top of
-it (friendly fire, weapon damage, who may enter a vehicle, what a death means) through server
-events and calls. In-game functions stay what they were approved as: a server's own logic run
-in a game, whose reports are that player's word.
-
-## 6. Recommendation
-
-Build the three tools in the order players will feel them. Each phase is playable on its own.
-
-| Phase | Players can | What is built | Size |
-| --- | --- | --- | --- |
-| 0. See each other | See other players walk, run, aim, sit in vehicles, at the right time of day | The game fills `Action`, `Ride` and `Combat`; stand-ins for other players with interpolation; the clock and weather applied. No protocol change: the wire format has all of it | M: 2 to 3 weeks, nearly all in `romevi-client` and `romevi-game` |
-| 1. Fight | Shoot and punch each other, die and respawn, with hits the server decides | Protocol 13: the server tick and times; position history; hit claims validated with lag compensation (H1); a server weapon table; damage and death as orders; stand-ins made harmless locally; tighter motion checks and corrections (A2); events for resources | M to L: 3 to 5 weeks |
-| 2. Drive | Share vehicles: drive, ride as a passenger, crash into each other, leave a car and find it again | The entity registry and ids; vehicles created by resources and adopted from a player's own traffic; the driver simulates; hand-over; binary entity snapshots on UDP; interest for entities; vehicle health of record; the script interface for entities | L: 5 to 8 weeks |
-| 3. Blow things up | Use grenades, rockets and fire against each other; destroy vehicles | Explosion claims and server-issued explosions; projectiles by launch and detonation; fire ignition; server-computed blast damage | M: 2 to 3 weeks |
-| 4. Populate | Meet NPCs and objects resources create; a first shared police if wanted | Server-created peds with tasks (P2), created objects, doors and pickups; then W2 | L: 4 to 8 weeks |
-| 5. Scale and share the streets (optional) | Play with many more players; see the same traffic and pedestrians | A grid for interest, delta-compressed snapshots, raising `MAX_PLAYERS`; shared ambient population (P3) | XL: 2 to 3 months or more |
-
-Beside phase 0, two short studies, because their answers could change later phases:
-
-- **In the game (1 week):** that a stand-in can be made harmless to the local player, that
-  damage and death can be applied by order, and that a copied vehicle pushed along snapshots
-  collides acceptably. Everything in phases 1 and 2 rests on these three.
-- **The game's own network layer (1 to 2 weeks, question 14):** whether it exists and can be
-  used. If it can, phases 2, 4 and 5 would be reconsidered.
-
-Why this order: phase 0 has no risk and nothing else can be seen without it. Fighting comes
-before driving because it needs no registry (players are the only entities) and it puts the
-server tick, the history and the claim-and-order pattern in place, which every later phase
-uses. Vehicles bring the registry, which NPCs and objects then reuse. Explosions are small
-once both exist.
-
-What this gives the owner's sentence, honestly:
-
-| "The server owns..." | After the phases |
+| Does not depend on the study | Depends on the study |
 | --- | --- |
-| players | Yes: existence, place of record, health, death, wanted level; movement within checked limits |
-| inputs | The server sees what each player does, accepts or refuses its effect, and can switch inputs off; the player's game still turns them into movement |
-| vehicles | Yes: existence, seats, health, who simulates; the physics is the driver's game, checked |
-| hit registration | Yes: the server decides every hit, with what damage, and every death |
-| explosions | Yes: only the server issues them |
-| everything both players see | Everything created or decided through the server. Each game's private scenery (map props, ambient life until phase 5) is not shared, so it is not owned |
+| The server's role: registry, relay, decisions, orders | How an entity's state is read from one game and applied in another |
+| Ids issued by the server; one simulating game an entity; hand-over | The format of entity state on the wire |
+| Hit rewind, the weapon table, damage and death by order | How stand-ins and copies are created (our own peds and vehicles, or the game's network clones) |
+| Explosion damage computed by the server | How shared streets are done (phase 5) |
+| Population convars, clock and weather, telemetry | |
+| Which channel carries what (section 6) | |
 
-And what it does not give: protection against a cheat that plays within the rules better
-than a person can (aimbots), or one that reads the player's own screen. `SECURITY.md` says
-there is no anti-cheat; this design does not add one. It limits what a cheater can do to
-**other** players to what a legitimate player could do.
+## 5. What the server keeps
 
-## 7. Questions for the owner
+- **The registry.** One table for everything shared that is not a player: id (the server's,
+  never a game's handle), kind, model, who created it (a resource, or a player's accepted
+  proposal), the simulating player or nobody, the generation, and the last state (place,
+  velocity, health, seats). Each game maps server ids to its own handles and tells the server
+  nothing about handles. Resources address entities by server id; that script interface is a
+  design of its own.
+- **Health and alive-or-dead** for players and entities.
+- **A short history of positions** and a numbered update, for hit rewind only.
+- **The weapon table**, the clock, the weather, the population values.
 
-1. **How many players a server?** Today at most 8 (`MAX_PLAYERS`). 32, 64, more? Up to
-   about 32 the simple formats do; beyond that phase 5's work moves forward.
-2. **The streets: empty, private, or shared?** No ambient pedestrians and traffic (P0), each
-   player their own that others cannot see (P1), or shared for all (P3, the largest item
-   here)? Should a host choose between P0 and P1?
-3. **Police:** off, with the wanted level left to resources (W0); private to each player
-   (W1); or shared, one game running them for a group (W2, phase 4)?
-4. **Favour the shooter, and by how much?** With lag compensation a player with a slow
-   connection can hit a target who, on their own screen, had reached cover. Is a cap of
-   200 ms right, or stricter?
-5. **Walls.** The server has no map, so a cheater could hit through walls within range and
-   aim. Accept that at first and add a witness check (H4) or referee games if it becomes a
-   problem, or is it required from the start?
-6. **Who sets the rules of a fight?** Is there one damage table for all servers, or do
-   resources set weapon damage, friendly fire and safe zones (the removed code had a fixed
-   friendly-fire share)?
-7. **May a player's game bring things into the shared world?** For example a car taken from
-   the player's own traffic, or a weapon picked up from their own world. Or does only what a
-   resource created exist for everyone?
-8. **What happens to a caught cheater?** When checks fail repeatedly: ignore the claims
-   silently, correct the player, kick, or only tell resources and let each server decide? Is
-   an anti-cheat inside the game a goal later?
-9. **Must a server stay a small machine with no game on it?** If yes, referee games are
-   never required. Would they be welcome as an option for hosts who want stronger checks?
-10. **Is UDP required?** Today it is optional (`endpoint_add_udp`) with TCP as the fallback.
-    Fighting and driving over TCP alone will feel poor. Make UDP mandatory, or keep the
-    fallback and accept that?
-11. **Does the world survive a restart?** Should vehicles and objects be saved (the removed
-    store saved its entities to SQLite), or is that each resource's business?
-12. **Blast damage and cover.** Computed by the server from distance alone (cannot be
-    cheated, ignores walls), or reported by each victim's game (respects walls, a cheater
-    takes none)?
-13. **Vehicle collisions.** Is "each driver's game simulates their own car" acceptable,
-    knowing rams can look different on two screens at high ping? Should hosts get a
-    no-contact option?
-14. **Study the game's own network layer?** One to two weeks to learn whether the build has
-    a usable replication layer, which could replace much of phases 2, 4 and 5 at the price
-    of deep reverse-engineering for every game update.
-15. **Legacy client scripts.** May they still create things in one player's game that
-    nobody else sees, once shared entities exist, or must everything go through the server?
+That is arithmetic on a few hundred numbers: a small machine does it.
+
+## 6. The wire: built to be optimised
+
+A server holds **8 players for now** (`MAX_PLAYERS` in `romevi-session/src/lib.rs` stays).
+Every part is still designed so that raising it later is tuning, not a rewrite:
+
+| Principle | What it means here |
+| --- | --- |
+| Interest management | A game is sent only what is near its player: players, entities and events (a shot, an explosion), each kind with its own radius. Today a 96 m sphere, players only (`within_interest`); a grid of cells replaces the pair-by-pair comparison when counts grow |
+| Compact binary updates | State travels as packed binary, not today's text. One update fits one datagram: the nearest and fastest-changing things first, the rest in turn |
+| Deltas | A game is sent what changed since the update it last confirmed, not the whole state each time; a thing at rest costs nothing |
+
+Which channel carries what:
+
+| Channel | For | Carries |
+| --- | --- | --- |
+| **UDP** (`datagram.rs`, new binary lanes beside `MOTION`) | What needs speed; a lost one is replaced by the next | Movement, aim, vehicle state, the state of simulated entities, both directions |
+| **TCP** (the push stream and `PUSH` packets: `push.rs`, `packet.rs`) | What must arrive, in order | Hits, damage, deaths, spawns, orders, explosions, entities created, deleted and handed over, seat changes, proposals |
+
+Where a host has set no UDP endpoint, movement keeps travelling over TCP as it does today,
+and fighting and driving will feel worse there; hosts should set `endpoint_add_udp`.
+
+This is a new protocol version. `docs/framework/SECURITY.md`'s list "What the game sends"
+grows by: the full state of its player, the state of entities the server told it to simulate,
+its shots and hits, and proposals; and, to the portal instead of the server, telemetry. That
+page, `docs/framework/README.md` and `docs/HOSTING.md` are updated when each part is built.
+
+All of this lives in ROME VI's own code (the server and `romevi-client.dll`), not in
+resources: it runs every frame and must be the same on every server. Resources set rules on
+top of it through server events and calls.
+
+## 7. Phases
+
+Scope and order only. Each phase is playable by itself.
+
+| Phase | Players can | What is built | May change after the game-network study |
+| --- | --- | --- | --- |
+| 0. See each other | See other players walk, run, aim and sit in vehicles, at the server's time of day and weather, in equally busy streets | The game sends its player's full state (`Action`, `Ride`, `Combat`); other players drawn with interpolation; clock and weather applied; the population convars; police off; telemetry | Only how stand-ins are created |
+| 1. Fight | Shoot and punch each other, die and respawn | Numbered updates and position history; shot and hit reports; the hit-rewind rule and its convar; the weapon table; resource rules for weapon damage, friendly fire and safe zones; damage and death as orders; stand-ins harmless locally | No |
+| 2. Drive | Share vehicles: drive, ride as a passenger, crash into each other, leave a car and find it again | The registry and ids; vehicles created by resources and proposed from traffic; the driver's game simulates; hand-over; binary entity updates on UDP with deltas; interest for entities; the script interface for entities | Yes |
+| 3. Explosions, projectiles, fire | Use grenades, rockets and fire against each other; destroy vehicles | Explosions issued by the server with damage from distance; projectiles by launch and detonation; fire by order | Partly (projectiles) |
+| 4. Resource-created NPCs and objects | Meet NPCs and objects that resources create | Peds with tasks, simulated by the nearest game; objects, doors, pickups | Yes |
+| 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` | Yes, most of all |
+
+Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
+registry, since players are the only entities, and it puts decisions-as-orders in place.
+Vehicles bring the registry, which phases 3 to 5 reuse.
+
+## 8. Telemetry
+
+On by default. Its purpose is future anti-cheat development: knowing what real play looks
+like before writing rules about it.
+
+What is recorded, for each player:
+
+| Data | Detail |
+| --- | --- |
+| Position and heading | A vector4, 10 times a second |
+| Actions | Every one: shoot, aim, melee, reload, enter and exit a vehicle, interactions |
+| Shots | Every shot's ray: origin and direction |
+| Entity hits | Target, weapon, bone, distance |
+| Damage and deaths | Given and taken |
+| The server's decisions | What the server ordered on each of these, as the game received it |
+
+How it travels:
+
+- **ROME VI's own code in the game sends it straight to the portal**, as the signed-in
+  player, in compressed batches once a minute. It does **not** pass through the server.
+  Servers are untrusted (`docs/framework/SECURITY.md`, rule 2): data a server relayed could
+  be forged to get a player banned.
+- **The server owner can only turn it off**, with a convar (proposed `telemetry`, on by
+  default). An owner cannot read it, redirect it or add to it.
+- **The portal stores it in object storage, not Postgres**, keeps it **90 days**, and deletes
+  a player's telemetry with their account. **The privacy policy must say all of this** before
+  it is switched on.
+
+A batch that cannot be sent is dropped after a bounded number of tries: telemetry never
+delays the game or the session.
+
+## 9. Later: anti-cheat
+
+Not developed now. Everything whose only purpose is catching cheaters waits here, so the
+phases above stay small:
+
+- **Walls**: a raycast check of whether a wall stood between shooter and target (the table
+  has `START_SHAPE_TEST_LOS_PROBE`), run in players' games since no game runs on a server.
+- **Plausibility checks** beyond today's `validate.rs`: speed by mode and vehicle class, rate
+  of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
+- **Witness checks**: asking other players' games to confirm what one game reported.
+- **Rate checks** beyond basic sanity.
+- **What happens to a cheater**: reported to the portal, and banned globally, not server by
+  server.
+
+Until then a cheat can do to other players whatever a game's reports can express within the
+rules above, and `SECURITY.md`'s statement stands: there is no anti-cheat. The telemetry of
+section 8 is what this work will be built on.
+
+## 10. Decisions
+
+Answered by the owner on 2026-12-13.
+
+| # | Subject | Decision |
+| --- | --- | --- |
+| 1 | Players a server | 8 for now (`MAX_PLAYERS` stays). Everything designed for optimisation from the start: interest management, compact binary updates, deltas |
+| 2 | Streets | Always shared. Population set by the server owner with convars (`population_crowd`, `population_traffic`, 0 to 1.5), applied by the framework in every game each frame, replacing the player's own runtime setting |
+| 3 | Police | Off and not shared. Wanted level is the resources' business |
+| 4 | Hit rewind | 200 ms by default; a server convar changes it |
+| 5 | Walls | A raycast check, as part of anti-cheat, later |
+| 6 | Damage rules | A default weapon table; resources can set weapon damage, friendly fire and safe zones |
+| 7 | Bringing things into the shared world | The player's game proposes, the server decides, resources can refuse |
+| 8 | Cheaters | Reported to the portal, global ban; part of anti-cheat, later |
+| 9 | Server machine | Small, with no game on it. No referee machines |
+| 10 | Channels | UDP for what needs speed (movement, aim, vehicle state); TCP for what must arrive (hits, damage, deaths, spawns, orders) |
+| 11 | Saving across restarts | The resources' business. A server-side save only as an experimental, off-by-default feature, to come back to |
+| 12 | Explosion damage | Computed by the server from distance; ignores walls |
+| 13 | Vehicle collisions | Each driver's game simulates its own car. A resource can turn collision off with natives; no host option |
+| 14 | The game's own network layer | The build is frozen, so studying it is a one-time cost. Its use for entity sync depends on `docs/design/GAME-NETWORK.md` |
+| 15 | Legacy client scripts | May create entities only their own player sees, never shared |
+| | Anti-cheat | Not developed now (section 9) |
+| | Telemetry | On by default; from the game straight to the portal; the owner can only turn it off; object storage, 90 days, deleted with the account (section 8) |
