@@ -297,6 +297,17 @@ impl Shared {
         let admins = self.admins.read().unwrap_or_else(|e| e.into_inner());
         admins.owner.as_deref() == Some(account) || admins.listed.contains(account)
     }
+    /// The portal accounts of the players connected now, each once.
+    fn playing_accounts(&self) -> Vec<String> {
+        let Ok(lobby) = self.lobby.lock() else { return Vec::new() };
+        let accounts: std::collections::BTreeSet<String> = lobby
+            .seats
+            .values()
+            .filter(|seat| seat.left.is_none() && seat.connection != 0)
+            .filter_map(|seat| seat.account.clone())
+            .collect();
+        accounts.into_iter().collect()
+    }
     fn requires_spawn(&self)->bool{self.account_only.load(Ordering::Acquire)||self.resources.get().is_some()}
     fn expire_lobby(&self,lobby:&mut Lobby){
         lobby.expire(Instant::now());

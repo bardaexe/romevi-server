@@ -5,8 +5,10 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+mod page;
 mod tokenize;
 mod values;
+pub use page::{Page, COUNTRIES, PICTURES};
 use tokenize::words;
 #[derive(Debug, Default)]
 pub struct Settings {
@@ -34,6 +36,9 @@ pub struct Settings {
     /// `add_principal identifier.account:<id> group.admin` (usually in permissions.cfg).
     /// The server's owner is always an admin and needs no line.
     pub admins: Vec<String>,
+    /// The server's page in the server list (`set sv_description`, `sets <label> <value>`, ...),
+    /// sent to the portal when the server starts.
+    pub page: Page,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.
@@ -159,7 +164,7 @@ impl Settings {
                 };
                 if value.is_empty()
                     || value.chars().count() > 64
-                    || value.chars().any(char::is_control)
+                    || value.chars().any(|c| c.is_control() || page::deceptive(c))
                 {
                     bail!("invalid server name");
                 }
@@ -180,6 +185,13 @@ impl Settings {
                     bail!("set requires a key and one quoted value");
                 };
                 self.setting(root, key, value)?;
+            }
+            // A detail on the server's page: `sets Discord "https://discord.gg/..."`.
+            "sets" => {
+                let [label, value] = tail else {
+                    bail!("sets requires a label and one quoted value: sets Discord \"https://discord.gg/...\"");
+                };
+                self.page.detail(label, value)?;
             }
             "endpoint_add_udp" => {
                 let [value] = tail else {

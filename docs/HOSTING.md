@@ -152,8 +152,39 @@ the owner's plan.
 
 Assets assigned to the server in the portal are downloaded, checked against
 their SHA-256 and kept in memory only; `ensure <asset name>` starts one like any
-resource. New asset versions load on the next server start. Without a license
-key the server runs privately: not listed, no portal assets.
+resource. New asset versions load on the next server start.
+
+## The server's page
+
+Players click a server in the list to open its page. Everything on it comes from
+server.cfg and is sent to the portal when the server starts; all of it is
+optional:
+
+```cfg
+sv_hostname "Leonida Free Roam"           # the name in the list (else the portal's name)
+set sv_description "Cruise Leonida with friends."
+set sv_tags "freeroam, racing"            # up to 8
+set sv_region "DE"                        # the country, see below
+set sv_icon "page/icon.png"               # square: the server's logo, beside the name in the list
+set sv_banner "page/banner.jpg"           # 3:1, across the top of the page
+sets Discord "https://discord.gg/..."     # extra details: up to 12 label/value pairs
+sets Rules "No griefing"
+```
+
+The region is the server's country, as its ISO 3166-1 two-letter code (`US`,
+`DE`, `BR`, `JP`, …; `XK` for Kosovo), in any case. The page shows the country's
+name with its flag.
+
+Pictures are PNG, JPEG, WebP or GIF files of at most 4 MB in the server's folder.
+The portal crops each from its centre and draws it again at a fixed size (icon
+192×192, banner 1200×400), so any size
+works and nothing else of the file is kept. A picture is sent only when its file
+changed; one removed from server.cfg leaves the page on the next start. Text is
+shown as plain text: no HTML or formatting, and characters that hide or reverse
+text are refused. An `https://` value in `sets` shows as a link.
+
+Players count, the 24-hour peak and which server each player is on (for their
+friends) come from the license heartbeat; nothing else needs setting.
 
 Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
 are checked. Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
