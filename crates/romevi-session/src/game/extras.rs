@@ -20,7 +20,11 @@ pub trait Crowd {
     type Extra: Copy;
     type Error;
 
-    fn spawn_extra(&mut self, owner: PlayerId, hostile: &Hostile) -> Result<Self::Extra, Self::Error>;
+    fn spawn_extra(
+        &mut self,
+        owner: PlayerId,
+        hostile: &Hostile,
+    ) -> Result<Self::Extra, Self::Error>;
     fn move_extra(&mut self, extra: Self::Extra, hostile: &Hostile) -> Result<(), Self::Error>;
     fn remove_extra(&mut self, extra: Self::Extra) -> Result<(), Self::Error>;
 
@@ -42,7 +46,10 @@ pub struct Extras<Extra> {
 
 impl<Extra: Copy> Default for Extras<Extra> {
     fn default() -> Self {
-        Self { world: None, shown: BTreeMap::new() }
+        Self {
+            world: None,
+            shown: BTreeMap::new(),
+        }
     }
 }
 
@@ -59,7 +66,11 @@ impl<Extra: Copy> Extras<Extra> {
     /// Show what `frame` carries. A stand-in that fails to be made is tried
     /// again at the next frame; the first error is returned after the rest
     /// were applied.
-    pub fn apply<C: Crowd<Extra = Extra>>(&mut self, crowd: &mut C, frame: &Frame) -> Result<(), C::Error> {
+    pub fn apply<C: Crowd<Extra = Extra>>(
+        &mut self,
+        crowd: &mut C,
+        frame: &Frame,
+    ) -> Result<(), C::Error> {
         let world = (frame.session, frame.snapshot.world_epoch);
         if self.world != Some(world) {
             self.disconnect(crowd)?;
@@ -72,12 +83,17 @@ impl<Extra: Copy> Extras<Extra> {
             .filter(|seen| seen.owner != frame.local_player)
             .map(|&Seen { owner, hostile }| ((owner, hostile.id), hostile))
             .collect();
-        self.shown.retain(|_, shown| crowd.extra_is_alive(shown.extra));
+        self.shown
+            .retain(|_, shown| crowd.extra_is_alive(shown.extra));
         let mut first_error = None;
         let stale: Vec<(PlayerId, u32)> = self
             .shown
             .iter()
-            .filter(|(key, shown)| wanted.get(key).is_none_or(|hostile| hostile.model != shown.hostile.model))
+            .filter(|(key, shown)| {
+                wanted
+                    .get(key)
+                    .is_none_or(|hostile| hostile.model != shown.hostile.model)
+            })
             .map(|(key, _)| *key)
             .collect();
         for key in stale {
@@ -164,7 +180,10 @@ mod tests {
 
         fn move_extra(&mut self, extra: u32, hostile: &Hostile) -> Result<(), Self::Error> {
             self.moves += 1;
-            self.alive.insert(extra, *hostile).map(|_| ()).ok_or("moved a stand-in that is gone")
+            self.alive
+                .insert(extra, *hostile)
+                .map(|_| ())
+                .ok_or("moved a stand-in that is gone")
         }
 
         fn remove_extra(&mut self, extra: u32) -> Result<(), Self::Error> {
@@ -178,11 +197,19 @@ mod tests {
     }
 
     fn cop(id: u32, model: u64, x: f32) -> Hostile {
-        Hostile { id, model, transform: Transform::new([x, 0.0, 0.0], 0.0).expect("pose") }
+        Hostile {
+            id,
+            model,
+            transform: Transform::new([x, 0.0, 0.0], 0.0).expect("pose"),
+        }
     }
 
     fn frame(epoch: u64, hostiles: &[(u64, Hostile)]) -> Frame {
-        let player = |id: u64| Player { id: PlayerId(id), name: format!("p{id}"), motion: None };
+        let player = |id: u64| Player {
+            id: PlayerId(id),
+            name: format!("p{id}"),
+            motion: None,
+        };
         Frame {
             session: SessionId(1),
             local_player: PlayerId(1),
@@ -191,7 +218,13 @@ mod tests {
                 world_epoch: epoch,
                 capacity: 4,
                 players: vec![player(1), player(2), player(3)],
-                hostiles: hostiles.iter().map(|&(owner, hostile)| Seen { owner: PlayerId(owner), hostile }).collect(),
+                hostiles: hostiles
+                    .iter()
+                    .map(|&(owner, hostile)| Seen {
+                        owner: PlayerId(owner),
+                        hostile,
+                    })
+                    .collect(),
                 police_by: None,
                 wounds: Vec::new(),
                 events: Vec::new(),
@@ -203,25 +236,44 @@ mod tests {
     fn hostiles_are_shown_moved_and_retired_as_the_server_sends_them() {
         let mut street = Street::default();
         let mut extras = Extras::default();
-        extras.apply(&mut street, &frame(1, &[(2, cop(7, 0xc0, 1.0)), (3, cop(7, 0xc0, 2.0))])).unwrap();
+        extras
+            .apply(
+                &mut street,
+                &frame(1, &[(2, cop(7, 0xc0, 1.0)), (3, cop(7, 0xc0, 2.0))]),
+            )
+            .unwrap();
         // The same number in two worlds is two people.
         assert_eq!(street.alive.len(), 2);
 
-        extras.apply(&mut street, &frame(1, &[(2, cop(7, 0xc0, 1.0)), (3, cop(7, 0xc0, 5.0))])).unwrap();
+        extras
+            .apply(
+                &mut street,
+                &frame(1, &[(2, cop(7, 0xc0, 1.0)), (3, cop(7, 0xc0, 5.0))]),
+            )
+            .unwrap();
         assert_eq!(street.moves, 1);
 
         // Player 3's cop is no longer sent: retired. Player 2's changed model: made anew.
-        extras.apply(&mut street, &frame(1, &[(2, cop(7, 0xd0, 1.0))])).unwrap();
+        extras
+            .apply(&mut street, &frame(1, &[(2, cop(7, 0xd0, 1.0))]))
+            .unwrap();
         assert_eq!(street.alive.len(), 1);
         assert_eq!(street.alive.values().next().unwrap().model, 0xd0);
 
         // This player's own hostiles are never shown here.
-        extras.apply(&mut street, &frame(1, &[(1, cop(9, 0xc0, 0.0)), (2, cop(7, 0xd0, 1.0))])).unwrap();
+        extras
+            .apply(
+                &mut street,
+                &frame(1, &[(1, cop(9, 0xc0, 0.0)), (2, cop(7, 0xd0, 1.0))]),
+            )
+            .unwrap();
         assert_eq!(street.alive.len(), 1);
 
         // A new world retires all of them first.
         let before: Vec<u32> = street.alive.keys().copied().collect();
-        extras.apply(&mut street, &frame(2, &[(2, cop(7, 0xd0, 1.0))])).unwrap();
+        extras
+            .apply(&mut street, &frame(2, &[(2, cop(7, 0xd0, 1.0))]))
+            .unwrap();
         assert_eq!(street.alive.len(), 1);
         assert_ne!(street.alive.keys().copied().collect::<Vec<_>>(), before);
         extras.disconnect(&mut street).unwrap();
@@ -230,7 +282,10 @@ mod tests {
 
     #[test]
     fn a_stand_in_the_title_took_or_could_not_make_is_tried_again() {
-        let mut street = Street { refuse_spawn: true, ..Street::default() };
+        let mut street = Street {
+            refuse_spawn: true,
+            ..Street::default()
+        };
         let mut extras = Extras::default();
         let sent = frame(1, &[(2, cop(4, 0xc0, 1.0))]);
         assert_eq!(extras.apply(&mut street, &sent), Err("no model"));

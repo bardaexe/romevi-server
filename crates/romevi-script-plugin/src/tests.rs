@@ -26,8 +26,14 @@ fn abi_runs_lua_events_and_rejects_bad_handles_and_packets() {
     assert_eq!(output["events"][0]["args"][0], 42);
     assert_eq!(submit(handle, "{bad").0, 1);
     // SAFETY: null is explicitly refused before any pointer is dereferenced.
-    assert_eq!(unsafe { romevi_script_request(handle, std::ptr::null(), 3) }, -1);
+    assert_eq!(
+        unsafe { romevi_script_request(handle, std::ptr::null(), 3) },
+        -1
+    );
     romevi_script_destroy(handle);
     // SAFETY: this live buffer is readable; the destroyed handle is refused.
-    assert_eq!(unsafe { romevi_script_request(handle, b"{}".as_ptr(), 2) }, -1);
+    assert_eq!(
+        unsafe { romevi_script_request(handle, b"{}".as_ptr(), 2) },
+        -1
+    );
 }

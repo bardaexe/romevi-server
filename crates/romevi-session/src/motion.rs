@@ -71,7 +71,12 @@ impl Ride {
     fn valid(&self) -> bool {
         self.model != 0
             && (DRIVER..=MAX_SEAT).contains(&self.seat)
-            && self.position.iter().chain(&self.rotation).chain(&self.velocity).all(|v| v.is_finite())
+            && self
+                .position
+                .iter()
+                .chain(&self.rotation)
+                .chain(&self.velocity)
+                .all(|v| v.is_finite())
     }
 
     pub const fn drives(&self) -> bool {
@@ -121,7 +126,13 @@ impl Transform {
         {
             return Err(Error::BadFrame);
         }
-        Ok(Self { position, heading, action: Action::default(), ride: None, combat: None })
+        Ok(Self {
+            position,
+            heading,
+            action: Action::default(),
+            ride: None,
+            combat: None,
+        })
     }
 
     /// The same pose with `action` (non-finite velocity is refused).
@@ -171,7 +182,10 @@ impl Transform {
     }
 
     /// Read the fields [`Transform::write`] writes, after `first` (the x).
-    pub fn parse<'a>(first: &str, fields: &mut impl Iterator<Item = &'a str>) -> Result<Self, Error> {
+    pub fn parse<'a>(
+        first: &str,
+        fields: &mut impl Iterator<Item = &'a str>,
+    ) -> Result<Self, Error> {
         let mut next = || fields.next().ok_or(Error::BadFrame);
         let position = [decode(first)?, decode(next()?)?, decode(next()?)?];
         let heading = decode(next()?)?;
@@ -187,7 +201,11 @@ impl Transform {
         let ride = parse_ride(next()?)?;
         let combat = parse_combat(next()?)?;
         Transform::new(position, heading)?
-            .with_action(Action { velocity, gait, flags })?
+            .with_action(Action {
+                velocity,
+                gait,
+                flags,
+            })?
             .with_ride(ride)?
             .with_combat(combat)
     }
@@ -196,11 +214,20 @@ impl Transform {
     pub fn write(self, separator: char, output: &mut String) -> Result<(), Error> {
         use std::fmt::Write as _;
         let [x, y, z] = self.position;
-        let Action { velocity: [vx, vy, vz], gait, flags } = self.action;
+        let Action {
+            velocity: [vx, vy, vz],
+            gait,
+            flags,
+        } = self.action;
         for value in [x, y, z, self.heading, vx, vy, vz] {
             write!(output, "{separator}{:08x}", value.to_bits()).map_err(|_| Error::BadFrame)?;
         }
-        write!(output, "{separator}{}{separator}{flags:x}{separator}", gait as u8).map_err(|_| Error::BadFrame)?;
+        write!(
+            output,
+            "{separator}{}{separator}{flags:x}{separator}",
+            gait as u8
+        )
+        .map_err(|_| Error::BadFrame)?;
         write_ride(self.ride, output)?;
         output.push(separator);
         write_combat(self.combat, output)
@@ -280,13 +307,18 @@ impl Hostile {
     pub fn parse(token: &str) -> Result<Self, Error> {
         let mut fields = token.split(':');
         let id = parse_field(fields.next())?;
-        let model = u64::from_str_radix(fields.next().ok_or(Error::BadFrame)?, 16).map_err(|_| Error::BadFrame)?;
+        let model = u64::from_str_radix(fields.next().ok_or(Error::BadFrame)?, 16)
+            .map_err(|_| Error::BadFrame)?;
         let first = fields.next().ok_or(Error::BadFrame)?;
         let transform = Transform::parse(first, &mut fields)?;
         if model == 0 || fields.next().is_some() {
             return Err(Error::BadFrame);
         }
-        Ok(Self { id, model, transform })
+        Ok(Self {
+            id,
+            model,
+            transform,
+        })
     }
 }
 
@@ -297,7 +329,12 @@ fn write_ride(ride: Option<Ride>, output: &mut String) -> Result<(), Error> {
         return Ok(());
     };
     write!(output, "{:x},{}", ride.model, ride.seat).map_err(|_| Error::BadFrame)?;
-    for value in ride.position.iter().chain(&ride.rotation).chain(&ride.velocity) {
+    for value in ride
+        .position
+        .iter()
+        .chain(&ride.rotation)
+        .chain(&ride.velocity)
+    {
         write!(output, ",{:08x}", value.to_bits()).map_err(|_| Error::BadFrame)?;
     }
     Ok(())
@@ -321,7 +358,13 @@ fn parse_ride(field: &str) -> Result<Option<Ride>, Error> {
         *value = decode(field)?;
     }
     let three = |at: usize| [values[at], values[at + 1], values[at + 2]];
-    Ok(Some(Ride { model, seat, position: three(0), rotation: three(3), velocity: three(6) }))
+    Ok(Some(Ride {
+        model,
+        seat,
+        position: three(0),
+        rotation: three(3),
+        velocity: three(6),
+    }))
 }
 
 fn write_combat(combat: Option<Combat>, output: &mut String) -> Result<(), Error> {
@@ -330,9 +373,20 @@ fn write_combat(combat: Option<Combat>, output: &mut String) -> Result<(), Error
         output.push('-');
         return Ok(());
     };
-    write!(output, "{},{:x},{}", combat.wanted, combat.weapon, combat.health).map_err(|_| Error::BadFrame)?;
+    write!(
+        output,
+        "{},{:x},{}",
+        combat.wanted, combat.weapon, combat.health
+    )
+    .map_err(|_| Error::BadFrame)?;
     match combat.aim {
-        Some([x, y, z]) => write!(output, ",{:08x},{:08x},{:08x}", x.to_bits(), y.to_bits(), z.to_bits()),
+        Some([x, y, z]) => write!(
+            output,
+            ",{:08x},{:08x},{:08x}",
+            x.to_bits(),
+            y.to_bits(),
+            z.to_bits()
+        ),
         None => write!(output, ",-"),
     }
     .map_err(|_| Error::BadFrame)
@@ -345,7 +399,10 @@ fn parse_combat(field: &str) -> Result<Option<Combat>, Error> {
     let parts: Vec<&str> = field.split(',').collect();
     let (head, aim) = match parts.as_slice() {
         [wanted, weapon, health, "-"] => ([*wanted, *weapon, *health], None),
-        [wanted, weapon, health, x, y, z] => ([*wanted, *weapon, *health], Some([decode(x)?, decode(y)?, decode(z)?])),
+        [wanted, weapon, health, x, y, z] => (
+            [*wanted, *weapon, *health],
+            Some([decode(x)?, decode(y)?, decode(z)?]),
+        ),
         _ => return Err(Error::BadFrame),
     };
     Ok(Some(Combat {
@@ -369,9 +426,24 @@ mod tests {
     use super::*;
 
     fn full() -> Transform {
-        let action = Action { velocity: [4.2, -1.0, 0.5], gait: Gait::Sprint, flags: action::JUMPING | action::IN_VEHICLE };
-        let ride = Ride { model: 0xdead_beef_1234, seat: DRIVER, position: [1.0, 2.0, 3.5], rotation: [0.1, -0.2, 3.0], velocity: [20.0, 0.0, -1.0] };
-        let combat = Combat { wanted: 3, weapon: 0x1b06_d571, health: 175, aim: Some([10.0, 20.0, 1.5]) };
+        let action = Action {
+            velocity: [4.2, -1.0, 0.5],
+            gait: Gait::Sprint,
+            flags: action::JUMPING | action::IN_VEHICLE,
+        };
+        let ride = Ride {
+            model: 0xdead_beef_1234,
+            seat: DRIVER,
+            position: [1.0, 2.0, 3.5],
+            rotation: [0.1, -0.2, 3.0],
+            velocity: [20.0, 0.0, -1.0],
+        };
+        let combat = Combat {
+            wanted: 3,
+            weapon: 0x1b06_d571,
+            health: 175,
+            aim: Some([10.0, 20.0, 1.5]),
+        };
         Transform::new([1.0, 2.0, 3.0], 0.5)
             .unwrap()
             .with_action(action)
@@ -384,10 +456,18 @@ mod tests {
 
     #[test]
     fn a_pose_carries_its_action_ride_and_combat_both_ways() {
-        let unarmed = full().with_combat(Some(Combat { aim: None, ..full().combat().unwrap() })).unwrap();
+        let unarmed = full()
+            .with_combat(Some(Combat {
+                aim: None,
+                ..full().combat().unwrap()
+            }))
+            .unwrap();
         let on_foot = full().with_ride(None).unwrap().with_combat(None).unwrap();
         for transform in [full(), unarmed, on_foot] {
-            let motion = Motion { sequence: 9, transform: Some(transform) };
+            let motion = Motion {
+                sequence: 9,
+                transform: Some(transform),
+            };
             for separator in [' ', ':'] {
                 let mut out = String::new();
                 motion.write(separator, &mut out).unwrap();
@@ -397,7 +477,10 @@ mod tests {
                 assert_eq!(back.transform, Some(transform));
             }
         }
-        let gone = Motion { sequence: 3, transform: None };
+        let gone = Motion {
+            sequence: 3,
+            transform: None,
+        };
         let mut out = String::new();
         gone.write(' ', &mut out).unwrap();
         assert_eq!(out, " 3 -");
@@ -407,24 +490,52 @@ mod tests {
     #[test]
     fn a_pose_without_the_protocol_8_fields_is_refused() {
         let mut out = String::new();
-        let old = Motion { sequence: 1, transform: Some(Transform::new([0.0; 3], 0.0).unwrap()) };
+        let old = Motion {
+            sequence: 1,
+            transform: Some(Transform::new([0.0; 3], 0.0).unwrap()),
+        };
         old.write(' ', &mut out).unwrap();
         // Protocol 7 ended after the flags: two fields fewer.
         let fields: Vec<&str> = out.split(' ').skip(1).collect();
         assert!(Motion::parse(&mut fields[..fields.len() - 2].iter().copied()).is_err());
         assert!(Motion::parse(&mut fields[..5].iter().copied()).is_err());
-        assert!(Transform::new([0.0; 3], 0.0).unwrap().with_action(Action { velocity: [f32::NAN, 0.0, 0.0], ..Action::default() }).is_err());
+        assert!(
+            Transform::new([0.0; 3], 0.0)
+                .unwrap()
+                .with_action(Action {
+                    velocity: [f32::NAN, 0.0, 0.0],
+                    ..Action::default()
+                })
+                .is_err()
+        );
     }
 
     #[test]
     fn rides_and_combat_out_of_range_are_refused() {
         let pose = Transform::new([0.0; 3], 0.0).unwrap();
         let ride = full().ride().unwrap();
-        for bad in [Ride { seat: 16, ..ride }, Ride { seat: -2, ..ride }, Ride { model: 0, ..ride }, Ride { velocity: [f32::INFINITY, 0.0, 0.0], ..ride }] {
+        for bad in [
+            Ride { seat: 16, ..ride },
+            Ride { seat: -2, ..ride },
+            Ride { model: 0, ..ride },
+            Ride {
+                velocity: [f32::INFINITY, 0.0, 0.0],
+                ..ride
+            },
+        ] {
             assert!(pose.with_ride(Some(bad)).is_err(), "{bad:?}");
         }
         let combat = full().combat().unwrap();
-        for bad in [Combat { wanted: MAX_WANTED + 1, ..combat }, Combat { aim: Some([f32::NAN, 0.0, 0.0]), ..combat }] {
+        for bad in [
+            Combat {
+                wanted: MAX_WANTED + 1,
+                ..combat
+            },
+            Combat {
+                aim: Some([f32::NAN, 0.0, 0.0]),
+                ..combat
+            },
+        ] {
             assert!(pose.with_combat(Some(bad)).is_err(), "{bad:?}");
         }
         for field in ["", "1,2", "x,0,0,-", "1,0,0,00000000", "1,0,0,-,-"] {
@@ -437,7 +548,11 @@ mod tests {
 
     #[test]
     fn a_hostile_is_one_token() {
-        let hostile = Hostile { id: 0x4_0012, model: 0x9a3f_11, transform: full() };
+        let hostile = Hostile {
+            id: 0x4_0012,
+            model: 0x9a3f_11,
+            transform: full(),
+        };
         let mut out = String::new();
         hostile.write(&mut out).unwrap();
         assert!(!out.contains(' '));

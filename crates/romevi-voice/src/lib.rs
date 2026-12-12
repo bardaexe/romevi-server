@@ -2,11 +2,11 @@
 pub mod client;
 pub mod codec;
 pub mod control;
+#[cfg(windows)]
+mod device;
 pub mod packet;
 pub mod speech;
 pub mod worker;
-#[cfg(windows)]
-mod device;
 
 pub const SAMPLE_RATE: usize = 48_000;
 pub const FRAME_SAMPLES: usize = 1920;

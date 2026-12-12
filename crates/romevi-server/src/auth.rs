@@ -45,7 +45,11 @@ impl Auth {
     /// Sign-in for `store`'s profiles, with tickets checked against `portal`'s keys.
     pub fn new(store: Store, portal: PortalKeys) -> anyhow::Result<Self> {
         let secret = StaticSecret::from(store.auth_secret()?);
-        Ok(Self { store, secret, portal })
+        Ok(Self {
+            store,
+            secret,
+            portal,
+        })
     }
 
     pub fn store(&self) -> &Store {
@@ -61,13 +65,19 @@ impl Auth {
     pub fn public_key(&self) -> String {
         hex(PublicKey::from(&self.secret).as_bytes())
     }
-    pub(crate) fn launcher_cipher(&self, theirs:[u8;32])->Result<ChaCha20Poly1305,romevi_session::Error> {
-        let theirs=PublicKey::from(theirs);
-        let shared=self.secret.diffie_hellman(&theirs);
-        let mut salt=Vec::with_capacity(64);
-        salt.extend_from_slice(theirs.as_bytes());salt.extend_from_slice(PublicKey::from(&self.secret).as_bytes());
-        let mut key=[0;32];
-        Hkdf::<Sha256>::new(Some(&salt),shared.as_bytes()).expand(b"romevi-launcher-presence-1",&mut key).map_err(|_|romevi_session::Error::Launcher)?;
+    pub(crate) fn launcher_cipher(
+        &self,
+        theirs: [u8; 32],
+    ) -> Result<ChaCha20Poly1305, romevi_session::Error> {
+        let theirs = PublicKey::from(theirs);
+        let shared = self.secret.diffie_hellman(&theirs);
+        let mut salt = Vec::with_capacity(64);
+        salt.extend_from_slice(theirs.as_bytes());
+        salt.extend_from_slice(PublicKey::from(&self.secret).as_bytes());
+        let mut key = [0; 32];
+        Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
+            .expand(b"romevi-launcher-presence-1", &mut key)
+            .map_err(|_| romevi_session::Error::Launcher)?;
         Ok(ChaCha20Poly1305::new(&key.into()))
     }
 
@@ -81,37 +91,62 @@ impl Auth {
 
     fn answer_inner(&self, frame: &str) -> Result<String, Refused> {
         let mut fields = frame.split_whitespace();
-        let (Some("AUTH"), Some(version), Some(theirs), Some(nonce), Some(sealed), None) =
-            (fields.next(), fields.next(), fields.next(), fields.next(), fields.next(), fields.next())
-        else {
+        let (Some("AUTH"), Some(version), Some(theirs), Some(nonce), Some(sealed), None) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        ) else {
             return Err(Refused("frame"));
         };
         if version != "1" {
             return Err(Refused("version"));
         }
-        let theirs: [u8; 32] = unhex(theirs).and_then(|b| b.try_into().ok()).ok_or(Refused("frame"))?;
-        let nonce: [u8; 12] = unhex(nonce).and_then(|b| b.try_into().ok()).ok_or(Refused("frame"))?;
+        let theirs: [u8; 32] = unhex(theirs)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(Refused("frame"))?;
+        let nonce: [u8; 12] = unhex(nonce)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(Refused("frame"))?;
         let sealed = unhex(sealed).ok_or(Refused("frame"))?;
         let cipher = cipher(&self.secret, &PublicKey::from(theirs));
-        let token = cipher.decrypt(Nonce::from_slice(&nonce), sealed.as_slice()).map_err(|_| Refused("sealed"))?;
+        let token = cipher
+            .decrypt(Nonce::from_slice(&nonce), sealed.as_slice())
+            .map_err(|_| Refused("sealed"))?;
         let ticket = String::from_utf8(token).map_err(|_| Refused("sealed"))?;
-        let account = self.portal.verify(&ticket, &self.public_key(), now()).map_err(|why| {
-            eprintln!("A portal sign-in was refused: {why}");
-            Refused(why)
-        })?;
+        let account = self
+            .portal
+            .verify(&ticket, &self.public_key(), now())
+            .map_err(|why| {
+                eprintln!("A portal sign-in was refused: {why}");
+                Refused(why)
+            })?;
         let now = now();
-        let profile = self.store.sign_in(&account.id, &account.name, now).map_err(|error| {
-            eprintln!("Could not keep a profile: {error:#}");
-            Refused("server")
-        })?;
-        if self.store.is_banned(profile.id).map_err(|_|Refused("server"))? { return Err(Refused("banned")); }
+        let profile = self
+            .store
+            .sign_in(&account.id, &account.name, now)
+            .map_err(|error| {
+                eprintln!("Could not keep a profile: {error:#}");
+                Refused("server")
+            })?;
+        if self
+            .store
+            .is_banned(profile.id)
+            .map_err(|_| Refused("server"))?
+        {
+            return Err(Refused("banned"));
+        }
         let key = self.store.ticket_key().map_err(|_| Refused("server"))?;
         let ticket = key.issue(profile.id, now + TICKET_LIFE.as_secs());
         // The third field (a Story character on older servers) stays for released launchers.
         let reply = format!("{ticket}\t{}\t-", profile.name);
         let mut nonce = [0; 12];
         getrandom::fill(&mut nonce).map_err(|_| Refused("server"))?;
-        let sealed = cipher.encrypt(Nonce::from_slice(&nonce), reply.as_bytes()).map_err(|_| Refused("server"))?;
+        let sealed = cipher
+            .encrypt(Nonce::from_slice(&nonce), reply.as_bytes())
+            .map_err(|_| Refused("server"))?;
         Ok(format!("TICKET {} {}", hex(&nonce), hex(&sealed)))
     }
 }
@@ -124,12 +159,16 @@ fn cipher(secret: &StaticSecret, theirs: &PublicKey) -> ChaCha20Poly1305 {
     salt.extend_from_slice(theirs.as_bytes());
     salt.extend_from_slice(PublicKey::from(secret).as_bytes());
     let mut key = [0; 32];
-    Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes()).expand(INFO, &mut key).expect("32 bytes is a valid HKDF length");
+    Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
+        .expand(INFO, &mut key)
+        .expect("32 bytes is a valid HKDF length");
     ChaCha20Poly1305::new(&key.into())
 }
 
 fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -140,7 +179,10 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(2) || text.len() > 2 * 8192 {
         return None;
     }
-    (0..text.len()).step_by(2).map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok()).collect()
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 #[cfg(test)]
@@ -159,11 +201,23 @@ mod tests {
         let mut salt = PublicKey::from(&mine).as_bytes().to_vec();
         salt.extend_from_slice(server.as_bytes());
         let mut key = [0; 32];
-        Hkdf::<Sha256>::new(Some(&salt), mine.diffie_hellman(&server).as_bytes()).expand(INFO, &mut key).unwrap();
+        Hkdf::<Sha256>::new(Some(&salt), mine.diffie_hellman(&server).as_bytes())
+            .expand(INFO, &mut key)
+            .unwrap();
         let cipher = ChaCha20Poly1305::new(&key.into());
         let nonce = [1; 12];
-        let sealed = cipher.encrypt(Nonce::from_slice(&nonce), ticket.as_bytes()).unwrap();
-        (format!("AUTH 1 {} {} {}", hex(PublicKey::from(&mine).as_bytes()), hex(&nonce), hex(&sealed)), cipher)
+        let sealed = cipher
+            .encrypt(Nonce::from_slice(&nonce), ticket.as_bytes())
+            .unwrap();
+        (
+            format!(
+                "AUTH 1 {} {} {}",
+                hex(PublicKey::from(&mine).as_bytes()),
+                hex(&nonce),
+                hex(&sealed)
+            ),
+            cipher,
+        )
     }
 
     #[test]
@@ -178,8 +232,15 @@ mod tests {
         salt.extend_from_slice(PublicKey::from(&a).as_bytes());
         let shared = b.diffie_hellman(&PublicKey::from(&a));
         let mut key = [0; 32];
-        Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes()).expand(INFO, &mut key).unwrap();
-        assert_eq!(ChaCha20Poly1305::new(&key.into()).decrypt(nonce, sealed.as_slice()).unwrap(), b"x");
+        Hkdf::<Sha256>::new(Some(&salt), shared.as_bytes())
+            .expand(INFO, &mut key)
+            .unwrap();
+        assert_eq!(
+            ChaCha20Poly1305::new(&key.into())
+                .decrypt(nonce, sealed.as_slice())
+                .unwrap(),
+            b"x"
+        );
     }
 
     #[test]
@@ -192,12 +253,28 @@ mod tests {
         assert_eq!(fields.next(), Some("TICKET"), "{answer}");
         let nonce = unhex(fields.next().unwrap()).unwrap();
         let sealed = unhex(fields.next().unwrap()).unwrap();
-        let reply = String::from_utf8(cipher.decrypt(Nonce::from_slice(&nonce), sealed.as_slice()).unwrap()).unwrap();
+        let reply = String::from_utf8(
+            cipher
+                .decrypt(Nonce::from_slice(&nonce), sealed.as_slice())
+                .unwrap(),
+        )
+        .unwrap();
         let mut parts = reply.split('\t');
         let ticket = parts.next().unwrap();
-        assert_eq!((parts.next(), parts.next()), (Some("Autumn_Leaf"), Some("-")));
-        let id = auth.store().ticket_key().unwrap().check(ticket, now()).unwrap();
-        assert_eq!(auth.store().profile(id).unwrap().unwrap().account, testing::ACCOUNT);
+        assert_eq!(
+            (parts.next(), parts.next()),
+            (Some("Autumn_Leaf"), Some("-"))
+        );
+        let id = auth
+            .store()
+            .ticket_key()
+            .unwrap()
+            .check(ticket, now())
+            .unwrap();
+        assert_eq!(
+            auth.store().profile(id).unwrap().unwrap().account,
+            testing::ACCOUNT
+        );
         // The same join ticket again: refused.
         assert_eq!(auth.answer(&frame), "ERROR replayed");
     }
@@ -208,9 +285,20 @@ mod tests {
         let other = auth_other();
         let elsewhere = testing::ticket(&testing::claims(&other.public_key(), now(), "j2"));
         let (frame, _) = request(&auth.public_key(), &elsewhere);
-        assert_eq!(auth.answer(&frame), "ERROR audience", "a ticket for another server");
-        let (frame, _) = request(&other.public_key(), &testing::ticket(&testing::claims(&other.public_key(), now(), "j3")));
-        assert_eq!(auth.answer(&frame), "ERROR sealed", "sealed for another server");
+        assert_eq!(
+            auth.answer(&frame),
+            "ERROR audience",
+            "a ticket for another server"
+        );
+        let (frame, _) = request(
+            &other.public_key(),
+            &testing::ticket(&testing::claims(&other.public_key(), now(), "j3")),
+        );
+        assert_eq!(
+            auth.answer(&frame),
+            "ERROR sealed",
+            "sealed for another server"
+        );
         let (frame, _) = request(&auth.public_key(), "not-a-ticket");
         assert_eq!(auth.answer(&frame), "ERROR ticket");
         assert_eq!(auth.answer("AUTH 2 aa bb cc"), "ERROR version");

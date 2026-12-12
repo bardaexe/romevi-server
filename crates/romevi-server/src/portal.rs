@@ -36,7 +36,11 @@ pub enum PortalError {
     /// This server's lease expired or was taken over: open a new one.
     LeaseLost,
     /// Any other refusal: the license is unknown, rotated, the owner is disabled, ...
-    Refused { status: u16, code: String, message: String },
+    Refused {
+        status: u16,
+        code: String,
+        message: String,
+    },
     /// No answer: network, TLS or a portal outage. Worth retrying.
     Unavailable(String),
 }
@@ -46,7 +50,9 @@ impl std::fmt::Display for PortalError {
         match self {
             Self::InUse => f.write_str("this license key is already running another server"),
             Self::LeaseLost => f.write_str("the license lease was lost"),
-            Self::Refused { message, code, .. } => write!(f, "the portal refused: {message} ({code})"),
+            Self::Refused { message, code, .. } => {
+                write!(f, "the portal refused: {message} ({code})")
+            }
             Self::Unavailable(why) => write!(f, "the portal is unreachable: {why}"),
         }
     }
@@ -107,7 +113,10 @@ impl Portal {
             bail!("portal_url must use https:// (http:// only for a local portal)");
         }
         let key = license_key.trim();
-        if !key.starts_with(LICENSE_PREFIX) || key.len() > 96 || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        if !key.starts_with(LICENSE_PREFIX)
+            || key.len() > 96
+            || !key.bytes().all(|b| b.is_ascii_graphic())
+        {
             bail!("license_key is not a ROME VI license key (it starts with {LICENSE_PREFIX})");
         }
         let agent = ureq::Agent::config_builder()
@@ -119,7 +128,12 @@ impl Portal {
             .user_agent(concat!("romevi-server/", env!("CARGO_PKG_VERSION")))
             .build()
             .into();
-        Ok(Self { agent, base, authorization: Zeroizing::new(format!("License {key}")), instance: instance_id() })
+        Ok(Self {
+            agent,
+            base,
+            authorization: Zeroizing::new(format!("License {key}")),
+            instance: instance_id(),
+        })
     }
 
     /// Opens this server's lease. `InUse` while another server runs on the key.
@@ -138,14 +152,22 @@ impl Portal {
 
     /// Renews the lease. `LeaseLost` means it expired or another server took it. `accounts`:
     /// the portal accounts playing now, so their friends see which server they are on.
-    pub fn heartbeat(&self, players: usize, max_players: usize, accounts: &[String]) -> Result<Lease, PortalError> {
+    pub fn heartbeat(
+        &self,
+        players: usize,
+        max_players: usize,
+        accounts: &[String],
+    ) -> Result<Lease, PortalError> {
         let body = json!({ "instance_id": self.instance, "players": players, "max_players": max_players, "accounts": accounts });
         lease(&self.post("/api/v1/game/heartbeat", &body)?)
     }
 
     /// Ends the lease so the key is free at once; otherwise it expires on its own.
     pub fn release(&self) {
-        if let Err(error) = self.post("/api/v1/game/release", &json!({ "instance_id": self.instance })) {
+        if let Err(error) = self.post(
+            "/api/v1/game/release",
+            &json!({ "instance_id": self.instance }),
+        ) {
             eprintln!("Releasing the license lease: {error}");
         }
     }
@@ -156,11 +178,19 @@ impl Portal {
         let rows = reply.as_array().ok_or_else(|| unexpected("asset list"))?;
         rows.iter()
             .map(|row| {
-                let text = |key: &str| row.get(key).and_then(Value::as_str).map(str::to_owned).ok_or_else(|| unexpected(key));
+                let text = |key: &str| {
+                    row.get(key)
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                        .ok_or_else(|| unexpected(key))
+                };
                 Ok(AssignedAsset {
                     name: text("name")?,
                     version_id: text("version_id")?,
-                    version: row.get("version").and_then(Value::as_i64).unwrap_or_default(),
+                    version: row
+                        .get("version")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_default(),
                     sha256: text("sha256")?,
                 })
             })
@@ -169,7 +199,12 @@ impl Portal {
 
     /// Fetches, checks and unpacks one asset: its files, by path.
     pub fn fetch(&self, asset: &AssignedAsset) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
-        if !asset.version_id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') || asset.version_id.len() != 36 {
+        if !asset
+            .version_id
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() || b == b'-')
+            || asset.version_id.len() != 36
+        {
             bail!("the portal sent an invalid version id");
         }
         let zip = self.package(&asset.version_id)?;
@@ -201,21 +236,39 @@ impl Portal {
             if !location.starts_with("https://") && !location.starts_with("http://127.0.0.1") {
                 bail!("the portal redirected to a non-https address");
             }
-            let mut response = self.agent.get(&location).call().map_err(|e| PortalError::Unavailable(e.to_string()))?;
+            let mut response = self
+                .agent
+                .get(&location)
+                .call()
+                .map_err(|e| PortalError::Unavailable(e.to_string()))?;
             if response.status().as_u16() != 200 {
                 bail!("storage answered {}", response.status());
             }
-            return Ok(response.body_mut().with_config().limit(MAX_PACKAGE).read_to_vec()?);
+            return Ok(response
+                .body_mut()
+                .with_config()
+                .limit(MAX_PACKAGE)
+                .read_to_vec()?);
         }
         if status != 200 {
-            let body = response.body_mut().with_config().limit(MAX_REPLY).read_to_vec().unwrap_or_default();
+            let body = response
+                .body_mut()
+                .with_config()
+                .limit(MAX_REPLY)
+                .read_to_vec()
+                .unwrap_or_default();
             return Err(refusal(status, &body).into());
         }
-        Ok(response.body_mut().with_config().limit(MAX_PACKAGE).read_to_vec()?)
+        Ok(response
+            .body_mut()
+            .with_config()
+            .limit(MAX_PACKAGE)
+            .read_to_vec()?)
     }
 
     fn post(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
-        let bytes = serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
+        let bytes =
+            serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
         let response = self
             .agent
             .post(format!("{}{path}", self.base))
@@ -236,7 +289,9 @@ impl Portal {
     }
 }
 
-fn reply(response: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Result<Value, PortalError> {
+fn reply(
+    response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Result<Value, PortalError> {
     let mut response = response.map_err(|e| PortalError::Unavailable(e.to_string()))?;
     let status = response.status().as_u16();
     let body = response
@@ -253,15 +308,28 @@ fn reply(response: Result<ureq::http::Response<ureq::Body>, ureq::Error>) -> Res
 }
 
 fn refusal(status: u16, body: &[u8]) -> PortalError {
-    let error = serde_json::from_slice::<Value>(body).ok().and_then(|v| v.get("error").cloned()).unwrap_or(Value::Null);
-    let code = error.get("code").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let error = serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").cloned())
+        .unwrap_or(Value::Null);
+    let code = error
+        .get("code")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
     match code.as_str() {
         "license_in_use" => PortalError::InUse,
         "lease_lost" => PortalError::LeaseLost,
-        _ if status >= 500 || status == 429 || status == 408 => PortalError::Unavailable(format!("status {status}")),
+        _ if status >= 500 || status == 429 || status == 408 => {
+            PortalError::Unavailable(format!("status {status}"))
+        }
         _ => PortalError::Refused {
             status,
-            message: error.get("message").and_then(Value::as_str).unwrap_or("no reason given").to_owned(),
+            message: error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("no reason given")
+                .to_owned(),
             code,
         },
     }
@@ -272,7 +340,13 @@ fn unexpected(what: &str) -> PortalError {
 }
 
 fn lease(reply: &Value) -> Result<Lease, PortalError> {
-    let seconds = |key: &str, default: u64| reply.get(key).and_then(Value::as_u64).unwrap_or(default).clamp(5, 3600);
+    let seconds = |key: &str, default: u64| {
+        reply
+            .get(key)
+            .and_then(Value::as_u64)
+            .unwrap_or(default)
+            .clamp(5, 3600)
+    };
     let heartbeat = seconds("heartbeat_seconds", 30);
     Ok(Lease {
         lease: Duration::from_secs(seconds("lease_seconds", 90)),
@@ -285,7 +359,13 @@ fn lease(reply: &Value) -> Result<Lease, PortalError> {
         owner: reply
             .get("owner_id")
             .and_then(Value::as_str)
-            .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .filter(|id| {
+                !id.is_empty()
+                    && id.len() <= 64
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            })
             .map(str::to_owned),
     })
 }
@@ -300,10 +380,14 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
             Ok(lease) => return Ok(lease),
             Err(PortalError::InUse) if started.elapsed() < Duration::from_secs(100) => {
                 if attempts == 0 {
-                    eprintln!("This license key is in use. If that was this server's last run, its lease ends within 90 seconds; waiting...");
+                    eprintln!(
+                        "This license key is in use. If that was this server's last run, its lease ends within 90 seconds; waiting..."
+                    );
                 }
             }
-            Err(PortalError::Unavailable(why)) if attempts < 5 => eprintln!("Portal unreachable ({why}); retrying"),
+            Err(PortalError::Unavailable(why)) if attempts < 5 => {
+                eprintln!("Portal unreachable ({why}); retrying")
+            }
             Err(error) => return Err(error.into()),
         }
         attempts += 1;
@@ -315,9 +399,17 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
 pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
     let mut assets = Assets::new();
     for asset in portal.assets()? {
-        romevi_session::resource::validate_name(&asset.name).with_context(|| format!("asset name {}", asset.name))?;
-        let files = portal.fetch(&asset).with_context(|| format!("asset {}", asset.name))?;
-        println!("Portal asset {} v{} · {} files", asset.name, asset.version, files.len());
+        romevi_session::resource::validate_name(&asset.name)
+            .with_context(|| format!("asset name {}", asset.name))?;
+        let files = portal
+            .fetch(&asset)
+            .with_context(|| format!("asset {}", asset.name))?;
+        println!(
+            "Portal asset {} v{} · {} files",
+            asset.name,
+            asset.version,
+            files.len()
+        );
         assets.insert(asset.name, files);
     }
     Ok(assets)
@@ -326,7 +418,12 @@ pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
 impl Server {
     /// Renews the lease until this server is dropped. A lease lost to an outage is reopened;
     /// one taken by another server ends this process, since a key runs one server at a time.
-    pub fn keep_lease(&self, portal: Arc<Portal>, report: Report, lease: Lease) -> std::io::Result<()> {
+    pub fn keep_lease(
+        &self,
+        portal: Arc<Portal>,
+        report: Report,
+        lease: Lease,
+    ) -> std::io::Result<()> {
         let weak = Arc::downgrade(&self.shared);
         thread::Builder::new().name("romevi-portal-lease".into()).spawn(move || {
             let mut lease = lease;
@@ -382,7 +479,14 @@ fn instance_id() -> String {
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
     let h = hex(&b);
-    format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..32]
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -390,14 +494,19 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn loopback(host: &str) -> bool {
-    let name = host.rsplit_once(':').filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit())).map_or(host, |(h, _)| h);
+    let name = host
+        .rsplit_once(':')
+        .filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit()))
+        .map_or(host, |(h, _)| h);
     let name = name.trim_start_matches('[').trim_end_matches(']');
-    name.eq_ignore_ascii_case("localhost") || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    name.eq_ignore_ascii_case("localhost")
+        || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 /// The resource's files from the package zip, with the same limits the resource loader applies.
 fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("reading the asset package")?;
+    let mut archive =
+        zip::ZipArchive::new(std::io::Cursor::new(zip)).context("reading the asset package")?;
     if archive.len() > MAX_ASSET_FILES {
         bail!("the asset has too many files");
     }
@@ -408,9 +517,15 @@ fn unpack(zip: &[u8]) -> anyhow::Result<BTreeMap<String, Vec<u8>>> {
         if entry.is_dir() {
             continue;
         }
-        let path = entry.enclosed_name().context("an asset path leaves its folder")?;
-        let path = path.to_str().context("asset path is not UTF-8")?.replace('\\', "/");
-        romevi_session::resource::validate_path(&path).with_context(|| format!("asset file {path}"))?;
+        let path = entry
+            .enclosed_name()
+            .context("an asset path leaves its folder")?;
+        let path = path
+            .to_str()
+            .context("asset path is not UTF-8")?
+            .replace('\\', "/");
+        romevi_session::resource::validate_path(&path)
+            .with_context(|| format!("asset file {path}"))?;
         let mut bytes = Vec::new();
         let limit = romevi_session::resource::MAX_FILE as u64 + 1;
         (&mut entry).take(limit).read_to_end(&mut bytes)?;
@@ -444,10 +559,25 @@ mod tests {
 
     #[test]
     fn refusals_are_classified() {
-        assert!(matches!(refusal(409, br#"{"error":{"code":"license_in_use","message":"x"}}"#), PortalError::InUse));
-        assert!(matches!(refusal(409, br#"{"error":{"code":"lease_lost","message":"x"}}"#), PortalError::LeaseLost));
-        assert!(matches!(refusal(503, b"gateway"), PortalError::Unavailable(_)));
-        assert!(matches!(refusal(401, br#"{"error":{"code":"license_invalid","message":"x"}}"#), PortalError::Refused { status: 401, .. }));
+        assert!(matches!(
+            refusal(409, br#"{"error":{"code":"license_in_use","message":"x"}}"#),
+            PortalError::InUse
+        ));
+        assert!(matches!(
+            refusal(409, br#"{"error":{"code":"lease_lost","message":"x"}}"#),
+            PortalError::LeaseLost
+        ));
+        assert!(matches!(
+            refusal(503, b"gateway"),
+            PortalError::Unavailable(_)
+        ));
+        assert!(matches!(
+            refusal(
+                401,
+                br#"{"error":{"code":"license_invalid","message":"x"}}"#
+            ),
+            PortalError::Refused { status: 401, .. }
+        ));
     }
 
     #[test]
@@ -469,7 +599,10 @@ mod tests {
         out.write_all(b"print(1)").unwrap();
         let zip = out.finish().unwrap().into_inner();
         let files = unpack(&zip).unwrap();
-        assert_eq!(files.keys().collect::<Vec<_>>(), ["manifest.lua", "server.lua"]);
+        assert_eq!(
+            files.keys().collect::<Vec<_>>(),
+            ["manifest.lua", "server.lua"]
+        );
 
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         out.start_file("../escape.lua", options).unwrap();

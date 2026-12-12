@@ -25,8 +25,8 @@ pub use inspect::inspect;
 
 mod motion;
 pub use motion::{
-    action, Action, Combat, Gait, Hostile, Motion, Ride, Transform, DRIVER, MAX_HOSTILES,
-    MAX_HOSTILES_SHOWN, MAX_SEAT, MAX_WANTED,
+    Action, Combat, DRIVER, Gait, Hostile, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_SEAT, MAX_WANTED,
+    Motion, Ride, Transform, action,
 };
 mod fight;
 pub use fight::{Hit, MAX_HIT, MAX_HITS, MAX_WOUNDS, Wound, write_police_by};
@@ -79,9 +79,9 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// `STATE` appends bounded `~<base64 JSON event>` tokens, oldest first.
 /// This remains TCP request/answer; shared-world push transport is separate.
 pub const VERSION: &str = "10";
-pub mod shared_world;
 pub mod datagram;
 pub mod discovery;
+pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
@@ -101,7 +101,9 @@ impl PlayerId {
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
-    pub const fn get(self) -> u64 { self.0 }
+    pub const fn get(self) -> u64 {
+        self.0
+    }
 }
 
 impl std::fmt::Display for PlayerId {
@@ -149,8 +151,14 @@ impl Seen {
     }
 
     fn parse(token: &str) -> Result<Self, Error> {
-        let (owner, hostile) = token.strip_prefix('!').and_then(|t| t.split_once(':')).ok_or(Error::BadFrame)?;
-        Ok(Self { owner: PlayerId(parse_field(Some(owner))?), hostile: Hostile::parse(hostile)? })
+        let (owner, hostile) = token
+            .strip_prefix('!')
+            .and_then(|t| t.split_once(':'))
+            .ok_or(Error::BadFrame)?;
+        Ok(Self {
+            owner: PlayerId(parse_field(Some(owner))?),
+            hostile: Hostile::parse(hostile)?,
+        })
     }
 }
 
@@ -238,7 +246,12 @@ pub fn validate_name(value: &str) -> Result<(), Error> {
 /// A launcher sign-in ticket (`t1.<id>.<expiry>.<mac>`): letters, digits and
 /// dots, at most 128. The server checks what it says.
 pub fn validate_ticket(value: &str) -> Result<(), Error> {
-    if !value.is_empty() && value.len() <= 128 && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.') {
+    if !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.')
+    {
         Ok(())
     } else {
         Err(Error::Ticket)
@@ -261,7 +274,9 @@ pub struct Wire(BufReader<TcpStream>);
 impl Wire {
     /// Hand off a one-shot connection after reading its initial request line.
     /// Buffered input is discarded; callers must not resume the session protocol.
-    pub fn into_inner(self)->TcpStream{self.0.into_inner()}
+    pub fn into_inner(self) -> TcpStream {
+        self.0.into_inner()
+    }
     pub fn new(socket: TcpStream) -> io::Result<Self> {
         socket.set_nodelay(true)?;
         socket.set_write_timeout(Some(FRAME_TIMEOUT))?;
@@ -309,7 +324,7 @@ impl Wire {
 }
 
 pub struct Connection {
-    datagrams:Option<datagram::Client>,
+    datagrams: Option<datagram::Client>,
     wire: Wire,
     pub player_id: PlayerId,
     address: SocketAddr,
@@ -360,10 +375,21 @@ impl Connection {
     /// [`Connection::join`] with the launcher's sign-in ticket. A server with
     /// player profiles checks it and shows the profile's name instead of
     /// `name`; a bad or expired ticket is refused with `Error::Ticket`.
-    pub fn join_as(address: SocketAddr, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> {
-        Self::join_with_launcher(address,name,key,ticket,None)
+    pub fn join_as(
+        address: SocketAddr,
+        name: &str,
+        key: &str,
+        ticket: Option<&str>,
+    ) -> Result<Self, Error> {
+        Self::join_with_launcher(address, name, key, ticket, None)
     }
-    pub fn join_with_launcher(address:SocketAddr,name:&str,key:&str,ticket:Option<&str>,launcher:Option<&str>)->Result<Self,Error>{
+    pub fn join_with_launcher(
+        address: SocketAddr,
+        name: &str,
+        key: &str,
+        ticket: Option<&str>,
+        launcher: Option<&str>,
+    ) -> Result<Self, Error> {
         validate_name(name)?;
         validate_key(key)?;
         if let Some(ticket) = ticket {
@@ -372,11 +398,23 @@ impl Connection {
         let mut wire = Wire::new(TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?)?;
         let key = if key.is_empty() { "-" } else { key };
         let ticket = ticket.map(|t| format!(" {t}")).unwrap_or_default();
-        let launcher=match launcher{Some(value) if value.len()==67 && value.starts_with("l1.") && value[3..].bytes().all(|byte|byte.is_ascii_hexdigit())=>format!(" {value}"),Some(_)=>return Err(Error::Launcher),None=>String::new()};
-        wire.write(&format!("JOIN {VERSION} {PLAYER_ROLE} {name} {key}{ticket}{launcher}"))?;
+        let launcher = match launcher {
+            Some(value)
+                if value.len() == 67
+                    && value.starts_with("l1.")
+                    && value[3..].bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+            {
+                format!(" {value}")
+            }
+            Some(_) => return Err(Error::Launcher),
+            None => String::new(),
+        };
+        wire.write(&format!(
+            "JOIN {VERSION} {PLAYER_ROLE} {name} {key}{ticket}{launcher}"
+        ))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
-            datagrams:None,
+            datagrams: None,
             wire,
             player_id,
             address,
@@ -397,15 +435,19 @@ impl Connection {
         }
         self.wire = wire;
         self.token = token;
-        self.datagrams=None;
+        self.datagrams = None;
         Ok(())
     }
 
     pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
-        if let Some(datagrams)=self.datagrams.as_mut(){datagrams.send(datagram::MOTION,"POLL")?;}
+        if let Some(datagrams) = self.datagrams.as_mut() {
+            datagrams.send(datagram::MOTION, "POLL")?;
+        }
         self.wire.write("POLL")?;
-        let mut snapshot=parse_snapshot(&self.wire.read()?)?;
-        if let Some(datagrams)=self.datagrams.as_mut(){datagrams.critical(&mut snapshot);}
+        let mut snapshot = parse_snapshot(&self.wire.read()?)?;
+        if let Some(datagrams) = self.datagrams.as_mut() {
+            datagrams.critical(&mut snapshot);
+        }
         Ok(snapshot)
     }
 
@@ -413,21 +455,34 @@ impl Connection {
     pub fn synchronize(&mut self, world_epoch: u64, motion: Motion) -> Result<Snapshot, Error> {
         let mut frame = format!("SYNC {world_epoch}");
         motion.write(' ', &mut frame)?;
-        if let Some(mut datagrams)=self.datagrams.take(){
-            if !datagrams.expired(){
-                datagrams.send(datagram::MOTION,&frame)?;
-                let mut snapshot=datagrams.snapshot.clone();
+        if let Some(mut datagrams) = self.datagrams.take() {
+            if !datagrams.expired() {
+                datagrams.send(datagram::MOTION, &frame)?;
+                let mut snapshot = datagrams.snapshot.clone();
                 datagrams.critical(&mut snapshot);
-                if datagrams.reliable.elapsed()>=Duration::from_millis(250){
-                    datagrams.reliable=Instant::now();self.wire.write("POLL")?;
-                    let mut reliable=parse_snapshot(&self.wire.read()?)?;
-                    let events=std::mem::take(&mut reliable.events);let wounds=std::mem::take(&mut reliable.wounds);
-                    if reliable.world_epoch>snapshot.world_epoch||reliable.world_epoch==snapshot.world_epoch&&reliable.revision>=snapshot.revision{snapshot=reliable;}
-                    snapshot.events.extend(events);snapshot.wounds.extend(wounds);
+                if datagrams.reliable.elapsed() >= Duration::from_millis(250) {
+                    datagrams.reliable = Instant::now();
+                    self.wire.write("POLL")?;
+                    let mut reliable = parse_snapshot(&self.wire.read()?)?;
+                    let events = std::mem::take(&mut reliable.events);
+                    let wounds = std::mem::take(&mut reliable.wounds);
+                    if reliable.world_epoch > snapshot.world_epoch
+                        || reliable.world_epoch == snapshot.world_epoch
+                            && reliable.revision >= snapshot.revision
+                    {
+                        snapshot = reliable;
+                    }
+                    snapshot.events.extend(events);
+                    snapshot.wounds.extend(wounds);
                 }
-                datagrams.snapshot=snapshot.clone();
-                datagrams.snapshot.events.retain(|event|event.name=="romevi:world");datagrams.snapshot.wounds.clear();
-                self.datagrams=Some(datagrams);return Ok(snapshot);
+                datagrams.snapshot = snapshot.clone();
+                datagrams
+                    .snapshot
+                    .events
+                    .retain(|event| event.name == "romevi:world");
+                datagrams.snapshot.wounds.clear();
+                self.datagrams = Some(datagrams);
+                return Ok(snapshot);
             }
         }
         self.wire.write(&frame)?;
@@ -496,14 +551,21 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
     let mut events = Vec::new();
     for player in fields {
         if let Some(token) = player.strip_prefix('~') {
-            if events.len() == resource::MAX_EVENTS_PER_STATE { return Err(Error::BadFrame); }
+            if events.len() == resource::MAX_EVENTS_PER_STATE {
+                return Err(Error::BadFrame);
+            }
             events.push(resource::Event::parse(token)?);
             continue;
         }
-        if !events.is_empty() { return Err(Error::BadFrame); }
+        if !events.is_empty() {
+            return Err(Error::BadFrame);
+        }
         if player.starts_with('^') {
             let id = fight::parse_police_by(player)?;
-            if police_by.is_some() || !hostiles.is_empty() || !players.iter().any(|entry: &Player| entry.id == id) {
+            if police_by.is_some()
+                || !hostiles.is_empty()
+                || !players.iter().any(|entry: &Player| entry.id == id)
+            {
                 return Err(Error::BadFrame);
             }
             police_by = Some(id);
@@ -518,7 +580,9 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         }
         if player.starts_with('!') {
             let seen = Seen::parse(player)?;
-            if hostiles.len() == MAX_HOSTILES_SHOWN || !players.iter().any(|entry: &Player| entry.id == seen.owner) {
+            if hostiles.len() == MAX_HOSTILES_SHOWN
+                || !players.iter().any(|entry: &Player| entry.id == seen.owner)
+            {
                 return Err(Error::BadFrame);
             }
             hostiles.push(seen);
@@ -582,47 +646,95 @@ mod tests {
         let token = "0123456789abcdef0123456789abcdef";
         let (id, issued) = parse_joined(&format!("JOINED 7 {token}")).expect("joined");
         assert_eq!((id, issued.as_str()), (PlayerId(7), token));
-        assert_eq!(parse_joined("JOINED 7 Other_token-1").expect("any word").1, "Other_token-1");
+        assert_eq!(
+            parse_joined("JOINED 7 Other_token-1").expect("any word").1,
+            "Other_token-1"
+        );
         for frame in [
             "JOINED 7",
             "JOINED 7 not/a/word",
             &format!("JOINED 7 {}", "a".repeat(65)),
             &format!("JOINED 7 {token} extra"),
         ] {
-            assert!(matches!(parse_joined(frame), Err(Error::BadFrame)), "{frame}");
+            assert!(
+                matches!(parse_joined(frame), Err(Error::BadFrame)),
+                "{frame}"
+            );
         }
         assert!(matches!(parse_joined("ERROR full"), Err(Error::Full)));
-        assert!(matches!(parse_joined("ERROR host-present"), Err(Error::BadFrame)));
+        assert!(matches!(
+            parse_joined("ERROR host-present"),
+            Err(Error::BadFrame)
+        ));
     }
 
     #[test]
     fn state_carries_hostiles_after_the_players_they_belong_to() {
-        let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
+        let hostile = Hostile {
+            id: 12,
+            model: 0xabc,
+            transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose"),
+        };
         let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
-        Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
+        Seen {
+            owner: PlayerId(1),
+            hostile,
+        }
+        .write(&mut frame)
+        .expect("ascii");
         let snapshot = parse_snapshot(&frame).expect("a valid state");
         assert_eq!(snapshot.players.len(), 2);
-        assert_eq!(snapshot.hostiles, vec![Seen { owner: PlayerId(1), hostile }]);
+        assert_eq!(
+            snapshot.hostiles,
+            vec![Seen {
+                owner: PlayerId(1),
+                hostile
+            }]
+        );
 
         // A hostile of nobody listed, or a player after the hostiles, is a bad frame.
         let mut orphan = String::from("STATE free-roam 3 1 4 2:guest:beta");
-        Seen { owner: PlayerId(1), hostile }.write(&mut orphan).expect("ascii");
+        Seen {
+            owner: PlayerId(1),
+            hostile,
+        }
+        .write(&mut orphan)
+        .expect("ascii");
         assert!(matches!(parse_snapshot(&orphan), Err(Error::BadFrame)));
-        assert!(matches!(parse_snapshot(&format!("{frame} 3:guest:gamma")), Err(Error::BadFrame)));
+        assert!(matches!(
+            parse_snapshot(&format!("{frame} 3:guest:gamma")),
+            Err(Error::BadFrame)
+        ));
         let mut many = String::from("STATE free-roam 3 1 4 1:guest:alpha");
         for _ in 0..=MAX_HOSTILES_SHOWN {
-            Seen { owner: PlayerId(1), hostile }.write(&mut many).expect("ascii");
+            Seen {
+                owner: PlayerId(1),
+                hostile,
+            }
+            .write(&mut many)
+            .expect("ascii");
         }
         assert!(matches!(parse_snapshot(&many), Err(Error::BadFrame)));
     }
 
     #[test]
     fn state_carries_the_police_owner_and_wounds_before_the_hostiles() {
-        let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
+        let hostile = Hostile {
+            id: 12,
+            model: 0xabc,
+            transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose"),
+        };
         let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
         write_police_by(PlayerId(1), &mut frame).expect("ascii");
-        Wound { id: 9, amount: 40 }.write(&mut frame).expect("ascii");
-        Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
+        Wound { id: 9, amount: 40 }
+            .write(&mut frame)
+            .expect("ascii");
+        Seen {
+            owner: PlayerId(1),
+            hostile,
+        }
+        .write(&mut frame)
+        .expect("ascii");
         let snapshot = parse_snapshot(&frame).expect("a valid state");
         assert_eq!(snapshot.police_by, Some(PlayerId(1)));
         assert_eq!(snapshot.wounds, vec![Wound { id: 9, amount: 40 }]);
@@ -643,7 +755,10 @@ mod tests {
     #[test]
     fn state_has_one_mode_and_one_role() {
         assert!(parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha").is_ok());
-        for bad in ["STATE story 3 1 2 1:guest:alpha", "STATE free-roam 3 1 4 1:host:alpha"] {
+        for bad in [
+            "STATE story 3 1 2 1:guest:alpha",
+            "STATE free-roam 3 1 4 1:host:alpha",
+        ] {
             assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
         }
     }

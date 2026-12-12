@@ -90,15 +90,13 @@ impl<Actor: Copy> Actors<Actor> {
             self.world = Some(world_id);
         }
 
-        self.players.retain(|_, shown| world.player_is_alive(shown.actor));
+        self.players
+            .retain(|_, shown| world.player_is_alive(shown.actor));
         self.remove_missing(world, |id| {
             state.players.iter().any(|player| {
                 player.id == id
                     && player.id != frame.local_player
-                    && player
-                        .motion
-                        .and_then(|sample| sample.transform)
-                        .is_some()
+                    && player.motion.and_then(|sample| sample.transform).is_some()
             })
         })?;
 
@@ -178,7 +176,11 @@ mod tests {
         type Actor = PlayerId;
         type Error = Infallible;
 
-        fn spawn_player(&mut self, player: PlayerId, spawn: PlayerSpawn) -> Result<PlayerId, Self::Error> {
+        fn spawn_player(
+            &mut self,
+            player: PlayerId,
+            spawn: PlayerSpawn,
+        ) -> Result<PlayerId, Self::Error> {
             assert!(self.actors.insert(player, spawn.pose).is_none());
             Ok(player)
         }
@@ -213,11 +215,18 @@ mod tests {
                 world_epoch: epoch,
                 capacity: 8,
                 players: vec![
-                    Player { id: local, name: "local".into(), motion: None },
+                    Player {
+                        id: local,
+                        name: "local".into(),
+                        motion: None,
+                    },
                     Player {
                         id: PlayerId(2),
                         name: "other".into(),
-                        motion: Some(Motion { sequence, transform: Some(pose(x)) }),
+                        motion: Some(Motion {
+                            sequence,
+                            transform: Some(pose(x)),
+                        }),
                     },
                 ],
                 hostiles: Vec::new(),
@@ -232,10 +241,17 @@ mod tests {
     fn an_old_world_frame_cannot_restore_an_avatar() {
         let mut engine = Engine::default();
         let mut actors = Actors::default();
-        actors.apply(&mut engine, &frame(1, 1, 10.0)).expect("first world");
-        actors.apply(&mut engine, &frame(2, 2, 20.0)).expect("new world");
+        actors
+            .apply(&mut engine, &frame(1, 1, 10.0))
+            .expect("first world");
+        actors
+            .apply(&mut engine, &frame(2, 2, 20.0))
+            .expect("new world");
 
-        assert_eq!(actors.apply(&mut engine, &frame(1, 1, 10.0)), Ok(Apply::StaleFrame));
+        assert_eq!(
+            actors.apply(&mut engine, &frame(1, 1, 10.0)),
+            Ok(Apply::StaleFrame)
+        );
         assert_eq!(engine.actors.get(&PlayerId(2)), Some(&pose(20.0)));
         assert_eq!(engine.moves, 0);
     }
@@ -250,19 +266,31 @@ mod tests {
             frame
         };
         for (sequence, x) in [(1, 10.0), (2, 10.0), (3, 11.0)] {
-            assert_eq!(actors.apply(&mut engine, &frame(1, sequence, x)), Ok(Apply::Active));
+            assert_eq!(
+                actors.apply(&mut engine, &frame(1, sequence, x)),
+                Ok(Apply::Active)
+            );
         }
         assert_eq!(engine.actors.get(&PlayerId(2)), Some(&pose(11.0)));
         assert_eq!(engine.moves, 1);
 
         engine.actors.clear();
-        assert_eq!(actors.apply(&mut engine, &frame(1, 3, 11.0)), Ok(Apply::Active));
+        assert_eq!(
+            actors.apply(&mut engine, &frame(1, 3, 11.0)),
+            Ok(Apply::Active)
+        );
         assert_eq!(engine.actors.get(&PlayerId(2)), Some(&pose(11.0)));
 
-        assert_eq!(actors.apply(&mut engine, &out_of_range(frame(1, 4, 97.0))), Ok(Apply::Active));
+        assert_eq!(
+            actors.apply(&mut engine, &out_of_range(frame(1, 4, 97.0))),
+            Ok(Apply::Active)
+        );
         assert!(engine.actors.is_empty());
 
-        assert_eq!(actors.apply(&mut engine, &frame(1, 5, 15.0)), Ok(Apply::Active));
+        assert_eq!(
+            actors.apply(&mut engine, &frame(1, 5, 15.0)),
+            Ok(Apply::Active)
+        );
         assert_eq!(engine.actors.get(&PlayerId(2)), Some(&pose(15.0)));
         assert_eq!(actors.disconnect(&mut engine), Ok(()));
         assert!(engine.actors.is_empty());

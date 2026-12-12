@@ -41,8 +41,22 @@ impl std::error::Error for NameError {}
 /// The default blocked words. Kept short and generic; the owner's file adds
 /// the rest.
 const BLOCKED: &[&str] = &[
-    "fuck", "shit", "cunt", "bitch", "whore", "slut", "nigg", "fag", "retard", "rape", "nazi", "hitler",
-    "admin", "moderator", "romevi", "rockstar",
+    "fuck",
+    "shit",
+    "cunt",
+    "bitch",
+    "whore",
+    "slut",
+    "nigg",
+    "fag",
+    "retard",
+    "rape",
+    "nazi",
+    "hitler",
+    "admin",
+    "moderator",
+    "romevi",
+    "rockstar",
 ];
 
 /// The blocked-word list in force.
@@ -53,7 +67,9 @@ pub struct Rules {
 
 impl Default for Rules {
     fn default() -> Self {
-        Self { blocked: BLOCKED.iter().map(|w| (*w).to_owned()).collect() }
+        Self {
+            blocked: BLOCKED.iter().map(|w| (*w).to_owned()).collect(),
+        }
     }
 }
 
@@ -74,11 +90,18 @@ impl Rules {
         if name.is_empty() || name.chars().count() > MAX_LEN {
             return Err(NameError::Length);
         }
-        if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        if !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
             return Err(NameError::Characters);
         }
         let plain = folded(name);
-        if self.blocked.iter().any(|word| plain.contains(word.as_str())) {
+        if self
+            .blocked
+            .iter()
+            .any(|word| plain.contains(word.as_str()))
+        {
             return Err(NameError::Blocked);
         }
         Ok(())
@@ -98,7 +121,11 @@ impl Rules {
             .take(MAX_LEN)
             .collect();
         name = name.trim_matches(|c| c == '_' || c == '-').to_owned();
-        if self.check(&name).is_ok() { name } else { "Player".to_owned() }
+        if self.check(&name).is_ok() {
+            name
+        } else {
+            "Player".to_owned()
+        }
     }
 }
 
@@ -154,7 +181,11 @@ mod tests {
         assert_eq!(rules.check("sh1t"), Err(NameError::Blocked));
         assert_eq!(rules.check("s-h-i-t"), Err(NameError::Blocked));
         assert_eq!(rules.check("Admin"), Err(NameError::Blocked));
-        assert_eq!(rules.check("Scunthorpe_no"), Err(NameError::Blocked), "substring matching is strict on purpose");
+        assert_eq!(
+            rules.check("Scunthorpe_no"),
+            Err(NameError::Blocked),
+            "substring matching is strict on purpose"
+        );
         let more = Rules::default().with_words("# extra\nbadword\n");
         assert_eq!(more.check("xBADWORDx"), Err(NameError::Blocked));
     }
@@ -164,7 +195,10 @@ mod tests {
         let rules = Rules::default();
         assert_eq!(rules.default_name("Autumn Leaf"), "Autumn_Leaf");
         assert_eq!(rules.default_name("✨✨"), "Player");
-        assert_eq!(rules.default_name("a.very.long.display.name.indeed"), "a_very_long_display");
+        assert_eq!(
+            rules.default_name("a.very.long.display.name.indeed"),
+            "a_very_long_display"
+        );
         assert_eq!(rules.default_name("fuck"), "Player");
     }
 

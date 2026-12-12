@@ -1,11 +1,21 @@
 //! Headless protocol-10 resource test client, independent of the installed game.
-use std::{net::SocketAddr, path::PathBuf, time::{Duration, Instant}};
-use romevi_session::{Connection, resource::{Event, cache::Cache}};
-use romevi_script_loader::{Action, Plugin, Output};
+use romevi_script_loader::{Action, Output, Plugin};
+use romevi_session::{
+    Connection,
+    resource::{Event, cache::Cache},
+};
+use std::{
+    net::SocketAddr,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let address: SocketAddr = args.next().ok_or("usage: romevi-script-player address runtime.dll cache-home [name]")?.parse()?;
+    let address: SocketAddr = args
+        .next()
+        .ok_or("usage: romevi-script-player address runtime.dll cache-home [name]")?
+        .parse()?;
     let module = PathBuf::from(args.next().ok_or("runtime DLL path required")?);
     let home = PathBuf::from(args.next().ok_or("cache home required")?);
     let name = args.next().unwrap_or_else(|| "scriptplayer".into());
@@ -20,7 +30,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(10) {
-        for event in connection.snapshot()?.events { output(&mut connection, plugin.event(&event)?)?; }
+        for event in connection.snapshot()?.events {
+            output(&mut connection, plugin.event(&event)?)?;
+        }
         output(&mut connection, plugin.tick(start.elapsed())?)?;
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -28,12 +40,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn output(connection: &mut Connection, output: Output) -> Result<(), Box<dyn std::error::Error>> {
-    for error in output.errors { eprintln!("Script callback failed: {error}"); }
+    for error in output.errors {
+        eprintln!("Script callback failed: {error}");
+    }
     for action in output.events {
         match action {
-            Action::Log{resource,message}=>println!("[{resource}] {message}"),
-            Action::Server(event) => { connection.send_event(&Event::new(&event.name, event.args)?)?; },
-            Action::Local(_) | Action::Client { .. } | Action::Drop { .. } | Action::Teleport { .. } => return Err("invalid client runtime direction".into()),
+            Action::Log { resource, message } => println!("[{resource}] {message}"),
+            Action::Server(event) => {
+                connection.send_event(&Event::new(&event.name, event.args)?)?;
+            }
+            Action::Local(_)
+            | Action::Client { .. }
+            | Action::Drop { .. }
+            | Action::Teleport { .. } => return Err("invalid client runtime direction".into()),
         }
     }
     Ok(())

@@ -13,8 +13,8 @@ use std::{
     time::Duration,
 };
 
-use crate::{Connection, Error, Hostile, Motion, Snapshot, Transform};
 pub use crate::PlayerId;
+use crate::{Connection, Error, Hostile, Motion, Snapshot, Transform};
 
 mod actors;
 pub use actors::{Actors, Apply, PlayerSpawn, World};
@@ -27,8 +27,8 @@ const MOTION_INTERVAL: Duration = Duration::from_millis(50);
 /// Local avatar transform observed in this title process.
 pub use crate::Transform as AvatarTransform;
 pub use crate::{
-    action, Action, Combat, Gait, Hit, Hostile as HostileReport, Ride, Seen, Wound, DRIVER, MAX_HIT,
-    MAX_HOSTILES, MAX_SEAT, MAX_WANTED,
+    Action, Combat, DRIVER, Gait, Hit, Hostile as HostileReport, MAX_HIT, MAX_HOSTILES, MAX_SEAT,
+    MAX_WANTED, Ride, Seen, Wound, action,
 };
 
 /// The most hits that wait for the next exchange.
@@ -128,7 +128,9 @@ impl GameLink {
             return;
         }
         let mut exchange = self.exchange.lock().unwrap_or_else(|e| e.into_inner());
-        exchange.hits.extend(hits.iter().map(|hit| (world_epoch, *hit)));
+        exchange
+            .hits
+            .extend(hits.iter().map(|hit| (world_epoch, *hit)));
         let extra = exchange.hits.len().saturating_sub(MAX_PENDING_HITS);
         exchange.hits.drain(..extra);
     }
@@ -169,7 +171,13 @@ impl Worker {
                 .map(|(epoch, _)| epoch)
                 .filter(|epoch| sent != Some(*epoch));
             let hits = std::mem::take(&mut slot.hits);
-            (slot.motion.take(), loaded, slot.title_attached, slot.nearby.take(), hits)
+            (
+                slot.motion.take(),
+                loaded,
+                slot.title_attached,
+                slot.nearby.take(),
+                hits,
+            )
         };
         // First, so that the motion below is not ignored as from a world
         // this client has not loaded.
@@ -186,11 +194,15 @@ impl Worker {
             None => connection.snapshot()?,
         });
         // After the motion, which the server measures the report against.
-        if let Some((epoch, hostiles)) = nearby.filter(|(epoch, _)| *epoch == snapshot.world_epoch) {
+        if let Some((epoch, hostiles)) = nearby.filter(|(epoch, _)| *epoch == snapshot.world_epoch)
+        {
             connection.report_nearby(epoch, &hostiles)?;
         }
-        let hits: Vec<crate::Hit> =
-            hits.into_iter().filter(|(epoch, _)| *epoch == snapshot.world_epoch).map(|(_, hit)| hit).collect();
+        let hits: Vec<crate::Hit> = hits
+            .into_iter()
+            .filter(|(epoch, _)| *epoch == snapshot.world_epoch)
+            .map(|(_, hit)| hit)
+            .collect();
         for batch in hits.chunks(crate::MAX_HITS) {
             connection.report_hits(snapshot.world_epoch, batch)?;
         }

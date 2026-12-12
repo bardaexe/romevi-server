@@ -1,7 +1,7 @@
 //! Account bans belong to the host's account database, independently of characters.
+use super::{PROFILES, Store};
 use anyhow::{Context, ensure};
 use redb::{ReadableTable, TableDefinition};
-use super::{Store, PROFILES};
 
 const BANS: TableDefinition<u64, &str> = TableDefinition::new("moderation_bans");
 
@@ -13,7 +13,9 @@ impl Reason {
         (!text.is_empty() && text.len() <= 256 && !text.chars().any(char::is_control))
             .then(|| Self(text.to_owned()))
     }
-    pub(crate) fn text(&self) -> &str { &self.0 }
+    pub(crate) fn text(&self) -> &str {
+        &self.0
+    }
 }
 
 pub(super) fn ready(write: &redb::WriteTransaction) -> anyhow::Result<()> {
@@ -29,13 +31,25 @@ impl Store {
     }
 
     /// Permission is checked against the authenticated administrator before this call.
-    pub(crate) fn ban_account(&self, account: u64, administrator: u64, reason: &Reason, now: u64) -> anyhow::Result<()> {
-        ensure!(account != administrator, "cannot ban your own administrator account");
+    pub(crate) fn ban_account(
+        &self,
+        account: u64,
+        administrator: u64,
+        reason: &Reason,
+        now: u64,
+    ) -> anyhow::Result<()> {
+        ensure!(
+            account != administrator,
+            "cannot ban your own administrator account"
+        );
         let write = self.db.begin_write()?;
         {
             let profiles = write.open_table(PROFILES)?;
             ensure!(profiles.get(account)?.is_some(), "account does not exist");
-            ensure!(administrator==0 || profiles.get(administrator)?.is_some(), "administrator account does not exist");
+            ensure!(
+                administrator == 0 || profiles.get(administrator)?.is_some(),
+                "administrator account does not exist"
+            );
             let record = format!("{administrator}\t{now}\t{}", reason.text());
             write.open_table(BANS)?.insert(account, record.as_str())?;
         }
@@ -86,18 +100,30 @@ mod tests {
     #[test]
     fn committed_account_bans_survive_database_reopen() {
         // Given a dedicated temporary on-disk account database.
-        let mut random=[0;8];getrandom::fill(&mut random).unwrap();
-        let path=std::env::temp_dir().join(format!("romevi-ban-test-{}.redb",u64::from_le_bytes(random)));
-        let store=Store::open(&path,crate::names::Rules::default()).unwrap();
-        let admin=store.sign_in("owner-account","owner_one",1).unwrap();
-        let player=store.sign_in("player-account","player_one",1).unwrap();
-        store.ban_account(player.id,admin.id,&Reason::parse("Persistent test ban").unwrap(),2).unwrap();
+        let mut random = [0; 8];
+        getrandom::fill(&mut random).unwrap();
+        let path = std::env::temp_dir().join(format!(
+            "romevi-ban-test-{}.redb",
+            u64::from_le_bytes(random)
+        ));
+        let store = Store::open(&path, crate::names::Rules::default()).unwrap();
+        let admin = store.sign_in("owner-account", "owner_one", 1).unwrap();
+        let player = store.sign_in("player-account", "player_one", 1).unwrap();
+        store
+            .ban_account(
+                player.id,
+                admin.id,
+                &Reason::parse("Persistent test ban").unwrap(),
+                2,
+            )
+            .unwrap();
         drop(store);
         // When the server reopens its database.
-        let reopened=Store::open(&path,crate::names::Rules::default()).unwrap();
+        let reopened = Store::open(&path, crate::names::Rules::default()).unwrap();
         // Then the ban is still enforced without altering the player's profile.
         assert!(reopened.is_banned(player.id).unwrap());
-        assert_eq!(reopened.profile(player.id).unwrap(),Some(player));
-        drop(reopened);std::fs::remove_file(path).unwrap();
+        assert_eq!(reopened.profile(player.id).unwrap(), Some(player));
+        drop(reopened);
+        std::fs::remove_file(path).unwrap();
     }
 }

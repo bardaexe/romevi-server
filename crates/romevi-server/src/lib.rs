@@ -17,7 +17,7 @@ use std::{
     net::{SocketAddr, TcpListener, TcpStream},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool,AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -31,23 +31,23 @@ use romevi_session::{
 
 mod resources;
 pub use resources::Assets;
-mod voice;
-mod launcher;
-mod moderation;
-mod world;
+pub mod config;
 mod datagrams;
 pub mod discovery;
+mod fights;
+mod launcher;
+mod moderation;
 pub mod portal;
 mod updates;
-pub mod config;
-mod fights;
+mod voice;
+mod world;
 use fights::{Standing, Wanted};
-mod token;
-mod validate;
 pub mod accounts;
 pub mod auth;
 pub mod names;
 pub mod ticket;
+mod token;
+mod validate;
 use validate::MotionCheck;
 
 const MAX_SOCKETS: usize = 64;
@@ -66,10 +66,10 @@ pub struct ServerOptions {
 
 /// The server's own record of one seat, beside the `Player` every member sees.
 struct Seat {
-    datagram:Option<datagrams::Peer>,
+    datagram: Option<datagrams::Peer>,
     /// A resource spawned the player and their game confirmed it (`SpawnPlayer`).
-    spawned:bool,
-    launcher:Option<String>,
+    spawned: bool,
+    launcher: Option<String>,
     /// The secret that resumes this seat.
     token: String,
     /// Which connection holds the seat. A resume takes a new number, so the
@@ -108,15 +108,15 @@ pub struct Server {
 }
 
 struct Shared {
-    downloads:std::sync::OnceLock<updates::Paths>,
-    directory:std::sync::OnceLock<Mutex<discovery::Listings>>,
-    public_name:std::sync::OnceLock<String>,
-    account_only:AtomicBool,
-    datagram_port:std::sync::OnceLock<u16>,
-    world:std::sync::OnceLock<world::Service>,
-    require_launcher:AtomicBool,
-    launchers:launcher::Registry,
-    removals:moderation::Pending,
+    downloads: std::sync::OnceLock<updates::Paths>,
+    directory: std::sync::OnceLock<Mutex<discovery::Listings>>,
+    public_name: std::sync::OnceLock<String>,
+    account_only: AtomicBool,
+    datagram_port: std::sync::OnceLock<u16>,
+    world: std::sync::OnceLock<world::Service>,
+    require_launcher: AtomicBool,
+    launchers: launcher::Registry,
+    removals: moderation::Pending,
     capacity: usize,
     key: String,
     open_sockets: AtomicUsize,
@@ -132,37 +132,45 @@ struct Shared {
 /// Portal account ids with admin rights. Never stored: the owner comes from the license's
 /// lease at every start, the rest from permissions.cfg.
 #[derive(Default)]
-struct Admins { owner: Option<String>, listed: std::collections::BTreeSet<String> }
+struct Admins {
+    owner: Option<String>,
+    listed: std::collections::BTreeSet<String>,
+}
 
 impl Server {
     pub fn bind(options: ServerOptions) -> io::Result<Self> {
-        Self::bind_access(options,false)
+        Self::bind_access(options, false)
     }
     /// Account-backed access: players sign in with their portal account and
     /// need no shared key.
-    pub fn bind_accounts(mut options:ServerOptions)->io::Result<Self>{
+    pub fn bind_accounts(mut options: ServerOptions) -> io::Result<Self> {
         options.key.clear();
-        Self::bind_access(options,true)
+        Self::bind_access(options, true)
     }
-    fn bind_access(options:ServerOptions,account_only:bool)->io::Result<Self>{
+    fn bind_access(options: ServerOptions, account_only: bool) -> io::Result<Self> {
         if !(2..=MAX_PLAYERS).contains(&options.capacity) {
             return Err(invalid("capacity must be between 2 and 8"));
         }
         validate_key(&options.key).map_err(|_| invalid("invalid server key"))?;
-        if !account_only && !options.listen.ip().to_canonical().is_loopback() && options.key.is_empty() {
-            return Err(invalid("a server without accounts needs a key of 16 to 64 characters"));
+        if !account_only
+            && !options.listen.ip().to_canonical().is_loopback()
+            && options.key.is_empty()
+        {
+            return Err(invalid(
+                "a server without accounts needs a key of 16 to 64 characters",
+            ));
         }
         let listener = TcpListener::bind(options.listen)?;
         let shared = Shared {
-            downloads:std::sync::OnceLock::new(),
-            directory:std::sync::OnceLock::new(),
-            public_name:std::sync::OnceLock::new(),
-            account_only:AtomicBool::new(account_only),
-            datagram_port:std::sync::OnceLock::new(),
-            world:std::sync::OnceLock::new(),
-            require_launcher:AtomicBool::new(account_only),
-            launchers:launcher::Registry::default(),
-            removals:moderation::Pending::default(),
+            downloads: std::sync::OnceLock::new(),
+            directory: std::sync::OnceLock::new(),
+            public_name: std::sync::OnceLock::new(),
+            account_only: AtomicBool::new(account_only),
+            datagram_port: std::sync::OnceLock::new(),
+            world: std::sync::OnceLock::new(),
+            require_launcher: AtomicBool::new(account_only),
+            launchers: launcher::Registry::default(),
+            removals: moderation::Pending::default(),
             capacity: options.capacity,
             key: options.key,
             open_sockets: AtomicUsize::new(0),
@@ -189,18 +197,34 @@ impl Server {
     pub fn set_accounts(&self, accounts: auth::Auth) {
         let _ = self.shared.accounts.set(accounts);
     }
-    pub fn require_launcher(&self){self.shared.require_launcher.store(true,Ordering::Release);}
-    pub fn set_world(&self,path:&std::path::Path,weather:Option<u32>)->anyhow::Result<()>{
-        self.shared.world.set(world::Service::open(path,weather)?).map_err(|_|anyhow::anyhow!("shared world already configured"))
+    pub fn require_launcher(&self) {
+        self.shared.require_launcher.store(true, Ordering::Release);
     }
-    pub fn set_population(&self,path:&std::path::Path)->anyhow::Result<()>{self.shared.world.get().ok_or_else(||anyhow::anyhow!("configure the world before population"))?.population(path)}
+    pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
+        self.shared
+            .world
+            .set(world::Service::open(path, weather)?)
+            .map_err(|_| anyhow::anyhow!("shared world already configured"))
+    }
+    pub fn set_population(&self, path: &std::path::Path) -> anyhow::Result<()> {
+        self.shared
+            .world
+            .get()
+            .ok_or_else(|| anyhow::anyhow!("configure the world before population"))?
+            .population(path)
+    }
 
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         self.listener.local_addr()
     }
 
     pub fn run(self) -> io::Result<()> {
-        if self.shared.account_only.load(Ordering::Acquire)&&self.shared.accounts.get().is_none(){return Err(invalid("account access requires a configured accounts database"));}
+        if self.shared.account_only.load(Ordering::Acquire) && self.shared.accounts.get().is_none()
+        {
+            return Err(invalid(
+                "account access requires a configured accounts database",
+            ));
+        }
         for incoming in self.listener.incoming() {
             let socket = match incoming {
                 Ok(socket) => socket,
@@ -246,17 +270,32 @@ struct Member<'a> {
     id: PlayerId,
     connection: u64,
 }
-struct Requester {id:PlayerId,connection:u64}
+struct Requester {
+    id: PlayerId,
+    connection: u64,
+}
 
 impl Drop for Member<'_> {
     fn drop(&mut self) {
         let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         self.server.removals.forget(self.connection);
-        if self.server.require_launcher.load(Ordering::Acquire) && lobby.seats.get(&self.id).is_some_and(|seat|seat.connection==self.connection && !seat.launcher.as_deref().is_some_and(|lease|self.server.launchers.valid(lease,seat.profile))) {
-            eprintln!("Player {} left: launcher session closed",self.id.get());
+        if self.server.require_launcher.load(Ordering::Acquire)
+            && lobby.seats.get(&self.id).is_some_and(|seat| {
+                seat.connection == self.connection
+                    && !seat
+                        .launcher
+                        .as_deref()
+                        .is_some_and(|lease| self.server.launchers.valid(lease, seat.profile))
+            })
+        {
+            eprintln!("Player {} left: launcher session closed", self.id.get());
             lobby.remove(self.id);
-            let players=self.server.world_players(&lobby);drop(lobby);
-            if let Some(world)=self.server.world.get(){world.disconnect(self.id.get(),&players);}return;
+            let players = self.server.world_players(&lobby);
+            drop(lobby);
+            if let Some(world) = self.server.world.get() {
+                world.disconnect(self.id.get(), &players);
+            }
+            return;
         }
         let Some(seat) = lobby.seats.get_mut(&self.id) else {
             return;
@@ -268,7 +307,10 @@ impl Drop for Member<'_> {
         // Keep the seat for `GRACE`.
         seat.left = Some(Instant::now());
         seat.connection = 0;
-        eprintln!("Player {} disconnected; they can reconnect for a short while",self.id.get());
+        eprintln!(
+            "Player {} disconnected; they can reconnect for a short while",
+            self.id.get()
+        );
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
@@ -276,8 +318,11 @@ impl Drop for Member<'_> {
             seat.nearby.clear();
         }
         lobby.revision = lobby.revision.saturating_add(1);
-        let players=self.server.world_players(&lobby);drop(lobby);
-        if let Some(world)=self.server.world.get(){world.disconnect(self.id.get(),&players);}
+        let players = self.server.world_players(&lobby);
+        drop(lobby);
+        if let Some(world) = self.server.world.get() {
+            world.disconnect(self.id.get(), &players);
+        }
     }
 }
 
@@ -285,21 +330,32 @@ impl Server {
     /// Who may run admin commands: the server's owner (the portal account that holds the
     /// license) and the portal accounts permissions.cfg names. Replaces the earlier list.
     pub fn set_admins(&self, owner: Option<String>, listed: impl IntoIterator<Item = String>) {
-        let mut admins = self.shared.admins.write().unwrap_or_else(|e| e.into_inner());
-        *admins = Admins { owner, listed: listed.into_iter().collect() };
+        let mut admins = self
+            .shared
+            .admins
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        *admins = Admins {
+            owner,
+            listed: listed.into_iter().collect(),
+        };
     }
 }
 
 impl Shared {
     /// The seat's player signed in with an admin's portal account.
     fn is_admin(&self, seat: &Seat) -> bool {
-        let Some(account) = seat.account.as_deref() else { return false };
+        let Some(account) = seat.account.as_deref() else {
+            return false;
+        };
         let admins = self.admins.read().unwrap_or_else(|e| e.into_inner());
         admins.owner.as_deref() == Some(account) || admins.listed.contains(account)
     }
     /// The portal accounts of the players connected now, each once.
     fn playing_accounts(&self) -> Vec<String> {
-        let Ok(lobby) = self.lobby.lock() else { return Vec::new() };
+        let Ok(lobby) = self.lobby.lock() else {
+            return Vec::new();
+        };
         let accounts: std::collections::BTreeSet<String> = lobby
             .seats
             .values()
@@ -308,27 +364,81 @@ impl Shared {
             .collect();
         accounts.into_iter().collect()
     }
-    fn requires_spawn(&self)->bool{self.account_only.load(Ordering::Acquire)||self.resources.get().is_some()}
-    fn expire_lobby(&self,lobby:&mut Lobby){
-        lobby.expire(Instant::now());
-        if self.require_launcher.load(Ordering::Acquire){let revoked=lobby.seats.iter().filter_map(|(id,seat)|(!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))).then_some(*id)).collect::<Vec<_>>();for id in revoked{lobby.remove(id);}}
+    fn requires_spawn(&self) -> bool {
+        self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
     }
-    fn world_players(&self,lobby:&Lobby)->Vec<(u64,[f32;3])>{
-        lobby.players.values().filter_map(|player|{
-            let seat=lobby.seats.get(&player.id)?;
-            if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.requires_spawn()&&!seat.spawned){return None;}
-            if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)){return None;}
-            Some((player.id.get(),player.motion?.transform?.position()))
-        }).collect()
+    fn expire_lobby(&self, lobby: &mut Lobby) {
+        lobby.expire(Instant::now());
+        if self.require_launcher.load(Ordering::Acquire) {
+            let revoked = lobby
+                .seats
+                .iter()
+                .filter_map(|(id, seat)| {
+                    (!seat
+                        .launcher
+                        .as_deref()
+                        .is_some_and(|lease| self.launchers.valid(lease, seat.profile)))
+                    .then_some(*id)
+                })
+                .collect::<Vec<_>>();
+            for id in revoked {
+                lobby.remove(id);
+            }
+        }
+    }
+    fn world_players(&self, lobby: &Lobby) -> Vec<(u64, [f32; 3])> {
+        lobby
+            .players
+            .values()
+            .filter_map(|player| {
+                let seat = lobby.seats.get(&player.id)?;
+                if seat.left.is_some()
+                    || seat.connection == 0
+                    || seat.loaded != Some(lobby.world_epoch)
+                    || (self.requires_spawn() && !seat.spawned)
+                {
+                    return None;
+                }
+                if self.require_launcher.load(Ordering::Acquire)
+                    && !seat
+                        .launcher
+                        .as_deref()
+                        .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+                {
+                    return None;
+                }
+                Some((player.id.get(), player.motion?.transform?.position()))
+            })
+            .collect()
     }
     fn serve(&self, socket: TcpStream) -> Result<(), Error> {
-        let peer_address=socket.peer_addr()?;let peer=peer_address.ip();
+        let peer_address = socket.peer_addr()?;
+        let peer = peer_address.ip();
         let mut wire = Wire::new(socket)?;
         let hello = wire.read()?;
-        if matches!(hello.split_whitespace().next(),Some("GET"|"HEAD")){let mut socket=wire.into_inner();return match self.downloads.get(){Some(paths)=>paths.answer(socket,&hello),None=>updates::status(&mut socket,"404 Not Found")}.map_err(Error::from);}
-        if matches!(hello.split_whitespace().next(),Some("BROWSE"|"ANNOUNCE")){if let Some(directory)=self.directory.get(){return discovery::answer_wire(wire,peer_address,&hello,directory,false);}return wire.write("ERROR discovery-off");}
-        if hello=="PUBLIC 1"{return wire.write(&format!("SERVER 1 {}",romevi_session::discovery::encode(&self.public_info()?)?));}
-        if hello.split_whitespace().next()==Some("LAUNCHER"){return self.serve_launcher(wire,&hello);}
+        if matches!(hello.split_whitespace().next(), Some("GET" | "HEAD")) {
+            let mut socket = wire.into_inner();
+            return match self.downloads.get() {
+                Some(paths) => paths.answer(socket, &hello),
+                None => updates::status(&mut socket, "404 Not Found"),
+            }
+            .map_err(Error::from);
+        }
+        if matches!(hello.split_whitespace().next(), Some("BROWSE" | "ANNOUNCE")) {
+            if let Some(directory) = self.directory.get() {
+                return discovery::answer_wire(wire, peer_address, &hello, directory, false);
+            }
+            return wire.write("ERROR discovery-off");
+        }
+        if hello == "PUBLIC 1" {
+            return wire.write(&format!(
+                "SERVER 1 {}",
+                romevi_session::discovery::encode(&self.public_info()?)?
+            ));
+        }
+        if hello.split_whitespace().next() == Some("LAUNCHER") {
+            return self.serve_launcher(wire, &hello);
+        }
         if hello.split_whitespace().next() == Some("VOICEJOIN") {
             return self.serve_voice(wire, &hello);
         }
@@ -339,7 +449,10 @@ impl Shared {
             return wire.write(&response);
         }
         if hello.split_whitespace().next() == Some("AUTH") {
-            let response = self.accounts.get().map_or_else(|| "ERROR accounts-off".to_owned(), |accounts| accounts.answer(&hello));
+            let response = self.accounts.get().map_or_else(
+                || "ERROR accounts-off".to_owned(),
+                |accounts| accounts.answer(&hello),
+            );
             return wire.write(&response);
         }
         let joined = if hello.split_whitespace().next() == Some("RESUME") {
@@ -351,13 +464,22 @@ impl Shared {
             Ok(joined) => joined,
             Err(error) => return wire.write(&format!("ERROR {}", error.code())),
         };
-        if let Some(seat)=self.lobby.lock().map_err(|_|Error::BadFrame)?.seats.get_mut(&member.id).filter(|seat|seat.connection==member.connection){seat.datagram=Some(datagrams::Peer::new(peer));}
+        if let Some(seat) = self
+            .lobby
+            .lock()
+            .map_err(|_| Error::BadFrame)?
+            .seats
+            .get_mut(&member.id)
+            .filter(|seat| seat.connection == member.connection)
+        {
+            seat.datagram = Some(datagrams::Peer::new(peer));
+        }
         wire.write(&format!("JOINED {} {token}", member.id))?;
         let mut last_request = Instant::now();
         loop {
             let frame = wire.read()?;
-            if let Some(error)=self.removals.take(member.connection) {
-                wire.write(&format!("ERROR {}",error.code()))?;
+            if let Some(error) = self.removals.take(member.connection) {
+                wire.write(&format!("ERROR {}", error.code()))?;
                 return Ok(());
             }
             if let Some(wait) = MIN_REQUEST_GAP.checked_sub(last_request.elapsed()) {
@@ -365,8 +487,15 @@ impl Shared {
             }
             last_request = Instant::now();
             if self.require_launcher.load(Ordering::Acquire) {
-                let lobby=self.lobby.lock().map_err(|_|Error::Launcher)?;
-                if !lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))){wire.write("ERROR launcher")?;return Ok(());}
+                let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
+                if !lobby.seats.get(&member.id).is_some_and(|seat| {
+                    seat.launcher
+                        .as_deref()
+                        .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+                }) {
+                    wire.write("ERROR launcher")?;
+                    return Ok(());
+                }
             }
             if !self.holds_seat(&member) {
                 // The member resumed on another connection, which now acts
@@ -380,9 +509,11 @@ impl Shared {
                             Some(service) => service.append(member.id, response)?,
                             None => response,
                         }
-                    } else { response };
+                    } else {
+                        response
+                    };
                     wire.write(&response)?;
-                },
+                }
                 Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
             }
         }
@@ -395,11 +526,22 @@ impl Shared {
         let (Some(ticket), Some(accounts)) = (ticket, self.accounts.get()) else {
             return Ok(None);
         };
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
         let store = accounts.store();
-        let id = store.ticket_key().map_err(|_| Error::Ticket)?.check(ticket, now).map_err(|_| Error::Ticket)?;
-        let profile = store.profile(id).map_err(|_| Error::Ticket)?.ok_or(Error::Ticket)?;
-        if store.is_banned(id).map_err(|_|Error::Ticket)? { return Err(Error::Banned); }
+        let id = store
+            .ticket_key()
+            .map_err(|_| Error::Ticket)?
+            .check(ticket, now)
+            .map_err(|_| Error::Ticket)?;
+        let profile = store
+            .profile(id)
+            .map_err(|_| Error::Ticket)?
+            .ok_or(Error::Ticket)?;
+        if store.is_banned(id).map_err(|_| Error::Ticket)? {
+            return Err(Error::Banned);
+        }
         Ok(Some((id, profile.name, profile.account)))
     }
 
@@ -420,10 +562,10 @@ impl Shared {
         let name = fields.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
         let supplied_key = fields.next().ok_or(Error::BadFrame)?;
-        let optional=fields.next();
-        let (ticket,launcher)=match optional {
-            Some(value) if value.starts_with("l1.")=>(None,Some(value)),
-            ticket=>(ticket,fields.next()),
+        let optional = fields.next();
+        let (ticket, launcher) = match optional {
+            Some(value) if value.starts_with("l1.") => (None, Some(value)),
+            ticket => (ticket, fields.next()),
         };
         if fields.next().is_some() {
             return Err(Error::BadFrame);
@@ -433,15 +575,21 @@ impl Shared {
         } else {
             supplied_key
         };
-        if !self.account_only.load(Ordering::Acquire)&&!key_matches(&self.key, supplied_key) {
+        if !self.account_only.load(Ordering::Acquire) && !key_matches(&self.key, supplied_key) {
             return Err(Error::Key);
         }
         let signed = self.signed_in(ticket)?;
         let profile = signed.as_ref().map(|(id, _, _)| *id);
         self.authorize_profile(profile)?;
-        if self.require_launcher.load(Ordering::Acquire) && !launcher.is_some_and(|lease|self.launchers.valid(lease,profile)){return Err(Error::Launcher);}
+        if self.require_launcher.load(Ordering::Acquire)
+            && !launcher.is_some_and(|lease| self.launchers.valid(lease, profile))
+        {
+            return Err(Error::Launcher);
+        }
         let name = match &signed {
-            Some((_, profile_name, _)) if validate_name(profile_name).is_ok() => profile_name.as_str(),
+            Some((_, profile_name, _)) if validate_name(profile_name).is_ok() => {
+                profile_name.as_str()
+            }
             _ => name,
         };
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -453,7 +601,9 @@ impl Shared {
             return Err(Error::Full);
         }
         let id = PlayerId::new(lobby.next_id);
-        if let Some(lease)=launcher{self.launchers.bind(lease,id)?;}
+        if let Some(lease) = launcher {
+            self.launchers.bind(lease, id)?;
+        }
         lobby.next_id = lobby.next_id.checked_add(1).ok_or(Error::Full)?;
         let previous = lobby.players.insert(
             id,
@@ -469,9 +619,9 @@ impl Shared {
         lobby.seats.insert(
             id,
             Seat {
-                datagram:None,
-                spawned:false,
-                launcher:launcher.map(str::to_owned),
+                datagram: None,
+                spawned: false,
+                launcher: launcher.map(str::to_owned),
                 token: token.clone(),
                 connection,
                 left: None,
@@ -485,7 +635,7 @@ impl Shared {
             },
         );
         lobby.revision = lobby.revision.saturating_add(1);
-        eprintln!("Player {} joined as {name:?}",id.get());
+        eprintln!("Player {} joined as {name:?}", id.get());
         Ok((
             Member {
                 server: self,
@@ -524,17 +674,29 @@ impl Shared {
                 if matches { Some(*id) } else { found }
             })
             .ok_or(Error::Key)?;
-        if self.require_launcher.load(Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))){return Err(Error::Launcher);}
+        if self.require_launcher.load(Ordering::Acquire)
+            && !lobby.seats.get(&id).is_some_and(|seat| {
+                seat.launcher
+                    .as_deref()
+                    .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+            })
+        {
+            return Err(Error::Launcher);
+        }
         let connection = lobby.connect();
         let token = token::issue();
         let seat = lobby.seats.get_mut(&id).ok_or(Error::Key)?;
         seat.token = token.clone();
         seat.connection = connection;
         seat.left = None;
-        seat.spawned=false;seat.loaded=None;seat.motion.restart();
-        if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}
+        seat.spawned = false;
+        seat.loaded = None;
+        seat.motion.restart();
+        if let Some(player) = lobby.players.get_mut(&id) {
+            player.motion = None;
+        }
         lobby.revision = lobby.revision.saturating_add(1);
-        eprintln!("Player {} reconnected",id.get());
+        eprintln!("Player {} reconnected", id.get());
         Ok((
             Member {
                 server: self,
@@ -554,34 +716,83 @@ impl Shared {
     }
 
     fn request(&self, member: &Member<'_>, frame: &str) -> Result<String, Error> {
-        self.request_for(&Requester{id:member.id,connection:member.connection},frame,false)
+        self.request_for(
+            &Requester {
+                id: member.id,
+                connection: member.connection,
+            },
+            frame,
+            false,
+        )
     }
-    fn request_for(&self,member:&Requester,frame:&str,unreliable:bool)->Result<String,Error>{
-        if !self.lobby.lock().map_err(|_|Error::Key)?.seats.get(&member.id).is_some_and(|seat|seat.connection==member.connection&&seat.left.is_none()){return Err(Error::Key);}
-        if self.require_launcher.load(Ordering::Acquire) {
-            let lobby=self.lobby.lock().map_err(|_|Error::Launcher)?;
-            let valid=lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)));
-            if !valid{return Err(Error::Launcher);}
+    fn request_for(
+        &self,
+        member: &Requester,
+        frame: &str,
+        unreliable: bool,
+    ) -> Result<String, Error> {
+        if !self
+            .lobby
+            .lock()
+            .map_err(|_| Error::Key)?
+            .seats
+            .get(&member.id)
+            .is_some_and(|seat| seat.connection == member.connection && seat.left.is_none())
+        {
+            return Err(Error::Key);
         }
-        if matches!(frame.split_whitespace().next(), Some("RESOURCES" | "FILES" | "FETCH" | "EVENT")) {
+        if self.require_launcher.load(Ordering::Acquire) {
+            let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
+            let valid = lobby.seats.get(&member.id).is_some_and(|seat| {
+                seat.launcher
+                    .as_deref()
+                    .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+            });
+            if !valid {
+                return Err(Error::Launcher);
+            }
+        }
+        if matches!(
+            frame.split_whitespace().next(),
+            Some("RESOURCES" | "FILES" | "FETCH" | "EVENT")
+        ) {
             return match self.resources.get() {
-                Some(service) => service.frame(member.id,member.connection,frame),
+                Some(service) => service.frame(member.id, member.connection, frame),
                 None if frame == "RESOURCES" => Ok("RESOURCES 0".into()),
                 None => Err(Error::Resource),
             };
         }
-        self.expire_lobby(&mut self.lobby.lock().unwrap_or_else(|e|e.into_inner()));
+        self.expire_lobby(&mut self.lobby.lock().unwrap_or_else(|e| e.into_inner()));
         let mut fields = frame.split_whitespace();
         match fields.next() {
-            Some("DATAGRAM") if fields.next().is_none()=>self.datagram_port.get().map(|port|format!("DATAGRAM 1 {port}")).ok_or(Error::Resource),
-            Some("WORLD")=>{
-                let payload=fields.next().ok_or(Error::BadFrame)?;if fields.next().is_some(){return Err(Error::BadFrame);}
-                let players={let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.world_players(&lobby)};
-                self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players)
-            },
+            Some("DATAGRAM") if fields.next().is_none() => self
+                .datagram_port
+                .get()
+                .map(|port| format!("DATAGRAM 1 {port}"))
+                .ok_or(Error::Resource),
+            Some("WORLD") => {
+                let payload = fields.next().ok_or(Error::BadFrame)?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                let players = {
+                    let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
+                    self.world_players(&lobby)
+                };
+                self.world.get().ok_or(Error::Resource)?.exchange(
+                    member.id.get(),
+                    payload,
+                    &players,
+                )
+            }
             Some("POLL") if fields.next().is_none() => {
-                if unreliable {let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.encode_state(&lobby,Some(member.id),&[])}else{self.state(Some(member.id))}
-            },
+                if unreliable {
+                    let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
+                    self.encode_state(&lobby, Some(member.id), &[])
+                } else {
+                    self.state(Some(member.id))
+                }
+            }
             Some("SYNC") => {
                 let epoch: u64 = parse_field(fields.next())?;
                 let motion = Motion::parse(&mut fields)?;
@@ -590,7 +801,10 @@ impl Shared {
                 }
                 // A ride or combat state the server does not believe is
                 // dropped; the pose itself is checked below.
-                let motion = Motion { transform: motion.transform.map(validate::sanitize), ..motion };
+                let motion = Motion {
+                    transform: motion.transform.map(validate::sanitize),
+                    ..motion
+                };
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 let world = lobby.world_epoch;
                 let now = Instant::now();
@@ -605,8 +819,13 @@ impl Shared {
                 // motion that passes the server's checks.
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
-                        if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_spawn()&&!seat.spawned){return false;}
-                        seat.motion.accept(motion.transform,now)
+                        if seat.connection != member.connection
+                            || seat.loaded != Some(world)
+                            || (self.requires_spawn() && !seat.spawned)
+                        {
+                            return false;
+                        }
+                        seat.motion.accept(motion.transform, now)
                     });
                 if accepted {
                     let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
@@ -616,7 +835,11 @@ impl Shared {
                         lobby.observe(member.id, pose, now);
                     }
                 }
-                let wounds = if unreliable{Vec::new()}else{lobby.take_wounds(member.id)};
+                let wounds = if unreliable {
+                    Vec::new()
+                } else {
+                    lobby.take_wounds(member.id)
+                };
                 self.encode_state(&lobby, Some(member.id), &wounds)
             }
             Some("HITS") => {
@@ -633,12 +856,25 @@ impl Shared {
                 }
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 let world = lobby.world_epoch;
-                if epoch == world && lobby.seats.get(&member.id).is_some_and(|seat| seat.loaded == Some(world)&&(!self.requires_spawn()||seat.spawned)) {
+                if epoch == world
+                    && lobby.seats.get(&member.id).is_some_and(|seat| {
+                        seat.loaded == Some(world) && (!self.requires_spawn() || seat.spawned)
+                    })
+                {
                     let now = Instant::now();
                     for hit in hits {
-                        let target=match hit{Hit::Player(id,_)|Hit::Local(id,_)=>Some(id),Hit::Hostile{..}=>None};
-                        if self.requires_spawn()&&target.is_some_and(|id|!lobby.seats.get(&id).is_some_and(|seat|seat.spawned)){continue;}
-                        lobby.hit(member.id,hit,now);
+                        let target = match hit {
+                            Hit::Player(id, _) | Hit::Local(id, _) => Some(id),
+                            Hit::Hostile { .. } => None,
+                        };
+                        if self.requires_spawn()
+                            && target.is_some_and(|id| {
+                                !lobby.seats.get(&id).is_some_and(|seat| seat.spawned)
+                            })
+                        {
+                            continue;
+                        }
+                        lobby.hit(member.id, hit, now);
                     }
                     lobby.revision = lobby.revision.saturating_add(1);
                 }
@@ -667,7 +903,8 @@ impl Shared {
                 // Only from a member in the current world with an accepted
                 // pose, and only those the server believes (`validate`).
                 if epoch == world && seat.loaded == Some(world) {
-                    seat.nearby = reporter.map_or_else(Vec::new, |pose| validate::nearby(pose, reported));
+                    seat.nearby =
+                        reporter.map_or_else(Vec::new, |pose| validate::nearby(pose, reported));
                     seat.nearby_at = Some(Instant::now());
                     lobby.revision = lobby.revision.saturating_add(1);
                 }
@@ -705,28 +942,31 @@ impl Shared {
     /// motion.
     /// After the players, a member is sent whose game runs its police (when
     /// not its own) and `wounds`, the damage ordered on its hostiles.
-    fn encode_state(&self, lobby: &Lobby, viewer: Option<PlayerId>, wounds: &[Wound]) -> Result<String, Error> {
+    fn encode_state(
+        &self,
+        lobby: &Lobby,
+        viewer: Option<PlayerId>,
+        wounds: &[Wound],
+    ) -> Result<String, Error> {
         use std::fmt::Write as _;
-        let filter = viewer
-            .map(|id| {
-                let loaded = lobby.seats.get(&id).and_then(|seat| seat.loaded) == Some(lobby.world_epoch);
-                let pose = lobby
-                    .players
-                    .get(&id)
-                    .and_then(|player| player.motion)
-                    .and_then(|motion| motion.transform)
-                    .filter(|_| loaded);
-                (id, pose)
-            });
+        let filter = viewer.map(|id| {
+            let loaded =
+                lobby.seats.get(&id).and_then(|seat| seat.loaded) == Some(lobby.world_epoch);
+            let pose = lobby
+                .players
+                .get(&id)
+                .and_then(|player| player.motion)
+                .and_then(|motion| motion.transform)
+                .filter(|_| loaded);
+            (id, pose)
+        });
         let mut frame = format!(
             "STATE {MODE} {} {} {}",
-            lobby.revision,
-            lobby.world_epoch,
-            self.capacity
+            lobby.revision, lobby.world_epoch, self.capacity
         );
         for player in lobby.players.values() {
             write!(frame, " {}:{PLAYER_ROLE}:{}", player.id, player.name)
-            .map_err(|_| Error::BadFrame)?;
+                .map_err(|_| Error::BadFrame)?;
             let visible = match filter {
                 None => true,
                 Some((id, _)) if id == player.id => true,
@@ -740,8 +980,14 @@ impl Shared {
             if let Some(motion) = player.motion.filter(|_| visible) {
                 // Health and wanted level as the server keeps them.
                 let standing = lobby.seats.get(&player.id).map(|seat| &seat.standing);
-                let transform = motion.transform.map(|pose| standing.map_or(pose, |standing| standing.apply(pose)));
-                Motion { transform, ..motion }.write(':', &mut frame)?;
+                let transform = motion
+                    .transform
+                    .map(|pose| standing.map_or(pose, |standing| standing.apply(pose)));
+                Motion {
+                    transform,
+                    ..motion
+                }
+                .write(':', &mut frame)?;
             }
         }
         if let Some(owner) = viewer.and_then(|id| lobby.police_owner(id)) {
@@ -753,7 +999,9 @@ impl Shared {
         for seen in self.hostiles_for(lobby, filter, Instant::now()) {
             seen.write(&mut frame)?;
         }
-        if let Some(world)=self.world.get(){world.append(&mut frame)?;}
+        if let Some(world) = self.world.get() {
+            world.append(&mut frame)?;
+        }
         Ok(frame)
     }
 
@@ -788,17 +1036,28 @@ impl Shared {
                         distance
                     }
                 };
-                seen.push((distance, Seen { owner: *owner, hostile: *hostile }));
+                seen.push((
+                    distance,
+                    Seen {
+                        owner: *owner,
+                        hostile: *hostile,
+                    },
+                ));
             }
         }
         seen.sort_by(|a, b| a.0.total_cmp(&b.0));
-        seen.into_iter().take(MAX_HOSTILES_SHOWN).map(|(_, seen)| seen).collect()
+        seen.into_iter()
+            .take(MAX_HOSTILES_SHOWN)
+            .map(|(_, seen)| seen)
+            .collect()
     }
 }
 
 impl Lobby {
     fn take_wounds(&mut self, id: PlayerId) -> Vec<Wound> {
-        self.seats.get_mut(&id).map_or_else(Vec::new, |seat| std::mem::take(&mut seat.standing.wounds))
+        self.seats
+            .get_mut(&id)
+            .map_or_else(Vec::new, |seat| std::mem::take(&mut seat.standing.wounds))
     }
 
     fn connect(&mut self) -> u64 {
@@ -808,7 +1067,10 @@ impl Lobby {
     }
 
     fn pose(&self, id: PlayerId) -> Option<romevi_session::Transform> {
-        self.players.get(&id).and_then(|player| player.motion).and_then(|motion| motion.transform)
+        self.players
+            .get(&id)
+            .and_then(|player| player.motion)
+            .and_then(|motion| motion.transform)
     }
 
     /// Every member with a pose, its wanted level as the server keeps it.
@@ -816,7 +1078,11 @@ impl Lobby {
         self.seats
             .iter()
             .filter(|(_, seat)| seat.left.is_none())
-            .map(|(id, seat)| Wanted { id: *id, pose: self.pose(*id), wanted: seat.standing.wanted })
+            .map(|(id, seat)| Wanted {
+                id: *id,
+                pose: self.pose(*id),
+                wanted: seat.standing.wanted,
+            })
             .collect()
     }
 
@@ -835,7 +1101,9 @@ impl Lobby {
         // Those whose police this member's game runs, before its level changes.
         let following: Vec<PlayerId> = members
             .iter()
-            .filter(|member| member.id != id && fights::police_owner(**member, &members) == Some(id))
+            .filter(|member| {
+                member.id != id && fights::police_owner(**member, &members) == Some(id)
+            })
             .map(|member| member.id)
             .collect();
         let Some(seat) = self.seats.get_mut(&id) else {
@@ -854,7 +1122,9 @@ impl Lobby {
         if rose {
             // Crimes done together: those near who fought recently.
             for member in &members {
-                let near = member.pose.is_some_and(|other| validate::distance(pose, other) <= fights::TOGETHER);
+                let near = member
+                    .pose
+                    .is_some_and(|other| validate::distance(pose, other) <= fights::TOGETHER);
                 if member.id != id
                     && near
                     && let Some(seat) = self.seats.get_mut(&member.id)
@@ -867,19 +1137,38 @@ impl Lobby {
     }
 
     /// Judge one hit `shooter`'s game saw (`fights`).
-    fn hit(&mut self,shooter:PlayerId,hit:Hit,now:Instant){
+    fn hit(&mut self, shooter: PlayerId, hit: Hit, now: Instant) {
         let Some(from) = self.pose(shooter) else {
             return;
         };
-        if self.seats.get(&shooter).is_some_and(|seat|seat.standing.apply(from).combat().is_some_and(|combat|combat.health==0)){return;}
+        if self.seats.get(&shooter).is_some_and(|seat| {
+            seat.standing
+                .apply(from)
+                .combat()
+                .is_some_and(|combat| combat.health == 0)
+        }) {
+            return;
+        }
         let reaches = |pose: Option<romevi_session::Transform>| {
             pose.is_some_and(|pose| validate::distance(from, pose) <= fights::HIT_REACH)
         };
-        if !self.seats.get_mut(&shooter).is_some_and(|seat| seat.standing.may_hit(now)) {
+        if !self
+            .seats
+            .get_mut(&shooter)
+            .is_some_and(|seat| seat.standing.may_hit(now))
+        {
             return;
         }
         match hit {
-            Hit::Player(target, amount) if target != shooter && reaches(self.pose(target))&&self.seats.get(&target).is_some_and(|seat|seat.left.is_none()&&seat.connection!=0&&seat.loaded==Some(self.world_epoch)) => {
+            Hit::Player(target, amount)
+                if target != shooter
+                    && reaches(self.pose(target))
+                    && self.seats.get(&target).is_some_and(|seat| {
+                        seat.left.is_none()
+                            && seat.connection != 0
+                            && seat.loaded == Some(self.world_epoch)
+                    }) =>
+            {
                 if let Some(seat) = self.seats.get_mut(&target) {
                     seat.standing.hurt(amount.min(romevi_session::MAX_HIT));
                 }
@@ -887,16 +1176,27 @@ impl Lobby {
             Hit::Hostile { owner, id, amount } if owner != shooter => {
                 let fresh = |seat: &Seat| {
                     seat.left.is_none()
-                        && seat.nearby_at.is_some_and(|at| now.saturating_duration_since(at) <= validate::NEARBY_FRESH)
+                        && seat.nearby_at.is_some_and(|at| {
+                            now.saturating_duration_since(at) <= validate::NEARBY_FRESH
+                        })
                 };
-                let known = self.seats.get(&owner).filter(|seat| fresh(seat)).is_some_and(|seat| {
-                    seat.nearby.iter().any(|hostile| hostile.id == id && reaches(Some(hostile.transform)))
-                });
+                let known = self
+                    .seats
+                    .get(&owner)
+                    .filter(|seat| fresh(seat))
+                    .is_some_and(|seat| {
+                        seat.nearby
+                            .iter()
+                            .any(|hostile| hostile.id == id && reaches(Some(hostile.transform)))
+                    });
                 if !known {
                     return;
                 }
                 if let Some(seat) = self.seats.get_mut(&owner) {
-                    seat.standing.wound(Wound { id, amount: amount.min(fights::HOSTILE_MOST) });
+                    seat.standing.wound(Wound {
+                        id,
+                        amount: amount.min(fights::HOSTILE_MOST),
+                    });
                 }
                 if let Some(seat) = self.seats.get_mut(&shooter) {
                     seat.standing.fought(now);
@@ -906,7 +1206,9 @@ impl Lobby {
             // Only the game that runs the police around the target may say
             // its world hurt the target.
             Hit::Local(target, amount)
-                if target != shooter && reaches(self.pose(target)) && self.police_owner(target) == Some(shooter) =>
+                if target != shooter
+                    && reaches(self.pose(target))
+                    && self.police_owner(target) == Some(shooter) =>
             {
                 if let Some(seat) = self.seats.get_mut(&target) {
                     seat.standing.hurt(amount.min(fights::LOCAL_MOST));
@@ -930,14 +1232,16 @@ impl Lobby {
         let expired: Vec<PlayerId> = self
             .seats
             .iter()
-            .filter(|(_, seat)| seat.left.is_some_and(|left| now.saturating_duration_since(left) >= GRACE))
+            .filter(|(_, seat)| {
+                seat.left
+                    .is_some_and(|left| now.saturating_duration_since(left) >= GRACE)
+            })
             .map(|(id, _)| *id)
             .collect();
         for id in expired {
             self.remove(id);
         }
     }
-
 }
 
 /// Check a one-shot `INSPECT <version> <key>` request. Inspection reads the
@@ -954,7 +1258,11 @@ fn authenticate(frame: &str, expected_key: &str) -> Result<(), Error> {
     if fields.next().is_some() {
         return Err(Error::BadFrame);
     }
-    let supplied_key = if supplied_key == "-" { "" } else { supplied_key };
+    let supplied_key = if supplied_key == "-" {
+        ""
+    } else {
+        supplied_key
+    };
     if !key_matches(expected_key, supplied_key) {
         return Err(Error::Key);
     }

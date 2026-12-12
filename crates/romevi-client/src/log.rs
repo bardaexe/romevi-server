@@ -8,7 +8,9 @@ pub const FILE: &str = "framework.log";
 /// Start logging to `home/framework.log`, replacing the previous session's log. Logging is best
 /// effort: a folder that cannot be written leaves the framework running without a log.
 pub fn init(home: &Path) {
-    let Ok(file) = std::fs::File::create(home.join(FILE)) else { return };
+    let Ok(file) = std::fs::File::create(home.join(FILE)) else {
+        return;
+    };
     let _ = tracing_subscriber::fmt()
         .with_ansi(false)
         .with_target(false)

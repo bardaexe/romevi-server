@@ -1,6 +1,6 @@
 //! Supported set values and their boundary validation. Values are never logged.
 use super::Settings;
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use std::path::Path;
 
 impl Settings {

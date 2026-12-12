@@ -23,11 +23,19 @@ const REFUSED: i32 = -1;
 /// # Safety
 /// `world` points to `length` readable bytes, or is null with `length` 0.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn romevi_storage_context_v1(online: u32, world: *const u8, length: usize) -> i32 {
+pub unsafe extern "C" fn romevi_storage_context_v1(
+    online: u32,
+    world: *const u8,
+    length: usize,
+) -> i32 {
     if length > 32 || (world.is_null() && length != 0) {
         return REFUSED;
     }
-    let world = if length == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(world, length) } };
+    let world = if length == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(world, length) }
+    };
     match storage::parse(online, world) {
         Some(scope) if storage::accept(&scope) => OK,
         _ => REFUSED,
@@ -70,7 +78,11 @@ fn attach(host: &HostV1) -> Result<(), String> {
         }
         None => Default::default(),
     };
-    let values = settings::resolve(|name| std::env::var(name).ok(), &voice, dll_dir().as_deref());
+    let values = settings::resolve(
+        |name| std::env::var(name).ok(),
+        &voice,
+        dll_dir().as_deref(),
+    );
     for (name, value) in &values {
         // SAFETY: the runtime attaches the framework before any game thread starts, and this DLL
         // has started none: nothing else reads or writes the environment now.
@@ -80,17 +92,29 @@ fn attach(host: &HostV1) -> Result<(), String> {
     let verified = Verified::check(image);
     let missing = verified.missing();
     if !missing.is_empty() {
-        tracing::warn!("script natives missing in this game: {missing:?}; the features that use them stay off");
+        tracing::warn!(
+            "script natives missing in this game: {missing:?}; the features that use them stay off"
+        );
     }
-    *TICK.lock().map_err(|_| "tick state poisoned")? = Some(Tick { verified, owner: None, failed: false });
+    *TICK.lock().map_err(|_| "tick state poisoned")? = Some(Tick {
+        verified,
+        owner: None,
+        failed: false,
+    });
     frame::install(image, tick).map_err(|e| e.to_string())?;
-    tracing::info!("ROME VI attached: game {:#x} ({} bytes)", image.base, image.size);
+    tracing::info!(
+        "ROME VI attached: game {:#x} ({} bytes)",
+        image.base,
+        image.size
+    );
     Ok(())
 }
 
 /// The folder this DLL was loaded from.
 fn dll_dir() -> Option<PathBuf> {
-    std::env::var_os("ROMEVI_CLIENT_DLL").map(PathBuf::from).and_then(|p| p.parent().map(PathBuf::from))
+    std::env::var_os("ROMEVI_CLIENT_DLL")
+        .map(PathBuf::from)
+        .and_then(|p| p.parent().map(PathBuf::from))
 }
 
 struct Tick {
@@ -123,7 +147,9 @@ fn tick() {
             }
             Err(script::Error::NotReady | script::Error::NoHost) => return,
             Err(error) => {
-                tracing::error!("framework script thread refused: {error}; online features stay off");
+                tracing::error!(
+                    "framework script thread refused: {error}; online features stay off"
+                );
                 state.failed = true;
                 return;
             }

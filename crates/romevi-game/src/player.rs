@@ -51,7 +51,10 @@ pub fn decode(block: &[u8; POSE_LEN]) -> Option<Pose> {
         f32::from(i16_at(78)).mul_add(32.0, f32_at(68)),
         f32_at(72),
     ];
-    position.iter().all(|v| v.is_finite()).then(|| Pose { position, heading: fy.atan2(fx) })
+    position.iter().all(|v| v.is_finite()).then(|| Pose {
+        position,
+        heading: fy.atan2(fx),
+    })
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! Loads a trusted local runtime module; Lua resources never choose DLL paths.
-use std::{marker::PhantomData, path::Path, rc::Rc};
 use romevi_session::resource::{Event, cache::CachedResource};
 use serde::{Deserialize, Serialize};
+use std::{marker::PhantomData, path::Path, rc::Rc};
 pub mod host;
 
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -29,16 +29,26 @@ pub enum Error {
 #[derive(Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request<'a> {
-    Start { name: &'a str, files: std::collections::BTreeMap<&'a str, &'a str> },
-    Stop { name: &'a str },
-    Event { name: &'a str, args: &'a [serde_json::Value] },
-    Tick { milliseconds: u64 },
+    Start {
+        name: &'a str,
+        files: std::collections::BTreeMap<&'a str, &'a str>,
+    },
+    Stop {
+        name: &'a str,
+    },
+    Event {
+        name: &'a str,
+        args: &'a [serde_json::Value],
+    },
+    Tick {
+        milliseconds: u64,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "direction", rename_all = "snake_case")]
 pub enum Action {
-    Log {resource:String,message:String},
+    Log { resource: String, message: String },
     Server(Event),
     Client { target: i64, event: Event },
     Local(Event),
@@ -47,7 +57,10 @@ pub enum Action {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Output { pub events: Vec<Action>, pub errors: Vec<String> }
+pub struct Output {
+    pub events: Vec<Action>,
+    pub errors: Vec<String>,
+}
 
 pub struct Plugin {
     handle: u64,
@@ -71,24 +84,55 @@ impl Plugin {
         // SAFETY: names/signatures are defined by romevi_script.h ABI 1. Symbols
         // remain live because this object owns the Library until after destroy.
         let (version, create, submit, read, destroy) = unsafe {
-            (*library.get::<extern "C" fn() -> u32>(b"romevi_script_abi_version\0")?,
-             *library.get::<Create>(b"romevi_script_create\0")?,
-             *library.get::<Submit>(b"romevi_script_request\0")?,
-             *library.get::<Read>(b"romevi_script_read\0")?,
-             *library.get::<Destroy>(b"romevi_script_destroy\0")?)
+            (
+                *library.get::<extern "C" fn() -> u32>(b"romevi_script_abi_version\0")?,
+                *library.get::<Create>(b"romevi_script_create\0")?,
+                *library.get::<Submit>(b"romevi_script_request\0")?,
+                *library.get::<Read>(b"romevi_script_read\0")?,
+                *library.get::<Destroy>(b"romevi_script_destroy\0")?,
+            )
         };
-        if version() != 1 { return Err(Error::Abi); }
+        if version() != 1 {
+            return Err(Error::Abi);
+        }
         let handle = create(bridge);
-        if handle == 0 { return Err(Error::Abi); }
-        Ok(Self { handle, submit, read, destroy, _library: library, _thread: PhantomData })
+        if handle == 0 {
+            return Err(Error::Abi);
+        }
+        Ok(Self {
+            handle,
+            submit,
+            read,
+            destroy,
+            _library: library,
+            _thread: PhantomData,
+        })
     }
 
     pub fn start(&mut self, bundle: &CachedResource) -> Result<Output, Error> {
-        let files = bundle.files.iter().map(|(p,b)| std::str::from_utf8(b).map(|text| (p.as_str(), text)).map_err(|_| Error::Encoding)).collect::<Result<_,_>>()?;
-        self.request(&Request::Start { name: &bundle.info.name, files })
+        let files = bundle
+            .files
+            .iter()
+            .map(|(p, b)| {
+                std::str::from_utf8(b)
+                    .map(|text| (p.as_str(), text))
+                    .map_err(|_| Error::Encoding)
+            })
+            .collect::<Result<_, _>>()?;
+        self.request(&Request::Start {
+            name: &bundle.info.name,
+            files,
+        })
     }
-    pub fn stop(&mut self, name: &str) -> Result<Output, Error> { self.request(&Request::Stop { name }) }
-    pub fn event(&mut self, event: &Event) -> Result<Output, Error> { self.request(&Request::Event { name: &event.name, args: &event.args }) }
+    pub fn stop(&mut self, name: &str) -> Result<Output, Error> {
+        self.request(&Request::Stop { name })
+    }
+    pub fn event(&mut self, event: &Event) -> Result<Output, Error> {
+        self.request(&Request::Event {
+            name: &event.name,
+            args: &event.args,
+        })
+    }
     pub fn tick(&mut self, now: std::time::Duration) -> Result<Output, Error> {
         let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
         self.request(&Request::Tick { milliseconds })
@@ -96,24 +140,36 @@ impl Plugin {
 
     fn request(&mut self, request: &Request<'_>) -> Result<Output, Error> {
         let input = serde_json::to_vec(request)?;
-        if input.len() > 64 * 1024 * 1024 { return Err(Error::Abi); }
+        if input.len() > 64 * 1024 * 1024 {
+            return Err(Error::Abi);
+        }
         // SAFETY: the live ABI-checked module borrows this initialized input for
         // this call; Plugin cannot move between threads and keeps its handle alive.
         let status = unsafe { (self.submit)(self.handle, input.as_ptr(), input.len()) };
-        if status < 0 { return Err(Error::Abi); }
+        if status < 0 {
+            return Err(Error::Abi);
+        }
         // SAFETY: a null buffer queries length without writing, per ABI 1.
         let length = unsafe { (self.read)(self.handle, std::ptr::null_mut(), 0) };
-        if length == 0 || length > 1024 * 1024 { return Err(Error::Abi); }
+        if length == 0 || length > 1024 * 1024 {
+            return Err(Error::Abi);
+        }
         let mut bytes = vec![0u8; length];
         // SAFETY: the initialized, owned buffer has exactly the queried capacity.
         let written = unsafe { (self.read)(self.handle, bytes.as_mut_ptr(), bytes.len()) };
-        if written != length { return Err(Error::Abi); }
+        if written != length {
+            return Err(Error::Abi);
+        }
         let output: Output = serde_json::from_slice(&bytes)?;
-        if status > 0 { return Err(Error::Runtime(output.errors.join("\n"))); }
+        if status > 0 {
+            return Err(Error::Runtime(output.errors.join("\n")));
+        }
         Ok(output)
     }
 }
 
 impl Drop for Plugin {
-    fn drop(&mut self) { (self.destroy)(self.handle); }
+    fn drop(&mut self) {
+        (self.destroy)(self.handle);
+    }
 }

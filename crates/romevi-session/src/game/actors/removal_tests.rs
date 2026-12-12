@@ -31,12 +31,21 @@ fn failed_removal_keeps_remaining_actors_for_retry() {
     // Given: three obsolete actors, with deletion of the second failing.
     let mut actors = Actors::default();
     for actor in 1..=3 {
-        actors.players.insert(PlayerId(actor), Shown {
-            actor,
-            sample: Motion { sequence: 1, transform: None },
-        });
+        actors.players.insert(
+            PlayerId(actor),
+            Shown {
+                actor,
+                sample: Motion {
+                    sequence: 1,
+                    transform: None,
+                },
+            },
+        );
     }
-    let mut engine = Engine { retired: Vec::new(), fail_on: Some(2) };
+    let mut engine = Engine {
+        retired: Vec::new(),
+        fail_on: Some(2),
+    };
 
     // When: world cleanup encounters the title's deletion error.
     let result = actors.disconnect(&mut engine);
@@ -44,5 +53,8 @@ fn failed_removal_keeps_remaining_actors_for_retry() {
     // Then: successful deletion stays retired; failed and unvisited handles remain.
     assert_eq!(result, Err(2));
     assert_eq!(engine.retired, vec![1]);
-    assert_eq!(actors.players.keys().copied().collect::<Vec<_>>(), vec![PlayerId(2), PlayerId(3)]);
+    assert_eq!(
+        actors.players.keys().copied().collect::<Vec<_>>(),
+        vec![PlayerId(2), PlayerId(3)]
+    );
 }

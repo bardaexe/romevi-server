@@ -34,7 +34,11 @@ const OWNED_STATE: u32 = 1;
 pub const OWNED_PRIORITY: u32 = 100;
 
 /// The natives the owner needs before it can start.
-pub const REQUIRED: [usize; 3] = [natives::START_SCRIPT, natives::SET_THREAD_PRIORITY, natives::TERMINATE_THREAD];
+pub const REQUIRED: [usize; 3] = [
+    natives::START_SCRIPT,
+    natives::SET_THREAD_PRIORITY,
+    natives::TERMINATE_THREAD,
+];
 
 /// Where the fields this module reads sit in a script thread.
 mod field {
@@ -107,12 +111,18 @@ pub fn thread_at(image: &Image, address: u64) -> Option<Thread> {
         return None;
     }
     let mut block = [0u8; field::SPAN];
-    image.read_into(address, &mut block).then(|| decode(image.base, address, &block)).flatten()
+    image
+        .read_into(address, &mut block)
+        .then(|| decode(image.base, address, &block))
+        .flatten()
 }
 
 /// Every script thread the game is running.
 pub fn threads(image: &Image) -> Vec<Thread> {
-    let (Some(count), Some(list)) = (image.read_u32(image.at(THREAD_COUNT)), image.read_u64(image.at(THREAD_LIST))) else {
+    let (Some(count), Some(list)) = (
+        image.read_u32(image.at(THREAD_COUNT)),
+        image.read_u64(image.at(THREAD_LIST)),
+    ) else {
         return Vec::new();
     };
     if count > MAX_THREADS {
@@ -149,7 +159,8 @@ pub fn game_ready(image: &Image) -> Result<(), Error> {
 /// On the game's main thread (from a hook), after [`game_ready`].
 pub unsafe fn lookup(image: &Image, id: u32) -> Option<Thread> {
     // SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
-    let lookup: unsafe extern "C" fn(u32) -> u64 = unsafe { std::mem::transmute(image.at(LOOKUP_THREAD) as usize) };
+    let lookup: unsafe extern "C" fn(u32) -> u64 =
+        unsafe { std::mem::transmute(image.at(LOOKUP_THREAD) as usize) };
     let address = unsafe { lookup(id) };
     thread_at(image, address).filter(|t| t.id == id)
 }
@@ -159,7 +170,8 @@ pub unsafe fn lookup(image: &Image, id: u32) -> Option<Thread> {
 /// # Safety
 /// As [`lookup`].
 unsafe fn current_id(image: &Image) -> u32 {
-    let current: unsafe extern "C" fn(*mut u32) = unsafe { std::mem::transmute(image.at(CURRENT_THREAD_ID) as usize) };
+    let current: unsafe extern "C" fn(*mut u32) =
+        unsafe { std::mem::transmute(image.at(CURRENT_THREAD_ID) as usize) };
     let mut id = 0u32;
     unsafe { current(&mut id) };
     id
@@ -170,9 +182,15 @@ unsafe fn current_id(image: &Image) -> u32 {
 ///
 /// # Safety
 /// On the game's main thread (from a hook), after [`game_ready`], with `thread` freshly read.
-pub unsafe fn within<R>(image: &Image, thread: &Thread, body: impl FnOnce() -> R) -> Result<R, Error> {
-    let enter: unsafe extern "C" fn(u64, u64, *mut u8, u8, u32) = unsafe { std::mem::transmute(image.at(ENTER_SCOPE) as usize) };
-    let leave: unsafe extern "C" fn(*mut u8) = unsafe { std::mem::transmute(image.at(LEAVE_SCOPE) as usize) };
+pub unsafe fn within<R>(
+    image: &Image,
+    thread: &Thread,
+    body: impl FnOnce() -> R,
+) -> Result<R, Error> {
+    let enter: unsafe extern "C" fn(u64, u64, *mut u8, u8, u32) =
+        unsafe { std::mem::transmute(image.at(ENTER_SCOPE) as usize) };
+    let leave: unsafe extern "C" fn(*mut u8) =
+        unsafe { std::mem::transmute(image.at(LEAVE_SCOPE) as usize) };
     // The game keeps what it needs to restore in here; 128 bytes, zeroed, with room to spare.
     let mut saved = [0u8; 176];
     let before = unsafe { current_id(image) };
@@ -200,30 +218,58 @@ impl Owner {
     /// On the game's main thread (from a hook), once.
     pub unsafe fn start(image: &Image, verified: Verified) -> Result<Owner, Error> {
         if !verified.all(&REQUIRED) {
-            return Err(Error::Natives(REQUIRED.iter().copied().filter(|&i| !verified.has(i)).collect()));
+            return Err(Error::Natives(
+                REQUIRED
+                    .iter()
+                    .copied()
+                    .filter(|&i| !verified.has(i))
+                    .collect(),
+            ));
         }
         game_ready(image)?;
         let host = host(image).ok_or(Error::NoHost)?;
 
         // SAFETY (all calls below): main thread, game ready, natives verified, inside a scope.
         let started = unsafe {
-            within(image, &host, || natives::call(image, natives::START_SCRIPT, &[u64::from(host.hash), 0, host.stack]))?
+            within(image, &host, || {
+                natives::call(
+                    image,
+                    natives::START_SCRIPT,
+                    &[u64::from(host.hash), 0, host.stack],
+                )
+            })?
         };
-        let id = u32::try_from(started[0]).ok().filter(|&id| id != 0).ok_or(Error::Start)?;
-        let ours = unsafe { lookup(image, id) }.filter(|t| t.hash == host.hash).ok_or(Error::Start)?;
+        let id = u32::try_from(started[0])
+            .ok()
+            .filter(|&id| id != 0)
+            .ok_or(Error::Start)?;
+        let ours = unsafe { lookup(image, id) }
+            .filter(|t| t.hash == host.hash)
+            .ok_or(Error::Start)?;
 
         let prioritised = unsafe {
             within(image, &ours, || {
-                natives::call(image, natives::SET_THREAD_PRIORITY, &[u64::from(OWNED_PRIORITY)]);
+                natives::call(
+                    image,
+                    natives::SET_THREAD_PRIORITY,
+                    &[u64::from(OWNED_PRIORITY)],
+                );
             })
         };
         let set = prioritised.is_ok()
             && unsafe { lookup(image, id) }.is_some_and(|t| {
-                t.hash == host.hash && t.state == OWNED_STATE && t.priority == OWNED_PRIORITY && t.context != 0
+                t.hash == host.hash
+                    && t.state == OWNED_STATE
+                    && t.priority == OWNED_PRIORITY
+                    && t.context != 0
             });
         if !set {
             // End the half-set-up copy from the host's scope so it does not run on its own.
-            let _ = unsafe { within(image, &host, || natives::call(image, natives::TERMINATE_THREAD, &[u64::from(id)])) };
+            let _ = unsafe {
+                within(image, &host, || {
+                    natives::call(image, natives::TERMINATE_THREAD, &[u64::from(id)])
+                })
+            };
             return Err(Error::Priority);
         }
         Ok(Owner { id })
@@ -235,7 +281,9 @@ impl Owner {
     /// On the game's main thread (from a hook).
     pub unsafe fn tick<R>(&self, image: &Image, body: impl FnOnce() -> R) -> Result<R, Error> {
         let thread = unsafe { lookup(image, self.id) }
-            .filter(|t| t.hash == HOST_SCRIPT_HASH && t.state == OWNED_STATE && t.priority == OWNED_PRIORITY)
+            .filter(|t| {
+                t.hash == HOST_SCRIPT_HASH && t.state == OWNED_STATE && t.priority == OWNED_PRIORITY
+            })
             .ok_or(Error::Lost)?;
         unsafe { within(image, &thread, body) }
     }
@@ -263,7 +311,15 @@ mod tests {
         let t = decode(0x1_4000_0000, 0x5000_0000, &block(0x1_4000_0000)).unwrap();
         assert_eq!(
             t,
-            Thread { address: 0x5000_0000, id: 42, hash: HOST_SCRIPT_HASH, state: 2, priority: 100, stack: 0x1000, context: 0xAAAA_0000 }
+            Thread {
+                address: 0x5000_0000,
+                id: 42,
+                hash: HOST_SCRIPT_HASH,
+                state: 2,
+                priority: 100,
+                stack: 0x1000,
+                context: 0xAAAA_0000
+            }
         );
     }
 

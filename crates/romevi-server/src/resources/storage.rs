@@ -1,6 +1,12 @@
-use std::{path::Path, sync::{Arc, Mutex}};
-use romevi_script::{Runtime, mlua::{self, Function, LuaSerdeExt, Value}};
+use romevi_script::{
+    Runtime,
+    mlua::{self, Function, LuaSerdeExt, Value},
+};
 use rusqlite::{Connection, params_from_iter, types::Value as SqlValue};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+};
 
 pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
     let db = Connection::open(path)?;
@@ -13,8 +19,15 @@ pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
         match ctx.action {
             // SQLite supplies no filename while preparing parameterized ATTACH;
             // rusqlite represents that authorization action as Unknown.
-            AuthAction::Unknown { .. } | AuthAction::Attach { .. } | AuthAction::Detach { .. } | AuthAction::Pragma { .. } => Authorization::Deny,
-            AuthAction::Function { function_name } if function_name.eq_ignore_ascii_case("load_extension") => Authorization::Deny,
+            AuthAction::Unknown { .. }
+            | AuthAction::Attach { .. }
+            | AuthAction::Detach { .. }
+            | AuthAction::Pragma { .. } => Authorization::Deny,
+            AuthAction::Function { function_name }
+                if function_name.eq_ignore_ascii_case("load_extension") =>
+            {
+                Authorization::Deny
+            }
             _ => Authorization::Allow,
         }
     }))?;
@@ -23,9 +36,13 @@ pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
 
 #[cfg(test)]
 pub(super) fn install(runtime: &mut Runtime, db: Arc<Mutex<Connection>>) {
-    install_with_world(runtime,db,None)
+    install_with_world(runtime, db, None)
 }
-pub(super) fn install_with_world(runtime:&mut Runtime,db:Arc<Mutex<Connection>>,server:Option<std::sync::Weak<crate::Shared>>){
+pub(super) fn install_with_world(
+    runtime: &mut Runtime,
+    db: Arc<Mutex<Connection>>,
+    server: Option<std::sync::Weak<crate::Shared>>,
+) {
     runtime.configure(move |name, lua| {
         super::population::install(lua,name,server.clone())?;
         lua.globals().set("GetGameMode", lua.create_function(|_, ()| Ok(romevi_session::MODE))?)?;
@@ -91,24 +108,40 @@ fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
         Value::Integer(v) => Ok(SqlValue::Integer(v)),
         Value::Number(v) => Ok(SqlValue::Real(v)),
         Value::String(v) => Ok(SqlValue::Text(v.to_str()?.to_owned())),
-        _ => Err(mlua::Error::runtime(format!("unsupported SQL parameter: {}", lua.from_value::<serde_json::Value>(value)?))),
+        _ => Err(mlua::Error::runtime(format!(
+            "unsupported SQL parameter: {}",
+            lua.from_value::<serde_json::Value>(value)?
+        ))),
     }
 }
 
-fn query(db: &Connection, statement: (&str, &[SqlValue]), operation: &str) -> anyhow::Result<serde_json::Value> {
+fn query(
+    db: &Connection,
+    statement: (&str, &[SqlValue]),
+    operation: &str,
+) -> anyhow::Result<serde_json::Value> {
     use rusqlite::types::ValueRef;
     deadline(db)?;
     let mut stmt = db.prepare(statement.0)?;
     let params = params_from_iter(statement.1);
     if stmt.column_count() == 0 {
         let changes = stmt.execute(params)?;
-        return Ok(match operation { "insert" => serde_json::json!(db.last_insert_rowid()), _ => serde_json::json!(changes) });
+        return Ok(match operation {
+            "insert" => serde_json::json!(db.last_insert_rowid()),
+            _ => serde_json::json!(changes),
+        });
     }
-    let columns = stmt.column_names().iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    let columns = stmt
+        .column_names()
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect::<Vec<_>>();
     let mut rows = stmt.query(params)?;
     let mut output = Vec::new();
     while let Some(row) = rows.next()? {
-        if output.len() >= 4096 { anyhow::bail!("SQL row limit"); }
+        if output.len() >= 4096 {
+            anyhow::bail!("SQL row limit");
+        }
         let mut object = serde_json::Map::new();
         for (index, name) in columns.iter().enumerate() {
             let value = match row.get_ref(index)? {
@@ -118,12 +151,18 @@ fn query(db: &Connection, statement: (&str, &[SqlValue]), operation: &str) -> an
                 ValueRef::Text(v) => serde_json::json!(std::str::from_utf8(v)?),
                 ValueRef::Blob(_) => anyhow::bail!("SQL blobs are unsupported"),
             };
-            if operation == "scalar" { return Ok(value); }
+            if operation == "scalar" {
+                return Ok(value);
+            }
             object.insert(name.clone(), value);
         }
         output.push(serde_json::Value::Object(object));
     }
-    Ok(if operation == "scalar" { serde_json::Value::Null } else { serde_json::Value::Array(output) })
+    Ok(if operation == "scalar" {
+        serde_json::Value::Null
+    } else {
+        serde_json::Value::Array(output)
+    })
 }
 
 fn deadline(db: &Connection) -> rusqlite::Result<()> {

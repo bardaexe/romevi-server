@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use romevi_session::{Connection, Motion, PLAYER_ROLE, Snapshot, Transform};
 use romevi_game::player::Pose;
+use romevi_session::{Connection, Motion, PLAYER_ROLE, Snapshot, Transform};
 
 use crate::launcher::{self, Joined, Link, Request};
 
@@ -25,7 +25,9 @@ const RESUME_ATTEMPTS: u32 = 10;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Connecting,
-    Online { player: u64 },
+    Online {
+        player: u64,
+    },
     /// Not playing, and why, in words for the player.
     Offline(String),
 }
@@ -50,14 +52,16 @@ impl Session {
         let session = Session::default();
         session.set_status(Status::Connecting);
         let worker = session.clone();
-        let spawned = std::thread::Builder::new().name("romevi-session".into()).spawn(move || {
-            let reason = match worker.run() {
-                Ok(()) => "You left the server.".to_string(),
-                Err(reason) => reason,
-            };
-            tracing::info!("offline: {reason}");
-            worker.set_status(Status::Offline(reason));
-        });
+        let spawned = std::thread::Builder::new()
+            .name("romevi-session".into())
+            .spawn(move || {
+                let reason = match worker.run() {
+                    Ok(()) => "You left the server.".to_string(),
+                    Err(reason) => reason,
+                };
+                tracing::info!("offline: {reason}");
+                worker.set_status(Status::Offline(reason));
+            });
         if spawned.is_err() {
             session.set_status(Status::Offline("The session could not start.".into()));
         }
@@ -77,7 +81,11 @@ impl Session {
     }
 
     pub fn status(&self) -> Status {
-        self.state.lock().ok().and_then(|s| s.status.clone()).unwrap_or(Status::Connecting)
+        self.state
+            .lock()
+            .ok()
+            .and_then(|s| s.status.clone())
+            .unwrap_or(Status::Connecting)
     }
 
     /// Leave the server and give the lease back.
@@ -97,12 +105,18 @@ impl Session {
 
     fn run(&self) -> Result<(), String> {
         let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
-        let server = std::env::var("ROMEVI_SERVER").map_err(|_| "No server was chosen in the launcher.".to_string())?;
-        let address = resolve(&server).ok_or_else(|| format!("The server address {server} could not be found."))?;
+        let server = std::env::var("ROMEVI_SERVER")
+            .map_err(|_| "No server was chosen in the launcher.".to_string())?;
+        let address = resolve(&server)
+            .ok_or_else(|| format!("The server address {server} could not be found."))?;
 
         // The launcher has to stay with the game: lose it, and the game goes offline.
-        let mut presence = link.presence().map_err(|_| launcher::REQUIRED.to_string())?;
-        presence.ping(None).map_err(|_| launcher::REQUIRED.to_string())?;
+        let mut presence = link
+            .presence()
+            .map_err(|_| launcher::REQUIRED.to_string())?;
+        presence
+            .ping(None)
+            .map_err(|_| launcher::REQUIRED.to_string())?;
         let launcher_lost = Arc::new(AtomicBool::new(false));
         {
             let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
@@ -121,12 +135,19 @@ impl Session {
         }
 
         let reply = link
-            .request(1, &Request::Join { address: server.clone(), role: PLAYER_ROLE.into() })
+            .request(
+                1,
+                &Request::Join {
+                    address: server.clone(),
+                    role: PLAYER_ROLE.into(),
+                },
+            )
             .map_err(|error| match error {
                 launcher::Error::Refused(reason) if !reason.is_empty() => reason,
                 _ => launcher::REQUIRED.to_string(),
             })?;
-        let joined: Joined = serde_json::from_value(reply).map_err(|_| launcher::REQUIRED.to_string())?;
+        let joined: Joined =
+            serde_json::from_value(reply).map_err(|_| launcher::REQUIRED.to_string())?;
         let mut connection = Connection::join_with_launcher(
             address,
             &joined.name,
@@ -136,7 +157,9 @@ impl Session {
         )
         .map_err(|error| format!("The server refused to let you in: {error}."))?;
         tracing::info!("joined {server} as player {}", connection.player_id);
-        self.set_status(Status::Online { player: connection.player_id.get() });
+        self.set_status(Status::Online {
+            player: connection.player_id.get(),
+        });
 
         let result = self.play(&mut connection, &launcher_lost);
         self.stop.store(true, Ordering::Relaxed);
@@ -155,8 +178,16 @@ impl Session {
             }
             let started = Instant::now();
             sequence = sequence.wrapping_add(1);
-            let transform = self.pose().and_then(|pose| Transform::new(pose.position, pose.heading).ok());
-            match connection.synchronize(epoch, Motion { sequence, transform }) {
+            let transform = self
+                .pose()
+                .and_then(|pose| Transform::new(pose.position, pose.heading).ok());
+            match connection.synchronize(
+                epoch,
+                Motion {
+                    sequence,
+                    transform,
+                },
+            ) {
                 Ok(snapshot) => {
                     epoch = snapshot.world_epoch;
                     if let Ok(mut state) = self.state.lock() {
@@ -167,7 +198,9 @@ impl Session {
                     tracing::warn!("connection lost ({error}); taking the seat back");
                     self.set_status(Status::Connecting);
                     resume(connection, &self.stop)?;
-                    self.set_status(Status::Online { player: connection.player_id.get() });
+                    self.set_status(Status::Online {
+                        player: connection.player_id.get(),
+                    });
                 }
             }
             std::thread::sleep(SYNC_EVERY.saturating_sub(started.elapsed()));
@@ -202,7 +235,10 @@ mod tests {
 
     #[test]
     fn resolves_only_host_and_port() {
-        assert_eq!(resolve("127.0.0.1:4000"), Some("127.0.0.1:4000".parse().unwrap()));
+        assert_eq!(
+            resolve("127.0.0.1:4000"),
+            Some("127.0.0.1:4000".parse().unwrap())
+        );
         assert_eq!(resolve("[::1]:4000"), Some("[::1]:4000".parse().unwrap()));
         assert_eq!(resolve("127.0.0.1"), None);
         assert_eq!(resolve("127.0.0.1:0"), None);

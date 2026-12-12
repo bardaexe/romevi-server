@@ -36,7 +36,7 @@ pub(crate) const HEIGHT: std::ops::RangeInclusive<f32> = -1000.0..=10_000.0;
 const MIN_INTERVAL: Duration = Duration::from_millis(50);
 /// A silent peer cannot bank arbitrary travel time. Beyond this receive
 /// gap, a far-away sample requires a server-authorized destination.
-const MAX_INTERVAL:Duration=Duration::from_secs(3);
+const MAX_INTERVAL: Duration = Duration::from_secs(3);
 /// The distance at which a client still shows another player (the radius
 /// the client used itself before the server chose).
 pub(crate) const INTEREST_RADIUS: f32 = 96.0;
@@ -71,7 +71,10 @@ impl MotionCheck {
             return false;
         }
         let plausible = self.last.is_none_or(|(last, at)| {
-            let elapsed = now.saturating_duration_since(at).max(MIN_INTERVAL).min(MAX_INTERVAL);
+            let elapsed = now
+                .saturating_duration_since(at)
+                .max(MIN_INTERVAL)
+                .min(MAX_INTERVAL);
             distance(last, pose) <= MAX_SPEED * elapsed.as_secs_f32()
         });
         if plausible {
@@ -85,8 +88,10 @@ impl MotionCheck {
     /// Seed the precise server-selected destination so the next client sample
     /// cannot choose an unrelated location after an authorized teleport.
     pub(crate) fn authorize_teleport(&mut self, pose: Transform, now: Instant) -> bool {
-        if !HEIGHT.contains(&pose.position()[2]) { return false; }
-        self.last = Some((pose,now));
+        if !HEIGHT.contains(&pose.position()[2]) {
+            return false;
+        }
+        self.last = Some((pose, now));
         true
     }
 
@@ -100,15 +105,17 @@ impl MotionCheck {
 /// The pose without a ride or combat state the server does not believe.
 pub(crate) fn sanitize(pose: Transform) -> Transform {
     let at = pose.position();
-    let ride = pose.ride().filter(|ride| between(at, ride.position) <= RIDE_SLACK);
-    let combat = pose
-        .combat()
-        .map(|combat| romevi_session::Combat {
-            aim: combat.aim.filter(|aim| between(at, *aim) <= AIM_REACH),
-            ..combat
-        });
+    let ride = pose
+        .ride()
+        .filter(|ride| between(at, ride.position) <= RIDE_SLACK);
+    let combat = pose.combat().map(|combat| romevi_session::Combat {
+        aim: combat.aim.filter(|aim| between(at, *aim) <= AIM_REACH),
+        ..combat
+    });
     // Both were checked well formed when parsed; filtering keeps them so.
-    pose.with_ride(ride).and_then(|pose| pose.with_combat(combat)).unwrap_or(pose)
+    pose.with_ride(ride)
+        .and_then(|pose| pose.with_combat(combat))
+        .unwrap_or(pose)
 }
 
 /// The hostiles of a report from a member at `reporter` that the server
@@ -124,7 +131,10 @@ pub(crate) fn nearby(reporter: Transform, reported: Vec<Hostile>) -> Vec<Hostile
         {
             continue;
         }
-        kept.push(Hostile { transform: sanitize(pose), ..hostile });
+        kept.push(Hostile {
+            transform: sanitize(pose),
+            ..hostile
+        });
         if kept.len() == MAX_HOSTILES {
             break;
         }
@@ -181,89 +191,137 @@ mod tests {
     #[test]
     fn repeated_jumps_are_never_resynchronized() {
         // Given a server-accepted origin and repeated implausible movement.
-        let start = Instant::now(); let mut check = MotionCheck::default();
-        assert!(check.accept(at(0.0,0.0),start));
-        assert!(!check.accept(at(5000.0,0.0),start+Duration::from_millis(50)));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.accept(at(0.0, 0.0), start));
+        assert!(!check.accept(at(5000.0, 0.0), start + Duration::from_millis(50)));
         // Then waiting does not make the jump acceptable.
-        assert!(!check.accept(at(5000.0,0.0),start+Duration::from_secs(2)+Duration::from_millis(50)));
-        assert_eq!(check.refused,2);
+        assert!(!check.accept(
+            at(5000.0, 0.0),
+            start + Duration::from_secs(2) + Duration::from_millis(50)
+        ));
+        assert_eq!(check.refused, 2);
     }
 
     #[test]
     fn a_missing_pose_does_not_erase_the_authority_baseline() {
         // Given an accepted origin followed by a client reporting no pose.
-        let start = Instant::now(); let mut check = MotionCheck::default();
-        assert!(check.accept(at(0.0,0.0),start));
-        assert!(check.accept(None,start+Duration::from_millis(50)));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.accept(at(0.0, 0.0), start));
+        assert!(check.accept(None, start + Duration::from_millis(50)));
         // When the client reappears across the map, then the original baseline still refuses it.
-        assert!(!check.accept(at(5000.0,0.0),start+Duration::from_millis(100)));
+        assert!(!check.accept(at(5000.0, 0.0), start + Duration::from_millis(100)));
     }
 
     #[test]
-    fn silence_cannot_accumulate_an_unbounded_teleport_allowance(){
+    fn silence_cannot_accumulate_an_unbounded_teleport_allowance() {
         // Given a server-authorized origin and no newer accepted movement.
-        let start=Instant::now();let mut check=MotionCheck::default();
-        assert!(check.authorize_teleport(at(0.0,0.0).unwrap(),start));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.authorize_teleport(at(0.0, 0.0).unwrap(), start));
         // When the peer withholds reports then supplies a distant position.
-        assert!(check.accept(None,start+Duration::from_secs(30)));
+        assert!(check.accept(None, start + Duration::from_secs(30)));
         // Then elapsed silence cannot authorize a cross-map teleport.
-        assert!(!check.accept(at(5000.0,0.0),start+Duration::from_secs(60)));
+        assert!(!check.accept(at(5000.0, 0.0), start + Duration::from_secs(60)));
     }
 
     #[test]
     fn an_authorized_teleport_can_establish_a_new_baseline() {
         // Given a previous pose and an explicit server-authorized reset.
-        let start = Instant::now(); let mut check = MotionCheck::default();
-        assert!(check.accept(at(0.0,0.0),start));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.accept(at(0.0, 0.0), start));
         // When the server installs its teleport destination, then nearby later movement is accepted.
-        assert!(check.authorize_teleport(at(5000.0,0.0).unwrap(),start+Duration::from_millis(50)));
-        assert!(check.accept(at(5001.0,0.0),start+Duration::from_millis(100)));
-        assert_eq!(check.refused,0);
+        assert!(
+            check.authorize_teleport(at(5000.0, 0.0).unwrap(), start + Duration::from_millis(50))
+        );
+        assert!(check.accept(at(5001.0, 0.0), start + Duration::from_millis(100)));
+        assert_eq!(check.refused, 0);
     }
 
     #[test]
     fn authorized_destination_does_not_authorize_an_unrelated_client_jump() {
         // Given a server-selected teleport destination.
-        let start = Instant::now(); let mut check = MotionCheck::default();
-        assert!(check.authorize_teleport(at(5000.0,0.0).unwrap(),start));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.authorize_teleport(at(5000.0, 0.0).unwrap(), start));
         // When the next client sample selects another location, then it is refused against that destination.
-        assert!(!check.accept(at(-5000.0,0.0),start+Duration::from_millis(50)));
+        assert!(!check.accept(at(-5000.0, 0.0), start + Duration::from_millis(50)));
     }
 
     #[test]
     fn bursts_and_receive_delay_retain_generous_movement_allowance() {
         // Given a valid origin, a receive-time floor and a delayed-arrival budget.
-        let start = Instant::now(); let mut check = MotionCheck::default();
-        assert!(check.accept(at(0.0,0.0),start));
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(check.accept(at(0.0, 0.0), start));
         // When plausible samples arrive in a burst then after delay, neither is labelled a refusal.
-        assert!(check.accept(at(5.0,0.0),start));
-        assert!(check.accept(at(105.0,0.0),start+Duration::from_secs(1)));
-        assert_eq!(check.refused,0);
+        assert!(check.accept(at(5.0, 0.0), start));
+        assert!(check.accept(at(105.0, 0.0), start + Duration::from_secs(1)));
+        assert_eq!(check.refused, 0);
     }
 
     #[test]
     fn a_far_vehicle_or_aim_point_is_dropped_and_the_pose_kept() {
         use romevi_session::{Combat, Ride};
-        let ride = Ride { model: 7, seat: -1, position: [3.0, 0.0, 0.0], rotation: [0.0; 3], velocity: [0.0; 3] };
-        let combat = Combat { wanted: 2, weapon: 9, health: 100, aim: Some([40.0, 0.0, 0.0]) };
-        let pose = at(0.0, 0.0).unwrap().with_ride(Some(ride)).unwrap().with_combat(Some(combat)).unwrap();
+        let ride = Ride {
+            model: 7,
+            seat: -1,
+            position: [3.0, 0.0, 0.0],
+            rotation: [0.0; 3],
+            velocity: [0.0; 3],
+        };
+        let combat = Combat {
+            wanted: 2,
+            weapon: 9,
+            health: 100,
+            aim: Some([40.0, 0.0, 0.0]),
+        };
+        let pose = at(0.0, 0.0)
+            .unwrap()
+            .with_ride(Some(ride))
+            .unwrap()
+            .with_combat(Some(combat))
+            .unwrap();
         assert_eq!(sanitize(pose), pose);
         let far = pose
-            .with_ride(Some(Ride { position: [RIDE_SLACK + 1.0, 0.0, 0.0], ..ride }))
+            .with_ride(Some(Ride {
+                position: [RIDE_SLACK + 1.0, 0.0, 0.0],
+                ..ride
+            }))
             .unwrap()
-            .with_combat(Some(Combat { aim: Some([AIM_REACH + 1.0, 0.0, 0.0]), ..combat }))
+            .with_combat(Some(Combat {
+                aim: Some([AIM_REACH + 1.0, 0.0, 0.0]),
+                ..combat
+            }))
             .unwrap();
         let kept = sanitize(far);
         assert_eq!(kept.position(), far.position());
         assert_eq!(kept.ride(), None);
-        assert_eq!(kept.combat(), Some(Combat { aim: None, ..combat }));
+        assert_eq!(
+            kept.combat(),
+            Some(Combat {
+                aim: None,
+                ..combat
+            })
+        );
     }
 
     #[test]
     fn a_report_keeps_only_hostiles_near_the_reporter_once_each() {
-        let hostile = |id: u32, x: f32| Hostile { id, model: 0xc0, transform: at(x, 0.0).unwrap() };
+        let hostile = |id: u32, x: f32| Hostile {
+            id,
+            model: 0xc0,
+            transform: at(x, 0.0).unwrap(),
+        };
         let reporter = at(0.0, 0.0).unwrap();
-        let mut report = vec![hostile(1, 10.0), hostile(1, 11.0), hostile(2, REPORT_RADIUS + 1.0), hostile(3, -20.0)];
+        let mut report = vec![
+            hostile(1, 10.0),
+            hostile(1, 11.0),
+            hostile(2, REPORT_RADIUS + 1.0),
+            hostile(3, -20.0),
+        ];
         report.extend((10..30).map(|id| hostile(id, 1.0)));
         let kept = nearby(reporter, report);
         assert_eq!(kept.len(), MAX_HOSTILES);
@@ -275,7 +333,10 @@ mod tests {
     #[test]
     fn interest_is_a_sphere_around_the_viewer() {
         let viewer = at(0.0, 0.0).expect("pose");
-        assert!(within_interest(viewer, at(INTEREST_RADIUS, 0.0).expect("pose")));
+        assert!(within_interest(
+            viewer,
+            at(INTEREST_RADIUS, 0.0).expect("pose")
+        ));
         assert!(!within_interest(viewer, at(60.0, 80.0).expect("pose")));
     }
 }

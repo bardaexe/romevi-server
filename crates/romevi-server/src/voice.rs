@@ -1,8 +1,8 @@
 //! Optional authenticated voice channel. It attaches to a gameplay seat without
 //! claiming another seat or replacing the gameplay connection.
-use std::{sync::Mutex, time::Instant};
-use romevi_session::{Error, PlayerId, Wire, VERSION};
 use crate::{Server, Shared, key_matches, token};
+use romevi_session::{Error, PlayerId, VERSION, Wire};
+use std::{sync::Mutex, time::Instant};
 mod relay;
 use relay::Presence;
 pub(super) use relay::Relay;
@@ -10,7 +10,10 @@ pub(super) use relay::Relay;
 impl Server {
     pub fn set_voice(&self, radius: f32) -> anyhow::Result<()> {
         let relay = Relay::new(radius).map_err(|e| anyhow::anyhow!("voice radius: {e}"))?;
-        self.shared.voice.set(Mutex::new(relay)).map_err(|_| anyhow::anyhow!("voice already configured"))
+        self.shared
+            .voice
+            .set(Mutex::new(relay))
+            .map_err(|_| anyhow::anyhow!("voice already configured"))
     }
 }
 
@@ -27,18 +30,42 @@ impl Shared {
             let frame = wire.read()?;
             let roster = {
                 let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                if self.require_launcher.load(std::sync::atomic::Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|lobby.players.contains_key(&id)&&seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))) {
+                if self
+                    .require_launcher
+                    .load(std::sync::atomic::Ordering::Acquire)
+                    && !lobby.seats.get(&id).is_some_and(|seat| {
+                        lobby.players.contains_key(&id)
+                            && seat
+                                .launcher
+                                .as_deref()
+                                .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+                    })
+                {
                     return wire.write("ERROR launcher");
                 }
-                if !lobby.seats.get(&id).is_some_and(|seat| seat.connection == generation && seat.left.is_none()) {
+                if !lobby
+                    .seats
+                    .get(&id)
+                    .is_some_and(|seat| seat.connection == generation && seat.left.is_none())
+                {
                     return wire.write("ERROR key");
                 }
-                lobby.players.values().filter_map(|player| {
-                    let seat = lobby.seats.get(&player.id)?;
-                    let pose = player.motion?.transform?;
-                    if seat.left.is_some() || seat.loaded != Some(lobby.world_epoch) { return None; }
-                    Some(Presence { id: player.id.get(), position: pose.position(), world: lobby.world_epoch })
-                }).collect::<Vec<_>>()
+                lobby
+                    .players
+                    .values()
+                    .filter_map(|player| {
+                        let seat = lobby.seats.get(&player.id)?;
+                        let pose = player.motion?.transform?;
+                        if seat.left.is_some() || seat.loaded != Some(lobby.world_epoch) {
+                            return None;
+                        }
+                        Some(Presence {
+                            id: player.id.get(),
+                            position: pose.position(),
+                            world: lobby.world_epoch,
+                        })
+                    })
+                    .collect::<Vec<_>>()
             };
             let relay = self.voice.get().ok_or(Error::Resource)?;
             let mut relay = relay.lock().map_err(|_| Error::Resource)?;
@@ -55,15 +82,29 @@ impl Shared {
 
     fn voice_identity(&self, hello: &str) -> Result<(PlayerId, u64), Error> {
         let mut fields = hello.split_whitespace();
-        if fields.next() != Some("VOICEJOIN") { return Err(Error::BadFrame); }
-        if fields.next() != Some(VERSION) { return Err(Error::Version); }
+        if fields.next() != Some("VOICEJOIN") {
+            return Err(Error::BadFrame);
+        }
+        if fields.next() != Some(VERSION) {
+            return Err(Error::Version);
+        }
         let supplied = fields.next().ok_or(Error::BadFrame)?;
         token::validate(supplied)?;
-        if fields.next().is_some() { return Err(Error::BadFrame); }
+        if fields.next().is_some() {
+            return Err(Error::BadFrame);
+        }
         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        lobby.seats.iter().fold(None, |found, (id, seat)| {
-            let matches = key_matches(&seat.token, supplied);
-            if matches && seat.left.is_none() && seat.connection != 0 { Some((*id,seat.connection)) } else { found }
-        }).ok_or(Error::Key)
+        lobby
+            .seats
+            .iter()
+            .fold(None, |found, (id, seat)| {
+                let matches = key_matches(&seat.token, supplied);
+                if matches && seat.left.is_none() && seat.connection != 0 {
+                    Some((*id, seat.connection))
+                } else {
+                    found
+                }
+            })
+            .ok_or(Error::Key)
     }
 }

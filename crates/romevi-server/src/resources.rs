@@ -1,19 +1,24 @@
 //! Private resource service. Lua and SQLite live on a single bounded-tick worker.
-use std::{path::PathBuf, sync::{Arc, Weak, mpsc}, thread, time::{Duration, Instant}};
+use crate::{Server, Shared};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
-use crate::{Server, Shared};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Weak, mpsc},
+    thread,
+    time::{Duration, Instant},
+};
 mod catalog;
 pub use catalog::Assets;
-mod host;
-mod storage;
 mod entry;
+mod host;
 mod population;
+mod storage;
 #[cfg(test)]
 mod tests;
 
 enum Request {
-    Frame(u64,u64,String,mpsc::SyncSender<Result<String, Error>>),
+    Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
 }
@@ -21,14 +26,19 @@ enum Request {
 pub(crate) struct Service(mpsc::SyncSender<Request>);
 
 impl Service {
-    fn call(&self, build: impl FnOnce(mpsc::SyncSender<Result<String, Error>>) -> Request) -> Result<String, Error> {
+    fn call(
+        &self,
+        build: impl FnOnce(mpsc::SyncSender<Result<String, Error>>) -> Request,
+    ) -> Result<String, Error> {
         let (send, receive) = mpsc::sync_channel(1);
         self.0.try_send(build(send)).map_err(|_| Error::Resource)?;
-        receive.recv_timeout(Duration::from_secs(2)).map_err(|_| Error::Resource)?
+        receive
+            .recv_timeout(Duration::from_secs(2))
+            .map_err(|_| Error::Resource)?
     }
 
-    pub fn frame(&self, id: PlayerId,connection:u64,frame: &str) -> Result<String, Error> {
-        self.call(|reply| Request::Frame(id.get(),connection,frame.into(),reply))
+    pub fn frame(&self, id: PlayerId, connection: u64, frame: &str) -> Result<String, Error> {
+        self.call(|reply| Request::Frame(id.get(), connection, frame.into(), reply))
     }
 
     pub fn append(&self, id: PlayerId, frame: String) -> Result<String, Error> {
@@ -38,28 +48,55 @@ impl Service {
 
 impl Server {
     /// Starts the resources server.cfg lists (`ensure`), in order, from `root`.
-    pub fn set_resource_list(&self,root:PathBuf,database:PathBuf,starts:Vec<String>)->anyhow::Result<()>{
-        self.set_resources_with_assets(root,database,starts,Assets::new())
+    pub fn set_resource_list(
+        &self,
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+    ) -> anyhow::Result<()> {
+        self.set_resources_with_assets(root, database, starts, Assets::new())
     }
 
     /// As `set_resource_list`; a name in `assets` (assets from the portal, kept only
     /// in memory) is used before a folder of the same name.
-    pub fn set_resources_with_assets(&self,root:PathBuf,database:PathBuf,starts:Vec<String>,assets:Assets)->anyhow::Result<()>{
-        if self.shared.resources.get().is_some() { anyhow::bail!("resource host already configured"); }
+    pub fn set_resources_with_assets(
+        &self,
+        root: PathBuf,
+        database: PathBuf,
+        starts: Vec<String>,
+        assets: Assets,
+    ) -> anyhow::Result<()> {
+        if self.shared.resources.get().is_some() {
+            anyhow::bail!("resource host already configured");
+        }
         let (send, receive) = mpsc::sync_channel(128);
         let (ready, startup) = mpsc::sync_channel(1);
         let shared = Arc::downgrade(&self.shared);
-        thread::Builder::new().name("romevi-resources".into()).spawn(move || {
-            let host=host::Host::with_assets(root,database,starts,assets,Some(shared.clone()));
-            match host {
-                Ok(host) => {
-                    if ready.send(Ok(())).is_ok() { run(host, receive, shared); }
-                },
-                Err(error) => { if ready.send(Err(error)).is_err() { eprintln!("Resource startup receiver closed"); } },
-            }
-        })?;
-        startup.recv().map_err(|_| anyhow::anyhow!("resource worker stopped during startup"))??;
-        self.shared.resources.set(Service(send)).map_err(|_| anyhow::anyhow!("resource host already configured"))?;
+        thread::Builder::new()
+            .name("romevi-resources".into())
+            .spawn(move || {
+                let host =
+                    host::Host::with_assets(root, database, starts, assets, Some(shared.clone()));
+                match host {
+                    Ok(host) => {
+                        if ready.send(Ok(())).is_ok() {
+                            run(host, receive, shared);
+                        }
+                    }
+                    Err(error) => {
+                        if ready.send(Err(error)).is_err() {
+                            eprintln!("Resource startup receiver closed");
+                        }
+                    }
+                }
+            })?;
+        startup
+            .recv()
+            .map_err(|_| anyhow::anyhow!("resource worker stopped during startup"))??;
+        self.shared
+            .resources
+            .set(Service(send))
+            .map_err(|_| anyhow::anyhow!("resource host already configured"))?;
         Ok(())
     }
 
@@ -69,17 +106,31 @@ impl Server {
     }
 
     /// Read console commands from `input`, one per line, until it ends.
-    pub fn resource_console_from(&self, input: impl std::io::BufRead + Send + 'static) -> std::io::Result<()> {
-        let Some(service) = self.shared.resources.get() else { return Ok(()); };
+    pub fn resource_console_from(
+        &self,
+        input: impl std::io::BufRead + Send + 'static,
+    ) -> std::io::Result<()> {
+        let Some(service) = self.shared.resources.get() else {
+            return Ok(());
+        };
         let send = service.0.clone();
-        thread::Builder::new().name("romevi-console".into()).spawn(move || {
-            for line in input.lines() {
-                match line {
-                    Ok(line) => if send.send(Request::Console(line)).is_err() { break; },
-                    Err(error) => { eprintln!("Console input failed: {error}"); break; },
+        thread::Builder::new()
+            .name("romevi-console".into())
+            .spawn(move || {
+                for line in input.lines() {
+                    match line {
+                        Ok(line) => {
+                            if send.send(Request::Console(line)).is_err() {
+                                break;
+                            }
+                        }
+                        Err(error) => {
+                            eprintln!("Console input failed: {error}");
+                            break;
+                        }
+                    }
                 }
-            }
-        })?;
+            })?;
         Ok(())
     }
 }
@@ -87,21 +138,23 @@ impl Server {
 fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shared>) {
     let start = Instant::now();
     loop {
-        let Some(server) = shared.upgrade() else { break; };
+        let Some(server) = shared.upgrade() else {
+            break;
+        };
         let players = {
             let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
             lobby.expire(Instant::now());
             script_players(&server, &lobby)
         };
         host.players(players);
-        synchronize_connections(&server,&mut host);
+        synchronize_connections(&server, &mut host);
         host.runtime.tick(start.elapsed(), Duration::from_millis(5));
         let requests = receive.recv_timeout(Duration::from_millis(10));
         let mut batch = Vec::new();
         match requests {
             Ok(request) => batch.push(request),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(mpsc::RecvTimeoutError::Timeout) => {},
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         batch.extend(receive.try_iter().take(31));
         for request in batch {
@@ -112,84 +165,170 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 script_players(&server, &lobby)
             };
             host.players(current);
-            synchronize_connections(&server,&mut host);
+            synchronize_connections(&server, &mut host);
             match request {
-                Request::Frame(id,connection,frame,reply) => {
-                    let current=server.lobby.lock().is_ok_and(|lobby|lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat|seat.connection==connection&&seat.left.is_none()));
-                    let response=if current{host.connection(id,connection);host.frame(id,&frame)}else{Err(Error::Key)};
-                    if reply.send(response).is_err(){eprintln!("Resource reply receiver closed");}
-                },
-                Request::Append(id, frame, reply) => { if reply.send(host.append(id, frame)).is_err() { eprintln!("Event reply receiver closed"); } },
-                Request::Console(line) => if let Err(error) = host.console(&line) { eprintln!("Resource console failed: {error}"); },
+                Request::Frame(id, connection, frame, reply) => {
+                    let current = server.lobby.lock().is_ok_and(|lobby| {
+                        lobby.seats.get(&PlayerId::new(id)).is_some_and(|seat| {
+                            seat.connection == connection && seat.left.is_none()
+                        })
+                    });
+                    let response = if current {
+                        host.connection(id, connection);
+                        host.frame(id, &frame)
+                    } else {
+                        Err(Error::Key)
+                    };
+                    if reply.send(response).is_err() {
+                        eprintln!("Resource reply receiver closed");
+                    }
+                }
+                Request::Append(id, frame, reply) => {
+                    if reply.send(host.append(id, frame)).is_err() {
+                        eprintln!("Event reply receiver closed");
+                    }
+                }
+                Request::Console(line) => {
+                    if let Err(error) = host.console(&line) {
+                        eprintln!("Resource console failed: {error}");
+                    }
+                }
             }
-            apply(&server,&mut host);
+            apply(&server, &mut host);
         }
-        apply(&server,&mut host);
+        apply(&server, &mut host);
         drop(server);
     }
 }
 
 /// The players as resources see them.
-fn script_players(server:&Shared,lobby:&crate::Lobby)->Vec<ScriptPlayer>{
-    lobby.players.values().filter_map(|player| {
-        let seat = lobby.seats.get(&player.id)?;
-        if seat.left.is_some() { return None; }
-        let pose = player.motion.and_then(|m| m.transform);
-        Some(ScriptPlayer {
-            id: player.id.get(),
-            name: player.name.clone(),
-            identifier: seat.profile.map(|id| format!("romevi:{id}")),
-            coords: pose.map(|p| p.position()),
-            dead: pose.map(|pose| pose.action().has(romevi_session::action::DEAD) || pose.combat().is_some_and(|combat| combat.health == 0)),
-            admin: server.is_admin(seat),
+fn script_players(server: &Shared, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
+    lobby
+        .players
+        .values()
+        .filter_map(|player| {
+            let seat = lobby.seats.get(&player.id)?;
+            if seat.left.is_some() {
+                return None;
+            }
+            let pose = player.motion.and_then(|m| m.transform);
+            Some(ScriptPlayer {
+                id: player.id.get(),
+                name: player.name.clone(),
+                identifier: seat.profile.map(|id| format!("romevi:{id}")),
+                coords: pose.map(|p| p.position()),
+                dead: pose.map(|pose| {
+                    pose.action().has(romevi_session::action::DEAD)
+                        || pose.combat().is_some_and(|combat| combat.health == 0)
+                }),
+                admin: server.is_admin(seat),
+            })
         })
-    }).collect()
+        .collect()
 }
 
-fn synchronize_connections(server:&Shared,host:&mut host::Host){
-    let connections=server.lobby.lock().map(|lobby|lobby.seats.iter().filter(|(_,seat)|seat.left.is_none()&&seat.connection!=0).map(|(id,seat)|(id.get(),seat.connection)).collect::<Vec<_>>()).unwrap_or_default();
-    for (id,connection) in connections{host.connection(id,connection);}
+fn synchronize_connections(server: &Shared, host: &mut host::Host) {
+    let connections = server
+        .lobby
+        .lock()
+        .map(|lobby| {
+            lobby
+                .seats
+                .iter()
+                .filter(|(_, seat)| seat.left.is_none() && seat.connection != 0)
+                .map(|(id, seat)| (id.get(), seat.connection))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    for (id, connection) in connections {
+        host.connection(id, connection);
+    }
 }
 
-fn apply(server:&Shared,host:&mut host::Host){
-    let actions=host.outgoing();let mut confirmations=Vec::new();let mut moderation=Vec::new();
+fn apply(server: &Shared, host: &mut host::Host) {
+    let actions = host.outgoing();
+    let mut confirmations = Vec::new();
+    let mut moderation = Vec::new();
     let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
     for action in actions {
         match action {
-            host::WorldAction::Moderate(command)=>moderation.push(command),
-            host::WorldAction::Enter{player,connection,prepared}=>{
-                let id=PlayerId::new(player);let epoch=lobby.world_epoch;
-                if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
-                    if !seat.spawned{
-                        if !seat.motion.authorize_teleport(prepared.spawn,Instant::now()){continue;}
-                        seat.spawned=true;
-                        if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(romevi_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
+            host::WorldAction::Moderate(command) => moderation.push(command),
+            host::WorldAction::Enter {
+                player,
+                connection,
+                prepared,
+            } => {
+                let id = PlayerId::new(player);
+                let epoch = lobby.world_epoch;
+                if let Some(seat) = lobby.seats.get_mut(&id).filter(|seat| {
+                    seat.profile.is_some()
+                        && seat.connection == connection
+                        && seat.left.is_none()
+                        && seat.loaded == Some(epoch)
+                }) {
+                    if !seat.spawned {
+                        if !seat
+                            .motion
+                            .authorize_teleport(prepared.spawn, Instant::now())
+                        {
+                            continue;
+                        }
+                        seat.spawned = true;
+                        if let Some(player) = lobby.players.get_mut(&id) {
+                            player.motion = Some(romevi_session::Motion {
+                                sequence: 0,
+                                transform: Some(prepared.spawn),
+                            });
+                        }
                     }
-                    confirmations.push((player,prepared));
+                    confirmations.push((player, prepared));
                 }
-            },
-            host::WorldAction::Despawn(id)=>{
-                let id=PlayerId::new(id);
-                if let Some(seat)=lobby.seats.get_mut(&id){seat.spawned=false;seat.motion.restart();}
-                if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}
-            },
+            }
+            host::WorldAction::Despawn(id) => {
+                let id = PlayerId::new(id);
+                if let Some(seat) = lobby.seats.get_mut(&id) {
+                    seat.spawned = false;
+                    seat.motion.restart();
+                }
+                if let Some(player) = lobby.players.get_mut(&id) {
+                    player.motion = None;
+                }
+            }
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
-                let Ok(pose)=romevi_session::Transform::new(coords,0.0) else{continue;};
-                if !lobby.seats.get_mut(&id).is_some_and(|seat|seat.motion.authorize_teleport(pose,Instant::now())){continue;}
+                let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
+                    continue;
+                };
+                if !lobby
+                    .seats
+                    .get_mut(&id)
+                    .is_some_and(|seat| seat.motion.authorize_teleport(pose, Instant::now()))
+                {
+                    continue;
+                }
                 if let Some(player) = lobby.players.get_mut(&id)
                     && let Some(motion) = &mut player.motion
-                { motion.transform = Some(pose); }
-            },
+                {
+                    motion.transform = Some(pose);
+                }
+            }
         }
     }
     drop(lobby);
-    for command in moderation{
-        let source=command.source;
-        match server.moderate(command){
-            Ok(message)=>host.reply(source,&message),
-            Err(error)=>{eprintln!("Moderation command failed: {error:#}");host.reply(source,"Moderation failed; check the target and server console.");},
+    for command in moderation {
+        let source = command.source;
+        match server.moderate(command) {
+            Ok(message) => host.reply(source, &message),
+            Err(error) => {
+                eprintln!("Moderation command failed: {error:#}");
+                host.reply(
+                    source,
+                    "Moderation failed; check the target and server console.",
+                );
+            }
         }
     }
-    for (id,prepared) in confirmations{host.entered(id,&prepared);}
+    for (id, prepared) in confirmations {
+        host.entered(id, &prepared);
+    }
 }

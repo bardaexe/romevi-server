@@ -33,11 +33,20 @@ static STOPPED: AtomicBool = AtomicBool::new(false);
 /// Install the driver. Only possible while the runtime is attaching the framework.
 pub fn install(image: &Image, tick: fn()) -> Result<(), Error> {
     // SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
-    let original: unsafe extern "C" fn(u32) = unsafe { std::mem::transmute(image.at(TARGET) as usize) };
-    DRIVER.set(Driver { original, tick }).map_err(|_| Error::Installed)?;
+    let original: unsafe extern "C" fn(u32) =
+        unsafe { std::mem::transmute(image.at(TARGET) as usize) };
+    DRIVER
+        .set(Driver { original, tick })
+        .map_err(|_| Error::Installed)?;
     // SAFETY: the runtime checks the call at SITE goes to TARGET before patching it.
-    let code = unsafe { (image.host().replace)(image.at(SITE), image.at(TARGET), driver as *const () as u64) };
-    if code == 0 { Ok(()) } else { Err(Error::Refused) }
+    let code = unsafe {
+        (image.host().replace)(image.at(SITE), image.at(TARGET), driver as *const () as u64)
+    };
+    if code == 0 {
+        Ok(())
+    } else {
+        Err(Error::Refused)
+    }
 }
 
 /// Whether a tick panicked and the driver stopped.

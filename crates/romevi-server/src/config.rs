@@ -1,5 +1,5 @@
 //! Deliberately supported server.cfg directives; never executes a shell or Lua.
-use anyhow::{bail, Context};
+use anyhow::{Context, bail};
 use romevi_session::resource;
 use std::{
     net::SocketAddr,
@@ -128,11 +128,19 @@ impl Settings {
             }
             "add_principal" => {
                 let [principal, group] = tail else {
-                    bail!("add_principal needs an identifier and a group: add_principal identifier.account:<portal account id> group.admin");
+                    bail!(
+                        "add_principal needs an identifier and a group: add_principal identifier.account:<portal account id> group.admin"
+                    );
                 };
                 let account = principal
                     .strip_prefix("identifier.account:")
-                    .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+                    .filter(|id| {
+                        !id.is_empty()
+                            && id.len() <= 64
+                            && id
+                                .bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                    })
                     .context("the identifier must be identifier.account:<portal account id>")?;
                 if group != "group.admin" {
                     bail!("only group.admin is supported");
@@ -223,17 +231,19 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(settings.starts, ["base", "core"]);
-        assert!(settings
-            .directive(
-                root,
-                &[
-                    "set".into(),
-                    "mysql_connection_string".into(),
-                    "secret".into()
-                ],
-                &mut stack
-            )
-            .is_err());
+        assert!(
+            settings
+                .directive(
+                    root,
+                    &[
+                        "set".into(),
+                        "mysql_connection_string".into(),
+                        "secret".into()
+                    ],
+                    &mut stack
+                )
+                .is_err()
+        );
         settings
             .directive(
                 root,
@@ -243,13 +253,32 @@ mod tests {
             .unwrap();
         assert_eq!(settings.udp, Some("0.0.0.0:46060".parse().unwrap()));
         // Portal, port forwarding and central-host download settings are not server.cfg settings.
-        for key in ["portal_url", "public_game_port", "launcher_files", "game_files", "master_directory", "resources_path", "require_launcher", "accounts_database", "script_database", "world_database", "game_mode", "story_host_profiles"] {
-            assert!(settings
-                .directive(root, &["set".into(), key.into(), "1".into()], &mut stack)
-                .is_err());
+        for key in [
+            "portal_url",
+            "public_game_port",
+            "launcher_files",
+            "game_files",
+            "master_directory",
+            "resources_path",
+            "require_launcher",
+            "accounts_database",
+            "script_database",
+            "world_database",
+            "game_mode",
+            "story_host_profiles",
+        ] {
+            assert!(
+                settings
+                    .directive(root, &["set".into(), key.into(), "1".into()], &mut stack)
+                    .is_err()
+            );
         }
         settings
-            .directive(root, &["set".into(), "license_key".into(), "".into()], &mut stack)
+            .directive(
+                root,
+                &["set".into(), "license_key".into(), "".into()],
+                &mut stack,
+            )
             .unwrap();
         assert!(settings.license_key.is_none());
         // The server's page is set in the portal: older page lines are skipped, not fatal.
@@ -279,8 +308,15 @@ mod tests {
         assert_eq!(settings.hostname.as_deref(), Some("Owner's server"));
         assert_eq!(settings.starts, ["core"]);
         std::fs::write(root.join("permissions.cfg"), "add_principal identifier.account:3f2a-77 group.admin\nadd_principal identifier.account:3f2a-77 group.admin\n").unwrap();
-        assert_eq!(Settings::load(&root.join("server.cfg")).unwrap().admins, ["3f2a-77"]);
-        for bad in ["add_principal identifier.romevi:7 group.admin", "add_principal identifier.account:3f2a group.mod", "add_ace group.admin command allow"] {
+        assert_eq!(
+            Settings::load(&root.join("server.cfg")).unwrap().admins,
+            ["3f2a-77"]
+        );
+        for bad in [
+            "add_principal identifier.romevi:7 group.admin",
+            "add_principal identifier.account:3f2a group.mod",
+            "add_ace group.admin command allow",
+        ] {
             std::fs::write(root.join("permissions.cfg"), format!("{bad}\n")).unwrap();
             assert!(Settings::load(&root.join("server.cfg")).is_err(), "{bad}");
         }
@@ -293,5 +329,7 @@ mod tests {
 /// A server page setting from an older server.cfg: the page is set in the portal now (Manage
 /// servers), so the line is skipped with a note instead of stopping the server.
 fn moved_to_portal(what: &str) {
-    eprintln!("server.cfg: {what} is ignored; set the server's page in the portal under Manage servers");
+    eprintln!(
+        "server.cfg: {what} is ignored; set the server's page in the portal under Manage servers"
+    );
 }

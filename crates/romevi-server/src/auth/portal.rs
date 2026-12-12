@@ -60,8 +60,12 @@ impl PortalKeys {
         let this = Self::new(issuer, Some(fetch));
         match this.refetch() {
             Ok(keys) => {
-                let kept: BTreeMap<&String, String> = keys.iter().map(|(kid, x)| (kid, hex(x))).collect();
-                if let Err(error) = serde_json::to_vec(&kept).map_err(anyhow::Error::from).and_then(|text| store.save_portal_keys(&text)) {
+                let kept: BTreeMap<&String, String> =
+                    keys.iter().map(|(kid, x)| (kid, hex(x))).collect();
+                if let Err(error) = serde_json::to_vec(&kept)
+                    .map_err(anyhow::Error::from)
+                    .and_then(|text| store.save_portal_keys(&text))
+                {
                     eprintln!("Could not keep the portal's sign-in keys: {error:#}");
                 }
             }
@@ -70,13 +74,21 @@ impl PortalKeys {
                     .portal_keys()
                     .ok()
                     .flatten()
-                    .and_then(|bytes| serde_json::from_slice::<BTreeMap<String, String>>(&bytes).ok())
+                    .and_then(|bytes| {
+                        serde_json::from_slice::<BTreeMap<String, String>>(&bytes).ok()
+                    })
                     .into_iter()
                     .flatten()
                     .filter_map(|(kid, x)| Some((kid, unhex32(&x)?)))
                     .collect();
-                eprintln!("Could not fetch the portal's sign-in keys ({error:#}); using {} kept from an earlier start", kept.len());
-                this.keys.lock().unwrap_or_else(|e| e.into_inner()).extend(kept);
+                eprintln!(
+                    "Could not fetch the portal's sign-in keys ({error:#}); using {} kept from an earlier start",
+                    kept.len()
+                );
+                this.keys
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .extend(kept);
             }
         }
         this
@@ -85,12 +97,21 @@ impl PortalKeys {
     /// A fixed key set (tests, or a portal reached some other way).
     pub fn fixed(issuer: &str, keys: Vec<(String, [u8; 32])>) -> Self {
         let this = Self::new(issuer.trim().trim_end_matches('/').to_owned(), None);
-        this.keys.lock().unwrap_or_else(|e| e.into_inner()).extend(keys);
+        this.keys
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(keys);
         this
     }
 
     fn new(issuer: String, fetch: Option<Fetch>) -> Self {
-        Self { issuer, keys: Mutex::default(), fetch, fetched: Mutex::new(None), seen: Mutex::default() }
+        Self {
+            issuer,
+            keys: Mutex::default(),
+            fetch,
+            fetched: Mutex::new(None),
+            seen: Mutex::default(),
+        }
     }
 
     /// The portal tickets must come from.
@@ -99,7 +120,10 @@ impl PortalKeys {
     }
 
     fn refetch(&self) -> anyhow::Result<Vec<(String, [u8; 32])>> {
-        let fetch = self.fetch.as_ref().context("no portal to fetch keys from")?;
+        let fetch = self
+            .fetch
+            .as_ref()
+            .context("no portal to fetch keys from")?;
         {
             let mut fetched = self.fetched.lock().unwrap_or_else(|e| e.into_inner());
             if fetched.is_some_and(|at| at.elapsed() < REFETCH_GAP) {
@@ -108,7 +132,10 @@ impl PortalKeys {
             *fetched = Some(Instant::now());
         }
         let keys = fetch()?;
-        self.keys.lock().unwrap_or_else(|e| e.into_inner()).extend(keys.iter().cloned());
+        self.keys
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(keys.iter().cloned());
         Ok(keys)
     }
 
@@ -117,9 +144,15 @@ impl PortalKeys {
             return Some(*key);
         }
         if let Err(error) = self.refetch() {
-            eprintln!("A sign-in names an unknown portal key; fetching the keys again failed: {error:#}");
+            eprintln!(
+                "A sign-in names an unknown portal key; fetching the keys again failed: {error:#}"
+            );
         }
-        self.keys.lock().unwrap_or_else(|e| e.into_inner()).get(kid).copied()
+        self.keys
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(kid)
+            .copied()
     }
 
     /// The account `ticket` vouches for at this server (sign-in key `audience`, hex), once.
@@ -129,7 +162,9 @@ impl PortalKeys {
             return Err("ticket");
         }
         let mut parts = ticket.split('.');
-        let (Some(header), Some(claims), Some(signature), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+        let (Some(header), Some(claims), Some(signature), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
             return Err("ticket");
         };
         let header: Value = decode(header).ok_or("ticket")?;
@@ -138,7 +173,11 @@ impl PortalKeys {
         }
         let kid = header["kid"].as_str().ok_or("ticket")?;
         let key = self.key(kid).ok_or("portal-key")?;
-        let signature = URL_SAFE_NO_PAD.decode(signature).ok().and_then(|s| Signature::from_slice(&s).ok()).ok_or("ticket")?;
+        let signature = URL_SAFE_NO_PAD
+            .decode(signature)
+            .ok()
+            .and_then(|s| Signature::from_slice(&s).ok())
+            .ok_or("ticket")?;
         let signed = &ticket[..ticket.rfind('.').unwrap_or(0)];
         VerifyingKey::from_bytes(&key)
             .and_then(|key| key.verify_strict(signed.as_bytes(), &signature))
@@ -147,22 +186,35 @@ impl PortalKeys {
         if claims["iss"].as_str().map(|i| i.trim_end_matches('/')) != Some(self.issuer.as_str()) {
             return Err("issuer");
         }
-        if !claims["aud"].as_str().is_some_and(|aud| aud.eq_ignore_ascii_case(audience)) {
+        if !claims["aud"]
+            .as_str()
+            .is_some_and(|aud| aud.eq_ignore_ascii_case(audience))
+        {
             return Err("audience");
         }
         let (Some(issued), Some(expires)) = (claims["iat"].as_u64(), claims["exp"].as_u64()) else {
             return Err("ticket");
         };
-        if expires.saturating_add(LEEWAY) < now || issued > now.saturating_add(LEEWAY) || expires < issued || expires - issued > 600 {
+        if expires.saturating_add(LEEWAY) < now
+            || issued > now.saturating_add(LEEWAY)
+            || expires < issued
+            || expires - issued > 600
+        {
             return Err("expired");
         }
-        let id = claims["sub"].as_str().filter(|s| plain(s, 64)).ok_or("ticket")?;
+        let id = claims["sub"]
+            .as_str()
+            .filter(|s| plain(s, 64))
+            .ok_or("ticket")?;
         let name = claims["nickname"]
             .as_str()
             .filter(|s| !s.trim().is_empty() && plain(s, 100))
             .or_else(|| claims["name"].as_str().filter(|s| plain(s, 100)))
             .ok_or("ticket")?;
-        let jti = claims["jti"].as_str().filter(|s| plain(s, 64)).ok_or("ticket")?;
+        let jti = claims["jti"]
+            .as_str()
+            .filter(|s| plain(s, 64))
+            .ok_or("ticket")?;
         {
             let mut seen = self.seen.lock().map_err(|_| "server")?;
             seen.retain(|_, until| until.saturating_add(LEEWAY) >= now);
@@ -174,7 +226,10 @@ impl PortalKeys {
             }
             seen.insert(jti.to_owned(), expires);
         }
-        Ok(Account { id: id.to_owned(), name: name.to_owned() })
+        Ok(Account {
+            id: id.to_owned(),
+            name: name.to_owned(),
+        })
     }
 }
 
@@ -193,7 +248,12 @@ fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; 32])>> {
         .build()
         .into();
     let mut response = agent.get(url).call().context("asking the portal")?;
-    let body = response.body_mut().with_config().limit(64 * 1024).read_to_vec().context("reading the portal's key set")?;
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_to_vec()
+        .context("reading the portal's key set")?;
     let set: Value = serde_json::from_slice(&body).context("reading the portal's key set")?;
     let keys: Vec<(String, [u8; 32])> = set["keys"]
         .as_array()
@@ -202,7 +262,11 @@ fn fetch_keys(url: &str) -> anyhow::Result<Vec<(String, [u8; 32])>> {
         .filter(|k| k["kty"] == "OKP" && k["crv"] == "Ed25519")
         .filter_map(|k| {
             let kid = k["kid"].as_str()?.to_owned();
-            let x: [u8; 32] = URL_SAFE_NO_PAD.decode(k["x"].as_str()?).ok()?.try_into().ok()?;
+            let x: [u8; 32] = URL_SAFE_NO_PAD
+                .decode(k["x"].as_str()?)
+                .ok()?
+                .try_into()
+                .ok()?;
             Some((kid, x))
         })
         .collect();
@@ -220,7 +284,10 @@ fn unhex32(text: &str) -> Option<[u8; 32]> {
     if text.len() != 64 {
         return None;
     }
-    let bytes: Option<Vec<u8>> = (0..64).step_by(2).map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok()).collect();
+    let bytes: Option<Vec<u8>> = (0..64)
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect();
     bytes?.try_into().ok()
 }
 
@@ -238,12 +305,19 @@ pub(crate) mod testing {
     }
 
     pub fn keys() -> PortalKeys {
-        PortalKeys::fixed(ISSUER, vec![("k1".into(), signer().verifying_key().to_bytes())])
+        PortalKeys::fixed(
+            ISSUER,
+            vec![("k1".into(), signer().verifying_key().to_bytes())],
+        )
     }
 
     pub fn ticket(claims: &Value) -> String {
         let header = serde_json::json!({ "alg": "EdDSA", "typ": TICKET_TYPE, "kid": "k1" });
-        let input = format!("{}.{}", URL_SAFE_NO_PAD.encode(header.to_string()), URL_SAFE_NO_PAD.encode(claims.to_string()));
+        let input = format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(header.to_string()),
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        );
         let signature = signer().sign(input.as_bytes());
         format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes()))
     }
@@ -266,18 +340,37 @@ mod tests {
         let keys = keys();
         let ticket = ticket(&claims(AUD, 1000, "one"));
         let account = keys.verify(&ticket, AUD, 1010).unwrap();
-        assert_eq!(account, Account { id: ACCOUNT.into(), name: "Autumn Leaf".into() });
+        assert_eq!(
+            account,
+            Account {
+                id: ACCOUNT.into(),
+                name: "Autumn Leaf".into()
+            }
+        );
         assert_eq!(keys.verify(&ticket, AUD, 1011), Err("replayed"));
     }
 
     #[test]
     fn other_servers_issuers_times_and_forgeries_are_refused() {
         let keys = keys();
-        assert_eq!(keys.verify(&ticket(&claims(&"bb".repeat(32), 1000, "a")), AUD, 1000), Err("audience"));
+        assert_eq!(
+            keys.verify(&ticket(&claims(&"bb".repeat(32), 1000, "a")), AUD, 1000),
+            Err("audience")
+        );
         let mut other_issuer = claims(AUD, 1000, "b");
         other_issuer["iss"] = "https://evil.example".into();
-        assert_eq!(keys.verify(&ticket(&other_issuer), AUD, 1000), Err("issuer"));
-        assert_eq!(keys.verify(&ticket(&claims(AUD, 1000, "c")), AUD, 1000 + 60 + LEEWAY + 1), Err("expired"));
+        assert_eq!(
+            keys.verify(&ticket(&other_issuer), AUD, 1000),
+            Err("issuer")
+        );
+        assert_eq!(
+            keys.verify(
+                &ticket(&claims(AUD, 1000, "c")),
+                AUD,
+                1000 + 60 + LEEWAY + 1
+            ),
+            Err("expired")
+        );
         // Claims changed after signing.
         let good = ticket(&claims(AUD, 1000, "d"));
         let mut parts: Vec<String> = good.split('.').map(str::to_owned).collect();
@@ -286,9 +379,14 @@ mod tests {
         parts[1] = URL_SAFE_NO_PAD.encode(changed.to_string());
         assert_eq!(keys.verify(&parts.join("."), AUD, 1000), Err("signature"));
         // A key the portal never published under that id.
-        let stranger = ed25519_dalek::SigningKey::from_bytes(&[9; 32]).verifying_key().to_bytes();
+        let stranger = ed25519_dalek::SigningKey::from_bytes(&[9; 32])
+            .verifying_key()
+            .to_bytes();
         let stranger = PortalKeys::fixed(ISSUER, vec![("k1".into(), stranger)]);
-        assert_eq!(stranger.verify(&ticket(&claims(AUD, 1000, "e")), AUD, 1000), Err("signature"));
+        assert_eq!(
+            stranger.verify(&ticket(&claims(AUD, 1000, "e")), AUD, 1000),
+            Err("signature")
+        );
         assert_eq!(keys.verify("nonsense", AUD, 1000), Err("ticket"));
     }
 }

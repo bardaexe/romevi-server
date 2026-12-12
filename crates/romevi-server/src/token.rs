@@ -42,7 +42,11 @@ pub(crate) fn issue() -> String {
 /// Whether `value` has the shape `issue` gives a token. The client treats a
 /// token as an opaque word and sends it back as it was received.
 pub(crate) fn validate(value: &str) -> Result<(), Error> {
-    if value.len() == 32 && value.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
+    if value.len() == 32
+        && value
+            .bytes()
+            .all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+    {
         Ok(())
     } else {
         Err(Error::BadFrame)

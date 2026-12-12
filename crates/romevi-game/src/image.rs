@@ -37,16 +37,25 @@ static IMAGE: OnceLock<Image> = OnceLock::new();
 impl Image {
     /// Check the runtime's table and the game build, then keep them. Call once, from attach.
     pub fn attach(host: &HostV1) -> Result<&'static Image, Error> {
-        if host.version != romevi_abi::HOST_VERSION || host.size as usize != std::mem::size_of::<HostV1>() {
+        if host.version != romevi_abi::HOST_VERSION
+            || host.size as usize != std::mem::size_of::<HostV1>()
+        {
             return Err(Error::Abi);
         }
         if host.image_blake3 != SUPPORTED_BLAKE3 {
             return Err(Error::Unsupported);
         }
-        if host.image_base == 0 || host.image_size < MIN_IMAGE_SIZE || host.image_base.checked_add(host.image_size).is_none() {
+        if host.image_base == 0
+            || host.image_size < MIN_IMAGE_SIZE
+            || host.image_base.checked_add(host.image_size).is_none()
+        {
             return Err(Error::Bounds);
         }
-        let image = Image { base: host.image_base, size: host.image_size, host: *host };
+        let image = Image {
+            base: host.image_base,
+            size: host.image_size,
+            host: *host,
+        };
         IMAGE.set(image).map_err(|_| Error::Attached)?;
         Ok(IMAGE.get().expect("just set"))
     }

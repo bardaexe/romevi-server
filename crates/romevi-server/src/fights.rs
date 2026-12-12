@@ -18,7 +18,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::{Combat, PlayerId, Transform, Wound, action, MAX_WOUNDS};
+use romevi_session::{Combat, MAX_WOUNDS, PlayerId, Transform, Wound, action};
 
 /// The most one hit by the police of another player's world takes.
 pub(crate) const LOCAL_MOST: u16 = 50;
@@ -57,7 +57,12 @@ pub(crate) struct Standing {
 impl Standing {
     /// Take a game's report of its own player. Returns whether the wanted
     /// level rose by the player's own doing.
-    pub(crate) fn observe(&mut self, pose: Transform, police_elsewhere: bool, now: Instant) -> bool {
+    pub(crate) fn observe(
+        &mut self,
+        pose: Transform,
+        police_elsewhere: bool,
+        now: Instant,
+    ) -> bool {
         let Some(combat) = pose.combat() else {
             return false;
         };
@@ -67,7 +72,9 @@ impl Standing {
         }
         let dead = flags & action::DEAD != 0 || combat.health == 0;
         let reported = if dead { 0.0 } else { f32::from(combat.health) };
-        let elapsed = self.seen_at.map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32());
+        let elapsed = self
+            .seen_at
+            .map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32());
         self.health = Some(match self.health {
             None => reported,
             // The respawn: all of it.
@@ -82,7 +89,9 @@ impl Standing {
         if police_elsewhere {
             return false;
         }
-        let waiting = self.raised_at.is_some_and(|at| now.saturating_duration_since(at) < RAISE_WAIT);
+        let waiting = self
+            .raised_at
+            .is_some_and(|at| now.saturating_duration_since(at) < RAISE_WAIT);
         let rose = combat.wanted > self.wanted;
         if combat.wanted >= self.wanted || !waiting {
             self.wanted = combat.wanted;
@@ -96,8 +105,15 @@ impl Standing {
         let Some(combat) = pose.combat() else {
             return pose;
         };
-        let health = self.health.map_or(combat.health, |health| health.round().clamp(0.0, f32::from(u16::MAX)) as u16);
-        pose.with_combat(Some(Combat { health, wanted: self.wanted, ..combat })).unwrap_or(pose)
+        let health = self.health.map_or(combat.health, |health| {
+            health.round().clamp(0.0, f32::from(u16::MAX)) as u16
+        });
+        pose.with_combat(Some(Combat {
+            health,
+            wanted: self.wanted,
+            ..combat
+        }))
+        .unwrap_or(pose)
     }
 
     pub(crate) fn hurt(&mut self, damage: u16) {
@@ -124,12 +140,16 @@ impl Standing {
     }
 
     pub(crate) fn fought_recently(&self, now: Instant) -> bool {
-        self.fought_at.is_some_and(|at| now.saturating_duration_since(at) <= FOUGHT_RECENTLY)
+        self.fought_at
+            .is_some_and(|at| now.saturating_duration_since(at) <= FOUGHT_RECENTLY)
     }
 
     /// Whether one more hit may count this second.
     pub(crate) fn may_hit(&mut self, now: Instant) -> bool {
-        if self.hits_window.is_none_or(|start| now.saturating_duration_since(start) >= Duration::from_secs(1)) {
+        if self
+            .hits_window
+            .is_none_or(|start| now.saturating_duration_since(start) >= Duration::from_secs(1))
+        {
             self.hits_window = Some(now);
             self.hits_counted = 0;
         }
@@ -162,8 +182,14 @@ pub(crate) fn police_owner(viewer: Wanted, members: &[Wanted]) -> Option<PlayerI
     members
         .iter()
         .filter(|other| other.id != viewer.id && other.wanted > 0)
-        .filter(|other| other.wanted > viewer.wanted || (other.wanted == viewer.wanted && other.id < viewer.id))
-        .filter(|other| other.pose.is_some_and(|pose| crate::validate::within_interest(here, pose)))
+        .filter(|other| {
+            other.wanted > viewer.wanted || (other.wanted == viewer.wanted && other.id < viewer.id)
+        })
+        .filter(|other| {
+            other
+                .pose
+                .is_some_and(|pose| crate::validate::within_interest(here, pose))
+        })
         .max_by(|a, b| a.wanted.cmp(&b.wanted).then(b.id.cmp(&a.id)))
         .map(|owner| owner.id)
 }
@@ -176,9 +202,17 @@ mod tests {
     fn pose(at: [f32; 3], health: u16, wanted: u8, flags: u16) -> Transform {
         Transform::new(at, 0.0)
             .unwrap()
-            .with_action(Action { flags, ..Action::default() })
+            .with_action(Action {
+                flags,
+                ..Action::default()
+            })
             .unwrap()
-            .with_combat(Some(Combat { wanted, weapon: 0, health, aim: None }))
+            .with_combat(Some(Combat {
+                wanted,
+                weapon: 0,
+                health,
+                aim: None,
+            }))
             .unwrap()
     }
 
@@ -188,17 +222,61 @@ mod tests {
         let mut standing = Standing::default();
         standing.observe(pose([0.0; 3], 200, 0, 0), false, start);
         standing.hurt(8);
-        assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 192);
+        assert_eq!(
+            standing
+                .apply(pose([0.0; 3], 200, 0, 0))
+                .combat()
+                .unwrap()
+                .health,
+            192
+        );
         // A game that claims all its health back gets 5 a second.
-        standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(1));
-        assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 197);
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            false,
+            start + Duration::from_secs(1),
+        );
+        assert_eq!(
+            standing
+                .apply(pose([0.0; 3], 200, 0, 0))
+                .combat()
+                .unwrap()
+                .health,
+            197
+        );
         // Its own world hurting it counts at once.
-        standing.observe(pose([0.0; 3], 120, 0, 0), false, start + Duration::from_secs(2));
-        assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 120);
+        standing.observe(
+            pose([0.0; 3], 120, 0, 0),
+            false,
+            start + Duration::from_secs(2),
+        );
+        assert_eq!(
+            standing
+                .apply(pose([0.0; 3], 200, 0, 0))
+                .combat()
+                .unwrap()
+                .health,
+            120
+        );
         // Dead, then respawned with all of it.
-        standing.observe(pose([0.0; 3], 0, 0, action::DEAD), false, start + Duration::from_secs(3));
-        standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(4));
-        assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 200);
+        standing.observe(
+            pose([0.0; 3], 0, 0, action::DEAD),
+            false,
+            start + Duration::from_secs(3),
+        );
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            false,
+            start + Duration::from_secs(4),
+        );
+        assert_eq!(
+            standing
+                .apply(pose([0.0; 3], 200, 0, 0))
+                .combat()
+                .unwrap()
+                .health,
+            200
+        );
     }
 
     #[test]
@@ -207,28 +285,57 @@ mod tests {
         let mut standing = Standing::default();
         assert!(!standing.observe(pose([0.0; 3], 200, 0, 0), false, start));
         standing.raise(1, start);
-        standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(1));
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            false,
+            start + Duration::from_secs(1),
+        );
         assert_eq!(standing.wanted, 1);
         // The game took it and its police then raised it further.
-        assert!(standing.observe(pose([0.0; 3], 200, 3, 0), false, start + Duration::from_secs(2)));
+        assert!(standing.observe(
+            pose([0.0; 3], 200, 3, 0),
+            false,
+            start + Duration::from_secs(2)
+        ));
         assert_eq!(standing.wanted, 3);
         // Lost the police.
-        standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(3));
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            false,
+            start + Duration::from_secs(3),
+        );
         assert_eq!(standing.wanted, 0);
         // A game that never takes a raise is believed again after the wait.
         standing.raise(2, start + Duration::from_secs(4));
-        standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(15));
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            false,
+            start + Duration::from_secs(15),
+        );
         assert_eq!(standing.wanted, 0);
         // While another game runs the police, the game's own report means nothing.
         standing.raise(1, start + Duration::from_secs(16));
-        standing.observe(pose([0.0; 3], 200, 0, 0), true, start + Duration::from_secs(40));
+        standing.observe(
+            pose([0.0; 3], 200, 0, 0),
+            true,
+            start + Duration::from_secs(40),
+        );
         assert_eq!(standing.wanted, 1);
     }
 
     #[test]
     fn the_most_wanted_near_player_runs_the_police() {
-        let near = |id: u64, x: f32, wanted: u8| Wanted { id: PlayerId::new(id), pose: Some(pose([x, 0.0, 0.0], 200, wanted, 0)), wanted };
-        let members = [near(1, 0.0, 0), near(2, 10.0, 3), near(3, 20.0, 1), near(4, 500.0, 5)];
+        let near = |id: u64, x: f32, wanted: u8| Wanted {
+            id: PlayerId::new(id),
+            pose: Some(pose([x, 0.0, 0.0], 200, wanted, 0)),
+            wanted,
+        };
+        let members = [
+            near(1, 0.0, 0),
+            near(2, 10.0, 3),
+            near(3, 20.0, 1),
+            near(4, 500.0, 5),
+        ];
         assert_eq!(police_owner(members[0], &members), Some(PlayerId::new(2)));
         assert_eq!(police_owner(members[2], &members), Some(PlayerId::new(2)));
         assert_eq!(police_owner(members[1], &members), None);
@@ -246,7 +353,10 @@ mod tests {
     fn hits_are_counted_per_second() {
         let start = Instant::now();
         let mut standing = Standing::default();
-        assert_eq!((0..20).filter(|_| standing.may_hit(start)).count(), HITS_PER_SECOND as usize);
+        assert_eq!(
+            (0..20).filter(|_| standing.may_hit(start)).count(),
+            HITS_PER_SECOND as usize
+        );
         assert!(standing.may_hit(start + Duration::from_secs(1)));
     }
 }

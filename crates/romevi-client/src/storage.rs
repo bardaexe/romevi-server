@@ -17,9 +17,9 @@ static SCOPE: OnceLock<Scope> = OnceLock::new();
 pub fn parse(online: u32, world: &[u8]) -> Option<Scope> {
     match online {
         0 if world.is_empty() => Some(Scope::None),
-        1 if world.len() == 32 && world.iter().all(u8::is_ascii_hexdigit) => {
-            Some(Scope::Server(String::from_utf8_lossy(world).to_ascii_lowercase()))
-        }
+        1 if world.len() == 32 && world.iter().all(u8::is_ascii_hexdigit) => Some(Scope::Server(
+            String::from_utf8_lossy(world).to_ascii_lowercase(),
+        )),
         _ => None,
     }
 }
@@ -41,7 +41,10 @@ mod tests {
     #[test]
     fn only_a_32_hex_world_or_no_world() {
         assert_eq!(parse(0, b""), Some(Scope::None));
-        assert_eq!(parse(1, b"0123456789ABCDEF0123456789abcdef"), Some(Scope::Server("0123456789abcdef0123456789abcdef".into())));
+        assert_eq!(
+            parse(1, b"0123456789ABCDEF0123456789abcdef"),
+            Some(Scope::Server("0123456789abcdef0123456789abcdef".into()))
+        );
         assert_eq!(parse(1, b"0123456789abcdef"), None);
         assert_eq!(parse(1, b"0123456789abcdef0123456789abcdeg"), None);
         assert_eq!(parse(0, b"x"), None);

@@ -57,7 +57,8 @@ impl Profile {
 
     fn parse(id: u64, record: &str) -> anyhow::Result<Self> {
         let mut f = record.splitn(5, '\t');
-        let (Some(name), Some(_), Some(first), Some(last), Some(account)) = (f.next(), f.next(), f.next(), f.next(), f.next())
+        let (Some(name), Some(_), Some(first), Some(last), Some(account)) =
+            (f.next(), f.next(), f.next(), f.next(), f.next())
         else {
             bail!("profile {id}: damaged record");
         };
@@ -85,7 +86,9 @@ impl Store {
 
     #[cfg(test)]
     pub(crate) fn in_memory() -> Self {
-        let db = Database::builder().create_with_backend(redb::backends::InMemoryBackend::new()).expect("memory database");
+        let db = Database::builder()
+            .create_with_backend(redb::backends::InMemoryBackend::new())
+            .expect("memory database");
         Self::ready(db, Rules::default()).expect("tables")
     }
 
@@ -155,7 +158,10 @@ impl Store {
             let mut taken = write.open_table(NAMES)?;
             let known = profiles.get(id)?.map(|r| r.value().to_owned());
             let profile = match known {
-                Some(record) => Profile { last_seen: now, ..Profile::parse(id, &record)? },
+                Some(record) => Profile {
+                    last_seen: now,
+                    ..Profile::parse(id, &record)?
+                },
                 None => {
                     let wanted = self.rules.default_name(display_name);
                     let mut name = wanted.clone();
@@ -165,7 +171,13 @@ impl Store {
                         n += 1;
                     }
                     taken.insert(names::key(&name).as_str(), id)?;
-                    Profile { id, name, account: plain(account), first_seen: now, last_seen: now }
+                    Profile {
+                        id,
+                        name,
+                        account: plain(account),
+                        first_seen: now,
+                        last_seen: now,
+                    }
                 }
             };
             if profile.account != account {
@@ -181,7 +193,10 @@ impl Store {
     pub fn profile(&self, id: u64) -> anyhow::Result<Option<Profile>> {
         let read = self.db.begin_read()?;
         let profiles = read.open_table(PROFILES)?;
-        profiles.get(id)?.map(|r| Profile::parse(id, r.value())).transpose()
+        profiles
+            .get(id)?
+            .map(|r| Profile::parse(id, r.value()))
+            .transpose()
     }
 
     /// Give a player a new name, if it is allowed and free.
@@ -193,7 +208,10 @@ impl Store {
         let result = {
             let mut profiles = write.open_table(PROFILES)?;
             let mut taken = write.open_table(NAMES)?;
-            let record = profiles.get(id)?.map(|r| r.value().to_owned()).context("no such profile")?;
+            let record = profiles
+                .get(id)?
+                .map(|r| r.value().to_owned())
+                .context("no such profile")?;
             let mut profile = Profile::parse(id, &record)?;
             let owner = taken.get(names::key(name).as_str())?.map(|v| v.value());
             if owner.is_some_and(|owner| owner != id) {
@@ -232,7 +250,10 @@ pub fn profile_id(account: &str) -> u64 {
 
 /// Text safe inside a record: no tabs or line breaks, at most 128 characters.
 fn plain(text: &str) -> String {
-    text.chars().map(|c| if c.is_control() { ' ' } else { c }).take(128).collect()
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(128)
+        .collect()
 }
 
 #[cfg(test)]
@@ -246,9 +267,15 @@ mod tests {
         assert_eq!(first.name, "Autumn_Leaf");
         assert_eq!(first.id, profile_id("account-1"));
         let second = store.sign_in("account-2", "autumn leaf", 100).unwrap();
-        assert_eq!(second.name, "autumn_leaf2", "names clash without regard to case");
+        assert_eq!(
+            second.name, "autumn_leaf2",
+            "names clash without regard to case"
+        );
         let again = store.sign_in("account-1", "New Display", 200).unwrap();
-        assert_eq!((again.name.as_str(), again.first_seen, again.last_seen), ("Autumn_Leaf", 100, 200));
+        assert_eq!(
+            (again.name.as_str(), again.first_seen, again.last_seen),
+            ("Autumn_Leaf", 100, 200)
+        );
         assert_eq!(again.account, "account-1");
         assert_eq!(store.profiles().unwrap().len(), 2);
     }
@@ -260,24 +287,49 @@ mod tests {
         let two = store.sign_in("account-2", "Kim", 0).unwrap().id;
         assert_eq!(store.rename(two, "JESSE").unwrap(), Err(NameError::Taken));
         assert_eq!(store.rename(two, "sh1t").unwrap(), Err(NameError::Blocked));
-        assert_eq!(store.rename(one, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()));
-        assert_eq!(store.rename(two, "jesse").unwrap().map(|p| p.name), Ok("jesse".to_owned()));
-        assert_eq!(store.rename(one, "Jay").unwrap().map(|p| p.name), Ok("Jay".to_owned()), "keeping one's own name is fine");
+        assert_eq!(
+            store.rename(one, "Jay").unwrap().map(|p| p.name),
+            Ok("Jay".to_owned())
+        );
+        assert_eq!(
+            store.rename(two, "jesse").unwrap().map(|p| p.name),
+            Ok("jesse".to_owned())
+        );
+        assert_eq!(
+            store.rename(one, "Jay").unwrap().map(|p| p.name),
+            Ok("Jay".to_owned()),
+            "keeping one's own name is fine"
+        );
     }
 
     #[test]
     fn a_record_from_an_older_server_still_reads() {
         let old = Profile::parse(7, "Lu\tlucia\t1\t2\taccount-7").unwrap();
-        assert_eq!((old.name.as_str(), old.first_seen, old.last_seen, old.account.as_str()), ("Lu", 1, 2, "account-7"));
+        assert_eq!(
+            (
+                old.name.as_str(),
+                old.first_seen,
+                old.last_seen,
+                old.account.as_str()
+            ),
+            ("Lu", 1, 2, "account-7")
+        );
         assert_eq!(old.record(), "Lu\t-\t1\t2\taccount-7");
     }
 
     #[test]
     fn the_ticket_key_survives_reopening() {
-        let path = std::env::temp_dir().join(format!("romevi-accounts-test-{}.redb", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("romevi-accounts-test-{}.redb", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        let key = Store::open(&path, Rules::default()).unwrap().ticket_key().unwrap();
-        let again = Store::open(&path, Rules::default()).unwrap().ticket_key().unwrap();
+        let key = Store::open(&path, Rules::default())
+            .unwrap()
+            .ticket_key()
+            .unwrap();
+        let again = Store::open(&path, Rules::default())
+            .unwrap()
+            .ticket_key()
+            .unwrap();
         assert_eq!(key.bytes(), again.bytes());
         let _ = std::fs::remove_file(&path);
     }

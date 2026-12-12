@@ -56,13 +56,17 @@ impl Key {
         }
         let (body, mac) = ticket.rsplit_once('.').ok_or(TicketError::Malformed)?;
         let mut fields = body.split('.');
-        let (Some("t1"), Some(profile), Some(expires), None) = (fields.next(), fields.next(), fields.next(), fields.next()) else {
+        let (Some("t1"), Some(profile), Some(expires), None) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
             return Err(TicketError::Malformed);
         };
         let profile = u64::from_str_radix(profile, 16).map_err(|_| TicketError::Malformed)?;
         let expires = u64::from_str_radix(expires, 16).map_err(|_| TicketError::Malformed)?;
         let mac = hex(mac).ok_or(TicketError::Malformed)?;
-        self.signer(body).verify_slice(&mac).map_err(|_| TicketError::Forged)?;
+        self.signer(body)
+            .verify_slice(&mac)
+            .map_err(|_| TicketError::Forged)?;
         if now >= expires {
             return Err(TicketError::Expired);
         }
@@ -81,7 +85,10 @@ fn hex(text: &str) -> Option<Vec<u8>> {
     if text.len() != 64 {
         return None;
     }
-    (0..text.len()).step_by(2).map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok()).collect()
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+        .collect()
 }
 
 #[cfg(test)]
@@ -112,6 +119,9 @@ mod tests {
 
     #[test]
     fn random_keys_differ() {
-        assert_ne!(Key::random().unwrap().bytes(), Key::random().unwrap().bytes());
+        assert_ne!(
+            Key::random().unwrap().bytes(),
+            Key::random().unwrap().bytes()
+        );
     }
 }

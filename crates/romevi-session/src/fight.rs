@@ -22,7 +22,11 @@ pub enum Hit {
     /// The local player hit `0`'s stand-in.
     Player(PlayerId, u16),
     /// The local player hit hostile `id` that `owner`'s game reported.
-    Hostile { owner: PlayerId, id: u32, amount: u16 },
+    Hostile {
+        owner: PlayerId,
+        id: u32,
+        amount: u16,
+    },
     /// Someone of the local world (a police officer, an attacker) hit `0`'s
     /// stand-in.
     Local(PlayerId, u16),
@@ -31,7 +35,9 @@ pub enum Hit {
 impl Hit {
     pub const fn amount(self) -> u16 {
         match self {
-            Self::Player(_, amount) | Self::Local(_, amount) | Self::Hostile { amount, .. } => amount,
+            Self::Player(_, amount) | Self::Local(_, amount) | Self::Hostile { amount, .. } => {
+                amount
+            }
         }
     }
 
@@ -55,7 +61,11 @@ impl Hit {
         let hit = match first {
             'p' => Self::Player(player, parse_field(fields.next())?),
             'l' => Self::Local(player, parse_field(fields.next())?),
-            'h' => Self::Hostile { owner: player, id: parse_field(fields.next())?, amount: parse_field(fields.next())? },
+            'h' => Self::Hostile {
+                owner: player,
+                id: parse_field(fields.next())?,
+                amount: parse_field(fields.next())?,
+            },
             _ => return Err(Error::BadFrame),
         };
         if fields.next().is_some() || !(1..=MAX_HIT).contains(&hit.amount()) {
@@ -81,8 +91,14 @@ impl Wound {
     }
 
     pub(crate) fn parse(token: &str) -> Result<Self, Error> {
-        let (id, amount) = token.strip_prefix('*').and_then(|t| t.split_once(':')).ok_or(Error::BadFrame)?;
-        let wound = Self { id: parse_field(Some(id))?, amount: parse_field(Some(amount))? };
+        let (id, amount) = token
+            .strip_prefix('*')
+            .and_then(|t| t.split_once(':'))
+            .ok_or(Error::BadFrame)?;
+        let wound = Self {
+            id: parse_field(Some(id))?,
+            amount: parse_field(Some(amount))?,
+        };
         if !(1..=MAX_HIT).contains(&wound.amount) {
             return Err(Error::BadFrame);
         }
@@ -107,7 +123,15 @@ mod tests {
     #[test]
     fn hits_and_wounds_are_tokens_both_ways() {
         let id = PlayerId::new(4);
-        for hit in [Hit::Player(id, 30), Hit::Hostile { owner: id, id: 0x4_0012, amount: 1000 }, Hit::Local(id, 1)] {
+        for hit in [
+            Hit::Player(id, 30),
+            Hit::Hostile {
+                owner: id,
+                id: 0x4_0012,
+                amount: 1000,
+            },
+            Hit::Local(id, 1),
+        ] {
             let mut out = String::new();
             hit.write(&mut out).unwrap();
             assert!(!out.contains(' '));

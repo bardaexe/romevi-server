@@ -45,7 +45,9 @@ pub struct Link {
 
 impl std::fmt::Debug for Link {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Link").field("endpoint", &self.endpoint).finish_non_exhaustive()
+        f.debug_struct("Link")
+            .field("endpoint", &self.endpoint)
+            .finish_non_exhaustive()
     }
 }
 
@@ -59,7 +61,8 @@ impl Link {
     pub fn new(endpoint: String, secret_hex: &str) -> Result<Self, Error> {
         let mut secret = [0u8; 32];
         hex::decode_to_slice(secret_hex, &mut secret).map_err(|_| Error::Missing)?;
-        let ours = endpoint.starts_with(r"\\.\pipe\romevi-") || endpoint.starts_with("/tmp/romevi-");
+        let ours =
+            endpoint.starts_with(r"\\.\pipe\romevi-") || endpoint.starts_with("/tmp/romevi-");
         if !ours || endpoint.len() > 200 {
             return Err(Error::Missing);
         }
@@ -67,48 +70,73 @@ impl Link {
     }
 
     fn mac(&self, text: &str) -> String {
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
+        let mut mac =
+            Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
         mac.update(text.as_bytes());
         hex::encode(mac.finalize().into_bytes())
     }
 
     fn verify(&self, text: &str, proof: &str) -> bool {
-        let Ok(proof) = hex::decode(proof) else { return false };
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
+        let Ok(proof) = hex::decode(proof) else {
+            return false;
+        };
+        let mut mac =
+            Hmac::<Sha256>::new_from_slice(&self.secret).expect("HMAC takes any key length");
         mac.update(text.as_bytes());
         mac.verify_slice(&proof).is_ok()
     }
 
     /// Open the presence connection. Call [`Presence::ping`] at least every two seconds.
     pub fn presence(&self) -> Result<Presence, Error> {
-        Ok(Presence { link: self.clone(), stream: BufReader::new(connect(&self.endpoint)?), counter: 0 })
+        Ok(Presence {
+            link: self.clone(),
+            stream: BufReader::new(connect(&self.endpoint)?),
+            counter: 0,
+        })
     }
 
     /// Ask the launcher to do something for the game; blocks until it answers (up to a minute).
     pub fn request(&self, counter: u64, request: &Request) -> Result<serde_json::Value, Error> {
-        let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(request).map_err(|_| Error::Protocol)?);
+        let payload =
+            URL_SAFE_NO_PAD.encode(serde_json::to_vec(request).map_err(|_| Error::Protocol)?);
         if payload.len() > 1024 {
             return Err(Error::Protocol);
         }
         let nonce = nonce()?;
         let mut stream = BufReader::new(connect(&self.endpoint)?);
         let proof = self.mac(&format!("request:{counter}:{nonce}:{payload}"));
-        stream.get_mut().write_all(format!("REQUEST {counter} {nonce} {proof} {payload}\n").as_bytes())?;
+        stream
+            .get_mut()
+            .write_all(format!("REQUEST {counter} {nonce} {proof} {payload}\n").as_bytes())?;
         let line = read_line(&mut stream)?;
         let mut fields = line.split(' ');
-        let (Some("RESPONSE"), Some(n), Some(encoded), Some(proof), None) =
-            (fields.next(), fields.next(), fields.next(), fields.next(), fields.next())
-        else {
+        let (Some("RESPONSE"), Some(n), Some(encoded), Some(proof), None) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        ) else {
             return Err(Error::Protocol);
         };
-        if n != counter.to_string() || !self.verify(&format!("response:{counter}:{nonce}:{encoded}"), proof) {
+        if n != counter.to_string()
+            || !self.verify(&format!("response:{counter}:{nonce}:{encoded}"), proof)
+        {
             return Err(Error::Protocol);
         }
-        let reply: Reply = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(encoded).map_err(|_| Error::Protocol)?)
-            .map_err(|_| Error::Protocol)?;
+        let reply: Reply = serde_json::from_slice(
+            &URL_SAFE_NO_PAD
+                .decode(encoded)
+                .map_err(|_| Error::Protocol)?,
+        )
+        .map_err(|_| Error::Protocol)?;
         match reply {
-            Reply { ok: true, value, .. } => Ok(value.unwrap_or(serde_json::Value::Null)),
-            Reply { error, .. } => Err(Error::Refused(error.unwrap_or_default().chars().take(200).collect())),
+            Reply {
+                ok: true, value, ..
+            } => Ok(value.unwrap_or(serde_json::Value::Null)),
+            Reply { error, .. } => Err(Error::Refused(
+                error.unwrap_or_default().chars().take(200).collect(),
+            )),
         }
     }
 }
@@ -152,11 +180,16 @@ impl Presence {
         let counter = self.counter;
         let nonce = nonce()?;
         let (suffix, field) = match music {
-            Some(volume) => (format!(":music:{}", volume.min(100)), format!(" {}", volume.min(100))),
+            Some(volume) => (
+                format!(":music:{}", volume.min(100)),
+                format!(" {}", volume.min(100)),
+            ),
             None => (String::new(), String::new()),
         };
         let proof = self.link.mac(&format!("game:{counter}:{nonce}{suffix}"));
-        self.stream.get_mut().write_all(format!("PING {counter} {nonce} {proof}{field}\n").as_bytes())?;
+        self.stream
+            .get_mut()
+            .write_all(format!("PING {counter} {nonce} {proof}{field}\n").as_bytes())?;
         let line = read_line(&mut self.stream)?;
         let expected = self.link.mac(&format!("launcher:{counter}:{nonce}"));
         if line != format!("OK {counter} {expected}") {
@@ -174,7 +207,10 @@ fn nonce() -> Result<String, Error> {
 
 fn read_line(stream: &mut BufReader<Stream>) -> Result<String, Error> {
     let mut line = String::new();
-    stream.by_ref().take(LINE_LIMIT as u64).read_line(&mut line)?;
+    stream
+        .by_ref()
+        .take(LINE_LIMIT as u64)
+        .read_line(&mut line)?;
     if !line.ends_with('\n') {
         return Err(Error::Protocol);
     }
@@ -191,10 +227,16 @@ type Stream = std::os::unix::net::UnixStream;
 fn connect(endpoint: &str) -> Result<Stream, Error> {
     // A named pipe opens like a file; the launcher answers each line within its 5 s timeout.
     for _ in 0..20 {
-        match std::fs::OpenOptions::new().read(true).write(true).open(endpoint) {
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(endpoint)
+        {
             Ok(file) => return Ok(file),
             // All instances busy: wait a moment, as WaitNamedPipe would.
-            Err(error) if error.raw_os_error() == Some(231) => std::thread::sleep(Duration::from_millis(50)),
+            Err(error) if error.raw_os_error() == Some(231) => {
+                std::thread::sleep(Duration::from_millis(50))
+            }
             Err(error) => return Err(error.into()),
         }
     }
@@ -236,9 +278,19 @@ mod tests {
 
     #[test]
     fn requests_serialize_as_the_launcher_expects() {
-        let join = serde_json::to_value(Request::Join { address: "1.2.3.4:46060".into(), role: "guest".into() }).unwrap();
-        assert_eq!(join, serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest"}));
-        let leave = serde_json::to_value(Request::Leave { lease: "l1.x".into() }).unwrap();
+        let join = serde_json::to_value(Request::Join {
+            address: "1.2.3.4:46060".into(),
+            role: "guest".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            join,
+            serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest"})
+        );
+        let leave = serde_json::to_value(Request::Leave {
+            lease: "l1.x".into(),
+        })
+        .unwrap();
         assert_eq!(leave, serde_json::json!({"op": "leave", "lease": "l1.x"}));
     }
 }

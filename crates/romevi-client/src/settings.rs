@@ -73,7 +73,10 @@ pub fn resolve(
     if get(LUA_PLUGIN_VARIABLE).is_none()
         && let Some(dir) = dll_dir
     {
-        out.insert(LUA_PLUGIN_VARIABLE.into(), dir.join(LUA_PLUGIN).display().to_string());
+        out.insert(
+            LUA_PLUGIN_VARIABLE.into(),
+            dir.join(LUA_PLUGIN).display().to_string(),
+        );
     }
     out
 }
@@ -101,7 +104,9 @@ pub fn parse_voice(text: &str) -> Result<BTreeMap<String, String>, Error> {
 
 /// The ROME VI home folder the launcher passes.
 pub fn home() -> Option<PathBuf> {
-    std::env::var_os("ROMEVI_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+    std::env::var_os("ROMEVI_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
 }
 
 #[cfg(test)]
@@ -121,18 +126,30 @@ mod tests {
         assert_eq!(out["ROMEVI_SHARED_WORLD_PEDS"], "0");
         assert!(out["ROMEVI_SCRIPT_PLUGIN"].ends_with(LUA_PLUGIN));
 
-        let launcher_chose_plugin = |name: &str| (name == LUA_PLUGIN_VARIABLE).then(|| "D:/lua.dll".to_string());
-        assert!(!resolve(launcher_chose_plugin, &BTreeMap::new(), Some(Path::new("C:/fw"))).contains_key(LUA_PLUGIN_VARIABLE));
+        let launcher_chose_plugin =
+            |name: &str| (name == LUA_PLUGIN_VARIABLE).then(|| "D:/lua.dll".to_string());
+        assert!(
+            !resolve(
+                launcher_chose_plugin,
+                &BTreeMap::new(),
+                Some(Path::new("C:/fw"))
+            )
+            .contains_key(LUA_PLUGIN_VARIABLE)
+        );
     }
 
     #[test]
     fn voice_settings_take_only_known_keys_and_the_environment_wins() {
-        let voice = parse_voice(r#"{"ROMEVI_TTS_ROOT":"D:/tts","ROMEVI_ASR_MODEL":"D:/m"}"#).unwrap();
+        let voice =
+            parse_voice(r#"{"ROMEVI_TTS_ROOT":"D:/tts","ROMEVI_ASR_MODEL":"D:/m"}"#).unwrap();
         let env = |name: &str| (name == "ROMEVI_ASR_MODEL").then(|| "E:/m".to_string());
         let out = resolve(env, &voice, None);
         assert_eq!(out["ROMEVI_TTS_ROOT"], "D:/tts");
         assert!(!out.contains_key("ROMEVI_ASR_MODEL"));
-        assert!(matches!(parse_voice(r#"{"ROMEVI_CLIENT_DLL":"x"}"#), Err(Error::Unsupported(_))));
+        assert!(matches!(
+            parse_voice(r#"{"ROMEVI_CLIENT_DLL":"x"}"#),
+            Err(Error::Unsupported(_))
+        ));
         assert!(parse_voice(r#"{"ROMEVI_TTS_ROOT":1}"#).is_err());
     }
 }
