@@ -767,4 +767,35 @@ mod tests {
         );
         assert!(manifest.server_scripts.is_empty() && manifest.dependencies.is_empty());
     }
+
+    /// Every `manifest.lua` under the folder `MANIFEST_CORPUS` names, read as the server
+    /// reads it: what `tools/convert-fivem.py` writes must be accepted.
+    /// `MANIFEST_CORPUS=<folder> cargo test -p romevi-script manifests_of -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a folder of resources"]
+    fn manifests_of_a_folder_of_resources_are_read() {
+        let root = std::env::var_os("MANIFEST_CORPUS").expect("MANIFEST_CORPUS");
+        let mut folders = vec![std::path::PathBuf::from(root)];
+        let (mut read, mut legacy, mut pages) = (0, 0, 0);
+        let mut refused = Vec::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.file_name().is_some_and(|name| name == "manifest.lua") {
+                    match Manifest::parse(&std::fs::read(&path).unwrap()) {
+                        Ok(manifest) => {
+                            read += 1;
+                            legacy += usize::from(manifest.legacy_client_scripts);
+                            pages += usize::from(manifest.ui_page.is_some());
+                        }
+                        Err(error) => refused.push(format!("{}: {error}", path.display())),
+                    }
+                }
+            }
+        }
+        println!("{read} manifests read ({legacy} legacy, {pages} with a page)");
+        assert!(refused.is_empty(), "{refused:#?}");
+    }
 }

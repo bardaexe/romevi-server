@@ -99,6 +99,10 @@ class ConvertTests(unittest.TestCase):
             "[core]/chat/html/app.js": "",
             "[gameplay]/[jobs]/PolyZone/__resource.lua": "client_script 'client.lua'\n",
             "[gameplay]/[jobs]/PolyZone/client.lua": "CreateThread(function() Wait(0) end)\n",
+            "[core]/bank/fxmanifest.lua": "server_script 'server.lua'\nfiles { 'data/*.json', 'stream/vault.ydr' }\n",
+            "[core]/bank/server.lua": "local hash = `prop_vault`\n",
+            "[core]/bank/data/accounts.json": "[]",
+            "[core]/bank/stream/vault.ydr": "",
             "[gameplay]/notes/readme.txt": "not a resource",
         })
         self.output = self.root / "out"
@@ -115,35 +119,36 @@ class ConvertTests(unittest.TestCase):
         self.assertIn("fx_version 'cerulean'", manifest)
         self.assertIn("client_scripts {\n  'client/main.lua',\n  'client/util.lua',\n  'romevi_exports_client.lua',\n}", manifest)
         self.assertIn("server_scripts {\n  'server/main.lua',\n  'romevi_exports_server.lua',\n}", manifest)
-        self.assertIn("files {\n  'config.json',\n}", manifest)
+        # The page and what it loads, as FiveM's manifest listed it.
+        self.assertIn("ui_page 'html/index.html'", manifest)
+        self.assertIn("files {\n  'html/index.html',\n  'html/app.js',\n  'config.json',\n}", manifest)
+        # Client scripts run in compatibility mode until the resource is ported.
+        self.assertIn("\nlegacy_client_scripts 'yes'\n", manifest)
         self.assertIn("dependencies {\n  'polyzone',\n  'ox_lib',\n}", manifest)
-        self.assertNotIn("ui_page", manifest)
-        self.assertNotIn("html/", manifest)
         self.assertIn("exports('getMessages', function(...) return getMessages(...) end)",
                       (chat / "romevi_exports_client.lua").read_text(encoding="utf-8"))
         self.assertTrue((chat / "html" / "index.html").exists(), "every file is copied")
         polyzone = self.output / "[gameplay]" / "[jobs]" / "polyzone" / "manifest.lua"
         self.assertIn("client_scripts {\n  'client.lua',\n}", polyzone.read_text(encoding="utf-8"))
         for expected in [
-            "fxmanifest.lua line 8: `ui_page` was left out: ROME VI has no NUI",
             "fxmanifest.lua line 9: `@ox_lib/init.lua` loads another resource's file",
             "fxmanifest.lua line 20: dependency `PolyZone` is written as `polyzone`",
             "fxmanifest.lua line 21: `data_file` was left out",
             "fxmanifest.lua line 24: not a plain `key 'value'` entry",
-            "2 file(s) players' games cannot be sent were left out",
-            "client/main.lua line 2: `+=`-style assignment is CfxLua syntax",
-            "client/main.lua line 3: GetVehiclePedIsIn is not something ROME VI provides on players' games",
-            "client/main.lua line 4: SendNUIMessage is NUI",
-            "client/util.lua line 1: `backtick` hashes are CfxLua syntax",
-            "server/main.lua line 4: MySQL.Async is not in ROME VI's built-in MySQL",
-            "server/main.lua line 5: vector3 is not something ROME VI provides on the server",
+            "it has 3 client scripts: the manifest sets `legacy_client_scripts 'yes'`",
+            "docs/PORTING.md",
             "the folder is called 'PolyZone'",
             "skipped  [gameplay]",
         ]:
             self.assertIn(expected, report)
-        self.assertNotIn("PlayerPedId is not", report)
-        self.assertNotIn("Helper is not", report)
-        self.assertNotIn("RegisterCommand is not", report)
+        # The scripts' code is not read: no native, FiveM function or syntax is reported.
+        for absent in ["is not something ROME VI provides", "CfxLua syntax;", "is NUI", "MySQL.Async"]:
+            self.assertNotIn(absent, report)
+        # A resource with nothing for players' games is not put in compatibility mode.
+        server_only = (self.output / "[core]" / "bank" / "manifest.lua").read_text(encoding="utf-8")
+        self.assertNotIn("legacy_client_scripts", server_only)
+        self.assertIn("files {\n  'data/accounts.json',\n}", server_only)
+        self.assertIn("1 file(s) were left out: without a `ui_page`", report)
         self.assertIn("note: fxmanifest.lua line 10: `@oxmysql/lib/MySQL.lua` left out: ROME VI has MySQL", report)
         self.assertTrue((self.output / "conversion-report.txt").exists())
         after = {p: p.read_bytes() for p in self.resources.rglob("*") if p.is_file()}
@@ -161,6 +166,19 @@ class ConvertTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertIn("manifest.lua would be:", report)
         self.assertIn("    server_scripts {", report)
+
+    def test_the_default_output_is_never_inside_a_resources_folder(self):
+        root = Path(self.temp.name)
+        server = root / "server" / "resources"
+        write(server, {"[cars]/adder/fxmanifest.lua": "server_script 'server.lua'\n", "[cars]/adder/server.lua": ""})
+        for given in (server, server / "[cars]", server / "[cars]" / "adder"):
+            self.assertEqual(convert.default_output(given), (root / "server" / "romevi-converted").resolve(), given)
+        # Outside a server: beside the input, as before.
+        self.assertEqual(convert.default_output(root / "downloads" / "adder"), (root / "downloads" / "romevi-converted").resolve())
+        code, report = run(server / "[cars]" / "adder")
+        self.assertEqual(code, 0, report)
+        self.assertTrue((root / "server" / "romevi-converted" / "adder" / "manifest.lua").exists())
+        self.assertFalse((server / "romevi-converted").exists() or (server / "[cars]" / "romevi-converted").exists())
 
     def test_the_input_is_protected_and_bad_input_is_explained(self):
         code, report = run(self.resources, "-o", self.resources / "converted")

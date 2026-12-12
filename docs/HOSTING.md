@@ -299,9 +299,8 @@ Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
 
 Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
-server. The supported Lua subset is standard Lua 5.4. FiveM-specific
-syntax, native calls and third-party scripts need compatible host APIs; they are
-not automatically supported by this executable.
+server. Scripts are standard Lua 5.4. A FiveM resource does not run as it is:
+[PORTING.md](PORTING.md) shows what each FiveM idea becomes here.
 
 ## The console
 
@@ -555,7 +554,7 @@ end, false)
 - **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game: a native
   gives you a handle (a string of 32 hex digits) that you hand to the next native, in the
   same player's game. No entity is `nil`. A handle means nothing in another player's game.
-- **Results**: a `Vector3` is a table with `x`, `y`, `z`; `BOOL` is `true`/`false`; a native
+- **Results**: a `Vector3` is a `vector3` (`.x`, `.y`, `.z`; `#(a - b)` is a distance); `BOOL` is `true`/`false`; a native
   that returns nothing gives nothing.
 - **Pointers.** Where a native takes a pointer, give a string, or `NativeOut(kind)` for one
   it fills (left off the end, the game makes room by itself). A script never passes an

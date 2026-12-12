@@ -14,6 +14,25 @@ New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -LiteralPath $binary -Destination $destination
 foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
+# The porting guide, where the server's messages say it is (docs/PORTING.md), with its links
+# and README.md's pointing at where things are in the package.
+$docs=Join-Path $destination 'docs'
+New-Item -ItemType Directory -Force -Path $docs | Out-Null
+$porting=(Get-Content -LiteralPath (Join-Path $repo 'docs\PORTING.md') -Raw).Replace('](natives/','](../natives/').Replace('](HOSTING.md','](../README.md')
+Set-Content -LiteralPath (Join-Path $docs 'PORTING.md') -Value $porting -NoNewline -Encoding utf8
+$readme=Join-Path $destination 'README.md'
+Set-Content -LiteralPath $readme -Value (Get-Content -LiteralPath $readme -Raw).Replace('](PORTING.md)','](docs/PORTING.md)').Replace('](../tools/README.md)','](tools/README.md)') -NoNewline -Encoding utf8
+# The tool that writes a FiveM resource's manifest.lua, and its page of the tools' README.
+$tools=Join-Path $destination 'tools'
+New-Item -ItemType Directory -Force -Path $tools | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'tools\convert-fivem.py') -Destination $tools
+$about=(Get-Content -LiteralPath (Join-Path $repo 'tools\README.md') -Raw)
+$about=$about.Substring(0,$about.IndexOf("`nTests:")).Replace('../docs/HOSTING.md','../README.md')
+Set-Content -LiteralPath (Join-Path $tools 'README.md') -Value $about -NoNewline -Encoding utf8
+# The skill that ports a resource with Claude Code, found when it is run in the server's folder.
+$skill=Join-Path $destination '.claude\skills\port-fivem-resource'
+New-Item -ItemType Directory -Force -Path $skill | Out-Null
+Copy-Item -LiteralPath (Join-Path $repo 'tools\skills\port-fivem-resource\SKILL.md') -Destination $skill
 # The natives reference README.md links to (natives/README.md).
 Copy-Item -LiteralPath (Join-Path $repo 'docs\natives') -Destination (Join-Path $destination 'natives') -Recurse
 # Only declared source resources ship. No working databases, configs or keys.

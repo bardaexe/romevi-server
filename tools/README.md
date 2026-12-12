@@ -1,11 +1,18 @@
 # Tools
 
-## convert-fivem.py: FiveM resources to ROME VI resources
+## convert-fivem.py: a FiveM resource's manifest for ROME VI
 
-`convert-fivem.py` turns FiveM resources into ROME VI resources. Give it one resource (a
-folder with `fxmanifest.lua` or `__resource.lua`) or a whole resources folder; it writes the
-converted resources, `[category]` folders kept, into another folder and never changes the
-input. Python 3.8 or newer, nothing to install.
+`convert-fivem.py` does the mechanical part of porting a FiveM resource: it writes
+`manifest.lua`. Give it one resource (a folder with `fxmanifest.lua` or `__resource.lua`)
+or a whole resources folder; it writes the resources, `[category]` folders kept, into
+another folder and never changes the input. Python 3.8 or newer, nothing to install.
+
+It does not read or change the scripts. A ROME VI resource runs on the server only, so
+porting one means moving its client scripts' logic to the server:
+[docs/PORTING.md](../docs/PORTING.md) is the guide for that, for a person or an AI agent
+(`tools/skills/port-fivem-resource` is the same as a Claude Code skill: copy the folder
+into `.claude/skills/` of the folder you work in; the server package has it there
+already).
 
 ```text
 python tools/convert-fivem.py <resource or resources folder> [-o OUTPUT] [--dry-run] [--force] [--quiet]
@@ -13,7 +20,7 @@ python tools/convert-fivem.py <resource or resources folder> [-o OUTPUT] [--dry-
 
 | Option | What it does |
 | --- | --- |
-| `-o`, `--output` | Where the ROME VI resources go (default: `romevi-converted` beside the input). It cannot be the input, inside it, or around it. |
+| `-o`, `--output` | Where the ROME VI resources go. Default: `romevi-converted` beside the input, and never inside a server's `resources` folder: for an input in one (`resources/[cars]/adder`), beside that `resources` folder. It cannot be the input, inside it, or around it. |
 | `-n`, `--dry-run` | Report everything and print each `manifest.lua` it would write; write nothing. |
 | `--force` | Replace resources already in the output folder (only those it converts). |
 | `-q`, `--quiet` | Print only warnings and the summary. |
@@ -21,16 +28,19 @@ python tools/convert-fivem.py <resource or resources folder> [-o OUTPUT] [--dry-
 ```powershell
 # See what would happen to a whole FiveM resources folder
 python tools/convert-fivem.py C:\fivem\resources --dry-run
-# Convert it straight into a ROME VI server's resources folder
-python tools/convert-fivem.py C:\fivem\resources -o C:\romevi-server\resources
+# Write them beside it, in C:\fivem\romevi-converted
+python tools/convert-fivem.py C:\fivem\resources
 ```
 
-It prints a report (also saved as `conversion-report.txt` in the output folder) with, for
-each resource, every warning by file and line. The exit code is 0 when everything
-converted (warnings or not), 1 for bad arguments, and 2 when a resource could not be
-converted (an unreadable manifest, or its folder already in the output without `--force`).
+Look the result over before moving it into a server's `resources` folder: the server
+starts whatever is there.
 
-### What it converts
+It prints a report (also saved as `conversion-report.txt` in the output folder). The exit
+code is 0 when every manifest was written (warnings or not), 1 for bad arguments, and 2
+when a resource could not be read (an unreadable manifest, or its folder already in the
+output without `--force`).
+
+### What it does
 
 - **The manifest.** `fxmanifest.lua` / `__resource.lua` becomes `manifest.lua`:
   `client_script(s)`, `server_script(s)`, `shared_script(s)`, `file(s)` and
@@ -38,6 +48,12 @@ converted (an unreadable manifest, or its folder already in the output without `
   the files that exist, and a path whose case differs from the disk corrected.
   `fx_version`, `author`, `description`, `version`, `lua54` and `repository` are kept;
   `game(s)` and FiveM-only keys are left out.
+- **The page.** `ui_page` and its `files` are kept as they are written, patterns
+  included.
+- **Compatibility mode.** A resource with client scripts gets
+  `legacy_client_scripts 'yes'`, so it starts and runs them in players' games as on FiveM
+  until it is ported (the report says so for each). A resource without client scripts
+  does not.
 - **Names.** ROME VI resource names are lowercase letters, digits, `_` and `-`: a folder
   such as `PolyZone` is written as `polyzone`, and dependencies on it are changed to match.
 - **Manifest exports.** `exports { 'getX' }` and `server_exports { ... }` become a small
@@ -48,33 +64,25 @@ converted (an unreadable manifest, or its folder already in the output without `
 - **Every file is copied**, including the original manifest and the files ROME VI cannot
   use, so nothing is lost.
 
-### What it cannot convert (reported as warnings)
+### What it reports and leaves out of the manifest
 
-- **Game code.** ROME VI runs GTA VI, not GTA V. The scripts are scanned for calls ROME VI
-  does not provide on that side (most FiveM functions and GTA V natives, `vector3`,
-  `Citizen.InvokeNative`, `IsDuplicityVersion`...), each reported with its lines. Those
-  scripts need rewriting against ROME VI's API (docs/HOSTING.md); the converter does not
-  guess replacements.
-- **Streamed assets.** `loadscreen`, `data_file`, `this_is_a_map` and `stream/` files:
-  ROME VI has none of these, so they are left out of the manifest. (A resource's page,
-  `ui_page` with its `files`, is supported: see "Pages over the game (NUI)" in
-  `docs/HOSTING.md`.)
+- **Streamed assets.** `loadscreen`, `data_file`, `this_is_a_map`, and `files` that are
+  neither a page's nor data (`.lua`, `.json`, `.txt`): ROME VI streams no game assets.
 - **Other languages.** JavaScript (`.js`) and C# (`.dll`) scripts: ROME VI runs Lua only.
 - **Other resources' files.** `@ox_lib/init.lua`-style includes: left out, with a
   `dependency` on that resource added; use its exports instead.
-- **CfxLua syntax.** `` `backtick` `` hashes, `+=`-style assignment and `?.`: standard Lua
-  5.4 cannot read them, so the file will not start until they are rewritten.
-- **mysql-async and resource exports for MySQL.** `MySQL.Async.*`, `MySQL.Sync.*`,
-  `MySQL.single`, `exports.oxmysql:...`: use the built-in `MySQL` functions; the database is
-  SQLite, so check the SQL itself too.
 - **Escrow.** Resources with an `.fxap` file, or encrypted scripts, cannot be read or run
   outside FiveM.
 - **Lua code in the manifest** (an `if`, a `local`): the line is skipped and reported.
-- **Limits.** More than 63 files, a file over 1 MiB, or more than 8 MiB for players to
-  download are reported; the server would refuse them.
+- **Limits.** More than 63 script and data files, a file over 1 MiB, or more than 8 MiB
+  of them are reported; the server would refuse them.
 
-A conversion with no warnings still needs testing: start the resource on a server and read
-what the console reports (it names the file and line of anything wrong).
+### What it no longer does
+
+It used to scan every script and report each call ROME VI "does not provide". That list
+was wrong as soon as natives and pages arrived, and a list of lines is not a port. The
+scan is gone: whether a script works is found by starting the resource (the console names
+the file and line) and by porting it with the guide.
 
 Tests: `python -m unittest discover -s tools -p "test_*.py"`.
 

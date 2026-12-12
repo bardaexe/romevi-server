@@ -223,11 +223,9 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                         .map_or(Value::Nil, Value::Boolean)),
                     _ => match player.and_then(|p| p.coords) {
                         Some([x, y, z]) => {
-                            let t = lua.create_table()?;
-                            t.set("x", x)?;
-                            t.set("y", y)?;
-                            t.set("z", z)?;
-                            Ok(Value::Table(t))
+                            // A vector3: `#(GetEntityCoords(a) - GetEntityCoords(b))`.
+                            let vector3: mlua::Function = lua.globals().get("vector3")?;
+                            vector3.call((x, y, z))
                         }
                         None => Ok(Value::Nil),
                     },

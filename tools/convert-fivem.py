@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Convert FiveM resources into ROME VI resources.
+"""Write ROME VI manifests for FiveM resources.
 
 Give it one FiveM resource (a folder with fxmanifest.lua or __resource.lua) or a whole
-resources folder (with [category] folders); it writes ROME VI resources, keeping the
-categories, into another folder. The input is never changed.
+resources folder (with [category] folders); it writes the same resources with a
+manifest.lua, keeping the categories, into another folder. The input is never changed.
 
-What it does, per resource:
+It does the mechanical part of a port and nothing else. Per resource it:
 
 * writes manifest.lua, ROME VI's manifest, from fxmanifest.lua / __resource.lua: script
-  lists with their wildcards expanded, files players' games can be sent, dependencies
+  lists with their wildcards expanded, the page (`ui_page`) and its files, dependencies
   (lowercased, FiveM server requirements dropped), and a small script for manifest
   `exports`;
+* sets `legacy_client_scripts 'yes'` when the resource has client scripts, so it starts
+  and runs them in players' games as FiveM does until it is ported;
 * copies every file of the resource (the original manifest included, for reference);
-* reports, by file and line, what it could not convert: NUI pages, streamed files,
-  JavaScript and C# scripts, `@other/file` includes, escrow-encrypted files, CfxLua-only
-  syntax, and the functions the scripts call that ROME VI does not provide (most GTA V
-  natives).
+* reports what the manifest had that ROME VI has no place for: streamed files, JavaScript
+  and C# scripts, `@other/file` includes, escrow-encrypted files.
 
-It converts a resource's structure and manifest. It does not port game code: a script
-that drives GTA V natives needs rewriting against ROME VI's API. Python 3.8+, standard
-library only. See tools/README.md.
+It does not read the scripts' code. Porting a resource to run on the server, the way
+ROME VI resources are built, is docs/PORTING.md. Python 3.8+, standard library only. See
+tools/README.md.
 """
 
 from __future__ import annotations
@@ -63,7 +63,6 @@ QUIET = {
     "convar_category", "server_only", "clr_disable_task_scheduler", "disable_lazy_natives",
 }
 UNSUPPORTED = {
-    "ui_page": "ROME VI has no NUI (HTML pages) yet; the page and its files were left out",
     "loadscreen": "ROME VI has no loading screens from resources",
     "loadscreen_manual_shutdown": "ROME VI has no loading screens from resources",
     "loadscreen_cursor": "ROME VI has no loading screens from resources",
@@ -85,38 +84,6 @@ BUILT_IN_INCLUDES = {
     "ghmattimysql/lib/mysql.lua": "ROME VI has MySQL.query/insert/scalar/update/transaction built in (SQLite)",
 }
 
-# Lua's own globals (the sandbox keeps table, string, math, utf8, coroutine and part of os).
-LUA = {
-    "assert", "error", "ipairs", "next", "pairs", "pcall", "print", "rawequal", "rawget",
-    "rawlen", "rawset", "select", "setmetatable", "getmetatable", "tonumber", "tostring",
-    "type", "xpcall", "table", "string", "math", "utf8", "coroutine", "os", "require",
-    "unpack", "_G", "_VERSION", "json", "exports", "source",
-}
-# What ROME VI's resources get (crates/romevi-script/src/api.rs, scheduler.rs, presence.rs,
-# crates/romevi-server/src/resources/storage.rs), by side.
-COMMON = {
-    "GetConvar", "GetConvarInt", "GetCurrentResourceName", "GetGameTimer", "AddEventHandler",
-    "RegisterNetEvent", "TriggerEvent", "CreateThread", "SetTimeout", "Wait", "Citizen",
-}
-SERVER = COMMON | {
-    "TriggerClientEvent", "GetPlayers", "GetPlayerName", "GetPlayerIdentifiers",
-    "GetEntityCoords", "IsPlayerDead", "GetPlayerPed", "SetEntityCoords", "IsPlayerAdmin",
-    "SpawnPlayer", "DespawnPlayer", "DropPlayer", "RegisterCommand", "ExecuteCommand",
-    "IsPlayerAceAllowed", "IsPrincipalAceAllowed", "IsAceAllowed", "GetResourceKvp",
-    "SetResourceKvp", "GetGameMode", "MySQL", "SetDiscordAppId", "SetRichPresence",
-    "SetDiscordRichPresenceDetails", "SetDiscordRichPresenceAsset",
-    "SetDiscordRichPresenceAssetText", "SetDiscordRichPresenceAssetSmall",
-    "SetDiscordRichPresenceAssetSmallText", "SetDiscordRichPresenceAction",
-    "ClearDiscordRichPresence",
-}
-CLIENT = COMMON | {
-    "TriggerServerEvent", "ExecuteCommand", "AddBlipForCoord", "DoesBlipExist", "RemoveBlip",
-    "SetBlipScale", "PlayerPedId", "GetEntityCoords",
-}
-CITIZEN = {"CreateThread", "Wait"}
-# FiveM globals in lower case (CfxLua's runtime), which the scan would otherwise miss.
-FIVEM_LOWERCASE = {"vector2", "vector3", "vector4", "vec2", "vec3", "vec4", "quat", "msgpack", "promise", "joaat"}
-MYSQL = {"query", "insert", "scalar", "update", "transaction"}
 
 
 def path_problem(path: str) -> str | None:
@@ -162,7 +129,7 @@ def is_category(name: str) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------
-# Lua, as far as manifests and a scan of scripts need it
+# Lua, as far as manifests need it
 
 class LuaError(Exception):
     def __init__(self, line: int, message: str):
@@ -448,6 +415,7 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
     lists: dict[str, list[tuple[str, int]]] = {k: [] for k in ("shared_scripts", "server_scripts", "client_scripts", "files", "dependencies")}
     kept: list[tuple[str, str]] = []
     exports: dict[str, list[str]] = {"client": [], "server": []}
+    page: str | None = None
     for entry in entries:
         key, where = entry.key, f"{manifest_file} line {entry.line}"
         if key in LISTS:
@@ -465,6 +433,19 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
                 f"{where}: written for {', '.join(games) or 'a game'} on FiveM; ROME VI runs GTA VI, "
                 "so game natives, models, coordinates and hashes in the scripts will not match"
             )
+        elif key == "ui_page":
+            values = strings(entry.args)
+            if not values:
+                report.warn(f"{where}: `ui_page` has no file name; left out")
+            elif "://" in values[0]:
+                report.warn(
+                    f"{where}: `ui_page` is {values[0]}: a page on the web cannot be a resource's page "
+                    "on ROME VI; put the page's files in the resource and name its index.html"
+                )
+            elif page is not None:
+                report.warn(f"{where}: `ui_page` is set twice; the first ({page}) was kept")
+            else:
+                page = values[0]
         elif key in QUIET:
             pass
         elif key in UNSUPPORTED:
@@ -507,11 +488,39 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
             return []
         return [value]
 
+    if page is not None and page not in files:
+        match = next((f for f in files if f.lower() == page.lower()), None)
+        if match:
+            report.warn(f"{manifest_file}: `ui_page` {page} is spelled {match!r} on disk; written as {match!r}")
+            page = match
+        else:
+            report.warn(f"{manifest_file}: `ui_page` names {page}, which does not exist; left out")
+            page = None
+
     final: dict[str, list[str]] = {}
     left_out: list[str] = []
+    # What a page may load: its `files` as they are written, patterns included (the server
+    # reads `ui/**/*`). Files of any kind are a page's; without a page only data is kept.
+    page_files: list[str] = []
     for list_name in ("shared_scripts", "server_scripts", "client_scripts", "files"):
         out: list[str] = []
         for value, line in lists[list_name]:
+            if list_name == "files" and page is not None:
+                if value.startswith("@") or "***" in value or ".." in value.split("/"):
+                    report.warn(f"{manifest_file} line {line}: `files` entry {value} is not one ROME VI reads; left out")
+                elif "*" not in value and "?" not in value and value not in files:
+                    match = next((f for f in files if f.lower() == value.lower()), None)
+                    if match:
+                        report.warn(f"{manifest_file} line {line}: `{value}` is spelled {match!r} on disk; written as {match!r}")
+                        page_files.append(match)
+                    else:
+                        report.warn(f"{manifest_file} line {line}: `files` names {value}, which does not exist; left out")
+                elif "?" in value:
+                    # ROME VI's patterns have * and **; a ? is written out as the files it matches.
+                    page_files.extend(f for f in files if glob_regex(value).match(f))
+                elif value not in page_files:
+                    page_files.append(value)
+                continue
             for path in expand(list_name, value, line):
                 where = f"{manifest_file} line {line}"
                 if list_name != "files" and not path.endswith(".lua"):
@@ -533,8 +542,8 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
     if left_out:
         shown = ", ".join(left_out[:6]) + (f" and {len(left_out) - 6} more" if len(left_out) > 6 else "")
         report.warn(
-            f"`files`: {len(left_out)} file(s) players' games cannot be sent were left out "
-            f"(ROME VI sends only .lua, .json and .txt; no NUI or streamed assets): {shown}"
+            f"`files`: {len(left_out)} file(s) were left out: without a `ui_page` a resource's files are "
+            f"data for its scripts (.lua, .json, .txt), and ROME VI does not stream game assets: {shown}"
         )
     server = set(final["server_scripts"])
     for list_name in ("shared_scripts", "client_scripts", "files"):
@@ -547,6 +556,8 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
             final[list_name] = [p for p in final[list_name] if p not in server]
     client_side = set(final["shared_scripts"]) | set(final["client_scripts"])
     final["files"] = [p for p in final["files"] if p not in client_side]
+    if page is not None:
+        final["files"] = [p for p in dict.fromkeys(page_files) if p not in client_side and p not in server]
 
     dependencies: list[str] = []
     for value, line in lists["dependencies"]:
@@ -577,11 +588,13 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
         final["client_scripts" if side == "client" else "server_scripts"].append(shim)
         report.note(f"manifest exports ({side}) are registered by {shim}")
 
-    count = sum(len(final[k]) for k in ("shared_scripts", "server_scripts", "client_scripts", "files"))
+    # A page's files have limits of their own, far larger; the server checks those.
+    data = () if page is not None else ("files",)
+    count = sum(len(final[k]) for k in ("shared_scripts", "server_scripts", "client_scripts") + data)
     if count > MAX_FILES:
         report.warn(f"it lists {count} files; a ROME VI resource can have at most {MAX_FILES}: merge some scripts")
     download = 0
-    for list_name in ("shared_scripts", "client_scripts", "files"):
+    for list_name in ("shared_scripts", "client_scripts") + data:
         for path in final[list_name]:
             size = (source / path).stat().st_size if (source / path).exists() else len(report.extra_files.get(path, ""))
             download += size
@@ -591,34 +604,45 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
         if (source / path).exists() and (source / path).stat().st_size > MAX_FILE:
             report.warn(f"{path} is {(source / path).stat().st_size // 1024} KiB; ROME VI files can be at most 1024 KiB")
     if download > MAX_DOWNLOAD:
-        report.warn(f"players would download {download / MAX_FILE:.1f} MiB of it; all resources together can be at most 8 MiB")
+        report.warn(f"its scripts and data are {download / MAX_FILE:.1f} MiB; all resources together can be at most 8 MiB")
 
-    # Scan what will run for what ROME VI does not have.
-    defined = set()
-    sources: dict[str, str] = {}
     for list_name in ("shared_scripts", "server_scripts", "client_scripts"):
         for path in final[list_name]:
             if path in report.extra_files:
                 continue
-            raw = (source / path).read_bytes()
-            if raw.startswith(b"FXAP") or b"\x00" in raw[:64]:
+            with open(source / path, "rb") as script:
+                head = script.read(64)
+            if head.startswith(b"FXAP") or b"\x00" in head:
                 report.warn(f"{path} is escrow-encrypted or binary; it cannot run on ROME VI")
-                continue
-            sources[path] = raw.decode("utf-8", errors="replace")
-            defined |= definitions(sources[path])
-    for list_name, known in (("shared_scripts", SERVER | CLIENT), ("server_scripts", SERVER), ("client_scripts", CLIENT)):
-        side = {"shared_scripts": "either side", "server_scripts": "the server", "client_scripts": "players' games"}[list_name]
-        for path in final[list_name]:
-            if path in sources:
-                for message in scan(sources[path], known | defined, side):
-                    report.warn(f"{path} {message}")
+
+    legacy = bool(final["client_scripts"])
+    if legacy:
+        count = len(final["client_scripts"])
+        report.warn(
+            f"it has {count} client script{'' if count == 1 else 's'}: the manifest sets "
+            "`legacy_client_scripts 'yes'`, so they run in players' games as on FiveM (compatibility "
+            "mode). ROME VI resources run on the server: port it with docs/PORTING.md, then remove the setting"
+        )
+    elif any(final[k] for k in ("shared_scripts", "server_scripts")):
+        report.note(
+            "its scripts are not read: if they use CfxLua syntax (`hash`, +=, ?.) or GTA V natives, "
+            "the server names the file and line when the resource starts; docs/PORTING.md has the rest"
+        )
 
     lines = [
         f"-- Converted from FiveM's {manifest_file} by tools/convert-fivem.py on {datetime.date.today().isoformat()}.",
-        "-- It converts structure, not game code: read the conversion report for what to check.",
+        "-- Only the manifest was written; the scripts are as they were. Porting them: docs/PORTING.md.",
     ]
     for key, value in kept:
         lines.append(f"{key} {lua_string(value)}")
+    if legacy:
+        lines.append("")
+        lines.append("-- Compatibility mode: the client scripts below run in players' games, as on FiveM.")
+        lines.append("-- Remove this line once their logic has moved to the server scripts.")
+        lines.append("legacy_client_scripts 'yes'")
+    if page is not None:
+        lines.append("")
+        lines.append(f"ui_page {lua_string(page)}")
     for list_name in ("shared_scripts", "server_scripts", "client_scripts", "files"):
         if final[list_name]:
             lines.append("")
@@ -638,94 +662,6 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
 
 def lua_string(value: str) -> str:
     return "'" + value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
-
-
-def definitions(text: str) -> set[str]:
-    """Global names a script defines (functions and assignments), so calls to them are fine."""
-    found = set(re.findall(r"\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*[(.:]", text))
-    found |= set(re.findall(r"(?m)^\s*(?:local\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)", text))
-    found |= set(re.findall(r"\blocal\s+function\s+([A-Za-z_][A-Za-z0-9_]*)", text))
-    found |= set(re.findall(r"\blocal\s+([A-Za-z_][A-Za-z0-9_]*)", text))
-    return found
-
-
-def scan(text: str, known: set[str], side: str) -> list[str]:
-    """What a script uses that ROME VI's Lua does not have, by line."""
-    try:
-        tokens = lex(text)
-    except LuaError as error:
-        return [f"line {error.line}: {error.message}; the rest of the file was not checked"]
-    found: dict[str, list[int]] = {}
-    messages: list[str] = []
-
-    def add(key: str, line: int):
-        found.setdefault(key, []).append(line)
-
-    for i, tok in enumerate(tokens):
-        prev = tokens[i - 1] if i else None
-        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
-        if tok.kind == "backtick":
-            add("backtick", tok.line)
-        elif tok.kind == "op" and tok.value in ("+=", "-=", "*=", "/=", "%=", "^=", "..=", "|=", "&=", "<<=", ">>=", "//="):
-            add("compound", tok.line)
-        elif tok.kind == "op" and tok.value == "?.":
-            add("safe", tok.line)
-        elif tok.kind == "name":
-            after_dot = prev is not None and prev.kind == "op" and prev.value in (".", ":")
-            if prev is not None and prev.kind == "name" and prev.value == "function":
-                continue
-            calls = nxt is not None and (nxt.kind == "str" or (nxt.kind == "op" and nxt.value in "({"))
-            if tok.value == "Citizen" and nxt is not None and nxt.value == "." and i + 2 < len(tokens):
-                member = tokens[i + 2].value
-                if member not in CITIZEN:
-                    add(f"Citizen.{member}", tok.line)
-                continue
-            if tok.value == "MySQL" and nxt is not None and nxt.value == "." and i + 2 < len(tokens):
-                member = tokens[i + 2].value
-                if member not in MYSQL:
-                    add(f"MySQL.{member}", tok.line)
-                continue
-            if tok.value == "exports" and nxt is not None and i + 2 < len(tokens):
-                target = tokens[i + 2]
-                if (nxt.value == "." and target.value in ("oxmysql", "ghmattimysql", "mysql-async")) or (
-                    nxt.value == "[" and target.kind == "str" and target.value in ("oxmysql", "ghmattimysql", "mysql-async")
-                ):
-                    add("exports.mysql", tok.line)
-                continue
-            if after_dot or not calls or tok.value in known or tok.value in LUA:
-                continue
-            if tok.value[0].isupper() or tok.value in FIVEM_LOWERCASE:
-                add(tok.value, tok.line)
-
-    def lines(numbers: list[int]) -> str:
-        unique = sorted(set(numbers))
-        shown = ", ".join(str(n) for n in unique[:5]) + (f" (and {len(unique) - 5} more)" if len(unique) > 5 else "")
-        return ("line " if len(unique) == 1 else "lines ") + shown
-
-    for key, numbers in found.items():
-        at = lines(numbers)
-        if key == "backtick":
-            messages.append(f"{at}: `backtick` hashes are CfxLua syntax; standard Lua 5.4 cannot read the file: write the hash as a number")
-        elif key == "compound":
-            messages.append(f"{at}: `+=`-style assignment is CfxLua syntax; standard Lua 5.4 cannot read the file: write x = x + 1")
-        elif key == "safe":
-            messages.append(f"{at}: `?.` is CfxLua syntax; standard Lua 5.4 cannot read the file")
-        elif key == "Citizen.InvokeNative":
-            messages.append(f"{at}: Citizen.InvokeNative calls GTA V natives by hash; ROME VI cannot")
-        elif key.startswith("Citizen."):
-            messages.append(f"{at}: {key} is not in ROME VI (Citizen has CreateThread and Wait)")
-        elif key.startswith("MySQL."):
-            messages.append(
-                f"{at}: {key} is not in ROME VI's built-in MySQL (query, insert, scalar, update, "
-                "transaction, each with .await; SQLite underneath, so check the SQL too)"
-            )
-        elif key == "exports.mysql":
-            messages.append(f"{at}: calls a MySQL resource's exports; use ROME VI's built-in MySQL.query and the like")
-        elif key in ("SendNUIMessage", "SendNuiMessage", "RegisterNUICallback", "RegisterNuiCallbackType", "SetNuiFocus"):
-            messages.append(f"{at}: {key} is NUI, which ROME VI does not have yet")
-        else:
-            messages.append(f"{at}: {key} is not something ROME VI provides on {side} (a FiveM function or GTA V native?)")
-    return messages
 
 
 # ---------------------------------------------------------------------------------------------
@@ -761,16 +697,29 @@ def inside(path: Path, folder: Path) -> bool:
         return False
 
 
+def default_output(source: Path) -> Path:
+    """`romevi-converted` beside the input, and never inside a server's resources folder:
+    the server would start the copies beside the originals. For an input inside one
+    (`resources/[cars]/adder`), beside that resources folder."""
+    source = source.resolve()
+    beside = source.parent
+    for ancestor in source.parents:
+        if ancestor.name.lower() == "resources" or is_category(ancestor.name):
+            beside = ancestor.parent
+    return beside / "romevi-converted"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="convert-fivem.py",
-        description="Convert FiveM resources (fxmanifest.lua) into ROME VI resources (manifest.lua). "
-        "Converts structure and manifest, not game code; reports what it could not convert.",
+        description="Write ROME VI manifests (manifest.lua) for FiveM resources (fxmanifest.lua). "
+        "The mechanical part of a port: the scripts are copied as they are. docs/PORTING.md is the rest.",
     )
     parser.add_argument("input", type=Path, help="a FiveM resource folder, or a resources folder with [category] folders")
     parser.add_argument(
         "-o", "--output", type=Path,
-        help="where to write the ROME VI resources (categories kept); default: romevi-converted beside the input",
+        help="where to write the ROME VI resources (categories kept); default: romevi-converted beside the "
+        "input, or beside the resources folder the input is in",
     )
     parser.add_argument("-n", "--dry-run", action="store_true", help="report and show the manifests; write nothing")
     parser.add_argument("--force", action="store_true", help="replace resources already in the output folder")
@@ -781,7 +730,7 @@ def main(argv: list[str] | None = None) -> int:
     if not source.is_dir():
         print(f"error: {source} is not a folder", file=sys.stderr)
         return 1
-    output = args.output or source.resolve().parent / "romevi-converted"
+    output = args.output or default_output(source)
     if inside(output, source) or inside(source, output):
         print(
             f"error: the output folder ({output}) must not be the input ({source}), inside it, or around it; "
@@ -848,7 +797,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(reports) - failed} of {len(reports)} resource(s) {'would be ' if args.dry_run else ''}converted"
         f" ({warned} with warnings, {failed} failed)"
         + ("" if args.dry_run else f" into {output}")
-        + ". This converts structure and manifests, not game code: check every warning, and test each resource."
+        + ". Only manifests were written; the scripts are as they were. docs/PORTING.md shows how to port them."
     )
     text = "\n".join(lines + ["", summary]) + "\n"
     print(text, end="")
