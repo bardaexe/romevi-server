@@ -5,10 +5,8 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
-mod page;
 mod tokenize;
 mod values;
-pub use page::{Page, COUNTRIES, PICTURES};
 use tokenize::words;
 #[derive(Debug, Default)]
 pub struct Settings {
@@ -36,9 +34,6 @@ pub struct Settings {
     /// `add_principal identifier.account:<id> group.admin` (usually in permissions.cfg).
     /// The server's owner is always an admin and needs no line.
     pub admins: Vec<String>,
-    /// The server's page in the server list (`set sv_description`, `sets <label> <value>`, ...),
-    /// sent to the portal when the server starts.
-    pub page: Page,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.
@@ -164,7 +159,7 @@ impl Settings {
                 };
                 if value.is_empty()
                     || value.chars().count() > 64
-                    || value.chars().any(|c| c.is_control() || page::deceptive(c))
+                    || value.chars().any(char::is_control)
                 {
                     bail!("invalid server name");
                 }
@@ -186,13 +181,8 @@ impl Settings {
                 };
                 self.setting(root, key, value)?;
             }
-            // A detail on the server's page: `sets Discord "https://discord.gg/..."`.
-            "sets" => {
-                let [label, value] = tail else {
-                    bail!("sets requires a label and one quoted value: sets Discord \"https://discord.gg/...\"");
-                };
-                self.page.detail(label, value)?;
-            }
+            // Page details were set here once; the page is now set in the portal.
+            "sets" => moved_to_portal("sets"),
             "endpoint_add_udp" => {
                 let [value] = tail else {
                     bail!("one UDP endpoint supported");
@@ -262,6 +252,16 @@ mod tests {
             .directive(root, &["set".into(), "license_key".into(), "".into()], &mut stack)
             .unwrap();
         assert!(settings.license_key.is_none());
+        // The server's page is set in the portal: older page lines are skipped, not fatal.
+        for line in [
+            ["set", "sv_description", "Cruise Leonida."],
+            ["set", "sv_region", "DE"],
+            ["set", "sv_icon", "page/icon.png"],
+            ["sets", "Discord", "https://discord.gg/x"],
+        ] {
+            let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
+            settings.directive(root, &line, &mut stack).unwrap();
+        }
     }
     #[test]
     fn initialization_preserves_owner_files_and_include_cycles_fail() {
@@ -288,4 +288,10 @@ mod tests {
         assert!(Settings::load(&root.join("server.cfg")).is_err());
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+
+/// A server page setting from an older server.cfg: the page is set in the portal now (Manage
+/// servers), so the line is skipped with a note instead of stopping the server.
+fn moved_to_portal(what: &str) {
+    eprintln!("server.cfg: {what} is ignored; set the server's page in the portal under Manage servers");
 }

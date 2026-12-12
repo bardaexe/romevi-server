@@ -28,11 +28,8 @@ impl Settings {
                 }
                 self.license_key = Some(value.to_owned());
             }
-            "sv_description" => self.page.description(value)?,
-            "sv_tags" => self.page.tags(value)?,
-            "sv_region" => self.page.region(value)?,
-            "sv_icon" | "sv_banner" => {
-                self.page.picture(root, &key["sv_".len()..], value)?
+            "sv_description" | "sv_tags" | "sv_region" | "sv_icon" | "sv_banner" => {
+                super::moved_to_portal(key)
             }
             _ => bail!("unsupported setting; see server.cfg.example (values are not logged)"),
         }

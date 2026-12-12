@@ -119,7 +119,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     let directory=directory.or(settings.directory);let public_game_port=listen.port();let name=name.or(settings.hostname);
     let mut capacity = capacity.or(settings.capacity).unwrap_or(4);
     // The license lease comes first: a key runs one server at a time.
-    let report=portal::Report{hostname:name.clone().unwrap_or_default(),game_mode:MODE.into(),version:romevi_session::VERSION.into(),port:public_game_port,max_players:capacity,page:settings.page.clone()};
+    let report=portal::Report{hostname:name.clone().unwrap_or_else(||"ROME VI dedicated server".into()),game_mode:MODE.into(),version:romevi_session::VERSION.into(),port:public_game_port,max_players:capacity};
     let lease=portal::open_lease(&license,&report).context("opening the license lease")?;
     if lease.max_players<capacity{
         anyhow::ensure!(lease.max_players>=2,"the license's plan allows {} players; a server needs 2",lease.max_players);

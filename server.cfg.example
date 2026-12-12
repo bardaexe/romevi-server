@@ -7,11 +7,3 @@ sv_maxclients 8
 exec permissions.cfg
 set voice_radius 30
 set license_key ""
-
-# The server's page in the server list (all optional; see docs/HOSTING.md):
-# set sv_description "Cruise Leonida with friends."
-# set sv_tags "freeroam, racing"
-# set sv_region "DE"
-# set sv_icon "page/icon.png"
-# set sv_banner "page/banner.jpg"
-# sets Discord "https://discord.gg/..."

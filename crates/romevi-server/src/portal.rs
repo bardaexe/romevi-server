@@ -6,9 +6,6 @@
 //! shutdown. A lease that is not renewed expires after `lease_seconds`; a server that loses its
 //! lease to another instance stops. Assets are checked against their SHA-256 and unpacked in
 //! memory; they are never written to disk.
-//!
-//! With the lease the server sends its page from server.cfg (`config::Page`); the portal answers
-//! which pictures it lacks, and the server sends those files once.
 use std::{
     collections::BTreeMap,
     io::Read,
@@ -23,7 +20,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::{Server, config::Page, resources::Assets};
+use crate::{Server, resources::Assets};
 
 const LICENSE_PREFIX: &str = "romevi_sk_";
 /// Responses other than packages are small; packages are capped like portal uploads.
@@ -66,36 +63,6 @@ pub struct Report {
     /// The game port players connect to.
     pub port: u16,
     pub max_players: usize,
-    /// The server's page in the server list.
-    pub page: Page,
-}
-
-impl Report {
-    /// The page as the portal takes it: pictures by the SHA-256 of their file, so the portal
-    /// asks only for the ones it does not have.
-    fn page(&self) -> Value {
-        let mut pictures = serde_json::Map::new();
-        for (kind, path) in &self.page.pictures {
-            match std::fs::read(path) {
-                Ok(bytes) => {
-                    pictures.insert((*kind).into(), hex(&Sha256::digest(&bytes)).into());
-                }
-                Err(error) => eprintln!("Server page: sv_{kind} unreadable ({error}); sent without it"),
-            }
-        }
-        let details: Vec<Value> = self.page.details.iter().map(|(label, value)| json!({ "label": label, "value": value })).collect();
-        json!({
-            "description": self.page.description,
-            "tags": self.page.tags,
-            "region": self.page.region,
-            "details": details,
-            "pictures": pictures,
-        })
-    }
-
-    fn picture(&self, kind: &str) -> Option<&std::path::Path> {
-        self.page.pictures.iter().find(|(k, _)| *k == kind).map(|(_, path)| path.as_path())
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -107,8 +74,6 @@ pub struct Lease {
     /// The portal account that owns the license: always an admin on this server. Older
     /// portals do not say.
     pub owner: Option<String>,
-    /// The page's pictures the portal asked for.
-    pub upload: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -167,7 +132,6 @@ impl Portal {
             "version": report.version,
             "players": players,
             "max_players": report.max_players,
-            "page": report.page(),
         });
         lease(&self.post("/api/v1/game/session", &body)?)
     }
@@ -177,18 +141,6 @@ impl Portal {
     pub fn heartbeat(&self, players: usize, max_players: usize, accounts: &[String]) -> Result<Lease, PortalError> {
         let body = json!({ "instance_id": self.instance, "players": players, "max_players": max_players, "accounts": accounts });
         lease(&self.post("/api/v1/game/heartbeat", &body)?)
-    }
-
-    /// Sends one of the page's pictures; the portal draws it again at its size.
-    pub fn send_picture(&self, kind: &str, bytes: &[u8]) -> Result<(), PortalError> {
-        let response = self
-            .agent
-            .put(format!("{}/api/v1/game/pictures/{kind}", self.base))
-            .header("authorization", self.authorization.as_str())
-            .header("x-romevi-instance", &self.instance)
-            .content_type("application/octet-stream")
-            .send(bytes);
-        reply(response).map(drop)
     }
 
     /// Ends the lease so the key is free at once; otherwise it expires on its own.
@@ -335,27 +287,7 @@ fn lease(reply: &Value) -> Result<Lease, PortalError> {
             .and_then(Value::as_str)
             .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
             .map(str::to_owned),
-        upload: reply
-            .get("upload")
-            .and_then(Value::as_array)
-            .map(|kinds| {
-                kinds.iter().filter_map(Value::as_str).filter(|k| crate::config::PICTURES.contains(k)).map(str::to_owned).collect()
-            })
-            .unwrap_or_default(),
     })
-}
-
-/// Sends the pictures the portal asked for. A picture that fails is left out of the page; the
-/// server runs on.
-fn send_pictures(portal: &Portal, report: &Report, lease: &Lease) {
-    for kind in &lease.upload {
-        let Some(path) = report.picture(kind) else { continue };
-        let result = std::fs::read(path).map_err(|e| e.to_string()).and_then(|bytes| portal.send_picture(kind, &bytes).map_err(|e| e.to_string()));
-        match result {
-            Ok(()) => println!("Server page · {kind} sent"),
-            Err(error) => eprintln!("Server page: sv_{kind} was not accepted ({error})"),
-        }
-    }
 }
 
 /// Opens the lease at startup. A previous run of this server that stopped without releasing it
@@ -365,10 +297,7 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
     let mut attempts = 0u32;
     loop {
         match portal.start(report, 0) {
-            Ok(lease) => {
-                send_pictures(portal, report, &lease);
-                return Ok(lease);
-            }
+            Ok(lease) => return Ok(lease),
             Err(PortalError::InUse) if started.elapsed() < Duration::from_secs(100) => {
                 if attempts == 0 {
                     eprintln!("This license key is in use. If that was this server's last run, its lease ends within 90 seconds; waiting...");

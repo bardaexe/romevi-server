@@ -156,32 +156,12 @@ resource. New asset versions load on the next server start.
 
 ## The server's page
 
-Players click a server in the list to open its page. Everything on it comes from
-server.cfg and is sent to the portal when the server starts; all of it is
-optional:
-
-```cfg
-sv_hostname "Leonida Free Roam"           # the name in the list (else the portal's name)
-set sv_description "Cruise Leonida with friends."
-set sv_tags "freeroam, racing"            # up to 8
-set sv_region "DE"                        # the country, see below
-set sv_icon "page/icon.png"               # square: the server's logo, beside the name in the list
-set sv_banner "page/banner.jpg"           # 3:1, across the top of the page
-sets Discord "https://discord.gg/..."     # extra details: up to 12 label/value pairs
-sets Rules "No griefing"
-```
-
-The region is the server's country, as its ISO 3166-1 two-letter code (`US`,
-`DE`, `BR`, `JP`, …; `XK` for Kosovo), in any case. The page shows the country's
-name with its flag.
-
-Pictures are PNG, JPEG, WebP or GIF files of at most 4 MB in the server's folder.
-The portal crops each from its centre and draws it again at a fixed size (icon
-192×192, banner 1200×400), so any size
-works and nothing else of the file is kept. A picture is sent only when its file
-changed; one removed from server.cfg leaves the page on the next start. Text is
-shown as plain text: no HTML or formatting, and characters that hide or reverse
-text are refused. An `https://` value in `sets` shows as a link.
+Players click a server in the list to open its page. Its owner sets everything
+on it in the portal, under Manage servers: the name in the list, description,
+tags, country, extra details (such as a Discord invite), logo and banner.
+Nothing in server.cfg changes it; `sv_hostname` only names the server for its
+owner. The `sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner` and
+`sets` lines of older configurations are skipped with a note.
 
 Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
