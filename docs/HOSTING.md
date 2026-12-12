@@ -60,26 +60,25 @@ spawn points are all resources. It gives them these:
   roam within 5 minutes of joining is removed and its slot freed (the console logs it).
 
 - **Spawning.** Players are hidden until a resource spawns them:
-  `SpawnPlayer(source, x, y, z, heading)` (heading in radians). The player's game
-  gets `romevi:spawn` with `{ x, y, z, heading }` and a one-time token, puts the
-  player there, and answers `TriggerServerEvent("romevi:spawned", token)`. Only
-  then are they shown, and resources on both sides get `romevi:playerSpawned`. A
-  wrong, old or reused token is refused; reconnecting needs a new spawn.
-  `DespawnPlayer(source)` hides the player again.
+  `SpawnPlayer(source, x, y, z, heading)` (heading in radians). The server orders the
+  player's game to put the player there; the game does, and confirms with the spawn's
+  one-time token. Only then is the player shown, and resources get
+  `romevi:playerSpawned`. A wrong, old or reused token is refused; reconnecting needs a
+  new spawn. `DespawnPlayer(source)` hides the player again.
 - **Permissions.** FiveM's ACEs and principals: see [Permissions](#permissions-aces-and-principals).
   The server's owner (the portal account holding the license) is always in `group.admin`,
   which may run every command; `permissions.cfg` adds others with
   `add_principal identifier.account:<portal account id> group.admin`.
   `IsPlayerAdmin(source)` tells resources whether a player is in `group.admin`.
-- **Commands.** A client resource sends one with `ExecuteCommand("/name args")`;
-  the answer to a refused or moderation command arrives as `romevi:commandReply`.
-  The server console runs them too (source `0`), and so does a server resource's
-  `ExecuteCommand("name args")`, as far as its ACEs allow. See
+- **Commands.** The server's own commands (`kick`, `ban`, `stop`...) and the ones
+  resources register run from the console, and for players through a resource: there is
+  no built-in chat. A chat resource's page sends what the player typed to its server
+  script, which runs it as that player with `ExecuteCommand(line, player)`. See
   [Commands of your own](#commands-of-your-own).
 - **Variables.** `GetConvar(name, default)` and `GetConvarInt(name, default)` read
   `set name "value"` lines from server.cfg and the console's `set`.
-- **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
-  `romevi:teleport` with `[x, y, z]`.
+- **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player: the server orders
+  their game to, and it does.
 - **Pages (NUI).** A resource's HTML page is drawn over each player's game, and its
   server script talks to it: `SendNUIMessage(player, data)`,
   `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.
@@ -218,13 +217,21 @@ ROME VI is built around. What a legacy client script finds in the game:
 | Vectors | `vector2`, `vector3`, `vector4`, `vec2`, `vec3`, `vec4`, `vec`, `quat`, `norm`: `+ - * /`, `==`, `#v` for the length (`#(a - b)` is a distance), `.x .y .z .w`, `.xy`, `.xyz`. Natives return coordinates as `vector3`. (Server scripts have them as well) |
 | Threads | `CreateThread`, `Wait`, `SetTimeout` and the same under `Citizen.` (`Citizen.CreateThread`, `Citizen.Wait`, `Citizen.SetTimeout`, `Citizen.Trace`) |
 | Events | `RegisterNetEvent`, `AddEventHandler`, `TriggerEvent`, `TriggerServerEvent`; the server's `TriggerClientEvent(name, player, ...)` reaches them |
-| Other | `GetHashKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName` |
+| Other | `GetHashKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName`, `ExecuteCommand('/name args')` to run a command as the player |
 | CfxLua syntax | In every script of a legacy resource, server scripts included: `` `adder` `` (a hash), `a += b` and the other compound assignments, `a?.b` and `a?[k]`. Rewritten into standard Lua 5.4 before the script is compiled; line numbers stay the same |
 
 What it does not find: FiveM's own functions that are not game natives (`SetNuiFocus`,
 `SendNUIMessage` and `RegisterNUICallback` are the server's here, `RegisterCommand` and
-`RegisterKeyMapping` too), state bags, and GTA V natives that GTA VI does not have. The
-Lua runtime is loaded in a player's game only when the server has a legacy resource.
+`RegisterKeyMapping` too), state bags, and GTA V natives that GTA VI does not have.
+
+A player's game does not trust a server, so these scripts run in a sandbox: no `os`,
+`io`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile` or `string.dump`;
+16 MiB of memory a resource; 100,000 instructions a run of a thread or handler, after
+which it is stopped; 2 ms a frame for all of them together; and a string pattern that
+could run for minutes on its text is refused. Natives are the named ones of the
+[reference](natives/README.md) only. [The framework's security page](framework/SECURITY.md)
+has the whole list. The Lua runtime is loaded in a player's game only when the server has
+a legacy resource.
 
 The server ignores other lines. Those that would do something in FiveM but not here
 (`loadscreen`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
@@ -344,8 +351,8 @@ contains `key`, `secret`, `token`, `password` or `connection_string` is never sh
 
 ### Commands of your own
 
-`RegisterCommand(name, handler, restricted, spec)` adds a command players
-(`/name`) and the console can run. The optional `spec` describes it, so the console
+`RegisterCommand(name, handler, restricted, spec)` adds a command the console and
+players can run. The optional `spec` describes it, so the console
 completes it, `help` explains it and wrong input is refused with its usage before
 the handler runs:
 
@@ -415,7 +422,30 @@ add_ace resource.ox_lib command.remove_principal allow
 A server resource's `ExecuteCommand("name args")` runs as `resource.<its name>`: the
 server's own commands (`stop`, `kick`, `set`...) and restricted commands need
 `command.<name>` allowed; other resource commands run unless denied. A refused one is
-logged with the line to add. Resources ask with FiveM's functions:
+logged with the line to add.
+
+`ExecuteCommand(line, player)` runs the line as that player instead: their ACEs decide,
+`source` in the handler is the player, and the resource's own ACEs play no part. This is
+how players run commands. ROME VI has no chat of its own; a chat is a resource with a
+page:
+
+```lua
+-- The page calls fetch(`https://${GetParentResourceName()}/say`, { body: JSON.stringify({ text }) })
+RegisterNUICallback('say', function(data, cb)
+    local player, text = source, tostring(data.text or '')
+    if text:sub(1, 1) == '/' then
+        ExecuteCommand(text, player)             -- /kick 3 spamming
+    else
+        SendNUIMessage(-1, { action = 'line', from = GetPlayerName(player), text = text })
+    end
+    cb('ok')
+end)
+
+-- What the server answers to a player's command (refused, usage, a moderation result).
+AddEventHandler('romevi:commandReply', function(player, text)
+    SendNUIMessage(player, { action = 'line', from = 'server', text = text })
+end)
+``` Resources ask with FiveM's functions:
 
 | Function | Answers |
 |---|---|
@@ -633,8 +663,7 @@ Rules, checked when you call (a broken one raises an error naming it):
 Setting a value costs nothing on the server; the player's launcher reads it every two
 seconds and sends a change to Discord at most once every 15 seconds, the latest one
 winning (Discord's own limit). A player's values go when they leave and a resource's
-when it stops, and whatever is left unset is ROME VI's again. Client scripts have no
-presence functions: send values from the server.
+when it stops, and whatever is left unset is ROME VI's again.
 
 ## Persistence and shared world
 

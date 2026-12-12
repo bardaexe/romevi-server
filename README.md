@@ -20,13 +20,17 @@ and character model switching remain unfinished.
 - `crates/romevi-client`, `romevi-game`, `romevi-abi`: the in-game client DLL the game runtime
   loads (`romevi-client.dll`), built from the same crates as the server. See
   [the framework](docs/framework/README.md).
-- `crates/romevi-script-plugin`, `romevi-script-loader`: the client Lua runtime (`romevi-lua.dll`).
+- `crates/romevi-script-plugin`, `romevi-script-loader`: the Lua runtime for a player's game
+  (`romevi-lua.dll`), used only for resources with `legacy_client_scripts 'yes'`.
+- `crates/romevi-nui`: the program that runs resources' pages beside the game (`romevi-nui.exe`).
 - `crates/romevi-voice`: proximity voice.
 - `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
-- [Tools](tools/README.md): `convert-fivem.py` converts FiveM resources to ROME VI resources.
+- [Porting](docs/PORTING.md): how a FiveM resource becomes a ROME VI one.
+- [Security](docs/framework/SECURITY.md): what a server can and cannot do to a player's game.
+- [Tools](tools/README.md): `convert-fivem.py` writes a FiveM resource's `manifest.lua`.
 
 Movement is validated strictly. These checks do not establish complete client tamper or native weapon
 detection. The native population

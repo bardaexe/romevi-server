@@ -59,6 +59,7 @@ read with `LoadResourceFile` (`.lua`, `.json`, `.txt`).
 | `TriggerEvent`, `AddEventHandler` between resources | The same, on the server |
 | `exports('name', fn)`, `exports.res:name()` | The same, between server scripts. Manifest `exports { }` lists become `exports('name', fn)` calls |
 | `RegisterCommand` on the client | `RegisterCommand(name, function(player, args, raw) end, restricted)` on the server |
+| Chat, and players typing `/commands` | No built-in chat: a resource with a page. Its server script runs what the player typed as that player with `ExecuteCommand(line, player)` ([Commands of your own](HOSTING.md#commands-of-your-own)) |
 | `RegisterKeyMapping`, `IsControlJustPressed` each frame | No server-side key bindings yet: a command, or a focused page that hears keys. See [What has no place yet](#what-has-no-place-yet) |
 | NUI: `SendNUIMessage(data)`, `SetNuiFocus(a, b)`, `RegisterNUICallback` in the client script | The same three in the **server** script, with the player: `SendNUIMessage(player, data)`, `SetNuiFocus(player, a, b)`, `RegisterNUICallback(name, function(data, cb) end)` where `source` is the player. The page itself does not change |
 | `oxmysql` / `mysql-async` | Built in: `MySQL.query`, `insert`, `scalar`, `update`, `transaction`, each with `.await`. The database is SQLite: check the SQL |
@@ -274,7 +275,8 @@ not read or change the scripts: that is this guide. See [tools/README.md](../too
 - Port one resource at a time, and its dependencies first.
 - Never invent a native. Look the name up under `natives/` (one file per namespace, each
   native with its hash, parameters and return type); if GTA VI has no such native, say
-  so and leave that feature out rather than guessing.
+  so and leave that feature out rather than guessing. Only natives listed under a name
+  run: a bare hash the reference does not name is refused.
 - Never pass an entity handle from one player's game to another's.
 - Keep the page's files as they are unless they use sound, video or another resource's
   files.

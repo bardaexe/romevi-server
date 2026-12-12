@@ -77,12 +77,11 @@ output without `--force`).
 - **Limits.** More than 63 script and data files, a file over 1 MiB, or more than 8 MiB
   of them are reported; the server would refuse them.
 
-### What it no longer does
+### What it leaves alone
 
-It used to scan every script and report each call ROME VI "does not provide". That list
-was wrong as soon as natives and pages arrived, and a list of lines is not a port. The
-scan is gone: whether a script works is found by starting the resource (the console names
-the file and line) and by porting it with the guide.
+The scripts. It does not read them, report on them or change them: whether a script works
+is found by starting the resource (the console names the file and line) and by porting it
+with the guide.
 
 Tests: `python -m unittest discover -s tools -p "test_*.py"`.
 

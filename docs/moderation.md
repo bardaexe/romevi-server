@@ -6,7 +6,7 @@ Administrators can run these commands. The server's owner, the portal account th
 add_principal identifier.account:<portal account id> group.admin
 ```
 
-Players run commands through a resource, such as a chat script, that calls `ExecuteCommand("/kick 3 reason")` in their game. The answer comes back as the `romevi:commandReply` event (one text argument) for that resource to show.
+Players run commands through a resource: ROME VI has no chat of its own. A chat resource's page sends what the player typed to its server script, which runs it as that player with `ExecuteCommand("/kick 3 reason", player)`. The answer is raised on the server as `romevi:commandReply` (the player, then the text) for that resource to show in its page. See "Commands of your own" in [HOSTING.md](HOSTING.md).
 
 - `/kick <player ID> [reason]` removes the current connection. The account can reconnect through the launcher.
 - `/ban <player ID> [reason]` saves an account ban in the host's accounts database, removes the current connection, and revokes that account's launcher leases.

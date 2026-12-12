@@ -1,15 +1,14 @@
 # ROME VI framework
 
-The in-game half of ROME VI: the DLL the game runtime loads to put players online. It replaces the
-prebuilt client DLL and companion program that used to ship without source.
+The in-game half of ROME VI: the DLL the game runtime loads to put players online.
 
 It lives in this repository because it is built from the same crates as the server: the session
-protocol, the client Lua runtime and voice. One commit changes both ends, and `cargo test
+protocol, the Lua runtime and voice. One commit changes both ends, and `cargo test
 --workspace` checks them together.
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, runs the server's natives and legacy client Lua, draws the in-game UI. |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages) and legacy client Lua, draws the in-game UI. |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime. The framework loads it only when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`). |
@@ -38,6 +37,19 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 There is no single player and no in-game server browser: the game only ever starts into a server.
 
+The server owns the session: it orders, the game carries out and answers, and the game never
+asks the server to run anything. A server is not trusted with the player's computer. Both
+rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
+
+## Orders for the player
+
+`SpawnPlayer` and `SetEntityCoords(player, ...)` on the server reach the game as the events
+`romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
+(`romevi-client/src/world.rs`). The frame tick puts the player's ped there with the game's
+natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
+then does the server show the player. An order that arrives before the player has a ped waits
+for the next frame.
+
 ## Natives the server runs
 
 A server script's `InvokeNative(player, native, ...)` reaches the game as a packet
@@ -45,10 +57,12 @@ A server script's `InvokeNative(player, native, ...)` reaches the game as a pack
 (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the framework's script
 scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
-table refuses it, its arguments laid out as the script VM lays them out (an entity and a vector
+table refuses it (a native with no name there, or one known to crash), its arguments laid out as the script VM lays them out (an entity and a vector
 two cells each; a pointer parameter only ever a string or a buffer made here, never a number the
-server sent), its handler checked to identify itself, and called. What it returned goes back
-with the next `PUSH` when the server asked for an answer.
+server sent), its handler checked to identify itself, and called under a guard
+(`romevi-game/src/guard.rs`): a native that faults ends its call with an error instead of the
+game. What it returned, or why it failed, goes back with the next `PUSH` when the server asked
+for an answer.
 
 ## Pages (NUI)
 
@@ -83,21 +97,10 @@ server ── UI / BLOB (files by hash) ─────────────�
    focus), and the DLL forwards the mouse and keyboard to the host while a page has the focus:
    `SetNuiFocus(player, true, false)` gives the keyboard, `true, true` the mouse as well.
 
-**Why Servo.** Both candidates were built and given a real FiveM page (a Vue 3 menu with jQuery,
-web fonts, 122 files) to render off-screen with a transparent background:
-
-| | Servo 0.9 (`servo` crate) | CEF 158 (`cef` crate, off-screen) |
-|---|---|---|
-| The page | Rendered and ran the same as CEF: layout, fonts, Vue templates, messages, clicks, callbacks | Reference |
-| Transparency | Yes (`shell_background_color_rgba`) | Yes |
-| Ships as | One 117 MB program, nothing else | `libcef.dll` (289 MB) with paks, locales, V8 snapshot, ANGLE: about 440 MB unpacked, in several processes |
-| Build | Rust only (SpiderMonkey prebuilt by `mozjs_sys`); 25 minutes clean | Downloads CEF, needs CMake and Ninja for its wrapper |
-| Missing | Sound and video (no media backend in this build), some Chromium-only CSS/JS | Nothing a FiveM page uses |
-
-Servo renders real pages well enough, is a quarter of the download and is one more Rust crate
-rather than a second toolchain, so it is the engine. Everything outside `romevi-nui`'s
-`main.rs` is engine-neutral (files, callbacks, messages, picture, input), so hosting CEF from
-Rust instead is a change to that one file if a server's pages ever need Chromium.
+**The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
+transparent background. It has no sound or video. Everything outside `romevi-nui`'s `main.rs`
+is engine-neutral (files, callbacks, messages, picture, input), so another engine is a change
+to that one file.
 
 The picture is read back from the engine and copied twice on the CPU (engine to shared memory,
 shared memory to the runtime's texture) only when it changed. That is simple, works the same
