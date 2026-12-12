@@ -55,6 +55,12 @@ may leave a lock held or a structure half written, and the game may misbehave or
 later. The guard turns the usual crash into an error; a server that wants to break the
 session it runs still can.
 
+A whole number reaches the native as the 64 bits the server sent: entity references are
+128 bits, model keys (`Hash64`, 17 natives) 64, and `Any` (1,192 parameters) is whatever
+the native makes of it, an address included. Numbers are not cut to 32 bits, nor low
+memory held empty, because the first two would not survive it; a native that reads a
+number as an address reads where it points, and the guard is what stands behind that.
+
 Natives are GTA VI's own script functions, the same ones the game's own scripts call.
 Which of them can reach outside the game (files, network, the shell) has not been
 reviewed one by one; the two known to crash are refused, and the list of refused natives
