@@ -72,3 +72,31 @@ Natives must run inside a game script. The previous framework started one of its
    other players' avatars, phone, map, road measurement.
 6. Leave (`+0x65FD0(&saved)`) and check the current thread id is the one remembered in step 4.
    A mismatch stops every native tick for the rest of the session.
+
+## Free roam: ending the game's story
+
+A fresh online save starts the game's story. The previous framework's `story_isolation.rs`
+(`leonida-client.dll` 0.1.15, sha256 `2a24efd2…edc0f`: readiness `0x1801EA860`, sweep `0x1801EB980`,
+settle timer `0x18019E1E0`, thread list `0x1801A1270`) kept it from running; `crates/romevi-game/src/story.rs`
+does the same:
+
+1. **Ready**, all at once:
+   - the position native 91 gives (three f32 packed into the first result slots: x, y in slot 0,
+     z in slot 1) is finite and within 50 m of the local player's pose in memory;
+   - native 78 answers nonzero;
+   - native 80, called with the player index native 39 gives (≤ 255), answers nonzero;
+   - natives 79 and 90 answer zero.
+
+   All take no arguments except native 80 (one). The old framework called their handlers directly
+   at `+0x4501320` (39), `+0x3CD2F10` (91), `+0x3CCE040` (79), `+0x3CD48C0` (78), `+0x4503310` (80)
+   and `+0x445FE00` (90).
+2. **Settled** once ready for 2 seconds without a break; from then on it stays settled.
+3. **Sweep**, every frame once settled, inside the framework's scope: read the thread list (count
+   at `+0x9DF7260`, pointers at `+0x9DF7258`) and end (native 95, the thread id) every thread with
+   an id, other than the framework's, whose state is 1 or 2. After each, check the framework's
+   thread is still state 1, priority 100, with a context.
+4. **Isolated** after two sweeps in a row end nothing; a sweep that ends something makes it not
+   isolated again.
+
+Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
+without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).

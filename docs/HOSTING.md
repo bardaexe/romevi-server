@@ -53,6 +53,12 @@ may allow fewer).
 The server has no gamemode or framework built in: chat, characters, jobs, money and
 spawn points are all resources. It gives them these:
 
+- **Free roam.** The game's own story never runs on a server. Once a player is in
+  control, their game ends every game script but ROME VI's, and keeps doing so; only
+  then does it tell the server, and only then does the server put the player in its
+  world (others see them, resources can spawn them). A game that has not reached free
+  roam within 5 minutes of joining is removed and its slot freed (the console logs it).
+
 - **Spawning.** Players are hidden until a resource spawns them:
   `SpawnPlayer(source, x, y, z, heading)` (heading in radians). The player's game
   gets `romevi:spawn` with `{ x, y, z, heading }` and a one-time token, puts the

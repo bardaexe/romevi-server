@@ -8,6 +8,8 @@ use std::{collections::BTreeMap, sync::Mutex};
 pub(super) enum Removal {
     Kick,
     Ban,
+    /// The game did not reach free roam in time.
+    Story,
 }
 #[derive(Default)]
 pub(super) struct Pending(Mutex<BTreeMap<u64, Removal>>);
@@ -17,7 +19,14 @@ impl Pending {
         Some(match removal {
             Removal::Kick => Error::Kicked,
             Removal::Ban => Error::Banned,
+            Removal::Story => Error::Story,
         })
+    }
+    /// Tell the connection why its seat is gone, on its next request.
+    pub(super) fn remove(&self, connection: u64, removal: Removal) {
+        if let Ok(mut pending) = self.0.lock() {
+            pending.insert(connection, removal);
+        }
     }
     pub(super) fn forget(&self, connection: u64) {
         match self.0.lock() {
@@ -154,7 +163,7 @@ impl Shared {
                     .context("target connection changed; repeat the command")?;
                 let profile = seat.profile;
                 let message = match removal {
-                    Removal::Kick => format!("Player {target} was kicked."),
+                    Removal::Kick | Removal::Story => format!("Player {target} was kicked."),
                     Removal::Ban => {
                         let profile = profile.context("target has no authenticated account")?;
                         let store = self
@@ -191,7 +200,7 @@ impl Shared {
                     format!("account {administrator}")
                 };
                 let what = match removal {
-                    Removal::Kick => "kicked",
+                    Removal::Kick | Removal::Story => "kicked",
                     Removal::Ban => "banned",
                 };
                 info!(

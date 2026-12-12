@@ -44,8 +44,13 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
 ///   are answered with `STATE`, the lobby as the server decided it.
-/// - `LOADED <epoch>`: the title has loaded that world. Until it has, the
-///   server sends this client no other player's motion and ignores its own.
+/// - `LOADED <epoch> free-roam`: the title is in that world in free roam, its
+///   own story ended (the client ends every game script but its own once the
+///   player is in control). Until it says so, the server sends this client no
+///   other player's motion, ignores its own and lets no resource spawn it; a
+///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
+///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
+///   the same error.
 /// - `INSPECT 10 <key>`: read the roster without taking a seat.
 ///
 /// A server or client of another version answers `ERROR version`, and the
@@ -84,6 +89,10 @@ pub mod discovery;
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
+/// How long a player may take, after joining, to report free roam (`LOADED ... free-roam`).
+pub const FREE_ROAM_WITHIN: Duration = Duration::from_secs(300);
+/// The word `LOADED` carries: the client ended the game's story.
+pub const FREE_ROAM: &str = "free-roam";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -188,6 +197,8 @@ pub enum Error {
     Rate,
     #[error("script resource is unavailable")]
     Resource,
+    #[error("Your game did not leave the story for free roam. Restart it from the launcher.")]
+    Story,
 }
 
 impl Error {
@@ -205,6 +216,7 @@ impl Error {
             Self::Ticket => "ticket",
             Self::Rate => "rate",
             Self::Resource => "resource",
+            Self::Story => "story",
         }
     }
 
@@ -221,6 +233,7 @@ impl Error {
             "ticket" => Self::Ticket,
             "rate" => Self::Rate,
             "resource" => Self::Resource,
+            "story" => Self::Story,
             _ => Self::BadFrame,
         }
     }
@@ -512,11 +525,12 @@ impl Connection {
         self.acknowledged()
     }
 
-    /// Report that the title has loaded the world of `world_epoch`. Until it
-    /// has, the server sends this client no other player's motion and
-    /// ignores its own.
+    /// Report that the title is in the world of `world_epoch` in free roam: the
+    /// game's story is ended. Until it has, the server sends this client no
+    /// other player's motion and ignores its own.
     pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
-        self.wire.write(&format!("LOADED {world_epoch}"))?;
+        self.wire
+            .write(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;
         self.acknowledged()
     }
 

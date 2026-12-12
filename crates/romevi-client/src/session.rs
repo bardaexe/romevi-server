@@ -37,6 +37,10 @@ struct State {
     pose: Option<Pose>,
     snapshot: Option<Snapshot>,
     status: Option<Status>,
+    /// The game's story is ended: the server may put the player in its world.
+    free_roam: bool,
+    /// Free roam cannot be reached in this game, and why.
+    free_roam_failed: Option<String>,
 }
 
 /// What the game tick and the session thread share.
@@ -75,6 +79,20 @@ impl Session {
         }
     }
 
+    /// Whether the game's story is ended (the frame tick's free roam).
+    pub fn free_roam(&self, isolated: bool) {
+        if let Ok(mut state) = self.state.lock() {
+            state.free_roam = isolated;
+        }
+    }
+
+    /// Free roam cannot be reached: leave the server with `reason`.
+    pub fn free_roam_failed(&self, reason: String) {
+        if let Ok(mut state) = self.state.lock() {
+            state.free_roam_failed = Some(reason);
+        }
+    }
+
     /// The latest snapshot of the server, taken (so each is handled once).
     pub fn take_snapshot(&self) -> Option<Snapshot> {
         self.state.lock().ok()?.snapshot.take()
@@ -101,6 +119,18 @@ impl Session {
 
     fn pose(&self) -> Option<Pose> {
         self.state.lock().ok().and_then(|s| s.pose)
+    }
+
+    /// Whether the story is ended, or why it never will be.
+    fn story(&self) -> Result<bool, String> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| "The session stopped.".to_string())?;
+        match &state.free_roam_failed {
+            Some(reason) => Err(reason.clone()),
+            None => Ok(state.free_roam),
+        }
     }
 
     fn run(&self) -> Result<(), String> {
@@ -172,9 +202,22 @@ impl Session {
     fn play(&self, connection: &mut Connection, launcher_lost: &AtomicBool) -> Result<(), String> {
         let mut sequence = 0u32;
         let mut epoch = 0u64;
+        // The world the server was last told this game is in free roam in.
+        let mut reported: Option<u64> = None;
         while !self.stop.load(Ordering::Relaxed) {
             if launcher_lost.load(Ordering::Relaxed) {
                 return Err(launcher::REQUIRED.to_string());
+            }
+            // The server lets the player into its world only once the game's story is ended.
+            if self.story()? && reported != Some(epoch) {
+                match connection.report_loaded(epoch) {
+                    Ok(()) => {
+                        tracing::info!("in the server's world (epoch {epoch}) in free roam");
+                        reported = Some(epoch);
+                    }
+                    Err(error) if final_error(&error) => return Err(error.to_string()),
+                    Err(error) => tracing::warn!("reporting free roam failed: {error}"),
+                }
             }
             let started = Instant::now();
             sequence = sequence.wrapping_add(1);
@@ -194,10 +237,13 @@ impl Session {
                         state.snapshot = Some(snapshot);
                     }
                 }
+                Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
                     tracing::warn!("connection lost ({error}); taking the seat back");
                     self.set_status(Status::Connecting);
                     resume(connection, &self.stop)?;
+                    // A seat taken back starts outside the world again.
+                    reported = None;
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });
@@ -207,6 +253,12 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// The server removed the player: taking the seat back would not help.
+fn final_error(error: &romevi_session::Error) -> bool {
+    use romevi_session::Error;
+    matches!(error, Error::Story | Error::Kicked | Error::Banned)
 }
 
 fn resume(connection: &mut Connection, stop: &AtomicBool) -> Result<(), String> {

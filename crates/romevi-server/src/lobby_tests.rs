@@ -173,7 +173,7 @@ fn members_get_checked_motion_and_only_nearby_players() {
         .world_epoch;
     for member in [&near, &far, &other] {
         lobby
-            .request(member, &format!("LOADED {epoch}"))
+            .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
     }
     lobby
@@ -250,7 +250,7 @@ fn hostiles_go_only_to_other_members_near_them_while_fresh() {
         .world_epoch;
     for (member, x) in [(&a, 0.0), (&b, 10.0), (&c, 1000.0)] {
         lobby
-            .request(member, &format!("LOADED {epoch}"))
+            .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
         lobby.request(member, &sync(epoch, 1, x)).expect("pose");
     }
@@ -334,7 +334,7 @@ fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
         .world_epoch;
     for (member, x) in [(&a, 0.0), (&b, 10.0)] {
         lobby
-            .request(member, &format!("LOADED {epoch}"))
+            .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
         lobby
             .request(member, &sync_fighting(epoch, 1, x, 200, 0))
@@ -474,7 +474,9 @@ fn player_damage_can_be_lethal_and_the_dead_cannot_hit() {
         .unwrap()
         .world_epoch;
     for (member, x) in [(&shooter, 0.0), (&target, 10.0)] {
-        shared.request(member, &format!("LOADED {epoch}")).unwrap();
+        shared
+            .request(member, &format!("LOADED {epoch} free-roam"))
+            .unwrap();
         shared
             .request(member, &sync_fighting(epoch, 1, x, 200, 0))
             .unwrap();
@@ -510,7 +512,7 @@ fn self_damage_and_out_of_range_or_old_world_player_hits_are_refused() {
     let shooter = join(shared, &format!("JOIN {VERSION} guest shooter -")).unwrap();
     let target = join(shared, &format!("JOIN {VERSION} guest target -")).unwrap();
     for (member, x) in [(&shooter, 0.0), (&target, 1000.0)] {
-        shared.request(member, "LOADED 0").unwrap();
+        shared.request(member, "LOADED 0 free-roam").unwrap();
         shared
             .request(member, &sync_fighting(0, 1, x, 200, 0))
             .unwrap();
@@ -570,4 +572,42 @@ fn the_owner_and_listed_accounts_are_admins_and_no_one_else() {
     // A portal that does not name the owner leaves only the listed admins.
     server.set_admins(None, ["friend-2".to_owned()]);
     assert_eq!(admins(&server), [false, true, false, false]);
+}
+
+#[test]
+fn only_games_in_free_roam_enter_the_world_and_stuck_ones_are_removed() {
+    let server = bind(4);
+    let shared = &server.shared;
+    let roaming = join(shared, &format!("JOIN {VERSION} guest roaming -")).unwrap();
+    let story = join(shared, &format!("JOIN {VERSION} guest story -")).unwrap();
+
+    // A game that did not end its story is not let into the world.
+    assert!(matches!(
+        shared.request(&story, "LOADED 0"),
+        Err(Error::Story)
+    ));
+    assert!(matches!(
+        shared.request(&story, "LOADED 0 story"),
+        Err(Error::Story)
+    ));
+    assert!(matches!(
+        shared.request(&roaming, "LOADED 0 free-roam extra"),
+        Err(Error::BadFrame)
+    ));
+    shared.request(&roaming, "LOADED 0 free-roam").unwrap();
+
+    // Past the deadline, the one still in its story gives its slot back and is told why.
+    let mut lobby = shared.lobby.lock().unwrap();
+    for seat in lobby.seats.values_mut() {
+        seat.waiting -= FREE_ROAM_WITHIN + Duration::from_secs(1);
+    }
+    shared.expire_lobby(&mut lobby);
+    assert!(lobby.seats.contains_key(&roaming.id));
+    assert!(!lobby.seats.contains_key(&story.id));
+    drop(lobby);
+    assert!(matches!(
+        shared.removals.take(story.connection),
+        Some(Error::Story)
+    ));
+    assert!(shared.removals.take(roaming.connection).is_none());
 }

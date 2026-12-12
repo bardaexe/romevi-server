@@ -156,7 +156,10 @@ fn tick() {
         },
     };
     // SAFETY: as above.
-    if let Err(error) = unsafe { owner.tick(image, || crate::features::tick(image)) } {
+    let verified = state.verified;
+    if let Err(error) =
+        unsafe { owner.tick(image, || crate::features::tick(image, verified, owner.id)) }
+    {
         tracing::error!("framework tick stopped: {error}");
         state.failed = true;
     }

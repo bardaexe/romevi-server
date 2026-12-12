@@ -29,7 +29,10 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 4. Once the player is in the world, the DLL starts its own script thread and asks the launcher to
    join the server. The launcher signs the player in and opens the server's lease; the DLL joins
    with the ticket and lease it gets back.
-5. While playing, the DLL pings the launcher every 2 seconds. When the launcher closes, the player
+5. Once the player is in control for 2 seconds, the DLL ends every game script but its own, every
+   frame: the game's story never runs online (free roam, see GAME.md). When nothing is left to
+   end, it reports free roam to the server, which only then puts the player in its world.
+6. While playing, the DLL pings the launcher every 2 seconds. When the launcher closes, the player
    leaves the server: online play needs the launcher open.
 
 There is no single player and no in-game server browser: the game only ever starts into a server.

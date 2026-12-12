@@ -24,9 +24,9 @@ use std::{
 };
 
 use romevi_session::{
-    Error, Hit, Hostile, MAX_HITS, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, MODE, Motion,
-    PLAYER_ROLE, Player, PlayerId, Seen, VERSION, Wire, Wound, parse_field, validate_key,
-    validate_name, write_police_by,
+    Error, FREE_ROAM, FREE_ROAM_WITHIN, Hit, Hostile, MAX_HITS, MAX_HOSTILES, MAX_HOSTILES_SHOWN,
+    MAX_PLAYERS, MODE, Motion, PLAYER_ROLE, Player, PlayerId, Seen, VERSION, Wire, Wound,
+    parse_field, validate_key, validate_name, write_police_by,
 };
 
 #[macro_use]
@@ -80,8 +80,11 @@ struct Seat {
     connection: u64,
     /// When the connection dropped; the seat is freed after `GRACE`.
     left: Option<Instant>,
-    /// The world epoch this member's title last reported loaded.
+    /// The world epoch this member's title last reported in free roam.
     loaded: Option<u64>,
+    /// Since when the server waits for this member's game to reach free roam
+    /// (joining or taking the seat back); it is removed after `FREE_ROAM_WITHIN`.
+    waiting: Instant,
     motion: MotionCheck,
     /// The hostiles this member last reported near it (`NEARBY`), as the
     /// server accepted them, and when.
@@ -398,7 +401,30 @@ impl Shared {
         self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
     }
     fn expire_lobby(&self, lobby: &mut Lobby) {
-        lobby.expire(Instant::now());
+        let now = Instant::now();
+        lobby.expire(now);
+        // A game still in its story after `FREE_ROAM_WITHIN` gives its slot back.
+        let stuck: Vec<(PlayerId, u64)> = lobby
+            .seats
+            .iter()
+            .filter(|(_, seat)| {
+                seat.left.is_none()
+                    && seat.loaded.is_none()
+                    && now.saturating_duration_since(seat.waiting) >= FREE_ROAM_WITHIN
+            })
+            .map(|(id, seat)| (*id, seat.connection))
+            .collect();
+        for (id, connection) in stuck {
+            warn!(
+                "player",
+                "{} removed · their game did not reach free roam within {} minutes · #{}",
+                lobby.name(id),
+                FREE_ROAM_WITHIN.as_secs() / 60,
+                id.get()
+            );
+            self.removals.remove(connection, moderation::Removal::Story);
+            lobby.remove(id);
+        }
         if self.require_launcher.load(Ordering::Acquire) {
             let revoked = lobby
                 .seats
@@ -656,6 +682,7 @@ impl Shared {
                 connection,
                 left: None,
                 loaded: None,
+                waiting: Instant::now(),
                 motion: MotionCheck::default(),
                 nearby: Vec::new(),
                 nearby_at: None,
@@ -731,6 +758,7 @@ impl Shared {
         seat.left = None;
         seat.spawned = false;
         seat.loaded = None;
+        seat.waiting = Instant::now();
         seat.motion.restart();
         if let Some(player) = lobby.players.get_mut(&id) {
             player.motion = None;
@@ -956,6 +984,16 @@ impl Shared {
             }
             Some("LOADED") => {
                 let epoch: u64 = parse_field(fields.next())?;
+                // Only a game that ended its own story enters the world: every
+                // player is in free roam (see `romevi_session::FREE_ROAM`).
+                if fields.next() != Some(FREE_ROAM) {
+                    debug!(
+                        "player",
+                        "{} reported a world without free roam; refused",
+                        member.id.get()
+                    );
+                    return Err(Error::Story);
+                }
                 if fields.next().is_some() {
                     return Err(Error::BadFrame);
                 }
@@ -965,7 +1003,17 @@ impl Shared {
                 if epoch == lobby.world_epoch
                     && let Some(seat) = lobby.seats.get_mut(&member.id)
                 {
-                    seat.loaded = Some(epoch);
+                    if seat.loaded.is_none() {
+                        info!(
+                            "player",
+                            "{} is in free roam · #{}",
+                            lobby.name(member.id),
+                            member.id.get()
+                        );
+                    }
+                    if let Some(seat) = lobby.seats.get_mut(&member.id) {
+                        seat.loaded = Some(epoch);
+                    }
                 }
                 Ok("OK".into())
             }

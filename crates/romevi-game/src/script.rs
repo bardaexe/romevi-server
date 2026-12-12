@@ -30,7 +30,7 @@ const LEAVE_SCOPE: u64 = 0x6_5FD0;
 pub const HOST_SCRIPT_HASH: u32 = 0x5B5E_EFFE;
 const HOST_RUNNING: u32 = 2;
 /// What the framework's copy must report once set up.
-const OWNED_STATE: u32 = 1;
+pub const OWNED_STATE: u32 = 1;
 pub const OWNED_PRIORITY: u32 = 100;
 
 /// The natives the owner needs before it can start.

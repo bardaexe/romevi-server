@@ -8,7 +8,7 @@
 //!   runs its own avatar, and a correction would fight it); only a spawn or
 //!   teleport the server authorized moves a player far;
 //! - sends other players' motion only to a member whose title has reported
-//!   the current world as loaded (`LOADED <epoch>`), and only for players
+//!   the current world as loaded (`LOADED <epoch> free-roam`), and only for players
 //!   within `INTEREST_RADIUS` of that member's own last pose. Players outside
 //!   it are still listed, without motion, so the client retires their
 //!   replicas.

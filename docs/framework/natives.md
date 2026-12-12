@@ -44,7 +44,7 @@ the framework does with them; see GAME.md for the calling convention.
 | 36 | `F6740262543ACD06` | `+0x3e885a0` | 0x1801ae250, 0x1801bc710 |
 | 37 | `465FE2ABC5781BB4` | `+0x4a82950` | 0x1801bc710, 0x1801bd2c0 |
 | 38 | `32F80E5ECB9E97D7` | `+0x4bd1930` | 0x1801bc710, 0x1801bd2c0 |
-| 39 | `26A8372BB81C7A4F` | `+0x4501320` | 0x1801bc710, 0x1801d3db0, 0x1801e6810 |
+| 39 | `26A8372BB81C7A4F` | `+0x4501320` | 0x1801bc710, 0x1801d3db0, 0x1801e6810, story isolation (0x1801ea860) |
 | 40 | `B41E31626C906982` | `+0x4503140` | 0x1801bc710 |
 | 41 | `158C3F087DC97878` | `+0x3c09f50` | 0x1801adac0, 0x1801ae250, 0x1801bc710 |
 | 42 | `742054EA53D89812` | `+0x3c13be0` | 0x1801ad4c0, 0x1801adac0, 0x1801ae250, 0x1801b90d0 |
@@ -83,9 +83,9 @@ the framework does with them; see GAME.md for the calling convention.
 | 75 | `5E3FC76785AA9EBC` | `+0x4bdb5e0` | catalogued only |
 | 76 | `292E82253C0F6216` | `+0x44604e0` | 0x1801e7a50 |
 | 77 | `895CEAF912BFC7FF` | `+0x44fcdc0` | catalogued only |
-| 78 | `0430B50DC8065BD9` | `+0x3cd48c0` | 0x1801e6810 |
-| 79 | `6F9A64F38E2B40A7` | `+0x3cce040` | 0x1801e6810 |
-| 80 | `93551A734004CA67` | `+0x4503310` | not yet traced |
+| 78 | `0430B50DC8065BD9` | `+0x3cd48c0` | 0x1801e6810, story isolation (0x1801ea860) |
+| 79 | `6F9A64F38E2B40A7` | `+0x3cce040` | 0x1801e6810, story isolation (0x1801ea860) |
+| 80 | `93551A734004CA67` | `+0x4503310` | story isolation (0x1801ea860) |
 | 81 | `D21824F5CAB09D98` | `+0x4460540` | not yet traced |
 | 82 | `62CC82FFB7FEBD6A` | `+0x44c9430` | not yet traced |
 | 83 | `03D84ECC9F9C8B14` | `+0x4a92990` | not yet traced |
@@ -95,8 +95,8 @@ the framework does with them; see GAME.md for the calling convention.
 | 87 | `BF7F4C4E327D05E8` | `+0x44bdb20` | 0x1801fdf90 |
 | 88 | `B8555AB50D3C3625` | `+0x44c2080` | not yet traced |
 | 89 | `84D05DA82C78BBE9` | `+0x44bce30` | not yet traced |
-| 90 | `AD6886E212DF34E0` | `+0x445fe00` | not yet traced |
-| 91 | `13D4BE90ACAD1FDA` | `+0x3cd2f10` | not yet traced |
+| 90 | `AD6886E212DF34E0` | `+0x445fe00` | story isolation (0x1801ea860) |
+| 91 | `13D4BE90ACAD1FDA` | `+0x3cd2f10` | story isolation (0x1801ea860) |
 | 92 | `8B7745B99260A055` | `+0x4bd10a0` | not yet traced |
 | 93 | `5ACCC56D14E3983C` | `+0x3ddf420` | 0x1801a3f50 |
 | 94 | `0D120D5EBD49A211` | `+0x3ddf2c0` | 0x1801a3380, 0x1801a3990 |
