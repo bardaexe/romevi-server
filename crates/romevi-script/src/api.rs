@@ -150,9 +150,11 @@ pub(crate) fn install(
         crate::api::permissions(resource, context.0, aces)?;
         crate::presence::install(resource)?;
         crate::nui::install(resource, context.0)?;
+        crate::natives::install(resource)?;
     } else {
         commands(resource)?;
     }
+    crate::natives::install_hash(resource)?;
     if let Some(game) = game {
         natives(resource, context.0, game)?;
     }

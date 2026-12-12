@@ -818,14 +818,10 @@ fn the_nui_demo_example_starts_and_talks_to_its_page() {
     let heard = |host: &mut Host| {
         // The server's turn: what the scripts said goes to the players' queues.
         host.outgoing();
-        let mut packets = Vec::new();
-        loop {
-            let bytes = host.pull(1);
-            if bytes.is_empty() {
-                return packets;
-            }
-            packets.push(ToClient::decode(&bytes).unwrap());
-        }
+        let bytes = host.pull(1);
+        romevi_session::packet::lines(&bytes)
+            .map(|line| ToClient::decode(line).unwrap())
+            .collect::<Vec<_>>()
     };
     let call = |host: &mut Host, name: &str, id: u64| {
         let packet = ToServer::NuiCallback {

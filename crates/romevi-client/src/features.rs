@@ -32,6 +32,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = SESSION.get_or_init(Session::start);
     session.publish(player::local(image));
     free_roam(image, verified, owner, session);
+    // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
+    unsafe { crate::natives::tick(image) };
     // Other players are drawn from `session.take_snapshot()` once guests are in.
 }
 

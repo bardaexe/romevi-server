@@ -132,6 +132,14 @@ pub enum Outbound {
         focus: bool,
         cursor: bool,
     },
+    /// `InvokeNative`: run the native `hash` in the player's game (-1: everyone's). `id` 0:
+    /// no answer is wanted; otherwise `Runtime::native_result` takes it.
+    Native {
+        target: i64,
+        id: u64,
+        hash: u64,
+        args: Vec<serde_json::Value>,
+    },
     /// What a `RegisterNUICallback` handler answered the page with.
     NuiReply {
         player: u64,
@@ -177,6 +185,8 @@ pub(crate) struct State {
     pub presence: BTreeMap<i64, crate::Presence>,
     /// What the resource's page may call (`RegisterNUICallback`), by name.
     pub nui: BTreeMap<String, Function>,
+    /// Natives sent to a player's game whose answer a script waits for, by call id.
+    pub natives: BTreeMap<u64, crate::natives::Waiting>,
 }
 
 impl State {
@@ -324,6 +334,7 @@ impl Runtime {
                 hooks: Vec::new(),
                 presence: BTreeMap::new(),
                 nui: BTreeMap::new(),
+                natives: BTreeMap::new(),
             })),
             game: game.clone(),
         };
@@ -609,6 +620,7 @@ impl Runtime {
         for error in errors {
             self.record(error);
         }
+        self.expire_natives(now);
     }
 
     pub fn drain(&mut self) -> Vec<Outbound> {

@@ -38,6 +38,18 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 There is no single player and no in-game server browser: the game only ever starts into a server.
 
+## Natives the server runs
+
+A server script's `InvokeNative(player, native, ...)` reaches the game as a packet
+(`ToClient::Native`, the native by its hash). The session thread queues it
+(`romevi-client/src/natives.rs`); the frame tick runs the queue inside the framework's script
+scope, at most 256 a frame: the native is looked up in the build's table
+(`romevi_session::natives`, the same file the server checked the call against), refused if the
+table refuses it, its arguments laid out as the script VM lays them out (an entity and a vector
+two cells each; a pointer parameter only ever a string or a buffer made here, never a number the
+server sent), its handler checked to identify itself, and called. What it returned goes back
+with the next `PUSH` when the server asked for an answer.
+
 ## Pages (NUI)
 
 A resource's page (`ui_page`, see `docs/HOSTING.md`) is drawn over the game. Nothing of a page

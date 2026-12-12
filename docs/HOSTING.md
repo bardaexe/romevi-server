@@ -84,6 +84,9 @@ spawn points are all resources. It gives them these:
   server script talks to it: `SendNUIMessage(player, data)`,
   `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.
   See [Pages over the game (NUI)](#pages-over-the-game-nui).
+- **Game natives.** A server script runs any of the game's script natives in a player's
+  game: `InvokeNative(player, 'SET_ENTITY_HEADING', ped, 90.0)`. See
+  [Game natives](#game-natives).
 - **Discord.** The `SetRichPresence` family sets what a player's Discord profile shows
   while they play here. See [Discord Rich Presence](#discord-rich-presence).
 
@@ -464,6 +467,64 @@ What to know:
 `examples/resources/[examples]/nui-demo` in the server's source (and in the package's
 `resources/[examples]`) is a complete small resource: `ensure nui-demo`, join, and run
 `nui-demo <player id>` on the console.
+
+## Game natives
+
+The game's own script functions (natives: `SET_ENTITY_HEALTH`, `GET_ENTITY_COORDS`, the
+6,829 of the supported build) run in a player's game, never on the server. On FiveM a client
+script calls them; on ROME VI the **server** script does, naming the player whose game runs
+it:
+
+| Function | Does |
+|---|---|
+| `InvokeNative(player, native, ...)` | Runs it in that player's game. Nothing comes back. `-1`: in every player's game |
+| `InvokeNative(player, native, ..., function(ok, ...) end)` | Runs it and calls the function with what it returned (`ok` true), or with why it could not run (`ok` false, then the reason) |
+| `AwaitNative(player, native, ...)` | Runs it and returns what it returned. Inside `CreateThread` only (it waits); an error when the game could not run it |
+| `NativeOut(kind)` | An argument for a parameter the native writes into (`'int'`, `'float'`, `'bool'`, `'vector3'`, `'entity'`, or a number of cells); what it wrote comes back after the native's own result |
+| `GetHashKey(name)` | The game's hash of a name (`GetHashKey('adder')`) |
+
+```lua
+RegisterCommand('heal', function(player)
+    CreateThread(function()
+        local ped = AwaitNative(player, 'PLAYER_PED_ID')
+        local coords = AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)
+        print(('%s is at %.1f %.1f %.1f'):format(GetPlayerName(player), coords.x, coords.y, coords.z))
+        InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200)
+    end)
+end, false)
+```
+
+- **Names.** Any name [the reference](natives/README.md) lists, in either spelling
+  (`SET_ENTITY_HEALTH` or FiveM's `SetEntityHealth`), or the hash as a string
+  (`'0x742054EA53D89812'`). A name that starts with `_` was proposed by somebody without
+  proof, and 11 natives have no name yet and go by their hash. These are GTA VI's natives:
+  many share a name with GTA V's, and some of those take other arguments. The reference
+  gives each one's parameters as far as they are known.
+- **Arguments** are checked against the reference before anything is sent, and a mistake is
+  an error in your script naming the parameter. Numbers, `true`/`false`, strings. A `Vector3`
+  is three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be its name
+  (`'adder'`); arguments left off the end are zero.
+- **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game: a native
+  gives you a handle (a string of 32 hex digits) that you hand to the next native, in the
+  same player's game. No entity is `nil`. A handle means nothing in another player's game.
+- **Results**: a `Vector3` is a table with `x`, `y`, `z`; `BOOL` is `true`/`false`; a native
+  that returns nothing gives nothing.
+- **Pointers.** Where a native takes a pointer, give a string, or `NativeOut(kind)` for one
+  it fills (left off the end, the game makes room by itself). A script never passes an
+  address, so it cannot aim a native at memory of its choosing.
+- **It is not instant.** The call travels to the player's game, runs on its next frame and
+  the answer travels back: up to about half a second, and 10 seconds at most before
+  `AwaitNative` gives up (the player left, or their game is still loading). Do not ask every
+  frame: tell the game what to do (`InvokeNative` with no callback costs one message), and
+  ask only for what the server cannot know. What the server already tracks (who is online,
+  where players are: `GetEntityCoords(source)`, `GetPlayers()`) needs no native.
+- **Trust.** The answer comes from the player's game, and a cheater controls their game.
+  Use natives to show and to do; decide money, items and permissions from what the server
+  itself knows.
+- **Care.** A native runs in the player's game exactly as given. Wrong arguments to the
+  wrong native can crash that game; the two natives known to always crash it are refused.
+  Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
+  after that.
 
 ## Discord Rich Presence
 

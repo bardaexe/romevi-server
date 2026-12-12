@@ -479,48 +479,66 @@ impl Host {
         }
     }
 
-    /// The next packet for `source`'s game, or nothing (`PULL`).
+    /// The packets that wait for `source`'s game, oldest first, one a line: as many as fit in
+    /// one answer (always at least one), or nothing (`PULL`).
     pub fn pull(&mut self, source: u64) -> Vec<u8> {
         let Some((queue, bytes)) = self.packets.get_mut(&source) else {
             return Vec::new();
         };
-        let packet = queue.pop_front().unwrap_or_default();
-        *bytes = bytes.saturating_sub(packet.len());
-        packet
+        let mut answer = Vec::new();
+        while let Some(next) = queue.front() {
+            if !answer.is_empty() {
+                if answer.len() + 1 + next.len() > packet::MAX_PACKET {
+                    break;
+                }
+                answer.push(b'\n');
+            }
+            *bytes = bytes.saturating_sub(next.len());
+            answer.extend_from_slice(next);
+            queue.pop_front();
+        }
+        answer
     }
 
-    /// A packet from `source`'s game (`PUSH`).
+    /// Packets from `source`'s game, one a line (`PUSH`).
     pub fn push(&mut self, source: u64, bytes: &[u8]) -> Result<(), Error> {
         if !self.players.contains_key(&source) {
             return Err(Error::BadFrame);
         }
-        let now = Instant::now();
-        let rate = self.pushes.entry(source).or_default();
-        while rate
-            .front()
-            .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
-        {
-            rate.pop_front();
-        }
-        if rate.len() >= packet::MAX_PER_SECOND {
-            return Err(Error::Rate);
-        }
-        rate.push_back(now);
-        match ToServer::decode(bytes)? {
-            ToServer::NuiCallback {
-                resource,
-                name,
-                id,
-                body,
-            } => {
-                // Only a running resource's own page calls it back.
-                if self.bundle(&resource)?.ui.is_none() {
-                    return Err(Error::Resource);
+        for line in packet::lines(bytes) {
+            match ToServer::decode(line)? {
+                ToServer::NuiCallback {
+                    resource,
+                    name,
+                    id,
+                    body,
+                } => {
+                    let now = Instant::now();
+                    let rate = self.pushes.entry(source).or_default();
+                    while rate
+                        .front()
+                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
+                    {
+                        rate.pop_front();
+                    }
+                    if rate.len() >= packet::MAX_PER_SECOND {
+                        return Err(Error::Rate);
+                    }
+                    rate.push_back(now);
+                    // Only a running resource's own page calls it back.
+                    if self.bundle(&resource)?.ui.is_none() {
+                        return Err(Error::Resource);
+                    }
+                    self.runtime
+                        .nui_callback(&resource, &name, (source, id), &body);
                 }
-                self.runtime
-                    .nui_callback(&resource, &name, (source, id), &body);
+                // Only an answer a script waits for, from the game it asked, is taken: a game
+                // cannot make one up, answer for another player, or answer twice.
+                ToServer::NativeResult { id, error, results } => {
+                    self.runtime
+                        .native_result(source, id, error.as_deref(), &results);
+                }
             }
-            ToServer::NativeResult { .. } => {}
         }
         Ok(())
     }
@@ -528,7 +546,7 @@ impl Host {
     /// Queue `packet` for `target`'s game (-1: every player's).
     fn send(&mut self, target: i64, packet: &ToClient) {
         let Ok(bytes) = packet.encode() else {
-            warn!("nui", "a packet was too large to send and was dropped");
+            warn!("resource", "a packet was too large to send and was dropped");
             return;
         };
         let ids: Vec<u64> = self
@@ -547,7 +565,7 @@ impl Host {
                     *size = size.saturating_sub(dropped.len());
                 }
                 warn!(
-                    "nui",
+                    "resource",
                     "player {id}'s packet queue is full; the oldest packet was dropped"
                 );
             }
@@ -768,6 +786,23 @@ impl Host {
                                 },
                             );
                         }
+                    }
+                    Outbound::Native {
+                        target,
+                        id,
+                        hash,
+                        args,
+                    } => {
+                        // By its hash: the game looks it up in its own table, whatever names
+                        // this server's table knows it by.
+                        self.send(
+                            target,
+                            &ToClient::Native {
+                                id,
+                                name: format!("0x{hash:016X}"),
+                                args,
+                            },
+                        );
                     }
                     Outbound::NuiReply {
                         player,

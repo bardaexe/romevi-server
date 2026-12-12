@@ -5,6 +5,7 @@ pub mod attach;
 mod features;
 pub mod launcher;
 mod log;
+mod natives;
 pub mod nui;
 mod pages;
 pub mod session;

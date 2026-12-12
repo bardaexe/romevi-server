@@ -1,0 +1,491 @@
+//! Game natives from the server: a server script names a native and a player, and that
+//! player's game runs it.
+//!
+//! - `InvokeNative(player, native, ...)`: run it; nothing comes back. `-1`: in every player's
+//!   game.
+//! - `InvokeNative(player, native, ..., function(ok, ...) end)`: run it and call the function
+//!   with what it returned (`ok` true), or with why it could not run (`ok` false).
+//! - `AwaitNative(player, native, ...)`: run it and return what it returned; inside
+//!   `CreateThread` only, because it waits. An error if the game could not run it.
+//! - `NativeOut(kind)`: an argument for a parameter the native writes into; what it wrote
+//!   comes back after the native's own result.
+//! - `GetHashKey(name)`: the game's hash of a name.
+//!
+//! `native` is any name the table knows, in any spelling (`SET_ENTITY_HEALTH`,
+//! `SetEntityHealth`), or its hash as a string (`'0x6C660BB25792A0F9'`). The arguments are
+//! checked against the table here, where the script can see the mistake.
+use crate::runtime::{Outbound, Resource, Runtime};
+use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use romevi_session::natives;
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
+
+/// The most calls one resource waits on at a time.
+const WAITING: usize = 512;
+/// The most calls one resource queues between two server turns.
+const QUEUED: usize = 1024;
+/// How long a game has to answer.
+pub(crate) const PATIENCE: Duration = Duration::from_secs(10);
+
+/// Ids for calls that want an answer; 0 means none is wanted.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+
+/// A call a script waits on.
+pub(crate) struct Waiting {
+    pub player: u64,
+    pub handler: Function,
+    pub native: &'static str,
+    pub due: Duration,
+}
+
+const AWAIT: &str = r#"
+local invoke, pack, unpack, select, error = InvokeNative, table.pack, table.unpack, select, error
+return function(player, native, ...)
+    local count = select('#', ...)
+    local args = pack(...)
+    local answer
+    args[count + 1] = function(...) answer = pack(...) end
+    invoke(player, native, unpack(args, 1, count + 1))
+    while not answer do Wait(0) end
+    if not answer[1] then error(answer[2], 2) end
+    return unpack(answer, 2, answer.n)
+end
+"#;
+
+/// A result as a script sees it: no entity and no value are `nil`.
+fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
+    if value.is_null() {
+        Ok(Value::Nil)
+    } else {
+        lua.to_value(value)
+    }
+}
+
+pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let globals = lua.globals();
+    let state = Arc::clone(&resource.state);
+    globals.set(
+        "InvokeNative",
+        lua.create_function(
+            move |lua, (player, name, mut args): (i64, mlua::String, MultiValue)| {
+                let name = name.to_str()?;
+                let Some(native) = natives::table().find(&name) else {
+                    return Err(mlua::Error::runtime(format!(
+                        "`{}` is not a native of this game build (docs/natives lists them)",
+                        &*name
+                    )));
+                };
+                let handler = match args.back() {
+                    Some(Value::Function(_)) => match args.pop_back() {
+                        Some(Value::Function(handler)) => Some(handler),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if player != -1 && player <= 0 || handler.is_some() && player == -1 {
+                    return Err(mlua::Error::runtime(format!(
+                        "a player is required first: InvokeNative(player, '{}', ...); -1 for everyone when no result is wanted",
+                        native.name
+                    )));
+                }
+                let given = args
+                    .into_iter()
+                    .map(|value| lua.from_value(value))
+                    .collect::<mlua::Result<Vec<serde_json::Value>>>()?;
+                let args = natives::prepare(native, &given).map_err(mlua::Error::runtime)?;
+                let mut state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                if state.outgoing.len() >= QUEUED {
+                    return Err(mlua::Error::runtime(
+                        "too many natives at once: spread them over Wait(0)",
+                    ));
+                }
+                let id = match handler {
+                    Some(handler) => {
+                        if state.natives.len() >= WAITING {
+                            return Err(mlua::Error::runtime(
+                                "too many natives are waiting for an answer",
+                            ));
+                        }
+                        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+                        let due = state.now.saturating_add(PATIENCE);
+                        state.natives.insert(
+                            id,
+                            Waiting {
+                                player: player as u64,
+                                handler,
+                                native: native.name,
+                                due,
+                            },
+                        );
+                        id
+                    }
+                    None => 0,
+                };
+                state.outgoing.push_back(Outbound::Native {
+                    target: player,
+                    id,
+                    hash: native.hash,
+                    args,
+                });
+                Ok(())
+            },
+        )?,
+    )?;
+    globals.set("AwaitNative", lua.load(AWAIT).eval::<Function>()?)?;
+    globals.set(
+        "NativeOut",
+        lua.create_function(|lua, kind: Value| {
+            let out = lua.create_table()?;
+            out.set(
+                "out",
+                match kind {
+                    Value::Nil => Value::String(lua.create_string("int")?),
+                    other => other,
+                },
+            )?;
+            Ok(out)
+        })?,
+    )?;
+    let citizen: mlua::Table = globals.get("Citizen")?;
+    citizen.set(
+        "InvokeNative",
+        lua.create_function(|_, _: MultiValue| -> mlua::Result<()> {
+            Err(mlua::Error::runtime(
+                "natives run in a player's game: InvokeNative(player, native, ...) (docs/HOSTING.md, Game natives)",
+            ))
+        })?,
+    )
+}
+
+/// `GetHashKey`, on both sides.
+pub(crate) fn install_hash(resource: &Resource) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    lua.globals().set(
+        "GetHashKey",
+        lua.create_function(|_, name: mlua::String| Ok(natives::joaat(&name.to_str()?)))?,
+    )
+}
+
+impl Runtime {
+    /// What a player's game answered a native with: hand it to the script that waits.
+    /// Returns whether anyone was waiting for `id` from `player`.
+    pub fn native_result(
+        &mut self,
+        player: u64,
+        id: u64,
+        error: Option<&str>,
+        results: &[serde_json::Value],
+    ) -> bool {
+        let found = self.resources.iter().find_map(|(name, resource)| {
+            let mut state = resource.state.lock().ok()?;
+            if state.natives.get(&id)?.player != player {
+                return None;
+            }
+            state
+                .natives
+                .remove(&id)
+                .map(|waiting| (name.clone(), waiting))
+        });
+        let Some((name, waiting)) = found else {
+            return false;
+        };
+        self.answer(&name, waiting, error, results);
+        true
+    }
+
+    /// Tell the scripts whose natives got no answer in time.
+    pub(crate) fn expire_natives(&mut self, now: Duration) {
+        let mut late = Vec::new();
+        for (name, resource) in &self.resources {
+            let Ok(mut state) = resource.state.lock() else {
+                continue;
+            };
+            let ids: Vec<u64> = state
+                .natives
+                .iter()
+                .filter(|(_, waiting)| waiting.due <= now)
+                .map(|(id, _)| *id)
+                .collect();
+            for id in ids {
+                if let Some(waiting) = state.natives.remove(&id) {
+                    late.push((name.clone(), waiting));
+                }
+            }
+        }
+        for (name, waiting) in late {
+            self.answer(
+                &name,
+                waiting,
+                Some("the player's game did not answer (they left, or it is still loading)"),
+                &[],
+            );
+        }
+    }
+
+    fn answer(
+        &mut self,
+        name: &str,
+        waiting: Waiting,
+        error: Option<&str>,
+        results: &[serde_json::Value],
+    ) {
+        let Some(resource) = self.resources.get(name) else {
+            return;
+        };
+        let lua = &resource.vm.lua;
+        let result = (|| {
+            let mut args = MultiValue::new();
+            match error {
+                Some(error) => {
+                    args.push_back(Value::Boolean(false));
+                    args.push_back(Value::String(
+                        lua.create_string(format!("{}: {error}", waiting.native))?,
+                    ));
+                }
+                None => {
+                    args.push_back(Value::Boolean(true));
+                    for value in results {
+                        args.push_back(to_lua(lua, value)?);
+                    }
+                }
+            }
+            lua.globals().set("source", waiting.player)?;
+            let thread = lua.create_thread(waiting.handler)?;
+            resource.vm.resume(&thread, args)?;
+            if thread.status() == mlua::ThreadStatus::Resumable {
+                return Err(mlua::Error::runtime(
+                    "a native's callback must schedule Wait in CreateThread",
+                ));
+            }
+            Ok(())
+        })();
+        let reset = lua.globals().set("source", 0);
+        if let Err(error) = result.and(reset) {
+            self.record(format!("{name}/native {}: {error}", waiting.native));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Outbound, Runtime, Side};
+    use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
+    use serde_json::json;
+    use std::{collections::BTreeMap, time::Duration};
+
+    fn resource(script: &str) -> CachedResource {
+        let files = BTreeMap::from([
+            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("main.lua".into(), script.as_bytes().to_vec()),
+        ]);
+        CachedResource {
+            info: ResourceInfo {
+                name: "game".into(),
+                version_hash: version_hash(&files),
+            },
+            files,
+        }
+    }
+
+    fn started(script: &str) -> Runtime {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime.start(&resource(script), None).unwrap();
+        runtime
+    }
+
+    const PED: &str = "000000000000000A000000000000000B";
+
+    #[test]
+    fn a_native_is_sent_to_the_player_named_first_by_any_spelling() {
+        let mut runtime = started(&format!(
+            r#"
+            InvokeNative(3, 'SET_ENTITY_HEADING', '{PED}', 90)
+            InvokeNative(-1, 'SetEntityCoordsNoOffset', nil, 1.5, 2, 3, false, false, false, 1.0)
+            InvokeNative(4, '0xBA3B9AE430D463F9', '{PED}', 12.5)
+            "#
+        ));
+        let out = runtime.drain();
+        assert_eq!(out.len(), 3);
+        let Outbound::Native {
+            target,
+            id,
+            hash,
+            args,
+        } = &out[0]
+        else {
+            panic!("{:?}", out[0]);
+        };
+        assert_eq!((*target, *id, *hash), (3, 0, 0xBA3B_9AE4_30D4_63F9));
+        assert_eq!(*args, [json!(PED), json!(90.0)]);
+        assert!(
+            matches!(&out[1], Outbound::Native { target: -1, id: 0, args, .. }
+            if args[0].is_null() && args[1] == json!({"x": 1.5, "y": 2.0, "z": 3.0}))
+        );
+        assert!(
+            matches!(&out[2], Outbound::Native { target: 4, hash, .. } if *hash == 0xBA3B_9AE4_30D4_63F9)
+        );
+    }
+
+    #[test]
+    fn mistakes_are_refused_where_the_script_can_read_them() {
+        for (script, expected) in [
+            ("InvokeNative(1, 'MAKE_IT_RAIN_MONEY')", "not a native"),
+            (
+                "InvokeNative('SET_ENTITY_HEADING', 1, 90)",
+                "number", // the player comes first
+            ),
+            (
+                "InvokeNative(0, 'SET_ENTITY_HEADING', nil, 90)",
+                "a player is required first",
+            ),
+            (
+                "InvokeNative(1, 'SET_ENTITY_HEADING', nil, 90, 1)",
+                "takes 2 arguments: void SET_ENTITY_HEADING(Entity entity, float heading)",
+            ),
+            (
+                "InvokeNative(1, 'SET_ENTITY_HEADING', 77, 90)",
+                "argument 1 (`Entity entity`)",
+            ),
+            (
+                "InvokeNative(-1, 'GET_ENTITY_HEADING', nil, function() end)",
+                "a player is required first",
+            ),
+            ("InvokeNative(1, 'VI_CRASH_NOW_INT', 1)", "refused"),
+            (
+                "Citizen.InvokeNative(0x1234, 1)",
+                "InvokeNative(player, native, ...)",
+            ),
+        ] {
+            let error = Runtime::new(Side::Server)
+                .start(&resource(script), None)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(expected), "{script}: {error}");
+        }
+    }
+
+    #[test]
+    fn results_reach_the_callback_and_the_waiting_thread() {
+        let mut runtime = started(&format!(
+            r#"
+            InvokeNative(3, 'GET_ENTITY_COORDS', '{PED}', true, function(ok, coords)
+                print(('callback %s %.1f %.1f %.1f for %d'):format(tostring(ok), coords.x, coords.y, coords.z, source))
+            end)
+            CreateThread(function()
+                local heading = AwaitNative(3, 'GetEntityHeading', '{PED}')
+                print('heading ' .. heading)
+                local ped = AwaitNative(3, 'PLAYER_PED_ID')
+                print('ped ' .. tostring(ped))
+                local ok, why = pcall(AwaitNative, 3, 'GET_ENTITY_HEADING', ped)
+                print('failed ' .. tostring(ok) .. ' ' .. why)
+            end)
+            "#
+        ));
+        let sent = |runtime: &mut Runtime| -> Vec<(u64, u64)> {
+            runtime
+                .drain()
+                .into_iter()
+                .filter_map(|out| match out {
+                    Outbound::Native { id, hash, .. } => Some((id, hash)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let logged = |runtime: &mut Runtime| -> Vec<String> {
+            runtime
+                .drain()
+                .into_iter()
+                .filter_map(|out| match out {
+                    Outbound::Log { message, .. } => Some(message),
+                    _ => None,
+                })
+                .collect()
+        };
+        let calls = sent(&mut runtime);
+        assert_eq!(calls.len(), 1);
+        assert_ne!(calls[0].0, 0);
+        // Another player's game cannot answer for this one; an unknown id is nobody's.
+        assert!(!runtime.native_result(4, calls[0].0, None, &[]));
+        assert!(!runtime.native_result(3, calls[0].0 + 1000, None, &[]));
+        assert!(runtime.native_result(
+            3,
+            calls[0].0,
+            None,
+            &[json!({"x": 1.0, "y": 2.0, "z": 3.5})]
+        ));
+        assert!(!runtime.native_result(3, calls[0].0, None, &[]), "once");
+        assert_eq!(logged(&mut runtime), ["callback true 1.0 2.0 3.5 for 3"]);
+
+        // The thread: each AwaitNative sends, waits and goes on with the answer.
+        runtime.tick(Duration::from_millis(10), Duration::from_millis(50));
+        let calls = sent(&mut runtime);
+        assert_eq!(calls.len(), 1);
+        runtime.tick(Duration::from_millis(20), Duration::from_millis(50));
+        assert!(runtime.native_result(3, calls[0].0, None, &[json!(271.5)]));
+        runtime.tick(Duration::from_millis(30), Duration::from_millis(50));
+        let out = runtime.drain();
+        assert!(
+            matches!(&out[0], Outbound::Log { message, .. } if message == "heading 271.5"),
+            "{out:?}"
+        );
+        let Some(Outbound::Native { id, .. }) = out.get(1) else {
+            panic!("{out:?}");
+        };
+        // No entity is nil; handing nil on is fine, and a refusal from the game is an error.
+        assert!(runtime.native_result(3, *id, None, &[json!(null)]));
+        runtime.tick(Duration::from_millis(40), Duration::from_millis(50));
+        let out = runtime.drain();
+        assert!(matches!(&out[0], Outbound::Log { message, .. } if message == "ped nil"));
+        let Some(Outbound::Native { id, .. }) = out.get(1) else {
+            panic!("{out:?}");
+        };
+        assert!(runtime.native_result(3, *id, Some("this game build has no such native"), &[]));
+        runtime.tick(Duration::from_millis(50), Duration::from_millis(50));
+        let logs = logged(&mut runtime);
+        assert_eq!(logs.len(), 1);
+        assert!(
+            logs[0].starts_with("failed false")
+                && logs[0].contains("GET_ENTITY_HEADING: this game build has no such native"),
+            "{logs:?}"
+        );
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    }
+
+    #[test]
+    fn a_game_that_never_answers_is_given_up_on() {
+        let mut runtime = started(
+            r#"
+            InvokeNative(3, 'PLAYER_PED_ID', function(ok, why) print(tostring(ok) .. ' ' .. why) end)
+            "#,
+        );
+        runtime.drain();
+        runtime.tick(Duration::from_secs(9), Duration::from_millis(50));
+        assert!(runtime.drain().is_empty());
+        runtime.tick(Duration::from_secs(11), Duration::from_millis(50));
+        let out = runtime.drain();
+        assert!(
+            matches!(&out[0], Outbound::Log { message, .. }
+                if message.starts_with("false PLAYER_PED_ID: the player's game did not answer")),
+            "{out:?}"
+        );
+    }
+
+    #[test]
+    fn out_parameters_and_hashes_have_their_words() {
+        let mut runtime = started(
+            r#"
+            assert(GetHashKey('adder') == 0xB779A091)
+            assert(NativeOut('vector3').out == 'vector3' and NativeOut().out == 'int' and NativeOut(4).out == 4)
+            "#,
+        );
+        assert!(runtime.drain().is_empty());
+    }
+}

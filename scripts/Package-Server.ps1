@@ -14,6 +14,8 @@ New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -LiteralPath $binary -Destination $destination
 foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
+# The natives reference README.md links to (natives/README.md).
+Copy-Item -LiteralPath (Join-Path $repo 'docs\natives') -Destination (Join-Path $destination 'natives') -Recurse
 # Only declared source resources ship. No working databases, configs or keys.
 # The package gets an empty resources folder when the repo has none (CI: resources/ is not in git).
 $resources=Join-Path $repo 'resources'

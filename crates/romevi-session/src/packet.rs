@@ -1,8 +1,9 @@
 //! Packets: what the server and a player's game tell each other beyond events (protocol 11).
 //!
 //! Events are small and ride in `STATE`. A packet is one JSON document of up to
-//! [`MAX_PACKET`] bytes, sent as raw bytes after its frame: the game takes the server's with
-//! `PULL` when `STATE` says some wait (`+<count>`), and sends its own with `PUSH`. They carry
+//! [`MAX_PACKET`] bytes on one line, sent as raw bytes after its frame: the game takes the
+//! server's with `PULL` when `STATE` says some wait (`+<count>`), and sends its own with
+//! `PUSH`. One `PULL` or `PUSH` carries several, a line each, up to [`MAX_PACKET`] bytes. They carry
 //! what a page (NUI) is told and what it calls back with, and the natives the server runs in a
 //! player's game with their results.
 use crate::Error;
@@ -12,11 +13,19 @@ use serde_json::Value;
 /// The largest packet, encoded.
 pub const MAX_PACKET: usize = 256 * 1024;
 /// The most packets kept for a player who has not taken them yet.
-pub const MAX_PENDING: usize = 256;
+pub const MAX_PENDING: usize = 1024;
 /// The most bytes kept for a player who has not taken them yet.
 pub const MAX_PENDING_BYTES: usize = 4 * 1024 * 1024;
-/// The most packets a game may send in a second.
+/// The most callbacks a game may send in a second. (A native's result is not counted: the
+/// server only takes the ones it asked for.)
 pub const MAX_PER_SECOND: usize = 60;
+
+/// The packets in the bytes of one `PULL` or `PUSH`: one a line.
+pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
+    bytes
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+}
 
 /// From the server to a player's game.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

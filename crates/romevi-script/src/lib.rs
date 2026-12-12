@@ -7,6 +7,7 @@ mod exports;
 mod failure;
 pub mod manifest;
 pub mod native;
+mod natives;
 mod nui;
 mod output;
 pub mod presence;

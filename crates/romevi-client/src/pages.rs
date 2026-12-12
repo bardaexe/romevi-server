@@ -1,9 +1,10 @@
 //! Keeping the pages (NUI) of the server's resources up to date, on the session thread: which
 //! resources have a page, downloading what is missing a piece at a time between two
-//! synchronisations, and carrying what the server and the pages say to each other.
+//! synchronisations, and carrying what the server and the pages say to each other. The
+//! server's packets all come this way, so the natives it runs here and their answers do too.
 use romevi_session::{
     Connection, Error,
-    packet::ToServer,
+    packet::{ToClient, ToServer},
     resource::ui_cache::{Download, UiCache},
 };
 use std::{
@@ -48,12 +49,14 @@ impl Pages {
     /// The connection was lost and taken back: the server starts over with this game.
     pub fn reconnected(&mut self) {
         crate::nui::release_focus();
+        crate::natives::clear();
         self.listed = None;
         self.downloading = None;
     }
 
     /// The game left: no page stays.
     pub fn close(&mut self) {
+        crate::natives::clear();
         for resource in crate::nui::pages().into_keys() {
             crate::nui::unload(&resource);
         }
@@ -141,8 +144,12 @@ impl Pages {
         // A page that waits for an answer is worth a question to the server even when the
         // last (possibly older) state did not announce packets.
         if packets > 0 || crate::nui::waiting() {
-            for _ in 0..packets.clamp(1, 8) {
+            // One PULL brings many; this is at most 8 questions to the server in a turn.
+            for _ in 0..packets.clamp(1, 512) {
                 match connection.pull()? {
+                    Some(ToClient::Native { id, name, args }) => {
+                        crate::natives::request(id, name, args);
+                    }
                     Some(packet) => {
                         if !crate::nui::deliver(packet) {
                             tracing::debug!("a packet this game does not handle was dropped");
@@ -165,6 +172,21 @@ impl Pages {
                 }
                 Err(error) => {
                     crate::nui::fail(id, 503, "the connection to the server was lost");
+                    return Err(error);
+                }
+            }
+        }
+        // What the natives the server ran gave back.
+        let mut answers = crate::natives::answers();
+        while !answers.is_empty() {
+            match connection.push_all(&answers) {
+                Ok(sent) => {
+                    answers.drain(..sent.max(1));
+                }
+                // An answer the server no longer waits for is nobody's loss.
+                Err(Error::Rate | Error::Resource | Error::BadFrame) => break,
+                Err(error) => {
+                    crate::natives::unsent(answers);
                     return Err(error);
                 }
             }

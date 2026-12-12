@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Build ROME VI's table of the game's script natives and its reference pages.
+
+    python tools/natives/generate.py --nova <nova-america checkout>
+        [--vise <VISE profiles/natives.1.0.2.1.json>] [--hashdb <gta6-hash-database data/natives/natives.tsv>]
+        [--note "VISE=<commit>" ...]
+
+Writes crates/romevi-session/data/natives.tsv (what the server and the game both read) and
+docs/natives/ (one page a namespace). Nothing else is read or downloaded; see NOTICE.md beside
+this file for where each input comes from and under which licence.
+
+One row a native, tab separated:
+
+    hash  rva  namespace  name  confidence  return  parameters  aliases  flags
+
+- hash: the native's 64-bit id; rva: its handler's offset in the game image (build 1.0.2.1).
+- name: the best name known, `_0x<hash>` when nobody has named it. A leading `_` marks a name
+  somebody proposed without proof.
+- confidence: how the name is known (the source's own word), prefixed with the source when it
+  is not the primary table: `vise:named`, `vise:proposed`.
+- return: `Type` or `Type/cells` when it fills more result cells than its type usually does.
+- parameters: `name:Type` separated by commas.
+- aliases: other names for the same native, separated by commas.
+- flags: `deny` for a native that must never be called (it crashes the game or writes through
+  a pointer it is not given).
+"""
+import argparse
+import csv
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BUILD = "1.0.2.1 (PE timestamp 1794606036)"
+NAME = re.compile(r"^_?[A-Z0-9][A-Z0-9_]*$")
+UNNAMED = re.compile(r"^_?0[xX][0-9A-Fa-f]{16}$")
+# How many result cells each kind of value fills.
+TWO_CELLS = {"Entity", "Ped", "Vehicle", "Object", "Pickup", "Vector3"}
+
+
+def squash(name):
+    """How names are compared: SET_ENTITY_HEALTH, SetEntityHealth and _SET_ENTITY_HEALTH are one."""
+    return name.replace("_", "").upper()
+
+
+def clean(name, index):
+    name = re.sub(r"[^A-Za-z0-9_]", "", name or "")
+    return name or f"arg{index}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--nova", required=True, type=Path)
+    parser.add_argument("--vise", type=Path)
+    parser.add_argument("--hashdb", type=Path)
+    parser.add_argument("--note", action="append", default=[], help="a `source=revision` line for the header")
+    parser.add_argument("--out", type=Path, default=ROOT / "crates/romevi-session/data/natives.tsv")
+    parser.add_argument("--docs", type=Path, default=ROOT / "docs/natives")
+    args = parser.parse_args()
+
+    bindings = json.loads((args.nova / "assets/natives/1794606036.json").read_text(encoding="utf-8"))["natives"]
+    reviewed = [
+        json.loads(line)
+        for line in (args.nova / "assets/natives/reviewed-natives.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+    # The primary table: one row a handler, typed. `bindings` adds what must not be called and
+    # the earlier spellings of a name.
+    natives = {}
+    for row in reviewed:
+        key = int(row["hash"], 16)
+        parameters = [(clean(p["name"], i), p["type"]) for i, p in enumerate(row["parameters"])]
+        if sum(p["vm_cells"] for p in row["parameters"]) != row["arg_cells"]:
+            sys.exit(f"{row['name']}: its parameters do not add up to its argument cells")
+        returns = row["return_type"]
+        usual = 0 if returns == "void" else 2 if returns in TWO_CELLS else 1
+        if row["return_cells"] != usual:
+            returns = f"{returns}/{row['return_cells']}"
+        natives[key] = {
+            "hash": key,
+            "rva": int(row["handler_rva"], 16),
+            "namespace": "" if row["namespace"] == "_UNNAMED" else row["namespace"],
+            "name": row["name"],
+            "confidence": row["name_confidence"],
+            "returns": returns,
+            "parameters": parameters,
+            "aliases": [],
+            "deny": False,
+        }
+    refused = []
+    earlier = []
+    for name, entry in bindings.items():
+        native = natives[int(entry["id"], 16)]
+        if int(entry["rva"], 16) != native["rva"]:
+            sys.exit(f"{name}: the two primary files disagree about its handler")
+        if "alias_of" in entry:
+            # A denied earlier spelling had another meaning: calling it by that name is a mistake.
+            (refused if entry.get("deny") else earlier).append((name, native))
+        elif entry.get("deny"):
+            native["deny"] = True
+
+    taken = {}
+    for native in natives.values():
+        if native["confidence"] != "unnamed":
+            if not NAME.match(native["name"]):
+                sys.exit(f"{native['name']}: not a native's name")
+            if taken.setdefault(squash(native["name"]), native["hash"]) != native["hash"]:
+                sys.exit(f"{native['name']}: two natives would answer to this name")
+
+    counts = Counter()
+
+    def propose(native, name, source, named):
+        """Give an unnamed native a name, or a named one an alias, unless another has it."""
+        if not NAME.match(name) or UNNAMED.match(name):
+            return
+        key = squash(name)
+        owner = taken.get(key)
+        if owner is not None:
+            counts[f"{source}: same name" if owner == native["hash"] else f"{source}: name taken by another native"] += 1
+            return
+        taken[key] = native["hash"]
+        if native["confidence"] == "unnamed":
+            native["name"] = name
+            native["confidence"] = f"{source}:{'named' if named else 'proposed'}"
+            counts[f"{source}: named an unnamed native"] += 1
+        else:
+            native["aliases"].append(name)
+            counts[f"{source}: alias"] += 1
+
+    for name, native in earlier:
+        propose(native, name, "nova", True)
+    if args.vise:
+        for entry in json.loads(args.vise.read_text(encoding="utf-8"))["natives"]:
+            native = natives.get(int(entry["hash"], 16))
+            namespace, _, name = entry["name"].rpartition("::")
+            if native is None:
+                counts["vise: not in this build's table"] += 1
+                continue
+            if entry.get("rva") and int(entry["rva"], 16) != native["rva"]:
+                sys.exit(f"{entry['name']}: VISE has another handler for it")
+            propose(native, name, "vise", not name.startswith("_"))
+            if not native["namespace"] and namespace:
+                native["namespace"] = namespace
+    if args.hashdb:
+        with args.hashdb.open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file, delimiter="\t"):
+                native = natives.get(int(row["hash"], 16))
+                # Only names an MIT source stands behind; the PS5 columns are not read at all.
+                if native is None or not re.search(r"openrage|ragengineer", row["confidence"]):
+                    continue
+                for name in row["names"].split("|"):
+                    propose(native, name.strip(), "hashdb", not name.strip().startswith("_"))
+                if not native["namespace"] and row["namespace"]:
+                    native["namespace"] = row["namespace"]
+
+    for native in natives.values():
+        if native["confidence"] == "unnamed":
+            native["name"] = f"_0x{native['hash']:016X}"
+        native["namespace"] = native["namespace"] or "UNSORTED"
+
+    rows = sorted(natives.values(), key=lambda n: (n["namespace"], n["name"]))
+    lines = [
+        "# ROME VI native table. Generated by tools/natives/generate.py: do not edit.",
+        f"# Game build {BUILD}. Sources and licences: tools/natives/NOTICE.md.",
+    ]
+    lines += [f"# {note}" for note in args.note]
+    lines.append("# hash\trva\tnamespace\tname\tconfidence\treturn\tparameters\taliases\tflags")
+    for n in rows:
+        lines.append(
+            "\t".join(
+                [
+                    f"{n['hash']:016X}",
+                    f"{n['rva']:X}",
+                    n["namespace"],
+                    n["name"],
+                    n["confidence"],
+                    n["returns"],
+                    ",".join(f"{name}:{kind}" for name, kind in n["parameters"]),
+                    ",".join(n["aliases"]),
+                    "deny" if n["deny"] else "",
+                ]
+            )
+        )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+    write_docs(args.docs, rows, refused)
+    named = sum(1 for n in rows if not UNNAMED.match(n["name"]))
+    print(f"{len(rows)} natives, {named} named, {sum(len(n['aliases']) for n in rows)} aliases, "
+          f"{sum(n['deny'] for n in rows)} denied, {len(refused)} earlier names refused")
+    for what, count in sorted(counts.items()):
+        print(f"  {what}: {count}")
+
+
+def signature(native):
+    parameters = ", ".join(f"{kind} {name}" for name, kind in native["parameters"])
+    return f"{native['returns']} {native['name']}({parameters})"
+
+
+def write_docs(folder, rows, refused):
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.md"):
+        old.unlink()
+    spaces = defaultdict(list)
+    for native in rows:
+        spaces[native["namespace"]].append(native)
+    index = [
+        "# Game natives",
+        "",
+        "Generated by `tools/natives/generate.py` from `crates/romevi-session/data/natives.tsv`: do not edit.",
+        f"Game build {BUILD}. How to call one from a server script: [Game natives in HOSTING.md](../HOSTING.md#game-natives).",
+        "Where the names and types come from, and their licences: [tools/natives/NOTICE.md](../../tools/natives/NOTICE.md).",
+        "",
+        f"{len(rows)} natives. A name starting `_` was proposed by somebody without proof; `_0x…` has no",
+        "name yet and is called by its hash. The confidence column is the source's own word for how the",
+        "name is known; parameter names like `arg2` and types like `Any` are not known yet.",
+        "",
+        "| Namespace | Natives | Named |",
+        "|---|---|---|",
+    ]
+    for space in sorted(spaces):
+        natives = spaces[space]
+        named = sum(1 for n in natives if not UNNAMED.match(n["name"]))
+        index.append(f"| [{space}]({space}.md) | {len(natives)} | {named} |")
+        page = [
+            f"# {space}",
+            "",
+            "Generated by `tools/natives/generate.py`: do not edit. [All namespaces](README.md).",
+            "",
+            "| Native | Hash | Name known | Also called |",
+            "|---|---|---|---|",
+        ]
+        for n in natives:
+            also = ", ".join(f"`{alias}`" for alias in n["aliases"])
+            deny = " **Refused: never callable.**" if n["deny"] else ""
+            page.append(f"| `{signature(n)}`{deny} | `0x{n['hash']:016X}` | {n['confidence']} | {also} |")
+        (folder / f"{space}.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
+    if refused:
+        index += ["", "## Earlier names that are refused", "",
+                  "These spellings once named a native that turned out to do something else. They are not",
+                  "aliases: use the native's real name.", ""]
+        index += [f"- `{name}`: is `{native['name']}`" for name, native in sorted(refused)]
+    (folder / "README.md").write_text("\n".join(index) + "\n", encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main()

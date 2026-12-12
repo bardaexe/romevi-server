@@ -91,13 +91,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
 ///   (at most [`resource::ui::BLOB_CHUNK`]) of the index or of a page's file, named by its
 ///   BLAKE3 hash. These are the only frames followed by bytes that are not a line.
-/// - `PULL`, answered `DATA <length>` and one packet ([`packet::ToClient`]), or `DATA 0`
-///   when none waits; `PUSH <length>` followed by one packet ([`packet::ToServer`]),
+/// - `PULL`, answered `DATA <length>` and the packets that wait ([`packet::ToClient`], one a
+///   line, oldest first, as many as fit in [`packet::MAX_PACKET`] bytes), or `DATA 0` when
+///   none waits; `PUSH <length>` followed by packets ([`packet::ToServer`], one a line),
 ///   answered `OK`.
 /// - `STATE` ends with ` +<count>` when packets wait for this player.
 pub const VERSION: &str = "11";
 pub mod datagram;
 pub mod discovery;
+pub mod natives;
 pub mod packet;
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
@@ -399,6 +401,8 @@ pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
 pub struct Connection {
     datagrams: Option<datagram::Client>,
     wire: Wire,
+    /// Packets one `PULL` brought that the caller has not taken yet.
+    pulled: std::collections::VecDeque<packet::ToClient>,
     pub player_id: PlayerId,
     address: SocketAddr,
     /// The secret that takes this seat back after the connection drops,
@@ -489,6 +493,7 @@ impl Connection {
         Ok(Self {
             datagrams: None,
             wire,
+            pulled: std::collections::VecDeque::new(),
             player_id,
             address,
             token,
@@ -597,22 +602,45 @@ impl Connection {
         self.acknowledged()
     }
 
-    /// Take the next packet the server holds for this player, if one waits (`PULL`).
+    /// Take the next packet the server holds for this player, if one waits. One `PULL`
+    /// brings as many as fit; the rest are handed out by the next calls without asking.
     pub fn pull(&mut self) -> Result<Option<packet::ToClient>, Error> {
-        self.wire.write("PULL")?;
-        let bytes = self.wire.read_data()?;
-        if bytes.is_empty() {
-            return Ok(None);
+        if self.pulled.is_empty() {
+            self.wire.write("PULL")?;
+            let bytes = self.wire.read_data()?;
+            for line in packet::lines(&bytes) {
+                self.pulled.push_back(packet::ToClient::decode(line)?);
+            }
         }
-        packet::ToClient::decode(&bytes).map(Some)
+        Ok(self.pulled.pop_front())
     }
 
     /// Send the server a packet (`PUSH`).
     pub fn push(&mut self, packet: &packet::ToServer) -> Result<(), Error> {
-        let bytes = packet.encode()?;
+        self.push_all(std::slice::from_ref(packet)).map(|_| ())
+    }
+
+    /// Send the server as many of `packets` as fit in one `PUSH`, in order; how many went.
+    pub fn push_all(&mut self, packets: &[packet::ToServer]) -> Result<usize, Error> {
+        let mut bytes = Vec::new();
+        let mut sent = 0;
+        for packet in packets {
+            let encoded = packet.encode()?;
+            if sent > 0 && bytes.len() + 1 + encoded.len() > packet::MAX_PACKET {
+                break;
+            }
+            if sent > 0 {
+                bytes.push(b'\n');
+            }
+            bytes.extend_from_slice(&encoded);
+            sent += 1;
+        }
+        if sent == 0 {
+            return Ok(0);
+        }
         self.wire
             .write_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
-        self.acknowledged()
+        self.acknowledged().map(|()| sent)
     }
 
     fn acknowledged(&mut self) -> Result<(), Error> {

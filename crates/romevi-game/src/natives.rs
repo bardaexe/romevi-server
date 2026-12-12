@@ -526,6 +526,63 @@ pub unsafe fn call(image: &Image, index: usize, args: &[u64]) -> [u64; RESULT_SL
     results
 }
 
+/// Result cells a call by handler has room for: more than any native of this build fills.
+pub const RESULT_CELLS: usize = 16;
+
+/// Cells on a 16-byte boundary: natives store vectors with aligned moves.
+#[repr(C, align(16))]
+struct Aligned<const N: usize>([u64; N]);
+
+/// Call the native whose handler is at `offset`, if it is the one registered as `id`, with
+/// `args` laid out as the game's script VM lays them out (an entity and a vector two cells
+/// each). `None` when the handler there is not that native's.
+///
+/// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
+/// build (`romevi_session::natives`) names each by id and handler.
+///
+/// # Safety
+/// Only on the game's script thread, inside the framework's script scope, with the cells this
+/// native expects; every pointer among them must point to memory that lives through the call
+/// and is large enough for what the native reads or writes there.
+pub unsafe fn invoke(
+    image: &Image,
+    id: u64,
+    offset: u64,
+    args: &[u64],
+) -> Option<[u64; RESULT_CELLS]> {
+    if offset >= crate::image::MIN_IMAGE_SIZE {
+        return None;
+    }
+    let mut code = [0u8; 1024];
+    if !image.read_into(image.at(offset), &mut code) || !identifies(&code, id) {
+        return None;
+    }
+    if args.len() > MAX_CALL_ARGS {
+        return None;
+    }
+    let mut slots = Aligned([0u64; MAX_CALL_ARGS]);
+    slots.0[..args.len()].copy_from_slice(args);
+    let mut results = Aligned([0u64; RESULT_CELLS]);
+    let mut context = Context {
+        args: slots.0.as_mut_ptr(),
+        results: results.0.as_mut_ptr(),
+        argc: args.len() as u32,
+        result_slots: RESULT_CELLS as u32,
+    };
+    // SAFETY: the handler is this native's (its id is in its code); the caller guarantees
+    // the script context and the cells. It reads `argc` slots and writes its result cells,
+    // all of which live on this stack frame for the call.
+    unsafe {
+        let handler: unsafe extern "C" fn(*mut Context) =
+            std::mem::transmute(image.at(offset) as usize);
+        handler(&mut context);
+    }
+    Some(results.0)
+}
+
+/// Argument cells a call by handler may fill: more than any native of this build takes.
+pub const MAX_CALL_ARGS: usize = 64;
+
 /// An f32 argument.
 pub fn float(value: f32) -> u64 {
     u64::from(value.to_bits())
