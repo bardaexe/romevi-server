@@ -5,10 +5,8 @@
 //! - checks each member's own motion against the last accepted pose, using
 //!   the server's receive time: a move faster than `MAX_SPEED` or a height
 //!   outside `HEIGHT` is not stored. The owner is never corrected (its title
-//!   runs its own avatar, and a correction would fight it); if its samples
-//!   keep failing for `Duration::from_secs(2)`, the next one is taken as a new start,
-//!   because the title most likely teleported it (a load, a cutscene, a
-//!   taxi);
+//!   runs its own avatar, and a correction would fight it); only a spawn or
+//!   teleport the server authorized moves a player far;
 //! - sends other players' motion only to a member whose title has reported
 //!   the current world as loaded (`LOADED <epoch>`), and only for players
 //!   within `INTEREST_RADIUS` of that member's own last pose. Players outside

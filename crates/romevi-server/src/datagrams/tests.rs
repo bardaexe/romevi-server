@@ -5,6 +5,10 @@ fn pair(server:&Server)->(Connection,Connection,thread::JoinHandle<()>){
     let accept=thread::spawn(move||{let workers=(0..2).map(|_|{let(socket,_)=listener.accept().unwrap();let shared=Arc::clone(&shared);thread::spawn(move||{assert!(shared.serve(socket).is_err());})}).collect::<Vec<_>>();for worker in workers{worker.join().unwrap();}});
     let address=server.local_addr().unwrap();let mut first=Connection::join(address,"first","").unwrap();let mut second=Connection::join(address,"second","").unwrap();
     for (client,x) in [(&mut first,0.0),(&mut second,2.0)]{let snapshot=client.snapshot().unwrap();client.report_loaded(snapshot.world_epoch).unwrap();client.synchronize(snapshot.world_epoch,Motion{sequence:1,transform:Some(Transform::new([x,0.0,0.0],0.0).unwrap())}).unwrap();}
+    // SYNC goes over UDP without an answer: wait until the server has both poses, or a slow
+    // machine sends the test's own datagrams before them.
+    let deadline=Instant::now()+Duration::from_secs(5);
+    while {let lobby=server.shared.lobby.lock().unwrap();server.shared.world_players(&lobby).len()<2}{assert!(Instant::now()<deadline,"the poses never arrived");thread::sleep(Duration::from_millis(5));}
     (first,second,accept)
 }
 fn server()->Server{Server::bind(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),capacity:2,key:String::new()}).unwrap()}
