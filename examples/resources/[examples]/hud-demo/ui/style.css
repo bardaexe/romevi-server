@@ -1,0 +1,24 @@
+/* The page's background stays transparent: the game shows through. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+             font-family: "Segoe UI", Arial, sans-serif; color: #f2f2f2; }
+[hidden] { display: none !important; }
+
+#hud { position: absolute; top: 24px; left: 24px; padding: 8px 14px; border-radius: 8px;
+       background: rgba(16, 16, 20, 0.72); font-size: 14px; display: flex; gap: 12px;
+       flex-wrap: wrap; max-width: 420px; }
+#title { color: #ff5a3c; }
+#where { opacity: 0.7; }
+#note { flex-basis: 100%; color: #ffd27a; }
+
+#panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+         width: 380px; padding: 24px 28px; border-radius: 14px;
+         background: rgba(22, 22, 28, 0.94); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+#panel h1 { margin: 0 0 10px; font-size: 22px; }
+#panel p { margin: 0 0 12px; line-height: 1.45; color: #c9c9d1; }
+#text { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
+        border: 1px solid #3a3a46; background: #101014; color: inherit; font-size: 14px; }
+.row { display: flex; gap: 12px; margin-top: 16px; }
+button { flex: 1; padding: 10px 0; border: 0; border-radius: 8px; font-size: 14px;
+         color: #fff; background: #ff5a3c; cursor: pointer; }
+button#close { background: #3a3a46; }
+button:hover { filter: brightness(1.12); }

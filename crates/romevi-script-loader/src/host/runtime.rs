@@ -1,8 +1,8 @@
 //! Script-thread half. The native module and its Lua states never change threads.
 use super::{Poll, outgoing, poll};
-use crate::{Action, NativeBridge, Output, Plugin};
+use crate::{Action, Callback, NativeBridge, Output, Plugin, functions::Turn};
 use romevi_session::resource::cache::CachedResource;
-use std::{path::PathBuf, time::Instant};
+use std::time::Instant;
 
 #[derive(Default)]
 pub struct Host {
@@ -18,10 +18,15 @@ struct Active {
 impl Host {
     /// Call on the same game script thread each time. The native callback has
     /// the ABI contract documented by Plugin::load, including during stop events.
-    pub fn tick(&mut self, bridge: Option<NativeBridge>) -> Vec<String> {
+    /// `callbacks` are the pages' calls the legacy scripts took.
+    pub fn tick(&mut self, bridge: Option<NativeBridge>, callbacks: Vec<Callback>) -> Turn {
+        let mut turn = Turn::default();
         let (generation, bundles, incoming) = match poll() {
-            Poll::Busy => return Vec::new(),
-            Poll::Offline => return self.close(),
+            Poll::Busy => return turn,
+            Poll::Offline => {
+                turn.errors = self.close();
+                return turn;
+            }
             Poll::Ready {
                 generation,
                 bundles,
@@ -36,29 +41,22 @@ impl Host {
                 .filter(legacy)
                 .collect::<Vec<CachedResource>>()
         });
-        let mut errors = Vec::new();
         if self
             .active
             .as_ref()
             .is_some_and(|active| active.generation != generation)
         {
-            errors.extend(self.close());
+            turn.errors.extend(self.close());
         }
         if self.failed == Some(generation) && bundles.is_none() {
-            return errors;
+            return turn;
         }
         if self.active.is_none() {
-            // No legacy resource: the Lua runtime is not loaded at all.
+            // No legacy resource: this half of the Lua runtime is not loaded.
             if bundles.as_ref().is_none_or(Vec::is_empty) {
-                return errors;
+                return turn;
             }
-            let loaded = std::env::var_os("ROMEVI_SCRIPT_PLUGIN")
-                .map(PathBuf::from)
-                .ok_or_else(|| {
-                    "ROMEVI_SCRIPT_PLUGIN must name the trusted local Lua runtime DLL".to_owned()
-                })
-                .and_then(|path| Plugin::load(&path, bridge).map_err(|error| error.to_string()));
-            match loaded {
+            match crate::load_local(bridge) {
                 Ok(plugin) => {
                     self.active = Some(Active {
                         generation,
@@ -70,28 +68,32 @@ impl Host {
                 }
                 Err(error) => {
                     self.failed = Some(generation);
-                    errors.push(error);
-                    return errors;
+                    turn.errors.push(error);
+                    return turn;
                 }
             }
         }
         let Some(active) = &mut self.active else {
-            return errors;
+            return turn;
         };
         if let Some(bundles) = bundles {
             for name in active.names.drain(..).rev() {
-                stop(generation, &mut active.plugin, &name, &mut errors);
+                stop(generation, &mut active.plugin, &name, &mut turn);
             }
             for bundle in bundles {
                 match active.plugin.start(&bundle) {
                     Ok(output) => {
                         super::log(&bundle.info.name, "Started client resource");
                         active.names.push(bundle.info.name);
-                        emit(generation, Ok(output), &mut errors);
+                        emit(generation, Ok(output), &mut turn);
                     }
-                    Err(error) => errors.push(error.to_string()),
+                    Err(error) => turn.errors.push(error.to_string()),
                 }
             }
+        }
+        for callback in callbacks {
+            let result = active.plugin.callback(&callback);
+            emit(generation, result, &mut turn);
         }
         for event in incoming {
             if std::env::var("ROMEVI_SCRIPT_DIAGNOSTICS").as_deref() == Ok("1") {
@@ -105,24 +107,24 @@ impl Host {
                     ),
                 );
             }
-            emit(generation, active.plugin.event(&event), &mut errors);
+            emit(generation, active.plugin.event(&event), &mut turn);
         }
         emit(
             generation,
             active.plugin.tick(active.started.elapsed()),
-            &mut errors,
+            &mut turn,
         );
-        errors
+        turn
     }
     pub fn close(&mut self) -> Vec<String> {
-        let mut errors = Vec::new();
+        let mut turn = Turn::default();
         if let Some(mut active) = self.active.take() {
             for name in active.names.into_iter().rev() {
-                stop(active.generation, &mut active.plugin, &name, &mut errors);
+                stop(active.generation, &mut active.plugin, &name, &mut turn);
             }
         }
         self.failed = None;
-        errors
+        turn.errors
     }
 }
 /// Whether the server sent this resource's client scripts to be run: its manifest for players
@@ -136,32 +138,36 @@ fn legacy(bundle: &CachedResource) -> bool {
 /// The first line of a legacy resource's manifest as players get it.
 pub const LEGACY_LINE: &[u8] = b"legacy_client_scripts 'yes'\n";
 
-fn stop(generation: u64, plugin: &mut Plugin, name: &str, errors: &mut Vec<String>) {
+fn stop(generation: u64, plugin: &mut Plugin, name: &str, turn: &mut Turn) {
     let result = plugin.stop(name);
     if result.as_ref().is_ok_and(|output| output.errors.is_empty()) {
         super::log(name, "Stopped client resource");
     }
-    emit(generation, result, errors);
+    emit(generation, result, turn);
 }
-fn emit(generation: u64, result: Result<Output, crate::Error>, errors: &mut Vec<String>) {
+fn emit(generation: u64, result: Result<Output, crate::Error>, turn: &mut Turn) {
     match result {
         Ok(output) => {
-            errors.extend(output.errors);
+            turn.errors.extend(output.errors);
+            turn.pages.extend(output.pages);
             for action in output.events {
                 match action {
                     Action::Log { resource, message } => super::log(&resource, &message),
                     Action::Server(event) => {
                         if !outgoing(generation, event) {
-                            errors.push("Lua event queue busy or session ended".into());
+                            turn.errors
+                                .push("Lua event queue busy or session ended".into());
                         }
                     }
-                    _ => errors.push("Client Lua produced an unsupported event direction".into()),
+                    _ => turn
+                        .errors
+                        .push("Client Lua produced an unsupported event direction".into()),
                 }
             }
         }
-        Err(error) => errors.push(error.to_string()),
+        Err(error) => turn.errors.push(error.to_string()),
     }
-    errors.truncate(64);
+    turn.errors.truncate(64);
 }
 
 #[cfg(test)]

@@ -153,6 +153,7 @@ pub(crate) fn install(
         crate::natives::install(resource)?;
     } else {
         commands(resource)?;
+        crate::nui::install_local(resource, context.0)?;
     }
     crate::natives::install_hash(resource)?;
     lua.load(include_str!("vectors.lua"))
@@ -161,6 +162,11 @@ pub(crate) fn install(
     if let Some(game) = game {
         crate::natives::install_client(resource, game)?;
     }
+    install_json(lua)
+}
+
+/// `json.encode` and `json.decode`.
+pub(crate) fn install_json(lua: &mlua::Lua) -> mlua::Result<()> {
     let json = lua.create_table()?;
     json.set(
         "encode",
@@ -180,7 +186,7 @@ pub(crate) fn install(
             )
         })?,
     )?;
-    globals.set("json", json)
+    lua.globals().set("json", json)
 }
 
 fn players(resource: &Resource, name: &str) -> mlua::Result<()> {

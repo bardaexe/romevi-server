@@ -51,6 +51,7 @@ impl Pages {
     pub fn reconnected(&mut self) {
         crate::nui::release_focus();
         crate::natives::clear();
+        crate::ingame::reconnected();
         self.listed = None;
         self.downloading = None;
     }
@@ -58,6 +59,7 @@ impl Pages {
     /// The game left: no page stays.
     pub fn close(&mut self) {
         crate::natives::clear();
+        crate::ingame::reconnected();
         for resource in crate::nui::pages().into_keys() {
             crate::nui::unload(&resource);
         }
@@ -146,6 +148,10 @@ impl Pages {
             let ToServer::NuiCallback { id, .. } = &callback else {
                 continue;
             };
+            // One that code in this game took is answered here.
+            if crate::ingame::take_callback(&callback) {
+                continue;
+            }
             let id = *id;
             match connection.push(&callback) {
                 Ok(()) => {}
@@ -155,6 +161,21 @@ impl Pages {
                 }
                 Err(error) => {
                     crate::nui::fail(id, 503, "the connection to the server was lost");
+                    return Err(error);
+                }
+            }
+        }
+        // What in-game functions gave back.
+        let mut answers = crate::ingame::answers();
+        while !answers.is_empty() {
+            match connection.push_all(&answers) {
+                Ok(sent) => {
+                    answers.drain(..sent.max(1));
+                }
+                // An answer the server no longer waits for is nobody's loss.
+                Err(Error::Rate | Error::Resource | Error::BadFrame) => break,
+                Err(error) => {
+                    crate::ingame::unsent(answers);
                     return Err(error);
                 }
             }
@@ -178,12 +199,17 @@ impl Pages {
     }
 }
 
-/// What the server pushed to this game: natives to run go to the game's frame, the rest to the
-/// pages.
+/// What the server pushed to this game: natives to run and in-game functions go to the game's
+/// frame, the rest to the pages.
 pub fn deliver(packets: Vec<ToClient>) {
     for packet in packets {
         match packet {
             ToClient::Native { id, name, args } => crate::natives::request(id, name, args),
+            packet @ (ToClient::Define { .. }
+            | ToClient::Forget { .. }
+            | ToClient::Run { .. }
+            | ToClient::Send { .. }
+            | ToClient::Cancel { .. }) => crate::ingame::deliver(packet),
             packet => {
                 if !crate::nui::deliver(packet) {
                     tracing::debug!("a packet this game does not handle was dropped");

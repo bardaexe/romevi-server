@@ -13,7 +13,7 @@
 use romevi_session::natives::joaat;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Name,
     Number,
     Text,
@@ -22,10 +22,10 @@ enum Kind {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Token {
-    kind: Kind,
-    start: usize,
-    end: usize,
+pub(crate) struct Token {
+    pub kind: Kind,
+    pub start: usize,
+    pub end: usize,
 }
 
 const KEYWORDS: [&str; 22] = [
@@ -71,7 +71,8 @@ fn long_end(bytes: &[u8], at: usize, level: usize) -> usize {
     bytes.len()
 }
 
-fn tokens(source: &str) -> Vec<Token> {
+/// The words of Lua source (CfxLua's included), comments and spaces left out.
+pub(crate) fn tokens(source: &str) -> Vec<Token> {
     let bytes = source.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;

@@ -1,0 +1,431 @@
+//! In-game functions end to end: a server resource defines and runs them, a game runs them, and
+//! what the game answers reaches the server's script.
+use super::*;
+use crate::{Outbound, Runtime, Side};
+use romevi_session::resource::{ResourceInfo, cache::CachedResource};
+use serde_json::json;
+use std::time::Duration;
+
+fn bundle(name: &str, script: &str) -> CachedResource {
+    let files = BTreeMap::from([
+        (
+            "manifest.lua".to_owned(),
+            b"server_script 'server.lua'".to_vec(),
+        ),
+        ("server.lua".to_owned(), script.as_bytes().to_vec()),
+    ]);
+    CachedResource {
+        info: ResourceInfo {
+            name: name.into(),
+            version_hash: String::new(),
+        },
+        files,
+    }
+}
+
+/// A game whose natives answer from a list (`PLAYER_PED_ID` is entity 7, `GET_ENTITY_HEALTH` 150,
+/// every model is valid and loaded) and which notes what was called.
+#[derive(Default)]
+struct FakeGame {
+    calls: Mutex<Vec<(String, Vec<serde_json::Value>)>>,
+}
+
+impl Game for FakeGame {
+    fn invoke(
+        &self,
+        hash: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let table = romevi_session::natives::table();
+        let name = table.by_hash(hash).map(|n| n.name).unwrap_or_default();
+        if let Ok(mut calls) = self.calls.lock() {
+            calls.push((name.to_owned(), args));
+        }
+        Ok(match name {
+            "PLAYER_PED_ID" => vec![json!(format!("{:032X}", 7))],
+            "GET_ENTITY_HEALTH" => vec![json!(150)],
+            "IS_MODEL_VALID" | "HAS_MODEL_LOADED" => vec![json!(true)],
+            _ => vec![],
+        })
+    }
+}
+
+/// A server and one player's game, and the turns between them.
+struct World {
+    server: Runtime,
+    game: Runner,
+    natives: Arc<FakeGame>,
+    now: Duration,
+    logs: Vec<String>,
+    pages: Vec<Page>,
+}
+
+impl World {
+    fn new(script: &str) -> Self {
+        let mut server = Runtime::new(Side::Server);
+        server.player_joined(1);
+        server.start(&bundle("hud", script), None).unwrap();
+        let natives = Arc::new(FakeGame::default());
+        Self {
+            server,
+            game: Runner::new(Some(Arc::clone(&natives) as Arc<dyn Game>)),
+            natives,
+            now: Duration::ZERO,
+            logs: Vec::new(),
+            pages: Vec::new(),
+        }
+    }
+
+    /// One server turn and one game frame; what the server sent to games other than 1's is
+    /// returned.
+    fn frame(&mut self, keys: Keys) -> Vec<Outbound> {
+        self.now += Duration::from_millis(16);
+        self.server.tick(self.now, Duration::from_millis(50));
+        let mut others = Vec::new();
+        for outbound in self.server.drain() {
+            match outbound {
+                Outbound::Define {
+                    target: 1,
+                    resource,
+                    function,
+                } => self.game.define(&resource, &function),
+                Outbound::Forget { resource } => self.game.forget(&resource),
+                Outbound::Run {
+                    player: 1,
+                    resource,
+                    task,
+                    function,
+                    args,
+                } => self.game.run(&resource, task, &function, args),
+                Outbound::Send {
+                    player: 1,
+                    resource,
+                    task,
+                    data,
+                } => self.game.send(&resource, task, data),
+                Outbound::Cancel {
+                    player: 1,
+                    resource,
+                    task,
+                } => self.game.cancel(&resource, task),
+                Outbound::Log { message, .. } => self.logs.push(message),
+                other => others.push(other),
+            }
+        }
+        self.game.frame(self.now, keys, Duration::from_millis(50));
+        let turn = self.game.take();
+        for (_, message) in turn.logs {
+            self.logs.push(format!("game: {message}"));
+        }
+        for error in turn.errors {
+            self.logs.push(format!("game error: {error}"));
+        }
+        self.pages.extend(turn.pages);
+        for packet in turn.packets {
+            match packet {
+                ToServer::Done { task, results } => self.server.function_done(1, task, &results),
+                ToServer::Failed { task, error } => self.server.function_failed(1, task, &error),
+                ToServer::Report { task, data } => self.server.function_report(1, task, &data),
+                _ => {}
+            }
+        }
+        others
+    }
+
+    fn frames(&mut self, count: usize) {
+        for _ in 0..count {
+            self.frame(Keys::default());
+        }
+    }
+
+    fn global<T: mlua::FromLua>(&self, name: &str) -> T {
+        self.server.resources["hud"]
+            .vm
+            .lua
+            .globals()
+            .get(name)
+            .unwrap()
+    }
+
+    fn errors(&mut self) -> Vec<String> {
+        self.server.errors.drain(..).collect()
+    }
+}
+
+#[test]
+fn a_run_returns_what_the_function_returned_and_errors_name_the_server_script() {
+    let mut world = World::new(
+        r#"
+        Health = InGameFunction(function(extra)
+            local ped = PLAYER_PED_ID()
+            Wait(0)
+            return GetEntityHealth(ped) + extra, vector3(1, 2, 3)
+        end)
+        local Broken = InGameFunction(function()
+            Wait(0)
+            error('broken on purpose')
+        end)
+        CreateThread(function()
+            Result, Where = Health:run(1, 50):await()
+            local ok, why = pcall(function() return Broken:run(1):await() end)
+            Why = why
+            Broken:run(1):onDone(function(ok, error) Done = { ok, error } end)
+        end)
+        "#,
+    );
+    world.frames(12);
+    assert_eq!(world.global::<i64>("Result"), 200);
+    let place: mlua::Table = world.global("Where");
+    assert_eq!(place.get::<f64>("z").unwrap(), 3.0);
+    let why: String = world.global("Why");
+    assert!(why.contains("hud/server.lua:9: broken on purpose"), "{why}");
+    let done: mlua::Table = world.global("Done");
+    assert!(!done.get::<bool>(1).unwrap());
+    // The console has each failure, with the server script's file and line.
+    let errors = world.errors();
+    assert_eq!(
+        errors
+            .iter()
+            .filter(|e| e.contains("player 1's game: hud/server.lua:9: broken on purpose"))
+            .count(),
+        2,
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn messages_go_in_reports_come_out_and_a_cancelled_run_stops() {
+    let mut world = World::new(
+        r#"
+        local Counter = InGameFunction(function(step)
+            local total = 0
+            OnMessage(function(data) total = total + data.add end)
+            while true do
+                if total >= 3 then
+                    Report({ total = total })
+                    total = 0
+                end
+                Wait(0)
+            end
+        end)
+        Reports = {}
+        CreateThread(function()
+            Task = Counter:run(1, 1)
+            Task:onReport(function(data) Reports[#Reports + 1] = data.total end)
+            Task:send({ add = 2 })
+            Wait(50)
+            Task:send({ add = 1 })
+            Wait(50)
+            Task:cancel()
+            Cancelled = select(2, pcall(Task.await, Task))
+        end)
+        "#,
+    );
+    world.frames(20);
+    let reports: Vec<i64> = world.global("Reports");
+    assert_eq!(reports, [3]);
+    let cancelled: String = world.global("Cancelled");
+    assert!(cancelled.contains("cancelled"), "{cancelled}");
+    assert!(world.game.spaces["hud"].runs.is_empty());
+}
+
+#[test]
+fn helpers_page_keys_and_the_built_in_key_mapping() {
+    let mut world = World::new(
+        r#"
+        Double = InGameFunction(function(n) return n * 2 end)
+        local Hud = InGameFunction(function()
+            RegisterNUICallback('close', function(data, cb) cb({ closed = data.why }) end)
+            SendNUIMessage({ value = Double(21) })
+            SetNuiFocus(true, true)
+            while not IsKeyJustPressed('E') do Wait(0) end
+            return IsKeyDown('e'), IsKeyDown('F5')
+        end)
+        RegisterKeyMapping('+open', 'Open the menu', 'keyboard', 'F5')
+        Opened, Closed = 0, 0
+        AddEventHandler('+open', function() Opened = Opened + source end)
+        AddEventHandler('-open', function() Closed = Closed + source end)
+        CreateThread(function() Keys = { Hud:run(1):await() } end)
+        "#,
+    );
+    world.frames(3);
+    assert!(world.pages.contains(&Page::Message {
+        resource: "hud".into(),
+        data: json!({"value": 42}),
+    }));
+    assert!(world.pages.contains(&Page::Callback {
+        resource: "hud".into(),
+        name: "close".into(),
+    }));
+    assert!(world.game.takes("hud", "close"));
+    world
+        .game
+        .callback("hud", "close", 9, &json!({"why": "done"}));
+    assert!(world.game.take().pages.contains(&Page::Reply {
+        id: 9,
+        status: 200,
+        body: json!({"closed": "done"}),
+    }));
+    let press = |held: &[u32], pressed: &[u32], released: &[u32]| Keys {
+        held: held.to_vec(),
+        pressed: pressed.to_vec(),
+        released: released.to_vec(),
+    };
+    world.frame(press(&[0x45, 0x74], &[0x45, 0x74], &[]));
+    world.frame(press(&[], &[], &[0x74]));
+    world.frames(3);
+    let keys: Vec<bool> = world.global("Keys");
+    assert_eq!(keys, [true, true]);
+    assert_eq!(world.global::<i64>("Opened"), 1);
+    assert_eq!(world.global::<i64>("Closed"), 1);
+    // A forgotten resource lets go of its page's callbacks.
+    world.server.stop("hud").unwrap();
+    world.frames(1);
+    assert!(world.pages.contains(&Page::Release {
+        resource: "hud".into()
+    }));
+    assert!(!world.game.takes("hud", "close"));
+}
+
+#[test]
+fn a_run_for_everyone_reaches_players_who_join_later_and_leaving_fails_a_run() {
+    let mut world = World::new(
+        r#"
+        local Marker = InGameFunction(function(colour) while true do Wait(100) end end)
+        Everyone = Marker:run(-1, 'red')
+        CreateThread(function()
+            local ok, why = pcall(function() return Marker:run(1, 'blue'):await() end)
+            Left = why
+        end)
+        Missing = select(2, pcall(function() return Marker:run(5):await() end))
+        "#,
+    );
+    world.frames(2);
+    assert_eq!(world.game.spaces["hud"].runs.len(), 2);
+    world.server.player_joined(2);
+    let later = world.frame(Keys::default());
+    assert!(
+        later
+            .iter()
+            .any(|o| matches!(o, Outbound::Define { target: 2, .. })),
+        "{later:?}"
+    );
+    assert!(later.iter().any(|o| matches!(
+        o,
+        Outbound::Run { player: 2, args, .. } if args == &[json!("red")]
+    )));
+    world.server.player_left(1);
+    world.frames(2);
+    let left: String = world.global("Left");
+    assert!(left.contains("player 1 left"), "{left}");
+    // Not a thread: a player who is not there fails the task at once, and await says so.
+    let missing: String = world.global("Missing");
+    assert!(
+        missing.contains("player 5 is not in the server"),
+        "{missing}"
+    );
+}
+
+#[test]
+fn definitions_are_checked_where_they_are_written() {
+    let mut server = Runtime::new(Side::Server);
+    let error = server
+        .start(
+            &bundle(
+                "hud",
+                "local limit = 3\nlocal F = InGameFunction(function() return limit end)\n",
+            ),
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("hud/server.lua:2"), "{error}");
+    assert!(error.contains("`limit`"), "{error}");
+    server
+        .start(
+            &bundle(
+                "late",
+                "F = InGameFunction(function() return Config.value, GetEntityCoords(0) end)\n\
+                 CreateThread(function() Late = tostring(select(2, pcall(InGameFunction, function() end))) end)\n",
+            ),
+            None,
+        )
+        .unwrap();
+    server.tick(Duration::from_millis(1), Duration::from_millis(50));
+    let late: String = server.resources["late"]
+        .vm
+        .lua
+        .globals()
+        .get("Late")
+        .unwrap();
+    assert!(late.contains("while the resource loads"), "{late}");
+    let warnings: Vec<String> = server
+        .drain()
+        .into_iter()
+        .filter_map(|o| match o {
+            Outbound::Log { message, .. } => Some(message),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("`Config`"), "{warnings:?}");
+}
+
+#[test]
+fn a_function_that_spins_or_eats_memory_fails_and_the_game_goes_on() {
+    let mut world = World::new(
+        r#"
+        local Spin = InGameFunction(function() while true do end end)
+        local Eat = InGameFunction(function()
+            local t = {}
+            pcall(function() while true do t[#t + 1] = ('x'):rep(65536) .. #t end end)
+            return 'survived'
+        end)
+        local Pattern = InGameFunction(function()
+            return ('a'):rep(30000):find('a*a*a*a*b')
+        end)
+        local Fine = InGameFunction(function() Wait(0) return 'fine' end)
+        CreateThread(function()
+            Spun = select(2, pcall(function() return Spin:run(1):await() end))
+            Ate = select(2, pcall(function() return Eat:run(1):await() end))
+            Matched = select(2, pcall(function() return Pattern:run(1):await() end))
+            Finished = Fine:run(1):await()
+        end)
+        "#,
+    );
+    let started = Instant::now();
+    world.frames(12);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    let spun: String = world.global("Spun");
+    assert!(spun.contains("instruction limit"), "{spun}");
+    let ate: String = world.global("Ate");
+    assert!(ate.contains("memory"), "{ate}");
+    let matched: String = world.global("Matched");
+    assert!(matched.contains("instruction limit"), "{matched}");
+    assert_eq!(world.global::<String>("Finished"), "fine");
+}
+
+#[test]
+fn the_built_in_preload_and_controls_call_their_natives() {
+    let mut world = World::new(
+        r#"
+        CreateThread(function()
+            Loaded = Preload(1, { models = { 123 } }):await()
+            local controls = DisableControls(1, { 'INPUT_ATTACK' })
+            Wait(40)
+            controls:cancel()
+        end)
+        "#,
+    );
+    world.frames(8);
+    assert!(world.global::<bool>("Loaded"));
+    let calls = world.natives.calls.lock().unwrap().clone();
+    assert!(calls.contains(&("REQUEST_MODEL".to_owned(), vec![json!(123), json!(false)])));
+    let disabled = calls
+        .iter()
+        .filter(|(name, _)| name == "DISABLE_CONTROL_ACTION")
+        .count();
+    // Every frame until it was cancelled, and not after.
+    assert!((1..8).contains(&disabled), "{disabled}");
+    assert!(world.game.spaces["hud"].runs.is_empty());
+}

@@ -120,8 +120,8 @@ fn client_scripts_refused(script: &str) -> String {
     format!(
         "`client_scripts` lists `{script}`, but ROME VI resources have no client scripts: a \
          resource runs on the server, which tells each player's game what to do (game natives \
-         with `InvokeNative(player, ...)`, pages with `SendNUIMessage(player, ...)`), so players \
-         run nothing a server sent them. Move the script's work to a server script \
+         with `InvokeNative(player, ...)`, pages with `SendNUIMessage(player, ...)`, what must \
+         run every frame with in-game functions). Move the script's work to a server script \
          (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add \
          `{LEGACY} 'yes'` to the manifest (compatibility mode)"
     )

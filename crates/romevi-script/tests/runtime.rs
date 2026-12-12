@@ -231,9 +231,12 @@ fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
         end
         assert(type(json) == 'table' and exports ~= nil)
         assert(LoadResourceFile(GetCurrentResourceName(), 'main.lua'):find('legacy:reply'))
+        -- The resource's page is the game's own here, as in FiveM.
+        for _, name in ipairs({ 'SetNuiFocus', 'SendNUIMessage', 'RegisterNUICallback' }) do
+            assert(type(_G[name]) == 'function', name)
+        end
         -- The server's, not the game's.
-        for _, name in ipairs({ 'SetNuiFocus', 'SendNUIMessage', 'RegisterNUICallback',
-            'RegisterCommand', 'RegisterKeyMapping' }) do
+        for _, name in ipairs({ 'RegisterCommand', 'RegisterKeyMapping' }) do
             assert(_G[name] == nil, name)
         end
         CreateThread(function()

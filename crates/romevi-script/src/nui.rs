@@ -5,6 +5,9 @@
 //! - `SetNuiFocus(player, hasFocus, hasCursor)`: the page gets the keyboard, and the mouse.
 //! - `RegisterNUICallback(name, function(data, cb) ... end)`: what the page calls with
 //!   `fetch('https://<resource>/<name>')`; `source` is the player, `cb(value)` answers.
+//!
+//! In a player's game (legacy client scripts, [`install_local`]) they are FiveM's own, without
+//! the player: the page is this game's.
 use crate::runtime::{Outbound, Resource};
 use mlua::{Function, LuaSerdeExt, Value};
 use romevi_session::packet::{MAX_PACKET, ToClient};
@@ -24,7 +27,7 @@ fn target(player: i64) -> mlua::Result<i64> {
 }
 
 /// A callback's name as it appears in the page's URL.
-fn callback_name(name: &str) -> mlua::Result<()> {
+pub(crate) fn callback_name(name: &str) -> mlua::Result<()> {
     if name.is_empty()
         || name.len() > 64
         || !name
@@ -109,6 +112,67 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
             return Err(mlua::Error::runtime("NUI callback limit"));
         }
         state.nui.insert(name, handler);
+        Ok(())
+    })?;
+    globals.set("RegisterNUICallback", register.clone())?;
+    globals.set("RegisterNuiCallback", register)
+}
+
+/// The page functions of a legacy client script: the resource's page in this game.
+pub(crate) fn install_local(resource: &Resource, name: &str) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let globals = lua.globals();
+    let push = {
+        let state = Arc::clone(&resource.state);
+        move |outbound: Outbound| -> mlua::Result<()> {
+            let mut state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if state.outgoing.len() >= 256 {
+                return Err(mlua::Error::runtime("outgoing limit"));
+            }
+            state.outgoing.push_back(outbound);
+            Ok(())
+        }
+    };
+    let (send, owner) = (push.clone(), name.to_owned());
+    globals.set(
+        "SendNUIMessage",
+        lua.create_function(move |lua, data: Value| {
+            send(Outbound::NuiMessage {
+                target: 0,
+                resource: owner.clone(),
+                data: lua.from_value(data)?,
+            })
+        })?,
+    )?;
+    let (focus, owner) = (push.clone(), name.to_owned());
+    globals.set(
+        "SetNuiFocus",
+        lua.create_function(move |_, (has_focus, cursor): (bool, Option<bool>)| {
+            focus(Outbound::NuiFocus {
+                target: 0,
+                resource: owner.clone(),
+                focus: has_focus,
+                cursor: cursor.unwrap_or(false),
+            })
+        })?,
+    )?;
+    let (state, owner) = (Arc::clone(&resource.state), name.to_owned());
+    let register = lua.create_function(move |_, (name, handler): (String, Function)| {
+        callback_name(&name)?;
+        let mut state = state
+            .lock()
+            .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.nui.len() >= CALLBACKS && !state.nui.contains_key(&name) {
+            return Err(mlua::Error::runtime("NUI callback limit"));
+        }
+        if state.nui.insert(name.clone(), handler).is_none() {
+            state.outgoing.push_back(Outbound::NuiCallback {
+                resource: owner.clone(),
+                name,
+            });
+        }
         Ok(())
     })?;
     globals.set("RegisterNUICallback", register.clone())?;

@@ -252,7 +252,7 @@ mod tests {
             .into_iter()
             .map(|answer| match answer {
                 ToServer::NativeResult { id, .. } => id,
-                ToServer::NuiCallback { id, .. } => id,
+                other => panic!("{other:?}"),
             })
             .collect();
         assert_eq!(ids, [7, 8, 9]);

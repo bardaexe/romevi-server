@@ -7,7 +7,9 @@ description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI) 
 
 ROME VI is not FiveM with another game. A ROME VI resource has no client script: its
 server script decides and does everything, and tells a player's game what to run
-(`InvokeNative(player, ...)`) and what to show (`SendNUIMessage(player, ...)`). The server
+(`InvokeNative(player, ...)`), what to show (`SendNUIMessage(player, ...)`), and, for what
+must happen there every frame, which in-game function to run (Lua written in the server
+script, `InGameFunction(function(...) ... end)`, run with `fn:run(player, ...)`). The server
 owns the entities. Porting means moving the client script's logic to the server, not
 translating it line by line.
 
@@ -36,7 +38,9 @@ memory of FiveM.
    it does not touch the scripts.
 4. Follow the guide's checklist in order. Move one feature at a time from the client
    scripts to the server scripts; the resource keeps starting in compatibility mode in
-   between.
+   between. A frame loop (keys, a HUD fed from the game, disabled controls, a marker)
+   becomes an in-game function; `RegisterKeyMapping`, `Preload` and `DisableControls` are
+   the server's.
 5. Look every native up before using it: `grep -ri "<NAME>" natives/` (or
    `docs/natives/`). GTA VI's natives are not GTA V's. If it is not there, it does not
    exist: say so, do not guess a name or a hash.
@@ -50,7 +54,11 @@ memory of FiveM.
   price, how far) every time.
 - An entity handle belongs to the game that gave it. Never use it for another player.
 - `AwaitNative` only inside `CreateThread`, and never in a tight loop: an answer takes up
-  to half a second.
+  to half a second. Every-frame work goes in an in-game function.
+- An in-game function gets its values as arguments (it cannot see the server script's
+  locals; the server refuses it at start, naming the variable), calls other in-game
+  functions by their global names, and decides nothing: what it `Report`s is the
+  player's word.
 - Per-player state lives in a table by player on the server, cleared on `playerDropped`.
 - Standard Lua 5.4 in a ported resource: no backtick hashes, no `+=`, no `?.`.
 - Leave the page's HTML, CSS and JavaScript as they are unless they use sound, video or
@@ -59,6 +67,6 @@ memory of FiveM.
 
 ## Report
 
-End with: what moved to the server; what was dropped and why (natives GTA VI does not
-have, streamed assets, frame loops); what still runs as a legacy client script; what the
-user must test in game.
+End with: what moved to the server; what became in-game functions; what was dropped and
+why (natives GTA VI does not have, streamed assets); what still runs as a legacy client
+script; what the user must test in game.

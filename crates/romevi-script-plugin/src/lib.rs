@@ -1,5 +1,7 @@
-//! Stable C ABI around the client Lua VM. No server dependency or network access.
-use romevi_script::{Outbound, Runtime, Side};
+//! Stable C ABI around the client Lua VMs: legacy client scripts, and in-game functions. No
+//! server dependency or network access.
+use romevi_script::{Outbound, Runtime, Side, ingame::Runner};
+use romevi_session::packet::{Function, Keys, Page, ToServer};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -12,13 +14,17 @@ use std::{
 mod native;
 pub use native::NativeBridge;
 
-pub const ABI_VERSION: u32 = 1;
+/// 2: in-game functions (`define` to `frame`), page callbacks, and `pages`/`packets` out.
+pub const ABI_VERSION: u32 = 2;
 const MAX_PACKET: usize = 64 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static INSTANCES: OnceLock<Mutex<BTreeMap<u64, Instance>>> = OnceLock::new();
 
 struct Instance {
     runtime: Runtime,
+    functions: Runner,
+    /// Legacy resources stopped since the last reply.
+    released: Vec<Page>,
     owner: ThreadId,
     output: Vec<u8>,
     game: Option<Arc<dyn romevi_script::Game>>,
@@ -43,12 +49,50 @@ enum Request {
     Tick {
         milliseconds: u64,
     },
+    /// In-game functions (romevi_script::ingame): the server's `fn.*` packets, and a frame.
+    Define {
+        resource: String,
+        function: Function,
+    },
+    Forget {
+        resource: String,
+    },
+    Run {
+        resource: String,
+        task: u64,
+        function: String,
+        args: Vec<serde_json::Value>,
+    },
+    Send {
+        resource: String,
+        task: u64,
+        data: serde_json::Value,
+    },
+    Cancel {
+        resource: String,
+        task: u64,
+    },
+    Frame {
+        milliseconds: u64,
+        keys: Keys,
+    },
+    /// The resource's page called `name`, which code in this game took.
+    Callback {
+        resource: String,
+        name: String,
+        id: u64,
+        body: serde_json::Value,
+    },
 }
 
 #[derive(Serialize, Default)]
 struct Output {
     events: Vec<Outbound>,
     errors: Vec<String>,
+    /// For the server: what in-game functions' runs gave back.
+    packets: Vec<ToServer>,
+    /// For the resources' pages in this game.
+    pages: Vec<Page>,
 }
 
 fn instances() -> &'static Mutex<BTreeMap<u64, Instance>> {
@@ -73,6 +117,11 @@ pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64 {
         id,
         Instance {
             runtime: Runtime::new(Side::Client),
+            functions: Runner::new(
+                bridge
+                    .map(|bridge| Arc::new(native::Bridge(bridge)) as Arc<dyn romevi_script::Game>),
+            ),
+            released: Vec::new(),
             owner: std::thread::current().id(),
             output: Vec::new(),
             game: bridge
@@ -111,7 +160,7 @@ fn submit(handle: u64, data: &[u8]) -> i32 {
     let result = serde_json::from_slice::<Request>(data)
         .map_err(|e| e.to_string())
         .and_then(|request| instance.apply(request));
-    let mut events = Vec::new();
+    let mut output = Output::default();
     for _ in 0..16 {
         let pending = instance.runtime.drain();
         if pending.is_empty() {
@@ -120,14 +169,46 @@ fn submit(handle: u64, data: &[u8]) -> i32 {
         for action in pending {
             match action {
                 Outbound::Local(event) => instance.runtime.dispatch(&event, None),
-                other => events.push(other),
+                // What a legacy script does with its own page, here in the game.
+                Outbound::NuiMessage { resource, data, .. } => {
+                    output.pages.push(Page::Message { resource, data })
+                }
+                Outbound::NuiFocus {
+                    resource,
+                    focus,
+                    cursor,
+                    ..
+                } => output.pages.push(Page::Focus {
+                    resource,
+                    focus,
+                    cursor,
+                }),
+                Outbound::NuiReply {
+                    id, status, body, ..
+                } => output.pages.push(Page::Reply { id, status, body }),
+                Outbound::NuiCallback { resource, name } => {
+                    output.pages.push(Page::Callback { resource, name })
+                }
+                other @ (Outbound::Log { .. }
+                | Outbound::Server(_)
+                | Outbound::Client { .. }
+                | Outbound::Drop { .. }
+                | Outbound::Teleport { .. }) => output.events.push(other),
+                _ => {}
             }
         }
     }
-    let mut output = Output {
-        events,
-        errors: instance.runtime.errors.drain(..).collect(),
-    };
+    output.errors = instance.runtime.errors.drain(..).collect();
+    output.pages.append(&mut instance.released);
+    let turn = instance.functions.take();
+    output.packets = turn.packets;
+    output.pages.extend(turn.pages);
+    output.errors.extend(turn.errors);
+    output.events.extend(
+        turn.logs
+            .into_iter()
+            .map(|(resource, message)| Outbound::Log { resource, message }),
+    );
     let status = match result {
         Ok(()) => 0,
         Err(error) => {
@@ -226,6 +307,8 @@ impl Instance {
                 self.total_bytes = self
                     .total_bytes
                     .saturating_sub(self.sizes.remove(&name).unwrap_or(0));
+                // Its page's callbacks are the server's again.
+                self.released.push(Page::Release { resource: name });
                 Ok(())
             }
             Request::Event { name, args } => {
@@ -238,6 +321,56 @@ impl Instance {
                     std::time::Duration::from_millis(milliseconds),
                     std::time::Duration::from_millis(2),
                 );
+                Ok(())
+            }
+            Request::Define { resource, function } => {
+                self.functions.define(&resource, &function);
+                Ok(())
+            }
+            Request::Forget { resource } => {
+                self.functions.forget(&resource);
+                Ok(())
+            }
+            Request::Run {
+                resource,
+                task,
+                function,
+                args,
+            } => {
+                self.functions.run(&resource, task, &function, args);
+                Ok(())
+            }
+            Request::Send {
+                resource,
+                task,
+                data,
+            } => {
+                self.functions.send(&resource, task, data);
+                Ok(())
+            }
+            Request::Cancel { resource, task } => {
+                self.functions.cancel(&resource, task);
+                Ok(())
+            }
+            Request::Frame { milliseconds, keys } => {
+                self.functions.frame(
+                    std::time::Duration::from_millis(milliseconds),
+                    keys,
+                    std::time::Duration::from_millis(2),
+                );
+                Ok(())
+            }
+            Request::Callback {
+                resource,
+                name,
+                id,
+                body,
+            } => {
+                if self.functions.takes(&resource, &name) {
+                    self.functions.callback(&resource, &name, id, &body);
+                } else {
+                    self.runtime.nui_callback(&resource, &name, (0, id), &body);
+                }
                 Ok(())
             }
         }

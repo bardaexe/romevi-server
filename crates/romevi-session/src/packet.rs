@@ -4,8 +4,9 @@
 //! after its frame: the server pushes its own on the player's push stream (`DATA`, see
 //! [`crate::push`]) and the game sends its own with `PUSH`. One `DATA` or `PUSH` carries
 //! several, a line each, up to [`MAX_PACKET`] bytes. They carry
-//! what a page (NUI) is told and what it calls back with, and the natives the server runs in a
-//! player's game with their results.
+//! what a page (NUI) is told and what it calls back with, the natives the server runs in a
+//! player's game with their results, and in-game functions: their definitions, the runs the
+//! server starts, and what the runs give back.
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -19,6 +20,76 @@ pub const MAX_PENDING_BYTES: usize = 4 * 1024 * 1024;
 /// The most callbacks a game may send in a second. (A native's result is not counted: the
 /// server only takes the ones it asked for.)
 pub const MAX_PER_SECOND: usize = 60;
+/// The most reports (`Report(data)` in an in-game function) a game sends in a second, all
+/// runs together; the server drops the rest.
+pub const MAX_REPORTS_PER_SECOND: usize = 30;
+/// The largest report's data, as JSON.
+pub const MAX_REPORT: usize = 16 * 1024;
+/// The longest in-game function, as source text.
+pub const MAX_FUNCTION: usize = 64 * 1024;
+
+/// An in-game function as the server defines it to a player's game: its source text (never
+/// bytecode) and where it was written, so that an error names the server script's file and line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Function {
+    /// The BLAKE3 hash of `file`, `line` and `source`: what a run names.
+    pub hash: String,
+    /// `function(...) ... end`, as written.
+    pub source: String,
+    /// The script it is in, as `resource/path`.
+    pub file: String,
+    /// The line its first word is on.
+    pub line: u32,
+    /// The globals of the resource's server scripts that hold it: other in-game functions of the
+    /// resource call it by these names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
+}
+
+impl Function {
+    /// The hash a function with this text, in this place, has.
+    pub fn hash_of(file: &str, line: u32, source: &str) -> String {
+        crate::resource::hash(format!("{file}\n{line}\n{source}").as_bytes())
+    }
+}
+
+/// The keys and mouse buttons of one frame in a player's game, as Windows virtual keys (1, 2
+/// and 4 are the mouse buttons), for in-game functions. Never on the wire. Empty while the game
+/// is not in front, its menu is open, or a page has the keyboard.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keys {
+    /// Held now.
+    #[serde(default)]
+    pub held: Vec<u32>,
+    /// Went down since the frame before.
+    #[serde(default)]
+    pub pressed: Vec<u32>,
+    /// Went up since the frame before.
+    #[serde(default)]
+    pub released: Vec<u32>,
+}
+
+/// What code running in a player's game (legacy client scripts, in-game functions) does with its
+/// own resource's page. Never on the wire: the Lua runtime hands it to the framework.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Page {
+    /// `SendNUIMessage(data)`.
+    Message { resource: String, data: Value },
+    /// `SetNuiFocus(hasFocus, hasCursor)`.
+    Focus {
+        resource: String,
+        focus: bool,
+        cursor: bool,
+    },
+    /// The answer to a page's callback that a handler in the game took.
+    Reply { id: u64, status: u16, body: Value },
+    /// `RegisterNUICallback(name, ...)` in the game: the page's calls to `name` are this game's
+    /// to answer, not the server's.
+    Callback { resource: String, name: String },
+    /// The resource's code in this game is gone: its page's calls go to the server again.
+    Release { resource: String },
+}
 
 /// The packets in the bytes of one `DATA` or `PUSH`: one a line.
 pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
@@ -52,6 +123,34 @@ pub enum ToClient {
         name: String,
         args: Vec<Value>,
     },
+    /// An in-game function of the resource (sent at join, and when the resource starts).
+    #[serde(rename = "fn.define")]
+    Define {
+        resource: String,
+        function: Function,
+    },
+    /// The resource stopped: its in-game functions, and their runs, are gone.
+    #[serde(rename = "fn.forget")]
+    Forget { resource: String },
+    /// Run an in-game function: one of the resource's by its hash, or one of the framework's
+    /// (`romevi:preload`, `romevi:keys`, `romevi:controls`). `task` names the run.
+    #[serde(rename = "fn.run")]
+    Run {
+        resource: String,
+        task: u64,
+        function: String,
+        args: Vec<Value>,
+    },
+    /// New data for a running function (`task:send(data)`).
+    #[serde(rename = "fn.send")]
+    Send {
+        resource: String,
+        task: u64,
+        data: Value,
+    },
+    /// Stop a run (`task:cancel()`); nothing is answered.
+    #[serde(rename = "fn.cancel")]
+    Cancel { resource: String, task: u64 },
 }
 
 /// From a player's game to the server.
@@ -75,6 +174,20 @@ pub enum ToServer {
         #[serde(default)]
         results: Vec<Value>,
     },
+    /// A run of an in-game function ended with what it returned.
+    #[serde(rename = "fn.done")]
+    Done {
+        task: u64,
+        #[serde(default)]
+        results: Vec<Value>,
+    },
+    /// A run failed: its error (naming the server script's file and line), or the limit it
+    /// went past.
+    #[serde(rename = "fn.failed")]
+    Failed { task: u64, error: String },
+    /// `Report(data)` from a running function.
+    #[serde(rename = "fn.report")]
+    Report { task: u64, data: Value },
 }
 
 fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> {
@@ -137,6 +250,34 @@ mod tests {
                 name: "SET_PED_ARMOUR".into(),
                 args: vec![json!(1), json!(100)],
             },
+            ToClient::Define {
+                resource: "hud".into(),
+                function: Function {
+                    hash: Function::hash_of("hud/server.lua", 3, "function() end"),
+                    source: "function() end".into(),
+                    file: "hud/server.lua".into(),
+                    line: 3,
+                    names: vec!["Draw".into()],
+                },
+            },
+            ToClient::Forget {
+                resource: "hud".into(),
+            },
+            ToClient::Run {
+                resource: "hud".into(),
+                task: 9,
+                function: "romevi:preload".into(),
+                args: vec![json!({"models": [1]})],
+            },
+            ToClient::Send {
+                resource: "hud".into(),
+                task: 9,
+                data: json!({"health": 50}),
+            },
+            ToClient::Cancel {
+                resource: "hud".into(),
+                task: 9,
+            },
         ] {
             assert_eq!(ToClient::decode(&packet.encode().unwrap()).unwrap(), packet);
         }
@@ -156,6 +297,18 @@ mod tests {
                 id: 4,
                 error: Some("unknown native".into()),
                 results: vec![],
+            },
+            ToServer::Done {
+                task: 9,
+                results: vec![json!(true)],
+            },
+            ToServer::Failed {
+                task: 9,
+                error: "hud/server.lua:4: boom".into(),
+            },
+            ToServer::Report {
+                task: 9,
+                data: json!({"key": "E"}),
             },
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);

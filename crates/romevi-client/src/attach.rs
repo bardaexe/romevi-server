@@ -49,7 +49,14 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
 /// `input` is valid for the call, and its keys for their count.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn romevi_input_v1(input: *const crate::nui::Input) -> u32 {
-    std::panic::catch_unwind(|| unsafe { crate::nui::input(input) }).unwrap_or(0)
+    std::panic::catch_unwind(|| {
+        // SAFETY: the caller's contract, passed on.
+        let taken = unsafe { crate::nui::input(input) };
+        // SAFETY: as above.
+        unsafe { crate::nui::keys_for_functions(input, taken) };
+        taken
+    })
+    .unwrap_or(0)
 }
 
 /// A frame is about to be presented: the pages are drawn over it (`crate::compose`).

@@ -990,3 +990,118 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     grant(&host, "add_ace player.1 command.secret allow");
     assert!(typed(&mut host, "/secret").contains(&"secret".to_owned()));
 }
+
+/// The in-game function example (`examples/resources/[examples]/hud-demo`) starts as it is, a
+/// player's game gets it, and it runs there: the page hears the HUD, F7 opens the panel, and the
+/// panel's button reaches the server as a report.
+#[test]
+fn the_hud_demo_example_runs_in_a_game() {
+    use romevi_script::{Game, ingame::Runner};
+    use romevi_session::packet::{Keys, Page, ToClient, ToServer};
+    use std::{sync::Arc, time::Duration};
+
+    struct Natives;
+    impl Game for Natives {
+        fn invoke(
+            &self,
+            hash: u64,
+            _: Vec<serde_json::Value>,
+        ) -> Result<Vec<serde_json::Value>, String> {
+            let name = romevi_session::natives::table()
+                .by_hash(hash)
+                .map(|n| n.name);
+            Ok(match name {
+                Some("PLAYER_PED_ID") => {
+                    vec![serde_json::json!("0000000000000000000000000000000A")]
+                }
+                Some("GET_ENTITY_HEALTH") => vec![serde_json::json!(175)],
+                Some("GET_ENTITY_COORDS") => {
+                    vec![serde_json::json!({"x": 1.0, "y": 2.0, "z": 3.0})]
+                }
+                _ => vec![],
+            })
+        }
+    }
+
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let mut host = Host::with_starts(
+        examples,
+        fixture.0.join("framework.sqlite"),
+        vec!["hud-demo".into()],
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    host.players(vec![player(1)]);
+    host.outgoing();
+    let mut game = Runner::new(Some(Arc::new(Natives)));
+    let mut pages = Vec::new();
+    let frame = |host: &mut Host, game: &mut Runner, keys: Keys, at: u64| {
+        host.outgoing();
+        for line in romevi_session::packet::lines(&host.pull(1)) {
+            match ToClient::decode(line).unwrap() {
+                ToClient::Define { resource, function } => game.define(&resource, &function),
+                ToClient::Run {
+                    resource,
+                    task,
+                    function,
+                    args,
+                } => game.run(&resource, task, &function, args),
+                ToClient::Send {
+                    resource,
+                    task,
+                    data,
+                } => game.send(&resource, task, data),
+                _ => {}
+            }
+        }
+        game.frame(Duration::from_millis(at), keys, Duration::from_millis(50));
+        let turn = game.take();
+        assert!(turn.errors.is_empty(), "{:?}", turn.errors);
+        let answers: Vec<ToServer> = turn.packets;
+        if !answers.is_empty() {
+            let bytes: Vec<u8> = answers
+                .iter()
+                .map(|answer| answer.encode().unwrap())
+                .collect::<Vec<_>>()
+                .join(&b'\n');
+            host.push(1, &bytes).unwrap();
+        }
+        turn.pages
+    };
+    for at in 1..4 {
+        pages.extend(frame(&mut host, &mut game, Keys::default(), at * 16));
+    }
+    let message = |action: &'static str| move |page: &Page| matches!(page, Page::Message { data, .. } if data["action"] == action);
+    assert!(pages.iter().any(message("title")), "{pages:?}");
+    assert!(pages.iter().any(|page| matches!(page,
+        Page::Message { data, .. } if data["action"] == "health" && data["value"] == 175)));
+    assert!(pages.iter().any(message("where")));
+    // F7: the game opens the panel and gives it the focus, without the server.
+    let f7 = Keys {
+        held: vec![0x76],
+        pressed: vec![0x76],
+        released: vec![],
+    };
+    let opened = frame(&mut host, &mut game, f7, 80);
+    assert!(
+        opened
+            .iter()
+            .any(|page| matches!(page, Page::Focus { focus: true, .. })),
+        "{opened:?}"
+    );
+    // The panel's button: answered in the game, reported to the server.
+    assert!(game.takes("hud-demo", "ping"));
+    game.callback("hud-demo", "ping", 5, &serde_json::json!({"text": "hello"}));
+    let answered = frame(&mut host, &mut game, Keys::default(), 96);
+    assert!(answered.iter().any(|page| matches!(
+        page,
+        Page::Reply {
+            id: 5,
+            status: 200,
+            ..
+        }
+    )));
+    frame(&mut host, &mut game, Keys::default(), 112);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}

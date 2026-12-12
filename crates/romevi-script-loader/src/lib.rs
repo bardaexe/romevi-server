@@ -1,8 +1,13 @@
 //! Loads a trusted local runtime module; Lua resources never choose DLL paths.
+use romevi_session::packet::{Function, Keys, Page, ToServer};
 use romevi_session::resource::{Event, cache::CachedResource};
 use serde::{Deserialize, Serialize};
 use std::{marker::PhantomData, path::Path, rc::Rc};
+pub mod functions;
 pub mod host;
+
+/// The runtime module's ABI this host speaks (`romevi_script.h`).
+pub const ABI_VERSION: u32 = 2;
 
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
 type Create = extern "C" fn(Option<NativeBridge>) -> u64;
@@ -43,6 +48,47 @@ enum Request<'a> {
     Tick {
         milliseconds: u64,
     },
+    Define {
+        resource: &'a str,
+        function: &'a Function,
+    },
+    Forget {
+        resource: &'a str,
+    },
+    Run {
+        resource: &'a str,
+        task: u64,
+        function: &'a str,
+        args: &'a [serde_json::Value],
+    },
+    Send {
+        resource: &'a str,
+        task: u64,
+        data: &'a serde_json::Value,
+    },
+    Cancel {
+        resource: &'a str,
+        task: u64,
+    },
+    Frame {
+        milliseconds: u64,
+        keys: &'a Keys,
+    },
+    Callback {
+        resource: &'a str,
+        name: &'a str,
+        id: u64,
+        body: &'a serde_json::Value,
+    },
+}
+
+/// A page's call that code in the game took (`RegisterNUICallback` there).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Callback {
+    pub resource: String,
+    pub name: String,
+    pub id: u64,
+    pub body: serde_json::Value,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -60,6 +106,22 @@ pub enum Action {
 pub struct Output {
     pub events: Vec<Action>,
     pub errors: Vec<String>,
+    /// For the server: what in-game functions' runs gave back.
+    #[serde(default)]
+    pub packets: Vec<ToServer>,
+    /// For the resources' pages in this game.
+    #[serde(default)]
+    pub pages: Vec<Page>,
+}
+
+/// Load the runtime the owner installed beside the framework (`ROMEVI_SCRIPT_PLUGIN`).
+pub(crate) fn load_local(bridge: Option<NativeBridge>) -> Result<Plugin, String> {
+    std::env::var_os("ROMEVI_SCRIPT_PLUGIN")
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| {
+            "ROMEVI_SCRIPT_PLUGIN must name the trusted local Lua runtime DLL".to_owned()
+        })
+        .and_then(|path| Plugin::load(&path, bridge).map_err(|error| error.to_string()))
 }
 
 pub struct Plugin {
@@ -81,7 +143,7 @@ impl Plugin {
         // SAFETY: this API is an explicit native-plugin boundary. The owner selects
         // a trusted local module. The bundled ABI and signatures are checked below.
         let library = unsafe { libloading::Library::new(path)? };
-        // SAFETY: names/signatures are defined by romevi_script.h ABI 1. Symbols
+        // SAFETY: names/signatures are defined by romevi_script.h ABI 2. Symbols
         // remain live because this object owns the Library until after destroy.
         let (version, create, submit, read, destroy) = unsafe {
             (
@@ -92,7 +154,7 @@ impl Plugin {
                 *library.get::<Destroy>(b"romevi_script_destroy\0")?,
             )
         };
-        if version() != 1 {
+        if version() != ABI_VERSION {
             return Err(Error::Abi);
         }
         let handle = create(bridge);
@@ -137,6 +199,53 @@ impl Plugin {
         let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
         self.request(&Request::Tick { milliseconds })
     }
+    pub fn define(&mut self, resource: &str, function: &Function) -> Result<Output, Error> {
+        self.request(&Request::Define { resource, function })
+    }
+    pub fn forget(&mut self, resource: &str) -> Result<Output, Error> {
+        self.request(&Request::Forget { resource })
+    }
+    pub fn run(
+        &mut self,
+        resource: &str,
+        task: u64,
+        function: &str,
+        args: &[serde_json::Value],
+    ) -> Result<Output, Error> {
+        self.request(&Request::Run {
+            resource,
+            task,
+            function,
+            args,
+        })
+    }
+    pub fn send(
+        &mut self,
+        resource: &str,
+        task: u64,
+        data: &serde_json::Value,
+    ) -> Result<Output, Error> {
+        self.request(&Request::Send {
+            resource,
+            task,
+            data,
+        })
+    }
+    pub fn cancel(&mut self, resource: &str, task: u64) -> Result<Output, Error> {
+        self.request(&Request::Cancel { resource, task })
+    }
+    pub fn frame(&mut self, now: std::time::Duration, keys: &Keys) -> Result<Output, Error> {
+        let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
+        self.request(&Request::Frame { milliseconds, keys })
+    }
+    pub fn callback(&mut self, callback: &Callback) -> Result<Output, Error> {
+        self.request(&Request::Callback {
+            resource: &callback.resource,
+            name: &callback.name,
+            id: callback.id,
+            body: &callback.body,
+        })
+    }
 
     fn request(&mut self, request: &Request<'_>) -> Result<Output, Error> {
         let input = serde_json::to_vec(request)?;
@@ -149,7 +258,7 @@ impl Plugin {
         if status < 0 {
             return Err(Error::Abi);
         }
-        // SAFETY: a null buffer queries length without writing, per ABI 1.
+        // SAFETY: a null buffer queries length without writing, per the ABI.
         let length = unsafe { (self.read)(self.handle, std::ptr::null_mut(), 0) };
         if length == 0 || length > 1024 * 1024 {
             return Err(Error::Abi);

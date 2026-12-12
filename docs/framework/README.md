@@ -8,10 +8,10 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages) and legacy client Lua, draws the in-game UI. |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions) and legacy client Lua, draws the in-game UI. |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
-| `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime. The framework loads it only when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`). |
+| `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime (C ABI 2, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function, and when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, the web server its pages load from, the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
@@ -37,7 +37,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-Two connections carry a session (protocol 12, `romevi-session/src/lib.rs`). On the first the
+Two connections carry a session (protocol 13, `romevi-session/src/lib.rs`). On the first the
 session thread asks and the server answers: every 50 ms it sends the player's motion (`SYNC`,
 over UDP when the server offers it) and gets the other players back (`STATE`); it also sends
 events, packets and page downloads. On the second, the push stream (`LISTEN`, opened right
@@ -80,6 +80,30 @@ server sent), its handler checked to identify itself, and called under a guard
 (`romevi-game/src/guard.rs`): a native that faults ends its call with an error instead of the
 game. What it returned, or why it failed, goes back with the next `PUSH` when the server asked
 for an answer.
+
+## In-game functions
+
+A server resource's `InGameFunction(function(...) ... end)` (`romevi-script/src/ingame/`)
+reaches every game at join, and when the resource starts, as a `fn.define` packet: the
+function's source text, the server script's file and the line it starts on, the globals of
+the server script that hold it, and a hash of the three. The server takes the text out of the
+script and checks it: compiled on its own it must make the same code, and a function that
+uses a local variable of the server script is refused with the variable's name. A run
+(`fn.run`: the hash, a task id, the arguments as JSON) is queued by the session thread
+(`romevi-client/src/ingame.rs`) for the frame tick, which hands everything to `romevi-lua.dll`
+through `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
+(`Sandbox::for_game`); the function is compiled from its text on its own line under the
+script's name, so an error names the server script's file and line, and runs as a thread:
+`Wait(0)` is the next frame, and all runs together get 2 ms a frame. What it returns goes back
+as `fn.done`, an error or a limit as `fn.failed`, and `Report(data)` as `fn.report`, all
+with the next `PUSH`. `fn.send` gives a running function data for its `OnMessage` handler;
+`fn.cancel` stops it; `fn.forget` (the resource stopped) drops the resource's state.
+
+The keys an in-game function reads come from the runtime's input poll (`romevi_input_v1`),
+nothing while the game is not in front, its menu is open or a page has the keyboard. Its
+page calls go to the page directly from the game, and a page call it registered for
+(`RegisterNUICallback` in the game, also in legacy scripts) is answered in the game instead
+of being sent to the server.
 
 ## Pages (NUI)
 

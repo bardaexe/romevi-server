@@ -21,7 +21,8 @@ and character model switching remain unfinished.
   loads (`romevi-client.dll`), built from the same crates as the server. See
   [the framework](docs/framework/README.md).
 - `crates/romevi-script-plugin`, `romevi-script-loader`: the Lua runtime for a player's game
-  (`romevi-lua.dll`), used only for resources with `legacy_client_scripts 'yes'`.
+  (`romevi-lua.dll`): resources' in-game functions, and the client scripts of resources with
+  `legacy_client_scripts 'yes'`.
 - `crates/romevi-nui`: the program that runs resources' pages beside the game (`romevi-nui.exe`).
 - `crates/romevi-voice`: proximity voice.
 - `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken

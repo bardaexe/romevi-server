@@ -1,15 +1,16 @@
-//! Legacy client scripts: the FiveM-style scripts of resources that set
-//! `legacy_client_scripts 'yes'`, run in this game.
+//! Lua in this game: the in-game functions servers send (`crate::ingame`), and the FiveM-style
+//! scripts of resources that set `legacy_client_scripts 'yes'`.
 //!
-//! ROME VI resources run on the server and this file has nothing to do for them: the Lua
-//! runtime (`romevi-lua.dll`) is not even loaded until the server has a legacy resource.
-//! The session thread downloads those resources' scripts and carries their events
-//! (`Scripts`); the game's main thread runs them once per frame (`tick`), and their natives
-//! run at once in this game through `bridge`, checked like the ones the server sends.
+//! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
+//! function, and (a second state of it) when it has a legacy resource. The session thread
+//! downloads the legacy resources' scripts and carries their events (`Scripts`); the game's
+//! main thread runs both once per frame (`tick`), and their natives run at once in this game
+//! through `bridge`, checked like the ones the server sends.
 
 use std::cell::{Cell, RefCell};
 
 use romevi_game::image::Image;
+use romevi_script_loader::functions::Functions;
 use romevi_script_loader::host::{self, network::Network, runtime::Host};
 use romevi_session::natives::{self, RESULT_CELLS};
 use romevi_session::resource::Event;
@@ -66,25 +67,44 @@ impl Scripts {
 }
 
 thread_local! {
-    /// The Lua runtime's host. It never leaves the game's main thread.
+    /// The Lua runtime's hosts. They never leave the game's main thread.
     static HOST: RefCell<Host> = RefCell::new(Host::default());
+    static FUNCTIONS: RefCell<Functions> = RefCell::new(Functions::default());
     /// The game the scripts' natives run in, for the length of one `tick`.
     static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) };
 }
 
-/// Run the legacy scripts' frame. Once per frame, from the features' tick.
+/// Run the Lua frame: in-game functions, then legacy scripts. Once per frame, from the
+/// features' tick.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
 pub unsafe fn tick(image: &Image) {
     IMAGE.set(image);
-    let errors = HOST.with(|host| match host.try_borrow_mut() {
-        Ok(mut host) => host.tick(Some(bridge)),
-        Err(_) => Vec::new(),
+    let frame = crate::ingame::frame();
+    let functions = FUNCTIONS.with(|functions| match functions.try_borrow_mut() {
+        Ok(mut functions) => {
+            if frame.reset {
+                functions.close();
+            }
+            Some(functions.turn(Some(bridge), frame.packets, frame.functions, &frame.keys))
+        }
+        Err(_) => None,
+    });
+    let legacy = HOST.with(|host| match host.try_borrow_mut() {
+        Ok(mut host) => Some(host.tick(Some(bridge), frame.legacy)),
+        Err(_) => None,
     });
     IMAGE.set(std::ptr::null());
-    for error in errors {
-        tracing::warn!("client script: {error}");
+    for (taker, turn) in [
+        (crate::ingame::Taker::Function, functions),
+        (crate::ingame::Taker::Legacy, legacy),
+    ] {
+        let Some(turn) = turn else { continue };
+        for error in &turn.errors {
+            tracing::warn!("client script: {error}");
+        }
+        crate::ingame::said(taker, turn.packets, turn.pages);
     }
 }
 

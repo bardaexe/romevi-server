@@ -149,6 +149,43 @@ pub enum Outbound {
         status: u16,
         body: serde_json::Value,
     },
+    /// In a game: a script took its page's callback `name` (`RegisterNUICallback`), so the
+    /// page's calls to it are the game's to answer.
+    NuiCallback {
+        resource: String,
+        name: String,
+    },
+    /// Give the player's game an in-game function of the resource.
+    Define {
+        target: u64,
+        resource: String,
+        function: romevi_session::packet::Function,
+    },
+    /// The resource stopped: every game forgets its in-game functions and their runs.
+    Forget {
+        resource: String,
+    },
+    /// Run an in-game function (its hash, or a name of ROME VI's own) in the player's game.
+    Run {
+        player: u64,
+        resource: String,
+        task: u64,
+        function: String,
+        args: Vec<serde_json::Value>,
+    },
+    /// `task:send(data)`.
+    Send {
+        player: u64,
+        resource: String,
+        task: u64,
+        data: serde_json::Value,
+    },
+    /// `task:cancel()`.
+    Cancel {
+        player: u64,
+        resource: String,
+        task: u64,
+    },
 }
 
 /// The game a client-side script runs in: how its natives get there.
@@ -162,6 +199,7 @@ pub trait Game: Send + Sync {
     ) -> Result<Vec<serde_json::Value>, String>;
 }
 
+#[derive(Default)]
 pub(crate) struct State {
     pub handlers: BTreeMap<String, Vec<Function>>,
     pub net: BTreeSet<String>,
@@ -179,6 +217,8 @@ pub(crate) struct State {
     pub nui: BTreeMap<String, Function>,
     /// Natives sent to a player's game whose answer a script waits for, by call id.
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
+    /// The resource's in-game functions and their runs (server), ingame/server.rs.
+    pub functions: crate::ingame::server::Functions,
 }
 
 impl State {
@@ -196,7 +236,16 @@ impl State {
 pub(crate) struct Resource {
     pub vm: Sandbox,
     pub state: Arc<Mutex<State>>,
-    game: Option<Arc<dyn Game>>,
+}
+
+impl Resource {
+    /// A resource with nothing installed yet.
+    pub(crate) fn bare(vm: Sandbox) -> Self {
+        Self {
+            vm,
+            state: Arc::default(),
+        }
+    }
 }
 
 pub struct Runtime {
@@ -213,6 +262,8 @@ pub struct Runtime {
     aces: crate::ace::Aces,
     /// Events handed to resources since the server last read them (the newest kept).
     dispatched: VecDeque<Dispatched>,
+    /// Players whose games take in-game functions (ingame/server.rs).
+    pub(crate) joined: BTreeSet<u64>,
 }
 
 impl Runtime {
@@ -231,6 +282,7 @@ impl Runtime {
             convars: Convars::default(),
             aces: crate::ace::Aces::default(),
             dispatched: VecDeque::new(),
+            joined: BTreeSet::new(),
         }
     }
 
@@ -312,28 +364,11 @@ impl Runtime {
                 .ok_or_else(|| mlua::Error::runtime("the resource has no manifest.lua"))?,
         )
         .map_err(mlua::Error::external)?;
-        let resource = Resource {
-            vm: match self.side {
-                Side::Server => Sandbox::with_budget(Arc::clone(&self.budget))?,
-                // A server's code in a player's game: the narrow sandbox.
-                Side::Client => Sandbox::for_game(Arc::clone(&self.budget))?,
-            },
-            state: Arc::new(Mutex::new(State {
-                handlers: BTreeMap::new(),
-                net: BTreeSet::new(),
-                tasks: Vec::new(),
-                outgoing: VecDeque::new(),
-                players: Vec::new(),
-                now: Duration::ZERO,
-                commands: BTreeMap::new(),
-                specs: BTreeMap::new(),
-                hooks: Vec::new(),
-                presence: BTreeMap::new(),
-                nui: BTreeMap::new(),
-                natives: BTreeMap::new(),
-            })),
-            game: game.clone(),
-        };
+        let resource = Resource::bare(match self.side {
+            Side::Server => Sandbox::with_budget(Arc::clone(&self.budget))?,
+            // A server's code in a player's game: the narrow sandbox.
+            Side::Client => Sandbox::for_game(Arc::clone(&self.budget))?,
+        });
         let initialized = (|| {
             crate::api::install(
                 &resource,
@@ -351,6 +386,25 @@ impl Runtime {
             // manifest lists and nothing else.
             if self.side == Side::Server {
                 install_require(&resource, (&manifest, bundle))?;
+                let scripts = manifest
+                    .shared_scripts
+                    .iter()
+                    .chain(&manifest.server_scripts)
+                    .chain(&manifest.client_scripts)
+                    .filter_map(|path| {
+                        let bytes = bundle.files.get(path)?;
+                        let text = String::from_utf8(source(&manifest, bytes).into_owned()).ok()?;
+                        Some((path.clone(), text))
+                    })
+                    .collect();
+                crate::ingame::server::install(&resource, name, scripts)?;
+                resource
+                    .state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                    .functions
+                    .joined
+                    .clone_from(&self.joined);
             }
             install_files(&resource, name, bundle)?;
             let scripts = manifest.shared_scripts.iter().chain(match self.side {
@@ -365,6 +419,19 @@ impl Runtime {
                 resource
                     .vm
                     .exec(&source(&manifest, bytes), &format!("@{name}/{path}"))?;
+            }
+            if self.side == Side::Server {
+                let warnings = crate::ingame::server::finish(&resource, name)?;
+                let mut state = resource
+                    .state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                for warning in warnings {
+                    state.outgoing.push_back(Outbound::Log {
+                        resource: name.clone(),
+                        message: format!("warning: {warning}"),
+                    });
+                }
             }
             Ok::<(), mlua::Error>(())
         })();
@@ -392,6 +459,7 @@ impl Runtime {
                 .map_err(mlua::Error::external)?,
             None,
         );
+        self.stop_functions(name);
         let drained: mlua::Result<()> = (|| {
             if let Some(resource) = self.resources.remove(name) {
                 let mut state = resource

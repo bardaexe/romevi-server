@@ -50,6 +50,8 @@ pub(super) struct Host {
     packets: BTreeMap<u64, (VecDeque<Vec<u8>>, usize)>,
     /// When each player's last packets arrived (`PUSH`), for their rate.
     pushes: BTreeMap<u64, VecDeque<Instant>>,
+    /// When each player's game last reported from an in-game function, for their rate.
+    reports: BTreeMap<u64, VecDeque<Instant>>,
     /// The pages last handed to the connections to serve (`BLOB`): their index hashes.
     published: Option<Vec<String>>,
     /// The players' push streams: the connection each was opened for, and where it takes
@@ -120,6 +122,7 @@ impl Host {
             presence: BTreeMap::new(),
             packets: BTreeMap::new(),
             pushes: BTreeMap::new(),
+            reports: BTreeMap::new(),
             published: None,
             listeners: BTreeMap::new(),
         };
@@ -220,6 +223,8 @@ impl Host {
         self.runtime.set_players(&players);
         let next: BTreeMap<_, _> = players.into_iter().map(|p| (p.id, p)).collect();
         for id in self.players.keys().filter(|id| !next.contains_key(id)) {
+            self.runtime.player_left(*id);
+            self.reports.remove(id);
             self.runtime.lifecycle(
                 &Event {
                     name: "playerDropped".into(),
@@ -235,17 +240,24 @@ impl Host {
             self.connections.remove(id);
             self.listeners.remove(id);
         }
-        for id in next.keys().filter(|id| !self.players.contains_key(id)) {
-            self.queues.entry(*id).or_default();
+        let joining: Vec<u64> = next
+            .keys()
+            .filter(|id| !self.players.contains_key(id))
+            .copied()
+            .collect();
+        // Known before their joining handlers run: those may run in-game functions for them.
+        self.players = next;
+        for id in joining {
+            self.queues.entry(id).or_default();
+            self.runtime.player_joined(id);
             self.runtime.lifecycle(
                 &Event {
                     name: "playerJoining".into(),
                     args: Vec::new(),
                 },
-                *id,
+                id,
             );
         }
-        self.players = next;
     }
 
     pub fn connection(&mut self, source: u64, connection: u64) {
@@ -261,6 +273,10 @@ impl Host {
             // (and what they were asked) is void.
             self.packets.remove(&source);
             self.pushes.remove(&source);
+            self.reports.remove(&source);
+            // Its in-game functions' runs are gone with the old game: they fail, and the new
+            // game gets the definitions again.
+            self.runtime.player_left(source);
             self.runtime.lifecycle(
                 &Event {
                     name: "playerDropped".into(),
@@ -268,6 +284,7 @@ impl Host {
                 },
                 source,
             );
+            self.runtime.player_joined(source);
             self.runtime.lifecycle(
                 &Event {
                     name: "playerJoining".into(),
@@ -467,6 +484,31 @@ impl Host {
                     self.runtime
                         .native_result(source, id, error.as_deref(), &results);
                 }
+                // Likewise a run's end: only for a run of this player's game that is going.
+                ToServer::Done { task, results } => {
+                    self.runtime.function_done(source, task, &results);
+                }
+                ToServer::Failed { task, error } => {
+                    self.runtime.function_failed(source, task, &error);
+                }
+                // The player's word, for the script to weigh; over the rate or the size it is
+                // dropped.
+                ToServer::Report { task, data } => {
+                    let now = Instant::now();
+                    let rate = self.reports.entry(source).or_default();
+                    while rate
+                        .front()
+                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
+                    {
+                        rate.pop_front();
+                    }
+                    let size = serde_json::to_vec(&data).map_or(usize::MAX, |b| b.len());
+                    if rate.len() >= packet::MAX_REPORTS_PER_SECOND || size > packet::MAX_REPORT {
+                        continue;
+                    }
+                    rate.push_back(now);
+                    self.runtime.function_report(source, task, &data);
+                }
             }
         }
         Ok(())
@@ -484,6 +526,7 @@ impl Host {
             .copied()
             .filter(|id| target == -1 || u64::try_from(target).ok() == Some(*id))
             .collect();
+        let mut lost = Vec::new();
         for id in ids {
             let (queue, size) = self.packets.entry(id).or_default();
             // A game that stopped taking packets loses the oldest, never the server its memory.
@@ -492,6 +535,9 @@ impl Host {
             {
                 if let Some(dropped) = queue.pop_front() {
                     *size = size.saturating_sub(dropped.len());
+                    if let Ok(ToClient::Run { task, .. }) = serde_json::from_slice(&dropped) {
+                        lost.push((id, task));
+                    }
                 }
                 warn!(
                     "resource",
@@ -500,6 +546,14 @@ impl Host {
             }
             *size += bytes.len();
             queue.push_back(bytes.clone());
+        }
+        // A run that never reaches the game fails, rather than waiting forever.
+        for (id, task) in lost {
+            self.runtime.function_failed(
+                id,
+                task,
+                "the player's game fell behind and the run was dropped before it started",
+            );
         }
     }
 
@@ -808,6 +862,71 @@ impl Host {
                     }
                     Outbound::Log { resource, message } => {
                         info!("script", "{resource} · {message}")
+                    }
+                    // Only a game's own scripts take its page's callbacks.
+                    Outbound::NuiCallback { .. } => {}
+                    Outbound::Define {
+                        target,
+                        resource,
+                        function,
+                    } => {
+                        if let Ok(target) = i64::try_from(target) {
+                            self.send(target, &ToClient::Define { resource, function });
+                        }
+                    }
+                    Outbound::Forget { resource } => {
+                        self.send(-1, &ToClient::Forget { resource });
+                    }
+                    Outbound::Run {
+                        player,
+                        resource,
+                        task,
+                        function,
+                        args,
+                    } => {
+                        let packet = ToClient::Run {
+                            resource,
+                            task,
+                            function,
+                            args,
+                        };
+                        match (i64::try_from(player), packet.encode()) {
+                            (Ok(target), Ok(_)) => self.send(target, &packet),
+                            _ => self.runtime.function_failed(
+                                player,
+                                task,
+                                &format!(
+                                    "the arguments are too large: at most {} KiB as JSON",
+                                    packet::MAX_PACKET / 1024
+                                ),
+                            ),
+                        }
+                    }
+                    Outbound::Send {
+                        player,
+                        resource,
+                        task,
+                        data,
+                    } => {
+                        if let Ok(target) = i64::try_from(player) {
+                            self.send(
+                                target,
+                                &ToClient::Send {
+                                    resource,
+                                    task,
+                                    data,
+                                },
+                            );
+                        }
+                    }
+                    Outbound::Cancel {
+                        player,
+                        resource,
+                        task,
+                    } => {
+                        if let Ok(target) = i64::try_from(player) {
+                            self.send(target, &ToClient::Cancel { resource, task });
+                        }
                     }
                 }
             }

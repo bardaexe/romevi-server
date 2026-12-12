@@ -355,7 +355,10 @@ pub fn release_focus() {
 /// What the server said to a page. `false`: not for pages.
 pub fn deliver(packet: ToClient) -> bool {
     let Some(nui) = nui() else {
-        return !matches!(packet, ToClient::Native { .. });
+        return matches!(
+            packet,
+            ToClient::NuiMessage { .. } | ToClient::NuiFocus { .. } | ToClient::NuiReply { .. }
+        );
     };
     match packet {
         ToClient::NuiMessage { resource, data } => nui.send(ToHost::Message { resource, data }),
@@ -381,7 +384,7 @@ pub fn deliver(packet: ToClient) -> bool {
         ToClient::NuiReply { id, status, body } => {
             nui.send(ToHost::Reply { id, status, body });
         }
-        ToClient::Native { .. } => return false,
+        _ => return false,
     }
     true
 }
@@ -473,6 +476,30 @@ pub fn picture() -> Option<&'static Shared> {
 /// Whether a page has the focus (then the pages are drawn even when nothing on them shows).
 pub fn focused() -> bool {
     nui().is_some_and(|nui| nui.keys.load(Ordering::Acquire) || nui.cursor.load(Ordering::Acquire))
+}
+
+/// The keys of the runtime's poll, for in-game functions (`crate::ingame`): none while the
+/// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
+/// [`input`] answered).
+///
+/// # Safety
+/// As [`input`].
+pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
+    if input.is_null() {
+        return;
+    }
+    // SAFETY: the caller's contract.
+    let input = unsafe { &*input };
+    if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
+        return;
+    }
+    let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
+        &[]
+    } else {
+        // SAFETY: the caller's contract; at most 512 are read.
+        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
+    };
+    crate::ingame::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
 }
 
 /// The runtime's poll: take the input, and say who has it ([`KEYBOARD`], [`POINTER`]).

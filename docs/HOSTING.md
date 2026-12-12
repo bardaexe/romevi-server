@@ -86,15 +86,18 @@ spawn points are all resources. It gives them these:
 - **Game natives.** A server script runs any of the game's script natives in a player's
   game: `InvokeNative(player, 'SET_ENTITY_HEADING', ped, 90.0)`. See
   [Game natives](#game-natives).
+- **In-game functions.** Lua the server script writes and runs in a player's game, frame
+  by frame, for what must happen there (a HUD, a marker, a key):
+  `local Hud = InGameFunction(function(...) ... end)`, then `Hud:run(player, ...)`. See
+  [In-game functions](#in-game-functions).
 - **Discord.** The `SetRichPresence` family sets what a player's Discord profile shows
   while they play here. See [Discord Rich Presence](#discord-rich-presence).
 
 Event names starting `romevi:` belong to the server.
 
-Player damage is applied in full, including lethal hits. The server checks
-active entry, loaded world, range and report rate, then applies health updates.
-Dead players cannot continue reporting player attacks. Native hit detection and health application must
-also be enabled and verified in the client before this is playable in-game.
+Players cannot hurt each other through the server. Games do not report hits to it
+(protocol 12 removed that), so the server applies no damage between players: what one
+player's game does to another player's character stays in that game.
 
 ## On a Linux machine (systemd)
 
@@ -184,7 +187,7 @@ the entities. Players are sent a resource's page and nothing more: not its scrip
 `files`. So `client_script` is refused:
 
 ```text
-resource  error: hud did not start: manifest.lua line 4: `client_scripts` lists `client/main.lua`, but ROME VI resources have no client scripts: a resource runs on the server, which tells each player's game what to do (natives through InvokeNative(player, ...), pages through SendNUIMessage(player, ...)). Move this script's logic into a server script (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add `legacy_client_scripts 'yes'` to the manifest (compatibility mode)
+resource  error: hud did not start: manifest.lua line 4: `client_scripts` lists `client/main.lua`, but ROME VI resources have no client scripts: a resource runs on the server, which tells each player's game what to do (game natives with `InvokeNative(player, ...)`, pages with `SendNUIMessage(player, ...)`, what must run every frame with in-game functions). Move the script's work to a server script (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add `legacy_client_scripts 'yes'` to the manifest (compatibility mode)
 ```
 
 [docs/PORTING.md](PORTING.md) shows how a FiveM resource becomes a ROME VI one.
@@ -217,21 +220,23 @@ ROME VI is built around. What a legacy client script finds in the game:
 | Vectors | `vector2`, `vector3`, `vector4`, `vec2`, `vec3`, `vec4`, `vec`, `quat`, `norm`: `+ - * /`, `==`, `#v` for the length (`#(a - b)` is a distance), `.x .y .z .w`, `.xy`, `.xyz`. Natives return coordinates as `vector3`. (Server scripts have them as well) |
 | Threads | `CreateThread`, `Wait`, `SetTimeout` and the same under `Citizen.` (`Citizen.CreateThread`, `Citizen.Wait`, `Citizen.SetTimeout`, `Citizen.Trace`) |
 | Events | `RegisterNetEvent`, `AddEventHandler`, `TriggerEvent`, `TriggerServerEvent`; the server's `TriggerClientEvent(name, player, ...)` reaches them |
+| Page | `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, function(data, cb) ... end)`: the resource's page in that game, as on FiveM. A callback a legacy script registers is answered in the game and never reaches the server |
 | Other | `GetHashKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName`, `ExecuteCommand('/name args')` to run a command as the player |
 | CfxLua syntax | In every script of a legacy resource, server scripts included: `` `adder` `` (a hash), `a += b` and the other compound assignments, `a?.b` and `a?[k]`. Rewritten into standard Lua 5.4 before the script is compiled; line numbers stay the same |
 
-What it does not find: FiveM's own functions that are not game natives (`SetNuiFocus`,
-`SendNUIMessage` and `RegisterNUICallback` are the server's here, `RegisterCommand` and
-`RegisterKeyMapping` too), state bags, and GTA V natives that GTA VI does not have.
+What it does not find: FiveM's other functions that are not game natives
+(`RegisterCommand` and `RegisterKeyMapping` are the server's here), state bags, and GTA V
+natives that GTA VI does not have.
 
 A player's game does not trust a server, so these scripts run in a sandbox: no `os`,
 `io`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile` or `string.dump`;
-16 MiB of memory a resource; 100,000 instructions a run of a thread or handler, after
-which it is stopped; 2 ms a frame for all of them together; and a string pattern that
-could run for minutes on its text is refused. Natives are the named ones of the
+16 MiB of memory a resource (running out stops the thread, even inside `pcall`);
+100,000 instructions a run of a thread or handler, after which it is stopped; 2 ms a frame
+for all of them together; string patterns count their steps against the same 100,000, so
+any pattern works and none can hang the game. Natives are the named ones of the
 [reference](natives/README.md) only. [The framework's security page](framework/SECURITY.md)
-has the whole list. The Lua runtime is loaded in a player's game only when the server has
-a legacy resource.
+has the whole list. The legacy scripts' Lua runtime is loaded in a player's game only when
+the server has a legacy resource.
 
 The server ignores other lines. Those that would do something in FiveM but not here
 (`loadscreen`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
@@ -626,6 +631,101 @@ end, false)
   a state it does not recover from. The two natives known to always crash are refused.
   Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
   after that.
+
+## In-game functions
+
+Some things must happen in the player's game, every frame: a HUD that follows the player's
+health, a marker drawn where they stand, a key that opens a menu. On FiveM a client script
+does them. On ROME VI the server script writes the function, and the server runs it in the
+game when it decides to:
+
+```lua
+-- server.lua
+local Hud = InGameFunction(function(name, every)
+    SendNUIMessage({ action = 'show', name = name })
+    OnMessage(function(data) SendNUIMessage({ action = 'note', text = data.text }) end)
+    local last
+    while true do
+        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())
+        if health ~= last then
+            last = health
+            SendNUIMessage({ action = 'health', value = health })
+            Report({ health = health })      -- the player's word, for the server to weigh
+        end
+        Wait(every)
+    end
+end)
+
+AddEventHandler('romevi:playerSpawned', function()
+    local player = source
+    local task = Hud:run(player, GetPlayerName(player), 250)
+    task:onReport(function(data) print(('%s has %d health'):format(GetPlayerName(player), data.health)) end)
+    task:onDone(function(ok, why) if not ok then print('the HUD stopped: ' .. why) end end)
+end)
+```
+
+| On the server | Does |
+|---|---|
+| `InGameFunction(function(...) ... end)` | Defines one; returns its handle. Only while the resource loads (at the top of a server script) |
+| `fn:run(player, ...)` | Runs it in that player's game with these arguments, as a thread there; returns a task |
+| `fn:run(-1, ...)` | Runs it in every player's game, and in the game of each player who joins later; returns a task for everyone (`send`, `cancel`, `onReport(function(player, data) end)`) |
+| `task:await()`, `Citizen.Await(task)` | Inside `CreateThread`: waits, and returns what the function returned. An error when it failed |
+| `task:onDone(function(ok, ...) end)` | Called once it ends: `true` and what it returned, or `false` and why |
+| `task:onReport(function(data) end)` | Called with each `Report(data)` it makes |
+| `task:send(data)` | Hands the running function `data` (its `OnMessage` handler gets it) |
+| `task:cancel()` | Stops it; the task fails with `cancelled` |
+
+| In the game, inside the function | Does |
+|---|---|
+| `Wait(ms)` | Waits; `Wait(0)` is the next frame |
+| Natives | Every native of the [table](natives/README.md) under its name, in either spelling, run at once in that game |
+| `IsKeyDown(key)`, `IsKeyJustPressed(key)`, `IsKeyJustReleased(key)` | The keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or a Windows virtual key. Nothing is down while a page has the keyboard or the game is not in front |
+| `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)` | The resource's own page in that game, without going through the server. A callback registered here is answered here |
+| `OnMessage(function(data) end)` | What `task:send(data)` sends |
+| `Report(data)` | Sends `data` to the task's `onReport`. At most 16 KiB; at most 30 reports a second in a game, all functions together; past that it returns `false` and the report is dropped |
+| `GetGameTimer()`, `GetHashKey`, `json`, vectors, `print` (to the player's `framework.log`) | As in scripts |
+| Other in-game functions of the resource | By the global name that holds them on the server (`Helper = InGameFunction(...)`, then `Helper(x)` inside another one) |
+
+That is all a function has in the game: no events, no files, no network, nothing of
+another resource. What it returns goes back to the server; so do arguments, messages and
+reports, as JSON (tables, strings, numbers, booleans, vectors).
+
+- **Write it in the script.** The function's text is what the game gets (never compiled
+  code), so it must be written in a script of the resource. An error in it names your
+  script's file and line, in the player's game and on the server console.
+- **Values go in as arguments.** The function runs in the player's game, where the server
+  script's variables are not. One that uses a local variable of the script is refused when
+  the resource starts, naming the variable: pass the value to `run` instead. A global the
+  function reads that the game will not have is a warning on the console.
+- **It is a thread.** It runs like `CreateThread`, from the next frame: loop with `Wait`
+  for something that lasts, return for something that ends. There are no other modes.
+- **A task always ends**: with what the function returned; or failed, when the function
+  errors, goes past its limits, the player leaves, the resource stops, or it is cancelled.
+  Every failure that is not a leave, a stop or a cancel is on the server console.
+- **Limits**, the same sandbox as legacy client scripts: 16 MiB a resource in a game,
+  100,000 instructions between two `Wait`s, 2 ms a frame for all of them; a function past
+  one fails, and the game goes on. A resource defines at most 256 functions (1 MiB of
+  text together, 64 KiB each), has at most 64 runs going in one game and 4,096 in all.
+- **Trust.** A report, and what a function returns, come from the player's game, which the
+  player controls. Show and do with them; decide money, items and permissions on the
+  server.
+
+ROME VI's own in-game functions, for what most resources need:
+
+| Function | Does |
+|---|---|
+| `Preload(player, { models = {...}, animDicts = {...}, collision = vector3(...), timeout = 10000 })` | Requests each and returns a task that ends when all are loaded (or fails after `timeout` ms naming what did not load). A model is the game's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model keys |
+| `RegisterKeyMapping(command, description, 'keyboard' or 'mouse_button', key)` | In every game, a press of `key` raises the server event `command` with `source` the player. A `command` starting with `+` raises `+command` on press and `-command` on release |
+| `DisableControls(player, controls, pad)` | Disables the game's controls (their hashes, or names hashed with `GetHashKey`) every frame until the task is cancelled; `-1` for everyone |
+
+```lua
+RegisterKeyMapping('+radio', 'Talk on the radio', 'keyboard', 'CAPITAL')
+AddEventHandler('+radio', function() print(GetPlayerName(source) .. ' keys the radio') end)
+AddEventHandler('-radio', function() print(GetPlayerName(source) .. ' lets go') end)
+```
+
+`examples/resources/[examples]/hud-demo` is a complete small resource: a HUD page fed by an
+in-game function.
 
 ## Discord Rich Presence
 

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>hud-demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Fed by the in-game function, frame by frame; never takes the mouse. -->
+  <div id="hud">
+    <strong id="title">ROME VI</strong>
+    <span>Health <b id="health">?</b></span>
+    <span id="where"></span>
+    <div id="note" hidden></div>
+  </div>
+
+  <!-- F7 in the game opens it; the game answers its buttons. -->
+  <div id="panel" hidden>
+    <h1>hud-demo</h1>
+    <p>The game opened this panel without asking the server. The button reports to the server.</p>
+    <input id="text" placeholder="Something for the server" maxlength="64">
+    <div class="row">
+      <button id="ping">Report</button>
+      <button id="close">Close</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

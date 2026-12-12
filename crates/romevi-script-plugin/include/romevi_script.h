@@ -5,7 +5,13 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* ABI 1. All calls for a handle occur on its creating script thread.
+/* ABI 2. All calls for a handle occur on its creating script thread.
+ * Requests ({"op": ...}): start, stop, event, tick (legacy client scripts);
+ * define, forget, run, send, cancel, frame (in-game functions: the server's
+ * fn.* packets, and one frame with the keys); callback (a page's call that code
+ * in the game took). Replies: {events, errors, packets (for the server),
+ * pages (for the resources' pages in the game)}. ABI 1 had no in-game
+ * functions, callbacks, packets or pages.
  * UTF-8 JSON buffers are borrowed for a call only. No Rust allocation crosses
  * the boundary. A bridge must never re-enter this DLL. NULL disables natives.
  * operation: 0=invoke native hash (JSON argument array -> result array),

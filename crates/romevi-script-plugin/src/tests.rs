@@ -11,7 +11,7 @@ fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {
 
 #[test]
 fn abi_runs_lua_events_and_rejects_bad_handles_and_packets() {
-    assert_eq!(romevi_script_abi_version(), 1);
+    assert_eq!(romevi_script_abi_version(), 2);
     let handle = romevi_script_create(None);
     assert_ne!(handle, 0);
     let request = serde_json::json!({"op":"start","name":"test","files":{
@@ -104,6 +104,100 @@ fn a_fivem_client_script_runs_through_the_abi_with_the_game_s_natives() {
             .as_str()
             .is_some_and(|error| error.contains("SET_ENTITY_HEADING")),
         "{output}"
+    );
+    romevi_script_destroy(handle);
+}
+
+#[test]
+fn an_in_game_function_runs_through_the_abi_and_answers_for_the_server() {
+    let handle = romevi_script_create(Some(game));
+    let source = "function(offset)\n  local ped = PLAYER_PED_ID()\n  SendNUIMessage({ shown = true })\n  Wait(0)\n  return GetEntityCoords(ped).z + offset\nend";
+    let function = Function {
+        hash: Function::hash_of("hud/server.lua", 4, source),
+        source: source.into(),
+        file: "hud/server.lua".into(),
+        line: 4,
+        names: vec!["Where".into()],
+    };
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    assert_eq!(submit(handle, &define.to_string()).0, 0);
+    let run = serde_json::json!({"op": "run", "resource": "hud", "task": 7,
+        "function": function.hash, "args": [0.5]});
+    assert_eq!(submit(handle, &run.to_string()).0, 0);
+    let frame = |milliseconds: u64| {
+        serde_json::json!({"op": "frame", "milliseconds": milliseconds, "keys": {}}).to_string()
+    };
+    let (_, output) = submit(handle, &frame(16));
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([{"t": "message", "resource": "hud", "data": {"shown": true}}])
+    );
+    assert_eq!(output["packets"], serde_json::json!([]));
+    let (_, output) = submit(handle, &frame(32));
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([{"t": "fn.done", "task": 7, "results": [30.5]}])
+    );
+    // One the game does not have fails at once; a resource that stops lets go of its page.
+    let (_, output) = submit(
+        handle,
+        r#"{"op":"run","resource":"hud","task":8,"function":"nope","args":[]}"#,
+    );
+    assert_eq!(output["packets"][0]["t"], "fn.failed");
+    let (_, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([{"t": "release", "resource": "hud"}])
+    );
+    romevi_script_destroy(handle);
+}
+
+#[test]
+fn a_legacy_script_drives_its_own_page_in_the_game() {
+    let handle = romevi_script_create(None);
+    let request = serde_json::json!({"op":"start","name":"menu","files":{
+        "manifest.lua":"legacy_client_scripts 'yes'\nclient_scripts {\n  'client.lua',\n}\n",
+        "client.lua":r#"
+            RegisterNUICallback('pick', function(data, cb)
+                SetNuiFocus(false, false)
+                cb({ picked = data.item })
+            end)
+            RegisterNetEvent('menu:open', function()
+                SendNUIMessage({ open = true })
+                SetNuiFocus(true, true)
+            end)
+        "#
+    }})
+    .to_string();
+    let (status, output) = submit(handle, &request);
+    assert_eq!(status, 0, "{output}");
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([{"t": "callback", "resource": "menu", "name": "pick"}])
+    );
+    let (_, output) = submit(handle, r#"{"op":"event","name":"menu:open","args":[]}"#);
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([
+            {"t": "message", "resource": "menu", "data": {"open": true}},
+            {"t": "focus", "resource": "menu", "focus": true, "cursor": true},
+        ])
+    );
+    let (_, output) = submit(
+        handle,
+        r#"{"op":"callback","resource":"menu","name":"pick","id":3,"body":{"item":"car"}}"#,
+    );
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([
+            {"t": "focus", "resource": "menu", "focus": false, "cursor": false},
+            {"t": "reply", "id": 3, "status": 200, "body": {"picked": "car"}},
+        ])
+    );
+    let (_, output) = submit(handle, r#"{"op":"stop","name":"menu"}"#);
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([{"t": "release", "resource": "menu"}])
     );
     romevi_script_destroy(handle);
 }

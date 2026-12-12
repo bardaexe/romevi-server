@@ -14,15 +14,19 @@ with events.
 On ROME VI a resource is one program, and it runs on the server.
 
 - The **server script decides and does everything**. When something has to happen in a
-  player's game, the server tells that game: run this native, show this page, move here.
+  player's game, the server tells that game: run this native, show this page, move here,
+  run this in-game function.
 - The **server owns the world's entities**. A player's game shows them and reports; it
   does not decide who owns what.
-- A **player's game runs no code of yours**. The only thing a resource sends to players
-  is its page (NUI: HTML, CSS, JavaScript), and the server drives that too.
+- A **player's game runs nothing on its own**. What a resource sends to players is its
+  page (NUI: HTML, CSS, JavaScript) and its in-game functions: Lua written in the server
+  script that runs in a player's game when, and as long as, the server says. They are for
+  what must happen there every frame (a HUD fed by the game, a key, a marker) and decide
+  nothing.
 
 So a port is not a translation of the client script. It is moving the client script's
-logic into the server script, and replacing "do it here" with "tell that player's game to
-do it".
+logic into the server script, replacing "do it here" with "tell that player's game to do
+it", and keeping in in-game functions only what has to run in the game.
 
 Why: what runs in a player's game can be read and changed by the player. On ROME VI there
 is nothing there to change. Money, items, permissions and positions are decided where the
@@ -54,13 +58,16 @@ read with `LoadResourceFile` (`.lua`, `.json`, `.txt`).
 | A native whose result you need: `GetEntityCoords(ped)` | `AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)` inside `CreateThread`, or `InvokeNative(..., function(ok, coords) end)` |
 | `PlayerPedId()` | `AwaitNative(player, 'PLAYER_PED_ID')`: a handle that means something in that player's game only |
 | `GetPlayerPed(source)`, `GetEntityCoords(ped)` on the server (OneSync) | `GetEntityCoords(player)`: the server tracks where players are; no native needed |
-| `TriggerServerEvent` from the client, `RegisterNetEvent` on the server | Gone with the client script. What the player does reaches the server as a command, or a page callback |
+| `TriggerServerEvent` from the client, `RegisterNetEvent` on the server | Gone with the client script. What the player does reaches the server as a command, a page callback, a key mapping, or an in-game function's `Report` |
 | `TriggerClientEvent(name, player, ...)` | Whatever the client handler did, the server does: `InvokeNative(player, ...)`, `SendNUIMessage(player, ...)` |
 | `TriggerEvent`, `AddEventHandler` between resources | The same, on the server |
 | `exports('name', fn)`, `exports.res:name()` | The same, between server scripts. Manifest `exports { }` lists become `exports('name', fn)` calls |
 | `RegisterCommand` on the client | `RegisterCommand(name, function(player, args, raw) end, restricted)` on the server |
 | Chat, and players typing `/commands` | No built-in chat: a resource with a page. Its server script runs what the player typed as that player with `ExecuteCommand(line, player)` ([Commands of your own](HOSTING.md#commands-of-your-own)) |
-| `RegisterKeyMapping`, `IsControlJustPressed` each frame | No server-side key bindings yet: a command, or a focused page that hears keys. See [What has no place yet](#what-has-no-place-yet) |
+| `RegisterKeyMapping(command, description, mapper, key)` | The same words in the **server** script: the key raises the server event `command` with `source` the player (`+command`/`-command` for press and release) |
+| A loop every frame in the client script (`while true do Wait(0) ... end`): reading keys, drawing, checking distances | An [in-game function](#every-frame-in-the-game-an-in-game-function): `local F = InGameFunction(function(...) ... end)` in the server script, `F:run(player, ...)` (or `-1` for everyone) |
+| `DisableControlAction` every frame | `DisableControls(player, controls)` on the server, or `DISABLE_CONTROL_ACTION` inside an in-game function |
+| `RequestModel`, then `while not HasModelLoaded(...) do Wait(0) end` | `Preload(player, { models = {...} }):await()` on the server |
 | NUI: `SendNUIMessage(data)`, `SetNuiFocus(a, b)`, `RegisterNUICallback` in the client script | The same three in the **server** script, with the player: `SendNUIMessage(player, data)`, `SetNuiFocus(player, a, b)`, `RegisterNUICallback(name, function(data, cb) end)` where `source` is the player. The page itself does not change |
 | `oxmysql` / `mysql-async` | Built in: `MySQL.query`, `insert`, `scalar`, `update`, `transaction`, each with `.await`. The database is SQLite: check the SQL |
 | `SetResourceKvp` / `GetResourceKvp` | The same, on the server |
@@ -132,12 +139,54 @@ the same without a loop.
 
 **5. It listens for input.** A menu or form is a page with the focus
 (`SetNuiFocus(player, true, true)`) calling back (`RegisterNUICallback`). Something the
-player triggers anywhere is a command.
+player triggers anywhere is a command, or a key: `RegisterKeyMapping` on the server.
 
 **6. It loops every frame** (`while true do Wait(0) ... end`) to check a distance, disable
-a control or draw. On the server, loop slowly (`Wait(500)`) over what the server knows:
+a control or draw. If the server knows enough, loop slowly there (`Wait(500)`):
 `#(GetEntityCoords(player) - shop.coords) < 2.0`. What truly needs every frame in the
-game has [no place yet](#what-has-no-place-yet).
+game becomes an in-game function (below).
+
+### Every frame in the game: an in-game function
+
+```lua
+-- FiveM, client.lua
+CreateThread(function()
+    while true do
+        local health = GetEntityHealth(PlayerPedId())
+        SendNUIMessage({ action = 'health', value = health })
+        if IsControlJustPressed(0, 38) then TriggerServerEvent('shop:open') end
+        Wait(0)
+    end
+end)
+```
+
+```lua
+-- ROME VI, server.lua: the loop is written here and runs in the player's game
+local Hud = InGameFunction(function()
+    while true do
+        SendNUIMessage({ action = 'health', value = GET_ENTITY_HEALTH(PLAYER_PED_ID()) })
+        if IsKeyJustPressed('E') then Report('open') end
+        Wait(0)
+    end
+end)
+
+AddEventHandler('romevi:playerSpawned', function()
+    local player = source
+    Hud:run(player):onReport(function(what)
+        if what == 'open' and nearShop(player) then openShop(player) end   -- decided here
+    end)
+end)
+```
+
+The function is written in the server script and sent to the game as text; it runs there
+as a thread, with the game's natives by name, the keys (`IsKeyDown`,
+`IsKeyJustPressed`), the resource's page (`SendNUIMessage`, `SetNuiFocus`,
+`RegisterNUICallback`, no player argument: it is that player's page), `Report` to tell the
+server, `OnMessage` to hear it, and `Wait`. Nothing else: no events, no exports, no files.
+It cannot use the server script's local variables (the server refuses it at start, naming
+the variable): pass values as arguments, `Hud:run(player, config.colour)`. A report is the
+player's word; decide on the server. [In-game functions](HOSTING.md#in-game-functions) has
+the whole API and its limits.
 
 ### A page (NUI)
 
@@ -177,8 +226,10 @@ end)
 The page's own files (`fetch('https://' + GetParentResourceName() + '/buy', ...)`,
 `window.addEventListener('message', ...)`) stay as they are. A page hears messages only
 after it has loaded: have it call a `ready` callback and send from there. The engine is
-Servo, not Chromium: sound and video in a page do not play yet.
-`examples/resources/[examples]/nui-demo` is a complete small resource.
+Servo, not Chromium ([what plays](HOSTING.md#pages-over-the-game-nui)).
+`examples/resources/[examples]/nui-demo` is a complete small resource. A page fed from the
+game every frame (a HUD) is the page plus an in-game function:
+`examples/resources/[examples]/hud-demo`.
 
 ### Entities
 
@@ -207,13 +258,9 @@ local rows = MySQL.query.await('SELECT * FROM users WHERE identifier = ?', { id 
 
 Say so in the port instead of working around it badly:
 
-- **Every-frame work in the game**: reading a key the moment it is pressed, disabling a
-  control each frame, drawing with natives each frame. A page covers drawing and focused
-  input; a command covers triggers. Anything else stays in a legacy client script for
-  now.
-- **Key bindings** (`RegisterKeyMapping`).
 - **Streamed assets**: maps, vehicles, clothes, loading screens.
-- **Sound and video in a page.**
+- **Drawing natives**: GTA VI's script natives for drawing on screen are not known yet;
+  draw with the page.
 - **Another resource's files** (`@ox_lib/init.lua`): depend on the resource and use its
   exports.
 - **Framework resources** (ESX, QBCore, ox_lib): port them first, or port your resource
@@ -232,8 +279,10 @@ players' games the FiveM way: natives by name, `Citizen.*`, `vector3`, client an
 events, and CfxLua syntax (`` `hash` ``, `+=`, `?.`) in every script of the resource
 ([what is there](HOSTING.md#legacy-client-scripts)). The server warns each time such a
 resource starts. Use it to keep a resource running while you move it over one feature at
-a time; the port is done when the line is gone. It does not make GTA V's natives exist in
-GTA VI, and FiveM functions that are not game natives are missing.
+a time; the port is done when the line is gone. A legacy script drives its own page in the
+game as on FiveM (`SendNUIMessage(data)`, `SetNuiFocus`, `RegisterNUICallback`). It does
+not make GTA V's natives exist in GTA VI, and FiveM's other functions that are not game
+natives are missing.
 
 ## The manifest, by tool
 
@@ -260,7 +309,11 @@ not read or change the scripts: that is this guide. See [tools/README.md](../too
    parameters, whether it exists. Do not assume a GTA V native is there.
 6. Move `SendNUIMessage`, `SetNuiFocus` and `RegisterNUICallback` to the server with the
    player as the first argument (`source` in a callback). Leave the page alone.
-7. Replace client commands and key bindings with server commands or page callbacks.
+7. Replace client commands with server commands or page callbacks, and
+   `RegisterKeyMapping` with the server's.
+7a. Put what must run every frame in the game (reading keys, feeding a HUD, disabling
+   controls, a marker) in in-game functions, with its values as arguments; the decisions
+   stay on the server, fed by `Report`.
 8. Replace per-player client state (`local isOpen = false`) with a table by player on
    the server; clear it on `playerDropped`.
 9. Rewrite CfxLua syntax as Lua 5.4 and MySQL calls as the built-in ones; check the SQL
@@ -280,8 +333,10 @@ not read or change the scripts: that is this guide. See [tools/README.md](../too
 - Never pass an entity handle from one player's game to another's.
 - Keep the page's files as they are unless they use sound, video or another resource's
   files.
+- Every-frame work goes into an in-game function, never a server loop of `AwaitNative`
+  with `Wait(0)`. An in-game function decides nothing: what it reports is the player's
+  word.
 - When something falls under [What has no place yet](#what-has-no-place-yet), keep it in
-  a legacy client script, keep `legacy_client_scripts 'yes'`, and report it; do not
-  emulate a frame loop with `AwaitNative` in a tight `Wait(0)` loop.
+  a legacy client script, keep `legacy_client_scripts 'yes'`, and report it.
 - Finish with a report: what moved to the server, what was dropped and why, what stays
   legacy, what needs testing in game.

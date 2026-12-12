@@ -36,7 +36,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// wire: `STATE` names the mode [`MODE`] and every player has the role
 /// [`PLAYER_ROLE`].
 ///
-/// - `JOIN 12 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 12
+/// - `JOIN 13 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 13
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
 ///   are answered with `STATE`, the lobby as the server decided it.
@@ -59,7 +59,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
 ///
 /// What the server sends a player on its own comes over a second connection, the push stream
-/// ([`Connection::listen`]): `LISTEN 12 <token>` with the seat's token, answered `LISTENING`,
+/// ([`Connection::listen`]): `LISTEN 13 <token>` with the seat's token, answered `LISTENING`,
 /// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
 /// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
 /// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes); `PING` when
@@ -70,7 +70,9 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// Protocol 12 replaced polling with the push stream: `STATE` carries no events (`~`) or
 /// packet count (`+`) and `PULL` is gone. It also removed `NEARBY`, `HITS`, `WORLD` and the
 /// hostile, wound and police tokens of `STATE` (protocols 8 and 9).
-pub const VERSION: &str = "12";
+///
+/// Protocol 13 added in-game functions: the `fn.*` packets of [`packet`].
+pub const VERSION: &str = "13";
 pub mod datagram;
 pub mod discovery;
 pub mod natives;

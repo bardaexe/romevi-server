@@ -1,42 +1,18 @@
 use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
 use std::sync::{
     Arc,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 pub const MEMORY_LIMIT: usize = 16 * 1024 * 1024;
 pub const INSTRUCTIONS: usize = 100_000;
 
-/// Steps one pattern call may cost in a game, at worst.
-const PATTERN_STEPS: f64 = 1.0e9;
-
-/// Whether matching `pattern` against `length` bytes stays within [`PATTERN_STEPS`] at
-/// worst: each repetition (`*`, `+`, `-`, `?`) can multiply the work by the text's length.
-/// An estimate from above, not a measurement: it refuses some patterns that would have
-/// been quick (three repetitions over more than 1,000 bytes), and none that stall.
-fn affordable(length: usize, pattern: &[u8]) -> bool {
-    if pattern.len() > 512 || length > 1024 * 1024 {
-        return false;
-    }
-    let mut repetitions = 0i32;
-    let mut escaped = false;
-    for byte in pattern {
-        if escaped {
-            escaped = false;
-        } else if *byte == b'%' {
-            escaped = true;
-        } else if matches!(byte, b'*' | b'+' | b'-' | b'?') {
-            repetitions += 1;
-        }
-    }
-    // One pass over the text for the anchor's position, one factor a repetition.
-    (length.max(1) as f64).powi(repetitions.max(1)) <= PATTERN_STEPS
-}
-
 #[derive(Clone)]
 pub struct Sandbox {
     pub lua: Lua,
     budget: Arc<AtomicUsize>,
+    /// In a game: the script ran out of memory, whether or not it caught the error.
+    exhausted: Option<Arc<AtomicBool>>,
 }
 
 impl Sandbox {
@@ -95,36 +71,65 @@ impl Sandbox {
                 }
             },
         )?;
-        Ok(Self { lua, budget })
+        Ok(Self {
+            lua,
+            budget,
+            exhausted: None,
+        })
     }
 
     /// The sandbox for a server's code in a player's game. Servers are not trusted there:
-    /// on top of [`Sandbox::with_budget`] it has no `os` at all, and string patterns that
-    /// could run for minutes inside one call (which the instruction limit cannot see) are
-    /// refused.
+    /// on top of [`Sandbox::with_budget`] it has no `os` at all; string patterns are matched by
+    /// a matcher whose every step counts against the instruction budget (`crate::pattern`),
+    /// so no pattern can hold the game inside one call; and running out of memory stops the
+    /// thread even when the script catches the error.
     pub fn for_game(budget: Arc<AtomicUsize>) -> mlua::Result<Self> {
-        let sandbox = Self::with_budget(budget)?;
+        let mut sandbox = Self::with_budget(budget)?;
         let lua = &sandbox.lua;
         lua.globals().set("os", mlua::Nil)?;
-        let string: mlua::Table = lua.globals().get("string")?;
-        for name in ["find", "match", "gmatch", "gsub"] {
-            let original: mlua::Function = string.get(name)?;
-            string.set(
-                name,
-                lua.create_function(move |_, args: mlua::MultiValue| {
-                    let mut values = args.iter();
-                    if let (Some(mlua::Value::String(subject)), Some(mlua::Value::String(pattern))) =
-                        (values.next(), values.next())
-                        && !affordable(subject.as_bytes().len(), &pattern.as_bytes())
-                    {
-                        return Err(mlua::Error::runtime(format!(
-                            "string.{name}: this pattern could take too long on a text this long"
-                        )));
-                    }
-                    original.call::<mlua::MultiValue>(args)
-                })?,
-            )?;
-        }
+        crate::pattern::install(lua, &sandbox.budget)?;
+        let exhausted = Arc::new(AtomicBool::new(false));
+        let seen = Arc::clone(&exhausted);
+        // `pcall`, `xpcall`, `coroutine.resume` and `coroutine.close` hand a script the errors
+        // they catch, except running out of memory: that is noted, and raised again.
+        let out_of_memory = lua.create_function(move |_, error: mlua::Value| {
+            let memory = match &error {
+                mlua::Value::String(text) => text.as_bytes().as_ref() == b"not enough memory",
+                mlua::Value::Error(error) => matches!(**error, mlua::Error::MemoryError(_)),
+                _ => false,
+            };
+            if memory {
+                seen.store(true, Ordering::Relaxed);
+            }
+            Ok(memory)
+        })?;
+        lua.load(
+            r#"
+            local out_of_memory, pcall, xpcall, resume, close, error = ...
+            local function check(ok, ...)
+                if not ok and out_of_memory((...)) then error((...), 0) end
+                return ok, ...
+            end
+            _G.pcall = function(...) return check(pcall(...)) end
+            _G.xpcall = function(...) return check(xpcall(...)) end
+            coroutine.resume = function(...) return check(resume(...)) end
+            coroutine.close = function(...) return check(close(...)) end
+            "#,
+        )
+        .set_name("=sandbox")
+        .call::<()>((
+            out_of_memory,
+            lua.globals().get::<mlua::Function>("pcall")?,
+            lua.globals().get::<mlua::Function>("xpcall")?,
+            lua.globals()
+                .get::<mlua::Table>("coroutine")?
+                .get::<mlua::Function>("resume")?,
+            lua.globals()
+                .get::<mlua::Table>("coroutine")?
+                .get::<mlua::Function>("close")?,
+            lua.globals().get::<mlua::Function>("error")?,
+        ))?;
+        sandbox.exhausted = Some(exhausted);
         Ok(sandbox)
     }
 
@@ -137,6 +142,15 @@ impl Sandbox {
         let result = thread.resume(args);
         if self.budget.load(Ordering::Relaxed) < 1000 {
             return Err(mlua::Error::runtime("resource instruction limit"));
+        }
+        if let Some(exhausted) = &self.exhausted
+            && exhausted.swap(false, Ordering::Relaxed)
+        {
+            // What it held is not needed any more: its thread is not resumed again.
+            let _ = self.lua.gc_collect();
+            return Err(mlua::Error::MemoryError(
+                "the resource used all of its memory".into(),
+            ));
         }
         result
     }
@@ -162,19 +176,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn patterns_that_could_stall_a_game_are_refused_and_ordinary_ones_run() {
-        // What scripts write every day.
-        assert!(affordable(100_000, b"hello"));
-        assert!(affordable(1_000, b"^%s*(.-)%s*$"));
-        assert!(affordable(4_096, b"(%w+)=(%w+)"));
-        assert!(affordable(200, b"^(%d+)%.(%d+)%.(%d+)$"));
-        // A `-` inside a set or after `%` is no repetition.
-        assert!(affordable(1_000_000, b"%-%-") && !affordable(2_000_000, b"x"));
-        // Many open-ended repetitions over a long text: minutes inside one call.
-        assert!(!affordable(100_000, b".-.-.-.-x"));
-        assert!(!affordable(10_000, b"a*a*a*b") && !affordable(100_000, b"^%s*(.-)%s*$"));
-        assert!(!affordable(10, &[b'a'; 600]));
-
+    fn a_game_has_no_os_nor_ways_to_load_code_and_running_out_of_memory_stops_the_thread() {
         let sandbox = Sandbox::for_game(Arc::new(AtomicUsize::new(INSTRUCTIONS))).unwrap();
         sandbox
             .exec(
@@ -183,14 +185,31 @@ mod tests {
                 assert(require == nil and load == nil and loadfile == nil and dofile == nil)
                 assert(string.dump == nil and collectgarbage == nil)
                 assert(("key=value"):match("(%w+)=(%w+)") == "key")
-                assert(("a,b"):gsub(",", ";") == "a;b")
-                for word in ("one two"):gmatch("%a+") do assert(#word == 3) end
-                local ok, why = pcall(string.find, ("a"):rep(20000), "a*a*a*b")
-                assert(not ok and tostring(why):find("too long", 1, true))
+                assert(pcall(error, "x") == false and select(2, pcall(error, "x", 0)) == "x")
+                local co = coroutine.create(function() error("inside", 0) end)
+                assert(select(2, coroutine.resume(co)) == "inside")
                 "#,
                 "=test",
             )
             .unwrap();
+        // The script catches the memory error and goes on: the thread is stopped all the same.
+        let error = sandbox
+            .exec(
+                br#"
+                local ok = pcall(function()
+                    local t = {}
+                    while true do t[#t + 1] = ("x"):rep(4096) .. #t end
+                end)
+                assert(not ok)
+                local t = {}
+                for i = 1, 10 do t[i] = i end
+                "#,
+                "=test",
+            )
+            .unwrap_err();
+        assert!(matches!(error, mlua::Error::MemoryError(_)), "{error}");
+        // And the state is usable again for its other threads.
+        sandbox.exec(b"local t = { 1, 2, 3 }", "=test").unwrap();
         // The server's own scripts keep their clock.
         let server = Sandbox::new().unwrap();
         server
