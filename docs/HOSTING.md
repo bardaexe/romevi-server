@@ -178,6 +178,7 @@ shared_script 'config.lua'       -- runs before the server scripts
 files { 'data/items.json' }      -- data the scripts read: .lua, .json and .txt only
 dependency 'base'
 ui_page 'ui/index.html'          -- a page over the game: `files` may then be of any kind
+ui_sites { 'https://cdn.jsdelivr.net' } -- the sites on the web the page may reach (none by default)
 ```
 
 A resource runs on the server and nowhere else. Its scripts decide what happens and tell
@@ -540,6 +541,31 @@ What to know:
 - A page cannot reach another resource's files or callbacks, and a player can change
   their own page: treat what a callback sends as a player's word, and check it on the
   server (the price, the permission, the distance) like any net event.
+- A page reaches nothing on the web unless its manifest lists the site. Pages that load a
+  library, a font or an image from elsewhere list where from:
+
+  ```lua
+  ui_sites {
+      'https://cdn.jsdelivr.net',
+      'https://fonts.googleapis.com',
+      'https://fonts.gstatic.com',
+      'https://*.example.com',     -- example.com and every name under it
+  }
+  ```
+
+  Each entry is `https://` and a host name, with a port if not 443; no path, no `http://`
+  (a page's traffic is encrypted or not sent), no address in digits, nothing on the
+  player's own network. WebSockets (`wss://`) to a listed site work too. A request to
+  anywhere else fails as if the site were down, and the player's `framework.log` says
+  `a page may not reach https://...`. Better still, ship the file with the resource: it
+  then costs players nothing after the first download, and tells no third party who
+  plays on your server.
+- A page cannot open a window or popup, leave for another address, download a file, use
+  the camera, the microphone or the player's position, or read the player's clipboard
+  (copy and paste work between pages: they have a clipboard of their own). `alert()` and
+  `confirm()` show nothing.
+- A page's storage (`localStorage`, cookies, IndexedDB) is its own: one per server and
+  resource, kept while the game runs, not on the player's disk.
 - The engine is [Servo](https://servo.org), not Chromium. Modern HTML, CSS and
   JavaScript work (Vue and jQuery pages do), and a page that needs a Chromium-only
   feature may look different. Test in game; a page's script errors are in the player's

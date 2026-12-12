@@ -1,8 +1,22 @@
 // ROME VI NUI bridge: put at the top of every page of a resource.
 // The page talks to its resource's server script the way a FiveM page talks to its client
 // script: fetch('https://<resource>/<callback>', { method: 'POST', body: JSON.stringify(data) }).
+// The call goes to the page's own address with its secret; its body travels in a header,
+// which the host reads (it sees a request's address and headers, not its body).
 (function () {
   var resource = __RESOURCE__, token = __TOKEN__;
+  // The holder asks every page, every second, whether it still answers: a page whose script
+  // never returns does not, and is ended.
+  window.addEventListener('message', function (event) {
+    if (event.source === window.parent && event.data && event.data.__nui === 'ping') {
+      event.stopImmediatePropagation();
+      window.parent.postMessage({ __nui: 'pong' }, '*');
+    }
+  });
+  function carry(headers, body) {
+    headers.set('X-Nui-Token', token);
+    if (body !== undefined && body !== null) headers.set('X-Nui-Body', encodeURIComponent(String(body)));
+  }
   window.GetParentResourceName = function () { return resource; };
   window.invokeNative = window.invokeNative || function () {};
   // https://<resource>/<name> and FiveM's https://cfx-nui-<resource>/<name> are callbacks;
@@ -28,15 +42,19 @@
       init = Object.assign({}, init || {});
       if (routed.callback) {
         var headers = new Headers(init.headers || (typeof input === 'object' && input.headers) || {});
-        headers.set('X-Nui-Token', token);
         init.headers = headers;
         init.method = init.method || 'POST';
-        if (init.body === undefined && typeof input === 'object' && !(input instanceof URL)) {
-          return input.clone().text().then(function (body) {
-            init.body = body;
-            return realFetch.call(window, routed.url, init);
-          });
+        var body = init.body;
+        delete init.body;
+        if (body === undefined && typeof input === 'object' && !(input instanceof URL)) {
+          body = input.clone().text();
+        } else if (body !== undefined && body !== null && typeof body !== 'string') {
+          body = new Response(body).text();
         }
+        return Promise.resolve(body).then(function (text) {
+          carry(headers, text);
+          return realFetch.call(window, routed.url, init);
+        });
       }
       return realFetch.call(this, routed.url, init);
     };
@@ -48,9 +66,11 @@
     if (routed) args[1] = routed.url;
     return open.apply(this, args);
   };
-  XMLHttpRequest.prototype.send = function () {
-    if (this.__nuiCallback) this.setRequestHeader('X-Nui-Token', token);
-    return send.apply(this, arguments);
+  XMLHttpRequest.prototype.send = function (body) {
+    if (!this.__nuiCallback) return send.apply(this, arguments);
+    var xhr = this;
+    carry({ set: function (name, value) { xhr.setRequestHeader(name, value); } }, body);
+    return send.call(this, null);
   };
 })();
 // Sound and video in this engine (Servo with GStreamer): an element that has played to its end

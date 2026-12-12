@@ -1,353 +1,409 @@
-//! The web server the pages load from: this machine only, one address per resource (so each
-//! page is an origin of its own, its files at the root as on FiveM), files from the player's
-//! cache. It also takes the pages' callbacks and holds each until the server answers.
-use romevi_session::resource::{ui, ui_cache::Page};
+//! What a page may load, decided here, and what it is answered. Nothing is served over a
+//! socket: the engine asks the host about every request before it makes it, and the host
+//! answers a page's own files itself, from the game ([`crate::ipc::FromHost::Read`]).
+//!
+//! Each page is a site of its own, `https://<resource>.<server>/`: its storage (local
+//! storage, cookies, IndexedDB) is its own for each server and each resource, its script runs
+//! on a thread of its own, and no page can reach another's. The pages sit in frames of one
+//! holder, `https://frames.romevi/`. Every other address is refused, but for the sites a page
+//! lists (`ui_sites`), over https, and the engine's own (`data:`, `blob:`, `about:`).
+//!
+//! A page's callbacks (`fetch('https://<resource>/<name>')`, as on FiveM) are rewritten by the
+//! bridge every page is given to its own address with its secret, which no other page has.
+use romevi_session::resource::ui;
 use serde_json::Value;
-use std::{
-    collections::HashMap,
-    io::{BufRead, BufReader, Read, Write},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc,
-    },
-    time::Duration,
-};
+use std::collections::BTreeMap;
 
 const BRIDGE: &str = include_str!("../assets/bridge.js");
-const ROOT: &str = include_str!("../assets/root.html");
+pub const ROOT: &str = include_str!("../assets/root.html");
 /// jQuery, which FiveM gives every page at `nui://game/ui/jquery.js` (MIT licence, see the file).
-const JQUERY: &str = include_str!("../assets/jquery.js");
+pub const JQUERY: &str = include_str!("../assets/jquery.js");
+/// The frame holder's address.
+pub const ROOT_URL: &str = "https://frames.romevi/";
+const ROOT_HOST: &str = "frames.romevi";
 /// The largest callback body: what one packet to the server carries, less its wrapping.
 const MAX_BODY: usize = romevi_session::packet::MAX_PACKET - 1024;
-/// How long a page waits for the server's answer to a callback.
-const CALLBACK_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// A page called its resource.
+/// What to do with a request.
 #[derive(Debug, PartialEq)]
-pub struct Callback {
-    pub resource: String,
-    pub name: String,
-    pub id: u64,
-    pub body: Value,
-}
-
-type Pending = Arc<Mutex<HashMap<u64, mpsc::SyncSender<(u16, Value)>>>>;
-
-/// What every site shares: the secret the pages prove themselves with, and the callbacks
-/// that wait for the server.
-pub struct Web {
-    token: String,
-    pending: Pending,
-    next: AtomicU64,
-    callbacks: Mutex<mpsc::Sender<Callback>>,
-}
-
-/// One address being served; dropping it stops it.
-pub struct Site {
-    pub port: u16,
-    stop: Arc<AtomicBool>,
-}
-
-impl Site {
-    pub fn url(&self, path: &str) -> String {
-        format!("http://127.0.0.1:{}/{}", self.port, encode_path(path))
-    }
-}
-
-impl Drop for Site {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-        // Wake the accept loop so it sees the flag.
-        let _ = TcpStream::connect_timeout(
-            &SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)),
-            Duration::from_millis(200),
-        );
-    }
-}
-
-enum Content {
+pub enum Route {
+    /// The engine's own (`data:`, `blob:`, `about:`): it needs no network.
+    Engine,
+    /// A site a page listed: the engine fetches it.
+    Web,
+    /// Not to be fetched at all: the page sees a network error.
+    Blocked,
+    /// The frame holder.
     Root,
-    Page(Page),
+    /// FiveM's jQuery.
+    Jquery,
+    /// A file of `resource`'s page, which the game reads.
+    File { resource: String, path: String },
+    /// `resource`'s page called `name`.
+    Callback {
+        resource: String,
+        name: String,
+        body: Value,
+    },
+    /// Answered with this status and reason.
+    Refused { status: u16, why: &'static str },
 }
 
-struct Request {
-    method: String,
-    target: String,
-    host: String,
-    token: Option<String>,
-    body: Vec<u8>,
+/// An answer the host gives a page.
+#[derive(Debug, PartialEq)]
+pub struct Answer {
+    pub status: u16,
+    pub headers: Vec<(&'static str, String)>,
+    pub body: Vec<u8>,
 }
 
-impl Web {
-    /// `callbacks` gets every callback a page makes.
-    pub fn new(callbacks: mpsc::Sender<Callback>) -> std::io::Result<Arc<Self>> {
+impl Answer {
+    pub fn new(status: u16, mime: &str, body: Vec<u8>) -> Self {
+        Self {
+            status,
+            headers: vec![
+                ("content-type", mime.to_owned()),
+                ("cache-control", "no-store".to_owned()),
+                ("x-content-type-options", "nosniff".to_owned()),
+            ],
+            body,
+        }
+    }
+
+    pub fn text(status: u16, text: &str) -> Self {
+        Self::new(status, "text/plain", text.as_bytes().to_vec())
+    }
+
+    pub fn json(status: u16, body: &Value) -> Self {
+        Self::new(
+            status,
+            "application/json",
+            serde_json::to_vec(body).unwrap_or_else(|_| b"null".to_vec()),
+        )
+    }
+}
+
+struct Shown {
+    resource: String,
+    token: String,
+    sites: Vec<String>,
+}
+
+/// The pages shown, by their address.
+#[derive(Default)]
+pub struct Pages {
+    hosts: BTreeMap<String, Shown>,
+}
+
+/// A request's address, in parts.
+struct Address<'a> {
+    scheme: &'a str,
+    host: &'a str,
+    port: Option<u16>,
+    path: &'a str,
+}
+
+fn parse(url: &str) -> Option<Address<'_>> {
+    let (scheme, rest) = url.split_once("://")?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, rest) = rest.split_at(end);
+    if authority.contains('@') {
+        return None;
+    }
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) => (host, Some(port.parse().ok()?)),
+        None => (authority, None),
+    };
+    let path = rest.split(['?', '#']).next().unwrap_or_default();
+    Some(Address {
+        scheme,
+        host,
+        port,
+        path: if path.is_empty() { "/" } else { path },
+    })
+}
+
+/// A resource's name or a server's, as an address label.
+fn label(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 63
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+impl Pages {
+    /// Show `resource`'s page from `server` (a label: letters first, then letters and
+    /// digits), reaching `sites`. Its address, and the secret its callbacks carry.
+    pub fn add(
+        &mut self,
+        resource: &str,
+        server: &str,
+        sites: &[String],
+    ) -> Option<(String, String)> {
+        if !label(resource)
+            || !label(server)
+            || !server.starts_with(|c: char| c.is_ascii_lowercase())
+            || server.contains(['_', '-'])
+        {
+            return None;
+        }
+        self.remove(resource);
         let mut secret = [0u8; 16];
-        getrandom::fill(&mut secret).map_err(|error| std::io::Error::other(error.to_string()))?;
-        Ok(Arc::new(Self {
-            token: hex::encode(secret),
-            pending: Arc::default(),
-            next: AtomicU64::new(1),
-            callbacks: Mutex::new(callbacks),
-        }))
+        getrandom::fill(&mut secret).ok()?;
+        let token = hex::encode(secret);
+        let host = format!("{resource}.{server}");
+        self.hosts.insert(
+            host.clone(),
+            Shown {
+                resource: resource.to_owned(),
+                token: token.clone(),
+                sites: sites
+                    .iter()
+                    .filter(|site| ui::check_site(site).as_deref() == Ok(site.as_str()))
+                    .cloned()
+                    .collect(),
+            },
+        );
+        Some((format!("https://{host}/"), token))
     }
 
-    /// The page that holds every resource's page in a frame.
-    pub fn serve_root(self: &Arc<Self>) -> std::io::Result<Site> {
-        self.serve(Content::Root)
+    pub fn remove(&mut self, resource: &str) {
+        self.hosts.retain(|_, shown| shown.resource != resource);
     }
 
-    /// A resource's page and its files.
-    pub fn serve_page(self: &Arc<Self>, page: Page) -> std::io::Result<Site> {
-        self.serve(Content::Page(page))
+    /// Whether any page lists a site (the host then needs the network).
+    pub fn reach_the_web(&self) -> bool {
+        self.hosts.values().any(|shown| !shown.sites.is_empty())
     }
 
-    /// The server answered callback `id`.
-    pub fn reply(&self, id: u64, status: u16, body: Value) {
-        let waiting = self.pending.lock().ok().and_then(|mut p| p.remove(&id));
-        if let Some(waiting) = waiting {
-            let _ = waiting.try_send((status, body));
+    fn site_listed(&self, host: &str, port: u16) -> bool {
+        self.hosts
+            .values()
+            .flat_map(|shown| &shown.sites)
+            .any(|site| ui::site_allows(site, host, port))
+    }
+
+    /// What to do with a request. `top` is a request for the holder's own document (the
+    /// view's top: only the holder may be there); `header` gives a request header by name.
+    pub fn route(
+        &self,
+        method: &str,
+        url: &str,
+        top: bool,
+        header: impl Fn(&str) -> Option<String>,
+    ) -> Route {
+        let lower = url.to_ascii_lowercase();
+        if ["data:", "blob:", "about:"]
+            .iter()
+            .any(|scheme| lower.starts_with(scheme))
+        {
+            return if top { Route::Blocked } else { Route::Engine };
         }
-    }
-
-    fn serve(self: &Arc<Self>, content: Content) -> std::io::Result<Site> {
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-        let port = listener.local_addr()?.port();
-        let stop = Arc::new(AtomicBool::new(false));
-        let (web, content, stopped) = (Arc::clone(self), Arc::new(content), Arc::clone(&stop));
-        std::thread::Builder::new()
-            .name("romevi-nui-web".into())
-            .spawn(move || {
-                for stream in listener.incoming() {
-                    if stopped.load(Ordering::Acquire) {
-                        break;
-                    }
-                    let Ok(stream) = stream else { continue };
-                    let (web, content) = (Arc::clone(&web), Arc::clone(&content));
-                    let _ = std::thread::Builder::new()
-                        .name("romevi-nui-request".into())
-                        .spawn(move || {
-                            let _ = web.connection(stream, &content, port);
-                        });
-                }
-            })?;
-        Ok(Site { port, stop })
-    }
-
-    fn connection(&self, stream: TcpStream, content: &Content, port: u16) -> std::io::Result<()> {
-        stream.set_read_timeout(Some(Duration::from_secs(10)))?;
-        stream.set_nodelay(true)?;
-        let mut reader = BufReader::new(stream.try_clone()?);
-        let mut stream = stream;
-        // One request after another on the connection, until the page closes it.
-        loop {
-            let request = match read_request(&mut reader) {
-                Ok(Some(request)) => request,
-                Ok(None) => return Ok(()),
-                Err(_) => return respond(&mut stream, 400, "text/plain", b"bad request"),
+        let Some(address) = parse(url) else {
+            return Route::Blocked;
+        };
+        let scheme = address.scheme.to_ascii_lowercase();
+        let host = address.host.to_ascii_lowercase();
+        if !matches!(scheme.as_str(), "https" | "wss") {
+            return Route::Blocked;
+        }
+        let port = address.port.unwrap_or(443);
+        if top {
+            return if host == ROOT_HOST && port == 443 {
+                Route::Root
+            } else {
+                Route::Blocked
             };
-            // Only a page that was given this address may ask: a web page elsewhere that
-            // points a name at 127.0.0.1 (DNS rebinding) sends its own name as Host.
-            if request.host != format!("127.0.0.1:{port}") {
-                respond(&mut stream, 403, "text/plain", b"forbidden")?;
-                continue;
-            }
-            let (status, mime, body) = self.answer(&request, content);
-            respond(&mut stream, status, &mime, &body)?;
         }
-    }
-
-    fn answer(&self, request: &Request, content: &Content) -> (u16, String, Vec<u8>) {
-        let plain =
-            |status: u16, text: &str| (status, "text/plain".to_owned(), text.as_bytes().to_vec());
-        let path = request.target.split(['?', '#']).next().unwrap_or_default();
-        let Some(path) = decode_path(path) else {
-            return plain(400, "bad path");
+        let ours = host == ROOT_HOST || self.hosts.contains_key(&host);
+        if !ours {
+            return if self.site_listed(&host, port) {
+                Route::Web
+            } else {
+                Route::Blocked
+            };
+        }
+        if scheme != "https" || port != 443 {
+            return Route::Blocked;
+        }
+        let Some(path) = decode(address.path) else {
+            return Route::Refused {
+                status: 400,
+                why: "bad path",
+            };
         };
         let path = path.trim_start_matches('/');
-        match (request.method.as_str(), content) {
-            ("GET" | "HEAD", Content::Root) if path.is_empty() => (
-                200,
-                "text/html; charset=utf-8".into(),
-                ROOT.as_bytes().to_vec(),
-            ),
-            ("GET" | "HEAD", Content::Page(_)) if path == "__nui/jquery.js" => {
-                (200, "text/javascript".into(), JQUERY.as_bytes().to_vec())
-            }
-            ("GET" | "HEAD", Content::Page(page)) => match page.read(path) {
-                Some(bytes) => {
-                    let mime = ui::mime(path);
-                    if mime == "text/html" {
-                        (
-                            200,
-                            "text/html; charset=utf-8".into(),
-                            self.prepare(&page.resource, &bytes),
-                        )
-                    } else {
-                        (200, mime.to_owned(), bytes)
-                    }
-                }
-                None => plain(404, "not a file of this page"),
+        let Some(shown) = self.hosts.get(&host) else {
+            // The holder serves nothing but itself.
+            return Route::Refused {
+                status: 404,
+                why: "not found",
+            };
+        };
+        match method {
+            "GET" | "HEAD" if path == "__nui/jquery.js" => Route::Jquery,
+            "GET" | "HEAD" if path.starts_with("__nui/") => Route::Refused {
+                status: 404,
+                why: "not found",
             },
-            ("POST", Content::Page(page)) => {
+            "GET" | "HEAD" => Route::File {
+                resource: shown.resource.clone(),
+                path: path.to_owned(),
+            },
+            "POST" => {
                 let Some(name) = path.strip_prefix("__nui/callback/") else {
-                    return plain(404, "not a callback");
+                    return Route::Refused {
+                        status: 404,
+                        why: "not a callback",
+                    };
                 };
-                if request.token.as_deref() != Some(self.token.as_str()) {
-                    return plain(403, "forbidden");
+                if header("x-nui-token").as_deref() != Some(shown.token.as_str()) {
+                    return Route::Refused {
+                        status: 403,
+                        why: "forbidden",
+                    };
                 }
-                let (status, body) = self.callback(&page.resource, name, &request.body);
-                (
-                    status,
-                    "application/json".into(),
-                    serde_json::to_vec(&body).unwrap_or_else(|_| b"null".to_vec()),
-                )
-            }
-            _ => plain(405, "method not allowed"),
-        }
-    }
-
-    /// A page's HTML as the engine gets it: the bridge first, and FiveM's jQuery address.
-    fn prepare(&self, resource: &str, html: &[u8]) -> Vec<u8> {
-        let html =
-            String::from_utf8_lossy(html).replace("nui://game/ui/jquery.js", "/__nui/jquery.js");
-        let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-        let bridge = format!(
-            "<script>{}</script>",
-            BRIDGE
-                .replace("__RESOURCE__", &quote(resource))
-                .replace("__TOKEN__", &quote(&self.token))
-        );
-        // After <head> when there is one, so the page's own scripts find the bridge in place.
-        let lower = html.to_ascii_lowercase();
-        let at = lower
-            .find("<head")
-            .and_then(|head| lower[head..].find('>').map(|end| head + end + 1))
-            .or_else(|| {
-                lower
-                    .find("<html")
-                    .and_then(|tag| lower[tag..].find('>').map(|end| tag + end + 1))
-            })
-            .unwrap_or(0);
-        let at = if lower.is_char_boundary(at) && lower.len() == html.len() {
-            at
-        } else {
-            0
-        };
-        format!("{}{bridge}{}", &html[..at], &html[at..]).into_bytes()
-    }
-
-    fn callback(&self, resource: &str, name: &str, body: &[u8]) -> (u16, Value) {
-        // FiveM pages send JSON whatever content type they claim; anything else is a string.
-        let body = if body.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(body)
-                .unwrap_or_else(|_| Value::String(String::from_utf8_lossy(body).into_owned()))
-        };
-        let id = self.next.fetch_add(1, Ordering::Relaxed);
-        let (send, receive) = mpsc::sync_channel(1);
-        if let Ok(mut pending) = self.pending.lock() {
-            pending.insert(id, send);
-        }
-        let sent = self.callbacks.lock().is_ok_and(|callbacks| {
-            callbacks
-                .send(Callback {
-                    resource: resource.to_owned(),
+                let body = match header("x-nui-body") {
+                    None => Value::Null,
+                    Some(encoded) => match decode(&encoded) {
+                        Some(body) if body.len() <= MAX_BODY => body_value(&body),
+                        Some(_) => {
+                            return Route::Refused {
+                                status: 413,
+                                why: "too large",
+                            };
+                        }
+                        None => {
+                            return Route::Refused {
+                                status: 400,
+                                why: "bad body",
+                            };
+                        }
+                    },
+                };
+                Route::Callback {
+                    resource: shown.resource.clone(),
                     name: name.to_owned(),
-                    id,
                     body,
-                })
-                .is_ok()
-        });
-        let answer = if sent {
-            receive.recv_timeout(CALLBACK_TIMEOUT).ok()
-        } else {
-            None
-        };
-        if let Ok(mut pending) = self.pending.lock() {
-            pending.remove(&id);
-        }
-        answer.unwrap_or((
-            504,
-            serde_json::json!({"error": "the server did not answer"}),
-        ))
-    }
-}
-
-fn read_request(reader: &mut BufReader<TcpStream>) -> std::io::Result<Option<Request>> {
-    let bad = || std::io::Error::other("bad request");
-    let mut line = String::new();
-    if reader.by_ref().take(16 * 1024).read_line(&mut line)? == 0 {
-        return Ok(None);
-    }
-    let mut parts = line.split_whitespace();
-    let (method, target) = (parts.next().ok_or_else(bad)?, parts.next().ok_or_else(bad)?);
-    let mut request = Request {
-        method: method.to_owned(),
-        target: target.to_owned(),
-        host: String::new(),
-        token: None,
-        body: Vec::new(),
-    };
-    let mut length = 0usize;
-    for _ in 0..128 {
-        let mut header = String::new();
-        if reader.by_ref().take(16 * 1024).read_line(&mut header)? == 0 {
-            return Err(bad());
-        }
-        let header = header.trim_end();
-        if header.is_empty() {
-            if length > MAX_BODY {
-                return Err(bad());
+                }
             }
-            request.body = vec![0; length];
-            reader.read_exact(&mut request.body)?;
-            return Ok(Some(request));
-        }
-        let (name, value) = header.split_once(':').ok_or_else(bad)?;
-        let value = value.trim();
-        match name.to_ascii_lowercase().as_str() {
-            "host" => request.host = value.to_owned(),
-            "content-length" => length = value.parse().map_err(|_| bad())?,
-            "x-nui-token" => request.token = Some(value.to_owned()),
-            "transfer-encoding" => return Err(bad()),
-            _ => {}
+            // A preflight: another site asking to call this page's resource.
+            "OPTIONS" => Route::Refused {
+                status: 403,
+                why: "forbidden",
+            },
+            _ => Route::Refused {
+                status: 405,
+                why: "method not allowed",
+            },
         }
     }
-    Err(bad())
+
+    /// Whether a frame may go to `url`: a page, a site a page lists, or nowhere (`about:`).
+    pub fn may_navigate(&self, url: &str) -> bool {
+        let lower = url.to_ascii_lowercase();
+        if lower.starts_with("about:") {
+            return true;
+        }
+        let Some(address) = parse(url) else {
+            return false;
+        };
+        let host = address.host.to_ascii_lowercase();
+        address.scheme.eq_ignore_ascii_case("https")
+            && (host == ROOT_HOST
+                || self.hosts.contains_key(&host)
+                || self.site_listed(&host, address.port.unwrap_or(443)))
+    }
+
+    /// The answer to a file of `resource`'s page: its bytes as the game read them (`None`:
+    /// no such file). HTML gets the bridge first, and the page's limits on what it loads.
+    pub fn file(&self, resource: &str, path: &str, bytes: Option<Vec<u8>>) -> Answer {
+        let Some(bytes) = bytes else {
+            return Answer::text(404, "not a file of this page");
+        };
+        let Some(shown) = self.hosts.values().find(|shown| shown.resource == resource) else {
+            return Answer::text(404, "not a file of this page");
+        };
+        let mime = ui::mime(path);
+        if mime != "text/html" {
+            return Answer::new(200, mime, bytes);
+        }
+        let mut answer = Answer::new(
+            200,
+            "text/html; charset=utf-8",
+            prepare(resource, &shown.token, &bytes),
+        );
+        answer
+            .headers
+            .push(("content-security-policy", policy(&shown.sites)));
+        answer
+    }
 }
 
-fn respond(stream: &mut TcpStream, status: u16, mime: &str, body: &[u8]) -> std::io::Result<()> {
-    let reason = match status {
-        200 => "OK",
-        400 => "Bad Request",
-        403 => "Forbidden",
-        404 => "Not Found",
-        405 => "Method Not Allowed",
-        500 => "Internal Server Error",
-        504 => "Gateway Timeout",
-        _ => "Status",
-    };
-    let head = format!(
-        "HTTP/1.1 {status} {reason}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\n\
-         Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n",
-        body.len()
+/// What a page may load (enforced by the engine, on top of the host's own refusals): its own
+/// files, data, and its sites. Inline script and `eval` are allowed: FiveM pages use them.
+fn policy(sites: &[String]) -> String {
+    let mut sources = String::from("'self' 'unsafe-inline' 'unsafe-eval' data: blob:");
+    for site in sites {
+        let rest = site.trim_start_matches("https://");
+        // `*.host` in a policy is the names under it only; a site is the name too.
+        let mut hosts = vec![rest.to_owned()];
+        if let Some(name) = rest.strip_prefix("*.") {
+            hosts.push(name.to_owned());
+        }
+        for host in hosts {
+            sources.push_str(&format!(" https://{host} wss://{host}"));
+        }
+    }
+    format!("default-src {sources}; form-action 'none'; base-uri 'self'")
+}
+
+/// A page's HTML as the engine gets it: the bridge first, and FiveM's jQuery address.
+fn prepare(resource: &str, token: &str, html: &[u8]) -> Vec<u8> {
+    let html = String::from_utf8_lossy(html).replace("nui://game/ui/jquery.js", "/__nui/jquery.js");
+    let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+    let bridge = format!(
+        "<script>{}</script>",
+        BRIDGE
+            .replace("__RESOURCE__", &quote(resource))
+            .replace("__TOKEN__", &quote(token))
     );
-    stream.write_all(head.as_bytes())?;
-    stream.write_all(body)?;
-    stream.flush()
+    // After <head> when there is one, so the page's own scripts find the bridge in place.
+    let lower = html.to_ascii_lowercase();
+    let at = lower
+        .find("<head")
+        .and_then(|head| lower[head..].find('>').map(|end| head + end + 1))
+        .or_else(|| {
+            lower
+                .find("<html")
+                .and_then(|tag| lower[tag..].find('>').map(|end| tag + end + 1))
+        })
+        .unwrap_or(0);
+    let at = if lower.is_char_boundary(at) && lower.len() == html.len() {
+        at
+    } else {
+        0
+    };
+    format!("{}{bridge}{}", &html[..at], &html[at..]).into_bytes()
 }
 
-/// `%20` and the like, as the page wrote them, back to the file's name. `None`: not a path.
-fn decode_path(path: &str) -> Option<String> {
-    let bytes = path.as_bytes();
+/// FiveM pages send JSON whatever content type they claim; anything else is a string.
+fn body_value(body: &str) -> Value {
+    if body.is_empty() {
+        return Value::Null;
+    }
+    serde_json::from_str(body).unwrap_or_else(|_| Value::String(body.to_owned()))
+}
+
+/// `%20` and the like back to text. `None`: not text.
+fn decode(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
     let mut output = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
         if bytes[index] == b'%' {
-            let hex = path.get(index + 1..index + 3)?;
+            let hex = text.get(index + 1..index + 3)?;
             output.push(u8::from_str_radix(hex, 16).ok()?);
             index += 3;
         } else {
@@ -358,7 +414,8 @@ fn decode_path(path: &str) -> Option<String> {
     String::from_utf8(output).ok()
 }
 
-fn encode_path(path: &str) -> String {
+/// A path as an address writes it.
+pub fn encode_path(path: &str) -> String {
     let mut output = String::new();
     for byte in path.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'.' | b'-' | b'_' | b'~') {
@@ -373,166 +430,175 @@ fn encode_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::resource::{hash, ui::UiIndex};
-    use std::collections::BTreeMap;
 
-    struct Folder(std::path::PathBuf);
-    impl Drop for Folder {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
+    fn none(_: &str) -> Option<String> {
+        None
     }
 
-    fn page(name: &str) -> (Folder, Page) {
-        let root =
-            std::env::temp_dir().join(format!("romevi-nui-web-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        let files: BTreeMap<String, Vec<u8>> = [
-            (
-                "ui/index.html",
-                &b"<!doctype html><html><head><title>x</title><script src=\"nui://game/ui/jquery.js\"></script></head><body></body></html>"[..],
-            ),
-            ("ui/My Font.woff2", &[0u8, 1, 2, 255][..]),
-        ]
-        .into_iter()
-        .map(|(path, bytes)| (path.to_owned(), bytes.to_vec()))
-        .collect();
-        for bytes in files.values() {
-            std::fs::write(root.join(hash(bytes)), bytes).unwrap();
-        }
-        let index = UiIndex::build("ui/index.html", &files).unwrap();
-        let page = Page::open(&root, "hud", "v1", index);
-        (Folder(root), page)
-    }
-
-    /// One request, as a page's engine would make it: the status, and the body.
-    fn request(port: u16, head: &str, body: &[u8]) -> (u16, Vec<u8>) {
-        let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
-        stream
-            .write_all(format!("{head}\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes())
+    #[test]
+    fn a_page_gets_its_own_files_and_the_sites_it_lists_and_nothing_else() {
+        let mut pages = Pages::default();
+        let (url, _) = pages
+            .add(
+                "hud",
+                "s0123456789abcdef",
+                &["https://cdn.example.com".into()],
+            )
             .unwrap();
-        stream.write_all(body).unwrap();
-        let mut reader = BufReader::new(stream);
-        let mut status = String::new();
-        reader.read_line(&mut status).unwrap();
-        let status = status.split_whitespace().nth(1).unwrap().parse().unwrap();
-        let mut length = 0;
-        loop {
-            let mut header = String::new();
-            reader.read_line(&mut header).unwrap();
-            if header.trim_end().is_empty() {
-                break;
-            }
-            if let Some(value) = header.to_ascii_lowercase().strip_prefix("content-length:") {
-                length = value.trim().parse().unwrap();
-            }
-        }
-        let mut body = vec![0; length];
-        reader.read_exact(&mut body).unwrap();
-        (status, body)
-    }
-
-    #[test]
-    fn a_page_is_served_from_the_cache_with_the_bridge_and_only_to_its_own_address() {
-        let (sender, _callbacks) = mpsc::channel();
-        let web = Web::new(sender).unwrap();
-        let (_folder, page) = page("files");
-        let site = web.serve_page(page).unwrap();
-        let host = format!("Host: 127.0.0.1:{}", site.port);
-        let (status, body) = request(
-            site.port,
-            &format!("GET /ui/index.html?x=1 HTTP/1.1\r\n{host}"),
-            b"",
-        );
-        let html = String::from_utf8(body).unwrap();
-        assert_eq!(status, 200);
-        // The bridge is first in <head>, with the resource's name; jQuery is ours.
-        let head = html.find("<head>").unwrap();
-        assert!(html[head..].starts_with("<head><script>"));
-        assert!(html.contains("var resource = \"hud\"") && html.contains(&web.token));
-        assert!(html.contains("src=\"/__nui/jquery.js\"") && !html.contains("nui://game"));
-        let (status, body) = request(
-            site.port,
-            &format!("GET /ui/My%20Font.woff2 HTTP/1.1\r\n{host}"),
-            b"",
-        );
-        assert_eq!((status, body.as_slice()), (200, &[0u8, 1, 2, 255][..]));
+        assert_eq!(url, "https://hud.s0123456789abcdef/");
+        pages.add("chat", "s0123456789abcdef", &[]).unwrap();
+        let get = |url: &str| pages.route("GET", url, false, none);
         assert_eq!(
-            site.url("ui/My Font.woff2"),
-            format!("http://127.0.0.1:{}/ui/My%20Font.woff2", site.port)
+            get("https://hud.s0123456789abcdef/ui/My%20Font.woff2?v=1#x"),
+            Route::File {
+                resource: "hud".into(),
+                path: "ui/My Font.woff2".into()
+            }
         );
-        let (status, body) = request(
-            site.port,
-            &format!("GET /__nui/jquery.js HTTP/1.1\r\n{host}"),
-            b"",
+        assert_eq!(
+            get("https://chat.s0123456789abcdef/__nui/jquery.js"),
+            Route::Jquery
         );
-        assert!(status == 200 && body.starts_with(b"/*! jQuery"));
-        for (head, expected) in [
-            (format!("GET /ui/missing.css HTTP/1.1\r\n{host}"), 404),
-            (format!("GET /../secret HTTP/1.1\r\n{host}"), 404),
-            (format!("GET /ui/%zz HTTP/1.1\r\n{host}"), 400),
-            (
-                "GET /ui/index.html HTTP/1.1\r\nHost: evil.example".to_owned(),
-                403,
-            ),
-            (format!("DELETE /ui/index.html HTTP/1.1\r\n{host}"), 405),
+        assert_eq!(get("https://cdn.example.com/lib.js"), Route::Web);
+        assert_eq!(get("wss://cdn.example.com/socket"), Route::Web);
+        for blocked in [
+            "https://cdn.example.com:8443/lib.js",
+            "http://cdn.example.com/lib.js",
+            "https://evil.example.com/",
+            "https://hud.s0123456789abcdef:8443/ui/a.js",
+            "http://hud.s0123456789abcdef/ui/a.js",
+            "file:///C:/Windows/win.ini",
+            "https://127.0.0.1/",
+            "https://user@cdn.example.com/",
+            "ftp://cdn.example.com/",
+            // Another server's page, or one not shown.
+            "https://hud.sffffffffffffffff/ui/index.html",
         ] {
-            assert_eq!(request(site.port, &head, b"").0, expected, "{head}");
+            assert_eq!(get(blocked), Route::Blocked, "{blocked}");
         }
-        // The frame holder is a site of its own.
-        let root = web.serve_root().unwrap();
-        let (status, body) = request(
-            root.port,
-            &format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{}", root.port),
-            b"",
+        assert_eq!(get("data:text/plain,hi"), Route::Engine);
+        assert_eq!(get("blob:https://hud.s0123456789abcdef/1"), Route::Engine);
+        // The view's top is the holder's, and only the holder's.
+        assert_eq!(pages.route("GET", ROOT_URL, true, none), Route::Root);
+        for elsewhere in [
+            "https://hud.s0123456789abcdef/",
+            "https://cdn.example.com/",
+            "data:text/html,x",
+        ] {
+            assert_eq!(pages.route("GET", elsewhere, true, none), Route::Blocked);
+        }
+        assert!(matches!(
+            get("https://frames.romevi/anything"),
+            Route::Refused { status: 404, .. }
+        ));
+        assert!(matches!(
+            get("https://hud.s0123456789abcdef/ui/%zz"),
+            Route::Refused { status: 400, .. }
+        ));
+        assert!(pages.reach_the_web());
+        pages.remove("hud");
+        assert_eq!(
+            pages.route("GET", "https://cdn.example.com/lib.js", false, none),
+            Route::Blocked
         );
-        assert!(status == 200 && String::from_utf8(body).unwrap().contains("window.__nui"));
-        // A stopped site answers no more.
-        let port = site.port;
-        drop(site);
-        std::thread::sleep(Duration::from_millis(100));
-        assert!(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err());
+        assert!(!pages.reach_the_web());
+        assert!(pages.may_navigate("about:blank"));
+        assert!(pages.may_navigate("https://chat.s0123456789abcdef/x.html"));
+        assert!(!pages.may_navigate("https://cdn.example.com/"));
+        assert!(!pages.may_navigate("javascript:alert(1)"));
+        // Names that are not labels are not shown.
+        assert!(pages.add("Hud", "s1", &[]).is_none());
+        assert!(pages.add("hud", "1abc", &[]).is_none());
+        assert!(pages.add("hud", "s-1", &[]).is_none());
     }
 
     #[test]
-    fn a_callback_waits_for_the_servers_answer_and_needs_the_pages_token() {
-        let (sender, callbacks) = mpsc::channel();
-        let web = Web::new(sender).unwrap();
-        let (_folder, page) = page("callbacks");
-        let site = web.serve_page(page).unwrap();
-        let port = site.port;
-        let head = |token: &str| {
-            format!(
-                "POST /__nui/callback/shop/buy HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Nui-Token: {token}"
+    fn a_callback_needs_its_pages_secret_and_carries_its_body() {
+        let mut pages = Pages::default();
+        let (_, token) = pages.add("shop", "sabc", &[]).unwrap();
+        let (_, other) = pages.add("chat", "sabc", &[]).unwrap();
+        let call = |token: Option<&str>, body: Option<&str>| {
+            let (token, body) = (token.map(str::to_owned), body.map(str::to_owned));
+            pages.route(
+                "POST",
+                "https://shop.sabc/__nui/callback/shop/buy",
+                false,
+                |name| match name {
+                    "x-nui-token" => token.clone(),
+                    "x-nui-body" => body.clone(),
+                    _ => None,
+                },
             )
         };
-        // Without the token (another program, a web page elsewhere): refused, never forwarded.
-        assert_eq!(request(port, &head("guess"), b"{}").0, 403);
-        assert!(callbacks.try_recv().is_err());
-        let answering = Arc::clone(&web);
-        let server = std::thread::spawn(move || {
-            let callback = callbacks.recv_timeout(Duration::from_secs(5)).unwrap();
-            assert_eq!(
-                (
-                    callback.resource.as_str(),
-                    callback.name.as_str(),
-                    &callback.body
-                ),
-                ("hud", "shop/buy", &serde_json::json!({"item": "medkit"}))
-            );
-            answering.reply(callback.id, 200, serde_json::json!({"ok": true}));
-            // What is not JSON arrives as text, as on FiveM.
-            let text = callbacks.recv_timeout(Duration::from_secs(5)).unwrap();
-            assert_eq!(text.body, serde_json::json!("plain words"));
-            answering.reply(
-                text.id,
-                404,
-                serde_json::json!({"error": "no such callback"}),
-            );
-        });
-        let (status, body) = request(port, &head(&web.token), br#"{"item":"medkit"}"#);
-        assert_eq!((status, body.as_slice()), (200, &br#"{"ok":true}"#[..]));
-        assert_eq!(request(port, &head(&web.token), b"plain words").0, 404);
-        server.join().unwrap();
+        assert_eq!(
+            call(Some(&token), Some("%7B%22item%22%3A%22medkit%22%7D")),
+            Route::Callback {
+                resource: "shop".into(),
+                name: "shop/buy".into(),
+                body: serde_json::json!({"item": "medkit"})
+            }
+        );
+        // What is not JSON arrives as text, as on FiveM; no body is null.
+        assert!(matches!(
+            call(Some(&token), Some("plain%20words")),
+            Route::Callback { body: Value::String(text), .. } if text == "plain words"
+        ));
+        assert!(matches!(
+            call(Some(&token), None),
+            Route::Callback {
+                body: Value::Null,
+                ..
+            }
+        ));
+        // Without the secret, or with another page's: refused, never forwarded.
+        for wrong in [None, Some("guess"), Some(other.as_str())] {
+            assert!(matches!(
+                call(wrong, None),
+                Route::Refused { status: 403, .. }
+            ));
+        }
+        assert!(matches!(
+            pages.route(
+                "OPTIONS",
+                "https://shop.sabc/__nui/callback/buy",
+                false,
+                none
+            ),
+            Route::Refused { status: 403, .. }
+        ));
+        assert!(matches!(
+            pages.route("DELETE", "https://shop.sabc/ui/index.html", false, none),
+            Route::Refused { status: 405, .. }
+        ));
+    }
+
+    #[test]
+    fn a_pages_html_gets_the_bridge_and_its_limits() {
+        let mut pages = Pages::default();
+        let (_, token) = pages
+            .add("hud", "sabc", &["https://*.example.com".into()])
+            .unwrap();
+        let html = b"<!doctype html><html><head><title>x</title><script src=\"nui://game/ui/jquery.js\"></script></head><body></body></html>";
+        let answer = pages.file("hud", "ui/index.html", Some(html.to_vec()));
+        let text = String::from_utf8(answer.body).unwrap();
+        let head = text.find("<head>").unwrap();
+        assert!(text[head..].starts_with("<head><script>"));
+        assert!(text.contains("var resource = \"hud\"") && text.contains(&token));
+        assert!(text.contains("src=\"/__nui/jquery.js\"") && !text.contains("nui://game"));
+        let policy = answer
+            .headers
+            .iter()
+            .find(|(name, _)| *name == "content-security-policy")
+            .map(|(_, value)| value.clone())
+            .unwrap();
+        assert!(policy.contains("https://*.example.com") && policy.contains("wss://example.com"));
+        assert!(policy.starts_with("default-src 'self'"));
+        let font = pages.file("hud", "ui/a.woff2", Some(vec![0, 1, 2, 255]));
+        assert_eq!(
+            (font.status, font.body.as_slice()),
+            (200, &[0u8, 1, 2, 255][..])
+        );
+        assert_eq!(pages.file("hud", "ui/missing.css", None).status, 404);
+        assert_eq!(encode_path("ui/My Font.woff2"), "ui/My%20Font.woff2");
     }
 }

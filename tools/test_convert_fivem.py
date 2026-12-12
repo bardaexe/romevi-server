@@ -95,7 +95,14 @@ class ConvertTests(unittest.TestCase):
                                            "RegisterCommand('say', function() end)\nMySQL.Async.fetchAll('SELECT 1', {})\n"
                                            "local p = vector3(1, 2, 3)\n",
             "[core]/chat/config.json": "{}",
-            "[core]/chat/html/index.html": "<html></html>",
+            "[core]/chat/html/index.html": (
+                '<html><head><script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>'
+                '<link rel="stylesheet" href="//fonts.googleapis.com/css2?family=Inter">'
+                '<style>@import url("http://cdn.example.com/x.css");</style>'
+                '<svg xmlns="http://www.w3.org/2000/svg"></svg></head>'
+                '<body><a href="https://discord.gg/invite">join</a>'
+                '<script>fetch(`https://${GetParentResourceName()}/close`)</script></body></html>'
+            ),
             "[core]/chat/html/app.js": "",
             "[gameplay]/[jobs]/PolyZone/__resource.lua": "client_script 'client.lua'\n",
             "[gameplay]/[jobs]/PolyZone/client.lua": "CreateThread(function() Wait(0) end)\n",
@@ -122,6 +129,11 @@ class ConvertTests(unittest.TestCase):
         # The page and what it loads, as FiveM's manifest listed it.
         self.assertIn("ui_page 'html/index.html'", manifest)
         self.assertIn("files {\n  'html/index.html',\n  'html/app.js',\n  'config.json',\n}", manifest)
+        # The sites the page loads from, over https only; not a link, a namespace or a callback.
+        self.assertIn(
+            "ui_sites {\n  'https://cdn.example.com',\n  'https://code.jquery.com',\n"
+            "  'https://fonts.googleapis.com',\n}", manifest)
+        self.assertIn("loads from cdn.example.com over http://", report)
         # Client scripts run in compatibility mode until the resource is ported.
         self.assertIn("\nlegacy_client_scripts 'yes'\n", manifest)
         self.assertIn("dependencies {\n  'polyzone',\n  'ox_lib',\n}", manifest)

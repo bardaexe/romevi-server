@@ -836,9 +836,9 @@ mod tests {
             device.CreateRenderTargetView(&target, None, rtv);
 
             // The pages: a 2x2 picture, red at half (premultiplied), stretched over the frame.
-            let name = format!("romevi-compose-test-{}", std::process::id());
-            let game = Shared::create(&name).unwrap();
-            let host = Shared::open(&name).unwrap();
+            // The game's memory and the host's are one: here the test writes it.
+            let game = Shared::create().unwrap();
+            let host = &game;
             assert!(host.write(2, 2, true, &[0, 0, 128, 128].repeat(4)));
 
             let mut compose = Compose::new(&device).unwrap();

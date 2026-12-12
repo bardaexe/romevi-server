@@ -226,7 +226,10 @@ end)
 The page's own files (`fetch('https://' + GetParentResourceName() + '/buy', ...)`,
 `window.addEventListener('message', ...)`) stay as they are. A page hears messages only
 after it has loaded: have it call a `ready` callback and send from there. The engine is
-Servo, not Chromium ([what plays](HOSTING.md#pages-over-the-game-nui)).
+Servo, not Chromium ([what plays](HOSTING.md#pages-over-the-game-nui)). A page reaches
+nothing on the web unless the manifest lists the site: a page that loads jQuery, a font
+or images from a CDN gets `ui_sites { 'https://cdn.jsdelivr.net' }` for each, or better,
+ships those files itself.
 `examples/resources/[examples]/nui-demo` is a complete small resource. A page fed from the
 game every frame (a HUD) is the page plus an in-game function:
 `examples/resources/[examples]/hud-demo`.
@@ -332,7 +335,8 @@ not read or change the scripts: that is this guide. See [tools/README.md](../too
   run: a bare hash the reference does not name is refused.
 - Never pass an entity handle from one player's game to another's.
 - Keep the page's files as they are unless they use sound, video or another resource's
-  files.
+  files. List every site on the web the page loads from in `ui_sites` (search the page's
+  HTML, CSS and JavaScript for `https://`), or ship those files with the resource.
 - Every-frame work goes into an in-game function, never a server loop of `AwaitNative`
   with `Wait(0)`. An in-game function decides nothing: what it reports is the player's
   word.

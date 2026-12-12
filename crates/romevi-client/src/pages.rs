@@ -97,13 +97,12 @@ impl Pages {
                     Ok(Some(page)) => {
                         self.downloading = None;
                         if crate::nui::start() {
-                            let index = serde_json::to_value(&page.index).unwrap_or_default();
                             tracing::info!(
                                 "page of {}: {} files ready",
                                 page.resource,
                                 page.index.files.len()
                             );
-                            crate::nui::page(&page.resource, &page.version, page.root(), &index);
+                            crate::nui::page(&page);
                         }
                     }
                     Ok(None) => {}

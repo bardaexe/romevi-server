@@ -12,7 +12,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime (C ABI 2, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function, and when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
-| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, the web server its pages load from, the picture it shares with the game, and the level of their sound. |
+| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
 script natives. `tools/framework-re` holds the scripts used to study the previous, source-less DLL.
@@ -123,16 +123,23 @@ server ── UI / BLOB (files by hash) ─────────────�
    each new or changed one and downloads what its cache lacks (`<home>/server-pages/<server>/`,
    every file under its BLAKE3 hash) a piece at a time between two synchronisations, so the
    player's motion never waits for a page.
-2. **The host.** With the first page, the DLL starts `romevi-nui.exe` (beside the DLL, or
-   `ROMEVI_NUI_HOST`), listening on a loopback socket for it and creating the shared picture. The
-   host proves itself with a one-time token and ends when the game hangs up. It serves each page
-   from the cache on a loopback address of its own (one origin a resource; requests with another
-   `Host` are refused) and loads them as frames of one off-screen view, as FiveM does.
+2. **The host.** With the first page, the DLL starts `romevi-nui.exe` (in `nui\` beside the DLL,
+   or `ROMEVI_NUI_HOST`) locked down: an AppContainer, a restricted token, a job and process
+   mitigations (`romevi-nui/src/launch.rs`; `docs/framework/SECURITY.md` says what each holds,
+   and what Wine and Proton lose). It is handed two anonymous pipes and the unnamed shared
+   picture, nothing else, and ends with the game. Each page is a frame of one off-screen view,
+   as on FiveM, at an address of its own, `https://<resource>.<server>/`. There is no web
+   server: the engine asks the host about every request (`romevi-nui/src/web.rs`), the host asks
+   the DLL for a page's file (`FromHost::Read`), and the DLL reads it from the cache if the page
+   lists it, checked against its hash. Every other address is refused but for the sites a
+   page's manifest lists (`ui_sites`). The DLL restarts a host that stops saying it runs, ends,
+   or has a page that stopped answering (left out until its resource sends it again).
 3. **Talk.** `SendNUIMessage` reaches the page as `postMessage`; the page's
    `fetch('https://<resource>/<name>')` is rerouted by a small script put first in every HTML
-   file to the host's web server (with a token only the page knows), held there until the server
-   answers, and travels as a packet (`PUSH`). Packets from the server come over the player's
-   push stream (`DATA`) the moment the server has them; see "Push stream" below.
+   file to its own address (with a secret only that page has, its body in a header), held by
+   the host until the server answers, and travels as a packet (`PUSH`). Packets from the
+   server come over the player's push stream (`DATA`) the moment the server has them; see "Push
+   stream" below.
 4. **Picture and input.** The runtime knows nothing of pages. It calls two hooks of the DLL
    (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
    once a frame on both of its present paths (with frame generation too), hands over the
@@ -198,4 +205,6 @@ copy target\release\romevi-nui.exe target\nui-runtime\
 ```
 
 `cargo run -p romevi-nui --features media --example drive -- target\nui-runtime\romevi-nui.exe
-<resource folder> <page> out.png` plays the game's part against it.
+<resource folder> <page> out.png` plays the game's part against it, starting it locked down as
+the game does. `cargo run -p romevi-nui --example probe` tries the sandbox itself: what a page
+that took over the engine would try, and what held.

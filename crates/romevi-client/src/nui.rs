@@ -7,22 +7,31 @@
 //! every word to a page comes from the server.
 //! The pages' sound follows the game's ([`romevi_nui::audio`]): this side measures the game,
 //! the host sets its own sound to match.
+//!
+//! The host runs locked down ([`romevi_nui::launch`]) and reads nothing of the player's: the
+//! files of a page are read here, from the cache, when the host asks for one of a page it
+//! shows. A host that stops answering, crashes, or has a page whose script never returns is
+//! ended and started again (without that page, until its resource sends it again); five
+//! times in ten minutes and the pages are off for the rest of the game.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
+    launch,
     shm::Shared,
 };
-use romevi_session::packet::{ToClient, ToServer};
+use romevi_session::{
+    packet::{ToClient, ToServer},
+    resource::{hash, ui_cache::Page},
+};
 use std::{
-    collections::BTreeMap,
-    io::BufReader,
-    net::{Ipv4Addr, TcpListener},
-    path::{Path, PathBuf},
+    collections::{BTreeMap, VecDeque},
+    io::{BufReader, Write},
+    path::PathBuf,
     sync::{
-        Mutex, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// The host program, in `nui\` beside the DLL with the libraries and plugins it loads (an older
@@ -63,17 +72,60 @@ struct Polled {
     held: BTreeMap<u32, Option<char>>,
 }
 
+/// What the supervisor ([`supervise`]) does with the host.
+enum Out {
+    Say(ToHost),
+    /// A file the host asked for, read here.
+    File {
+        id: u64,
+        bytes: Option<Vec<u8>>,
+    },
+    /// Start the host again (a page needs the network it was started without).
+    Restart,
+    /// That resource's page stopped answering: end the host, start it without it.
+    Hung(String),
+}
+
+/// A page shown: what it is, where its files are, and whether it is left out.
+struct Shown {
+    page: Page,
+    /// Its server, as the host names it.
+    server: String,
+    /// It stopped answering: left out until its resource sends it again.
+    held: bool,
+}
+
+impl Shown {
+    fn message(&self) -> ToHost {
+        ToHost::Page {
+            resource: self.page.resource.clone(),
+            version: self.page.version.clone(),
+            server: self.server.clone(),
+            index: serde_json::to_value(&self.page.index).unwrap_or_default(),
+        }
+    }
+}
+
+/// Restarts allowed in [`RESTART_WINDOW`] before the pages are off for the game.
+const RESTARTS: usize = 5;
+const RESTART_WINDOW: Duration = Duration::from_secs(600);
+/// How long a host may take to say it runs, then go without saying it.
+const FIRST_ALIVE: Duration = Duration::from_secs(60);
+const ALIVE: Duration = Duration::from_secs(15);
+
 struct Nui {
     picture: Shared,
-    to_host: Mutex<mpsc::Sender<ToHost>>,
+    to_host: Mutex<mpsc::Sender<Out>>,
     callbacks: Mutex<mpsc::Receiver<ToServer>>,
     /// Which resources' pages have the focus, and whether with the mouse.
     focus: Mutex<BTreeMap<String, bool>>,
     keys: AtomicBool,
     cursor: AtomicBool,
     polled: Mutex<Polled>,
-    /// Pages the host shows, and their versions.
-    pages: Mutex<BTreeMap<String, String>>,
+    /// Pages shown, by resource.
+    pages: Mutex<BTreeMap<String, Shown>>,
+    /// The host was started with the network.
+    network: AtomicBool,
 }
 
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
@@ -158,47 +210,13 @@ fn launch() -> Result<Nui, String> {
     if !path.is_file() {
         return Err(format!("{} is not installed", path.display()));
     }
-    let mut secret = [0u8; 16];
-    getrandom::fill(&mut secret).map_err(|error| error.to_string())?;
-    let token = hex::encode(secret);
-    let name = format!("romevi-nui-{}-{}", std::process::id(), &token[..8]);
-    let picture = Shared::create(&name).map_err(|error| format!("no shared picture: {error}"))?;
-    let listener =
-        TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(|error| error.to_string())?;
-    let address = listener.local_addr().map_err(|error| error.to_string())?;
-    let mut command = std::process::Command::new(&path);
-    command
-        .args(["--control", &address.to_string()])
-        .args(["--token", &token])
-        .args(["--frame", &name])
-        .args(["--width", "1920", "--height", "1080"])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // No console window beside the game.
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("{} did not start: {error}", path.display()))?;
-    let (to_host, outbox) = mpsc::channel::<ToHost>();
+    let picture = Shared::create().map_err(|error| format!("no shared picture: {error}"))?;
+    let (to_host, outbox) = mpsc::channel::<Out>();
     let (called, callbacks) = mpsc::channel::<ToServer>();
     std::thread::Builder::new()
         .name("romevi-nui".into())
-        .spawn(move || {
-            let result = serve(&listener, &token, outbox, called);
-            if let Err(reason) = result {
-                tracing::warn!("pages (NUI) stopped: {reason}");
-            }
-            // The host ends when the game hangs up; make sure of it.
-            let _ = child.kill();
-            let _ = child.wait();
-        })
+        .spawn(move || supervise(&path, &outbox, &called))
         .map_err(|error| error.to_string())?;
-    tracing::info!("pages (NUI): {} started", path.display());
     Ok(Nui {
         picture,
         to_host: Mutex::new(to_host),
@@ -208,82 +226,254 @@ fn launch() -> Result<Nui, String> {
         cursor: AtomicBool::new(false),
         polled: Mutex::default(),
         pages: Mutex::default(),
+        network: AtomicBool::new(false),
     })
 }
 
-/// The link with the host: its greeting, then the game's words out and its callbacks in.
-fn serve(
-    listener: &TcpListener,
-    token: &str,
-    outbox: mpsc::Receiver<ToHost>,
-    called: mpsc::Sender<ToServer>,
-) -> Result<(), String> {
-    listener
-        .set_nonblocking(true)
-        .map_err(|error| error.to_string())?;
-    let started = std::time::Instant::now();
-    let stream = loop {
-        match listener.accept() {
-            Ok((stream, peer)) if peer.ip().is_loopback() => break stream,
-            Ok(_) => continue,
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                if started.elapsed() > Duration::from_secs(60) {
-                    return Err("the host did not come up".into());
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            Err(error) => return Err(error.to_string()),
+/// Why a host's run ended.
+enum Ended {
+    /// Asked to (a page needs the network): not counted.
+    Restart,
+    /// It crashed, hung or had a page that did: counted.
+    Failed(String),
+    /// It cannot be started here.
+    Off(String),
+}
+
+/// Keep a host running for the game, starting it again when it fails.
+fn supervise(
+    program: &std::path::Path,
+    outbox: &mpsc::Receiver<Out>,
+    called: &mpsc::Sender<ToServer>,
+) {
+    // `NUI` is set when `launch` returns, a moment after this thread starts.
+    let nui = loop {
+        if let Some(nui) = nui() {
+            break nui;
         }
+        std::thread::sleep(Duration::from_millis(10));
     };
-    stream
-        .set_nonblocking(false)
-        .map_err(|error| error.to_string())?;
-    let _ = stream.set_nodelay(true);
-    let mut input = BufReader::new(stream.try_clone().map_err(|error| error.to_string())?);
-    match ipc::read::<FromHost>(&mut input) {
-        Ok(Some(FromHost::Hello { token: given })) if given == token => {}
-        _ => return Err("something else than the host answered".into()),
-    }
-    std::thread::Builder::new()
-        .name("romevi-nui-in".into())
-        .spawn(move || {
-            while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
-                match message {
-                    FromHost::Callback {
-                        resource,
-                        name,
-                        id,
-                        body,
-                    } => {
-                        let callback = ToServer::NuiCallback {
-                            resource,
-                            name,
-                            id,
-                            body,
-                        };
-                        if called.send(callback).is_err() {
-                            return;
-                        }
-                    }
-                    FromHost::Log { text } => tracing::info!("page: {text}"),
-                    FromHost::Hello { .. } => {}
+    let mut failures: VecDeque<Instant> = VecDeque::new();
+    loop {
+        let ended = nui.run(program, outbox, called);
+        // Whatever the pages showed and held goes with the host.
+        nui.picture.write(1, 1, false, &[0; 4]);
+        release_focus();
+        if let Ok(mut polled) = nui.polled.lock() {
+            polled.size = (0, 0);
+        }
+        match ended {
+            Ended::Restart => {}
+            Ended::Off(reason) => {
+                tracing::warn!("pages (NUI) are off: {reason}");
+                return;
+            }
+            Ended::Failed(reason) => {
+                tracing::warn!("pages (NUI): {reason}; starting them again");
+                let now = Instant::now();
+                failures.retain(|at| now.duration_since(*at) < RESTART_WINDOW);
+                failures.push_back(now);
+                if failures.len() >= RESTARTS {
+                    tracing::warn!(
+                        "pages (NUI) are off for this game: they failed {RESTARTS} times in ten minutes"
+                    );
+                    return;
                 }
             }
-        })
-        .map_err(|error| error.to_string())?;
-    let mut output = stream;
-    for message in outbox {
-        ipc::write(&mut output, &message).map_err(|error| error.to_string())?;
+        }
     }
-    let _ = ipc::write(&mut output, &ToHost::Quit);
-    Ok(())
 }
 
 impl Nui {
-    fn send(&self, message: ToHost) {
-        if let Ok(to_host) = self.to_host.lock() {
-            let _ = to_host.send(message);
+    /// One run of the host: start it, show the pages, carry the words both ways, watch it.
+    fn run(
+        &self,
+        program: &std::path::Path,
+        outbox: &mpsc::Receiver<Out>,
+        called: &mpsc::Sender<ToServer>,
+    ) -> Ended {
+        let network = self.pages.lock().is_ok_and(|pages| {
+            pages
+                .values()
+                .any(|shown| !shown.held && !shown.page.index.sites.is_empty())
+        });
+        let size = self
+            .polled
+            .lock()
+            .map(|polled| polled.size)
+            .unwrap_or_default();
+        let options = launch::Options {
+            network,
+            width: if size.0 == 0 { 1920 } else { size.0 },
+            height: if size.1 == 0 { 1080 } else { size.1 },
+            limits: launch::Limits::default(),
+        };
+        let host = match launch::start(program, &self.picture, &options) {
+            Ok(host) => host,
+            // Not a host that failed: one that cannot start. Nothing to retry.
+            Err(reason) => return Ended::Off(reason),
+        };
+        self.network.store(network, Ordering::Release);
+        match host.isolation {
+            launch::Isolation::Container => tracing::info!(
+                "pages (NUI): {} started in its sandbox{}",
+                program.display(),
+                if network {
+                    ", with the sites pages list"
+                } else {
+                    ", without network"
+                }
+            ),
+            launch::Isolation::Wine => tracing::warn!(
+                "pages (NUI): {} started without Windows's sandbox (Wine or Proton enforces none \
+                 of it): only the engine's own limits hold",
+                program.display()
+            ),
         }
+        let started = Instant::now();
+        // Milliseconds since `started` when it last said it runs; 0: not yet.
+        let alive = Arc::new(AtomicU64::new(0));
+        let reader = match host.from_host.try_clone() {
+            Ok(reader) => reader,
+            Err(error) => return Ended::Failed(format!("the host's pipe: {error}")),
+        };
+        let (heard, called) = (Arc::clone(&alive), called.clone());
+        let listening = std::thread::Builder::new()
+            .name("romevi-nui-in".into())
+            .spawn(move || listen(reader, &heard, started, &called));
+        if let Err(error) = listening {
+            return Ended::Failed(format!("the host's pipe: {error}"));
+        }
+        let mut output = std::io::BufWriter::new(&host.to_host);
+        let shown: Vec<ToHost> = self
+            .pages
+            .lock()
+            .map(|pages| {
+                pages
+                    .values()
+                    .filter(|shown| !shown.held)
+                    .map(Shown::message)
+                    .collect()
+            })
+            .unwrap_or_default();
+        for message in shown {
+            if ipc::write(&mut output, &message).is_err() {
+                return Ended::Failed("the host stopped".into());
+            }
+        }
+        loop {
+            match outbox.recv_timeout(Duration::from_millis(250)) {
+                Ok(Out::Say(message)) => {
+                    if ipc::write(&mut output, &message).is_err() {
+                        return Ended::Failed("the host stopped".into());
+                    }
+                }
+                Ok(Out::File { id, bytes }) => {
+                    let size = bytes.as_ref().map(|bytes| bytes.len() as u64);
+                    let written =
+                        ipc::write(&mut output, &ToHost::File { id, size }).and_then(|()| {
+                            bytes.map_or(Ok(()), |bytes| ipc::write_bytes(&mut output, &bytes))
+                        });
+                    if written.is_err() {
+                        return Ended::Failed("the host stopped".into());
+                    }
+                }
+                Ok(Out::Restart) => return Ended::Restart,
+                Ok(Out::Hung(resource)) => {
+                    let held = self.pages.lock().is_ok_and(|mut pages| {
+                        pages
+                            .get_mut(&resource)
+                            .is_some_and(|shown| !std::mem::replace(&mut shown.held, true))
+                    });
+                    if held {
+                        return Ended::Failed(format!(
+                            "the page of {resource} stopped answering (its script does not \
+                             return); it is left out until its resource sends it again"
+                        ));
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Ended::Restart,
+            }
+            let _ = output.flush();
+            if let Some(code) = host.ended() {
+                return Ended::Failed(format!("the host ended (code {code:#x})"));
+            }
+            let last = alive.load(Ordering::Acquire);
+            let silent = if last == 0 {
+                started.elapsed() > FIRST_ALIVE
+            } else {
+                started
+                    .elapsed()
+                    .saturating_sub(Duration::from_millis(last))
+                    > ALIVE
+            };
+            if silent {
+                host.kill();
+                return Ended::Failed("the host stopped answering".into());
+            }
+        }
+    }
+}
+
+/// The host's words, as they come: callbacks for the server, files to read, the log, and
+/// whether it runs.
+fn listen(
+    reader: std::fs::File,
+    alive: &AtomicU64,
+    started: Instant,
+    called: &mpsc::Sender<ToServer>,
+) {
+    let mut input = BufReader::new(reader);
+    while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
+        let Some(nui) = nui() else { return };
+        match message {
+            FromHost::Alive => {
+                let since = started.elapsed().as_millis().max(1) as u64;
+                alive.store(since, Ordering::Release);
+            }
+            FromHost::Callback {
+                resource,
+                name,
+                id,
+                body,
+            } => {
+                let callback = ToServer::NuiCallback {
+                    resource,
+                    name,
+                    id,
+                    body,
+                };
+                if called.send(callback).is_err() {
+                    return;
+                }
+            }
+            FromHost::Read { id, resource, path } => {
+                // Only a file of a page shown, as its index lists it, checked against its hash.
+                let page = nui.pages.lock().ok().and_then(|pages| {
+                    pages
+                        .get(&resource)
+                        .filter(|shown| !shown.held)
+                        .map(|shown| shown.page.clone())
+                });
+                let bytes = page.and_then(|page| page.read(&path));
+                nui.out(Out::File { id, bytes });
+            }
+            FromHost::Hung { resource } => nui.out(Out::Hung(resource)),
+            FromHost::Log { text } => tracing::info!("page: {text}"),
+        }
+    }
+}
+
+impl Nui {
+    fn out(&self, out: Out) {
+        if let Ok(to_host) = self.to_host.lock() {
+            let _ = to_host.send(out);
+        }
+    }
+
+    fn send(&self, message: ToHost) {
+        self.out(Out::Say(message));
     }
 
     fn refocus(&self) {
@@ -297,18 +487,27 @@ impl Nui {
     }
 }
 
-/// Show `resource`'s page: `version` names it, its files are under `root` by hash and `index`
-/// lists them.
-pub fn page(resource: &str, version: &str, root: &Path, index: &serde_json::Value) {
+/// Show a page, downloaded. Its server is named by where its files are kept (each server
+/// has a cache folder of its own), so that its address, and its storage, are the server's.
+pub fn page(page: &Page) {
     let Some(nui) = nui() else { return };
+    let server = format!("s{}", &hash(page.root().to_string_lossy().as_bytes())[..16]);
+    let shown = Shown {
+        page: page.clone(),
+        server,
+        held: false,
+    };
+    let message = shown.message();
+    let restart = !page.index.sites.is_empty() && !nui.network.load(Ordering::Acquire);
     if let Ok(mut pages) = nui.pages.lock() {
-        pages.insert(resource.to_owned(), version.to_owned());
+        pages.insert(page.resource.clone(), shown);
     }
-    nui.send(ToHost::Page {
-        resource: resource.to_owned(),
-        version: version.to_owned(),
-        root: root.to_string_lossy().into_owned(),
-        index: index.clone(),
+    // A page that lists sites, and a host started without the network: start it again (with
+    // every page, this one too).
+    nui.out(if restart {
+        Out::Restart
+    } else {
+        Out::Say(message)
     });
 }
 
@@ -327,10 +526,17 @@ pub fn unload(resource: &str) {
     });
 }
 
-/// The pages shown now, and their versions.
+/// The pages shown now (or left out), and their versions.
 pub fn pages() -> BTreeMap<String, String> {
     nui()
-        .and_then(|nui| nui.pages.lock().ok().map(|pages| pages.clone()))
+        .and_then(|nui| {
+            nui.pages.lock().ok().map(|pages| {
+                pages
+                    .iter()
+                    .map(|(resource, shown)| (resource.clone(), shown.page.version.clone()))
+                    .collect()
+            })
+        })
         .unwrap_or_default()
 }
 

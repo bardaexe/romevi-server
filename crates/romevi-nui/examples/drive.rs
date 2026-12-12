@@ -1,25 +1,27 @@
-//! Drive `romevi-nui.exe` without the game: show a page from a folder, say what a server would
-//! say to it, click it, answer its callbacks and save the picture the game would be given.
+//! Drive `romevi-nui.exe` without the game: start it as the game does (locked down,
+//! [`romevi_nui::launch`]), show a page from a folder, say what a server would say to it, click
+//! it, answer its callbacks and its file reads, and save the picture the game would be given.
 //!
 //! ```text
 //! cargo run -p romevi-nui --example drive -- <romevi-nui.exe> <resource folder> <page> <out.png>
-//!     [--name hud] [--size 1920x1080] [--wait 5] [--message '{"action":"open"}']...
-//!     [--focus] [--click 640,360] [--type hello] [--audio 0.5,false] [--pause 2]
-//!     [--sessions] [--unload]
+//!     [--name hud] [--size 1920x1080] [--wait 5] [--site https://cdn.example.com]...
+//!     [--message '{"action":"open"}']... [--focus] [--click 640,360] [--type hello]
+//!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload]
 //! ```
 //!
-//! Callbacks the page makes are printed and answered `{"ok":true}`. `--audio` sets the pages'
-//! sound level, `--pause` waits that many seconds before the next step, `--sessions` prints the
-//! host's Windows audio sessions (state, volume, mute) and `--unload` takes the page away.
+//! Callbacks the page makes are printed and answered `{"ok":true}`. `--site` lets the page
+//! reach a site (as `ui_sites` does), `--audio` sets the pages' sound level, `--pause` waits
+//! that many seconds before the next step, `--sessions` prints the host's Windows audio
+//! sessions (state, volume, mute) and `--unload` takes the page away.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
+    launch::{self, Limits, Options},
     shm::Shared,
 };
-use romevi_session::resource::{hash, ui::UiIndex};
+use romevi_session::resource::ui::UiIndex;
 use std::{
     collections::BTreeMap,
     io::{BufReader, Write},
-    net::{Ipv4Addr, TcpListener},
     path::Path,
     time::{Duration, Instant},
 };
@@ -178,6 +180,7 @@ fn main() {
         std::process::exit(2);
     };
     let (mut name, mut size, mut wait) = ("demo".to_owned(), (1920u32, 1080u32), 5u64);
+    let mut sites = Vec::new();
     // What happens, in the order given, a moment apart.
     let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
@@ -191,6 +194,7 @@ fn main() {
                 size = (w.parse().unwrap_or(1920), h.parse().unwrap_or(1080));
             }
             "--wait" => wait = value().parse().unwrap_or(5),
+            "--site" => sites.push(value()),
             "--message" => steps.push(Step::Say(ToHost::Message {
                 resource: String::new(),
                 data: serde_json::from_str(&value()).expect("--message takes JSON"),
@@ -241,42 +245,24 @@ fn main() {
         }
     }
 
-    // The player's cache, as the game fills it: every file under its hash.
-    let cache = std::env::temp_dir().join(format!("romevi-nui-drive-{}", std::process::id()));
-    std::fs::create_dir_all(&cache).unwrap();
     let mut files = BTreeMap::new();
     walk(Path::new(folder), "", &mut files);
-    for bytes in files.values() {
-        std::fs::write(cache.join(hash(bytes)), bytes).unwrap();
-    }
-    let index = UiIndex::build(page, &files).expect("the page is not among the folder's files");
+    let mut index = UiIndex::build(page, &files).expect("the page is not among the folder's files");
+    index.sites = sites;
     println!("{} files, {} bytes", index.files.len(), index.size());
 
-    let frame = format!("romevi-nui-drive-{}", std::process::id());
-    let picture = Shared::create(&frame).unwrap();
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let picture = Shared::create().unwrap();
     let started = Instant::now();
-    let mut child = std::process::Command::new(host)
-        .args(["--control", &listener.local_addr().unwrap().to_string()])
-        .args(["--token", "drive", "--frame", &frame])
-        .args([
-            "--width",
-            &size.0.to_string(),
-            "--height",
-            &size.1.to_string(),
-        ])
-        .spawn()
-        .expect("the host did not start");
-    let (stream, _) = listener.accept().unwrap();
-    let mut input = BufReader::new(stream.try_clone().unwrap());
-    let mut output = stream;
-    assert_eq!(
-        ipc::read::<FromHost>(&mut input).unwrap(),
-        Some(FromHost::Hello {
-            token: "drive".into()
-        })
-    );
-    println!("host up after {:?}", started.elapsed());
+    let options = Options {
+        network: !index.sites.is_empty(),
+        width: size.0,
+        height: size.1,
+        limits: Limits::default(),
+    };
+    let child = launch::start(Path::new(host), &picture, &options).expect("the host did not start");
+    println!("host {} started, {:?}", child.id, child.isolation);
+    let mut input = BufReader::new(child.from_host.try_clone().unwrap());
+    let mut output = child.to_host.try_clone().unwrap();
     let (heard, hearing) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
@@ -285,13 +271,16 @@ fn main() {
             }
         }
     });
-    let mut say = |message: ToHost| ipc::write(&mut output, &message).unwrap();
-    say(ToHost::Page {
-        resource: name.clone(),
-        version: "v1".into(),
-        root: cache.to_string_lossy().into_owned(),
-        index: serde_json::to_value(&index).unwrap(),
-    });
+    let say = |output: &mut std::fs::File, message: ToHost| ipc::write(output, &message).unwrap();
+    say(
+        &mut output,
+        ToHost::Page {
+            resource: name.clone(),
+            version: "v1".into(),
+            server: "sdrive".into(),
+            index: serde_json::to_value(&index).unwrap(),
+        },
+    );
     // The options were read before the name was known.
     for step in &mut steps {
         if let Step::Say(
@@ -309,24 +298,58 @@ fn main() {
     let mut next = begin;
     let mut pictures = 0u64;
     let mut last = 0;
+    let mut alive = false;
     while Instant::now() < end {
         while let Ok(message) = hearing.try_recv() {
-            println!("host: {}", serde_json::to_string(&message).unwrap());
-            if let FromHost::Callback { id, .. } = message {
-                say(ToHost::Reply {
-                    id,
-                    status: 200,
-                    body: serde_json::json!({"ok": true}),
-                });
+            match message {
+                FromHost::Alive => {
+                    if !alive {
+                        alive = true;
+                        println!("host up after {:?}", started.elapsed());
+                    }
+                }
+                FromHost::Read { id, resource, path } => {
+                    // The game reads the page's own files, and nothing else.
+                    let bytes = (resource == name)
+                        .then(|| index.file(&path))
+                        .flatten()
+                        .and_then(|file| files.get(&file.path));
+                    println!(
+                        "host read {path}: {}",
+                        bytes.map_or("none".into(), |b| format!("{} bytes", b.len()))
+                    );
+                    say(
+                        &mut output,
+                        ToHost::File {
+                            id,
+                            size: bytes.map(|bytes| bytes.len() as u64),
+                        },
+                    );
+                    if let Some(bytes) = bytes {
+                        ipc::write_bytes(&mut output, bytes).unwrap();
+                    }
+                }
+                FromHost::Callback { id, .. } => {
+                    println!("host: {}", serde_json::to_string(&message).unwrap());
+                    say(
+                        &mut output,
+                        ToHost::Reply {
+                            id,
+                            status: 200,
+                            body: serde_json::json!({"ok": true}),
+                        },
+                    );
+                }
+                other => println!("host: {}", serde_json::to_string(&other).unwrap()),
             }
         }
         if Instant::now() >= next {
             let mut pause = Duration::from_millis(150);
             match steps.next() {
-                Some(Step::Say(message)) => say(message),
+                Some(Step::Say(message)) => say(&mut output, message),
                 Some(Step::Pause(time)) => pause = time,
                 Some(Step::Sessions) => {
-                    println!("sessions: {:?}", sessions(child.id()));
+                    println!("sessions: {:?}", sessions(child.id));
                 }
                 None => {}
             }
@@ -364,7 +387,11 @@ fn main() {
         }
         None => println!("no picture"),
     }
-    say(ToHost::Quit);
-    let _ = child.wait();
-    let _ = std::fs::remove_dir_all(&cache);
+    say(&mut output, ToHost::Quit);
+    for _ in 0..50 {
+        if child.ended().is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }

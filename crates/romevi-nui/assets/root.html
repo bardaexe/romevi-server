@@ -12,8 +12,16 @@
 <body>
 <script>
 // Every resource's page is a frame over the whole screen, as on FiveM. The host calls these.
+// A frame may run scripts and keep its storage, and nothing more: no popup, no new window, no
+// leaving for another address at the top, no download.
 window.__nui = (function () {
-  var frames = {}, top = 1;
+  var frames = {}, top = 1, heard = {};
+  window.addEventListener('message', function (event) {
+    if (!event.data || event.data.__nui !== 'pong') return;
+    for (var name in frames) {
+      if (frames[name].contentWindow === event.source) heard[name].pong = Date.now();
+    }
+  });
   return {
     add: function (name, url) {
       this.remove(name);
@@ -21,9 +29,27 @@ window.__nui = (function () {
       frame.name = name;
       frame.setAttribute('allowtransparency', 'true');
       frame.setAttribute('allow', 'autoplay');
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock');
+      var state = { added: Date.now(), loaded: false, pong: 0 };
+      frame.addEventListener('load', function () { state.loaded = true; });
       frame.src = url;
       document.body.appendChild(frame);
       frames[name] = frame;
+      heard[name] = state;
+    },
+    // Ask every page whether it answers; the names of those that stopped: answered before and
+    // not for 10 seconds, or never loaded in 30 (a script that never returns, from the start).
+    // A frame that loaded without the bridge (not a page of ours) is not asked about.
+    tick: function () {
+      var now = Date.now(), hung = [];
+      for (var name in frames) {
+        var state = heard[name];
+        try { frames[name].contentWindow.postMessage({ __nui: 'ping' }, '*'); } catch (error) {}
+        if (state.pong ? now - state.pong > 10000 : !state.loaded && now - state.added > 30000) {
+          hung.push(name);
+        }
+      }
+      return hung.join('\n');
     },
     // A page that goes stops its sound first (the bridge in it closes its WebAudio and stops
     // its media), then leaves for an empty page, then goes.
@@ -31,6 +57,7 @@ window.__nui = (function () {
       var frame = frames[name];
       if (!frame) return;
       delete frames[name];
+      delete heard[name];
       try { frame.contentWindow.postMessage({ __nui: 'stop' }, '*'); } catch (error) {}
       setTimeout(function () {
         frame.src = 'about:blank';

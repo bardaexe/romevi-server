@@ -62,7 +62,9 @@ memory of FiveM.
 - Per-player state lives in a table by player on the server, cleared on `playerDropped`.
 - Standard Lua 5.4 in a ported resource: no backtick hashes, no `+=`, no `?.`.
 - Leave the page's HTML, CSS and JavaScript as they are unless they use sound, video or
-  another resource's files.
+  another resource's files. A page reaches no site on the web its manifest does not list
+  in `ui_sites { 'https://host' }`: list the CDNs and font hosts it loads from, or ship
+  those files.
 - You cannot run the game. Say plainly what was not tested in game.
 
 ## Report

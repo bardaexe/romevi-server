@@ -49,7 +49,9 @@ output without `--force`).
   `fx_version`, `author`, `description`, `version`, `lua54` and `repository` are kept;
   `game(s)` and FiveM-only keys are left out.
 - **The page.** `ui_page` and its `files` are kept as they are written, patterns
-  included.
+  included. The sites on the web its HTML and CSS load from (`<script src>`, stylesheets,
+  `url()`, `@import`) are listed in `ui_sites`, as https: a ROME VI page reaches no other
+  site. Its scripts are not read: check them for others.
 - **Compatibility mode.** A resource with client scripts gets
   `legacy_client_scripts 'yes'`, so it starts and runs them in players' games as on FiveM
   until it is ported (the report says so for each). A resource without client scripts

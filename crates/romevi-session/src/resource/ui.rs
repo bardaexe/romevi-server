@@ -22,6 +22,8 @@ pub const MAX_DOWNLOAD: usize = 256 * 1024 * 1024;
 pub const MAX_INDEX: usize = 1024 * 1024;
 /// How many bytes of a blob one `BLOB` request answers with.
 pub const BLOB_CHUNK: usize = 256 * 1024;
+/// The most sites on the web one page may reach (`ui_sites`).
+pub const MAX_SITES: usize = 32;
 
 /// One file of a page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +40,87 @@ pub struct UiIndex {
     /// The page shown, one of `files`.
     pub page: String,
     pub files: Vec<UiFile>,
+    /// The sites on the web the page may reach (`ui_sites` in the manifest), each
+    /// `https://host`, `https://host:port` or `https://*.host` ([`check_site`]). None: the page
+    /// reaches nothing beyond its own files.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sites: Vec<String>,
+}
+
+/// Why a `ui_sites` entry is refused, or `Ok` with the site as it is kept (lowercase).
+///
+/// A site is `https://` and a host name, with a port if it is not 443, or `https://*.` and a
+/// host name for it and every name under it. No path, no other scheme (a page's traffic is
+/// encrypted or not sent), no address in digits and no name of this machine or network.
+pub fn check_site(site: &str) -> Result<String, String> {
+    let refuse = |why: &str| Err(format!("`{site}` {why}"));
+    let lower = site.trim().to_ascii_lowercase();
+    let Some(rest) = lower.strip_prefix("https://") else {
+        return refuse("is not https://<host>: a page reaches sites over https only");
+    };
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    if rest.contains(['/', '?', '#', '@']) {
+        return refuse("has more than a host: write the site alone, without a path");
+    }
+    let (host, port) = match rest.rsplit_once(':') {
+        Some((host, port)) => match port.parse::<u16>() {
+            Ok(port) if port > 0 => (host, Some(port)),
+            _ => return refuse("has a port that is not a number from 1 to 65535"),
+        },
+        None => (rest, None),
+    };
+    let name = host.strip_prefix("*.").unwrap_or(host);
+    let labels: Vec<&str> = name.split('.').collect();
+    let label_ok = |label: &&str| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    if name.len() > 253 || labels.len() < 2 || !labels.iter().all(label_ok) {
+        return refuse("is not a host name on the web (like https://cdn.example.com)");
+    }
+    if labels
+        .iter()
+        .all(|label| label.bytes().all(|b| b.is_ascii_digit()))
+        || labels
+            .last()
+            .is_some_and(|tld| tld.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return refuse("is an address in digits: name the site instead");
+    }
+    if matches!(
+        *labels.last().unwrap_or(&""),
+        "localhost" | "local" | "lan" | "internal" | "home" | "corp" | "intranet" | "arpa"
+    ) {
+        return refuse("is a name of this machine or its network, which pages cannot reach");
+    }
+    Ok(match port {
+        Some(port) if port != 443 => format!("https://{host}:{port}"),
+        _ => format!("https://{host}"),
+    })
+}
+
+/// Whether `site` (as [`check_site`] keeps it) lets a page reach `host` on `port`.
+pub fn site_allows(site: &str, host: &str, port: u16) -> bool {
+    let Some(rest) = site.strip_prefix("https://") else {
+        return false;
+    };
+    let (pattern, wanted) = match rest.rsplit_once(':') {
+        Some((pattern, port)) => (pattern, port.parse().unwrap_or(0)),
+        None => (rest, 443),
+    };
+    if port != wanted {
+        return false;
+    }
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    match pattern.strip_prefix("*.") {
+        Some(name) => host == name || host.ends_with(&format!(".{name}")),
+        None => host == pattern,
+    }
 }
 
 /// The index as the server names it in `UI`: how long it is and its hash.
@@ -105,6 +188,7 @@ impl UiIndex {
                     hash: hash(bytes),
                 })
                 .collect(),
+            sites: Vec::new(),
         };
         index.check()?;
         Ok(index)
@@ -144,6 +228,14 @@ impl UiIndex {
             }
         }
         if total > MAX_BUNDLE || self.file(&self.page).is_none() {
+            return Err(Error::BadFrame);
+        }
+        if self.sites.len() > MAX_SITES
+            || self
+                .sites
+                .iter()
+                .any(|site| check_site(site).as_deref() != Ok(site.as_str()))
+        {
             return Err(Error::BadFrame);
         }
         Ok(())
@@ -332,5 +424,74 @@ mod tests {
         assert_eq!(mime("ui/index.HTML"), "text/html");
         assert_eq!(mime("a/b.woff2"), "font/woff2");
         assert_eq!(mime("a.b/c"), "application/octet-stream");
+    }
+
+    #[test]
+    fn sites_are_https_hosts_on_the_web_and_nothing_else() {
+        for (written, kept) in [
+            ("https://cdn.jsdelivr.net", "https://cdn.jsdelivr.net"),
+            (
+                "HTTPS://Fonts.GoogleAPIs.com/",
+                "https://fonts.googleapis.com",
+            ),
+            ("https://*.example.com", "https://*.example.com"),
+            (
+                "https://api.example.com:8443",
+                "https://api.example.com:8443",
+            ),
+            ("https://api.example.com:443", "https://api.example.com"),
+        ] {
+            assert_eq!(check_site(written).as_deref(), Ok(kept), "{written}");
+        }
+        for refused in [
+            "cdn.jsdelivr.net",
+            "http://cdn.jsdelivr.net",
+            "wss://chat.example.com",
+            "https://cdn.jsdelivr.net/npm/x",
+            "https://127.0.0.1",
+            "https://localhost",
+            "https://printer.local",
+            "https://example",
+            "https://*",
+            "https://user@example.com",
+            "https://example.com:0",
+            "https://exa_mple.com",
+        ] {
+            assert!(check_site(refused).is_err(), "{refused}");
+        }
+        assert!(site_allows(
+            "https://cdn.example.com",
+            "CDN.example.com",
+            443
+        ));
+        assert!(!site_allows(
+            "https://cdn.example.com",
+            "cdn.example.com",
+            8443
+        ));
+        assert!(!site_allows(
+            "https://cdn.example.com",
+            "evil-cdn.example.com",
+            443
+        ));
+        assert!(site_allows("https://*.example.com", "a.b.example.com", 443));
+        assert!(site_allows("https://*.example.com", "example.com", 443));
+        assert!(!site_allows("https://*.example.com", "badexample.com", 443));
+        assert!(site_allows(
+            "https://x.example.com:8443",
+            "x.example.com",
+            8443
+        ));
+
+        // An index carries them, and one that does not hold refuses the index.
+        let mut index = UiIndex::build("a.html", &files(&[("a.html", b"<html></html>")])).unwrap();
+        let plain = index.encode().unwrap();
+        assert!(!String::from_utf8_lossy(&plain).contains("sites"));
+        index.sites = vec!["https://cdn.example.com".into()];
+        assert_eq!(UiIndex::parse(&index.encode().unwrap()).unwrap(), index);
+        index.sites = vec!["http://cdn.example.com".into()];
+        assert!(UiIndex::parse(&index.encode().unwrap()).is_err());
+        index.sites = vec!["https://CDN.example.com".into()];
+        assert!(UiIndex::parse(&index.encode().unwrap()).is_err());
     }
 }

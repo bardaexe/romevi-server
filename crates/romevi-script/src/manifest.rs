@@ -31,6 +31,10 @@ pub struct Manifest {
     /// (`ui/**/*`) included. The server expands them against the folder.
     #[serde(default)]
     pub ui_files: Vec<String>,
+    /// The sites on the web the page may reach (`ui_sites { 'https://cdn.example.com' }`).
+    /// None: it reaches nothing but its own files.
+    #[serde(default)]
+    pub ui_sites: Vec<String>,
     /// Lines that were read but do nothing here (`ui_page`, an unknown key...), each saying
     /// where and why: worth a warning, not a refusal.
     #[serde(default, skip)]
@@ -141,6 +145,9 @@ struct Reading {
     page: Option<(String, Option<usize>)>,
     /// Every `files` entry as written, for the page.
     ui_files: Vec<String>,
+    /// `ui_sites`, checked, and the line of the first.
+    sites: Vec<String>,
+    sites_at: Option<usize>,
     /// The first `files` entry only a page may have (a pattern, an image...): refused at
     /// the end unless the manifest has `ui_page`.
     page_only: Option<ManifestError>,
@@ -444,6 +451,68 @@ impl Manifest {
                 }
             })?,
         )?;
+        for name in ["ui_sites", "ui_site"] {
+            let sites = Arc::clone(&reading);
+            vm.lua.globals().set(
+                name,
+                vm.lua.create_function(move |lua, value: mlua::Value| {
+                    let at = line(lua);
+                    let mut reading = sites
+                        .lock()
+                        .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                    let values = match value {
+                        mlua::Value::String(site) => Ok(vec![site.to_string_lossy()]),
+                        mlua::Value::Table(table) => table
+                            .sequence_values::<mlua::Value>()
+                            .map(|value| match value? {
+                                mlua::Value::String(site) => Ok(site.to_string_lossy()),
+                                other => Err(mlua::Error::runtime(format!(
+                                    "`{name}` lists sites in quotes, not {}",
+                                    kind(&other)
+                                ))),
+                            })
+                            .collect::<mlua::Result<Vec<_>>>()
+                            .map_err(|error| error.to_string()),
+                        other => Err(format!(
+                            "`{name}` takes sites in quotes ({{ 'https://cdn.example.com' }}), not {}",
+                            kind(&other)
+                        )),
+                    };
+                    let checked = values.and_then(|values| {
+                        values
+                            .iter()
+                            .map(|site| ui::check_site(site).map_err(|why| format!("in `{name}`, {why}")))
+                            .collect::<Result<Vec<_>, _>>()
+                    });
+                    let checked = checked.and_then(|sites| {
+                        if reading.sites.len() + sites.len() > ui::MAX_SITES {
+                            Err(format!("a page reaches at most {} sites", ui::MAX_SITES))
+                        } else {
+                            Ok(sites)
+                        }
+                    });
+                    match checked {
+                        Ok(sites) => {
+                            if reading.sites_at.is_none() {
+                                reading.sites_at = at;
+                            }
+                            for site in sites {
+                                if !reading.sites.contains(&site) {
+                                    reading.sites.push(site);
+                                }
+                            }
+                            Ok(())
+                        }
+                        Err(message) => {
+                            let error = ManifestError::new(at, message);
+                            let text = error.to_string();
+                            reading.failure.get_or_insert(error);
+                            Err(mlua::Error::runtime(text))
+                        }
+                    }
+                })?,
+            )?;
+        }
         // Anything else a manifest says (fx_version, author, data_file 'X' 'y', ...)
         // is not ours to read: every unknown name is a call that does nothing and can be
         // chained. Those that mean something here, or look like a typo, get a note.
@@ -508,6 +577,19 @@ impl Manifest {
             Some(_) => std::mem::take(&mut reading.ui_files),
             None => Vec::new(),
         };
+        let ui_sites = match page {
+            Some(_) => std::mem::take(&mut reading.sites),
+            None => {
+                if !reading.sites.is_empty() {
+                    let at = reading.sites_at;
+                    reading.notes.push(note(
+                        at,
+                        "`ui_sites` does nothing without `ui_page`; ignored".to_owned(),
+                    ));
+                }
+                Vec::new()
+            }
+        };
         let legacy = reading.legacy.unwrap_or(false);
         if !legacy
             && let Some(script) = reading
@@ -525,6 +607,7 @@ impl Manifest {
             legacy_client_scripts: legacy,
             ui_page: page,
             ui_files,
+            ui_sites,
             client_scripts: take("client_scripts"),
             server_scripts: take("server_scripts"),
             shared_scripts: take("shared_scripts"),
@@ -615,6 +698,38 @@ mod tests {
         assert_eq!(manifest.server_scripts, ["server.lua", "db.lua"]);
         assert_eq!(manifest.files, ["data/items.json"]);
         assert_eq!(manifest.dependencies, ["base"]);
+    }
+
+    #[test]
+    fn a_page_reaches_the_sites_it_lists_and_only_https_ones() {
+        let manifest = Manifest::parse(
+            b"ui_page 'ui/index.html'\nfiles { 'ui/index.html' }\n\
+              ui_sites { 'https://cdn.jsdelivr.net', 'https://Fonts.googleapis.com/' }\n\
+              ui_site 'https://cdn.jsdelivr.net'",
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.ui_sites,
+            ["https://cdn.jsdelivr.net", "https://fonts.googleapis.com"]
+        );
+        let error = Manifest::parse(b"ui_page 'a.html'\nui_sites { 'http://example.com' }")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("line 2") && error.contains("https only"),
+            "{error}"
+        );
+        let error = Manifest::parse(b"ui_sites { 'https://127.0.0.1' }")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("digits"), "{error}");
+        let manifest = Manifest::parse(b"ui_sites 'https://cdn.example.com'").unwrap();
+        assert!(manifest.ui_sites.is_empty());
+        assert!(
+            manifest.notes[0].contains("without `ui_page`"),
+            "{:?}",
+            manifest.notes
+        );
     }
 
     #[test]

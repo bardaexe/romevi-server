@@ -578,7 +578,13 @@ fn load_one(
         client.clear();
     }
     let ui = match &manifest.ui_page {
-        Some(page) => Some(load_ui(&folder, page, &manifest.ui_files, &server_files)?),
+        Some(page) => Some(load_ui(
+            &folder,
+            page,
+            &manifest.ui_files,
+            &manifest.ui_sites,
+            &server_files,
+        )?),
         None => None,
     };
     let mut client_manifest = manifest.client_manifest().map_err(|error| {
@@ -633,6 +639,7 @@ fn load_ui(
     source: &Source,
     page: &str,
     patterns: &[String],
+    sites: &[String],
     server_files: &BTreeSet<&String>,
 ) -> Result<Ui, LoadError> {
     use resource::ui;
@@ -677,8 +684,9 @@ fn load_ui(
         }
         files.insert(path, bytes);
     }
-    let index = ui::UiIndex::build(page, &files)
+    let mut index = ui::UiIndex::build(page, &files)
         .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
+    index.sites = sites.to_vec();
     let encoded = index
         .encode()
         .map_err(|_| LoadError::PageList("the list of its files is too long".into()))?;

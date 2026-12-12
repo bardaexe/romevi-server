@@ -1,6 +1,6 @@
-//! What the game and the NUI host tell each other: JSON, a line each, over a loopback socket
-//! the game listens on. The host's first line is [`FromHost::Hello`] with the token the game
-//! started it with; a connection that says anything else is closed.
+//! What the game and the NUI host tell each other: JSON, a line each, over the two pipes the
+//! game gives the host when it starts it ([`crate::launch`]). Nothing else can reach them. A
+//! file's bytes follow its [`ToHost::File`] line as they are.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::{BufRead, Write};
@@ -12,14 +12,19 @@ pub const MAX_LINE: usize = 2 * 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum ToHost {
-    /// Show `resource`'s page: its files are under `root`, each named by its hash, and
-    /// `index` is the page's list of files (`romevi_session::resource::ui::UiIndex`).
+    /// Show `resource`'s page: `index` is its list of files and the sites it may reach
+    /// (`romevi_session::resource::ui::UiIndex`). Its files are asked for with
+    /// [`FromHost::Read`]. `server` names the server it comes from (letters and digits): the
+    /// page's address, so its storage, is its own for each server and resource.
     Page {
         resource: String,
         version: String,
-        root: String,
+        server: String,
         index: Value,
     },
+    /// The file [`FromHost::Read`] asked for: its `size` bytes follow this line. `None`: the
+    /// page has no such file.
+    File { id: u64, size: Option<u64> },
     /// The resource stopped: its page goes.
     Unload { resource: String },
     /// `SendNUIMessage`.
@@ -56,9 +61,18 @@ pub enum ToHost {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum FromHost {
-    Hello {
-        token: String,
+    /// The host's loop is running: said every second. A host that stops saying it is stuck
+    /// and is ended.
+    Alive,
+    /// A page loads one of its files: answer with [`ToHost::File`].
+    Read {
+        id: u64,
+        resource: String,
+        path: String,
     },
+    /// `resource`'s page stopped answering (its script runs without end): the host has to be
+    /// ended to stop it, and started again without it.
+    Hung { resource: String },
     /// A page called `fetch('https://<resource>/<name>')`; answer with [`ToHost::Reply`].
     Callback {
         resource: String,
@@ -67,9 +81,7 @@ pub enum FromHost {
         body: Value,
     },
     /// Something worth the game's log (a page's script error, a page that did not load).
-    Log {
-        text: String,
-    },
+    Log { text: String },
 }
 
 /// Write `message` as one line.
@@ -81,6 +93,22 @@ pub fn write<T: Serialize>(output: &mut impl Write, message: &T) -> std::io::Res
     line.push(b'\n');
     output.write_all(&line)?;
     output.flush()
+}
+
+/// Write the bytes that follow a [`ToHost::File`] line.
+pub fn write_bytes(output: &mut impl Write, bytes: &[u8]) -> std::io::Result<()> {
+    output.write_all(bytes)?;
+    output.flush()
+}
+
+/// Read the `size` bytes that follow a [`ToHost::File`] line (at most a page's largest file).
+pub fn read_bytes(input: &mut impl BufRead, size: u64) -> std::io::Result<Vec<u8>> {
+    if size > romevi_session::resource::ui::MAX_FILE as u64 {
+        return Err(std::io::Error::other("file too large"));
+    }
+    let mut bytes = vec![0; size as usize];
+    input.read_exact(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// Read one line as a message; `None` at the end of the connection.
@@ -132,11 +160,33 @@ mod tests {
             write(&mut wire, message).unwrap();
         }
         assert_eq!(wire.iter().filter(|b| **b == b'\n').count(), sent.len());
+        // A file: its line, then its bytes as they are (new lines and all).
+        write(
+            &mut wire,
+            &ToHost::File {
+                id: 7,
+                size: Some(3),
+            },
+        )
+        .unwrap();
+        write_bytes(&mut wire, b"a\nb").unwrap();
+        write(&mut wire, &ToHost::Quit).unwrap();
         let mut input = std::io::BufReader::new(wire.as_slice());
         for message in &sent {
             assert_eq!(read::<ToHost>(&mut input).unwrap().as_ref(), Some(message));
         }
+        assert_eq!(
+            read::<ToHost>(&mut input).unwrap(),
+            Some(ToHost::File {
+                id: 7,
+                size: Some(3)
+            })
+        );
+        assert_eq!(read_bytes(&mut input, 3).unwrap(), b"a\nb");
+        assert_eq!(read::<ToHost>(&mut input).unwrap(), Some(ToHost::Quit));
         assert!(read::<ToHost>(&mut input).unwrap().is_none());
+        let mut huge = std::io::BufReader::new(&b""[..]);
+        assert!(read_bytes(&mut huge, u64::MAX).is_err());
         let mut bad = std::io::BufReader::new(&b"{\"t\":\"format_disk\"}\n"[..]);
         assert!(read::<ToHost>(&mut bad).is_err());
     }

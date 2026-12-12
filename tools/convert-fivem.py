@@ -13,6 +13,8 @@ It does the mechanical part of a port and nothing else. Per resource it:
   `exports`;
 * sets `legacy_client_scripts 'yes'` when the resource has client scripts, so it starts
   and runs them in players' games as FiveM does until it is ported;
+* lists in `ui_sites` the sites on the web its page's HTML and CSS load from (a ROME VI
+  page reaches no other);
 * copies every file of the resource (the original manifest included, for reference);
 * reports what the manifest had that ROME VI has no place for: streamed files, JavaScript
   and C# scripts, `@other/file` includes, escrow-encrypted files.
@@ -643,6 +645,12 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
     if page is not None:
         lines.append("")
         lines.append(f"ui_page {lua_string(page)}")
+        sites = page_sites(source, files, report)
+        if sites:
+            lines.append("-- The sites on the web the page loads from (found in its HTML and CSS).")
+            lines.append("ui_sites {")
+            lines.extend(f"  {lua_string(site)}," for site in sites)
+            lines.append("}")
     for list_name in ("shared_scripts", "server_scripts", "client_scripts", "files"):
         if final[list_name]:
             lines.append("")
@@ -658,6 +666,51 @@ def convert_resource(source: Path, target: Path, manifest_file: str) -> Report:
     if not any(final[k] for k in ("shared_scripts", "server_scripts", "client_scripts")):
         report.warn("it has no Lua scripts left to run")
     return report
+
+
+# What a page's HTML loads (src and href, but not a link's) and its CSS (url(), @import).
+LOADS = [
+    re.compile(r"<(?!a[\s>])[a-z][^>]*?\b(?:src|href)\s*=\s*[\"']?((?:https?:)?//[^\"'\s>]+)", re.I | re.S),
+    re.compile(r"url\(\s*[\"']?((?:https?:)?//[^\"')\s]+)", re.I),
+    re.compile(r"@import\s+[\"']((?:https?:)?//[^\"']+)", re.I),
+]
+HOST = re.compile(r"^(?:(https?):)?//([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?::(\d+))?(?:[/?#]|$)", re.I)
+
+
+def page_sites(source: Path, files: list[str], report: "Report") -> list[str]:
+    """The sites the page's HTML and CSS load from, as `ui_sites` entries."""
+    sites: dict[str, str] = {}
+    plain: set[str] = set()
+    for path in files:
+        if PurePosixPath(path).suffix.lower() not in (".html", ".htm", ".css"):
+            continue
+        try:
+            text = (source / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for pattern in LOADS:
+            for found in pattern.findall(text):
+                match = HOST.match(found)
+                if not match:
+                    continue
+                scheme, host, port = match.group(1), match.group(2).lower(), match.group(3)
+                if host.split(".")[-1].isdigit() or host.endswith(("w3.org", ".localhost")):
+                    continue
+                site = f"https://{host}" + (f":{port}" if port and port != "443" else "")
+                if scheme and scheme.lower() == "http":
+                    plain.add(host)
+                sites.setdefault(site, path)
+    if plain:
+        report.warn(
+            f"its page loads from {', '.join(sorted(plain))} over http://; ROME VI pages reach "
+            "sites over https only: `ui_sites` names them with https://, check they answer there"
+        )
+    if sites:
+        report.note(
+            f"its page loads from {len(sites)} site(s) on the web, listed in `ui_sites` (found in "
+            "its HTML and CSS; its scripts may load from others): check each, or ship those files"
+        )
+    return sorted(sites)[:32]
 
 
 def lua_string(value: str) -> str:

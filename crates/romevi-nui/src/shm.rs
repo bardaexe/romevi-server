@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
 use windows::Win32::System::Memory::{
     CreateFileMappingW, FILE_MAP_ALL_ACCESS, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile,
-    OpenFileMappingW, PAGE_READWRITE, UnmapViewOfFile,
+    PAGE_READWRITE, UnmapViewOfFile,
 };
-use windows::core::HSTRING;
+use windows::core::PCWSTR;
 
 /// The largest picture: 4K.
 pub const MAX_WIDTH: u32 = 3840;
@@ -48,10 +48,11 @@ pub struct Picture {
 }
 
 impl Shared {
-    /// Make the memory (the game does, before it starts the host).
-    pub fn create(name: &str) -> std::io::Result<Self> {
+    /// Make the memory (the game does, before it starts the host). It has no name: the host
+    /// is handed it when it starts ([`crate::launch`]), and nothing else can open it.
+    pub fn create() -> std::io::Result<Self> {
         let size = (HEADER + CAPACITY) as u64;
-        // SAFETY: a pagefile-backed mapping of a fixed size; the name is a valid string.
+        // SAFETY: a pagefile-backed mapping of a fixed size, without a name.
         let handle = unsafe {
             CreateFileMappingW(
                 INVALID_HANDLE_VALUE,
@@ -59,7 +60,7 @@ impl Shared {
                 PAGE_READWRITE,
                 (size >> 32) as u32,
                 size as u32,
-                &HSTRING::from(name),
+                PCWSTR::null(),
             )
         }
         .map_err(std::io::Error::other)?;
@@ -68,12 +69,14 @@ impl Shared {
         Ok(shared)
     }
 
-    /// Open the memory the game made (the host does).
-    pub fn open(name: &str) -> std::io::Result<Self> {
-        // SAFETY: opens an existing named mapping; the name is a valid string.
-        let handle =
-            unsafe { OpenFileMappingW(FILE_MAP_ALL_ACCESS.0, false, &HSTRING::from(name)) }
-                .map_err(std::io::Error::other)?;
+    /// The memory's handle, to hand to the host.
+    pub fn handle(&self) -> HANDLE {
+        self.handle
+    }
+
+    /// The memory the game handed this host, by its handle's number.
+    pub fn from_handle(handle: usize) -> std::io::Result<Self> {
+        let handle = HANDLE(handle as *mut std::ffi::c_void);
         let shared = Self::map(handle)?;
         if shared.header().magic.load(Ordering::Acquire) != MAGIC {
             return Err(std::io::Error::other("not a NUI picture"));
@@ -179,9 +182,25 @@ mod tests {
 
     #[test]
     fn a_picture_written_by_one_side_is_read_whole_by_the_other() {
-        let name = format!("romevi-nui-test-{}", std::process::id());
-        let game = Shared::create(&name).unwrap();
-        let host = Shared::open(&name).unwrap();
+        use windows::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle};
+        use windows::Win32::System::Threading::GetCurrentProcess;
+        let game = Shared::create().unwrap();
+        // The host's handle, as the game hands it over.
+        let mut handed = HANDLE::default();
+        // SAFETY: duplicates a handle of this process into this process.
+        unsafe {
+            DuplicateHandle(
+                GetCurrentProcess(),
+                game.handle(),
+                GetCurrentProcess(),
+                &mut handed,
+                0,
+                false,
+                DUPLICATE_SAME_ACCESS,
+            )
+        }
+        .unwrap();
+        let host = Shared::from_handle(handed.0 as usize).unwrap();
         let mut buffer = vec![0u8; 4 * 4 * 4];
         assert!(game.peek().is_none() && game.read(&mut buffer).is_none());
         let pixels: Vec<u8> = (0..2 * 3 * 4).collect();
@@ -203,6 +222,6 @@ mod tests {
         assert!(!host.write(MAX_WIDTH + 1, 1, true, &[]));
         assert!(host.write(4, 4, true, &[9; 64]));
         assert!(game.read(&mut buffer[..8]).is_none());
-        assert!(Shared::open("romevi-nui-test-missing").is_err());
+        assert!(Shared::from_handle(0).is_err());
     }
 }

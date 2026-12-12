@@ -5418,6 +5418,7 @@ dependencies = [
  "dpi",
  "getrandom 0.3.4",
  "hex",
+ "http",
  "romevi-session",
  "serde",
  "serde_json",

@@ -41,7 +41,8 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | Crash the game with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native ends that call with an error. See the limits below |
 | Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
 | Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all client Lua together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
-| Let one resource read another's state | One Lua state a resource; a page gets an origin of its own and requests under another resource's name are refused |
+| Let one resource read another's state | One Lua state a resource; a page is a site of its own (per server and resource) and a callback needs its page's own secret |
+| Reach the player's files, devices, clipboard or network through a page | The page program runs locked down ([Pages](#pages)): an AppContainer without the player's files or devices, a job without the clipboard, the engine refusing every site the page's manifest does not list |
 | Keep anything after the player leaves | Pages, queued natives, orders and Lua states are dropped when the session ends; the page cache holds files by their hash only |
 
 ### Limits of the native guard
@@ -112,9 +113,49 @@ functions, its events, its own files (`LoadResourceFile`) and other legacy resou
 ## Pages
 
 A page's HTML, CSS and JavaScript run in `romevi-nui.exe`, a separate process, never in
-the game. Each resource's page is served from the hash-checked cache on a loopback
-address of its own and can load only its own resource's files from there. A page talks to
-its server through registered callbacks and to nothing in the game.
+the game. Each resource's page is a site of its own, `https://<resource>.<server>/`: its
+script runs on a thread of its own, its storage (local storage, cookies, IndexedDB) is
+its own for each server and resource, kept in memory while the program runs and never
+on the player's disk. A page talks to its server through registered callbacks, which
+carry a secret only that page is given, and to nothing in the game.
+
+The program reads nothing of the player's. There is no web server and no socket: the
+engine asks the program about every request before it makes it (`romevi-nui/src/web.rs`),
+and a file of a page is read by the game (`romevi-client/src/nui.rs`), only if the page
+shown lists it, checked against its hash, and handed over the program's pipe. Everything
+else is refused:
+
+| A page cannot | Because |
+| --- | --- |
+| Load anything but its own files, and the sites its manifest lists | Every request is decided before it is made: its own address, `data:` and `blob:`, the holder of the frames, and `https://` or `wss://` to a site in `ui_sites`; anything else fails as a network error. The page's HTML carries the same as a content security policy |
+| Reach a site over plain `http://`, on the player's network or on this PC | `ui_sites` takes `https://` host names only, not addresses or local names; the program's AppContainer has the `internetClient` capability at most, which is the internet without this PC or its network |
+| Reach the network at all when no page lists a site | The program is started without any network capability: Windows refuses its sockets |
+| Open a window, a popup or a dialog, leave for another address, download | Frames are sandboxed (scripts, storage and forms only), new windows are never made, navigation is refused outside the pages and their sites, the top is the holder's only |
+| Use the camera, the microphone, the player's position, notifications, gamepads, Bluetooth, WebRTC, WebXR, WebGPU, service or shared workers | Turned off in the engine; any permission asked is refused; the AppContainer has no device capability |
+| Read the player's clipboard | The pages have a clipboard of their own, in memory; the job refuses the system clipboard |
+| Read another resource's page, storage or callbacks | Each is a site of its own; a callback needs that page's secret |
+| Take all the PC's memory or processors | The job caps the program at 2 GiB and two processors' worth (or a quarter of the PC, if more); each page's JavaScript at 256 MiB |
+| Hang the pages | The holder asks each page every second whether it answers; one that does not for 10 seconds (30 while it loads) is left out and the program started again without it, since a script that never returns cannot be stopped otherwise. A program that stops answering, crashes or runs out of memory is started again. Five times in ten minutes and pages are off for the rest of the game |
+
+The program itself is held by Windows (`romevi-nui/src/launch.rs`):
+
+- an **AppContainer** (`ROMEVI.Pages`): it reads its own folder (`framework\nui\`, which
+  the game grants it) and Windows's, writes only its own folder under
+  `%LOCALAPPDATA%\Packages\romevi.pages`, opens no other program's objects, and has
+  no file of the player's and no device;
+- a **restricted token** under it: no privileges, Administrators only to deny;
+- a **job**: one process (no child: GStreamer is told to look at its plugins in the
+  process, and could not start a helper anyway), the memory and processor caps above, no
+  clipboard, no changes to the desktop or the display, no other process's windows; it
+  ends with the game;
+- **mitigations**: no extension points (DLLs Windows would inject), no image loaded from
+  the network or written by a low process, heap corruption ends it.
+
+Its only links to the game are two anonymous pipes and the picture's memory (unnamed),
+handed to it when it starts and to nothing else. `cargo run -p romevi-nui --example probe`
+tries, from inside the same sandbox, what a page that took over the engine would try (the
+player's files, a program on this PC, the internet, another process, the clipboard, a child
+program, 4 GiB of memory) and prints what held.
 
 A page's sound and video are decoded in that process too (GStreamer, see the framework
 README), from plugins in the program's own folder only: never a GStreamer installed on the
@@ -122,13 +163,18 @@ player's PC, never `GST_PLUGIN_PATH`. A broken or hostile media file can at wors
 process, never the game. The pages' volume is set on the host's own Windows audio session
 from what the game measures; a page cannot raise it.
 
-Not settled: whether a page may reach the internet (images from a CDN, a web font, an
-API). Today nothing stops it. That is a decision about players' privacy (a page can
-reveal a player's address to a third party) and is the project owner's to make.
+**Under Wine or Proton** (Linux, Steam Deck) none of Windows's part is enforced: Wine runs
+every program as the Linux user with all of that user's rights and has no AppContainer,
+restricted token, job limits or mitigations to speak of. The program then runs as a plain
+process and says so in `framework.log`. What still holds is the engine's own: no request
+it does not allow (no `file:`, no site that is not listed, no other page's address), no
+window, popup, download, device API or system clipboard, the per-page memory cap and the
+hang check. What is lost: if the engine itself is broken into (a bug in Servo, SpiderMonkey
+or a GStreamer decoder), the attacker has the Linux user's files and network.
 
 ## Not covered
 
 - The player's own machine against the player: there is no anti-cheat here.
 - The page engine's own bugs: a browser engine is a large attack surface, which is why it
-  runs outside the game's process.
+  runs outside the game's process and locked down (on Windows; see Wine above).
 - Voice.

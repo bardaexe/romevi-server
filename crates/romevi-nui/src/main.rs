@@ -1,35 +1,41 @@
 //! `romevi-nui.exe`: the browser engine (Servo) beside the game.
 //!
-//! Started by the game with where to reach it and the name of the picture's memory:
+//! Started by the game, locked down ([`romevi_nui::launch`]), with the handles of its two pipes
+//! and of the picture's memory:
 //!
 //! ```text
-//! romevi-nui --control 127.0.0.1:<port> --token <secret> --frame <memory name> --width 1920 --height 1080
+//! romevi-nui --control-in <handle> --control-out <handle> --frame <handle> --width 1920 --height 1080
 //! ```
 //!
-//! It ends when the game closes the connection.
+//! It ends when the game closes the pipes.
 use romevi_nui::{
     audio,
     ipc::{self, FromHost, ToHost},
     shm::{self, Shared},
-    web::{Callback, Site, Web},
+    web::{self, Answer, Pages, Route},
 };
-use romevi_session::resource::{ui::UiIndex, ui_cache::Page};
+use romevi_session::resource::ui::UiIndex;
 use servo::{
-    Code, ConsoleLogLevel, DeviceIntRect, DevicePoint, EventLoopWaker, InputEvent, Key, KeyState,
-    KeyboardEvent, LoadStatus, Location, Modifiers, MouseButton, MouseButtonAction,
-    MouseButtonEvent, MouseMoveEvent, NamedKey, Preferences, RenderingContext, ServoBuilder,
-    SoftwareRenderingContext, WebView, WebViewBuilder, WebViewDelegate, WheelDelta, WheelEvent,
-    WheelMode,
+    ClipboardDelegate, Code, ConsoleLogLevel, DeviceIntRect, DevicePoint, EventLoopWaker,
+    InputEvent, JSValue, Key, KeyState, KeyboardEvent, LoadStatus, Location, Modifiers,
+    MouseButton, MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, NavigationRequest,
+    PermissionRequest, Preferences, RenderingContext, ServoBuilder, SoftwareRenderingContext,
+    StringRequest, WebResourceLoad, WebResourceResponse, WebView, WebViewBuilder, WebViewDelegate,
+    WheelDelta, WheelEvent, WheelMode,
 };
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, VecDeque},
-    io::BufReader,
-    net::TcpStream,
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    fs::File,
+    io::{BufReader, Write},
+    os::windows::io::{FromRawHandle, RawHandle},
     rc::Rc,
     sync::mpsc,
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+/// How long a page waits for the server's answer to a callback.
+const CALLBACK_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Clone)]
 struct Waker;
@@ -47,6 +53,29 @@ struct Delegate {
     /// The engine has a new picture.
     dirty: Cell<bool>,
     log: RefCell<VecDeque<String>>,
+    /// What the pages ask to load, for the host to answer ([`Host::serve`]).
+    loads: RefCell<VecDeque<WebResourceLoad>>,
+    /// The pages shown: where frames may go.
+    pages: Rc<RefCell<Pages>>,
+    /// Pages that stopped answering, by resource.
+    hung: RefCell<Vec<String>>,
+}
+
+/// The pages' clipboard: theirs alone. They copy and paste among themselves; the player's own
+/// clipboard is never read or written.
+#[derive(Default)]
+struct Clipboard(RefCell<String>);
+
+impl ClipboardDelegate for Clipboard {
+    fn clear(&self, _webview: WebView) {
+        self.0.borrow_mut().clear();
+    }
+    fn get_text(&self, _webview: WebView, request: StringRequest) {
+        request.success(self.0.borrow().clone());
+    }
+    fn set_text(&self, _webview: WebView, text: String) {
+        *self.0.borrow_mut() = text;
+    }
 }
 
 impl Delegate {
@@ -75,12 +104,27 @@ impl WebViewDelegate for Delegate {
     fn notify_crashed(&self, _webview: WebView, reason: String, _backtrace: Option<String>) {
         self.note(format!("a page crashed: {reason}"));
     }
+    fn load_web_resource(&self, _webview: WebView, load: WebResourceLoad) {
+        self.loads.borrow_mut().push_back(load);
+    }
+    fn request_navigation(&self, _webview: WebView, request: NavigationRequest) {
+        if self.pages.borrow().may_navigate(request.url.as_str()) {
+            request.allow();
+        } else {
+            self.note(format!("a page may not go to {}", request.url.as_str()));
+            request.deny();
+        }
+    }
+    /// Camera, microphone, place, notifications, anything else that asks: no.
+    fn request_permission(&self, _webview: WebView, request: PermissionRequest) {
+        request.deny();
+    }
 }
 
 struct Arguments {
-    control: String,
-    token: String,
-    frame: String,
+    input: usize,
+    output: usize,
+    frame: usize,
     width: u32,
     height: u32,
 }
@@ -91,12 +135,13 @@ fn arguments() -> Option<Arguments> {
     while let Some(name) = args.next() {
         values.insert(name, args.next()?);
     }
+    let mut number = |name: &str| values.remove(name)?.parse().ok();
     Some(Arguments {
-        control: values.remove("--control")?,
-        token: values.remove("--token")?,
-        frame: values.remove("--frame")?,
-        width: values.remove("--width")?.parse().ok()?,
-        height: values.remove("--height")?.parse().ok()?,
+        input: number("--control-in")?,
+        output: number("--control-out")?,
+        frame: number("--frame")?,
+        width: u32::try_from(number("--width")?).ok()?,
+        height: u32::try_from(number("--height")?).ok()?,
     })
 }
 
@@ -208,10 +253,19 @@ struct Host {
     webview: WebView,
     context: Rc<dyn RenderingContext>,
     delegate: Rc<Delegate>,
-    web: std::sync::Arc<Web>,
+    pages: Rc<RefCell<Pages>>,
     picture: Shared,
-    /// Each resource's site, and the version of the page it serves.
-    sites: BTreeMap<String, (Site, String)>,
+    /// The version of each resource's page shown.
+    versions: BTreeMap<String, String>,
+    /// What to tell the game.
+    outbox: Vec<FromHost>,
+    /// Files asked of the game, and the loads waiting for them.
+    files: BTreeMap<u64, (WebResourceLoad, String, String)>,
+    /// Callbacks sent to the server, and the loads waiting for its answer.
+    calls: BTreeMap<u64, (WebResourceLoad, Instant)>,
+    next: u64,
+    /// Sites already said to be refused (once each in the log).
+    refused: BTreeSet<String>,
     /// What to tell the frame holder once it has loaded.
     scripts: VecDeque<String>,
     pointer: DevicePoint,
@@ -263,20 +317,170 @@ impl Host {
         }
     }
 
+    /// Answer a load with `answer`.
+    fn respond(load: WebResourceLoad, answer: Answer) {
+        let mut headers = http::HeaderMap::new();
+        for (name, value) in answer.headers {
+            if let Ok(value) = http::HeaderValue::from_str(&value) {
+                headers.insert(name, value);
+            }
+        }
+        let status = http::StatusCode::from_u16(answer.status)
+            .unwrap_or(http::StatusCode::INTERNAL_SERVER_ERROR);
+        let url = load.request().url.clone().into_url();
+        let response = WebResourceResponse::new(url)
+            .headers(headers)
+            .status_code(status)
+            .status_message(
+                status
+                    .canonical_reason()
+                    .unwrap_or("Status")
+                    .as_bytes()
+                    .to_vec(),
+            );
+        let mut intercepted = load.intercept(response);
+        if !answer.body.is_empty() {
+            intercepted.send_body_data(answer.body);
+        }
+        intercepted.finish();
+    }
+
+    /// Refuse a load outright: the page sees a network error.
+    fn block(load: WebResourceLoad) {
+        let url = load.request().url.clone().into_url();
+        load.intercept(WebResourceResponse::new(url)).cancel();
+    }
+
+    /// Every load the pages asked for since the last turn.
+    fn serve(&mut self) {
+        let loads: Vec<WebResourceLoad> = self.delegate.loads.borrow_mut().drain(..).collect();
+        for load in loads {
+            let request = load.request();
+            let url = request.url.as_str().to_owned();
+            let headers = request.headers.clone();
+            let header = |name: &str| {
+                headers
+                    .get(name)
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_owned)
+            };
+            let route = self.pages.borrow().route(
+                request.method.as_str(),
+                &url,
+                request.is_for_main_frame,
+                header,
+            );
+            match route {
+                // Not intercepted: the engine goes on.
+                Route::Engine | Route::Web => drop(load),
+                Route::Blocked => {
+                    let site = url.split('/').take(3).collect::<Vec<_>>().join("/");
+                    if self.refused.len() < 64 && self.refused.insert(site.clone()) {
+                        self.delegate.note(format!(
+                            "a page may not reach {site} (only the sites its manifest lists in \
+                             `ui_sites`, over https)"
+                        ));
+                    }
+                    Self::block(load);
+                }
+                Route::Root => Self::respond(
+                    load,
+                    Answer::new(
+                        200,
+                        "text/html; charset=utf-8",
+                        web::ROOT.as_bytes().to_vec(),
+                    ),
+                ),
+                Route::Jquery => Self::respond(
+                    load,
+                    Answer::new(200, "text/javascript", web::JQUERY.as_bytes().to_vec()),
+                ),
+                Route::Refused { status, why } => Self::respond(load, Answer::text(status, why)),
+                Route::File { resource, path } => {
+                    self.next += 1;
+                    self.outbox.push(FromHost::Read {
+                        id: self.next,
+                        resource: resource.clone(),
+                        path: path.clone(),
+                    });
+                    self.files.insert(self.next, (load, resource, path));
+                }
+                Route::Callback {
+                    resource,
+                    name,
+                    body,
+                } => {
+                    self.next += 1;
+                    self.outbox.push(FromHost::Callback {
+                        resource,
+                        name,
+                        id: self.next,
+                        body,
+                    });
+                    self.calls.insert(self.next, (load, Instant::now()));
+                }
+            }
+        }
+        // The server did not answer in time.
+        let late: Vec<u64> = self
+            .calls
+            .iter()
+            .filter(|(_, (_, since))| since.elapsed() > CALLBACK_TIMEOUT)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in late {
+            if let Some((load, _)) = self.calls.remove(&id) {
+                Self::respond(
+                    load,
+                    Answer::json(
+                        504,
+                        &serde_json::json!({"error": "the server did not answer"}),
+                    ),
+                );
+            }
+        }
+    }
+
+    /// The file the game read for a page (`None`: there is none).
+    fn file(&mut self, id: u64, bytes: Option<Vec<u8>>) {
+        if let Some((load, resource, path)) = self.files.remove(&id) {
+            let answer = self.pages.borrow().file(&resource, &path, bytes);
+            Self::respond(load, answer);
+        }
+    }
+
+    /// Once a second: say the loop runs, and ask which pages stopped answering.
+    fn tick(&mut self) {
+        self.outbox.push(FromHost::Alive);
+        for resource in self.delegate.hung.borrow_mut().drain(..) {
+            if self.versions.contains_key(&resource) {
+                self.outbox.push(FromHost::Hung { resource });
+            }
+        }
+        if self.delegate.ready.get() {
+            let delegate = Rc::clone(&self.delegate);
+            self.webview
+                .evaluate_javascript("__nui.tick()", move |result| {
+                    if let Ok(JSValue::String(names)) = result {
+                        delegate
+                            .hung
+                            .borrow_mut()
+                            .extend(names.lines().map(str::to_owned));
+                    }
+                });
+        }
+    }
+
     fn handle(&mut self, message: ToHost) -> bool {
         let quote = |value: &str| serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into());
         match message {
             ToHost::Page {
                 resource,
                 version,
-                root,
+                server,
                 index,
             } => {
-                if self
-                    .sites
-                    .get(&resource)
-                    .is_some_and(|(_, v)| *v == version)
-                {
+                if self.versions.get(&resource) == Some(&version) {
                     return true;
                 }
                 let index = serde_json::to_vec(&index)
@@ -287,21 +491,26 @@ impl Host {
                         .note(format!("{resource}: its page's file list is not valid"));
                     return true;
                 };
-                let entry = index.page.clone();
-                let page = Page::open(std::path::Path::new(&root), &resource, &version, index);
-                match self.web.serve_page(page) {
-                    Ok(site) => {
-                        let url = site.url(&entry);
-                        self.sites.insert(resource.clone(), (site, version));
+                let added = self
+                    .pages
+                    .borrow_mut()
+                    .add(&resource, &server, &index.sites);
+                match added {
+                    Some((base, _)) => {
+                        let url = format!("{base}{}", web::encode_path(&index.page));
+                        self.versions.insert(resource.clone(), version);
                         self.run(format!("__nui.add({}, {})", quote(&resource), quote(&url)));
                     }
-                    Err(error) => self
-                        .delegate
-                        .note(format!("{resource}: its page cannot be served: {error}")),
+                    None => self.delegate.note(format!(
+                        "{resource}: its page cannot be shown under that name"
+                    )),
                 }
             }
+            // Its bytes came with it ([`Host::file`]).
+            ToHost::File { .. } => {}
             ToHost::Unload { resource } => {
-                if self.sites.remove(&resource).is_some() {
+                if self.versions.remove(&resource).is_some() {
+                    self.pages.borrow_mut().remove(&resource);
                     self.run(format!("__nui.remove({})", quote(&resource)));
                 }
             }
@@ -318,7 +527,11 @@ impl Host {
                     quote(&resource)
                 ));
             }
-            ToHost::Reply { id, status, body } => self.web.reply(id, status, body),
+            ToHost::Reply { id, status, body } => {
+                if let Some((load, _)) = self.calls.remove(&id) {
+                    Self::respond(load, Answer::json(status, &body));
+                }
+            }
             ToHost::Audio { volume, muted } => {
                 let _ = self.sound.send(audio::Level { volume, muted });
             }
@@ -468,7 +681,7 @@ fn main() {
     prepare_media();
     let Some(arguments) = arguments() else {
         eprintln!(
-            "romevi-nui is started by the game: --control <address> --token <secret> --frame <name> --width <w> --height <h>"
+            "romevi-nui is started by the game: --control-in <handle> --control-out <handle> --frame <handle> --width <w> --height <h>"
         );
         std::process::exit(2);
     };
@@ -477,44 +690,44 @@ fn main() {
         std::process::exit(1);
     };
     let picture =
-        Shared::open(&arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
-    let stream =
-        TcpStream::connect(&arguments.control).unwrap_or_else(|e| fail("reaching the game", &e));
-    let _ = stream.set_nodelay(true);
-    let mut output = stream
-        .try_clone()
-        .unwrap_or_else(|e| fail("reaching the game", &e));
-    ipc::write(
-        &mut output,
-        &FromHost::Hello {
-            token: arguments.token,
-        },
-    )
-    .unwrap_or_else(|e| fail("greeting the game", &e));
+        Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
+    // SAFETY: the game handed this process these two pipe ends, for it alone.
+    let (input, mut output) = unsafe {
+        (
+            File::from_raw_handle(arguments.input as RawHandle),
+            File::from_raw_handle(arguments.output as RawHandle),
+        )
+    };
 
-    // The game's messages, read on a thread of their own; `None` when it is gone.
-    let (to_host, messages) = mpsc::channel::<Option<ToHost>>();
+    // The game's messages, read on a thread of their own (a file's bytes with its line);
+    // `None` when it is gone.
+    let (to_host, messages) = mpsc::channel::<Option<(ToHost, Option<Vec<u8>>)>>();
     std::thread::spawn(move || {
-        let mut input = BufReader::new(stream);
+        let mut input = BufReader::new(input);
         loop {
-            match ipc::read::<ToHost>(&mut input) {
-                Ok(Some(message)) => {
-                    if to_host.send(Some(message)).is_err() {
-                        return;
-                    }
-                }
-                _ => {
-                    let _ = to_host.send(None);
-                    return;
-                }
+            let message = match ipc::read::<ToHost>(&mut input) {
+                Ok(Some(ToHost::File {
+                    id,
+                    size: Some(size),
+                })) => match ipc::read_bytes(&mut input, size) {
+                    Ok(bytes) => Some((
+                        ToHost::File {
+                            id,
+                            size: Some(size),
+                        },
+                        Some(bytes),
+                    )),
+                    Err(_) => None,
+                },
+                Ok(Some(message)) => Some((message, None)),
+                _ => None,
+            };
+            let end = message.is_none();
+            if to_host.send(message).is_err() || end {
+                return;
             }
         }
     });
-    let (callbacks, called) = mpsc::channel::<Callback>();
-    let web = Web::new(callbacks).unwrap_or_else(|e| fail("starting", &e));
-    let root = web
-        .serve_root()
-        .unwrap_or_else(|e| fail("serving the pages", &e));
 
     let (width, height) = clamp(arguments.width, arguments.height);
     let context: Rc<dyn RenderingContext> = Rc::new(
@@ -527,17 +740,40 @@ fn main() {
     let preferences = Preferences {
         // Nothing behind the pages: the game shows through.
         shell_background_color_rgba: [0.0, 0.0, 0.0, 0.0],
+        // What a page has no use for over a game, and should not reach.
+        dom_webrtc_enabled: false,
+        dom_bluetooth_enabled: false,
+        dom_geolocation_enabled: false,
+        dom_notification_enabled: false,
+        dom_serviceworker_enabled: false,
+        dom_sharedworker_enabled: false,
+        dom_webxr_enabled: false,
+        dom_webgpu_enabled: false,
+        dom_gamepad_enabled: false,
+        dom_async_clipboard_enabled: false,
+        dom_allow_scripts_to_close_windows: false,
+        devtools_server_enabled: false,
+        network_local_directory_listing_enabled: false,
+        network_http_disk_cache: String::new(),
+        // Each page runs on a script thread of its own (each is its own site): this much
+        // JavaScript memory each, in MiB.
+        js_mem_max: 256,
         ..Preferences::default()
     };
     let servo = ServoBuilder::default()
         .preferences(preferences)
         .event_loop_waker(Box::new(Waker))
         .build();
-    let delegate = Rc::new(Delegate::default());
+    let pages = Rc::new(RefCell::new(Pages::default()));
+    let delegate = Rc::new(Delegate {
+        pages: Rc::clone(&pages),
+        ..Delegate::default()
+    });
     let webview = WebViewBuilder::new(&servo, context.clone())
         .delegate(delegate.clone())
+        .clipboard_delegate(Rc::new(Clipboard::default()))
         .url(
-            root.url("")
+            web::ROOT_URL
                 .parse()
                 .unwrap_or_else(|e| fail("the frame holder's address", &e)),
         )
@@ -548,21 +784,31 @@ fn main() {
         webview,
         context,
         delegate,
-        web,
+        pages,
         picture,
-        sites: BTreeMap::new(),
+        versions: BTreeMap::new(),
+        outbox: Vec::new(),
+        files: BTreeMap::new(),
+        calls: BTreeMap::new(),
+        next: 0,
+        refused: BTreeSet::new(),
         scripts: VecDeque::new(),
         pointer: DevicePoint::new(0.0, 0.0),
         modifiers: Modifiers::empty(),
         pixels: Vec::new(),
         sound: sound(),
     };
+    let mut ticked = Instant::now();
     'run: loop {
         servo.spin_event_loop();
+        host.serve();
         host.flush();
         loop {
             match messages.try_recv() {
-                Ok(Some(message)) => {
+                Ok(Some((ToHost::File { id, size }, bytes))) => {
+                    host.file(id, if size.is_some() { bytes } else { None });
+                }
+                Ok(Some((message, _))) => {
                     if !host.handle(message) {
                         break 'run;
                     }
@@ -571,30 +817,22 @@ fn main() {
                 Err(mpsc::TryRecvError::Empty) => break,
             }
         }
-        for callback in called.try_iter() {
-            let sent = ipc::write(
-                &mut output,
-                &FromHost::Callback {
-                    resource: callback.resource,
-                    name: callback.name,
-                    id: callback.id,
-                    body: callback.body,
-                },
-            );
-            if sent.is_err() {
-                break 'run;
-            }
+        if ticked.elapsed() >= Duration::from_secs(1) {
+            ticked = Instant::now();
+            host.tick();
         }
         let notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
-        for text in notes {
-            if ipc::write(&mut output, &FromHost::Log { text }).is_err() {
+        host.outbox
+            .extend(notes.into_iter().map(|text| FromHost::Log { text }));
+        for message in std::mem::take(&mut host.outbox) {
+            if ipc::write(&mut output, &message).is_err() {
                 break 'run;
             }
         }
+        let _ = output.flush();
         host.publish();
         std::thread::sleep(Duration::from_millis(2));
     }
-    drop(root);
     // The engine's threads do not all end by themselves; the game is gone, so is this.
     std::process::exit(0);
 }
