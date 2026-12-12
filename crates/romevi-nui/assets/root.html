@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI NUI</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  iframe { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0;
+           background: transparent; pointer-events: none; }
+</style>
+</head>
+<body>
+<script>
+// Every resource's page is a frame over the whole screen, as on FiveM. The host calls these.
+window.__nui = (function () {
+  var frames = {}, top = 1;
+  return {
+    add: function (name, url) {
+      this.remove(name);
+      var frame = document.createElement('iframe');
+      frame.name = name;
+      frame.setAttribute('allowtransparency', 'true');
+      frame.setAttribute('allow', 'autoplay');
+      frame.src = url;
+      document.body.appendChild(frame);
+      frames[name] = frame;
+    },
+    remove: function (name) {
+      if (frames[name]) { frames[name].remove(); delete frames[name]; }
+    },
+    message: function (name, data) {
+      var frame = frames[name];
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage(data, '*');
+    },
+    focus: function (name, focus, cursor) {
+      var frame = frames[name];
+      if (!frame) return;
+      frame.style.pointerEvents = focus && cursor ? 'auto' : 'none';
+      if (focus) {
+        frame.style.zIndex = String(++top);
+        try { frame.contentWindow.focus(); } catch (error) {}
+      } else {
+        try { frame.blur(); } catch (error) {}
+      }
+    },
+    names: function () { return Object.keys(frames); }
+  };
+})();
+</script>
+</body>
+</html>

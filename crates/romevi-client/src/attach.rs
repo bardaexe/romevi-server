@@ -42,6 +42,22 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
     }
 }
 
+/// The runtime's poll for the pages (NUI) of the server's resources: it gives the mouse and
+/// keyboard, and gets the pages' picture to draw over the game (`crate::nui`).
+///
+/// # Safety
+/// `input` and `frame` are valid for the call and `buffer` points to `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn romevi_nui_v1(
+    input: *const crate::nui::Input,
+    frame: *mut crate::nui::Frame,
+    buffer: *mut u8,
+    capacity: usize,
+) -> isize {
+    std::panic::catch_unwind(|| unsafe { crate::nui::poll(input, frame, buffer, capacity) })
+        .unwrap_or(crate::nui::HIDDEN)
+}
+
 /// The runtime hands over its table: check the game, fill in the environment, install the frame
 /// driver. Hooks can only be installed during this call.
 ///

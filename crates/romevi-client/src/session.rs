@@ -191,7 +191,10 @@ impl Session {
             player: connection.player_id.get(),
         });
 
-        let result = self.play(&mut connection, &launcher_lost);
+        let mut pages =
+            crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
+        let result = self.play(&mut connection, &launcher_lost, &mut pages);
+        pages.close();
         self.stop.store(true, Ordering::Relaxed);
         if let Some(lease) = joined.lease {
             let _ = link.request(2, &Request::Leave { lease });
@@ -199,7 +202,12 @@ impl Session {
         result
     }
 
-    fn play(&self, connection: &mut Connection, launcher_lost: &AtomicBool) -> Result<(), String> {
+    fn play(
+        &self,
+        connection: &mut Connection,
+        launcher_lost: &AtomicBool,
+        pages: &mut crate::pages::Pages,
+    ) -> Result<(), String> {
         let mut sequence = 0u32;
         let mut epoch = 0u64;
         // The world the server was last told this game is in free roam in.
@@ -233,8 +241,16 @@ impl Session {
             ) {
                 Ok(snapshot) => {
                     epoch = snapshot.world_epoch;
+                    let packets = snapshot.packets;
                     if let Ok(mut state) = self.state.lock() {
                         state.snapshot = Some(snapshot);
+                    }
+                    // The resources' pages (NUI): their files, and their talk with the server.
+                    match pages.turn(connection, packets) {
+                        Ok(()) => {}
+                        Err(error) if final_error(&error) => return Err(error.to_string()),
+                        // The next synchronisation finds out whether the connection is gone.
+                        Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
@@ -244,6 +260,7 @@ impl Session {
                     resume(connection, &self.stop)?;
                     // A seat taken back starts outside the world again.
                     reported = None;
+                    pages.reconnected();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });

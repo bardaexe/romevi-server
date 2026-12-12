@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client"]
+members = ["crates/romevi-session", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ publish = false
 romevi-session = { path = "crates/romevi-session" }
 romevi-abi = { path = "crates/romevi-abi" }
 romevi-game = { path = "crates/romevi-game" }
+romevi-nui = { path = "crates/romevi-nui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 hmac = "0.12"
