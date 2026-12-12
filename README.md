@@ -26,6 +26,7 @@ and character model switching remain unfinished.
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
+- [Tools](tools/README.md): `convert-fivem.py` converts FiveM resources to ROME VI resources.
 
 Movement is validated strictly. These checks do not establish complete client tamper or native weapon
 detection. The native population
