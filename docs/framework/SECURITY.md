@@ -97,6 +97,12 @@ the game. Each resource's page is served from the hash-checked cache on a loopba
 address of its own and can load only its own resource's files from there. A page talks to
 its server through registered callbacks and to nothing in the game.
 
+A page's sound and video are decoded in that process too (GStreamer, see the framework
+README), from plugins in the program's own folder only: never a GStreamer installed on the
+player's PC, never `GST_PLUGIN_PATH`. A broken or hostile media file can at worst end that
+process, never the game. The pages' volume is set on the host's own Windows audio session
+from what the game measures; a page cannot raise it.
+
 Not settled: whether a page may reach the internet (images from a CDN, a web font, an
 API). Today nothing stops it. That is a decision about players' privacy (a page can
 reveal a player's address to a third party) and is the project owner's to make.

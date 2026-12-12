@@ -8,6 +8,7 @@
 //!
 //! It ends when the game closes the connection.
 use romevi_nui::{
+    audio,
     ipc::{self, FromHost, ToHost},
     shm::{self, Shared},
     web::{Callback, Site, Web},
@@ -216,6 +217,30 @@ struct Host {
     pointer: DevicePoint,
     modifiers: Modifiers,
     pixels: Vec<u8>,
+    /// The pages' sound level, for the thread that sets it ([`sound`]).
+    sound: mpsc::Sender<audio::Level>,
+}
+
+/// Sets the pages' sound level (this process's Windows audio session) on a thread of its own,
+/// which Windows audio wants. The last level is set again every second: a page's first sound,
+/// or a new default output, makes a session that was not there before.
+fn sound() -> mpsc::Sender<audio::Level> {
+    let (sender, levels) = mpsc::channel::<audio::Level>();
+    std::thread::spawn(move || {
+        let _com = audio::Com::new();
+        let mut level = None;
+        loop {
+            match levels.recv_timeout(Duration::from_secs(1)) {
+                Ok(next) => level = Some(next),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
+            }
+            if let Some(level) = level {
+                let _ = audio::set(level);
+            }
+        }
+    });
+    sender
 }
 
 impl Host {
@@ -294,6 +319,9 @@ impl Host {
                 ));
             }
             ToHost::Reply { id, status, body } => self.web.reply(id, status, body),
+            ToHost::Audio { volume, muted } => {
+                let _ = self.sound.send(audio::Level { volume, muted });
+            }
             ToHost::Resize { width, height } => {
                 let (width, height) = clamp(width, height);
                 let size = dpi::PhysicalSize::new(width, height);
@@ -395,7 +423,49 @@ impl Host {
     }
 }
 
+/// Sound and video (feature `media`): GStreamer's plugins come from `plugins\` beside this
+/// program and from nowhere else (not a GStreamer installed on the PC, not `GST_PLUGIN_PATH`).
+/// Servo first looks for its own list of plugins beside the program, does not find them all
+/// (gst-libav, among others, is not shipped), and then takes what this path holds.
+#[cfg(feature = "media")]
+fn prepare_media() {
+    let Some(folder) = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
+    else {
+        return;
+    };
+    // GStreamer's list of what the plugins hold, kept between runs; one for each copy of the
+    // program, so two installations never share it.
+    let key = folder
+        .to_string_lossy()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+    let registry = std::env::temp_dir().join(format!("romevi-nui-gstreamer-{key:016x}.bin"));
+    // SAFETY: the first thing `main` does, before any thread of this program starts.
+    unsafe {
+        for name in ["GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SYSTEM_PATH"] {
+            std::env::set_var(name, folder.join("plugins"));
+        }
+        for name in [
+            "GST_PLUGIN_PATH_1_0",
+            "GST_PLUGIN_PATH",
+            "GST_PLUGIN_SCANNER_1_0",
+            "GST_PLUGIN_SCANNER",
+        ] {
+            std::env::remove_var(name);
+        }
+        // Plugins are looked at in this process: no helper program to start or sandbox.
+        std::env::set_var("GST_REGISTRY_FORK", "no");
+        std::env::set_var("GST_REGISTRY_1_0", registry);
+    }
+}
+
 fn main() {
+    #[cfg(feature = "media")]
+    prepare_media();
     let Some(arguments) = arguments() else {
         eprintln!(
             "romevi-nui is started by the game: --control <address> --token <secret> --frame <name> --width <w> --height <h>"
@@ -485,6 +555,7 @@ fn main() {
         pointer: DevicePoint::new(0.0, 0.0),
         modifiers: Modifiers::empty(),
         pixels: Vec::new(),
+        sound: sound(),
     };
     'run: loop {
         servo.spin_event_loop();

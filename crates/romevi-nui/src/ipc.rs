@@ -34,6 +34,8 @@ pub enum ToHost {
     Reply { id: u64, status: u16, body: Value },
     /// The game's picture is this large now.
     Resize { width: u32, height: u32 },
+    /// The pages' sound: a volume from 0 to 1, and whether it is muted ([`crate::audio`]).
+    Audio { volume: f32, muted: bool },
     /// The mouse is here.
     MouseMove { x: f32, y: f32 },
     /// A mouse button (0 left, 1 middle, 2 right) went down or up.
@@ -118,6 +120,10 @@ mod tests {
                 key: 65,
                 down: true,
                 text: Some("a".into()),
+            },
+            ToHost::Audio {
+                volume: 0.5,
+                muted: true,
             },
             ToHost::Quit,
         ];

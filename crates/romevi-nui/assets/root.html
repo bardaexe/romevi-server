@@ -25,8 +25,17 @@ window.__nui = (function () {
       document.body.appendChild(frame);
       frames[name] = frame;
     },
+    // A page that goes stops its sound first (the bridge in it closes its WebAudio and stops
+    // its media), then leaves for an empty page, then goes.
     remove: function (name) {
-      if (frames[name]) { frames[name].remove(); delete frames[name]; }
+      var frame = frames[name];
+      if (!frame) return;
+      delete frames[name];
+      try { frame.contentWindow.postMessage({ __nui: 'stop' }, '*'); } catch (error) {}
+      setTimeout(function () {
+        frame.src = 'about:blank';
+        setTimeout(function () { frame.remove(); }, 500);
+      }, 100);
     },
     message: function (name, data) {
       var frame = frames[name];

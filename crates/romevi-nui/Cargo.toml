@@ -9,8 +9,12 @@ publish.workspace = true
 
 [features]
 # The browser engine (Servo). Off by default: the server and the tests do not need it, and it
-# takes a long time to build. `romevi-nui.exe` is built with it (scripts/Package-Nui.ps1).
+# takes a long time to build. The client package builds `romevi-nui.exe` with `media`
+# (romevi-client-artifacts: scripts/package-local.ps1 and its release workflow).
 engine = ["dep:servo", "dep:dpi"]
+# Sound and video in pages: Servo's GStreamer backend. Needs the GStreamer SDK to build, and its
+# libraries and plugins beside the program to run (scripts/Get-GStreamer.ps1 fetches both).
+media = ["engine", "servo/media-gstreamer"]
 
 [[bin]]
 name = "romevi-nui"
@@ -26,7 +30,18 @@ servo = { version = "0.9.0", optional = true }
 dpi = { version = "0.1", optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Memory"] }
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [lints]
 workspace = true

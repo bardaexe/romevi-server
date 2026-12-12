@@ -4,10 +4,13 @@
 //! ```text
 //! cargo run -p romevi-nui --example drive -- <romevi-nui.exe> <resource folder> <page> <out.png>
 //!     [--name hud] [--size 1920x1080] [--wait 5] [--message '{"action":"open"}']...
-//!     [--focus] [--click 640,360] [--type hello]
+//!     [--focus] [--click 640,360] [--type hello] [--audio 0.5,false] [--pause 2]
+//!     [--sessions] [--unload]
 //! ```
 //!
-//! Callbacks the page makes are printed and answered `{"ok":true}`.
+//! Callbacks the page makes are printed and answered `{"ok":true}`. `--audio` sets the pages'
+//! sound level, `--pause` waits that many seconds before the next step, `--sessions` prints the
+//! host's Windows audio sessions (state, volume, mute) and `--unload` takes the page away.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     shm::Shared,
@@ -99,6 +102,75 @@ fn png(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
     out
 }
 
+/// What the example does, in order.
+enum Step {
+    Say(ToHost),
+    Pause(Duration),
+    Sessions,
+}
+
+/// The audio sessions of process `pid` on the default output: state, volume, mute.
+fn sessions(pid: u32) -> Vec<String> {
+    use windows::Win32::Media::Audio::{
+        IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume,
+        MMDeviceEnumerator, eConsole, eRender,
+    };
+    use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
+    use windows::core::Interface;
+    let _com = romevi_nui::audio::Com::new();
+    let mut found = Vec::new();
+    // SAFETY: COM is initialised on this thread; every object is used within the block.
+    unsafe {
+        let Ok(enumerator) =
+            CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
+        else {
+            return found;
+        };
+        let Ok(device) = enumerator.GetDefaultAudioEndpoint(eRender, eConsole) else {
+            return found;
+        };
+        let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
+            return found;
+        };
+        let Ok(list) = manager.GetSessionEnumerator() else {
+            return found;
+        };
+        for index in 0..list.GetCount().unwrap_or(0) {
+            let Ok(control) = list
+                .GetSession(index)
+                .and_then(|c| c.cast::<IAudioSessionControl2>())
+            else {
+                continue;
+            };
+            if control.GetProcessId().ok() != Some(pid) {
+                continue;
+            }
+            let state = control.GetState().map(|s| s.0).unwrap_or(-1);
+            let state = ["inactive", "active", "expired"]
+                .get(state as usize)
+                .copied()
+                .unwrap_or("unknown");
+            let peak = control
+                .cast::<windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation>()
+                .and_then(|meter| meter.GetPeakValue())
+                .unwrap_or(-1.0);
+            let (volume, muted) = control
+                .cast::<ISimpleAudioVolume>()
+                .map(|v| {
+                    (
+                        v.GetMasterVolume().unwrap_or(-1.0),
+                        v.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+                    )
+                })
+                .unwrap_or((-1.0, false));
+            found.push(format!(
+                "{state} volume={volume:.2} muted={muted} peak={peak:.3}"
+            ));
+        }
+    }
+    found
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [host, folder, page, out, options @ ..] = args.as_slice() else {
@@ -107,7 +179,7 @@ fn main() {
     };
     let (mut name, mut size, mut wait) = ("demo".to_owned(), (1920u32, 1080u32), 5u64);
     // What happens, in the order given, a moment apart.
-    let mut steps: Vec<ToHost> = Vec::new();
+    let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
     while let Some(option) = options.next() {
         let mut value = || options.next().cloned().unwrap_or_default();
@@ -119,34 +191,49 @@ fn main() {
                 size = (w.parse().unwrap_or(1920), h.parse().unwrap_or(1080));
             }
             "--wait" => wait = value().parse().unwrap_or(5),
-            "--message" => steps.push(ToHost::Message {
+            "--message" => steps.push(Step::Say(ToHost::Message {
                 resource: String::new(),
                 data: serde_json::from_str(&value()).expect("--message takes JSON"),
-            }),
-            "--focus" => steps.push(ToHost::Focus {
+            })),
+            "--focus" => steps.push(Step::Say(ToHost::Focus {
                 resource: String::new(),
                 focus: true,
                 cursor: true,
-            }),
+            })),
+            "--audio" => {
+                let value = value();
+                let (volume, muted) = value.split_once(',').expect("--audio takes volume,muted");
+                steps.push(Step::Say(ToHost::Audio {
+                    volume: volume.parse().expect("a volume from 0 to 1"),
+                    muted: muted == "true",
+                }));
+            }
+            "--pause" => steps.push(Step::Pause(Duration::from_secs_f64(
+                value().parse().expect("--pause takes seconds"),
+            ))),
+            "--sessions" => steps.push(Step::Sessions),
+            "--unload" => steps.push(Step::Say(ToHost::Unload {
+                resource: String::new(),
+            })),
             "--click" => {
                 let value = value();
                 let (x, y) = value.split_once(',').expect("--click takes x,y");
-                steps.push(ToHost::MouseMove {
+                steps.push(Step::Say(ToHost::MouseMove {
                     x: x.parse().unwrap(),
                     y: y.parse().unwrap(),
-                });
+                }));
                 for down in [true, false] {
-                    steps.push(ToHost::MouseButton { button: 0, down });
+                    steps.push(Step::Say(ToHost::MouseButton { button: 0, down }));
                 }
             }
             "--type" => {
                 for c in value().chars() {
                     for down in [true, false] {
-                        steps.push(ToHost::Key {
+                        steps.push(Step::Say(ToHost::Key {
                             key: u32::from(c.to_ascii_uppercase()),
                             down,
                             text: Some(c.to_string()),
-                        });
+                        }));
                     }
                 }
             }
@@ -207,7 +294,12 @@ fn main() {
     });
     // The options were read before the name was known.
     for step in &mut steps {
-        if let ToHost::Message { resource, .. } | ToHost::Focus { resource, .. } = step {
+        if let Step::Say(
+            ToHost::Message { resource, .. }
+            | ToHost::Focus { resource, .. }
+            | ToHost::Unload { resource },
+        ) = step
+        {
             resource.clone_from(&name);
         }
     }
@@ -229,10 +321,16 @@ fn main() {
             }
         }
         if Instant::now() >= next {
-            if let Some(step) = steps.next() {
-                say(step);
+            let mut pause = Duration::from_millis(150);
+            match steps.next() {
+                Some(Step::Say(message)) => say(message),
+                Some(Step::Pause(time)) => pause = time,
+                Some(Step::Sessions) => {
+                    println!("sessions: {:?}", sessions(child.id()));
+                }
+                None => {}
             }
-            next = Instant::now() + Duration::from_millis(150);
+            next = Instant::now() + pause;
         }
         if let Some(peek) = picture.peek()
             && peek.sequence != last

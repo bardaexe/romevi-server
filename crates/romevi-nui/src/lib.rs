@@ -8,7 +8,9 @@
 //! player's cache through a web server on this machine only ([`web`]), which also takes the
 //! page's callbacks (`fetch('https://<resource>/<name>')`).
 //!
-//! The engine is Servo, behind the `engine` feature; nothing else here depends on it.
+//! The engine is Servo, behind the `engine` feature; nothing else here depends on it. Its sound
+//! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]).
+pub mod audio;
 pub mod ipc;
 #[cfg(windows)]
 pub mod shm;

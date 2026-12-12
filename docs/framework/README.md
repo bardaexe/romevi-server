@@ -12,7 +12,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime. The framework loads it only when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`). |
-| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, the web server its pages load from, and the picture it shares with the game. |
+| `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, the web server its pages load from, the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
 script natives. `tools/framework-re` holds the scripts used to study the previous, source-less DLL.
@@ -98,9 +98,32 @@ server ── UI / BLOB (files by hash) ─────────────�
    `SetNuiFocus(player, true, false)` gives the keyboard, `true, true` the mouse as well.
 
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
-transparent background. It has no sound or video. Everything outside `romevi-nui`'s `main.rs`
-is engine-neutral (files, callbacks, messages, picture, input), so another engine is a change
-to that one file.
+transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,
+callbacks, messages, picture, input, sound level), so another engine is a change to that one
+file.
+
+**Sound and video.** Built with the `media` feature, Servo plays `<audio>`, `<video>` and
+WebAudio through GStreamer 1.26, inside `romevi-nui.exe`: nothing of it runs in the game. The
+package has the program in `framework/nui/` with the GStreamer libraries beside it, its plugins
+in `plugins/` and their licences in `licenses/gstreamer/` (`scripts/Get-GStreamer.ps1` fetches
+GStreamer's own packages, checks them against pinned SHA-256 hashes and gathers these). The
+program takes plugins from that folder only. They decode the open formats (VP8, VP9 and AV1
+video; Opus, Vorbis, MP3, FLAC and WAV sound); AAC sound is decoded by Windows' own Media
+Foundation decoder, and no patented codec is shipped (no FFmpeg, no openh264). H.264 video is
+not played (see `docs/HOSTING.md`).
+
+The pages' sound follows the game's (`romevi_nui::audio`): every 200 ms the DLL reads the
+game's Windows audio session (volume, mute, and whether it is sounding) and whether the game's
+window is in front, and the host sets its own session to match: the game's volume, muted with
+the game, and, out of the front, silent when the game is silent there. A page cannot change
+that level: it belongs to the host's process. A page's sound stops when its resource stops (the
+bridge in its frame closes its WebAudio and stops its media, then the frame goes) and when the
+game leaves the server (the host ends).
+
+The bridge (`assets/bridge.js`) also does `loop`, and `play()` after `ended`, itself: this
+Servo plays an element once, and an MP3 that reaches its end with `loop` set aborts the host
+(an assertion in GStreamer's `decodebin3`). It hides `loop` from the engine, and starts an
+ended element again by loading it afresh.
 
 The picture is read back from the engine and copied twice on the CPU (engine to shared memory,
 shared memory to the runtime's texture) only when it changed. That is simple, works the same
@@ -114,4 +137,14 @@ cargo test --workspace
 cargo build --release -p romevi-client
 ```
 
-The release build writes `target/release/romevi_client.dll`.
+The release build writes `target/release/romevi_client.dll`. The NUI host, with sound and
+video:
+
+```powershell
+.\scripts\Get-GStreamer.ps1 -Runtime target\nui-runtime   # once: the SDK, and what the program loads
+cargo build --release -p romevi-nui --features media
+copy target\release\romevi-nui.exe target\nui-runtime\
+```
+
+`cargo run -p romevi-nui --features media --example drive -- target\nui-runtime\romevi-nui.exe
+<resource folder> <page> out.png` plays the game's part against it.

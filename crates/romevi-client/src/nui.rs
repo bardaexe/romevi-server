@@ -4,6 +4,8 @@
 //! module starts it, tells it which pages to show and what the server says to them, and is
 //! what the game runtime calls for the picture and with the mouse and keyboard
 //! (`romevi_nui_v1`). Resources have no say here: every word to a page comes from the server.
+//! The pages' sound follows the game's ([`romevi_nui::audio`]): this side measures the game,
+//! the host sets its own sound to match.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     shm::Shared,
@@ -22,8 +24,10 @@ use std::{
     time::Duration,
 };
 
-/// The host program, beside the DLL.
+/// The host program, in `nui\` beside the DLL with the libraries and plugins it loads (an older
+/// package has it beside the DLL).
 const HOST: &str = "romevi-nui.exe";
+const HOST_FOLDER: &str = "nui";
 
 /// What the runtime gives each poll (`romevi_nui_v1`).
 #[repr(C)]
@@ -94,7 +98,10 @@ fn nui() -> Option<&'static Nui> {
 /// Start the host, once. `false` when pages cannot be shown in this game (said in the log).
 pub fn start() -> bool {
     NUI.get_or_init(|| match launch() {
-        Ok(nui) => Some(nui),
+        Ok(nui) => {
+            follow_sound();
+            Some(nui)
+        }
         Err(reason) => {
             tracing::warn!("pages (NUI) are off: {reason}");
             None
@@ -103,12 +110,57 @@ pub fn start() -> bool {
     .is_some()
 }
 
+/// Every 200 ms, the level the pages' sound should have, to the host when it changed (and
+/// every few seconds anyway, for a host that missed it).
+fn follow_sound() {
+    let spawned = std::thread::Builder::new()
+        .name("romevi-nui-sound".into())
+        .spawn(|| {
+            #[cfg(windows)]
+            let _com = romevi_nui::audio::Com::new();
+            let mut follow = romevi_nui::audio::Follow::default();
+            let mut told: Option<romevi_nui::audio::Level> = None;
+            let mut since_told = 0u32;
+            loop {
+                std::thread::sleep(Duration::from_millis(200));
+                #[cfg(windows)]
+                let (session, in_front) =
+                    (romevi_nui::audio::game(), romevi_nui::audio::in_front());
+                #[cfg(not(windows))]
+                let (session, in_front) = (None, true);
+                let level = follow.level(session, in_front, std::time::Instant::now());
+                since_told += 1;
+                let changed = told.is_none_or(|told| {
+                    told.muted != level.muted || (told.volume - level.volume).abs() > 0.01
+                });
+                if changed || since_told >= 25 {
+                    let Some(nui) = nui() else { return };
+                    nui.send(ToHost::Audio {
+                        volume: level.volume,
+                        muted: level.muted,
+                    });
+                    told = Some(level);
+                    since_told = 0;
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!("pages (NUI): their sound will not follow the game's: {error}");
+    }
+}
+
 fn host_path() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("ROMEVI_NUI_HOST") {
         return Some(PathBuf::from(path));
     }
     let dll = PathBuf::from(std::env::var_os("ROMEVI_CLIENT_DLL")?);
-    Some(dll.parent()?.join(HOST))
+    let framework = dll.parent()?;
+    let path = framework.join(HOST_FOLDER).join(HOST);
+    Some(if path.is_file() {
+        path
+    } else {
+        framework.join(HOST)
+    })
 }
 
 fn launch() -> Result<Nui, String> {

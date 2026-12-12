@@ -536,10 +536,28 @@ What to know:
   their own page: treat what a callback sends as a player's word, and check it on the
   server (the price, the permission, the distance) like any net event.
 - The engine is [Servo](https://servo.org), not Chromium. Modern HTML, CSS and
-  JavaScript work (Vue and jQuery pages do); sound and video in a page (`<audio>`,
-  `<video>`, WebAudio) do not play yet, and a page that needs a Chromium-only feature
-  may look different. Test in game; a page's script errors are in the player's
+  JavaScript work (Vue and jQuery pages do), and a page that needs a Chromium-only
+  feature may look different. Test in game; a page's script errors are in the player's
   `framework.log`.
+- Sound and video play (`<audio>`, `<video>`, WebAudio), at the volume of the player's
+  game and muted with it (also when the game goes silent in the background). A page's
+  sound stops when its resource stops. Formats:
+
+  | Kind | Plays |
+  |---|---|
+  | Video | WebM or MKV with VP8, VP9 or AV1, and Opus or Vorbis sound |
+  | Sound | MP3, Ogg (Opus or Vorbis), Opus, FLAC, WAV, AAC (`.m4a`, `.aac`) |
+  | Not played | H.264 video: an MP4's picture stays blank (its AAC sound plays) |
+  | Not right | Mono Opus in Ogg (a mono `.opus` file) plays far too fast: make it stereo (`-ac 2`) or WebM |
+
+  Convert video to WebM, for example
+  `ffmpeg -i in.mp4 -c:v libvpx-vp9 -b:v 0 -crf 32 -c:a libopus out.webm`, or offer
+  both with `<source>` elements: `canPlayType` answers truthfully, so the page picks the
+  WebM. A video costs the player CPU time (a 720p VP9 video about a third of one core):
+  keep them short and small.
+- `loop`, and `play()` after `ended`, work for every format: the framework does them
+  itself, as the engine plays an element only once (and an MP3 with `loop` would end the
+  page program).
 
 `examples/resources/[examples]/nui-demo` in the server's source (and in the package's
 `resources/[examples]`) is a complete small resource: `ensure nui-demo`, join, and run
