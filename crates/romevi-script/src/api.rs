@@ -159,7 +159,7 @@ pub(crate) fn install(
         .set_name("=vectors")
         .exec()?;
     if let Some(game) = game {
-        natives(resource, context.0, game)?;
+        crate::natives::install_client(resource, game)?;
     }
     let json = lua.create_table()?;
     json.set(
@@ -480,50 +480,3 @@ fn commands(resource: &Resource) -> mlua::Result<()> {
 
 /// What a client's `ExecuteCommand` sends to the server.
 pub const COMMAND_EVENT: &str = "romevi:command";
-
-fn natives(resource: &Resource, owner: &str, game: Arc<dyn Game>) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    let citizen: mlua::Table = lua.globals().get("Citizen")?;
-    let bridge = Arc::clone(&game);
-    citizen.set(
-        "InvokeNative",
-        lua.create_function(move |lua, (hash, args): (u64, MultiValue)| {
-            let args = args
-                .into_iter()
-                .map(|v| lua.from_value(v))
-                .collect::<mlua::Result<Vec<_>>>()?;
-            bridge
-                .invoke(hash, args)
-                .map_err(mlua::Error::runtime)?
-                .into_iter()
-                .map(|v| lua.to_value(&v))
-                .collect::<mlua::Result<MultiValue>>()
-        })?,
-    )?;
-    lua.globals().set("Citizen", citizen)?;
-    for (name, operation) in [
-        ("AddBlipForCoord", crate::native::ADD_BLIP_FOR_COORD),
-        ("DoesBlipExist", crate::native::DOES_BLIP_EXIST),
-        ("RemoveBlip", crate::native::REMOVE_BLIP),
-        ("SetBlipScale", crate::native::SET_BLIP_SCALE),
-    ] {
-        let bridge = Arc::clone(&game);
-        let owner = owner.to_owned();
-        lua.globals().set(
-            name,
-            lua.create_function(move |lua, args: MultiValue| {
-                let args = args
-                    .into_iter()
-                    .map(|value| lua.from_value(value))
-                    .collect::<mlua::Result<Vec<serde_json::Value>>>()?;
-                bridge
-                    .invoke_for(&owner, operation, args)
-                    .map_err(mlua::Error::runtime)?
-                    .into_iter()
-                    .map(|value| lua.to_value(&value))
-                    .collect::<mlua::Result<MultiValue>>()
-            })?,
-        )?;
-    }
-    crate::natives::install_client(resource, game)
-}

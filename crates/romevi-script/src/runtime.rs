@@ -151,23 +151,15 @@ pub enum Outbound {
     },
 }
 
+/// The game a client-side script runs in: how its natives get there.
 pub trait Game: Send + Sync {
+    /// Run the native registered as `hash` with arguments in the wire's form
+    /// (`romevi_session::natives::prepare`); what it returned.
     fn invoke(
         &self,
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String>;
-    fn invoke_for(
-        &self,
-        _resource: &str,
-        operation: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.invoke(operation, args)
-    }
-    fn release_resource(&self, _resource: &str) -> Result<(), String> {
-        Ok(())
-    }
 }
 
 pub(crate) struct State {
@@ -321,7 +313,11 @@ impl Runtime {
         )
         .map_err(mlua::Error::external)?;
         let resource = Resource {
-            vm: Sandbox::with_budget(Arc::clone(&self.budget))?,
+            vm: match self.side {
+                Side::Server => Sandbox::with_budget(Arc::clone(&self.budget))?,
+                // A server's code in a player's game: the narrow sandbox.
+                Side::Client => Sandbox::for_game(Arc::clone(&self.budget))?,
+            },
             state: Arc::new(Mutex::new(State {
                 handlers: BTreeMap::new(),
                 net: BTreeSet::new(),
@@ -351,7 +347,11 @@ impl Runtime {
             if let Some(initialize) = &self.initializer {
                 initialize(name, &resource.vm.lua)?;
             }
-            install_require(&resource, (&manifest, bundle))?;
+            // `require` is the server's: in a game a resource runs the scripts its
+            // manifest lists and nothing else.
+            if self.side == Side::Server {
+                install_require(&resource, (&manifest, bundle))?;
+            }
             install_files(&resource, name, bundle)?;
             let scripts = manifest.shared_scripts.iter().chain(match self.side {
                 Side::Client => &manifest.client_scripts,
@@ -371,11 +371,6 @@ impl Runtime {
         if let Err(error) = initialized {
             if let Err(cleanup) = self.exports.remove(name) {
                 self.record(format!("{name} startup cleanup: {cleanup}"));
-            }
-            if let Some(game) = &resource.game {
-                if let Err(cleanup) = game.release_resource(name) {
-                    self.record(format!("{name} native cleanup: {cleanup}"));
-                }
             }
             return Err(error);
         }
@@ -409,9 +404,6 @@ impl Runtime {
                     self.record("resource stop event limit".into());
                 }
                 drop(state);
-                if let Some(game) = &resource.game {
-                    game.release_resource(name).map_err(mlua::Error::runtime)?;
-                }
             }
             Ok(())
         })();

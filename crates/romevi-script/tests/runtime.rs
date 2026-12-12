@@ -48,55 +48,6 @@ fn print_is_owned_bounded_and_does_not_run_table_metamethods() {
 }
 
 #[test]
-fn named_natives_receive_the_runtime_owner_and_stop_releases_it() {
-    use romevi_script::Game;
-    use std::sync::{Arc, Mutex};
-    #[derive(Default)]
-    struct Bridge(Mutex<Vec<(String, u64)>>);
-    impl Game for Bridge {
-        fn invoke(
-            &self,
-            _: u64,
-            _: Vec<serde_json::Value>,
-        ) -> Result<Vec<serde_json::Value>, String> {
-            Err("legacy denied".into())
-        }
-        fn invoke_for(
-            &self,
-            name: &str,
-            operation: u64,
-            _: Vec<serde_json::Value>,
-        ) -> Result<Vec<serde_json::Value>, String> {
-            self.0.lock().unwrap().push((name.into(), operation));
-            Ok(vec![serde_json::json!(17)])
-        }
-        fn release_resource(&self, name: &str) -> Result<(), String> {
-            self.0.lock().unwrap().push((name.into(), 0));
-            Ok(())
-        }
-    }
-    // Given a game bridge and actual resource VM.
-    let bridge = Arc::new(Bridge::default());
-    let mut runtime = Runtime::new(Side::Client);
-    runtime
-        .start(
-            &bundle("owner", "assert(AddBlipForCoord(1,2,3)==17)"),
-            Some(bridge.clone()),
-        )
-        .unwrap();
-    // When the resource stops.
-    runtime.stop("owner").unwrap();
-    // Then calls and cleanup retain the runtime-assigned resource identity.
-    assert_eq!(
-        *bridge.0.lock().unwrap(),
-        vec![
-            ("owner".into(), romevi_script::native::ADD_BLIP_FOR_COORD),
-            ("owner".into(), 0)
-        ]
-    );
-}
-
-#[test]
 fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
     let mut runtime = Runtime::new(Side::Client);
     runtime
@@ -106,9 +57,7 @@ fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
                 r#"
         assert(_VERSION == 'Lua 5.4')
         assert(io == nil and debug == nil and package == nil and load == nil and dofile == nil)
-        assert(os.execute == nil and os.remove == nil and os.getenv == nil)
-        assert(type(os.time()) == 'number')
-        assert(not pcall(require, '../outside'))
+        assert(require == nil and string.dump == nil and os == nil)
         assert((7 // 2) == 3 and (3 << 1) == 6)
     "#,
             ),

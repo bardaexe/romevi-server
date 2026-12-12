@@ -1,8 +1,8 @@
 use romevi_script::Game;
 
-/// Host callback: 0 = run a game native (the value is its hash, the input its arguments
-/// as JSON in the wire form of `romevi_session::natives`, the output its results),
-/// 3 = trusted resource-scoped invoke, 4 = resource cleanup.
+/// Host callback: operation 0 runs a game native (the value is its hash, the input its
+/// arguments as JSON in the wire form of `romevi_session::natives`, the output its
+/// results). There is no other operation.
 /// Return JSON byte length, or a negative value on failure. The output buffer
 /// has 64 KiB capacity. Callbacks run synchronously on the creating thread.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -43,20 +43,5 @@ impl Game for Bridge {
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
         self.call((0, hash), &args)
-    }
-    fn invoke_for(
-        &self,
-        resource: &str,
-        operation: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.call(
-            (3, operation),
-            &[serde_json::json!(resource), serde_json::json!(args)],
-        )
-    }
-    fn release_resource(&self, resource: &str) -> Result<(), String> {
-        let _: Vec<serde_json::Value> = self.call((4, 0), &[serde_json::json!(resource)])?;
-        Ok(())
     }
 }

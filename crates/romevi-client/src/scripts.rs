@@ -109,7 +109,7 @@ fn run(hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
 /// operation 0 runs the native `value` names with the JSON arguments in `input`, and writes
-/// its results as JSON to `output`. The older resource-scoped operations are not offered.
+/// its results as JSON to `output`. Nothing else is offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -153,8 +153,6 @@ fn answer(
                 }
             }
         }
-        // Stopping a resource: nothing of its is kept here.
-        4 => Vec::new(),
         _ => return -1,
     };
     match serde_json::to_vec(&reply) {
@@ -216,6 +214,6 @@ mod tests {
         // Too long for the runtime's buffer, and the operations this game does not offer.
         assert_eq!(answer(0, 7, b"[]", &mut output[..4], game), -1);
         assert_eq!(answer(3, 7, b"[]", &mut output, game), -1);
-        assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), 2);
+        assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), -1);
     }
 }

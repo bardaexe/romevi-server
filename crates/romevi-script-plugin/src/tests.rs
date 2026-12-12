@@ -64,7 +64,6 @@ unsafe extern "C" fn game(
             assert_eq!(args[0], "000000000000000000000000000000A1");
             r#"[{"x":10.0,"y":20.0,"z":30.0}]"#.to_owned()
         }
-        (4, _) => "[]".to_owned(),
         _ => return -1,
     };
     output[..reply.len()].copy_from_slice(reply.as_bytes());
