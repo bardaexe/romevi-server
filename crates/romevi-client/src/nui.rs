@@ -13,7 +13,7 @@ use romevi_nui::{
 };
 use romevi_session::packet::{ToClient, ToServer};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     io::BufReader,
     net::{Ipv4Addr, TcpListener},
     path::{Path, PathBuf},
@@ -74,8 +74,6 @@ struct Nui {
     polled: Mutex<Polled>,
     /// Pages the host shows, and their versions.
     pages: Mutex<BTreeMap<String, String>>,
-    /// Callbacks the server has not answered yet.
-    waiting: Mutex<BTreeSet<u64>>,
 }
 
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
@@ -210,7 +208,6 @@ fn launch() -> Result<Nui, String> {
         cursor: AtomicBool::new(false),
         polled: Mutex::default(),
         pages: Mutex::default(),
-        waiting: Mutex::default(),
     })
 }
 
@@ -382,9 +379,6 @@ pub fn deliver(packet: ToClient) -> bool {
             });
         }
         ToClient::NuiReply { id, status, body } => {
-            if let Ok(mut waiting) = nui.waiting.lock() {
-                waiting.remove(&id);
-            }
             nui.send(ToHost::Reply { id, status, body });
         }
         ToClient::Native { .. } => return false,
@@ -395,24 +389,10 @@ pub fn deliver(packet: ToClient) -> bool {
 /// The callbacks the pages made since the last call, for the server.
 pub fn callbacks() -> Vec<ToServer> {
     let Some(nui) = nui() else { return Vec::new() };
-    let taken: Vec<ToServer> = nui
-        .callbacks
+    nui.callbacks
         .lock()
         .map(|callbacks| callbacks.try_iter().take(16).collect())
-        .unwrap_or_default();
-    if let Ok(mut waiting) = nui.waiting.lock() {
-        for callback in &taken {
-            if let ToServer::NuiCallback { id, .. } = callback {
-                waiting.insert(*id);
-            }
-        }
-    }
-    taken
-}
-
-/// Whether a page waits for the server's answer: worth asking the server sooner.
-pub fn waiting() -> bool {
-    nui().is_some_and(|nui| nui.waiting.lock().is_ok_and(|waiting| !waiting.is_empty()))
+        .unwrap_or_default()
 }
 
 /// The server could not be asked: answer the page so it does not hang.
@@ -652,7 +632,7 @@ mod tests {
         // SAFETY: valid pointers for the call.
         assert_eq!(unsafe { super::input(&poll_input) }, 0);
         assert!(picture().is_none() && !focused());
-        assert!(callbacks().is_empty() && pages().is_empty() && !waiting());
+        assert!(callbacks().is_empty() && pages().is_empty());
         release_focus();
         unload("hud");
     }

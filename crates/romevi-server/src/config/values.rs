@@ -1,15 +1,18 @@
 //! Supported set values and their boundary validation. Values are never logged.
 use super::Settings;
 use anyhow::{Context, bail};
-use std::path::Path;
 
 impl Settings {
-    pub(super) fn setting(&mut self, root: &Path, key: &str, value: &str) -> anyhow::Result<()> {
+    pub(super) fn setting(&mut self, key: &str, value: &str) -> anyhow::Result<()> {
         match key {
             "directory_endpoint" => {
                 self.directory = Some(value.parse().context("invalid directory endpoint")?)
             }
-            "world_population" => self.world_population = Some(root.join(value)),
+            // The shared world's population left with protocol 12: an old server.cfg still starts.
+            "world_population" => warn!(
+                "setting",
+                "server.cfg: world_population is no longer used (the shared world's population was removed); remove the line"
+            ),
             "world_weather" => {
                 self.world_weather = Some(value.parse().context("invalid weather hash")?)
             }

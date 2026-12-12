@@ -11,7 +11,6 @@ pub mod ui_cache;
 pub const MAX_PAYLOAD: usize = 4096;
 pub const MAX_PENDING: usize = 32;
 pub const MAX_EVENTS_PER_SECOND: usize = 20;
-pub const MAX_EVENTS_PER_STATE: usize = 16;
 pub const MAX_FILE: usize = 1024 * 1024;
 pub const MAX_DOWNLOAD: usize = 8 * MAX_FILE;
 pub const CHUNK_SIZE: usize = 4096;

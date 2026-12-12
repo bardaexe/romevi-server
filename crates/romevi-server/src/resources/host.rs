@@ -11,8 +11,17 @@ use romevi_session::{
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
+    sync::mpsc,
     time::{Duration, Instant},
 };
+
+/// What a player's push stream sends next (`LISTEN`).
+pub(crate) enum Outgoing {
+    /// Event tokens, oldest first, as many as fit in one frame.
+    Events(Vec<String>),
+    /// Packets, one a line, at most `packet::MAX_PACKET` bytes.
+    Packets(Vec<u8>),
+}
 
 /// To a player: the answer to their command, as text.
 const COMMAND_REPLY: &str = "romevi:commandReply";
@@ -37,27 +46,15 @@ pub(super) struct Host {
     pub failed: Vec<(String, String)>,
     /// The Discord presence last handed to the launcher leases, by player.
     presence: BTreeMap<u64, serde_json::Value>,
-    /// Packets each player's game has not taken yet (`PULL`), and their bytes.
+    /// Packets each player's game has not been sent yet (its push stream), and their bytes.
     packets: BTreeMap<u64, (VecDeque<Vec<u8>>, usize)>,
     /// When each player's last packets arrived (`PUSH`), for their rate.
     pushes: BTreeMap<u64, VecDeque<Instant>>,
     /// The pages last handed to the connections to serve (`BLOB`): their index hashes.
     published: Option<Vec<String>>,
-}
-
-impl Drop for Host {
-    fn drop(&mut self) {
-        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
-            if let Some(world) = shared.world.get() {
-                if let Err(error) = world.prune_resources(&[]) {
-                    error!(
-                        "resource",
-                        "cleaning up resource population failed: {error:#}"
-                    );
-                }
-            }
-        }
-    }
+    /// The players' push streams: the connection each was opened for, and where it takes
+    /// what waits.
+    pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
 }
 
 pub(super) enum WorldAction {
@@ -105,7 +102,7 @@ impl Host {
             runtime.use_convars(std::sync::Arc::clone(&shared.convars));
             runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
         }
-        storage::install_with_world(&mut runtime, storage::open(&database)?, world.clone());
+        storage::install(&mut runtime, storage::open(&database)?);
         let mut host = Self {
             world,
             entries: Default::default(),
@@ -124,20 +121,9 @@ impl Host {
             packets: BTreeMap::new(),
             pushes: BTreeMap::new(),
             published: None,
+            listeners: BTreeMap::new(),
         };
         host.start_loaded(loaded);
-        if let Some(shared) = host.world.as_ref().and_then(std::sync::Weak::upgrade) {
-            if let Some(world) = shared.world.get() {
-                world.prune_resources(
-                    &host
-                        .bundles
-                        .iter()
-                        .map(|bundle| bundle.client.info.name.clone())
-                        .collect::<Vec<_>>(),
-                )?;
-            }
-        }
-        host.prune_population()?;
         Ok(host)
     }
     /// Start what loaded, dependencies first. A resource that fails to start, or whose
@@ -230,15 +216,6 @@ impl Host {
             .collect();
         (resources, index.categories.into_keys().collect())
     }
-    fn prune_population(&self) -> anyhow::Result<()> {
-        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
-            if let Some(world) = shared.world.get() {
-                world.prune_resources(&self.runtime.names())?;
-            }
-        }
-        Ok(())
-    }
-
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
         self.runtime.set_players(&players);
         let next: BTreeMap<_, _> = players.into_iter().map(|p| (p.id, p)).collect();
@@ -256,6 +233,7 @@ impl Host {
             self.pushes.remove(id);
             self.entries.remove(*id);
             self.connections.remove(id);
+            self.listeners.remove(id);
         }
         for id in next.keys().filter(|id| !self.players.contains_key(id)) {
             self.queues.entry(*id).or_default();
@@ -431,8 +409,8 @@ impl Host {
     }
 
     /// The packets that wait for `source`'s game, oldest first, one a line: as many as fit in
-    /// one answer (always at least one), or nothing (`PULL`).
-    pub fn pull(&mut self, source: u64) -> Vec<u8> {
+    /// one frame of the push stream (always at least one), or nothing.
+    pub(super) fn pull(&mut self, source: u64) -> Vec<u8> {
         let Some((queue, bytes)) = self.packets.get_mut(&source) else {
             return Vec::new();
         };
@@ -579,31 +557,77 @@ impl Host {
             .ok_or(Error::Resource)
     }
 
-    pub fn append(&mut self, source: u64, mut frame: String) -> Result<String, Error> {
-        if let Some(queue) = self.queues.get_mut(&source) {
-            let existing = frame
-                .split_whitespace()
-                .filter(|token| token.starts_with('~'))
-                .count();
-            for _ in 0..resource::MAX_EVENTS_PER_STATE.saturating_sub(existing) {
-                let Some(event) = queue.front() else {
-                    break;
-                };
-                let token = event.token()?;
-                if frame.len() + token.len() + 2 > FRAME_LIMIT {
-                    break;
-                }
-                frame.push_str(" ~");
-                frame.push_str(&token);
-                queue.pop_front();
+    /// `source`'s push stream, opened on `connection`: what waits for that player goes to `to`
+    /// now, and everything after as soon as it is ready. A newer stream replaces it.
+    pub fn listen(&mut self, source: u64, connection: u64, to: mpsc::Sender<Outgoing>) {
+        self.listeners.insert(source, (connection, to));
+        self.flush();
+    }
+
+    /// Hand every push stream the events and packets that wait for its player (after each turn
+    /// of the resources). A stream whose player is gone, or took the seat back on another
+    /// connection, is dropped.
+    pub fn flush(&mut self) {
+        let ids: Vec<u64> = self.listeners.keys().copied().collect();
+        for id in ids {
+            let Some((connection, to)) = self.listeners.get(&id).cloned() else {
+                continue;
+            };
+            let open = self
+                .connections
+                .get(&id)
+                .is_none_or(|now| *now == connection)
+                && self.flush_to(id, &to);
+            if !open {
+                self.listeners.remove(&id);
             }
         }
-        if let Some((queue, _)) = self.packets.get(&source)
-            && !queue.is_empty()
-        {
-            frame.push_str(&format!(" +{}", queue.len()));
+    }
+
+    /// What waits for `id`, sent to its stream; false when the stream is gone.
+    fn flush_to(&mut self, id: u64, to: &mpsc::Sender<Outgoing>) -> bool {
+        const WORD: usize = "EVENTS".len();
+        if let Some(queue) = self.queues.get_mut(&id) {
+            let mut tokens = Vec::new();
+            let mut size = WORD;
+            while let Some(event) = queue.pop_front() {
+                let Ok(token) = event.token() else {
+                    continue;
+                };
+                if WORD + 1 + token.len() > FRAME_LIMIT {
+                    warn!(
+                        "event",
+                        "an event for player {id} is too large to send; it was dropped"
+                    );
+                    continue;
+                }
+                if size + 1 + token.len() > FRAME_LIMIT
+                    || tokens.len() == romevi_session::push::MAX_EVENTS
+                {
+                    if to
+                        .send(Outgoing::Events(std::mem::take(&mut tokens)))
+                        .is_err()
+                    {
+                        return false;
+                    }
+                    size = WORD;
+                }
+                size += 1 + token.len();
+                tokens.push(token);
+            }
+            if !tokens.is_empty() && to.send(Outgoing::Events(tokens)).is_err() {
+                return false;
+            }
         }
-        Ok(frame)
+        loop {
+            let packets = self.pull(id);
+            if packets.is_empty() {
+                return true;
+            }
+            if to.send(Outgoing::Packets(packets)).is_err() {
+                return false;
+            }
+        }
     }
 
     pub fn outgoing(&mut self) -> Vec<WorldAction> {
@@ -819,12 +843,6 @@ impl Host {
                 event.event,
                 event.handlers,
                 if event.handlers == 1 { "" } else { "s" }
-            );
-        }
-        if let Err(error) = self.prune_population() {
-            error!(
-                "resource",
-                "cleaning up resource population failed: {error:#}"
             );
         }
         self.publish_presence();
@@ -1237,7 +1255,6 @@ impl Host {
             );
         }
         self.runtime.stop(name)?;
-        self.prune_population()?;
         info!("resource", "{name} stopped");
         Ok(())
     }

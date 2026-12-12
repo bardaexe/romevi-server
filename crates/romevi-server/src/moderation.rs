@@ -189,11 +189,7 @@ impl Shared {
                     .map_err(|_| anyhow::anyhow!("disconnect notifications unavailable"))?
                     .insert(connection, removal);
                 lobby.remove(id);
-                let players = self.world_players(&lobby);
                 drop(lobby);
-                if let Some(world) = self.world.get() {
-                    world.disconnect(target, &players);
-                }
                 let by = if administrator == 0 {
                     "the console".to_owned()
                 } else {

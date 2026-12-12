@@ -13,17 +13,16 @@ pub use catalog::Assets;
 pub(crate) use catalog::is_category;
 mod entry;
 mod host;
-mod population;
+pub(crate) use host::Outgoing;
 mod storage;
 #[cfg(test)]
 mod tests;
 
 enum Request {
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
-    Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
-    /// `PULL`: the next packet for this player's game.
-    Pull(u64, u64, mpsc::SyncSender<Result<Vec<u8>, Error>>),
+    /// `LISTEN`: this player's push stream, on this connection.
+    Listen(u64, u64, mpsc::Sender<Outgoing>),
     /// `PUSH`: a packet from this player's game.
     Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
     /// Stop every resource, then answer: the server is closing.
@@ -48,10 +47,6 @@ impl Service {
         self.call(|reply| Request::Frame(id.get(), connection, frame.into(), reply))
     }
 
-    pub fn append(&self, id: PlayerId, frame: String) -> Result<String, Error> {
-        self.call(|reply| Request::Append(id.get(), frame, reply))
-    }
-
     fn call_bytes(
         &self,
         build: impl FnOnce(mpsc::SyncSender<Result<Vec<u8>, Error>>) -> Request,
@@ -63,9 +58,15 @@ impl Service {
             .map_err(|_| Error::Resource)?
     }
 
-    /// The next packet for the player's game; empty when none waits.
-    pub fn pull(&self, id: PlayerId, connection: u64) -> Result<Vec<u8>, Error> {
-        self.call_bytes(|reply| Request::Pull(id.get(), connection, reply))
+    /// Player `id`'s push stream on `connection`: what waits for it, and then everything the
+    /// resources send it, arrives on the receiver as soon as it is ready. It ends (the sender
+    /// is dropped) when the player leaves or a newer stream replaces it.
+    pub fn listen(&self, id: PlayerId, connection: u64) -> Result<mpsc::Receiver<Outgoing>, Error> {
+        let (send, receive) = mpsc::channel();
+        self.0
+            .try_send(Request::Listen(id.get(), connection, send))
+            .map_err(|_| Error::Resource)?;
+        Ok(receive)
     }
 
     /// A packet from the player's game.
@@ -245,15 +246,11 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         debug!("resource", "a player's request timed out before its answer");
                     }
                 }
-                Request::Pull(id, connection, reply) => {
-                    let response = if seated(&server, id, connection) {
+                Request::Listen(id, connection, to) => {
+                    // A stream for a seat this connection does not hold ends at once.
+                    if seated(&server, id, connection) {
                         host.connection(id, connection);
-                        Ok(host.pull(id))
-                    } else {
-                        Err(Error::Key)
-                    };
-                    if reply.send(response).is_err() {
-                        debug!("nui", "a player's request timed out before its answer");
+                        host.listen(id, connection, to);
                     }
                 }
                 Request::Push(id, connection, packet, reply) => {
@@ -265,11 +262,6 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                     };
                     if reply.send(response).is_err() {
                         debug!("nui", "a player's packet timed out before its answer");
-                    }
-                }
-                Request::Append(id, frame, reply) => {
-                    if reply.send(host.append(id, frame)).is_err() {
-                        debug!("event", "a player's events timed out before their answer");
                     }
                 }
                 Request::Console(line) => {
@@ -451,4 +443,6 @@ fn apply(server: &Shared, host: &mut host::Host) {
     for (id, prepared) in confirmations {
         host.entered(id, &prepared);
     }
+    // What the resources sent this turn, on its way to the players at once.
+    host.flush();
 }

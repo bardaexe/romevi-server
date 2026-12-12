@@ -27,7 +27,6 @@ pub struct Settings {
     pub script_database: PathBuf,
     /// The shared world: its clock, weather and entities (the server's).
     pub world_database: PathBuf,
-    pub world_population: Option<PathBuf>,
     pub world_weather: Option<u32>,
     pub voice_radius: Option<f32>,
     /// From the portal (Servers → your server); never logged.
@@ -178,7 +177,7 @@ impl Settings {
                 let [key, value] = tail else {
                     bail!("set requires a key and one quoted value");
                 };
-                self.setting(root, key, value)?;
+                self.setting(key, value)?;
             }
             // Page details were set here once; the page is now set in the portal.
             "sets" => moved_to_portal("sets"),

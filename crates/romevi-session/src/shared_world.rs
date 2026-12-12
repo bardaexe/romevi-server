@@ -1,7 +1,7 @@
 use crate::{Error, resource::Event};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
-pub mod entities;
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Environment {

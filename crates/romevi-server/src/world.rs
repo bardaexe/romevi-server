@@ -2,18 +2,13 @@ use romevi_session::{Error, resource::Event};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     path::Path,
-    sync::Mutex,
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
-mod entities;
-#[cfg(test)]
-mod transport_tests;
 pub(crate) struct Service {
     id: String,
     anchor: u64,
     start: u32,
     weather: u32,
-    entities: Mutex<entities::Store>,
 }
 fn now() -> u64 {
     SystemTime::now()
@@ -76,83 +71,18 @@ impl Service {
             anchor,
             start,
             weather,
-            entities: Mutex::new(entities::Store::open(path)?),
         })
     }
     fn seconds_at(&self, wall: u64) -> u32 {
         let elapsed = wall.saturating_sub(self.anchor) % 86400;
         u32::try_from((u64::from(self.start) + elapsed * 30) % 86400).unwrap_or(0)
     }
-    pub fn population(&self, path: &Path) -> anyhow::Result<()> {
-        anyhow::ensure!(
-            std::fs::metadata(path)?.len() <= 256 * 1024,
-            "population catalog exceeds 256 KiB"
-        );
-        let spawns: Vec<romevi_session::shared_world::entities::Spawn> =
-            serde_json::from_slice(&std::fs::read(path)?)?;
-        self.entities
-            .lock()
-            .map_err(|_| anyhow::anyhow!("world store poisoned"))?
-            .seed(&spawns)
-    }
-    pub fn exchange(
-        &self,
-        id: u64,
-        payload: &str,
-        players: &[(u64, [f32; 3])],
-    ) -> Result<String, Error> {
-        let update: romevi_session::shared_world::entities::Update =
-            serde_json::from_slice(&romevi_session::resource::decode(payload)?)
-                .map_err(|_| Error::BadFrame)?;
-        if update.world != self.id {
-            return Err(Error::BadFrame);
-        }
-        let state = self
-            .entities
-            .lock()
-            .map_err(|_| Error::BadFrame)?
-            .exchange(id, update, players, Instant::now())?;
-        entities::encode(state)
-    }
-    pub fn resource_population(
-        &self,
-        owner: &str,
-        spawns: &[romevi_session::shared_world::entities::Spawn],
-    ) -> anyhow::Result<()> {
-        self.entities
-            .lock()
-            .map_err(|_| anyhow::anyhow!("world store poisoned"))?
-            .replace_resource(owner, spawns)
-    }
-    pub fn prune_resources(&self, active: &[String]) -> anyhow::Result<()> {
-        self.entities
-            .lock()
-            .map_err(|_| anyhow::anyhow!("world store poisoned"))?
-            .prune_resources(active)
-    }
-    pub fn disconnect(&self, id: u64, players: &[(u64, [f32; 3])]) {
-        if let Err(error) = self
-            .entities
-            .lock()
-            .map_err(|_| Error::BadFrame)
-            .and_then(|mut store| store.disconnect(id, players, Instant::now()))
-        {
-            warn!(
-                "server",
-                "saving a player's place in the world failed: {error}"
-            );
-        }
-    }
-    pub fn append(&self, frame: &mut String) -> Result<(), Error> {
+    /// The world's clock and weather now, as the event `romevi:world` (the push stream sends
+    /// it when it opens and every minute).
+    pub fn event(&self) -> Result<Event, Error> {
         let wall = now();
         let state = serde_json::json!({"schema":1,"id":self.id,"seconds":self.seconds_at(wall),"weather":self.weather,"revision":wall});
-        let token = Event::new("romevi:world", vec![state])?.token()?;
-        if frame.len() + token.len() + 2 > romevi_session::FRAME_LIMIT {
-            return Err(Error::BadFrame);
-        }
-        frame.push_str(" ~");
-        frame.push_str(&token);
-        Ok(())
+        Event::new("romevi:world", vec![state])
     }
 }
 #[cfg(test)]

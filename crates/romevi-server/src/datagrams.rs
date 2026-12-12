@@ -11,15 +11,15 @@ use std::{
 };
 pub(super) struct Peer {
     ip: IpAddr,
-    sequence: [u64; 2],
-    next: [Instant; 2],
+    sequence: [u64; 1],
+    next: [Instant; 1],
 }
 impl Peer {
     pub fn new(ip: IpAddr) -> Self {
         Self {
             ip: ip.to_canonical(),
-            sequence: [0; 2],
-            next: [Instant::now(); 2],
+            sequence: [0; 1],
+            next: [Instant::now(); 1],
         }
     }
 }
@@ -122,9 +122,7 @@ impl Shared {
             }
             let payload = std::str::from_utf8(packet.payload).map_err(|_| Error::BadFrame)?;
             let command = payload.split_whitespace().next();
-            if (packet.lane == datagram::MOTION && !matches!(command, Some("SYNC" | "POLL")))
-                || (packet.lane == datagram::ENTITIES && command != Some("WORLD"))
-            {
+            if packet.lane != datagram::MOTION || !matches!(command, Some("SYNC" | "POLL")) {
                 return Err(Error::BadFrame);
             }
             peer.sequence[lane] = packet.sequence;
@@ -140,7 +138,7 @@ impl Shared {
                 payload.to_owned(),
             )
         };
-        let response = self.request_for(&member, &payload, true)?;
+        let response = self.request_for(&member, &payload)?;
         if response.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }

@@ -33,11 +33,9 @@ and character model switching remain unfinished.
 - [Tools](tools/README.md): `convert-fivem.py` writes a FiveM resource's `manifest.lua`.
 
 Movement is validated strictly. These checks do not establish complete client tamper or native weapon
-detection. The native population
-adapter has passed a single-client pedestrian/car/driver test; two-native-client
-handover and full character appearance remain unverified. The client supports
+detection. Full character appearance remains unverified. The client supports
 native map open/close; hiding single-player mission blips online is still integration work.
-Population counts default to zero until spawn slots are configured.
+The shared world has no population of its own (it left with protocol 12).
 
 ## Build and run
 

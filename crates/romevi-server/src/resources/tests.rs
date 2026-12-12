@@ -246,30 +246,43 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
     }
     assert!(matches!(host.frame(1, &request), Err(Error::Rate)));
     host.outgoing();
-    let first = host.append(1, "STATE free-roam 0 0 2".into()).unwrap();
-    assert_eq!(first.matches(" ~").count(), resource::MAX_EVENTS_PER_STATE);
+    // The push stream takes every event that waits, once, in frames that fit.
+    let (send, pushed) = std::sync::mpsc::channel();
+    host.listen(1, 0, send);
+    let frames = |pushed: &std::sync::mpsc::Receiver<super::Outgoing>| {
+        pushed
+            .try_iter()
+            .map(|outgoing| match outgoing {
+                super::Outgoing::Events(tokens) => tokens,
+                super::Outgoing::Packets(_) => panic!("no packets were sent"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let sent = frames(&pushed);
     assert_eq!(
-        host.append(1, "STATE free-roam 0 0 2".into())
-            .unwrap()
-            .matches(" ~")
-            .count(),
-        4
+        sent.iter().map(Vec::len).sum::<usize>(),
+        resource::MAX_EVENTS_PER_SECOND
     );
-    assert_eq!(
-        host.append(1, "STATE free-roam 0 0 2".into())
-            .unwrap()
-            .matches(" ~")
-            .count(),
-        0
-    );
+    host.flush();
+    assert!(frames(&pushed).is_empty());
     let large = Event::new("large", vec![serde_json::json!("x".repeat(4000))]).unwrap();
     host.queues
         .get_mut(&1)
         .unwrap()
         .extend([large.clone(), large]);
-    let frame = host.append(1, "STATE free-roam 0 0 2".into()).unwrap();
-    assert!(frame.len() <= romevi_session::FRAME_LIMIT);
-    assert_eq!(frame.matches(" ~").count(), 1);
+    host.flush();
+    let sent = frames(&pushed);
+    assert_eq!(sent.len(), 2);
+    for tokens in sent {
+        let frame = format!("EVENTS {}", tokens.join(" "));
+        assert!(frame.len() <= romevi_session::FRAME_LIMIT);
+        assert!(tokens.len() <= romevi_session::push::MAX_EVENTS);
+    }
+    // A stream whose receiver is gone is dropped.
+    drop(pushed);
+    host.reply(1, "after");
+    host.flush();
+    assert!(host.listeners.is_empty());
 }
 
 #[test]

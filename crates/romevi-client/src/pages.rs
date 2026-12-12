@@ -1,7 +1,8 @@
 //! Keeping the pages (NUI) of the server's resources up to date, on the session thread: which
 //! resources have a page, downloading what is missing a piece at a time between two
 //! synchronisations, and carrying what the server and the pages say to each other. The
-//! server's packets all come this way, so the natives it runs here and their answers do too.
+//! server's packets all come this way (pushed, [`deliver`]), so the natives it runs here and
+//! their answers do too.
 use romevi_session::{
     Connection, Error,
     packet::{ToClient, ToServer},
@@ -62,10 +63,10 @@ impl Pages {
         }
     }
 
-    /// One turn, after a synchronisation that said `packets` wait. Errors are the connection's.
-    pub fn turn(&mut self, connection: &mut Connection, packets: usize) -> Result<(), Error> {
+    /// One turn, after a synchronisation. Errors are the connection's.
+    pub fn turn(&mut self, connection: &mut Connection) -> Result<(), Error> {
         let started = Instant::now();
-        self.talk(connection, packets)?;
+        self.talk(connection)?;
         let Some(cache) = &self.cache else {
             return Ok(());
         };
@@ -139,26 +140,8 @@ impl Pages {
         Ok(())
     }
 
-    /// What the server says to the pages, and what they call it with.
-    fn talk(&mut self, connection: &mut Connection, packets: usize) -> Result<(), Error> {
-        // A page that waits for an answer is worth a question to the server even when the
-        // last (possibly older) state did not announce packets.
-        if packets > 0 || crate::nui::waiting() {
-            // One PULL brings many; this is at most 8 questions to the server in a turn.
-            for _ in 0..packets.clamp(1, 512) {
-                match connection.pull()? {
-                    Some(ToClient::Native { id, name, args }) => {
-                        crate::natives::request(id, name, args);
-                    }
-                    Some(packet) => {
-                        if !crate::nui::deliver(packet) {
-                            tracing::debug!("a packet this game does not handle was dropped");
-                        }
-                    }
-                    None => break,
-                }
-            }
-        }
+    /// What the pages and the natives the server ran have to say to the server.
+    pub fn talk(&mut self, connection: &mut Connection) -> Result<(), Error> {
         for callback in crate::nui::callbacks() {
             let ToServer::NuiCallback { id, .. } = &callback else {
                 continue;
@@ -192,5 +175,20 @@ impl Pages {
             }
         }
         Ok(())
+    }
+}
+
+/// What the server pushed to this game: natives to run go to the game's frame, the rest to the
+/// pages.
+pub fn deliver(packets: Vec<ToClient>) {
+    for packet in packets {
+        match packet {
+            ToClient::Native { id, name, args } => crate::natives::request(id, name, args),
+            packet => {
+                if !crate::nui::deliver(packet) {
+                    tracing::debug!("a packet this game does not handle was dropped");
+                }
+            }
+        }
     }
 }

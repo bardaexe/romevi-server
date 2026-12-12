@@ -1,9 +1,9 @@
-//! Packets: what the server and a player's game tell each other beyond events (protocol 11).
+//! Packets: what the server and a player's game tell each other beyond events.
 //!
-//! Events are small and ride in `STATE`. A packet is one JSON document of up to
-//! [`MAX_PACKET`] bytes on one line, sent as raw bytes after its frame: the game takes the
-//! server's with `PULL` when `STATE` says some wait (`+<count>`), and sends its own with
-//! `PUSH`. One `PULL` or `PUSH` carries several, a line each, up to [`MAX_PACKET`] bytes. They carry
+//! A packet is one JSON document of up to [`MAX_PACKET`] bytes on one line, sent as raw bytes
+//! after its frame: the server pushes its own on the player's push stream (`DATA`, see
+//! [`crate::push`]) and the game sends its own with `PUSH`. One `DATA` or `PUSH` carries
+//! several, a line each, up to [`MAX_PACKET`] bytes. They carry
 //! what a page (NUI) is told and what it calls back with, and the natives the server runs in a
 //! player's game with their results.
 use crate::Error;
@@ -20,7 +20,7 @@ pub const MAX_PENDING_BYTES: usize = 4 * 1024 * 1024;
 /// server only takes the ones it asked for.)
 pub const MAX_PER_SECOND: usize = 60;
 
-/// The packets in the bytes of one `PULL` or `PUSH`: one a line.
+/// The packets in the bytes of one `DATA` or `PUSH`: one a line.
 pub fn lines(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
     bytes
         .split(|byte| *byte == b'\n')

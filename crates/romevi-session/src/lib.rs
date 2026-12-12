@@ -17,7 +17,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub mod game;
 pub mod resource;
 
 mod inspect;
@@ -25,22 +24,19 @@ pub use inspect::inspect;
 
 mod motion;
 pub use motion::{
-    Action, Combat, DRIVER, Gait, Hostile, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_SEAT, MAX_WANTED,
-    Motion, Ride, Transform, action,
+    Action, Combat, DRIVER, Gait, MAX_SEAT, MAX_WANTED, Motion, Ride, Transform, action,
 };
-mod fight;
-pub use fight::{Hit, MAX_HIT, MAX_HITS, MAX_WOUNDS, Wound, write_police_by};
 
 pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// The session protocol. The client reports what its title observes and
 /// applies what the server decides; it makes no game decision itself.
 ///
 /// There is one mode, free roam: every player is an equal member of the
-/// server's world. The words protocol 10 keeps for older modes stay on the
-/// wire so released launchers and runtimes keep working: `STATE` names the
-/// mode [`MODE`] and every player has the role [`PLAYER_ROLE`].
+/// server's world. The words older protocols had for other modes stay on the
+/// wire: `STATE` names the mode [`MODE`] and every player has the role
+/// [`PLAYER_ROLE`].
 ///
-/// - `JOIN 11 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 11
+/// - `JOIN 12 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 12
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
 ///   are answered with `STATE`, the lobby as the server decided it.
@@ -51,56 +47,36 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
 ///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
 ///   the same error.
-/// - `INSPECT 11 <key>`: read the roster without taking a seat.
-///
-/// A server or client of another version answers `ERROR version`, and the
-/// client never falls back. Protocol 7 adds velocity, gait and action flags
-/// to the pose.
-///
-/// Protocol 8 adds the world around the players:
-///
-/// - two more pose fields, the vehicle the player sits in ([`Ride`]) and
-///   their fighting state ([`Combat`]: wanted level, weapon, health, aim);
-/// - `NEARBY <epoch> <count> <hostile>...`: up to [`MAX_HOSTILES`] people
-///   who fight the reporting player in its own world (police, attackers),
-///   answered `OK`. The server keeps them briefly, refuses those far from
-///   the reporter, and sends each member the nearest [`MAX_HOSTILES_SHOWN`]
-///   of other players' within its interest, as `!<owner>:<hostile>` tokens
-///   after the players in `STATE`;
-/// - frames of up to 8 KiB, for those.
-///
-/// Protocol 9 makes the server the judge of fights between the worlds:
-///
-/// - `HITS <epoch> <count> <hit>...`: up to [`MAX_HITS`] hits the game saw
-///   ([`Hit`]), answered `OK`. The server decides what each one does.
-/// - The server keeps every player's health and wanted level and writes them
-///   into the [`Combat`] of each pose it sends; a game applies its own.
-/// - After the players, `STATE` may carry ` ^<id>` (player `id`'s game runs
-///   the police around the viewer, whose game keeps none of its own) and
-///   ` *<id>:<amount>` wounds ([`Wound`]) for the viewer's own hostiles,
-///   each sent once; then the `!` hostiles.
-/// Protocol 10 adds `RESOURCES`, `FILES`, `FETCH`/`CHUNK` and `EVENT`/`OK`.
-/// Client/shared files are hashed with BLAKE3; server scripts stay private.
-/// `STATE` appends bounded `~<base64 JSON event>` tokens, oldest first.
-/// This remains TCP request/answer; shared-world push transport is separate.
-///
-/// Protocol 11 adds pages (NUI) and packets:
-///
+/// - `INSPECT 12 <key>`: read the roster without taking a seat.
+/// - `RESOURCES`, `FILES`, `FETCH`/`CHUNK` and `EVENT`/`OK`: the resources'
+///   client files (hashed with BLAKE3; server scripts stay private) and events
+///   to the server.
 /// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
 ///   ([`resource::ui::UiIndex`]), or `UI 0 -` when it has none.
 /// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
 ///   (at most [`resource::ui::BLOB_CHUNK`]) of the index or of a page's file, named by its
-///   BLAKE3 hash. These are the only frames followed by bytes that are not a line.
-/// - `PULL`, answered `DATA <length>` and the packets that wait ([`packet::ToClient`], one a
-///   line, oldest first, as many as fit in [`packet::MAX_PACKET`] bytes), or `DATA 0` when
-///   none waits; `PUSH <length>` followed by packets ([`packet::ToServer`], one a line),
-///   answered `OK`.
-/// - `STATE` ends with ` +<count>` when packets wait for this player.
-pub const VERSION: &str = "11";
+///   BLAKE3 hash.
+/// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
+///
+/// What the server sends a player on its own comes over a second connection, the push stream
+/// ([`Connection::listen`]): `LISTEN 12 <token>` with the seat's token, answered `LISTENING`,
+/// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
+/// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
+/// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes); `PING` when
+/// nothing was sent for a while. A stream ends when its seat is taken back on another
+/// connection. A server or client of another version answers `ERROR version`, and the client
+/// never falls back.
+///
+/// Protocol 12 replaced polling with the push stream: `STATE` carries no events (`~`) or
+/// packet count (`+`) and `PULL` is gone. It also removed `NEARBY`, `HITS`, `WORLD` and the
+/// hostile, wound and police tokens of `STATE` (protocols 8 and 9).
+pub const VERSION: &str = "12";
 pub mod datagram;
 pub mod discovery;
 pub mod natives;
 pub mod packet;
+pub mod push;
+pub use push::{Listener, Pushed};
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
@@ -149,43 +125,6 @@ pub struct Snapshot {
     pub world_epoch: u64,
     pub capacity: usize,
     pub players: Vec<Player>,
-    /// Other players' hostiles near this member, as the server chose them.
-    pub hostiles: Vec<Seen>,
-    /// The player whose game runs the police around this member, when that
-    /// is not this member's own game.
-    pub police_by: Option<PlayerId>,
-    /// Damage the server orders on this member's own hostiles.
-    pub wounds: Vec<Wound>,
-    pub events: Vec<resource::Event>,
-    /// How many packets wait for this player (`PULL` takes them).
-    pub packets: usize,
-}
-
-/// A hostile of another player's world, and whose it is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Seen {
-    pub owner: PlayerId,
-    pub hostile: Hostile,
-}
-
-impl Seen {
-    /// The `STATE` token: `!<owner>:<hostile>`.
-    pub fn write(self, output: &mut String) -> Result<(), Error> {
-        use std::fmt::Write as _;
-        write!(output, " !{}:", self.owner).map_err(|_| Error::BadFrame)?;
-        self.hostile.write(output)
-    }
-
-    fn parse(token: &str) -> Result<Self, Error> {
-        let (owner, hostile) = token
-            .strip_prefix('!')
-            .and_then(|t| t.split_once(':'))
-            .ok_or(Error::BadFrame)?;
-        Ok(Self {
-            owner: PlayerId(parse_field(Some(owner))?),
-            hostile: Hostile::parse(hostile)?,
-        })
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -401,8 +340,6 @@ pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
 pub struct Connection {
     datagrams: Option<datagram::Client>,
     wire: Wire,
-    /// Packets one `PULL` brought that the caller has not taken yet.
-    pulled: std::collections::VecDeque<packet::ToClient>,
     pub player_id: PlayerId,
     address: SocketAddr,
     /// The secret that takes this seat back after the connection drops,
@@ -493,7 +430,6 @@ impl Connection {
         Ok(Self {
             datagrams: None,
             wire,
-            pulled: std::collections::VecDeque::new(),
             player_id,
             address,
             token,
@@ -522,11 +458,7 @@ impl Connection {
             datagrams.send(datagram::MOTION, "POLL")?;
         }
         self.wire.write("POLL")?;
-        let mut snapshot = parse_snapshot(&self.wire.read()?)?;
-        if let Some(datagrams) = self.datagrams.as_mut() {
-            datagrams.critical(&mut snapshot);
-        }
-        Ok(snapshot)
+        parse_snapshot(&self.wire.read()?)
     }
 
     /// Submit this connection's avatar motion and receive all players' latest state.
@@ -537,60 +469,25 @@ impl Connection {
             if !datagrams.expired() {
                 datagrams.send(datagram::MOTION, &frame)?;
                 let mut snapshot = datagrams.snapshot.clone();
-                datagrams.critical(&mut snapshot);
+                // Now and then the lobby over TCP too, in case datagrams were lost.
                 if datagrams.reliable.elapsed() >= Duration::from_millis(250) {
                     datagrams.reliable = Instant::now();
                     self.wire.write("POLL")?;
-                    let mut reliable = parse_snapshot(&self.wire.read()?)?;
-                    let events = std::mem::take(&mut reliable.events);
-                    let wounds = std::mem::take(&mut reliable.wounds);
-                    let packets = reliable.packets;
+                    let reliable = parse_snapshot(&self.wire.read()?)?;
                     if reliable.world_epoch > snapshot.world_epoch
                         || reliable.world_epoch == snapshot.world_epoch
                             && reliable.revision >= snapshot.revision
                     {
                         snapshot = reliable;
                     }
-                    snapshot.events.extend(events);
-                    snapshot.wounds.extend(wounds);
-                    snapshot.packets = packets;
                 }
                 datagrams.snapshot = snapshot.clone();
-                datagrams
-                    .snapshot
-                    .events
-                    .retain(|event| event.name == "romevi:world");
-                datagrams.snapshot.wounds.clear();
-                datagrams.snapshot.packets = 0;
                 self.datagrams = Some(datagrams);
                 return Ok(snapshot);
             }
         }
         self.wire.write(&frame)?;
         parse_snapshot(&self.wire.read()?)
-    }
-
-    /// Report the people who fight this player near it in its own world.
-    /// The server decides which of them, if any, other players are shown.
-    pub fn report_nearby(&mut self, world_epoch: u64, hostiles: &[Hostile]) -> Result<(), Error> {
-        let mut frame = format!("NEARBY {world_epoch} {}", hostiles.len().min(MAX_HOSTILES));
-        for hostile in hostiles.iter().take(MAX_HOSTILES) {
-            frame.push(' ');
-            hostile.write(&mut frame)?;
-        }
-        self.wire.write(&frame)?;
-        self.acknowledged()
-    }
-
-    /// Report hits the title saw (`HITS`); the server decides what they do.
-    pub fn report_hits(&mut self, world_epoch: u64, hits: &[Hit]) -> Result<(), Error> {
-        let mut frame = format!("HITS {world_epoch} {}", hits.len().min(MAX_HITS));
-        for hit in hits.iter().take(MAX_HITS) {
-            frame.push(' ');
-            hit.write(&mut frame)?;
-        }
-        self.wire.write(&frame)?;
-        self.acknowledged()
     }
 
     /// Report that the title is in the world of `world_epoch` in free roam: the
@@ -602,17 +499,11 @@ impl Connection {
         self.acknowledged()
     }
 
-    /// Take the next packet the server holds for this player, if one waits. One `PULL`
-    /// brings as many as fit; the rest are handed out by the next calls without asking.
-    pub fn pull(&mut self) -> Result<Option<packet::ToClient>, Error> {
-        if self.pulled.is_empty() {
-            self.wire.write("PULL")?;
-            let bytes = self.wire.read_data()?;
-            for line in packet::lines(&bytes) {
-                self.pulled.push_back(packet::ToClient::decode(line)?);
-            }
-        }
-        Ok(self.pulled.pop_front())
+    /// Open the push stream: what the server sends this player on its own (events, packets)
+    /// arrives on the [`Listener`] as soon as the server has it. Open it again after
+    /// [`Connection::resume`]: a stream ends when its seat is taken back.
+    pub fn listen(&self) -> Result<Listener, Error> {
+        Listener::open(self.address, &self.token)
     }
 
     /// Send the server a packet (`PUSH`).
@@ -668,65 +559,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
     let world_epoch = parse_field(fields.next())?;
     let capacity = parse_field(fields.next())?;
     let mut players = Vec::new();
-    let mut hostiles = Vec::new();
-    let mut police_by = None;
-    let mut wounds = Vec::new();
-    let mut events = Vec::new();
-    let mut packets = None;
     for player in fields {
-        // ` +<count>` is the last token: packets wait for this player.
-        if packets.is_some() {
-            return Err(Error::BadFrame);
-        }
-        if let Some(count) = player.strip_prefix('+') {
-            let count: usize = parse_field(Some(count))?;
-            if count == 0 || count > packet::MAX_PENDING {
-                return Err(Error::BadFrame);
-            }
-            packets = Some(count);
-            continue;
-        }
-        if let Some(token) = player.strip_prefix('~') {
-            if events.len() == resource::MAX_EVENTS_PER_STATE {
-                return Err(Error::BadFrame);
-            }
-            events.push(resource::Event::parse(token)?);
-            continue;
-        }
-        if !events.is_empty() {
-            return Err(Error::BadFrame);
-        }
-        if player.starts_with('^') {
-            let id = fight::parse_police_by(player)?;
-            if police_by.is_some()
-                || !hostiles.is_empty()
-                || !players.iter().any(|entry: &Player| entry.id == id)
-            {
-                return Err(Error::BadFrame);
-            }
-            police_by = Some(id);
-            continue;
-        }
-        if player.starts_with('*') {
-            if wounds.len() == MAX_WOUNDS || !hostiles.is_empty() {
-                return Err(Error::BadFrame);
-            }
-            wounds.push(Wound::parse(player)?);
-            continue;
-        }
-        if player.starts_with('!') {
-            let seen = Seen::parse(player)?;
-            if hostiles.len() == MAX_HOSTILES_SHOWN
-                || !players.iter().any(|entry: &Player| entry.id == seen.owner)
-            {
-                return Err(Error::BadFrame);
-            }
-            hostiles.push(seen);
-            continue;
-        }
-        if !hostiles.is_empty() || police_by.is_some() || !wounds.is_empty() {
-            return Err(Error::BadFrame);
-        }
         let mut parts = player.split(':');
         let id = PlayerId(parse_field(parts.next())?);
         if parts.next() != Some(PLAYER_ROLE) {
@@ -758,11 +591,6 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         world_epoch,
         capacity,
         players,
-        hostiles,
-        police_by,
-        wounds,
-        events,
-        packets: packets.unwrap_or(0),
     })
 }
 
@@ -806,117 +634,18 @@ mod tests {
     }
 
     #[test]
-    fn state_carries_hostiles_after_the_players_they_belong_to() {
-        let hostile = Hostile {
-            id: 12,
-            model: 0xabc,
-            transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose"),
-        };
-        let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
-        Seen {
-            owner: PlayerId(1),
-            hostile,
-        }
-        .write(&mut frame)
-        .expect("ascii");
-        let snapshot = parse_snapshot(&frame).expect("a valid state");
-        assert_eq!(snapshot.players.len(), 2);
-        assert_eq!(
-            snapshot.hostiles,
-            vec![Seen {
-                owner: PlayerId(1),
-                hostile
-            }]
-        );
-
-        // A hostile of nobody listed, or a player after the hostiles, is a bad frame.
-        let mut orphan = String::from("STATE free-roam 3 1 4 2:guest:beta");
-        Seen {
-            owner: PlayerId(1),
-            hostile,
-        }
-        .write(&mut orphan)
-        .expect("ascii");
-        assert!(matches!(parse_snapshot(&orphan), Err(Error::BadFrame)));
-        assert!(matches!(
-            parse_snapshot(&format!("{frame} 3:guest:gamma")),
-            Err(Error::BadFrame)
-        ));
-        let mut many = String::from("STATE free-roam 3 1 4 1:guest:alpha");
-        for _ in 0..=MAX_HOSTILES_SHOWN {
-            Seen {
-                owner: PlayerId(1),
-                hostile,
-            }
-            .write(&mut many)
-            .expect("ascii");
-        }
-        assert!(matches!(parse_snapshot(&many), Err(Error::BadFrame)));
-    }
-
-    #[test]
-    fn state_carries_the_police_owner_and_wounds_before_the_hostiles() {
-        let hostile = Hostile {
-            id: 12,
-            model: 0xabc,
-            transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose"),
-        };
-        let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
-        write_police_by(PlayerId(1), &mut frame).expect("ascii");
-        Wound { id: 9, amount: 40 }
-            .write(&mut frame)
-            .expect("ascii");
-        Seen {
-            owner: PlayerId(1),
-            hostile,
-        }
-        .write(&mut frame)
-        .expect("ascii");
-        let snapshot = parse_snapshot(&frame).expect("a valid state");
-        assert_eq!(snapshot.police_by, Some(PlayerId(1)));
-        assert_eq!(snapshot.wounds, vec![Wound { id: 9, amount: 40 }]);
-        assert_eq!(snapshot.hostiles.len(), 1);
-
-        // The police of nobody listed, two owners, or a player after them is a bad frame.
-        for bad in [
-            "STATE free-roam 3 1 4 1:guest:alpha ^5",
-            "STATE free-roam 3 1 4 1:guest:alpha ^1 ^1",
-            "STATE free-roam 3 1 4 1:guest:alpha ^1 2:guest:beta",
-            "STATE free-roam 3 1 4 1:guest:alpha *3:5 2:guest:beta",
-            "STATE free-roam 3 1 4 1:guest:alpha *3:0",
+    fn state_carries_only_the_players() {
+        let snapshot = parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha").unwrap();
+        assert_eq!(snapshot.players.len(), 1);
+        // What protocol 11 and older added after the players is not part of it any more.
+        let event = resource::Event::new("x", vec![]).unwrap().token().unwrap();
+        for frame in [
+            "STATE free-roam 3 1 4 1:guest:alpha +3".to_string(),
+            format!("STATE free-roam 3 1 4 1:guest:alpha ~{event}"),
+            "STATE free-roam 3 1 4 1:guest:alpha ^1".to_string(),
+            "STATE free-roam 3 1 4 1:guest:alpha *9:40".to_string(),
         ] {
-            assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
-        }
-    }
-
-    #[test]
-    fn state_says_how_many_packets_wait_as_its_last_token() {
-        let snapshot = parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha +3").unwrap();
-        assert_eq!(snapshot.packets, 3);
-        assert_eq!(
-            parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha")
-                .unwrap()
-                .packets,
-            0
-        );
-        let event = resource::Event::new("a:b", vec![])
-            .unwrap()
-            .token()
-            .unwrap();
-        assert_eq!(
-            parse_snapshot(&format!("STATE free-roam 3 1 4 1:guest:alpha ~{event} +1"))
-                .unwrap()
-                .packets,
-            1
-        );
-        for bad in [
-            "STATE free-roam 3 1 4 1:guest:alpha +0",
-            "STATE free-roam 3 1 4 1:guest:alpha +x",
-            "STATE free-roam 3 1 4 1:guest:alpha +1 +1",
-            "STATE free-roam 3 1 4 +1 1:guest:alpha",
-            "STATE free-roam 3 1 4 1:guest:alpha +100000",
-        ] {
-            assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
+            assert!(parse_snapshot(&frame).is_err(), "{frame}");
         }
     }
 
@@ -933,18 +662,18 @@ mod tests {
                 .unwrap();
             // A line right after raw bytes is still read as a line.
             wire.write("OK").unwrap();
-            assert_eq!(wire.read().unwrap(), "PULL");
+            assert_eq!(wire.read().unwrap(), "BLOB y 0");
             wire.write("ERROR resource").unwrap();
-            assert_eq!(wire.read().unwrap(), "PULL");
+            assert_eq!(wire.read().unwrap(), "BLOB y 0");
             wire.write(&format!("DATA {}", MAX_DATA + 1)).unwrap();
         });
         let mut wire = Wire::new(TcpStream::connect(address).unwrap()).unwrap();
         wire.write("BLOB x 0").unwrap();
         assert_eq!(wire.read_data().unwrap(), payload);
         assert_eq!(wire.read().unwrap(), "OK");
-        wire.write("PULL").unwrap();
+        wire.write("BLOB y 0").unwrap();
         assert!(matches!(wire.read_data(), Err(Error::Resource)));
-        wire.write("PULL").unwrap();
+        wire.write("BLOB y 0").unwrap();
         assert!(matches!(wire.read_data(), Err(Error::BadFrame)));
         server.join().unwrap();
     }

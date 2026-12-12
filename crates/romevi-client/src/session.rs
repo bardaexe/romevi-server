@@ -1,7 +1,9 @@
 //! Being online: the launcher link and the server connection, on their own threads.
 //!
 //! The game's frame tick never waits on the network. It publishes the local player's pose here
-//! and reads the latest snapshot back; the session thread does the talking. Playing needs the
+//! and reads the latest snapshot back; the session thread does the talking. Between two
+//! synchronisations it waits on the server's push stream, so what the server sends this player
+//! (events, packets) is handled the moment it arrives. Playing needs the
 //! launcher: it signs the player in to the server and holds the server's lease, and the game
 //! leaves the server as soon as the launcher stops answering.
 
@@ -11,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_game::player::Pose;
-use romevi_session::{Connection, Motion, PLAYER_ROLE, Snapshot, Transform};
+use romevi_session::{Connection, Listener, Motion, PLAYER_ROLE, Pushed, Snapshot, Transform};
 
 use crate::launcher::{self, Joined, Link, Request};
 
@@ -19,6 +21,8 @@ use crate::launcher::{self, Joined, Link, Request};
 const SYNC_EVERY: Duration = Duration::from_millis(50);
 /// How often the game tells the launcher it is still running.
 const PING_EVERY: Duration = Duration::from_secs(2);
+/// How long after a push stream ended, or could not be opened, the game opens it again.
+const LISTEN_AGAIN: Duration = Duration::from_secs(1);
 /// Attempts to take the seat back after the connection drops, a second apart.
 const RESUME_ATTEMPTS: u32 = 10;
 
@@ -213,9 +217,22 @@ impl Session {
         let mut epoch = 0u64;
         // The world the server was last told this game is in free roam in.
         let mut reported: Option<u64> = None;
+        // What the server sends this player on its own; opened again when it ends, at most
+        // once a second.
+        let mut listener: Option<Listener> = None;
+        let mut listened: Option<Instant> = None;
         while !self.stop.load(Ordering::Relaxed) {
             if launcher_lost.load(Ordering::Relaxed) {
                 return Err(launcher::REQUIRED.to_string());
+            }
+            if listener.is_none() && listened.is_none_or(|at| at.elapsed() >= LISTEN_AGAIN) {
+                listened = Some(Instant::now());
+                match connection.listen() {
+                    Ok(opened) => listener = Some(opened),
+                    Err(error) if final_error(&error) => return Err(error.to_string()),
+                    // The next synchronisation finds out whether the connection is gone.
+                    Err(error) => tracing::warn!("the server's push stream: {error}"),
+                }
             }
             // The server lets the player into its world only once the game's story is ended.
             if self.story()? && reported != Some(epoch) {
@@ -240,40 +257,25 @@ impl Session {
                     transform,
                 },
             ) {
-                Ok(mut snapshot) => {
+                Ok(snapshot) => {
                     epoch = snapshot.world_epoch;
-                    let packets = snapshot.packets;
-                    let events = std::mem::take(&mut snapshot.events);
                     if let Ok(mut state) = self.state.lock() {
                         state.snapshot = Some(snapshot);
                     }
                     // The resources' pages (NUI): their files, and their talk with the server.
-                    match pages.turn(connection, packets) {
+                    match pages.turn(connection) {
                         Ok(()) => {}
                         Err(error) if final_error(&error) => return Err(error.to_string()),
                         // The next synchronisation finds out whether the connection is gone.
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
-                    // The server's orders for this player (spawn, teleport), and the answers.
-                    crate::world::orders(&events);
-                    for answer in crate::world::answers() {
-                        match connection.send_event(&answer) {
-                            Ok(()) => {}
-                            Err(error) if final_error(&error) => return Err(error.to_string()),
-                            Err(error) => tracing::warn!("answering a spawn: {error}"),
-                        }
-                    }
-                    // Legacy client scripts, for the resources that ask for them.
-                    match scripts.turn(connection, &events) {
-                        Ok(()) => {}
-                        Err(error) if final_error(&error) => return Err(error.to_string()),
-                        Err(error) => tracing::warn!("client scripts: {error}"),
-                    }
+                    turn(connection, scripts, &[])?;
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
                     tracing::warn!("connection lost ({error}); taking the seat back");
                     self.set_status(Status::Connecting);
+                    (listener, listened) = (None, None);
                     resume(connection, &self.stop)?;
                     // A seat taken back starts outside the world again.
                     reported = None;
@@ -285,10 +287,51 @@ impl Session {
                     });
                 }
             }
-            std::thread::sleep(SYNC_EVERY.saturating_sub(started.elapsed()));
+            // Until the next synchronisation: what the server pushes, as it arrives.
+            let next = started + SYNC_EVERY;
+            loop {
+                let left = next.saturating_duration_since(Instant::now());
+                let Some(stream) = &listener else {
+                    std::thread::sleep(left);
+                    break;
+                };
+                match stream.wait(left) {
+                    None => break,
+                    Some(Pushed::Events(events)) => turn(connection, scripts, &events)?,
+                    Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
+                    Some(Pushed::Closed(error)) => {
+                        tracing::warn!("the server's push stream ended ({error})");
+                        listener = None;
+                    }
+                }
+            }
         }
         Ok(())
     }
+}
+
+/// The server's events for this player: its orders (spawn, teleport) and their answers, and
+/// the legacy client scripts' share.
+fn turn(
+    connection: &mut Connection,
+    scripts: &mut crate::scripts::Scripts,
+    events: &[romevi_session::resource::Event],
+) -> Result<(), String> {
+    crate::world::orders(events);
+    for answer in crate::world::answers() {
+        match connection.send_event(&answer) {
+            Ok(()) => {}
+            Err(error) if final_error(&error) => return Err(error.to_string()),
+            Err(error) => tracing::warn!("answering a spawn: {error}"),
+        }
+    }
+    // Legacy client scripts, for the resources that ask for them.
+    match scripts.turn(connection, events) {
+        Ok(()) => {}
+        Err(error) if final_error(&error) => return Err(error.to_string()),
+        Err(error) => tracing::warn!("client scripts: {error}"),
+    }
+    Ok(())
 }
 
 /// The server removed the player: taking the seat back would not help.

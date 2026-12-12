@@ -71,9 +71,6 @@ struct ServeOptions {
     /// Defaults to server.cfg in the current folder, then next to the program.
     #[arg(long)]
     config: Option<PathBuf>,
-    /// Operator-owned, measured population seeds; never imported from a save.
-    #[arg(long)]
-    world_population: Option<PathBuf>,
     #[arg(long)]
     world_weather: Option<u32>,
 
@@ -136,7 +133,6 @@ fn serve(options: ServeOptions) -> Result<()> {
         name,
         udp_listen,
         config,
-        world_population,
         world_weather,
         listen,
         capacity,
@@ -174,7 +170,6 @@ fn serve(options: ServeOptions) -> Result<()> {
     if let Some(folder) = accounts.parent() {
         std::fs::create_dir_all(folder).with_context(|| format!("making {}", folder.display()))?;
     }
-    let world_population = world_population.or(settings.world_population);
     let world_weather = world_weather.or(settings.world_weather);
     let voice_radius = voice_radius.or(settings.voice_radius);
     let directory = directory.or(settings.directory);
@@ -227,9 +222,6 @@ fn serve(options: ServeOptions) -> Result<()> {
         _ => anyhow::bail!("launcher_files and game_files must be configured together"),
     }
     server.set_world(&world_database, world_weather)?;
-    if let Some(path) = world_population {
-        server.set_population(&path)?;
-    }
     server.set_slot_limit(lease.max_players);
     // Who may do what, before any resource asks. The license's owner is always an admin;
     // permissions.cfg names any others.

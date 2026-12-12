@@ -3,7 +3,7 @@
 
 use romevi_server::{Server, ServerOptions};
 use romevi_session::{
-    Connection, Error,
+    Connection, Error, Listener, Pushed,
     packet::{ToClient, ToServer},
     resource::{cache::Cache, ui_cache::UiCache},
 };
@@ -101,17 +101,39 @@ impl Drop for Fixture {
     }
 }
 
-/// Poll until the server says packets wait, then take them all.
-fn packets(connection: &mut Connection) -> Vec<ToClient> {
+/// What the server pushes next: the first packets within 5 s, and any right behind them.
+fn packets(listener: &Listener) -> Vec<ToClient> {
     let until = Instant::now() + Duration::from_secs(5);
-    while connection.snapshot().unwrap().packets == 0 {
-        assert!(Instant::now() < until, "no packet arrived");
-    }
     let mut taken = Vec::new();
-    while let Some(packet) = connection.pull().unwrap() {
-        taken.push(packet);
+    while taken.is_empty() {
+        let left = until.saturating_duration_since(Instant::now());
+        match listener.wait(left) {
+            Some(Pushed::Packets(packets)) => taken.extend(packets),
+            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+            None => panic!("no packet arrived"),
+        }
+    }
+    while let Some(pushed) = listener.wait(Duration::from_millis(50)) {
+        match pushed {
+            Pushed::Packets(packets) => taken.extend(packets),
+            Pushed::Events(_) => {}
+            Pushed::Closed(error) => panic!("the push stream ended: {error}"),
+        }
     }
     taken
+}
+
+/// Whether no packet is pushed for a moment.
+fn no_packets(listener: &Listener) -> bool {
+    loop {
+        match listener.wait(Duration::from_millis(200)) {
+            None => return true,
+            Some(Pushed::Packets(_)) => return false,
+            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+        }
+    }
 }
 
 #[test]
@@ -119,6 +141,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     let mut fixture = Fixture::start();
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
     let mut b = Connection::join(fixture.address, "bob", "").unwrap();
+    let (heard_a, heard_b) = (a.listen().unwrap(), b.listen().unwrap());
     let home = fixture.root.join("cache");
     let cache = UiCache::new(&home, &fixture.address.to_string()).unwrap();
 
@@ -164,7 +187,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
         body: json!({"hello": "world"}),
     })
     .unwrap();
-    let received = packets(&mut a);
+    let received = packets(&heard_a);
     let id = a.player_id.get();
     assert_eq!(
         received,
@@ -185,8 +208,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
             },
         ]
     );
-    assert_eq!(b.snapshot().unwrap().packets, 0);
-    assert!(b.pull().unwrap().is_none());
+    assert!(no_packets(&heard_b));
 
     // What nobody registered is answered, not left hanging; another resource's page is refused.
     a.push(&ToServer::NuiCallback {
@@ -197,7 +219,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     })
     .unwrap();
     assert!(matches!(
-        packets(&mut a).as_slice(),
+        packets(&heard_a).as_slice(),
         [ToClient::NuiReply {
             id: 10,
             status: 404,
@@ -216,9 +238,9 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
 
     // To everyone.
     fixture.console.write_all(b"announce hello\n").unwrap();
-    for connection in [&mut a, &mut b] {
+    for listener in [&heard_a, &heard_b] {
         assert_eq!(
-            packets(connection),
+            packets(listener),
             [ToClient::NuiMessage {
                 resource: "hud".into(),
                 data: json!({"action": "announce", "text": "hello"}),

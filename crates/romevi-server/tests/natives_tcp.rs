@@ -3,7 +3,7 @@
 
 use romevi_server::{Server, ServerOptions};
 use romevi_session::{
-    Connection,
+    Connection, Listener, Pushed,
     packet::{ToClient, ToServer},
 };
 use serde_json::json;
@@ -82,17 +82,39 @@ impl Drop for Fixture {
     }
 }
 
-/// Poll until the server says packets wait, then take them all.
-fn packets(connection: &mut Connection) -> Vec<ToClient> {
+/// What the server pushes next: the first packets within 5 s, and any right behind them.
+fn packets(listener: &Listener) -> Vec<ToClient> {
     let until = Instant::now() + Duration::from_secs(5);
-    while connection.snapshot().unwrap().packets == 0 {
-        assert!(Instant::now() < until, "no packet arrived");
-    }
     let mut taken = Vec::new();
-    while let Some(packet) = connection.pull().unwrap() {
-        taken.push(packet);
+    while taken.is_empty() {
+        let left = until.saturating_duration_since(Instant::now());
+        match listener.wait(left) {
+            Some(Pushed::Packets(packets)) => taken.extend(packets),
+            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+            None => panic!("no packet arrived"),
+        }
+    }
+    while let Some(pushed) = listener.wait(Duration::from_millis(50)) {
+        match pushed {
+            Pushed::Packets(packets) => taken.extend(packets),
+            Pushed::Events(_) => {}
+            Pushed::Closed(error) => panic!("the push stream ended: {error}"),
+        }
     }
     taken
+}
+
+/// Whether no packet is pushed for a moment.
+fn no_packets(listener: &Listener) -> bool {
+    loop {
+        match listener.wait(Duration::from_millis(200)) {
+            None => return true,
+            Some(Pushed::Packets(_)) => return false,
+            Some(Pushed::Events(_)) => {}
+            Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+        }
+    }
 }
 
 fn native(packet: &ToClient) -> (u64, &str, &[serde_json::Value]) {
@@ -109,16 +131,17 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     let mut fixture = Fixture::start();
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
     let mut b = Connection::join(fixture.address, "bob", "").unwrap();
+    let (heard_a, heard_b) = (a.listen().unwrap(), b.listen().unwrap());
     let table = romevi_session::natives::table();
     let hash = |name: &str| format!("0x{:016X}", table.find(name).unwrap().hash);
 
     writeln!(fixture.console, "face {}", a.player_id.get()).unwrap();
     // PLAYER_PED_ID, wanting an answer; only alice's game is asked.
-    let asked = packets(&mut a);
+    let asked = packets(&heard_a);
     assert_eq!(asked.len(), 1);
     let (id, name, args) = native(&asked[0]);
     assert!(id != 0 && name == hash("PLAYER_PED_ID") && args.is_empty());
-    assert_eq!(b.snapshot().unwrap().packets, 0);
+    assert!(no_packets(&heard_b));
     // Bob's game cannot answer for alice's, and a made-up answer is nobody's.
     b.push(&ToServer::NativeResult {
         id,
@@ -140,7 +163,7 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     .unwrap();
 
     // GET_ENTITY_COORDS with the ped the first native gave.
-    let asked = packets(&mut a);
+    let asked = packets(&heard_a);
     assert_eq!(asked.len(), 1);
     let (id, name, args) = native(&asked[0]);
     assert!(id != 0 && name == hash("GET_ENTITY_COORDS"));
@@ -153,7 +176,7 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     .unwrap();
 
     // SET_ENTITY_HEADING with the x it read: no answer wanted. Then one the game refuses.
-    let asked = packets(&mut a);
+    let asked = packets(&heard_a);
     assert_eq!(asked.len(), 2, "{asked:?}");
     let (id, name, args) = native(&asked[0]);
     assert!(id == 0 && name == hash("SET_ENTITY_HEADING"));
@@ -177,7 +200,7 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
         .unwrap(),
         2
     );
-    let asked = packets(&mut a);
+    let asked = packets(&heard_a);
     assert_eq!(native(&asked[0]).2, [json!(PED), json!(2.0)]);
 
     // Many natives at once reach the game in order, in few round trips.
@@ -186,12 +209,12 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     let until = Instant::now() + Duration::from_secs(5);
     while headings.len() < 300 {
         assert!(Instant::now() < until, "only {} arrived", headings.len());
-        for packet in packets(&mut b) {
+        for packet in packets(&heard_b) {
             let (id, _, args) = native(&packet);
             assert_eq!(id, 0);
             headings.push(args[1].as_f64().unwrap());
         }
     }
     assert_eq!(headings, (1..=300).map(f64::from).collect::<Vec<_>>());
-    assert_eq!(a.snapshot().unwrap().packets, 0);
+    assert!(no_packets(&heard_a));
 }

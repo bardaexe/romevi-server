@@ -1,5 +1,6 @@
-//! Authenticated, sequenced, bounded UDP state frames. Critical events use TCP.
-use crate::{Connection, Error, Snapshot, shared_world::entities::State};
+//! Authenticated, sequenced, bounded UDP state frames. Events and packets use the push stream
+//! (`Connection::listen`).
+use crate::{Connection, Error, Snapshot};
 use std::{
     collections::BTreeMap,
     net::{SocketAddr, UdpSocket},
@@ -11,7 +12,6 @@ pub const MAX_PARTS: u8 = 9;
 const HEADER: usize = 26;
 const MAC: usize = 32;
 pub const MOTION: u8 = 0;
-pub const ENTITIES: u8 = 1;
 pub fn key(token: &str) -> [u8; 32] {
     blake3::derive_key("romevi authenticated UDP state v1", token.as_bytes())
 }
@@ -25,7 +25,7 @@ pub struct Packet<'a> {
     pub payload: &'a [u8],
 }
 pub fn encode(packet: &Packet<'_>, key: &[u8; 32]) -> Result<Vec<u8>, Error> {
-    if packet.lane > ENTITIES
+    if packet.lane > MOTION
         || packet.player == 0
         || packet.sequence == 0
         || packet.count == 0
@@ -54,7 +54,7 @@ pub fn decode<'a>(bytes: &'a [u8], key: &[u8; 32]) -> Result<Packet<'a>, Error> 
     if bytes.len() < HEADER + MAC
         || bytes.len() > MTU
         || &bytes[..4] != b"LDG1"
-        || bytes[4] > ENTITIES
+        || bytes[4] > MOTION
         || bytes[5] > 1
     {
         return Err(Error::BadFrame);
@@ -97,7 +97,7 @@ struct Partial {
 #[derive(Default)]
 pub struct Reassembly {
     pending: BTreeMap<(u8, u64), Partial>,
-    delivered: [u64; 2],
+    delivered: [u64; 1],
 }
 impl Reassembly {
     pub fn push(
@@ -106,7 +106,7 @@ impl Reassembly {
         now: Instant,
     ) -> Result<Option<(u8, String)>, Error> {
         if !packet.response
-            || packet.lane > ENTITIES
+            || packet.lane > MOTION
             || packet.count == 0
             || packet.count > MAX_PARTS
             || packet.part >= packet.count
@@ -158,25 +158,21 @@ pub(crate) struct Client {
     socket: UdpSocket,
     key: [u8; 32],
     player: u64,
-    sequence: [u64; 2],
-    next: [Instant; 2],
+    sequence: [u64; 1],
+    next: [Instant; 1],
     pending: BTreeMap<(u8, u64), Instant>,
     reassembly: Reassembly,
     pub snapshot: Snapshot,
-    pub world: Option<State>,
-    pub entity_cursor: usize,
     heard: Instant,
     spacing: Duration,
     pub reliable: Instant,
-    events: Vec<crate::resource::Event>,
-    wounds: Vec<crate::Wound>,
 }
 impl Client {
     fn new(
         address: SocketAddr,
         player: u64,
         token: &str,
-        mut snapshot: Snapshot,
+        snapshot: Snapshot,
     ) -> Result<Self, Error> {
         let socket = UdpSocket::bind(if address.is_ipv4() {
             "0.0.0.0:0"
@@ -186,38 +182,28 @@ impl Client {
         socket.connect(address)?;
         socket.set_nonblocking(true)?;
         let now = Instant::now();
-        let events = std::mem::take(&mut snapshot.events);
-        let wounds = std::mem::take(&mut snapshot.wounds);
         Ok(Self {
             socket,
             key: key(token),
             player,
-            sequence: [0; 2],
-            next: [now; 2],
+            sequence: [0; 1],
+            next: [now; 1],
             pending: BTreeMap::new(),
             reassembly: Reassembly::default(),
             snapshot,
-            world: None,
-            entity_cursor: 0,
             heard: now,
             spacing: Duration::from_millis(50),
             reliable: now,
-            events,
-            wounds,
         })
     }
     pub fn expired(&self) -> bool {
         self.heard.elapsed() > Duration::from_secs(3)
     }
-    pub fn critical(&mut self, snapshot: &mut Snapshot) {
-        snapshot.events.append(&mut self.events);
-        snapshot.wounds.append(&mut self.wounds);
-    }
     pub fn send(&mut self, lane: u8, frame: &str) -> Result<bool, Error> {
         self.receive()?;
         let now = Instant::now();
         let index = usize::from(lane);
-        if index >= 2 || frame.len() > CHUNK {
+        if index >= 1 || frame.len() > CHUNK {
             return Err(Error::BadFrame);
         }
         if now < self.next[index] {
@@ -286,18 +272,6 @@ impl Client {
                         {
                             self.snapshot = snapshot;
                         }
-                    }
-                    ENTITIES => {
-                        let payload = text.strip_prefix("WORLD ").ok_or(Error::BadFrame)?;
-                        let state: State =
-                            serde_json::from_slice(&crate::resource::decode(payload)?)
-                                .map_err(|_| Error::BadFrame)?;
-                        if state.entities.len() > crate::shared_world::entities::MAX_VISIBLE
-                            || state.entities.iter().any(|entity| !entity.valid())
-                        {
-                            return Err(Error::BadFrame);
-                        }
-                        self.world = Some(state);
                     }
                     _ => return Err(Error::BadFrame),
                 }

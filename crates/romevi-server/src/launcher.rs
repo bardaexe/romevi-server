@@ -276,6 +276,7 @@ fn decode(text: &str) -> Result<Vec<u8>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use romevi_session::VERSION;
     fn account_server(store: crate::accounts::Store) -> crate::Server {
         let server = crate::Server::bind_accounts(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
@@ -314,13 +315,15 @@ mod tests {
         let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
         let server = account_server(store);
         assert!(matches!(
-            server.shared.join("JOIN 11 guest testplayer -"),
+            server
+                .shared
+                .join(&format!("JOIN {VERSION} guest testplayer -")),
             Err(Error::Ticket)
         ));
         assert!(matches!(
             server
                 .shared
-                .join(&format!("JOIN 11 guest testplayer - {ticket}")),
+                .join(&format!("JOIN {VERSION} guest testplayer - {ticket}")),
             Err(Error::Launcher)
         ));
         assert!(server.shared.authorize_profile(Some(profile.id)).is_ok());
@@ -331,7 +334,9 @@ mod tests {
         let lease = server.shared.launchers.issue(Some(profile.id)).unwrap();
         let (member, _) = server
             .shared
-            .join(&format!("JOIN 11 guest testplayer - {ticket} {lease}"))
+            .join(&format!(
+                "JOIN {VERSION} guest testplayer - {ticket} {lease}"
+            ))
             .unwrap();
         drop(member);
         server.shared.launchers.0.lock().unwrap().remove(&lease);
@@ -340,7 +345,7 @@ mod tests {
             server
                 .shared
                 .join(&format!(
-                    "JOIN 11 guest testplayer - {ticket} {replacement}"
+                    "JOIN {VERSION} guest testplayer - {ticket} {replacement}"
                 ))
                 .is_ok()
         );
@@ -363,7 +368,7 @@ mod tests {
         let first_lease = server.shared.launchers.issue(Some(first.id)).unwrap();
         assert!(matches!(
             server.shared.join(&format!(
-                "JOIN 11 host first_player - {} {first_lease}",
+                "JOIN {VERSION} host first_player - {} {first_lease}",
                 tickets[0]
             )),
             Err(Error::BadFrame)
@@ -371,7 +376,7 @@ mod tests {
         let (_first, _) = server
             .shared
             .join(&format!(
-                "JOIN 11 guest first_player - {} {first_lease}",
+                "JOIN {VERSION} guest first_player - {} {first_lease}",
                 tickets[0]
             ))
             .unwrap();
@@ -380,7 +385,7 @@ mod tests {
             server
                 .shared
                 .join(&format!(
-                    "JOIN 11 guest second_player - {} {second_lease}",
+                    "JOIN {VERSION} guest second_player - {} {second_lease}",
                     tickets[1]
                 ))
                 .is_ok()

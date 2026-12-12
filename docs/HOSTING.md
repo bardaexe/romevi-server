@@ -690,40 +690,31 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | File | Belongs to | Holds |
 |---|---|---|
 | `db/profiles.redb` | the server | player profiles, sign-in keys, bans |
-| `db/world.sqlite` | the server | the shared world: clock, weather, entities |
+| `db/world.sqlite` | the server | the shared world: clock and weather |
 | `db/framework.sqlite` | your resources | what Lua resources save (KVP, characters, money) |
 
 Back up the `db` folder while the server is stopped (or use an SQLite-aware
-backup). The world stores its own
-identity, clock/weather configuration, entity IDs and last persisted poses.
-Entity ownership generations advance on handover and restart; late or replayed
-reports from previous owners cannot update the new owner's entity.
+backup). The world stores its own identity and clock/weather configuration.
 
-`--world-population population.json` (or `set world_population`) accepts a JSON
-array of measured spawn records: `key`, `kind`, `model`, `pose` (`position`,
-`heading` in radians, `velocity`) and `task`. Allowed kinds are `pedestrian`,
-`vehicle` and `police`; vehicles use `parked`, `drive` or `hold`, pedestrians use
-`wander` or `hold`. A stable key preserves a parked vehicle's saved location.
-Driving vehicles require a nonzero, verified pedestrian `driver_model` hash.
-The vehicle and driver share one identity, pose stream and ownership generation;
-parked vehicles and pedestrians omit that field. Changing the driver under an
-existing spawn key is rejected.
-Changed model/kind/task under the same key fails startup. Unknown or invalid
-model hashes must not be enabled without testing the title adapter.
+The shared world's population (`--world-population`, `set world_population`)
+and the fights between players' worlds (hostiles, hits, whose game runs the
+police) left with protocol 12. An old `set world_population` line is ignored
+with a warning; remove it.
 
-`endpoint_add_udp` enables authenticated, sequenced movement and world-state
-datagrams on the specified UDP port. The client negotiates this lane over TCP;
-its session credential authenticates packets and its TCP peer IP pins the source.
+`endpoint_add_udp` enables authenticated, sequenced movement datagrams on the
+specified UDP port. The client negotiates this lane over TCP; its session
+credential authenticates packets and its TCP peer IP pins the source.
 Reconnect rotates the credential. Individual packets stay under 1200 bytes;
 larger snapshots are bounded fragments, and incomplete/old frames are discarded.
 Sending backs off with delay/loss, and a three-second outage restores the reliable
-fallback. Login, resources, character saves, wounds and economy remain on TCP.
-This authenticates datagrams; it does not add transport encryption to the legacy
+fallback. Login, resources, events, pages, character saves and economy remain on
+TCP; what the server sends a player on its own (events, page messages, natives)
+comes over that player's push stream, the moment the server has it. This
+authenticates datagrams; it does not add transport encryption to the legacy
 TCP gameplay connection.
 
-The native population simulation adapter and measured population catalog remain
-integration work. A successful dedicated server build is not proof of working
-in-game traffic. Weather hash zero explicitly means unconfigured native weather.
+A successful dedicated server build is not proof of working in-game play.
+Weather hash zero explicitly means unconfigured native weather.
 Native character appearance/spawn and hiding the single-player missions online
 are also unfinished.
 

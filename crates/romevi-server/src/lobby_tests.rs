@@ -35,7 +35,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
         "JOIN 7 guest guest -",
         "JOIN 8 guest guest -",
         "JOIN 10 guest guest -",
-        "JOIN 12 guest guest -",
+        "JOIN 11 guest guest -",
+        "JOIN 13 guest guest -",
         "JOIN 3 guest guest -",
     ] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
@@ -224,87 +225,15 @@ fn members_get_checked_motion_and_only_nearby_players() {
     assert!(seen(&late).is_empty());
 }
 
-/// A hostile token at `x` for `NEARBY`.
-fn hostile(id: u32, x: f32) -> String {
-    let mut token = String::new();
-    romevi_session::Hostile {
-        id,
-        model: 0xc0,
-        transform: romevi_session::Transform::new([x, 0.0, 0.0], 0.0).expect("pose"),
-    }
-    .write(&mut token)
-    .expect("ascii");
-    token
-}
-
-#[test]
-fn hostiles_go_only_to_other_members_near_them_while_fresh() {
-    // Given: three members; a and b stand together, c far away.
-    let server = bind(4);
-    let lobby = &server.shared;
-    let a = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
-    let b = join(lobby, &format!("JOIN {VERSION} guest b -")).expect("b");
-    let c = join(lobby, &format!("JOIN {VERSION} guest c -")).expect("c");
-    let epoch = parse_snapshot(&lobby.state(None).expect("state"))
-        .expect("wire")
-        .world_epoch;
-    for (member, x) in [(&a, 0.0), (&b, 10.0), (&c, 1000.0)] {
-        lobby
-            .request(member, &format!("LOADED {epoch} free-roam"))
-            .expect("loaded");
-        lobby.request(member, &sync(epoch, 1, x)).expect("pose");
-    }
-    let seen_by = |member: &Member<'_>| {
-        parse_snapshot(&lobby.request(member, "POLL").expect("state"))
-            .expect("wire")
-            .hostiles
-    };
-
-    // When: a reports a cop beside it and one far beyond its reach.
-    let report = format!(
-        "NEARBY {epoch} 2 {} {}",
-        hostile(5, 20.0),
-        hostile(6, 900.0)
-    );
-    assert_eq!(lobby.request(&a, &report).expect("report"), "OK");
-
-    // Then: b sees the near cop as a's; a does not see its own; c is too far.
-    let near = seen_by(&b);
-    assert_eq!(near.len(), 1);
-    assert_eq!((near[0].owner, near[0].hostile.id), (a.id, 5));
-    assert!(seen_by(&a).is_empty());
-    assert!(seen_by(&c).is_empty());
-
-    // And: a report for another world, too many hostiles, or a stale one is not forwarded.
-    assert!(matches!(
-        lobby.request(&a, &format!("NEARBY {epoch} 9")),
-        Err(Error::BadFrame)
-    ));
-    lobby
-        .request(&a, &format!("NEARBY {} 1 {}", epoch + 1, hostile(7, 20.0)))
-        .expect("old world, ignored");
-    assert_eq!(seen_by(&b)[0].hostile.id, 5);
-    lobby
-        .lobby
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .seats
-        .get_mut(&a.id)
-        .expect("seat")
-        .nearby_at = Instant::now().checked_sub(validate::NEARBY_FRESH + Duration::from_millis(1));
-    assert!(seen_by(&b).is_empty());
-
-    // An empty report clears what a reported.
-    lobby.request(&a, &report).expect("again");
-    lobby
-        .request(&a, &format!("NEARBY {epoch} 0"))
-        .expect("none now");
-    assert!(seen_by(&b).is_empty());
-}
-
-fn sync_fighting(epoch: u64, sequence: u32, x: f32, health: u16, wanted: u8) -> String {
+/// A `SYNC` whose pose carries health, wanted level and action flags.
+fn sync_fighting(epoch: u64, sequence: u32, x: f32, health: u16, wanted: u8, flags: u16) -> String {
     let pose = romevi_session::Transform::new([x, 0.0, 0.0], 0.0)
         .expect("pose")
+        .with_action(romevi_session::Action {
+            flags,
+            ..romevi_session::Action::default()
+        })
+        .expect("action")
         .with_combat(Some(romevi_session::Combat {
             wanted,
             weapon: 0,
@@ -323,8 +252,8 @@ fn sync_fighting(epoch: u64, sequence: u32, x: f32, health: u16, wanted: u8) -> 
 }
 
 #[test]
-fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
-    // Given: a and b stand together, unhurt and not wanted.
+fn the_server_keeps_health_and_wanted_levels_and_crimes_done_together() {
+    // Given: a and b stand together, unhurt and not wanted; b is aiming.
     let server = bind(4);
     let lobby = &server.shared;
     let a = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
@@ -332,19 +261,23 @@ fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
     let epoch = parse_snapshot(&lobby.state(None).expect("state"))
         .expect("wire")
         .world_epoch;
-    for (member, x) in [(&a, 0.0), (&b, 10.0)] {
+    for member in [&a, &b] {
         lobby
             .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
-        lobby
-            .request(member, &sync_fighting(epoch, 1, x, 200, 0))
-            .expect("pose");
     }
-    let state = |member: &Member<'_>| {
-        parse_snapshot(&lobby.request(member, "POLL").expect("state")).expect("wire")
-    };
+    lobby
+        .request(&a, &sync_fighting(epoch, 1, 0.0, 200, 0, 0))
+        .expect("a");
+    lobby
+        .request(
+            &b,
+            &sync_fighting(epoch, 1, 10.0, 200, 0, romevi_session::action::AIMING),
+        )
+        .expect("b aims");
     let combat = |member: &Member<'_>, of: PlayerId| {
-        state(member)
+        parse_snapshot(&lobby.request(member, "POLL").expect("state"))
+            .expect("wire")
             .players
             .iter()
             .find(|player| player.id == of)
@@ -352,68 +285,24 @@ fn the_server_keeps_health_and_wanted_levels_and_judges_hits_between_worlds() {
             .expect("combat")
     };
 
-    // Player damage is applied in full.
+    // When: a's own world hurts it, and its game then claims full health at once.
     lobby
-        .request(&b, &format!("HITS {epoch} 1 p{}:40", a.id))
-        .expect("hit");
-    // Then: a's health is the server's, whatever a's game claims.
-    assert_eq!(combat(&a, a.id).health, 160);
+        .request(&a, &sync_fighting(epoch, 2, 0.0, 120, 0, 0))
+        .expect("a is hurt");
     lobby
-        .request(&a, &sync_fighting(epoch, 2, 0.0, 200, 3))
-        .expect("a claims full health and gets wanted");
+        .request(&a, &sync_fighting(epoch, 3, 0.0, 200, 0, 0))
+        .expect("a claims full health");
+    // Then: a's health is the server's, risen only as fast as it may.
     assert!(combat(&a, a.id).health < 200);
+    assert_eq!(combat(&b, a.id).health, combat(&a, a.id).health);
 
-    // Then: a is wanted more, so a's game runs the police around b too.
-    assert_eq!(state(&b).police_by, Some(a.id));
-    assert_eq!(state(&a).police_by, None);
-
-    // When: b shoots one of a's police.
+    // When: a's wanted level rises while b, who just aimed, stands near.
     lobby
-        .request(&a, &format!("NEARBY {epoch} 1 {}", hostile(5, 20.0)))
-        .expect("a's cop");
-    lobby
-        .request(&b, &format!("HITS {epoch} 2 h{}:5:80 h{}:6:80", a.id, a.id))
-        .expect("hits on a's cop");
-    // Then: a's game is told once to hurt that cop (the unknown one is dropped), and b is wanted.
-    let ordered = state(&a).wounds;
-    assert_eq!(ordered, vec![Wound { id: 5, amount: 80 }]);
-    assert!(state(&a).wounds.is_empty());
-    assert_eq!(combat(&b, b.id).wanted, 1);
-
-    // When: a's police hit b's stand-in; b's own game may not report that about a.
-    lobby
-        .request(&a, &format!("HITS {epoch} 1 l{}:500", b.id))
-        .expect("police hit b");
-    lobby
-        .request(&b, &format!("HITS {epoch} 1 l{}:500", a.id))
-        .expect("ignored");
-    // Then: b loses at most 50 for it, a nothing more.
-    assert_eq!(combat(&b, b.id).health, 150);
-
-    // When: a's wanted level rises while b, who just fought, stands near.
-    lobby
-        .request(&a, &sync_fighting(epoch, 3, 0.0, 200, 4))
+        .request(&a, &sync_fighting(epoch, 4, 0.0, 200, 3, 0))
         .expect("a's crime");
-    // Then: the crime is b's too.
-    assert_eq!(combat(&b, b.id).wanted, 4);
-
-    // When: a loses the police; b's level follows, since a's game ran b's police.
-    lobby
-        .request(&a, &sync_fighting(epoch, 4, 0.0, 200, 0))
-        .expect("a escapes");
-    assert_eq!(combat(&b, b.id).wanted, 0);
-
-    // And: bad hits are bad frames.
-    for bad in [
-        format!("HITS {epoch} 9"),
-        format!("HITS {epoch} 1 p{}:0", a.id),
-        format!("HITS {epoch} 1"),
-    ] {
-        assert!(
-            matches!(lobby.request(&b, &bad), Err(Error::BadFrame)),
-            "{bad}"
-        );
-    }
+    // Then: the crime is b's too, and b's game is told.
+    assert_eq!(combat(&a, a.id).wanted, 3);
+    assert_eq!(combat(&b, b.id).wanted, 3);
 }
 
 #[test]
@@ -462,79 +351,6 @@ fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
     }
     // A plain join still works next to profiles.
     assert!(join(&server.shared, &format!("JOIN {VERSION} guest plain -")).is_ok());
-}
-
-#[test]
-fn player_damage_can_be_lethal_and_the_dead_cannot_hit() {
-    let server = bind(2);
-    let shared = &server.shared;
-    let shooter = join(shared, &format!("JOIN {VERSION} guest shooter -")).unwrap();
-    let target = join(shared, &format!("JOIN {VERSION} guest target -")).unwrap();
-    let epoch = parse_snapshot(&shared.state(None).unwrap())
-        .unwrap()
-        .world_epoch;
-    for (member, x) in [(&shooter, 0.0), (&target, 10.0)] {
-        shared
-            .request(member, &format!("LOADED {epoch} free-roam"))
-            .unwrap();
-        shared
-            .request(member, &sync_fighting(epoch, 1, x, 200, 0))
-            .unwrap();
-    }
-    let health = |member: &Member<'_>, id: PlayerId| {
-        parse_snapshot(&shared.request(member, "POLL").unwrap())
-            .unwrap()
-            .players
-            .into_iter()
-            .find(|player| player.id == id)
-            .and_then(|player| player.motion?.transform?.combat())
-            .unwrap()
-            .health
-    };
-    shared
-        .request(&shooter, &format!("HITS {epoch} 1 p{}:40", target.id))
-        .unwrap();
-    assert_eq!(health(&target, target.id), 160);
-    shared
-        .request(&shooter, &format!("HITS {epoch} 1 p{}:200", target.id))
-        .unwrap();
-    assert_eq!(health(&target, target.id), 0);
-    shared
-        .request(&target, &format!("HITS {epoch} 1 p{}:100", shooter.id))
-        .unwrap();
-    assert_eq!(health(&shooter, shooter.id), 200);
-}
-
-#[test]
-fn self_damage_and_out_of_range_or_old_world_player_hits_are_refused() {
-    let server = bind(2);
-    let shared = &server.shared;
-    let shooter = join(shared, &format!("JOIN {VERSION} guest shooter -")).unwrap();
-    let target = join(shared, &format!("JOIN {VERSION} guest target -")).unwrap();
-    for (member, x) in [(&shooter, 0.0), (&target, 1000.0)] {
-        shared.request(member, "LOADED 0 free-roam").unwrap();
-        shared
-            .request(member, &sync_fighting(0, 1, x, 200, 0))
-            .unwrap();
-    }
-    for frame in [
-        format!("HITS 0 1 p{}:100", target.id),
-        format!("HITS 0 1 p{}:100", shooter.id),
-        format!("HITS 1 1 p{}:100", target.id),
-    ] {
-        shared.request(&shooter, &frame).unwrap();
-    }
-    for member in [&shooter, &target] {
-        let snapshot = parse_snapshot(&shared.request(member, "POLL").unwrap()).unwrap();
-        let health = snapshot
-            .players
-            .into_iter()
-            .find(|player| player.id == member.id)
-            .and_then(|player| player.motion?.transform?.combat())
-            .unwrap()
-            .health;
-        assert_eq!(health, 200);
-    }
 }
 
 #[test]

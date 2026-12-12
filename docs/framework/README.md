@@ -35,6 +35,23 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 6. While playing, the DLL pings the launcher every 2 seconds. When the launcher closes, the player
    leaves the server: online play needs the launcher open.
 
+## Push stream
+
+Two connections carry a session (protocol 12, `romevi-session/src/lib.rs`). On the first the
+session thread asks and the server answers: every 50 ms it sends the player's motion (`SYNC`,
+over UDP when the server offers it) and gets the other players back (`STATE`); it also sends
+events, packets and page downloads. On the second, the push stream (`LISTEN`, opened right
+after the join and again after the seat is taken back), the server sends the player what it
+has for it the moment it has it: resource events (`EVENTS`) and packets (`DATA`), and `PING`
+every 2 seconds when there is nothing else. Between two synchronisations the session thread
+waits on that stream instead of sleeping, so an order or a page message is handled as soon as
+it arrives, not at the next poll. On a local server a server event reaches the game in about
+0.3 ms; the frame tick then acts on it at its next frame.
+
+The stream ends when the seat is taken back on another connection or freed; the game opens it
+again (at most once a second). Nothing on it is asked for, so a server cannot make the game
+send anything by pushing.
+
 There is no single player and no in-game server browser: the game only ever starts into a server.
 
 The server owns the session: it orders, the game carries out and answers, and the game never
@@ -71,7 +88,7 @@ runs in the game's process:
 
 ```text
 server ── UI / BLOB (files by hash) ──────────────▶ romevi-client.dll ── page, messages, input ─▶ romevi-nui.exe
-       ── STATE "+n", PULL (messages, focus, replies) ▶   (session thread)                          (Servo, one view,
+       ── push stream: DATA (messages, focus, replies) ▶   (session thread)                          (Servo, one view,
        ◀─ PUSH (callbacks) ────────────────────────────                    ◀─ callbacks ──────────   a frame a resource)
                                                     compose.rs ◀── picture (shared memory, BGRA premultiplied)
                                                          │ romevi_present_v1: draws it into the frame
@@ -90,8 +107,8 @@ server ── UI / BLOB (files by hash) ─────────────�
 3. **Talk.** `SendNUIMessage` reaches the page as `postMessage`; the page's
    `fetch('https://<resource>/<name>')` is rerouted by a small script put first in every HTML
    file to the host's web server (with a token only the page knows), held there until the server
-   answers, and travels as a packet (`PUSH`). Packets from the server wait in a queue the game
-   empties with `PULL` when `STATE` ends with `+<count>`.
+   answers, and travels as a packet (`PUSH`). Packets from the server come over the player's
+   push stream (`DATA`) the moment the server has them; see "Push stream" below.
 4. **Picture and input.** The runtime knows nothing of pages. It calls two hooks of the DLL
    (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
    once a frame on both of its present paths (with frame generation too), hands over the

@@ -276,52 +276,6 @@ impl Motion {
     }
 }
 
-/// The most hostiles one player reports, and the most a player is sent.
-pub const MAX_HOSTILES: usize = 8;
-pub const MAX_HOSTILES_SHOWN: usize = 16;
-
-/// Someone in the reporting player's world who fights that player (police,
-/// an attacker), as that player's game sees them. Other players are shown a
-/// stand-in of them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Hostile {
-    /// The reporting game's own number for them, stable while they live
-    /// there; it only tells reports of the same one apart.
-    pub id: u32,
-    /// The title's model key of the character.
-    pub model: u64,
-    /// Where they are and what they do; a [`Ride`] when in a vehicle, a
-    /// [`Combat`] with what they aim at.
-    pub transform: Transform,
-}
-
-impl Hostile {
-    /// `id:model:` and the pose, with `:` between every field.
-    pub fn write(self, output: &mut String) -> Result<(), Error> {
-        use std::fmt::Write as _;
-        write!(output, "{}:{:x}", self.id, self.model).map_err(|_| Error::BadFrame)?;
-        self.transform.write(':', output)
-    }
-
-    /// Read one token [`Hostile::write`] wrote.
-    pub fn parse(token: &str) -> Result<Self, Error> {
-        let mut fields = token.split(':');
-        let id = parse_field(fields.next())?;
-        let model = u64::from_str_radix(fields.next().ok_or(Error::BadFrame)?, 16)
-            .map_err(|_| Error::BadFrame)?;
-        let first = fields.next().ok_or(Error::BadFrame)?;
-        let transform = Transform::parse(first, &mut fields)?;
-        if model == 0 || fields.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        Ok(Self {
-            id,
-            model,
-            transform,
-        })
-    }
-}
-
 fn write_ride(ride: Option<Ride>, output: &mut String) -> Result<(), Error> {
     use std::fmt::Write as _;
     let Some(ride) = ride else {
@@ -544,20 +498,5 @@ mod tests {
         for field in ["", "5", "5,-1,00000000"] {
             assert!(parse_ride(field).is_err(), "{field}");
         }
-    }
-
-    #[test]
-    fn a_hostile_is_one_token() {
-        let hostile = Hostile {
-            id: 0x4_0012,
-            model: 0x9a3f_11,
-            transform: full(),
-        };
-        let mut out = String::new();
-        hostile.write(&mut out).unwrap();
-        assert!(!out.contains(' '));
-        assert_eq!(Hostile::parse(&out).unwrap(), hostile);
-        assert!(Hostile::parse(&format!("{out}:extra")).is_err());
-        assert!(Hostile::parse(&out.replacen("9a3f11", "0", 1)).is_err());
     }
 }

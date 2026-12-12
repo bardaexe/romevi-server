@@ -1,7 +1,7 @@
-//! Headless protocol-10 resource test client, independent of the installed game.
+//! Headless resource test client, independent of the installed game.
 use romevi_script_loader::{Action, Output, Plugin};
 use romevi_session::{
-    Connection,
+    Connection, Pushed,
     resource::{Event, cache::Cache},
 };
 use std::{
@@ -28,13 +28,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for bundle in Cache::new(&home, &address.to_string())?.sync(&mut connection)? {
         output(&mut connection, plugin.start(&bundle)?)?;
     }
+    let listener = connection.listen()?;
     let start = Instant::now();
     while start.elapsed() < Duration::from_secs(10) {
-        for event in connection.snapshot()?.events {
-            output(&mut connection, plugin.event(&event)?)?;
+        connection.snapshot()?;
+        let next = Instant::now() + Duration::from_millis(50);
+        while let Some(pushed) = listener.wait(next.saturating_duration_since(Instant::now())) {
+            match pushed {
+                Pushed::Events(events) => {
+                    for event in events {
+                        output(&mut connection, plugin.event(&event)?)?;
+                    }
+                }
+                Pushed::Packets(_) => {}
+                Pushed::Closed(error) => return Err(error.into()),
+            }
         }
         output(&mut connection, plugin.tick(start.elapsed())?)?;
-        std::thread::sleep(Duration::from_millis(50));
     }
     Ok(())
 }

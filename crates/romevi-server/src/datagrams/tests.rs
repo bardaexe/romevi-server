@@ -1,9 +1,5 @@
 use super::*;
-use romevi_session::{
-    Connection, Motion, Transform,
-    datagram::{ENTITIES, MOTION, Reassembly},
-    shared_world::entities::{Kind, Pose, Spawn, State, Task, Update},
-};
+use romevi_session::{Connection, Motion, Transform, datagram::MOTION};
 fn pair(server: &Server) -> (Connection, Connection, thread::JoinHandle<()>) {
     let listener = server.listener.try_clone().unwrap();
     let shared = Arc::clone(&server.shared);
@@ -42,7 +38,12 @@ fn pair(server: &Server) -> (Connection, Connection, thread::JoinHandle<()>) {
     let deadline = Instant::now() + Duration::from_secs(5);
     while {
         let lobby = server.shared.lobby.lock().unwrap();
-        server.shared.world_players(&lobby).len() < 2
+        lobby
+            .players
+            .values()
+            .filter(|player| player.motion.is_some())
+            .count()
+            < 2
     } {
         assert!(Instant::now() < deadline, "the poses never arrived");
         thread::sleep(Duration::from_millis(5));
@@ -166,90 +167,6 @@ fn udp_rejects_replay_foreign_addresses_critical_commands_and_revoked_launchers(
         ),
         Err(Error::Launcher)
     ));
-    drop(first);
-    drop(second);
-    accept.join().unwrap();
-}
-#[test]
-fn large_world_state_crosses_real_udp_as_bounded_authenticated_fragments() {
-    let server = server();
-    let udp = server
-        .set_datagrams("127.0.0.1:0".parse().unwrap())
-        .unwrap();
-    server
-        .set_world(std::path::Path::new(":memory:"), None)
-        .unwrap();
-    let mut random = [0; 8];
-    getrandom::fill(&mut random).unwrap();
-    let path = std::env::temp_dir().join(format!(
-        "romevi-udp-population-{}.json",
-        u64::from_le_bytes(random)
-    ));
-    let spawns = (0u16..24)
-        .map(|index| Spawn {
-            key: format!("test-car-{index}"),
-            kind: Kind::Vehicle,
-            model: 0x1234,
-            driver_model: None,
-            pose: Pose {
-                position: [f32::from(index), 0.0, 0.0],
-                heading: 0.0,
-                velocity: [0.0; 3],
-            },
-            task: Task::Parked,
-        })
-        .collect::<Vec<_>>();
-    std::fs::write(&path, serde_json::to_vec(&spawns).unwrap()).unwrap();
-    server.set_population(&path).unwrap();
-    std::fs::remove_file(path).unwrap();
-    let (first, second, accept) = pair(&server);
-    let snapshot = romevi_session::parse_snapshot(&server.shared.state(None).unwrap()).unwrap();
-    let world = snapshot
-        .events
-        .iter()
-        .find(|event| event.name == "romevi:world")
-        .unwrap()
-        .args[0]["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let update = Update {
-        world: world.clone(),
-        capabilities: romevi_session::shared_world::entities::VEHICLES,
-        reports: Vec::new(),
-    };
-    let payload = format!(
-        "WORLD {}",
-        romevi_session::resource::encode(&serde_json::to_vec(&update).unwrap())
-    );
-    let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-    socket.connect(udp).unwrap();
-    socket
-        .set_read_timeout(Some(Duration::from_secs(3)))
-        .unwrap();
-    socket.send(&packet(&first, ENTITIES, 1, &payload)).unwrap();
-    let mut assembly = Reassembly::default();
-    let secret = datagram::key(first.channel_identity().2);
-    let mut bytes = [0; datagram::MTU + 1];
-    let mut received = 0;
-    let frame = loop {
-        let size = socket.recv(&mut bytes).unwrap();
-        assert!(size <= datagram::MTU);
-        received += 1;
-        let packet = datagram::decode(&bytes[..size], &secret).unwrap();
-        if let Some((lane, text)) = assembly.push(&packet, Instant::now()).unwrap() {
-            assert_eq!(lane, ENTITIES);
-            break text;
-        }
-        assert!(received <= usize::from(datagram::MAX_PARTS));
-    };
-    assert!(received > 1);
-    let state: State = serde_json::from_slice(
-        &romevi_session::resource::decode(frame.strip_prefix("WORLD ").unwrap()).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(state.world, world);
-    assert_eq!(state.entities.len(), 24);
     drop(first);
     drop(second);
     accept.join().unwrap();
