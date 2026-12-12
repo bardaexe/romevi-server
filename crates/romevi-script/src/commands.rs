@@ -8,28 +8,50 @@ impl Runtime {
         }
         let mut words = raw.split_whitespace();
         let name = words.next().unwrap_or_default().trim_start_matches('/');
-        let args: Vec<_> = words.collect();
+        let words: Vec<_> = words.collect();
         for resource in self.resources.values() {
-            let command = resource
-                .state
-                .lock()
-                .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                .commands
-                .get(name)
-                .cloned();
+            let (command, spec, players) = {
+                let state = resource
+                    .state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                (
+                    state.commands.get(name).cloned(),
+                    state.specs.get(name).cloned(),
+                    state.players.iter().map(|p| p.id).collect::<Vec<_>>(),
+                )
+            };
             if let Some((function, restricted)) = command {
                 if restricted && source != 0 && !authorized {
                     return Err(mlua::Error::runtime("restricted command"));
                 }
+                // A described command gets its words checked, and its options apart.
+                let parsed = match &spec {
+                    Some(spec) => spec
+                        .parse(name, &words, |id| players.contains(&id))
+                        .map_err(mlua::Error::runtime)?,
+                    None => crate::Parsed {
+                        args: words.iter().map(|w| (*w).to_owned()).collect(),
+                        options: Default::default(),
+                    },
+                };
                 let lua = &resource.vm.lua;
+                let options = lua.create_table()?;
+                for (key, value) in parsed.options {
+                    match value {
+                        Some(value) => options.set(key, value)?,
+                        None => options.set(key, true)?,
+                    }
+                }
                 lua.globals().set("source", source)?;
                 let thread = lua.create_thread(function)?;
                 let result = resource.vm.resume(
                     &thread,
                     MultiValue::from_vec(vec![
                         mlua::Value::Integer(i64::try_from(source).map_err(mlua::Error::external)?),
-                        mlua::Value::Table(lua.create_sequence_from(args)?),
+                        mlua::Value::Table(lua.create_sequence_from(parsed.args)?),
                         mlua::Value::String(lua.create_string(raw)?),
+                        mlua::Value::Table(options),
                     ]),
                 );
                 lua.globals().set("source", 0)?;
@@ -43,5 +65,13 @@ impl Runtime {
             }
         }
         Err(mlua::Error::runtime("unknown command"))
+    }
+}
+
+/// The usage text, when `error` refused a described command's words: fit to show the person.
+pub fn refusal(error: &mlua::Error) -> Option<&str> {
+    match error {
+        mlua::Error::RuntimeError(text) if text.contains("usage: ") => Some(text),
+        _ => None,
     }
 }

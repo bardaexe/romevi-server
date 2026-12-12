@@ -137,7 +137,10 @@ impl Service {
             .map_err(|_| Error::BadFrame)
             .and_then(|mut store| store.disconnect(id, players, Instant::now()))
         {
-            eprintln!("shared-world disconnect: {error}");
+            warn!(
+                "server",
+                "saving a player's place in the world failed: {error}"
+            );
         }
     }
     pub fn append(&self, frame: &mut String) -> Result<(), Error> {

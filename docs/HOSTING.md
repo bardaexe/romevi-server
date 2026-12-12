@@ -67,6 +67,9 @@ spawn points are all resources. It gives them these:
   (`RegisterCommand(name, handler, true)`) and `/kick`, `/ban`, `/unban` need an admin.
 - **Commands.** A client resource sends one with `ExecuteCommand("/name args")`;
   the answer to a refused or moderation command arrives as `romevi:commandReply`.
+  The server console runs them too (source `0`). See [Commands of your own](#commands-of-your-own).
+- **Variables.** `GetConvar(name, default)` and `GetConvarInt(name, default)` read
+  `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
   `romevi:teleport` with `[x, y, z]`.
 
@@ -95,7 +98,7 @@ WorkingDirectory=/home/romevi/server
 ExecStart=/home/romevi/server/romevi-server
 Restart=on-failure
 RestartSec=5
-# Ctrl-C equivalent: the server releases its license lease on SIGINT.
+# The server stops its resources and releases its license lease on SIGINT or SIGTERM.
 KillSignal=SIGINT
 TimeoutStopSec=20
 
@@ -104,7 +107,8 @@ WantedBy=multi-user.target
 ```
 
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now romevi`;
-`journalctl -u romevi -f` follows the console. Stop the service before
+`journalctl -u romevi -f` follows the log. Without a terminal the console reads one
+command per line from standard input and prints the log without colours. Stop the service before
 `auth-key` or a backup: only one process may open the account database.
 
 Releases: each push to `main` that changes the server builds the Windows and Linux packages
@@ -142,10 +146,13 @@ then add to server.cfg:
 set license_key "romevi_sk_..."
 ```
 
-On start the server opens a lease on the key, renews it every 30 seconds with
-its player count, and releases it on Ctrl-C. One key runs one server at a time:
-a second server on the same key waits up to 90 seconds (in case the first one
-crashed) and then refuses to start; a server whose lease is taken over stops.
+On start the server opens a lease on the key and renews it every 30 seconds with
+its player count. However it closes (`quit`, Ctrl+C, the window's close button, a
+service stop) it stops its resources and releases the lease, so the portal lists it
+as offline and its players' friends see them leave straight away. One key runs one
+server at a time: if the last run crashed without releasing it, a new server on the
+same key waits up to 90 seconds for the lease to end; a server whose lease is taken
+over stops.
 While licensed and listed, the server appears in the launcher's server list at
 the address it connects from, on the `endpoint_add_tcp` port. Player slots are capped by
 the owner's plan.
@@ -166,11 +173,79 @@ owner. The `sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner` and
 Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
 
-Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
-are checked. Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
+Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
 server. The supported Lua subset is standard Lua 5.4. FiveM-specific
 syntax, NUI/native calls, ACE permissions and third-party scripts need compatible
 host APIs; they are not automatically supported by this executable.
+
+## The console
+
+The server's window is its console. The log prints above a `romevi ›` prompt, one line
+each, with the time, the topic and what happened: players joining and leaving,
+resources starting and stopping, settings changing, the portal link, and (at `debug`
+and `trace`) hooks, commands and every event resources handle.
+
+- **Tab** opens the completions with a description of each: commands, then whatever
+  the command takes next (players by id and name, resources, settings, levels,
+  topics, a resource command's `--options`). Tab again moves through them.
+- The **grey hint** after the cursor shows what a command takes; **→** accepts the
+  rest of a command's name.
+- **↑** and **Ctrl+R** go back through earlier commands (kept in
+  `db/console_history.txt`). A known command shows green, an unknown one red.
+- **Ctrl+C** twice, **Ctrl+D** or `quit` stops the server cleanly.
+
+| Command | What it does |
+| --- | --- |
+| `help [command]` | Every command, or one command's arguments and options |
+| `status` | Name, address, players, resources, voice, uptime |
+| `players` | Who is on, their ids, admins and reconnecting players |
+| `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
+| `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
+| `resources` | Every resource: running, stopped, or why it failed |
+| `start`, `stop`, `restart`, `ensure <resource>`, `refresh` | Resources from their files; dependencies are checked |
+| `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | The server.cfg settings, changed live |
+| `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `GetConvar` |
+| `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |
+| `clear`, `quit` | Clear the screen; stop the server |
+
+`verbosity debug resource` shows more for one topic only; `verbosity default resource`
+puts it back. Topics: `server`, `portal`, `player`, `admin`, `resource`, `script`,
+`hook`, `event`, `command`, `setting`. `set verbosity debug` in server.cfg sets the
+level at start. `license_key`, endpoints, the directory and the world settings are
+read at start only: change them in server.cfg and restart. A variable whose name
+contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
+
+### Commands of your own
+
+`RegisterCommand(name, handler, restricted, spec)` adds a command players
+(`/name`) and the console can run. The optional `spec` describes it, so the console
+completes it, `help` explains it and wrong input is refused with its usage before
+the handler runs:
+
+```lua
+RegisterCommand("heal", function(source, args, raw, options)
+  local target = tonumber(args[1])
+  local amount = tonumber(args[2] or "100")
+  -- options.silent is true when --silent was given; options.reason is its text
+end, true, {
+  help = "Heal a player",
+  params = {
+    { name = "player", type = "player", help = "Who to heal" },
+    { name = "amount", type = "number", optional = true, help = "Health to give (100)" },
+  },
+  options = {
+    { name = "silent", help = "Do not tell them" },
+    { name = "reason", value = "text", help = "Logged with the heal" },
+  },
+})
+```
+
+A param's `type` is `string` (the default), `number`, `player` (an id on the
+server), `resource`, `boolean` or `text` (the rest of the line; last only).
+`optional` params come after the required ones, and `choices = { "a", "b" }` limits
+a param to those words. Options are `--name` flags, or `--name value` /
+`--name=value` when they have a `value`. Names are letters, digits, `_` and `-`.
+`source` is `0` when the console runs the command.
 
 ## Persistence and shared world
 

@@ -2,7 +2,7 @@ use std::{env, net::SocketAddr, path::PathBuf, sync::Arc};
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use romevi_server::{Server, ServerOptions, portal};
+use romevi_server::{Server, ServerOptions, error, info, portal, warn};
 use romevi_session::{DEFAULT_ADDRESS, MODE};
 
 #[derive(Debug, Parser)]
@@ -145,7 +145,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     } = options;
     let mut settings = match config.or_else(find_config) {
         Some(path) => {
-            eprintln!("Config · {}", path.display());
+            info!("server", "reading {}", path.display());
             romevi_server::config::Settings::load(&path)?
         }
         None => anyhow::bail!(
@@ -198,8 +198,9 @@ fn serve(options: ServeOptions) -> Result<()> {
             "the license's plan allows {} players; a server needs 2",
             lease.max_players
         );
-        println!(
-            "Player slots capped at {} by the license's plan",
+        warn!(
+            "portal",
+            "the license's plan allows {} player slots; server.cfg asked for {capacity}",
             lease.max_players
         );
         capacity = lease.max_players;
@@ -229,8 +230,13 @@ fn serve(options: ServeOptions) -> Result<()> {
     if let Some(path) = world_population {
         server.set_population(&path)?;
     }
+    server.set_slot_limit(lease.max_players);
+    server.set_convars(std::mem::take(&mut settings.convars));
     if settings.starts.is_empty() {
-        eprintln!("server.cfg starts no resources; add `ensure <name>` lines to run some");
+        warn!(
+            "resource",
+            "server.cfg starts no resources; add `ensure <name>` lines to run some"
+        );
     }
     server.set_resources_with_assets(
         settings.resources,
@@ -238,25 +244,29 @@ fn serve(options: ServeOptions) -> Result<()> {
         settings.starts,
         assets,
     )?;
-    server.resource_console()?;
     if let Some(radius) = voice_radius {
         server.set_voice(radius)?;
     }
     let udp = udp_listen
         .map(|address| server.set_datagrams(address))
         .transpose()?;
-    println!(
+    info!(
+        "server",
         "{} on {} · {} slots",
         name.as_deref().unwrap_or("ROME VI dedicated server"),
         server.local_addr()?,
         capacity
     );
     if let Some(address) = udp {
-        println!("Authenticated UDP state on {address}; reliable control remains on TCP");
+        info!(
+            "server",
+            "player state over UDP on {address}; the connection itself stays on TCP"
+        );
     }
     let profiles = open_accounts(&accounts, blocked_names.as_deref(), Some(portal_url))?;
-    println!(
-        "Player profiles · {} · sign-in key {} · accounts from {}",
+    romevi_server::debug!(
+        "player",
+        "profiles in {} · sign-in key {} · accounts from {}",
         accounts.display(),
         profiles.public_key(),
         profiles.portal()
@@ -264,25 +274,71 @@ fn serve(options: ServeOptions) -> Result<()> {
     server.set_accounts(profiles);
     if let Some(directory) = directory {
         server.advertise(directory, public_game_port)?;
-        println!(
-            "Advertising to directory {directory}; online access uses accounts and live launcher sessions"
-        );
+        info!("server", "advertising to the directory at {directory}");
     }
     // The license's owner is always an admin; permissions.cfg names any others.
     if lease.owner.is_none() {
-        eprintln!(
-            "The portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
+        warn!(
+            "admin",
+            "the portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
         );
     }
     server.set_admins(lease.owner.clone(), settings.admins.clone());
     server.keep_lease(license.clone(), report, lease)?;
-    ctrlc::set_handler(move || {
-        license.release();
-        std::process::exit(0);
-    })
-    .context("installing the shutdown handler")?;
-    println!("Licensed · listed on the portal while running");
-    server.run().context("running the dedicated server")
+    // Every way of closing stops the resources and frees the license at once, so the portal
+    // shows the server offline and its players' friends see them leave straight away.
+    let stop = Arc::new(Shutdown {
+        resources: server.handle(),
+        license,
+        started: std::sync::atomic::AtomicBool::new(false),
+    });
+    let on_signal = Arc::clone(&stop);
+    ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
+        .context("installing the shutdown handler")?;
+    let on_quit = Arc::clone(&stop);
+    let history = accounts.parent().map(|db| db.join("console_history.txt"));
+    server.console(history, Arc::new(move |why: &str| on_quit.close(why, 0)))?;
+    info!("portal", "licensed · listed on the portal while running");
+    info!("server", "ready · type help for commands, quit to stop");
+    if let Err(error) = server.run().context("running the dedicated server") {
+        error!("server", "{error:#}");
+        stop.close("it failed", 1);
+    }
+    stop.close("the server stopped", 0)
+}
+
+/// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
+struct Shutdown {
+    resources: romevi_server::console::Handle,
+    license: Arc<portal::Portal>,
+    started: std::sync::atomic::AtomicBool,
+}
+
+impl Shutdown {
+    fn close(&self, why: &str, code: i32) -> ! {
+        use std::sync::atomic::Ordering;
+        if self.started.swap(true, Ordering::AcqRel) {
+            // Someone else is closing it; wait for them to exit.
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
+        info!("server", "stopping ({why})");
+        // Windows gives a closing console window about five seconds: free the license first,
+        // while the resources stop.
+        let license = Arc::clone(&self.license);
+        let released = std::thread::spawn(move || license.release());
+        if !self
+            .resources
+            .stop_resources(std::time::Duration::from_secs(3))
+        {
+            warn!("resource", "not every resource stopped in time");
+        }
+        let _ = released.join();
+        info!("server", "stopped");
+        romevi_server::console::restore_terminal();
+        std::process::exit(code);
+    }
 }
 
 /// server.cfg in the current folder, else next to the program (opened by double-click).

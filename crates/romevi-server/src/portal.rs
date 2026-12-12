@@ -164,11 +164,26 @@ impl Portal {
 
     /// Ends the lease so the key is free at once; otherwise it expires on its own.
     pub fn release(&self) {
-        if let Err(error) = self.post(
-            "/api/v1/game/release",
-            &json!({ "instance_id": self.instance }),
-        ) {
-            eprintln!("Releasing the license lease: {error}");
+        // Quick or not at all: a closing window gives the process seconds.
+        let body = json!({ "instance_id": self.instance }).to_string();
+        let response = self
+            .agent
+            .post(format!("{}/api/v1/game/release", self.base))
+            .config()
+            .timeout_global(Some(Duration::from_secs(4)))
+            .build()
+            .header("authorization", self.authorization.as_str())
+            .content_type("application/json")
+            .send(body.as_bytes());
+        match reply(response) {
+            Ok(_) => info!(
+                "portal",
+                "released the license · the portal shows this server offline now"
+            ),
+            Err(error) => warn!(
+                "portal",
+                "could not release the license ({error}); the portal frees it within 90 s"
+            ),
         }
     }
 
@@ -380,13 +395,14 @@ pub fn open_lease(portal: &Portal, report: &Report) -> anyhow::Result<Lease> {
             Ok(lease) => return Ok(lease),
             Err(PortalError::InUse) if started.elapsed() < Duration::from_secs(100) => {
                 if attempts == 0 {
-                    eprintln!(
-                        "This license key is in use. If that was this server's last run, its lease ends within 90 seconds; waiting..."
+                    warn!(
+                        "portal",
+                        "this license key is in use. If that was this server's last run and it did not close cleanly, its lease ends within 90 seconds; waiting..."
                     );
                 }
             }
             Err(PortalError::Unavailable(why)) if attempts < 5 => {
-                eprintln!("Portal unreachable ({why}); retrying")
+                warn!("portal", "the portal is unreachable ({why}); retrying")
             }
             Err(error) => return Err(error.into()),
         }
@@ -404,8 +420,9 @@ pub fn load_assets(portal: &Portal) -> anyhow::Result<Assets> {
         let files = portal
             .fetch(&asset)
             .with_context(|| format!("asset {}", asset.name))?;
-        println!(
-            "Portal asset {} v{} · {} files",
+        info!(
+            "portal",
+            "asset {} v{} · {} files",
             asset.name,
             asset.version,
             files.len()
@@ -443,25 +460,31 @@ impl Server {
                 drop(shared);
                 let result = match portal.heartbeat(players, capacity, &accounts) {
                     Err(PortalError::LeaseLost) => {
-                        eprintln!("License lease lost; reopening it");
+                        warn!("portal", "the license lease was lost; reopening it");
                         portal.start(&report, players)
                     }
                     other => other,
                 };
                 match result {
                     Ok(fresh) => {
+                        debug!(
+                            "portal",
+                            "heartbeat · {players}/{capacity} players · {} signed in",
+                            accounts.len()
+                        );
                         lease = fresh;
                         renewed = Instant::now();
                         next = renewed + lease.heartbeat;
                     }
                     Err(PortalError::InUse) => {
-                        eprintln!("Another server is running on this license key; stopping.");
+                        error!("portal", "another server is running on this license key; stopping");
+                        crate::console::restore_terminal();
                         std::process::exit(3);
                     }
                     Err(error) => {
-                        eprintln!("License heartbeat failed: {error}");
+                        warn!("portal", "heartbeat failed: {error}");
                         if renewed.elapsed() > lease.lease {
-                            eprintln!("The lease has expired; this server is no longer listed until the portal answers.");
+                            warn!("portal", "the lease has expired; this server is not listed until the portal answers");
                         }
                         next = Instant::now() + Duration::from_secs(10).min(lease.heartbeat);
                     }

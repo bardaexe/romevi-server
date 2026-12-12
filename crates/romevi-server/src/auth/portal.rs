@@ -66,7 +66,10 @@ impl PortalKeys {
                     .map_err(anyhow::Error::from)
                     .and_then(|text| store.save_portal_keys(&text))
                 {
-                    eprintln!("Could not keep the portal's sign-in keys: {error:#}");
+                    warn!(
+                        "player",
+                        "could not keep the portal's sign-in keys: {error:#}"
+                    );
                 }
             }
             Err(error) => {
@@ -81,8 +84,9 @@ impl PortalKeys {
                     .flatten()
                     .filter_map(|(kid, x)| Some((kid, unhex32(&x)?)))
                     .collect();
-                eprintln!(
-                    "Could not fetch the portal's sign-in keys ({error:#}); using {} kept from an earlier start",
+                warn!(
+                    "player",
+                    "could not fetch the portal's sign-in keys ({error:#}); using {} kept from an earlier start",
                     kept.len()
                 );
                 this.keys
@@ -144,8 +148,9 @@ impl PortalKeys {
             return Some(*key);
         }
         if let Err(error) = self.refetch() {
-            eprintln!(
-                "A sign-in names an unknown portal key; fetching the keys again failed: {error:#}"
+            warn!(
+                "player",
+                "a sign-in names an unknown portal key; fetching the keys again failed: {error:#}"
             );
         }
         self.keys

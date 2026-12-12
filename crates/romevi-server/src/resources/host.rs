@@ -41,7 +41,10 @@ impl Drop for Host {
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             if let Some(world) = shared.world.get() {
                 if let Err(error) = world.prune_resources(&[]) {
-                    eprintln!("Resource population shutdown failed: {error:#}");
+                    error!(
+                        "resource",
+                        "cleaning up resource population failed: {error:#}"
+                    );
                 }
             }
         }
@@ -87,6 +90,10 @@ impl Host {
     ) -> anyhow::Result<Self> {
         let loaded = catalog::load_with_assets(&root, &starts, &assets);
         let mut runtime = Runtime::new(Side::Server);
+        // The server's variables (server.cfg `set`, the console), for GetConvar.
+        if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
+            runtime.use_convars(std::sync::Arc::clone(&shared.convars));
+        }
         storage::install_with_world(&mut runtime, storage::open(&database)?, world.clone());
         let mut host = Self {
             world,
@@ -137,13 +144,62 @@ impl Host {
                     .map_err(|error| error.to_string()),
             };
             match started {
-                Ok(()) => self.bundles.push(bundle),
+                Ok(()) => {
+                    info!("resource", "{name} started{}", describe(&bundle));
+                    self.bundles.push(bundle);
+                }
                 Err(reason) => self.failed.push((name, reason)),
             }
         }
         for (name, reason) in &self.failed {
-            eprintln!("Resource {name} is not running: {reason}");
+            error!("resource", "{name} did not start: {reason}");
         }
+    }
+
+    /// Stop every running resource, dependants first: before the server closes.
+    pub fn stop_all(&mut self) {
+        for bundle in std::mem::take(&mut self.bundles).iter().rev() {
+            let name = &bundle.client.info.name;
+            match self.runtime.stop(name) {
+                Ok(()) => info!("resource", "{name} stopped"),
+                Err(error) => error!("resource", "{name} did not stop cleanly: {error}"),
+            }
+        }
+    }
+
+    /// The resources the console knows: running, failed, and the rest it could start.
+    pub fn states(&self) -> Vec<crate::console::ResourceState> {
+        use crate::console::{ResourceState, State};
+        let running = self.runtime.names();
+        let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
+        if let Ok(entries) = std::fs::read_dir(&self.root) {
+            for entry in entries.flatten() {
+                if entry.path().join("manifest.lua").is_file()
+                    && let Some(name) = entry.file_name().to_str()
+                {
+                    names.insert(name.to_owned());
+                }
+            }
+        }
+        names.extend(running.iter().cloned());
+        names.extend(self.failed.iter().map(|(name, _)| name.clone()));
+        names
+            .into_iter()
+            .map(|name| {
+                let state = if running.contains(&name) {
+                    State::Running
+                } else if let Some((_, why)) = self.failed.iter().find(|(n, _)| *n == name) {
+                    State::Failed(why.clone())
+                } else {
+                    State::Stopped
+                };
+                ResourceState {
+                    from_portal: self.assets.contains_key(&name),
+                    name,
+                    state,
+                }
+            })
+            .collect()
     }
     fn prune_population(&self) -> anyhow::Result<()> {
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
@@ -320,9 +376,26 @@ impl Host {
                         }
                         return Ok("OK".into());
                     }
-                    if let Err(error) = self.runtime.command(source, command, authorized) {
-                        eprintln!("Player command refused: {error}");
-                        self.reply(source, NOT_PERMITTED);
+                    let who = self
+                        .players
+                        .get(&source)
+                        .map_or_else(|| format!("player {source}"), |p| p.name.clone());
+                    match self.runtime.command(source, command, authorized) {
+                        Ok(()) => info!("command", "{who} · #{source} ran {command}"),
+                        Err(error) => {
+                            // A described command's usage helps them; anything else stays vague.
+                            if let Some(usage) = romevi_script::refusal(&error) {
+                                debug!("command", "{who} · #{source} ran {command}: {usage}");
+                                let usage = usage.to_owned();
+                                self.reply(source, &usage);
+                            } else {
+                                debug!(
+                                    "command",
+                                    "{who} · #{source} ran {command}: refused ({error})"
+                                );
+                                self.reply(source, NOT_PERMITTED);
+                            }
+                        }
                     }
                     return Ok("OK".into());
                 }
@@ -394,7 +467,10 @@ impl Host {
                             if target == -1 || u64::try_from(target).ok() == Some(*id) {
                                 if queue.len() == resource::MAX_PENDING {
                                     queue.pop_front();
-                                    eprintln!("Script event queue overflow: player={id}");
+                                    warn!(
+                                        "event",
+                                        "player {id}'s event queue is full; the oldest event was dropped"
+                                    );
                                 }
                                 queue.push_back(event.clone());
                             }
@@ -425,8 +501,9 @@ impl Host {
                                     },
                                 }));
                             } else {
-                                eprintln!(
-                                    "Resource attempted a player removal with an invalid reason"
+                                warn!(
+                                    "script",
+                                    "a resource tried to drop a player with an invalid reason"
                                 );
                             }
                         }
@@ -435,7 +512,10 @@ impl Host {
                         if let Some(queue) = self.queues.get_mut(&player) {
                             if queue.len() == resource::MAX_PENDING {
                                 queue.pop_front();
-                                eprintln!("Script event queue overflow: player={player}");
+                                warn!(
+                                    "event",
+                                    "player {player}'s event queue is full; the oldest event was dropped"
+                                );
                             }
                             queue.push_back(Event {
                                 name: TELEPORT.into(),
@@ -451,7 +531,10 @@ impl Host {
                     } => {
                         drops.push(WorldAction::Despawn(player));
                         let Some(spawn) = super::entry::pose(position, heading) else {
-                            eprintln!("Spawn refused: player={player} is not placed on the map");
+                            warn!(
+                                "script",
+                                "spawn refused: player {player} is not placed on the map"
+                            );
                             continue;
                         };
                         if !self.queues.contains_key(&player) {
@@ -466,7 +549,7 @@ impl Host {
                                     queue.push_back(event);
                                 }
                             }
-                            Err(error) => eprintln!("Spawn refused: {}", error.code()),
+                            Err(error) => warn!("script", "spawn refused: {}", error.code()),
                         }
                     }
                     Outbound::Despawn { player } => {
@@ -474,15 +557,50 @@ impl Host {
                         drops.push(WorldAction::Despawn(player));
                     }
                     Outbound::Server(_) => {}
-                    Outbound::Log { resource, message } => eprintln!("[Lua {resource}] {message}"),
+                    Outbound::Log { resource, message } => {
+                        info!("script", "{resource} · {message}")
+                    }
                 }
             }
         }
         for error in self.runtime.errors.drain(..) {
-            eprintln!("Script callback failed: {error}");
+            error!("script", "{error}");
+        }
+        for hook in self.runtime.hooks() {
+            match hook.kind {
+                romevi_script::HookKind::Event => {
+                    debug!("hook", "{} handles event {}", hook.resource, hook.name)
+                }
+                romevi_script::HookKind::NetEvent => {
+                    debug!(
+                        "hook",
+                        "{} takes net event {} from players", hook.resource, hook.name
+                    )
+                }
+                romevi_script::HookKind::Command => {
+                    debug!("hook", "{} registered command {}", hook.resource, hook.name)
+                }
+            }
+        }
+        for event in self.runtime.dispatched() {
+            let from = event
+                .source
+                .filter(|s| *s != 0)
+                .map(|s| format!(" from #{s}"))
+                .unwrap_or_default();
+            trace!(
+                "event",
+                "{}{from} · {} handler{}",
+                event.event,
+                event.handlers,
+                if event.handlers == 1 { "" } else { "s" }
+            );
         }
         if let Err(error) = self.prune_population() {
-            eprintln!("Resource population cleanup failed: {error:#}");
+            error!(
+                "resource",
+                "cleaning up resource population failed: {error:#}"
+            );
         }
         drops
     }
@@ -495,39 +613,30 @@ impl Host {
         }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
-            ["stop", name] => {
-                if self.bundles.iter().any(|b| {
-                    self.runtime.names().contains(&b.client.info.name)
-                        && b.manifest.dependencies.iter().any(|d| d == name)
-                }) {
-                    anyhow::bail!("resource has running dependants");
-                }
-                self.runtime.stop(name)?;
-                self.prune_population()?;
+            ["stop", name] => self.stop_one(name)?,
+            ["start", name] => self.start_one(name)?,
+            ["restart", name] => {
+                self.stop_one(name)?;
+                self.start_one(name)?;
             }
-            ["start", name] => {
-                for bundle in &self.bundles {
-                    if bundle.client.info.name == *name {
-                        if bundle
-                            .manifest
-                            .dependencies
-                            .iter()
-                            .any(|d| !self.runtime.names().contains(d))
-                        {
-                            anyhow::bail!("start dependencies first");
-                        }
-                        self.runtime.start(&bundle.scripts, None)?;
-                        self.runtime
-                            .set_players(&self.players.values().cloned().collect::<Vec<_>>());
-                        return Ok(());
-                    }
+            ["ensure", name] => {
+                if self.running(name) {
+                    self.stop_one(name)?;
                 }
-                anyhow::bail!("unknown resource");
+                self.start_one(name)?;
             }
-            ["refresh"] | ["restart", _] => {
+            ["refresh"] => {
+                info!(
+                    "resource",
+                    "refreshing: every resource restarts from its files"
+                );
                 let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
                 for bundle in std::mem::take(&mut self.bundles).iter().rev() {
-                    self.runtime.stop(&bundle.client.info.name)?;
+                    let name = &bundle.client.info.name;
+                    if self.running(name) {
+                        self.runtime.stop(name)?;
+                        debug!("resource", "{name} stopped");
+                    }
                 }
                 self.start_loaded(loaded);
                 let players = self.players.values().cloned().collect();
@@ -536,7 +645,65 @@ impl Host {
             }
             _ => {
                 self.runtime.command(0, line, true)?;
+                info!("command", "console ran {line}");
             }
+        }
+        Ok(())
+    }
+
+    fn running(&self, name: &str) -> bool {
+        self.runtime.names().iter().any(|n| n == name)
+    }
+
+    fn stop_one(&mut self, name: &str) -> anyhow::Result<()> {
+        if !self.running(name) {
+            anyhow::bail!("{name} is not running");
+        }
+        if let Some(dependant) = self.bundles.iter().find(|b| {
+            self.running(&b.client.info.name) && b.manifest.dependencies.iter().any(|d| d == name)
+        }) {
+            anyhow::bail!(
+                "{} depends on {name}; stop it first",
+                dependant.client.info.name
+            );
+        }
+        self.runtime.stop(name)?;
+        self.prune_population()?;
+        info!("resource", "{name} stopped");
+        Ok(())
+    }
+
+    /// Loads `name` again from its files (or the portal's copy) and starts it.
+    fn start_one(&mut self, name: &str) -> anyhow::Result<()> {
+        if self.running(name) {
+            anyhow::bail!("{name} is already running");
+        }
+        let loaded = catalog::load_with_assets(&self.root, &[name.to_owned()], &self.assets);
+        if let Some((_, why)) = loaded.failed.iter().find(|(n, _)| n == name) {
+            anyhow::bail!("{name} did not load: {why}");
+        }
+        let bundle = loaded
+            .bundles
+            .into_iter()
+            .find(|b| b.client.info.name == name)
+            .ok_or_else(|| anyhow::anyhow!("there is no resource called {name}"))?;
+        if let Some(missing) = bundle
+            .manifest
+            .dependencies
+            .iter()
+            .find(|d| !self.running(d))
+        {
+            anyhow::bail!("{name} depends on {missing}; start it first");
+        }
+        self.runtime.start(&bundle.scripts, None)?;
+        self.runtime
+            .set_players(&self.players.values().cloned().collect::<Vec<_>>());
+        info!("resource", "{name} started{}", describe(&bundle));
+        self.failed.retain(|(n, _)| n != name);
+        self.bundles.retain(|b| b.client.info.name != name);
+        self.bundles.push(bundle);
+        if !self.starts.iter().any(|n| n == name) {
+            self.starts.push(name.to_owned());
         }
         Ok(())
     }
@@ -544,7 +711,7 @@ impl Host {
     /// The answer to a player's command (the server console prints it). A resource shows it.
     pub(super) fn reply(&mut self, player: u64, text: &str) {
         if player == 0 {
-            eprintln!("{text}");
+            info!("admin", "{text}");
             return;
         }
         if let Some(queue) = self.queues.get_mut(&player) {
@@ -556,5 +723,14 @@ impl Host {
                 args: vec![serde_json::json!(text)],
             });
         }
+    }
+}
+
+/// " · 2 scripts": what a started resource runs, for the log.
+fn describe(bundle: &Bundle) -> String {
+    match bundle.manifest.server_scripts.len() + bundle.manifest.shared_scripts.len() {
+        0 => String::new(),
+        1 => " · 1 script".to_owned(),
+        n => format!(" · {n} scripts"),
     }
 }

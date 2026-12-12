@@ -7,9 +7,33 @@ pub(crate) fn install(
     resource: &Resource,
     context: (&str, Side),
     game: Option<Arc<dyn Game>>,
+    convars: crate::Convars,
 ) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let globals = lua.globals();
+    let store = Arc::clone(&convars);
+    globals.set(
+        "GetConvar",
+        lua.create_function(move |_, (name, fallback): (String, Option<String>)| {
+            let value = store
+                .read()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .get(&name)
+                .cloned();
+            Ok(value.or(fallback).unwrap_or_default())
+        })?,
+    )?;
+    globals.set(
+        "GetConvarInt",
+        lua.create_function(move |_, (name, fallback): (String, Option<i64>)| {
+            let value = convars
+                .read()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .get(&name)
+                .and_then(|v| v.trim().parse::<i64>().ok());
+            Ok(value.or(fallback).unwrap_or(0))
+        })?,
+    )?;
     crate::output::install(resource, context.0)?;
     let citizen = lua.create_table()?;
     citizen.set(
@@ -36,6 +60,7 @@ pub(crate) fn install(
             i64::try_from(milliseconds).map_err(mlua::Error::external)
         })?,
     )?;
+    let owner = context.0.to_owned();
     let state = Arc::clone(&resource.state);
     globals.set(
         "AddEventHandler",
@@ -46,10 +71,12 @@ pub(crate) fn install(
             if state.handlers.values().map(Vec::len).sum::<usize>() >= 256 {
                 return Err(mlua::Error::runtime("handler limit"));
             }
+            state.hooked(&owner, crate::HookKind::Event, &name);
             state.handlers.entry(name).or_default().push(handler);
             Ok(())
         })?,
     )?;
+    let owner = context.0.to_owned();
     let state = Arc::clone(&resource.state);
     globals.set(
         "RegisterNetEvent",
@@ -62,6 +89,7 @@ pub(crate) fn install(
                 return Err(mlua::Error::runtime("net event limit"));
             }
             state.net.insert(name.clone());
+            state.hooked(&owner, crate::HookKind::NetEvent, &name);
             if let Some(handler) = handler {
                 state.handlers.entry(name).or_default().push(handler);
             }
@@ -117,7 +145,7 @@ pub(crate) fn install(
         )?;
     }
     if context.1 == Side::Server {
-        crate::api::players(resource)?;
+        crate::api::players(resource, context.0)?;
     } else {
         commands(resource)?;
     }
@@ -146,7 +174,8 @@ pub(crate) fn install(
     globals.set("json", json)
 }
 
-fn players(resource: &Resource) -> mlua::Result<()> {
+fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
+    let name = name.to_owned();
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     lua.globals().set(
@@ -291,18 +320,50 @@ fn players(resource: &Resource) -> mlua::Result<()> {
             Ok(())
         })?,
     )?;
+    let owner = name.clone();
     let state = Arc::clone(&resource.state);
     lua.globals().set(
         "RegisterCommand",
         lua.create_function(
-            move |_, (name, handler, restricted): (String, Function, bool)| {
+            move |lua,
+                  (name, handler, restricted, spec): (
+                String,
+                Function,
+                Option<bool>,
+                Option<Value>,
+            )| {
+                let name = name.trim_start_matches('/').to_owned();
+                if name.is_empty()
+                    || name.len() > 64
+                    || name.chars().any(|c| c.is_whitespace() || c.is_control())
+                {
+                    return Err(mlua::Error::runtime("a command name is one word"));
+                }
+                // The fourth argument describes it for the console: help, params, options.
+                let spec = match spec {
+                    None | Some(Value::Nil) => None,
+                    Some(value) => {
+                        let spec: crate::CommandSpec = lua.from_value(value)?;
+                        spec.check().map_err(|why| {
+                            mlua::Error::runtime(format!("command {name}: {why}"))
+                        })?;
+                        Some(spec)
+                    }
+                };
                 let mut state = state
                     .lock()
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                if state.commands.len() >= 64 {
+                if state.commands.len() >= 64 && !state.commands.contains_key(&name) {
                     return Err(mlua::Error::runtime("command limit"));
                 }
-                state.commands.insert(name, (handler, restricted));
+                state.hooked(&owner, crate::HookKind::Command, &name);
+                match spec {
+                    Some(spec) => state.specs.insert(name.clone(), spec),
+                    None => state.specs.remove(&name),
+                };
+                state
+                    .commands
+                    .insert(name, (handler, restricted.unwrap_or(false)));
                 Ok(())
             },
         )?,

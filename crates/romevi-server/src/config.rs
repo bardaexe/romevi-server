@@ -34,6 +34,8 @@ pub struct Settings {
     /// `add_principal identifier.account:<id> group.admin` (usually in permissions.cfg).
     /// The server's owner is always an admin and needs no line.
     pub admins: Vec<String>,
+    /// Any other `set name "value"`: variables resources read with `GetConvar`.
+    pub convars: Vec<(String, String)>,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.
@@ -231,15 +233,27 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(settings.starts, ["base", "core"]);
+        // Any other setting is a variable resources read with GetConvar.
+        settings
+            .directive(
+                root,
+                &[
+                    "set".into(),
+                    "mysql_connection_string".into(),
+                    "secret".into(),
+                ],
+                &mut stack,
+            )
+            .unwrap();
+        assert_eq!(
+            settings.convars,
+            [("mysql_connection_string".to_owned(), "secret".to_owned())]
+        );
         assert!(
             settings
                 .directive(
                     root,
-                    &[
-                        "set".into(),
-                        "mysql_connection_string".into(),
-                        "secret".into()
-                    ],
+                    &["set".into(), "two words".into(), "x".into()],
                     &mut stack
                 )
                 .is_err()
@@ -329,7 +343,8 @@ mod tests {
 /// A server page setting from an older server.cfg: the page is set in the portal now (Manage
 /// servers), so the line is skipped with a note instead of stopping the server.
 fn moved_to_portal(what: &str) {
-    eprintln!(
+    warn!(
+        "setting",
         "server.cfg: {what} is ignored; set the server's page in the portal under Manage servers"
     );
 }

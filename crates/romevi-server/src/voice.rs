@@ -18,6 +18,31 @@ impl Server {
 }
 
 impl Shared {
+    /// How far voices carry; none while voice is off.
+    pub(crate) fn voice_radius(&self) -> Option<f32> {
+        self.voice
+            .get()
+            .map(|relay| relay.lock().unwrap_or_else(|e| e.into_inner()).radius())
+    }
+
+    /// Turns voice on at `radius` metres, or changes how far it carries.
+    pub(crate) fn set_voice_radius(&self, radius: f32) -> anyhow::Result<()> {
+        match self.voice.get() {
+            Some(relay) => relay
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .set_radius(radius)
+                .map_err(|_| anyhow::anyhow!("the voice radius is 1 to 100 metres")),
+            None => {
+                let relay = Relay::new(radius)
+                    .map_err(|_| anyhow::anyhow!("the voice radius is 1 to 100 metres"))?;
+                self.voice
+                    .set(Mutex::new(relay))
+                    .map_err(|_| anyhow::anyhow!("voice was turned on meanwhile; try again"))
+            }
+        }
+    }
+
     pub(super) fn serve_voice(&self, mut wire: Wire, hello: &str) -> Result<(), Error> {
         let identity = self.voice_identity(hello);
         let (id, generation) = match identity {

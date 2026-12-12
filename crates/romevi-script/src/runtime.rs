@@ -3,9 +3,49 @@ use mlua::{Function, LuaSerdeExt, MultiValue, Value};
 use romevi_session::resource::{Event, cache::CachedResource};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
     time::{Duration, Instant},
 };
+
+/// Variables the server sets (server.cfg `set`, the console) and resources read with
+/// `GetConvar`. One store for every resource.
+pub type Convars = Arc<RwLock<BTreeMap<String, String>>>;
+
+/// What a resource hooked into: an event handler, a network event or a command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookKind {
+    Event,
+    NetEvent,
+    Command,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hook {
+    pub resource: String,
+    pub kind: HookKind,
+    pub name: String,
+}
+
+/// An event the runtime handed to resources, and how many handlers took it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dispatched {
+    pub event: String,
+    pub source: Option<u64>,
+    pub handlers: usize,
+}
+
+/// A command a running resource registered.
+#[derive(Clone, Debug)]
+pub struct CommandInfo {
+    pub resource: String,
+    pub name: String,
+    /// Admins only (players; the console may always run it).
+    pub restricted: bool,
+    pub spec: Option<crate::CommandSpec>,
+}
+
+/// The most hooks or events kept until the server reads them.
+const RECORD_LIMIT: usize = 256;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Side {
@@ -87,6 +127,21 @@ pub(crate) struct State {
     pub players: Vec<ScriptPlayer>,
     pub now: Duration,
     pub commands: BTreeMap<String, (Function, bool)>,
+    pub specs: BTreeMap<String, crate::CommandSpec>,
+    /// Hooks registered since the server last read them.
+    pub hooks: Vec<Hook>,
+}
+
+impl State {
+    pub(crate) fn hooked(&mut self, resource: &str, kind: HookKind, name: &str) {
+        if self.hooks.len() < RECORD_LIMIT {
+            self.hooks.push(Hook {
+                resource: resource.to_owned(),
+                kind,
+                name: name.to_owned(),
+            });
+        }
+    }
 }
 
 pub(crate) struct Resource {
@@ -104,6 +159,9 @@ pub struct Runtime {
     tick_cursor: usize,
     stopped_outgoing: Vec<Outbound>,
     pub errors: VecDeque<String>,
+    convars: Convars,
+    /// Events handed to resources since the server last read them (the newest kept).
+    dispatched: VecDeque<Dispatched>,
 }
 
 impl Runtime {
@@ -119,7 +177,54 @@ impl Runtime {
             tick_cursor: 0,
             stopped_outgoing: Vec::new(),
             errors: VecDeque::new(),
+            convars: Convars::default(),
+            dispatched: VecDeque::new(),
         }
+    }
+
+    /// Share `convars` with whoever else sets them (the server console). Before any start.
+    pub fn use_convars(&mut self, convars: Convars) {
+        self.convars = convars;
+    }
+
+    pub fn convars(&self) -> Convars {
+        Arc::clone(&self.convars)
+    }
+
+    /// The commands running resources registered, by name.
+    pub fn commands(&self) -> Vec<CommandInfo> {
+        let mut list = Vec::new();
+        for (resource, running) in &self.resources {
+            let Ok(state) = running.state.lock() else {
+                continue;
+            };
+            for (name, (_, restricted)) in &state.commands {
+                list.push(CommandInfo {
+                    resource: resource.clone(),
+                    name: name.clone(),
+                    restricted: *restricted,
+                    spec: state.specs.get(name).cloned(),
+                });
+            }
+        }
+        list.sort_by(|a, b| a.name.cmp(&b.name));
+        list
+    }
+
+    /// The hooks registered since the last call.
+    pub fn hooks(&mut self) -> Vec<Hook> {
+        let mut list = Vec::new();
+        for resource in self.resources.values() {
+            if let Ok(mut state) = resource.state.lock() {
+                list.append(&mut state.hooks);
+            }
+        }
+        list
+    }
+
+    /// The events handed out since the last call.
+    pub fn dispatched(&mut self) -> Vec<Dispatched> {
+        self.dispatched.drain(..).collect()
     }
 
     pub fn configure(
@@ -155,11 +260,18 @@ impl Runtime {
                 players: Vec::new(),
                 now: Duration::ZERO,
                 commands: BTreeMap::new(),
+                specs: BTreeMap::new(),
+                hooks: Vec::new(),
             })),
             game: game.clone(),
         };
         let initialized = (|| {
-            crate::api::install(&resource, (name, self.side), game)?;
+            crate::api::install(
+                &resource,
+                (name, self.side),
+                game,
+                Arc::clone(&self.convars),
+            )?;
             crate::exports::install(&resource, name, self.exports.clone())?;
             crate::scheduler::install(&resource)?;
             if let Some(initialize) = &self.initializer {
@@ -252,6 +364,7 @@ impl Runtime {
 
     fn emit(&mut self, event: &Event, source: Option<u64>, network: bool) {
         let mut errors = Vec::new();
+        let mut handled = 0;
         for (name, resource) in &self.resources {
             let handlers = match resource.state.lock() {
                 Ok(state) if !network || state.net.contains(&event.name) => {
@@ -259,6 +372,7 @@ impl Runtime {
                 }
                 _ => continue,
             };
+            handled += handlers.len();
             for handler in handlers {
                 let result = (|| {
                     resource
@@ -289,6 +403,14 @@ impl Runtime {
                 }
             }
         }
+        if self.dispatched.len() == RECORD_LIMIT {
+            self.dispatched.pop_front();
+        }
+        self.dispatched.push_back(Dispatched {
+            event: event.name.clone(),
+            source,
+            handlers: handled,
+        });
         for error in errors {
             self.record(error);
         }
@@ -458,6 +580,100 @@ mod lifecycle_tests {
         assert!(
             weak.iter().all(|lua| lua.try_upgrade().is_none()),
             "stopped runtime retained Lua VMs through export/callback cycles"
+        );
+    }
+    #[test]
+    fn described_commands_options_convars_and_hooks() {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime
+            .convars()
+            .write()
+            .unwrap()
+            .insert("greeting".into(), "hi".into());
+        runtime
+            .start(
+                &bundle(
+                    "core",
+                    r#"
+            AddEventHandler('ping', function() end)
+            RegisterNetEvent('core:hello')
+            got = nil
+            RegisterCommand('heal', function(source, args, raw, options)
+                got = { args[1], args[2], options.silent, options.reason, GetConvar('greeting', 'x'),
+                        GetConvar('missing', 'fallback'), GetConvarInt('missing', 7) }
+                exports('got', function() return got end)
+            end, true, {
+                help = 'Heal a player',
+                params = { { name = 'player', type = 'player' }, { name = 'amount', type = 'number', optional = true } },
+                options = { { name = 'silent' }, { name = 'reason', value = 'text' } },
+            })
+            RegisterCommand('plain', function() end, false)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        let hooks = runtime.hooks();
+        assert_eq!(
+            hooks
+                .iter()
+                .map(|h| (h.kind, h.name.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (HookKind::Event, "ping"),
+                (HookKind::NetEvent, "core:hello"),
+                (HookKind::Command, "heal"),
+                (HookKind::Command, "plain")
+            ]
+        );
+        assert!(runtime.hooks().is_empty(), "read once");
+        let commands = runtime.commands();
+        assert_eq!(commands.len(), 2);
+        assert_eq!(
+            commands[0].spec.as_ref().unwrap().usage("heal"),
+            "heal <player> [amount] [--silent] [--reason <text>]"
+        );
+        assert!(commands[0].restricted && commands[1].spec.is_none());
+        runtime.set_players(&[ScriptPlayer {
+            id: 3,
+            name: "Ana".into(),
+            identifier: None,
+            coords: None,
+            dead: None,
+            admin: false,
+        }]);
+        let refused = runtime.command(0, "heal 9", true).unwrap_err();
+        assert!(
+            crate::refusal(&refused).is_some_and(|t| t.contains("usage: heal <player>")),
+            "{refused}"
+        );
+        assert!(crate::refusal(&mlua::Error::runtime("restricted command")).is_none());
+        runtime
+            .command(0, "/heal 3 --silent 40 --reason fell", true)
+            .unwrap();
+        runtime
+            .start(
+                &bundle(
+                    "probe",
+                    r#"
+            local got = exports.core:got()
+            assert(got[1] == '3' and got[2] == '40', 'args without options')
+            assert(got[3] == true and got[4] == 'fell', 'options')
+            assert(got[5] == 'hi' and got[6] == 'fallback' and got[7] == 7, 'convars')
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        runtime.dispatched();
+        runtime.dispatch(&Event::new("ping", vec![]).unwrap(), None);
+        assert_eq!(
+            runtime.dispatched(),
+            [Dispatched {
+                event: "ping".into(),
+                source: None,
+                handlers: 1
+            }]
         );
     }
     #[test]

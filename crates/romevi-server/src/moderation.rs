@@ -24,7 +24,7 @@ impl Pending {
             Ok(mut pending) => {
                 pending.remove(&connection);
             }
-            Err(error) => eprintln!("Moderation disconnect cleanup failed: {error}"),
+            Err(error) => debug!("admin", "cleaning up a removal failed: {error}"),
         }
     }
 }
@@ -185,8 +185,18 @@ impl Shared {
                 if let Some(world) = self.world.get() {
                     world.disconnect(target, &players);
                 }
-                eprintln!(
-                    "Moderation: administrator={administrator} player={target} reason={}",
+                let by = if administrator == 0 {
+                    "the console".to_owned()
+                } else {
+                    format!("account {administrator}")
+                };
+                let what = match removal {
+                    Removal::Kick => "kicked",
+                    Removal::Ban => "banned",
+                };
+                info!(
+                    "admin",
+                    "player {target} {what} by {by} · {}",
                     reason.text()
                 );
                 Ok(message)

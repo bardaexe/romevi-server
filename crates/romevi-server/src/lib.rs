@@ -29,6 +29,9 @@ use romevi_session::{
     validate_name, write_police_by,
 };
 
+#[macro_use]
+pub mod log;
+pub mod console;
 mod resources;
 pub use resources::Assets;
 pub mod config;
@@ -110,14 +113,18 @@ pub struct Server {
 struct Shared {
     downloads: std::sync::OnceLock<updates::Paths>,
     directory: std::sync::OnceLock<Mutex<discovery::Listings>>,
-    public_name: std::sync::OnceLock<String>,
+    /// The name players see; the console may change it.
+    public_name: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
     datagram_port: std::sync::OnceLock<u16>,
     world: std::sync::OnceLock<world::Service>,
     require_launcher: AtomicBool,
     launchers: launcher::Registry,
     removals: moderation::Pending,
-    capacity: usize,
+    /// Player slots now; the console may change them up to `slot_limit`.
+    capacity: AtomicUsize,
+    /// The most slots the license's plan allows.
+    slot_limit: AtomicUsize,
     key: String,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
@@ -127,6 +134,12 @@ struct Shared {
     voice: std::sync::OnceLock<Mutex<voice::Relay>>,
     /// Who may run admin commands: the server's owner and permissions.cfg's admins.
     admins: std::sync::RwLock<Admins>,
+    /// What the console shows and completes: resources and their commands.
+    console: std::sync::RwLock<console::Catalog>,
+    /// Variables resources read with `GetConvar` (server.cfg `set`, the console's `set`).
+    convars: romevi_script::Convars,
+    started: Instant,
+    address: SocketAddr,
 }
 
 /// Portal account ids with admin rights. Never stored: the owner comes from the license's
@@ -164,20 +177,25 @@ impl Server {
         let shared = Shared {
             downloads: std::sync::OnceLock::new(),
             directory: std::sync::OnceLock::new(),
-            public_name: std::sync::OnceLock::new(),
+            public_name: Default::default(),
             account_only: AtomicBool::new(account_only),
             datagram_port: std::sync::OnceLock::new(),
             world: std::sync::OnceLock::new(),
             require_launcher: AtomicBool::new(account_only),
             launchers: launcher::Registry::default(),
             removals: moderation::Pending::default(),
-            capacity: options.capacity,
+            capacity: AtomicUsize::new(options.capacity),
+            slot_limit: AtomicUsize::new(MAX_PLAYERS),
             key: options.key,
             open_sockets: AtomicUsize::new(0),
             accounts: std::sync::OnceLock::new(),
             resources: std::sync::OnceLock::new(),
             voice: std::sync::OnceLock::new(),
             admins: Default::default(),
+            console: Default::default(),
+            convars: Default::default(),
+            started: Instant::now(),
+            address: listener.local_addr()?,
             lobby: Mutex::new(Lobby {
                 players: BTreeMap::new(),
                 seats: BTreeMap::new(),
@@ -241,10 +259,10 @@ impl Server {
                 if let Err(error) = result
                     && !matches!(&error, Error::Io(io) if matches!(io.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionReset))
                 {
-                    eprintln!("Peer disconnected: {error}");
+                    debug!("player", "a connection ended: {error}");
                 }
             }) {
-                eprintln!("Could not start peer worker: {error}");
+                error!("server", "could not start a connection's worker: {error}");
             }
         }
         Ok(())
@@ -288,7 +306,12 @@ impl Drop for Member<'_> {
                         .is_some_and(|lease| self.server.launchers.valid(lease, seat.profile))
             })
         {
-            eprintln!("Player {} left: launcher session closed", self.id.get());
+            let name = lobby.name(self.id);
+            info!(
+                "player",
+                "{name} left · #{} · their launcher closed",
+                self.id.get()
+            );
             lobby.remove(self.id);
             let players = self.server.world_players(&lobby);
             drop(lobby);
@@ -307,9 +330,12 @@ impl Drop for Member<'_> {
         // Keep the seat for `GRACE`.
         seat.left = Some(Instant::now());
         seat.connection = 0;
-        eprintln!(
-            "Player {} disconnected; they can reconnect for a short while",
-            self.id.get()
+        debug!(
+            "player",
+            "{} lost the connection · #{} · their seat is kept {} s",
+            lobby.name(self.id),
+            self.id.get(),
+            GRACE.as_secs()
         );
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
@@ -597,7 +623,7 @@ impl Shared {
         if profile.is_some() && lobby.seats.values().any(|seat| seat.profile == profile) {
             return Err(Error::Ticket);
         }
-        if lobby.players.len() >= self.capacity {
+        if lobby.players.len() >= self.capacity.load(Ordering::Acquire) {
             return Err(Error::Full);
         }
         let id = PlayerId::new(lobby.next_id);
@@ -635,7 +661,17 @@ impl Shared {
             },
         );
         lobby.revision = lobby.revision.saturating_add(1);
-        eprintln!("Player {} joined as {name:?}", id.get());
+        let account = signed
+            .as_ref()
+            .map(|(_, _, account)| format!(" · account {account}"))
+            .unwrap_or_default();
+        info!(
+            "player",
+            "{name} joined · #{} · {}/{} players{account}",
+            id.get(),
+            lobby.players.len(),
+            self.capacity.load(Ordering::Acquire)
+        );
         Ok((
             Member {
                 server: self,
@@ -696,7 +732,11 @@ impl Shared {
             player.motion = None;
         }
         lobby.revision = lobby.revision.saturating_add(1);
-        eprintln!("Player {} reconnected", id.get());
+        let name = lobby
+            .players
+            .get(&id)
+            .map_or_else(String::new, |p| p.name.clone());
+        info!("player", "{name} reconnected · #{}", id.get());
         Ok((
             Member {
                 server: self,
@@ -962,7 +1002,9 @@ impl Shared {
         });
         let mut frame = format!(
             "STATE {MODE} {} {} {}",
-            lobby.revision, lobby.world_epoch, self.capacity
+            lobby.revision,
+            lobby.world_epoch,
+            self.capacity.load(Ordering::Acquire)
         );
         for player in lobby.players.values() {
             write!(frame, " {}:{PLAYER_ROLE}:{}", player.id, player.name)
@@ -1239,8 +1281,16 @@ impl Lobby {
             .map(|(id, _)| *id)
             .collect();
         for id in expired {
+            info!("player", "{} left · #{}", self.name(id), id.get());
             self.remove(id);
         }
+    }
+
+    /// The player's name, for the log.
+    fn name(&self, id: PlayerId) -> String {
+        self.players
+            .get(&id)
+            .map_or_else(|| format!("player {}", id.get()), |p| p.name.clone())
     }
 }
 

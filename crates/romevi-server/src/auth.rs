@@ -120,7 +120,7 @@ impl Auth {
             .portal
             .verify(&ticket, &self.public_key(), now())
             .map_err(|why| {
-                eprintln!("A portal sign-in was refused: {why}");
+                info!("player", "a sign-in was refused: {why}");
                 Refused(why)
             })?;
         let now = now();
@@ -128,7 +128,7 @@ impl Auth {
             .store
             .sign_in(&account.id, &account.name, now)
             .map_err(|error| {
-                eprintln!("Could not keep a profile: {error:#}");
+                error!("player", "could not keep a profile: {error:#}");
                 Refused("server")
             })?;
         if self

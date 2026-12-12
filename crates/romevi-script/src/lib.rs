@@ -9,6 +9,11 @@ mod output;
 mod runtime;
 mod sandbox;
 mod scheduler;
+mod spec;
 pub use api::COMMAND_EVENT;
+pub use commands::refusal;
 pub use mlua;
-pub use runtime::{Game, Outbound, Runtime, ScriptPlayer, Side};
+pub use runtime::{
+    CommandInfo, Convars, Dispatched, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer, Side,
+};
+pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};

@@ -21,6 +21,8 @@ enum Request {
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
+    /// Stop every resource, then answer: the server is closing.
+    Shutdown(mpsc::SyncSender<()>),
 }
 
 pub(crate) struct Service(mpsc::SyncSender<Request>);
@@ -43,6 +45,36 @@ impl Service {
 
     pub fn append(&self, id: PlayerId, frame: String) -> Result<String, Error> {
         self.call(|reply| Request::Append(id.get(), frame, reply))
+    }
+
+    /// A console line for the resources (start, stop, kick, a resource's command...).
+    pub fn console(&self, line: String) -> bool {
+        self.0.try_send(Request::Console(line)).is_ok()
+    }
+
+    /// Stops every resource, waiting at most `timeout`. False when they did not all stop in time.
+    pub fn shutdown(&self, timeout: Duration) -> bool {
+        let (send, receive) = mpsc::sync_channel(1);
+        send_within(&self.0, Request::Shutdown(send), timeout)
+            && receive.recv_timeout(timeout).is_ok()
+    }
+}
+
+/// `try_send` until `timeout`: the worker drains its queue every few milliseconds.
+fn send_within(send: &mpsc::SyncSender<Request>, mut request: Request, timeout: Duration) -> bool {
+    let until = Instant::now() + timeout;
+    loop {
+        match send.try_send(request) {
+            Ok(()) => return true,
+            Err(mpsc::TrySendError::Disconnected(_)) => return false,
+            Err(mpsc::TrySendError::Full(back)) => {
+                if Instant::now() >= until {
+                    return false;
+                }
+                request = back;
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
     }
 }
 
@@ -85,7 +117,7 @@ impl Server {
                     }
                     Err(error) => {
                         if ready.send(Err(error)).is_err() {
-                            eprintln!("Resource startup receiver closed");
+                            error!("resource", "the resource host stopped during startup");
                         }
                     }
                 }
@@ -98,11 +130,6 @@ impl Server {
             .set(Service(send))
             .map_err(|_| anyhow::anyhow!("resource host already configured"))?;
         Ok(())
-    }
-
-    /// Read console commands (`refresh`, `start`, ...) from the server's standard input.
-    pub fn resource_console(&self) -> std::io::Result<()> {
-        self.resource_console_from(std::io::BufReader::new(std::io::stdin()))
     }
 
     /// Read console commands from `input`, one per line, until it ends.
@@ -125,7 +152,7 @@ impl Server {
                             }
                         }
                         Err(error) => {
-                            eprintln!("Console input failed: {error}");
+                            error!("server", "reading console input failed: {error}");
                             break;
                         }
                     }
@@ -137,7 +164,15 @@ impl Server {
 
 fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shared>) {
     let start = Instant::now();
+    let mut listed: Option<Instant> = None;
     loop {
+        // What the console completes and lists: after every console line, else every 2 s.
+        if listed.is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
+            && let Some(server) = shared.upgrade()
+        {
+            publish(&server, &host);
+            listed = Some(Instant::now());
+        }
         let Some(server) = shared.upgrade() else {
             break;
         };
@@ -180,24 +215,47 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         Err(Error::Key)
                     };
                     if reply.send(response).is_err() {
-                        eprintln!("Resource reply receiver closed");
+                        debug!("resource", "a player's request timed out before its answer");
                     }
                 }
                 Request::Append(id, frame, reply) => {
                     if reply.send(host.append(id, frame)).is_err() {
-                        eprintln!("Event reply receiver closed");
+                        debug!("event", "a player's events timed out before their answer");
                     }
                 }
                 Request::Console(line) => {
                     if let Err(error) = host.console(&line) {
-                        eprintln!("Resource console failed: {error}");
+                        match error
+                            .downcast_ref::<romevi_script::mlua::Error>()
+                            .and_then(romevi_script::refusal)
+                        {
+                            Some(usage) => warn!("command", "{usage}"),
+                            None => error!("command", "{line}: {error:#}"),
+                        }
                     }
+                    listed = None;
+                }
+                Request::Shutdown(done) => {
+                    host.stop_all();
+                    publish(&server, &host);
+                    let _ = done.send(());
                 }
             }
             apply(&server, &mut host);
         }
         apply(&server, &mut host);
         drop(server);
+    }
+}
+
+/// Resources and their commands, for the console.
+fn publish(server: &Shared, host: &host::Host) {
+    let catalog = crate::console::Catalog {
+        resources: host.states(),
+        commands: host.runtime.commands(),
+    };
+    if let Ok(mut slot) = server.console.write() {
+        *slot = catalog;
     }
 }
 
@@ -320,7 +378,7 @@ fn apply(server: &Shared, host: &mut host::Host) {
         match server.moderate(command) {
             Ok(message) => host.reply(source, &message),
             Err(error) => {
-                eprintln!("Moderation command failed: {error:#}");
+                warn!("admin", "moderation failed: {error:#}");
                 host.reply(
                     source,
                     "Moderation failed; check the target and server console.",

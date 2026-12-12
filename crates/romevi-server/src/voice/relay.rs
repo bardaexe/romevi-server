@@ -45,6 +45,19 @@ impl Relay {
         })
     }
 
+    pub fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    /// How far voices carry now, 1 to 100 metres.
+    pub fn set_radius(&mut self, radius: f32) -> Result<(), VoiceError> {
+        if !radius.is_finite() || !(1.0..=100.0).contains(&radius) {
+            return Err(VoiceError::Position);
+        }
+        self.radius = radius;
+        Ok(())
+    }
+
     pub fn update(&mut self, players: &[Presence]) {
         let previous = std::mem::take(&mut self.roster);
         for player in players.iter().take(MAX_PLAYERS) {

@@ -78,7 +78,10 @@ impl Registry {
                     lease.banned = true;
                 }
             }
-            Err(error) => eprintln!("Launcher moderation revocation failed: {error}"),
+            Err(error) => warn!(
+                "admin",
+                "revoking a banned player's launcher session failed: {error}"
+            ),
         }
     }
 }
@@ -92,7 +95,7 @@ impl Drop for Owner<'_> {
             Ok(mut leases) => {
                 leases.remove(&self.token);
             }
-            Err(error) => eprintln!("Launcher lease cleanup failed: {error}"),
+            Err(error) => debug!("player", "cleaning up launcher sessions failed: {error}"),
         }
     }
 }

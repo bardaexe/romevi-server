@@ -121,12 +121,16 @@ impl Directory {
                     let _slot = slot;
                     if let Err(error) = answer(socket, &listings, local) {
                         if !matches!(error, Error::Io(_)) {
-                            eprintln!("Directory request rejected: {}", error.code());
+                            debug!(
+                                "server",
+                                "a directory request was refused: {}",
+                                error.code()
+                            );
                         }
                     }
                 })
             {
-                eprintln!("Directory worker unavailable: {error}");
+                warn!("server", "the directory worker is unavailable: {error}");
             }
         }
         Ok(())
@@ -209,6 +213,14 @@ pub(super) fn answer_wire(
     wire.write(&response)
 }
 impl Shared {
+    /// The name players see.
+    pub(crate) fn name(&self) -> String {
+        self.public_name
+            .read()
+            .ok()
+            .and_then(|name| name.clone())
+            .unwrap_or_else(|| "ROME VI dedicated server".into())
+    }
     pub(super) fn public_info(&self) -> Result<Info, Error> {
         let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
         let players = lobby
@@ -217,15 +229,11 @@ impl Shared {
             .filter(|seat| seat.left.is_none() && seat.connection != 0)
             .count();
         Ok(Info {
-            name: self
-                .public_name
-                .get()
-                .cloned()
-                .unwrap_or_else(|| "ROME VI dedicated server".into()),
+            name: self.name(),
             protocol: romevi_session::VERSION.into(),
             mode: romevi_session::MODE.into(),
             players,
-            capacity: self.capacity,
+            capacity: self.capacity.load(Ordering::Acquire),
             password: !self.account_only.load(Ordering::Acquire) && !self.key.is_empty(),
             sign_in: self.accounts.get().is_some(),
             launcher: self.require_launcher.load(Ordering::Acquire),
@@ -244,10 +252,13 @@ impl Server {
         if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
             return Err(Error::BadFrame);
         }
-        self.shared
+        let mut slot = self
+            .shared
             .public_name
-            .set(name.into())
-            .map_err(|_| Error::BadFrame)
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        *slot = Some(name.into());
+        Ok(())
     }
     /// Registration runs until this server is dropped, without blocking players.
     pub fn advertise(&self, directory: SocketAddr, public_port: u16) -> std::io::Result<()> {
@@ -269,9 +280,11 @@ impl Server {
                     if Instant::now() >= next {
                         match discovery::exchange(directory, &format!("ANNOUNCE 1 {public_port}")) {
                             Ok(reply) if reply == "ANNOUNCED 1 90" => {}
-                            Ok(_) => eprintln!("Directory rejected registration"),
+                            Ok(_) => {
+                                warn!("server", "the directory refused this server's registration")
+                            }
                             Err(error) => {
-                                eprintln!("Directory registration unavailable: {}", error.code())
+                                warn!("server", "the directory is unreachable: {}", error.code())
                             }
                         }
                         next = Instant::now() + HEARTBEAT;

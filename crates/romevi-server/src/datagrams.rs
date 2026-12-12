@@ -55,7 +55,7 @@ impl Server {
                             {
                                 for frame in frames {
                                     if let Err(error) = socket.send_to(&frame, peer) {
-                                        eprintln!("UDP send failed: {error}");
+                                        debug!("server", "a UDP send failed: {error}");
                                         break;
                                     }
                                 }
@@ -69,7 +69,7 @@ impl Server {
                                     | std::io::ErrorKind::Interrupted
                             ) => {}
                         Err(error) => {
-                            eprintln!("UDP listener stopped: {error}");
+                            error!("server", "the UDP listener stopped: {error}");
                             break;
                         }
                     }
