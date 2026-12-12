@@ -323,7 +323,7 @@ fn values(
                 .filter(|(_, seat)| seat.left.is_none())
                 .map(|(id, seat)| {
                     let name = lobby.players.get(id).map_or("?", |p| p.name.as_str());
-                    let admin = if shared.is_admin(seat) {
+                    let admin = if shared.is_admin(*id, seat) {
                         " · admin"
                     } else {
                         ""
@@ -385,10 +385,29 @@ fn values(
             .map(|b| ((*b).to_owned(), None, None))
             .collect(),
         ("admin", "account", _) if args.first() == Some(&"remove") => shared
-            .admins
+            .permissions
             .read()
-            .map(|a| a.listed.iter().map(|k| (k.clone(), None, None)).collect())
+            .map(|p| {
+                p.links()
+                    .filter(|(_, parent)| *parent == romevi_script::ace::ADMINS)
+                    .filter_map(|(child, _)| child.strip_prefix("identifier.account:"))
+                    .map(|account| (account.to_owned(), None, None))
+                    .collect()
+            })
             .unwrap_or_default(),
+        ("add_principal" | "remove_principal", "parent", _)
+        | ("add_ace" | "remove_ace" | "test_ace", "principal", _) => {
+            let mut known: std::collections::BTreeSet<String> = [
+                romevi_script::ace::ADMINS.to_owned(),
+                romevi_script::ace::EVERYONE.to_owned(),
+            ]
+            .into();
+            if let Ok(p) = shared.permissions.read() {
+                known.extend(p.aces().map(|a| a.principal.clone()));
+                known.extend(p.links().map(|(_, parent)| parent.clone()));
+            }
+            known.into_iter().map(|k| (k, None, None)).collect()
+        }
         _ => Vec::new(),
     }
 }

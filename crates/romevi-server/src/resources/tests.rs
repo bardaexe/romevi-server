@@ -48,6 +48,16 @@ impl Drop for Fixture {
         }
     }
 }
+/// A permission line, as server.cfg would apply it.
+fn grant(host: &Host, line: &str) {
+    host.runtime
+        .permissions()
+        .write()
+        .unwrap()
+        .apply(&romevi_script::ace::Change::parse(line).unwrap().unwrap())
+        .unwrap();
+}
+
 pub(super) fn player(id: u64) -> ScriptPlayer {
     ScriptPlayer {
         id,
@@ -55,6 +65,7 @@ pub(super) fn player(id: u64) -> ScriptPlayer {
         identifier: Some(format!("romevi:{id}")),
         coords: Some([0.0, 0.0, 10.0]),
         admin: false,
+        account: None,
         dead: Some(false),
     }
 }
@@ -402,6 +413,8 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         RegisterCommand('wave', function(player) TriggerClientEvent('waved', player) end, false)
         RegisterNetEvent('whoami', function() TriggerClientEvent('admin', source, IsPlayerAdmin(source)) end)");
     let mut host = fixture.host(&["tools"]);
+    // Player 2 is in group.admin, which may run every command (`group.admin command allow`).
+    grant(&host, "add_principal player.2 group.admin");
     host.players(vec![
         player(1),
         ScriptPlayer {
@@ -655,4 +668,133 @@ fn two_folders_of_one_name_are_refused_naming_both() {
             fixture.0.join("[b]").join("[c]").join("twin").display()
         )
     );
+}
+
+#[test]
+fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "oxlib",
+        "server_script 'server.lua'",
+        "
+        RegisterCommand('run', function(_, args, raw) ExecuteCommand(raw:sub(5)) end, false)
+        RegisterNetEvent('check', function()
+          TriggerClientEvent('result', source, IsPlayerAceAllowed(source, 'vehicle.spawn'),
+            IsAceAllowed('command.add_ace'), IsPrincipalAceAllowed('group.admin', 'command.kick'),
+            IsPrincipalAceAllowed('builtin.everyone', 'command.kick'))
+        end)",
+    );
+    fixture.resource(
+        "tools",
+        "server_script 'server.lua'",
+        "RegisterCommand('secret', function() TriggerClientEvent('secret', -1) end, true)
+         RegisterCommand('wave', function() TriggerClientEvent('waved', -1) end, false)",
+    );
+    let mut host = fixture.host(&["oxlib", "tools"]);
+    host.players(vec![player(1)]);
+    let allowed = |host: &Host, principal: &str, object: &str| {
+        host.runtime
+            .permissions()
+            .read()
+            .unwrap()
+            .allowed(&[principal.to_owned()], object)
+    };
+    let events = |host: &mut Host| {
+        host.outgoing();
+        let names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        host.queues.get_mut(&1).unwrap().clear();
+        names
+    };
+    let check = |host: &mut Host| {
+        host.frame(1, &Event::new("check", vec![]).unwrap().request().unwrap())
+            .unwrap();
+        host.outgoing();
+        let result = host.queues[&1]
+            .iter()
+            .find(|e| e.name == "result")
+            .unwrap()
+            .args
+            .clone();
+        host.queues.get_mut(&1).unwrap().clear();
+        result
+    };
+    events(&mut host);
+    let no = serde_json::json!(false);
+    let yes = serde_json::json!(true);
+    assert_eq!(
+        check(&mut host),
+        [no.clone(), no.clone(), yes.clone(), no.clone()]
+    );
+
+    // Without `command.add_ace` a resource's add_ace is refused.
+    host.console("run add_ace player.1 vehicle.spawn allow")
+        .unwrap();
+    events(&mut host);
+    assert!(!allowed(&host, "player.1", "vehicle.spawn"));
+    // server.cfg's lines from the example: now it may.
+    for object in ["add_ace", "remove_ace", "add_principal", "remove_principal"] {
+        grant(
+            &host,
+            &format!("add_ace resource.oxlib command.{object} allow"),
+        );
+    }
+    host.console("run add_ace player.1 vehicle.spawn allow")
+        .unwrap();
+    events(&mut host);
+    assert!(allowed(&host, "player.1", "vehicle.spawn"));
+    assert_eq!(
+        check(&mut host),
+        [yes.clone(), yes.clone(), yes.clone(), no.clone()]
+    );
+    host.console("run add_principal player.1 group.admin")
+        .unwrap();
+    events(&mut host);
+    assert!(allowed(&host, "player.1", "command.kick"));
+    host.console("run remove_principal player.1 group.admin")
+        .unwrap();
+    host.console("run remove_ace player.1 vehicle.spawn allow")
+        .unwrap();
+    events(&mut host);
+    assert!(!allowed(&host, "player.1", "command.kick"));
+    assert!(!allowed(&host, "player.1", "vehicle.spawn"));
+
+    // A restricted command needs its ACE; an open one runs unless denied.
+    host.console("run secret").unwrap();
+    assert!(!events(&mut host).contains(&"secret".to_owned()));
+    host.console("run wave").unwrap();
+    assert!(events(&mut host).contains(&"waved".to_owned()));
+    grant(&host, "add_ace resource.oxlib command.secret allow");
+    host.console("run secret").unwrap();
+    assert!(events(&mut host).contains(&"secret".to_owned()));
+    grant(&host, "add_ace resource.oxlib command.wave deny");
+    host.console("run wave").unwrap();
+    assert!(!events(&mut host).contains(&"waved".to_owned()));
+    // The server's own commands need theirs too.
+    host.console("run stop tools").unwrap();
+    events(&mut host);
+    assert!(host.running_names().contains(&"tools".to_owned()));
+    grant(&host, "add_ace resource.oxlib command.stop allow");
+    host.console("run stop tools").unwrap();
+    events(&mut host);
+    assert_eq!(host.running_names(), ["oxlib"]);
+
+    // A player's command: `command.<name>` decides, deny wins.
+    let command = |host: &mut Host, line: &str| {
+        host.frame(
+            1,
+            &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!(line)])
+                .unwrap()
+                .request()
+                .unwrap(),
+        )
+        .unwrap();
+        events(host)
+    };
+    host.console("start tools").unwrap();
+    events(&mut host);
+    assert!(!command(&mut host, "/secret").contains(&"secret".to_owned()));
+    grant(&host, "add_ace player.1 command.secret allow");
+    assert!(command(&mut host, "/secret").contains(&"secret".to_owned()));
+    grant(&host, "add_ace builtin.everyone command.secret deny");
+    assert_eq!(command(&mut host, "/secret"), ["romevi:commandReply"]);
 }

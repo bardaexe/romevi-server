@@ -1,4 +1,13 @@
-# Who may run admin commands (kick, ban and the commands resources restrict).
-# The server's owner, the portal account that holds the license, is always an admin.
-# Add more by their portal account id (romevi-server profiles lists the players' ids):
+# Who may do what, as on FiveM: ACEs (add_ace <principal> <object> allow|deny) and
+# principals (add_principal <principal> <parent>). The server's owner, the portal account
+# that holds the license, is always in group.admin, and group.admin may run every command
+# (as if `add_ace group.admin command allow` were here).
+#
+# Add admins by their portal account id (`players` on the console shows the ids):
 # add_principal identifier.account:<portal account id> group.admin
+#
+# Let a resource manage permissions itself (ox_lib's lib.addAce and the like):
+# add_ace resource.ox_lib command.add_ace allow
+# add_ace resource.ox_lib command.remove_ace allow
+# add_ace resource.ox_lib command.add_principal allow
+# add_ace resource.ox_lib command.remove_principal allow

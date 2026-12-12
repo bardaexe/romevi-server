@@ -564,14 +564,39 @@ fn the_owner_and_listed_accounts_are_admins_and_no_one_else() {
         .id;
     let admins = |server: &Server| {
         let lobby = server.shared.lobby.lock().unwrap();
-        [owner, listed, other, plain].map(|id| server.shared.is_admin(&lobby.seats[&id]))
+        [owner, listed, other, plain].map(|id| server.shared.is_admin(id, &lobby.seats[&id]))
     };
     assert_eq!(admins(&server), [false; 4]);
-    server.set_admins(Some("owner-1".into()), ["friend-2".to_owned()]);
+    server.set_owner(Some("owner-1".into()));
+    let mut permissions = romevi_script::ace::Permissions::default();
+    permissions
+        .apply(
+            &romevi_script::ace::Change::parse(
+                "add_principal identifier.account:friend-2 group.admin",
+            )
+            .unwrap()
+            .unwrap(),
+        )
+        .unwrap();
+    server.set_permissions(permissions);
     assert_eq!(admins(&server), [true, true, false, false]);
     // A portal that does not name the owner leaves only the listed admins.
-    server.set_admins(None, ["friend-2".to_owned()]);
+    server.set_owner(None);
     assert_eq!(admins(&server), [false, true, false, false]);
+    // A player's own id is a principal too (`player.<id>`).
+    let mut permissions = romevi_script::ace::Permissions::default();
+    permissions
+        .apply(
+            &romevi_script::ace::Change::parse(&format!(
+                "add_principal player.{} group.admin",
+                other.get()
+            ))
+            .unwrap()
+            .unwrap(),
+        )
+        .unwrap();
+    server.set_permissions(permissions);
+    assert_eq!(admins(&server), [false, false, true, false]);
 }
 
 #[test]

@@ -25,6 +25,7 @@ fn player(id: u64) -> ScriptPlayer {
         coords: None,
         dead: None,
         admin: false,
+        account: None,
     }
 }
 

@@ -1,0 +1,458 @@
+//! Access control entries, as on FiveM: who (a principal) may do what (an object).
+//!
+//! `add_ace group.admin command allow` lets members of `group.admin` run every command;
+//! `add_principal identifier.account:3f2a group.admin` makes a portal account a member.
+//! Principals inherit from their parents, and everyone is `builtin.everyone`. An object covers
+//! the objects below it (`command` covers `command.kick`), and a deny beats any allow.
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::{Arc, RwLock},
+};
+
+/// One store for the server, its console and every resource.
+pub type Aces = Arc<RwLock<Permissions>>;
+
+/// Everyone, player or resource, has this principal.
+pub const EVERYONE: &str = "builtin.everyone";
+/// The admins' group: the server's owner is always in it.
+pub const ADMINS: &str = "group.admin";
+
+const MAX_ENTRIES: usize = 4096;
+
+/// `add_ace <principal> <object> allow`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Ace {
+    pub principal: String,
+    pub object: String,
+    pub allow: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Permissions {
+    aces: BTreeSet<Ace>,
+    /// child → its parents (`add_principal child parent`).
+    parents: BTreeMap<String, BTreeSet<String>>,
+    /// The portal account that holds the license: always in `group.admin`.
+    owner: Option<String>,
+}
+
+impl Default for Permissions {
+    /// What every server starts with: admins may run every command.
+    fn default() -> Self {
+        let mut permissions = Self {
+            aces: BTreeSet::new(),
+            parents: BTreeMap::new(),
+            owner: None,
+        };
+        permissions.aces.insert(Ace {
+            principal: ADMINS.into(),
+            object: "command".into(),
+            allow: true,
+        });
+        permissions
+    }
+}
+
+/// A change to the permissions, as a command line says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    AddAce(Ace),
+    RemoveAce(Ace),
+    AddPrincipal { child: String, parent: String },
+    RemovePrincipal { child: String, parent: String },
+}
+
+/// The commands that change permissions.
+pub const COMMANDS: [&str; 4] = ["add_ace", "remove_ace", "add_principal", "remove_principal"];
+
+/// Checks a principal: `kind.value`, such as `group.admin`, `identifier.account:3f2a`,
+/// `resource.chat`, `player.3` or `builtin.everyone`.
+pub fn check_principal(principal: &str) -> Result<(), String> {
+    let Some((kind, value)) = principal.split_once('.') else {
+        return Err(format!(
+            "`{principal}` is not a principal; principals are written kind.name: group.admin, \
+             identifier.account:<portal account id>, resource.<name>, player.<id> or \
+             builtin.everyone"
+        ));
+    };
+    if kind.is_empty()
+        || !kind.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+        || value.is_empty()
+        || principal.len() > 128
+        || !value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.:@".contains(&b))
+    {
+        return Err(format!(
+            "`{principal}` is not a principal: a lowercase kind, a dot, then up to 128 letters, \
+             digits, _ - . : or @ (group.admin, identifier.account:3f2a-77)"
+        ));
+    }
+    Ok(())
+}
+
+/// Checks an object: `command`, `command.kick`, `myresource.feature` (dots nest).
+pub fn check_object(object: &str) -> Result<(), String> {
+    if object.is_empty()
+        || object.len() > 128
+        || object.starts_with('.')
+        || object.ends_with('.')
+        || object.contains("..")
+        || !object
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.:".contains(&b))
+    {
+        return Err(format!(
+            "`{object}` is not an object: up to 128 letters, digits, _ - and :, with dots between \
+             levels (command, command.kick)"
+        ));
+    }
+    Ok(())
+}
+
+impl Change {
+    /// Reads `add_ace group.admin command allow` and the like. None: not a permission command.
+    pub fn parse(line: &str) -> Option<Result<Self, String>> {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let (name, args) = words.split_first()?;
+        let name = name.trim_start_matches('/').to_ascii_lowercase();
+        let change = match name.as_str() {
+            "add_ace" | "remove_ace" => (|| {
+                let [principal, object, decision] = args else {
+                    return Err(format!(
+                        "{name} takes a principal, an object and allow or deny: \
+                         {name} group.admin command.kick allow"
+                    ));
+                };
+                check_principal(principal)?;
+                check_object(object)?;
+                let allow = match decision.to_ascii_lowercase().as_str() {
+                    "allow" => true,
+                    "deny" => false,
+                    other => {
+                        return Err(format!("{name} ends with allow or deny, not `{other}`"));
+                    }
+                };
+                let ace = Ace {
+                    principal: (*principal).to_owned(),
+                    object: object.to_ascii_lowercase(),
+                    allow,
+                };
+                Ok(if name == "add_ace" {
+                    Self::AddAce(ace)
+                } else {
+                    Self::RemoveAce(ace)
+                })
+            })(),
+            "add_principal" | "remove_principal" => (|| {
+                let [child, parent] = args else {
+                    return Err(format!(
+                        "{name} takes a principal and the principal it joins: \
+                         {name} identifier.account:<portal account id> group.admin"
+                    ));
+                };
+                check_principal(child)?;
+                check_principal(parent)?;
+                if child == parent {
+                    return Err(format!("{child} cannot inherit from itself"));
+                }
+                let (child, parent) = ((*child).to_owned(), (*parent).to_owned());
+                Ok(if name == "add_principal" {
+                    Self::AddPrincipal { child, parent }
+                } else {
+                    Self::RemovePrincipal { child, parent }
+                })
+            })(),
+            _ => return None,
+        };
+        Some(change)
+    }
+
+    /// The command's name: `add_ace`, ... (the object `command.<name>` guards it).
+    pub fn command(&self) -> &'static str {
+        match self {
+            Self::AddAce(_) => "add_ace",
+            Self::RemoveAce(_) => "remove_ace",
+            Self::AddPrincipal { .. } => "add_principal",
+            Self::RemovePrincipal { .. } => "remove_principal",
+        }
+    }
+}
+
+impl Permissions {
+    /// Applies a change; what it did, in words, or why it did nothing.
+    pub fn apply(&mut self, change: &Change) -> Result<String, String> {
+        match change {
+            Change::AddAce(ace) => {
+                if self.aces.len() >= MAX_ENTRIES {
+                    return Err(format!("at most {MAX_ENTRIES} ACEs"));
+                }
+                let opposite = Ace {
+                    allow: !ace.allow,
+                    ..ace.clone()
+                };
+                let note = if self.aces.contains(&opposite) {
+                    format!(" (it is also {}; deny wins)", decision(!ace.allow))
+                } else {
+                    String::new()
+                };
+                if self.aces.insert(ace.clone()) {
+                    Ok(format!(
+                        "{} is {} {}{note}",
+                        ace.principal,
+                        if ace.allow { "allowed" } else { "denied" },
+                        ace.object
+                    ))
+                } else {
+                    Err(format!(
+                        "{} already has {} {}",
+                        ace.principal,
+                        ace.object,
+                        decision(ace.allow)
+                    ))
+                }
+            }
+            Change::RemoveAce(ace) => {
+                if self.aces.remove(ace) {
+                    Ok(format!(
+                        "{} no longer has {} {}",
+                        ace.principal,
+                        ace.object,
+                        decision(ace.allow)
+                    ))
+                } else {
+                    Err(format!(
+                        "{} has no ACE {} {} to remove",
+                        ace.principal,
+                        ace.object,
+                        decision(ace.allow)
+                    ))
+                }
+            }
+            Change::AddPrincipal { child, parent } => {
+                if self.parents.values().map(BTreeSet::len).sum::<usize>() >= MAX_ENTRIES {
+                    return Err(format!("at most {MAX_ENTRIES} principal links"));
+                }
+                if self
+                    .parents
+                    .entry(child.clone())
+                    .or_default()
+                    .insert(parent.clone())
+                {
+                    Ok(format!("{child} inherits from {parent}"))
+                } else {
+                    Err(format!("{child} already inherits from {parent}"))
+                }
+            }
+            Change::RemovePrincipal { child, parent } => {
+                let removed = self
+                    .parents
+                    .get_mut(child)
+                    .is_some_and(|parents| parents.remove(parent));
+                self.parents.retain(|_, parents| !parents.is_empty());
+                if removed {
+                    Ok(format!("{child} no longer inherits from {parent}"))
+                } else {
+                    Err(format!("{child} does not inherit from {parent}"))
+                }
+            }
+        }
+    }
+
+    /// The server's owner, always an admin (from the license).
+    pub fn set_owner(&mut self, account: Option<String>) {
+        self.owner = account;
+    }
+
+    pub fn owner(&self) -> Option<&str> {
+        self.owner.as_deref()
+    }
+
+    /// `principals`, everything they inherit from, and `builtin.everyone`.
+    pub fn expand(&self, principals: &[String]) -> BTreeSet<String> {
+        let mut seen = BTreeSet::new();
+        let mut next: Vec<String> = principals.to_vec();
+        next.push(EVERYONE.to_owned());
+        while let Some(principal) = next.pop() {
+            if !seen.insert(principal.clone()) {
+                continue;
+            }
+            if let Some(owner) = &self.owner
+                && principal == format!("identifier.account:{owner}")
+                && !seen.contains(ADMINS)
+            {
+                next.push(ADMINS.into());
+            }
+            if let Some(parents) = self.parents.get(&principal) {
+                next.extend(parents.iter().filter(|p| !seen.contains(*p)).cloned());
+            }
+        }
+        seen
+    }
+
+    /// What the ACEs say about `principals` and `object`: Some(false) when any denies it,
+    /// Some(true) when one allows it and none denies, None when none mention it.
+    pub fn decision(&self, principals: &[String], object: &str) -> Option<bool> {
+        let object = object.to_ascii_lowercase();
+        let everyone = self.expand(principals);
+        let mut verdict = None;
+        for ace in &self.aces {
+            if everyone.contains(&ace.principal) && covers(&ace.object, &object) {
+                if !ace.allow {
+                    return Some(false);
+                }
+                verdict = Some(true);
+            }
+        }
+        verdict
+    }
+
+    /// `principals` are allowed `object`: an ACE allows it and none denies it.
+    pub fn allowed(&self, principals: &[String], object: &str) -> bool {
+        self.decision(principals, object) == Some(true)
+    }
+
+    /// `principals` are in `group`, directly or through their parents.
+    pub fn member(&self, principals: &[String], group: &str) -> bool {
+        self.expand(principals).contains(group)
+    }
+
+    /// Every ACE, for listing.
+    pub fn aces(&self) -> impl Iterator<Item = &Ace> {
+        self.aces.iter()
+    }
+
+    /// Every `child → parent` link, for listing.
+    pub fn links(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.parents
+            .iter()
+            .flat_map(|(child, parents)| parents.iter().map(move |parent| (child, parent)))
+    }
+}
+
+/// `rule` is `object` or one of the levels above it (`command` covers `command.kick`).
+fn covers(rule: &str, object: &str) -> bool {
+    object == rule
+        || (object.len() > rule.len()
+            && object.starts_with(rule)
+            && object.as_bytes()[rule.len()] == b'.')
+}
+
+fn decision(allow: bool) -> &'static str {
+    if allow { "allow" } else { "deny" }
+}
+
+/// The principals of a player: their server id and their identifiers.
+pub fn player_principals(player: &crate::ScriptPlayer) -> Vec<String> {
+    let mut list = vec![format!("player.{}", player.id)];
+    list.extend(
+        player
+            .identifiers()
+            .into_iter()
+            .map(|identifier| format!("identifier.{identifier}")),
+    );
+    list
+}
+
+/// A resource's principal.
+pub fn resource_principal(resource: &str) -> String {
+    format!("resource.{resource}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn apply(permissions: &mut Permissions, line: &str) -> Result<String, String> {
+        permissions.apply(&Change::parse(line).expect("a permission command")?)
+    }
+
+    fn who(list: &[&str]) -> Vec<String> {
+        list.iter().map(|p| (*p).to_owned()).collect()
+    }
+
+    #[test]
+    fn objects_cover_what_is_below_them_and_deny_wins() {
+        let mut permissions = Permissions::default();
+        let admin = who(&["identifier.account:a1"]);
+        assert!(!permissions.allowed(&admin, "command.kick"));
+        apply(
+            &mut permissions,
+            "add_principal identifier.account:a1 group.admin",
+        )
+        .unwrap();
+        assert!(permissions.allowed(&admin, "command.kick"), "default ACE");
+        assert!(permissions.allowed(&admin, "command"));
+        assert!(
+            !permissions.allowed(&admin, "commander"),
+            "dots, not letters"
+        );
+        assert!(!permissions.allowed(&admin, "vehicle.spawn"));
+        apply(&mut permissions, "add_ace group.admin command.quit deny").unwrap();
+        assert!(!permissions.allowed(&admin, "command.quit"));
+        assert!(permissions.allowed(&admin, "command.kick"));
+        // A deny of a level above beats an allow below it.
+        apply(&mut permissions, "add_ace group.mod vehicle deny").unwrap();
+        apply(&mut permissions, "add_ace group.mod vehicle.spawn allow").unwrap();
+        apply(&mut permissions, "add_principal group.admin group.mod").unwrap();
+        assert!(!permissions.allowed(&admin, "vehicle.spawn"));
+        assert_eq!(permissions.decision(&admin, "vehicle.spawn"), Some(false));
+        assert_eq!(permissions.decision(&who(&["player.9"]), "vehicle"), None);
+        // builtin.everyone is everyone's.
+        apply(&mut permissions, "add_ace builtin.everyone chat.talk allow").unwrap();
+        assert!(permissions.allowed(&who(&["player.9"]), "chat.talk"));
+        apply(&mut permissions, "remove_principal group.admin group.mod").unwrap();
+        assert!(!permissions.allowed(&admin, "vehicle.spawn"));
+        apply(&mut permissions, "remove_ace group.admin command.quit deny").unwrap();
+        assert!(permissions.allowed(&admin, "command.quit"));
+    }
+
+    #[test]
+    fn inheritance_is_transitive_survives_cycles_and_the_owner_is_an_admin() {
+        let mut permissions = Permissions::default();
+        apply(&mut permissions, "add_principal player.3 group.vip").unwrap();
+        apply(&mut permissions, "add_principal group.vip group.admin").unwrap();
+        apply(&mut permissions, "add_principal group.admin group.vip").unwrap();
+        assert!(permissions.member(&who(&["player.3"]), ADMINS));
+        assert!(permissions.allowed(&who(&["player.3"]), "command.ban"));
+        let owner = who(&["identifier.account:owner-1"]);
+        assert!(!permissions.member(&owner, ADMINS));
+        permissions.set_owner(Some("owner-1".into()));
+        assert!(permissions.member(&owner, ADMINS));
+        assert!(permissions.allowed(&owner, "command.kick"));
+    }
+
+    #[test]
+    fn commands_are_read_with_reasons_for_what_is_wrong() {
+        assert_eq!(Change::parse("say hello"), None);
+        let error = |line: &str| Change::parse(line).unwrap().unwrap_err();
+        assert!(error("add_ace group.admin command maybe").contains("allow or deny, not `maybe`"));
+        assert!(error("add_ace admin command allow").contains("not a principal"));
+        assert!(error("add_ace group.admin").contains("takes a principal, an object"));
+        assert!(error("add_ace group.admin command. allow").contains("not an object"));
+        assert!(error("add_principal group.a group.a").contains("itself"));
+        let mut permissions = Permissions::default();
+        assert_eq!(
+            apply(
+                &mut permissions,
+                "add_ace resource.ox_lib command.add_ace allow"
+            ),
+            Ok("resource.ox_lib is allowed command.add_ace".to_owned())
+        );
+        assert!(
+            apply(
+                &mut permissions,
+                "add_ace resource.ox_lib command.add_ace allow"
+            )
+            .is_err()
+        );
+        assert!(
+            apply(
+                &mut permissions,
+                "remove_ace resource.ox_lib command.add_ace deny"
+            )
+            .is_err()
+        );
+        assert!(apply(&mut permissions, "remove_principal player.1 group.admin").is_err());
+    }
+}

@@ -2,7 +2,7 @@ use super::{
     catalog::{self, Bundle},
     storage,
 };
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
+use romevi_script::{Outbound, Runtime, ScriptPlayer, Side, ace};
 use romevi_session::{
     Error, FRAME_LIMIT,
     resource::{self, Event},
@@ -96,6 +96,7 @@ impl Host {
         // The server's variables (server.cfg `set`, the console), for GetConvar.
         if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
             runtime.use_convars(std::sync::Arc::clone(&shared.convars));
+            runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
         }
         storage::install_with_world(&mut runtime, storage::open(&database)?, world.clone());
         let mut host = Self {
@@ -379,7 +380,15 @@ impl Host {
                     {
                         return Err(Error::BadFrame);
                     }
-                    let authorized = self.players.get(&source).is_some_and(|player| player.admin);
+                    // FiveM's rule: a command needs the ACE `command.<name>`. Anyone may run
+                    // a command its resource did not restrict, unless an ACE denies it.
+                    let principals = self
+                        .players
+                        .get(&source)
+                        .map(ace::player_principals)
+                        .unwrap_or_default();
+                    let decision = self.decision(&principals, &command_object(command));
+                    let authorized = decision == Some(true);
                     if let Some(result) =
                         crate::moderation::parse(command, source, &self.connections)
                     {
@@ -397,6 +406,15 @@ impl Host {
                         .players
                         .get(&source)
                         .map_or_else(|| format!("player {source}"), |p| p.name.clone());
+                    if decision == Some(false) {
+                        debug!(
+                            "command",
+                            "{who} · #{source} ran {command}: an ACE denies {}",
+                            command_object(command)
+                        );
+                        self.reply(source, NOT_PERMITTED);
+                        return Ok("OK".into());
+                    }
                     match self.runtime.command(source, command, authorized) {
                         Ok(()) => info!("command", "{who} · #{source} ran {command}"),
                         Err(error) => {
@@ -574,6 +592,9 @@ impl Host {
                         drops.push(WorldAction::Despawn(player));
                     }
                     Outbound::Server(_) => {}
+                    Outbound::Command { resource, line } => {
+                        self.resource_command(&resource, &line);
+                    }
                     Outbound::Log { resource, message } => {
                         info!("script", "{resource} · {message}")
                     }
@@ -845,6 +866,110 @@ impl Host {
         failures
     }
 
+    /// What the ACEs say about `principals` and `object` (see `ace::Permissions::decision`).
+    fn decision(&self, principals: &[String], object: &str) -> Option<bool> {
+        self.runtime
+            .permissions()
+            .read()
+            .ok()
+            .and_then(|permissions| permissions.decision(principals, object))
+    }
+
+    /// A server resource's `ExecuteCommand`: run as its principal `resource.<name>`, as FiveM
+    /// does. Server commands and restricted ones need `command.<name>` allowed; others run
+    /// unless denied. Permission commands change the ACEs everyone shares.
+    fn resource_command(&mut self, resource: &str, line: &str) {
+        let principals = [ace::resource_principal(resource)];
+        let typed = line
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches('/')
+            .to_ascii_lowercase();
+        let builtin = crate::console::builtin(&typed);
+        let name = builtin.map_or(typed.as_str(), |b| b.name);
+        let object = format!("command.{name}");
+        let decision = self.decision(&principals, &object);
+        let refuse = |why: &str| {
+            warn!(
+                "command",
+                "{resource} ran ExecuteCommand(\"{line}\"), refused: {why}"
+            );
+        };
+        let not_allowed = || {
+            if decision == Some(false) {
+                format!("an ACE denies resource.{resource} {object}")
+            } else {
+                format!(
+                    "it is not allowed {object}; server.cfg needs `add_ace resource.{resource} \
+                     {object} allow`"
+                )
+            }
+        };
+        if let Some(change) = ace::Change::parse(line) {
+            if decision != Some(true) {
+                return refuse(&not_allowed());
+            }
+            let change = match change {
+                Ok(change) => change,
+                Err(why) => return refuse(&why),
+            };
+            let applied = self
+                .runtime
+                .permissions()
+                .write()
+                .map_err(|_| "the permissions are unavailable".to_owned())
+                .and_then(|mut permissions| permissions.apply(&change));
+            match applied {
+                Ok(what) => info!("admin", "{resource}: {what}"),
+                Err(why) => debug!("admin", "{resource} ran {line}: {why}"),
+            }
+            return;
+        }
+        let registered = self
+            .runtime
+            .commands()
+            .into_iter()
+            .find(|c| c.name == typed);
+        let restricted = match (&builtin, &registered) {
+            (Some(_), _) => true,
+            (None, Some(command)) => command.restricted,
+            (None, None) => return refuse(&format!("there is no command {typed}")),
+        };
+        let allowed = if restricted {
+            decision == Some(true)
+        } else {
+            decision != Some(false)
+        };
+        if !allowed {
+            return refuse(&not_allowed());
+        }
+        let rest = line
+            .split_once(char::is_whitespace)
+            .map_or("", |(_, rest)| rest.trim());
+        match builtin {
+            Some(b) if b.name == "quit" => refuse("resources cannot close the server"),
+            Some(b) if b.forward => {
+                if let Err(error) = self.console(&format!("{} {rest}", b.name)) {
+                    refuse(&format!("{error:#}"));
+                } else {
+                    info!("command", "{resource} ran {line}");
+                }
+            }
+            Some(_) => match self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+                Some(shared) => {
+                    info!("command", "{resource} ran {line}");
+                    crate::console::execute(&shared, line);
+                }
+                None => refuse("the server's own commands are not available here"),
+            },
+            None => match self.runtime.command(0, line, true) {
+                Ok(()) => info!("command", "{resource} ran {line}"),
+                Err(error) => refuse(&romevi_script::describe_failure(resource, &error)),
+            },
+        }
+    }
+
     #[cfg(test)]
     pub fn running_names(&self) -> Vec<String> {
         self.runtime.names()
@@ -928,6 +1053,17 @@ impl Host {
             });
         }
     }
+}
+
+/// `command.<name>`: the ACE object that guards a command line such as `/kick 3`.
+fn command_object(line: &str) -> String {
+    let name = line
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches('/')
+        .to_ascii_lowercase();
+    format!("command.{name}")
 }
 
 /// Two resource folders of one name: neither loads until one is renamed. Said once per scan.

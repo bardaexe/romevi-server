@@ -1,4 +1,4 @@
-use crate::runtime::{Game, Outbound, Resource, Side};
+use crate::runtime::{Game, Outbound, Resource, ScriptPlayer, Side};
 use mlua::{Function, LuaSerdeExt, MultiValue, Value};
 use romevi_session::resource::Event;
 use std::sync::Arc;
@@ -8,6 +8,7 @@ pub(crate) fn install(
     context: (&str, Side),
     game: Option<Arc<dyn Game>>,
     convars: crate::Convars,
+    aces: crate::ace::Aces,
 ) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let globals = lua.globals();
@@ -146,6 +147,7 @@ pub(crate) fn install(
     }
     if context.1 == Side::Server {
         crate::api::players(resource, context.0)?;
+        crate::api::permissions(resource, context.0, aces)?;
         crate::presence::install(resource)?;
     } else {
         commands(resource)?;
@@ -207,12 +209,9 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                 let player = state.players.iter().find(|p| p.id == id);
                 match name {
                     "GetPlayerName" => lua.to_value(&player.map(|p| &p.name)),
-                    "GetPlayerIdentifiers" => lua.to_value(
-                        &player
-                            .and_then(|p| p.identifier.clone())
-                            .into_iter()
-                            .collect::<Vec<_>>(),
-                    ),
+                    "GetPlayerIdentifiers" => {
+                        lua.to_value(&player.map(ScriptPlayer::identifiers).unwrap_or_default())
+                    }
                     "IsPlayerDead" => Ok(player
                         .and_then(|p| p.dead)
                         .map_or(Value::Nil, Value::Boolean)),
@@ -368,6 +367,84 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                 Ok(())
             },
         )?,
+    )
+}
+
+/// Server side: ACE checks (`IsPlayerAceAllowed`, `IsPrincipalAceAllowed`, `IsAceAllowed`) and
+/// `ExecuteCommand`, which runs a command as the resource's principal `resource.<name>`.
+fn permissions(resource: &Resource, name: &str, aces: crate::ace::Aces) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let read = |aces: &crate::ace::Aces| {
+        aces.read()
+            .map(|guard| guard.clone())
+            .map_err(|error| mlua::Error::runtime(error.to_string()))
+    };
+    let object = |object: String| {
+        crate::ace::check_object(&object).map_err(mlua::Error::runtime)?;
+        Ok::<_, mlua::Error>(object)
+    };
+    let (store, state) = (Arc::clone(&aces), Arc::clone(&resource.state));
+    lua.globals().set(
+        "IsPlayerAceAllowed",
+        lua.create_function(move |_, (player, wanted): (Value, String)| {
+            let wanted = object(wanted)?;
+            let id = match player {
+                Value::Integer(id) => u64::try_from(id).ok(),
+                Value::Number(id) if id.fract() == 0.0 && id >= 0.0 => Some(id as u64),
+                Value::String(id) => id.to_str()?.parse().ok(),
+                _ => None,
+            };
+            let principals = {
+                let state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                match state.players.iter().find(|p| Some(p.id) == id) {
+                    Some(player) => crate::ace::player_principals(player),
+                    None => return Ok(false),
+                }
+            };
+            Ok(read(&store)?.allowed(&principals, &wanted))
+        })?,
+    )?;
+    let store = Arc::clone(&aces);
+    lua.globals().set(
+        "IsPrincipalAceAllowed",
+        lua.create_function(move |_, (principal, wanted): (String, String)| {
+            let wanted = object(wanted)?;
+            crate::ace::check_principal(&principal).map_err(mlua::Error::runtime)?;
+            Ok(read(&store)?.allowed(&[principal], &wanted))
+        })?,
+    )?;
+    let (store, owner) = (Arc::clone(&aces), crate::ace::resource_principal(name));
+    lua.globals().set(
+        "IsAceAllowed",
+        lua.create_function(move |_, wanted: String| {
+            let wanted = object(wanted)?;
+            Ok(read(&store)?.allowed(std::slice::from_ref(&owner), &wanted))
+        })?,
+    )?;
+    let (state, owner) = (Arc::clone(&resource.state), name.to_owned());
+    lua.globals().set(
+        "ExecuteCommand",
+        lua.create_function(move |_, text: String| {
+            let text = text.trim().trim_start_matches('/');
+            if text.is_empty() || text.len() > 1023 || text.chars().any(char::is_control) {
+                return Err(mlua::Error::runtime(
+                    "ExecuteCommand takes one line of up to 1023 characters",
+                ));
+            }
+            let mut state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if state.outgoing.len() >= 256 {
+                return Err(mlua::Error::runtime("outgoing event limit"));
+            }
+            state.outgoing.push_back(Outbound::Command {
+                resource: owner.clone(),
+                line: text.to_owned(),
+            });
+            Ok(())
+        })?,
     )
 }
 

@@ -66,14 +66,16 @@ spawn points are all resources. It gives them these:
   then are they shown, and resources on both sides get `romevi:playerSpawned`. A
   wrong, old or reused token is refused; reconnecting needs a new spawn.
   `DespawnPlayer(source)` hides the player again.
-- **Admins.** The server's owner (the portal account holding the license) is always
-  an admin; `permissions.cfg` adds others with
+- **Permissions.** FiveM's ACEs and principals: see [Permissions](#permissions-aces-and-principals).
+  The server's owner (the portal account holding the license) is always in `group.admin`,
+  which may run every command; `permissions.cfg` adds others with
   `add_principal identifier.account:<portal account id> group.admin`.
-  `IsPlayerAdmin(source)` tells resources. Commands registered as restricted
-  (`RegisterCommand(name, handler, true)`) and `/kick`, `/ban`, `/unban` need an admin.
+  `IsPlayerAdmin(source)` tells resources whether a player is in `group.admin`.
 - **Commands.** A client resource sends one with `ExecuteCommand("/name args")`;
   the answer to a refused or moderation command arrives as `romevi:commandReply`.
-  The server console runs them too (source `0`). See [Commands of your own](#commands-of-your-own).
+  The server console runs them too (source `0`), and so does a server resource's
+  `ExecuteCommand("name args")`, as far as its ACEs allow. See
+  [Commands of your own](#commands-of-your-own).
 - **Variables.** `GetConvar(name, default)` and `GetConvarInt(name, default)` read
   `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
@@ -235,8 +237,8 @@ friends) come from the license heartbeat; nothing else needs setting.
 
 Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
 server. The supported Lua subset is standard Lua 5.4. FiveM-specific
-syntax, NUI/native calls, ACE permissions and third-party scripts need compatible
-host APIs; they are not automatically supported by this executable.
+syntax, NUI/native calls and third-party scripts need compatible host APIs; they are
+not automatically supported by this executable.
 
 ## The console
 
@@ -261,6 +263,8 @@ and `trace`) hooks, commands and every event resources handle.
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
+| `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | Permissions, until a restart ([Permissions](#permissions-aces-and-principals)) |
+| `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
 | `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | Resources from their files; dependencies are checked |
 | `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | The server.cfg settings, changed live |
@@ -306,6 +310,59 @@ server), `resource`, `boolean` or `text` (the rest of the line; last only).
 a param to those words. Options are `--name` flags, or `--name value` /
 `--name=value` when they have a `value`. Names are letters, digits, `_` and `-`.
 `source` is `0` when the console runs the command.
+
+## Permissions: ACEs and principals
+
+Who may do what works as on FiveM. An **ACE** allows or denies a **principal** an
+**object**; a principal can **inherit** from others.
+
+```cfg
+# permissions.cfg (server.cfg runs it with `exec permissions.cfg`)
+add_principal identifier.account:3f2a-77 group.admin     # a portal account joins group.admin
+add_principal group.admin group.mod                       # admins get everything mods get
+add_ace group.mod command.kick allow                      # mods may /kick
+add_ace group.admin command.quit deny                     # nobody in group.admin may quit
+add_ace resource.ox_lib command.add_ace allow             # ox_lib may change ACEs itself
+add_ace resource.ox_lib command.remove_ace allow
+add_ace resource.ox_lib command.add_principal allow
+add_ace resource.ox_lib command.remove_principal allow
+```
+
+- **Principals:** `player.<id>` (a player's server id), `identifier.romevi:<profile>` and
+  `identifier.account:<portal account id>` (a player's identifiers, as
+  `GetPlayerIdentifiers` returns them, with `identifier.` in front), `resource.<name>`
+  (a resource), `group.<name>` (any group you make up) and `builtin.everyone`
+  (everyone). The server's owner is always in `group.admin`.
+- **Objects** are dotted names, and an object covers those below it: `command` covers
+  `command.kick` and every other command, `vehicle` covers `vehicle.spawn`. Make up
+  your own for your resources.
+- **Deny wins:** if any ACE a principal has (directly or through its parents) denies
+  an object, it is denied, whatever else allows it. An object no ACE allows is denied.
+- **Commands** are guarded by `command.<name>`. A player may run a command when they
+  are allowed `command.<name>`; a command its resource did not restrict
+  (`RegisterCommand(name, handler, false)`) runs for anyone unless an ACE denies it.
+  Every server starts with `add_ace group.admin command allow`; `remove_ace group.admin
+  command allow` takes it away. The console may always run everything.
+- **Where:** `add_ace`, `remove_ace`, `add_principal` and `remove_principal` work in
+  server.cfg (and the files it `exec`s), on the console, and from a server resource's
+  `ExecuteCommand("add_ace ...")` when that resource is allowed `command.add_ace`
+  (and so on), exactly like the example above. Changes made on the console or by
+  resources last until the server stops; put lines in permissions.cfg to keep them.
+
+A server resource's `ExecuteCommand("name args")` runs as `resource.<its name>`: the
+server's own commands (`stop`, `kick`, `set`...) and restricted commands need
+`command.<name>` allowed; other resource commands run unless denied. A refused one is
+logged with the line to add. Resources ask with FiveM's functions:
+
+| Function | Answers |
+|---|---|
+| `IsPlayerAceAllowed(player, object)` | The player (server id) is allowed `object` |
+| `IsPrincipalAceAllowed(principal, object)` | `principal` is allowed `object` |
+| `IsAceAllowed(object)` | This resource (`resource.<name>`) is allowed `object` |
+| `IsPlayerAdmin(player)` | The player is in `group.admin` |
+
+On the console: `list_aces`, `list_principals`, and `test_ace <principal> <object>`
+(whether it is allowed, and through which principals).
 
 ## Discord Rich Presence
 

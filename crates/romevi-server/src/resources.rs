@@ -282,7 +282,8 @@ fn script_players(server: &Shared, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
                     pose.action().has(romevi_session::action::DEAD)
                         || pose.combat().is_some_and(|combat| combat.health == 0)
                 }),
-                admin: server.is_admin(seat),
+                admin: server.is_admin(player.id, seat),
+                account: seat.account.clone(),
             })
         })
         .collect()

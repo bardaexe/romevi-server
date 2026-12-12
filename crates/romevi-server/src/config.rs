@@ -30,10 +30,10 @@ pub struct Settings {
     pub voice_radius: Option<f32>,
     /// From the portal (Servers → your server); never logged.
     pub license_key: Option<String>,
-    /// Portal account ids that may run admin commands, from
-    /// `add_principal identifier.account:<id> group.admin` (usually in permissions.cfg).
-    /// The server's owner is always an admin and needs no line.
-    pub admins: Vec<String>,
+    /// Who may do what: `add_ace`, `remove_ace`, `add_principal` and `remove_principal`
+    /// lines, in order (usually in permissions.cfg). The server's owner is always an admin and
+    /// needs no line.
+    pub permissions: romevi_script::ace::Permissions,
     /// Any other `set name "value"`: variables resources read with `GetConvar`.
     pub convars: Vec<(String, String)>,
 }
@@ -130,30 +130,14 @@ impl Settings {
                     self.starts.push(name.clone());
                 }
             }
-            "add_principal" => {
-                let [principal, group] = tail else {
-                    bail!(
-                        "add_principal needs an identifier and a group: add_principal identifier.account:<portal account id> group.admin"
-                    );
-                };
-                let account = principal
-                    .strip_prefix("identifier.account:")
-                    .filter(|id| {
-                        !id.is_empty()
-                            && id.len() <= 64
-                            && id
-                                .bytes()
-                                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-                    })
-                    .context("the identifier must be identifier.account:<portal account id>")?;
-                if group != "group.admin" {
-                    bail!("only group.admin is supported");
-                }
-                if !self.admins.iter().any(|known| known == account) {
-                    if self.admins.len() >= 256 {
-                        bail!("at most 256 admins");
-                    }
-                    self.admins.push(account.to_owned());
+            "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
+                let line = args.join(" ");
+                let change = romevi_script::ace::Change::parse(&line)
+                    .context("not a permission command")?
+                    .map_err(anyhow::Error::msg)?;
+                // Saying the same thing twice, or removing what is not there, is not fatal.
+                if let Err(why) = self.permissions.apply(&change) {
+                    warn!("setting", "server.cfg: {line}: {why}");
                 }
             }
             "endpoint_add_tcp" => {
@@ -336,15 +320,32 @@ mod tests {
         let settings = Settings::load(&root.join("server.cfg")).unwrap();
         assert_eq!(settings.hostname.as_deref(), Some("Owner's server"));
         assert_eq!(settings.starts, ["core"]);
-        std::fs::write(root.join("permissions.cfg"), "add_principal identifier.account:3f2a-77 group.admin\nadd_principal identifier.account:3f2a-77 group.admin\n").unwrap();
-        assert_eq!(
-            Settings::load(&root.join("server.cfg")).unwrap().admins,
-            ["3f2a-77"]
-        );
+        std::fs::write(
+            root.join("permissions.cfg"),
+            "add_principal identifier.account:3f2a-77 group.admin\n\
+             add_principal identifier.account:3f2a-77 group.admin\n\
+             add_ace resource.ox_lib command.add_ace allow\n\
+             add_ace resource.ox_lib command.remove_ace allow\n\
+             add_ace resource.ox_lib command.add_principal allow\n\
+             add_ace resource.ox_lib command.remove_principal allow\n\
+             add_ace group.mod command.kick allow\n\
+             add_principal group.admin group.mod\n\
+             add_ace group.admin command.quit deny\n\
+             remove_ace group.admin command.quit deny\n",
+        )
+        .unwrap();
+        let permissions = Settings::load(&root.join("server.cfg"))
+            .unwrap()
+            .permissions;
+        let principals = ["identifier.account:3f2a-77".to_owned()];
+        assert!(permissions.member(&principals, "group.admin"));
+        assert!(permissions.allowed(&principals, "command.quit"));
+        assert!(permissions.allowed(&["resource.ox_lib".to_owned()], "command.add_principal"));
+        assert!(!permissions.allowed(&["resource.ox_lib".to_owned()], "command.quit"));
         for bad in [
-            "add_principal identifier.romevi:7 group.admin",
-            "add_principal identifier.account:3f2a group.mod",
-            "add_ace group.admin command allow",
+            "add_principal account:3f2a group.admin",
+            "add_ace group.admin command maybe",
+            "add_ace group.admin",
         ] {
             std::fs::write(root.join("permissions.cfg"), format!("{bad}\n")).unwrap();
             assert!(Settings::load(&root.join("server.cfg")).is_err(), "{bad}");

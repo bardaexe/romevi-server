@@ -135,8 +135,9 @@ struct Shared {
     accounts: std::sync::OnceLock<auth::Auth>,
     resources: std::sync::OnceLock<resources::Service>,
     voice: std::sync::OnceLock<Mutex<voice::Relay>>,
-    /// Who may run admin commands: the server's owner and permissions.cfg's admins.
-    admins: std::sync::RwLock<Admins>,
+    /// Who may do what: ACEs and principals (server.cfg, the console, resources), and the
+    /// server's owner, always an admin.
+    permissions: romevi_script::ace::Aces,
     /// What the console shows and completes: resources and their commands.
     console: std::sync::RwLock<console::Catalog>,
     /// Variables resources read with `GetConvar` (server.cfg `set`, the console's `set`).
@@ -146,14 +147,6 @@ struct Shared {
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
     started: Instant,
     address: SocketAddr,
-}
-
-/// Portal account ids with admin rights. Never stored: the owner comes from the license's
-/// lease at every start, the rest from permissions.cfg.
-#[derive(Default)]
-struct Admins {
-    owner: Option<String>,
-    listed: std::collections::BTreeSet<String>,
 }
 
 impl Server {
@@ -197,7 +190,7 @@ impl Server {
             accounts: std::sync::OnceLock::new(),
             resources: std::sync::OnceLock::new(),
             voice: std::sync::OnceLock::new(),
-            admins: Default::default(),
+            permissions: Default::default(),
             console: Default::default(),
             convars: Default::default(),
             presence: Default::default(),
@@ -360,29 +353,48 @@ impl Drop for Member<'_> {
 }
 
 impl Server {
-    /// Who may run admin commands: the server's owner (the portal account that holds the
-    /// license) and the portal accounts permissions.cfg names. Replaces the earlier list.
-    pub fn set_admins(&self, owner: Option<String>, listed: impl IntoIterator<Item = String>) {
-        let mut admins = self
+    /// The server's owner (the portal account that holds the license): always an admin. Never
+    /// stored: it comes from the license's lease at every start.
+    pub fn set_owner(&self, owner: Option<String>) {
+        self.shared
+            .permissions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .set_owner(owner);
+    }
+
+    /// The ACEs and principals server.cfg set up; the owner stays as it was.
+    pub fn set_permissions(&self, mut permissions: romevi_script::ace::Permissions) {
+        let mut slot = self
             .shared
-            .admins
+            .permissions
             .write()
             .unwrap_or_else(|e| e.into_inner());
-        *admins = Admins {
-            owner,
-            listed: listed.into_iter().collect(),
-        };
+        permissions.set_owner(slot.owner().map(str::to_owned));
+        *slot = permissions;
     }
 }
 
 impl Shared {
-    /// The seat's player signed in with an admin's portal account.
-    fn is_admin(&self, seat: &Seat) -> bool {
-        let Some(account) = seat.account.as_deref() else {
-            return false;
-        };
-        let admins = self.admins.read().unwrap_or_else(|e| e.into_inner());
-        admins.owner.as_deref() == Some(account) || admins.listed.contains(account)
+    /// The player's principals: `player.<id>` and their identifiers
+    /// (`identifier.romevi:<profile>`, `identifier.account:<portal account>`).
+    fn principals(&self, id: PlayerId, seat: &Seat) -> Vec<String> {
+        let mut list = vec![format!("player.{}", id.get())];
+        if let Some(profile) = seat.profile {
+            list.push(format!("identifier.romevi:{profile}"));
+        }
+        if let Some(account) = &seat.account {
+            list.push(format!("identifier.account:{account}"));
+        }
+        list
+    }
+
+    /// The player is in `group.admin`: the server's owner, or made a member of it.
+    fn is_admin(&self, id: PlayerId, seat: &Seat) -> bool {
+        self.permissions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .member(&self.principals(id, seat), romevi_script::ace::ADMINS)
     }
     /// The portal accounts of the players connected now, each once.
     fn playing_accounts(&self) -> Vec<String> {

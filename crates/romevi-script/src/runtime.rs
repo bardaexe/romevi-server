@@ -61,8 +61,26 @@ pub struct ScriptPlayer {
     pub coords: Option<[f32; 3]>,
     /// Accepted server motion's death state; absent until a pose is available.
     pub dead: Option<bool>,
-    /// The server's owner, or listed as an admin in permissions.cfg.
+    /// In `group.admin`: the server's owner, or made a member (permissions.cfg, the console).
     pub admin: bool,
+    /// The portal account they signed in with: `account:<id>` among their identifiers, and
+    /// the principal `identifier.account:<id>`.
+    pub account: Option<String>,
+}
+
+impl ScriptPlayer {
+    /// What `GetPlayerIdentifiers` returns: `romevi:<profile>`, then `account:<portal id>`.
+    pub fn identifiers(&self) -> Vec<String> {
+        self.identifier
+            .iter()
+            .cloned()
+            .chain(
+                self.account
+                    .iter()
+                    .map(|account| format!("account:{account}")),
+            )
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -95,6 +113,11 @@ pub enum Outbound {
     /// Take the player out of the world until they are spawned again.
     Despawn {
         player: u64,
+    },
+    /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow.
+    Command {
+        resource: String,
+        line: String,
     },
 }
 
@@ -162,6 +185,8 @@ pub struct Runtime {
     stopped_outgoing: Vec<Outbound>,
     pub errors: VecDeque<String>,
     convars: Convars,
+    /// Who may do what (ACEs), for `IsPlayerAceAllowed` and the like.
+    aces: crate::ace::Aces,
     /// Events handed to resources since the server last read them (the newest kept).
     dispatched: VecDeque<Dispatched>,
 }
@@ -180,6 +205,7 @@ impl Runtime {
             stopped_outgoing: Vec::new(),
             errors: VecDeque::new(),
             convars: Convars::default(),
+            aces: crate::ace::Aces::default(),
             dispatched: VecDeque::new(),
         }
     }
@@ -191,6 +217,15 @@ impl Runtime {
 
     pub fn convars(&self) -> Convars {
         Arc::clone(&self.convars)
+    }
+
+    /// Share the ACEs with the server and its console. Before any start.
+    pub fn use_permissions(&mut self, aces: crate::ace::Aces) {
+        self.aces = aces;
+    }
+
+    pub fn permissions(&self) -> crate::ace::Aces {
+        Arc::clone(&self.aces)
     }
 
     /// The commands running resources registered, by name.
@@ -275,6 +310,7 @@ impl Runtime {
                 (name, self.side),
                 game,
                 Arc::clone(&self.convars),
+                Arc::clone(&self.aces),
             )?;
             crate::exports::install(&resource, name, self.exports.clone())?;
             crate::scheduler::install(&resource)?;
@@ -667,6 +703,7 @@ mod lifecycle_tests {
             coords: None,
             dead: None,
             admin: false,
+            account: None,
         }]);
         let refused = runtime.command(0, "heal 9", true).unwrap_err();
         assert!(

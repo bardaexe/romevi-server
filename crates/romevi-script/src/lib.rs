@@ -1,5 +1,6 @@
 //! Lua 5.4 resource runtime, independent of the title engine.
 #![forbid(unsafe_code)]
+pub mod ace;
 mod api;
 mod commands;
 mod exports;

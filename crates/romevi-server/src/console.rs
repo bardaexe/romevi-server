@@ -8,7 +8,7 @@ use crate::{
     Shared,
     log::{self, Level},
 };
-use romevi_script::{CommandInfo, CommandOption, CommandParam, CommandSpec, ParamKind};
+use romevi_script::{CommandInfo, CommandOption, CommandParam, CommandSpec, ParamKind, ace};
 use std::{
     io::{BufRead, IsTerminal},
     path::PathBuf,
@@ -53,7 +53,7 @@ pub(crate) struct Builtin {
     pub group: &'static str,
     pub spec: CommandSpec,
     /// Run by the resource worker (resources and moderation), not here.
-    forward: bool,
+    pub forward: bool,
 }
 
 fn param(name: &str, kind: ParamKind, optional: bool, help: &str) -> CommandParam {
@@ -82,14 +82,13 @@ fn spec(help: &str, params: Vec<CommandParam>) -> CommandSpec {
 }
 
 /// Settings server.cfg holds that only change with a restart.
-const RESTART_SETTINGS: [&str; 7] = [
+const RESTART_SETTINGS: [&str; 6] = [
     "license_key",
     "endpoint_add_tcp",
     "endpoint_add_udp",
     "directory_endpoint",
     "world_population",
     "world_weather",
-    "add_principal",
 ];
 
 pub(crate) fn builtins() -> &'static [Builtin] {
@@ -238,6 +237,97 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                     vec![
                         choice("action", &["add", "remove"], false, "add or remove"),
                         param("account", String, false, "The portal account id"),
+                    ],
+                ),
+                false,
+            ),
+            b(
+                "add_ace",
+                &[],
+                "Permissions",
+                spec(
+                    "Allow or deny a principal an object (until restart)",
+                    vec![
+                        param(
+                            "principal",
+                            String,
+                            false,
+                            "group.admin, identifier.account:<id>, resource.<name>, player.<id>",
+                        ),
+                        param("object", String, false, "command, command.kick, ..."),
+                        choice("decision", &["allow", "deny"], false, "allow or deny"),
+                    ],
+                ),
+                false,
+            ),
+            b(
+                "remove_ace",
+                &[],
+                "Permissions",
+                spec(
+                    "Remove an ACE added before",
+                    vec![
+                        param("principal", String, false, "As it was added"),
+                        param("object", String, false, "As it was added"),
+                        choice("decision", &["allow", "deny"], false, "allow or deny"),
+                    ],
+                ),
+                false,
+            ),
+            b(
+                "add_principal",
+                &[],
+                "Permissions",
+                spec(
+                    "Make a principal inherit another's ACEs (until restart)",
+                    vec![
+                        param(
+                            "principal",
+                            String,
+                            false,
+                            "identifier.account:<id>, player.<id>, group.<name>...",
+                        ),
+                        param("parent", String, false, "The group it joins: group.admin"),
+                    ],
+                ),
+                false,
+            ),
+            b(
+                "remove_principal",
+                &[],
+                "Permissions",
+                spec(
+                    "Stop a principal inheriting from another",
+                    vec![
+                        param("principal", String, false, "As it was added"),
+                        param("parent", String, false, "As it was added"),
+                    ],
+                ),
+                false,
+            ),
+            b(
+                "list_aces",
+                &[],
+                "Permissions",
+                spec("Every ACE: principal, object, allow or deny", vec![]),
+                false,
+            ),
+            b(
+                "list_principals",
+                &[],
+                "Permissions",
+                spec("Which principal inherits from which", vec![]),
+                false,
+            ),
+            b(
+                "test_ace",
+                &[],
+                "Permissions",
+                spec(
+                    "Whether a principal is allowed an object, and why",
+                    vec![
+                        param("principal", String, false, "identifier.account:<id>, ..."),
+                        param("object", String, false, "command.kick, ..."),
                     ],
                 ),
                 false,
@@ -570,6 +660,12 @@ fn run(shared: &Arc<Shared>, name: &str, args: &[&str]) -> Flow {
         "players" => players(shared),
         "admins" => admins(shared),
         "admin" => admin(shared, args[0], args[1]),
+        "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
+            permission(shared, &format!("{name} {}", args.join(" ")))
+        }
+        "list_aces" => list_aces(shared),
+        "list_principals" => list_principals(shared),
+        "test_ace" => test_ace(shared, args[0], args[1]),
         "resources" => resources(shared),
         "hostname" => hostname(shared, &args.join(" ")),
         "maxclients" => slots(shared, args.first().copied()),
@@ -801,7 +897,7 @@ fn players(shared: &Shared) {
     ));
     for (id, seat) in &lobby.seats {
         let name = lobby.players.get(id).map_or("?", |p| p.name.as_str());
-        let admin = if shared.is_admin(seat) {
+        let admin = if shared.is_admin(*id, seat) {
             paint(YELLOW, " admin")
         } else {
             String::new()
@@ -823,18 +919,25 @@ fn players(shared: &Shared) {
 }
 
 fn admins(shared: &Shared) {
-    let admins = shared.admins.read().unwrap_or_else(|e| e.into_inner());
-    match &admins.owner {
+    let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
+    match permissions.owner() {
         Some(owner) => say(&format!(
             "  {owner}  {}",
             paint(DIM, "owner (from the license)")
         )),
         None => say(&paint(DIM, "  The portal did not name an owner.")),
     }
-    for account in &admins.listed {
+    for (child, _) in permissions
+        .links()
+        .filter(|(_, parent)| *parent == ace::ADMINS)
+    {
+        let shown = child.strip_prefix("identifier.account:").unwrap_or(child);
         say(&format!(
-            "  {account}  {}",
-            paint(DIM, "permissions.cfg or the console")
+            "  {shown}  {}",
+            paint(
+                DIM,
+                "in group.admin (permissions.cfg, the console or a resource)"
+            )
         ));
     }
 }
@@ -849,24 +952,121 @@ fn admin(shared: &Shared, action: &str, account: &str) {
         fail("an account id is letters, digits, - and _ (as the portal shows it)");
         return;
     }
-    let mut admins = shared.admins.write().unwrap_or_else(|e| e.into_inner());
-    if action.eq_ignore_ascii_case("add") {
-        admins.listed.insert(account.to_owned());
-        info!(
-            "admin",
-            "account {account} may run admin commands (until the server restarts)"
-        );
-        done(&format!(
-            "{account} is an admin until the server restarts; add it to permissions.cfg to keep it"
-        ));
-    } else if admins.listed.remove(account) {
-        info!(
-            "admin",
-            "account {account} may no longer run admin commands"
-        );
-        done(&format!("{account} is no longer an admin"));
+    let (child, parent) = (
+        format!("identifier.account:{account}"),
+        ace::ADMINS.to_owned(),
+    );
+    let adding = action.eq_ignore_ascii_case("add");
+    let change = if adding {
+        ace::Change::AddPrincipal { child, parent }
     } else {
-        fail(&format!("{account} is not a listed admin"));
+        ace::Change::RemovePrincipal { child, parent }
+    };
+    let result = shared
+        .permissions
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .apply(&change);
+    match result {
+        Ok(_) if adding => {
+            info!(
+                "admin",
+                "account {account} may run admin commands (until the server restarts)"
+            );
+            done(&format!(
+                "{account} is an admin until the server restarts; add it to permissions.cfg to keep it"
+            ));
+        }
+        Ok(_) => {
+            info!(
+                "admin",
+                "account {account} may no longer run admin commands"
+            );
+            done(&format!("{account} is no longer an admin"));
+        }
+        Err(_) if adding => fail(&format!("{account} is already an admin")),
+        Err(_) => fail(&format!("{account} is not a listed admin")),
+    }
+}
+
+/// `add_ace`, `remove_ace`, `add_principal`, `remove_principal`: until the server restarts.
+fn permission(shared: &Shared, line: &str) {
+    let change = match ace::Change::parse(line) {
+        Some(Ok(change)) => change,
+        Some(Err(why)) => return fail(&why),
+        None => return fail("that is not a permission command"),
+    };
+    let result = shared
+        .permissions
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .apply(&change);
+    match result {
+        Ok(what) => {
+            info!("admin", "console: {what}");
+            done(&format!(
+                "{what} (until the server restarts; put the line in permissions.cfg to keep it)"
+            ));
+        }
+        Err(why) => fail(&why),
+    }
+}
+
+fn list_aces(shared: &Shared) {
+    let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
+    for ace in permissions.aces() {
+        let decision = if ace.allow {
+            paint(GREEN, "allow")
+        } else {
+            paint(RED, "deny")
+        };
+        say(&format!(
+            "  {:<36} {:<28} {decision}",
+            ace.principal, ace.object
+        ));
+    }
+}
+
+fn list_principals(shared: &Shared) {
+    let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
+    if let Some(owner) = permissions.owner() {
+        say(&format!(
+            "  {:<36} {}  {}",
+            format!("identifier.account:{owner}"),
+            ace::ADMINS,
+            paint(DIM, "owner (from the license)")
+        ));
+    }
+    let mut any = permissions.owner().is_some();
+    for (child, parent) in permissions.links() {
+        say(&format!("  {child:<36} {parent}"));
+        any = true;
+    }
+    if !any {
+        say(&paint(
+            DIM,
+            "  None. add_principal <principal> <parent> adds one (add_principal identifier.account:<id> group.admin).",
+        ));
+    }
+}
+
+fn test_ace(shared: &Shared, principal: &str, object: &str) {
+    if let Err(why) = ace::check_principal(principal).and_then(|()| ace::check_object(object)) {
+        return fail(&why);
+    }
+    let permissions = shared.permissions.read().unwrap_or_else(|e| e.into_inner());
+    let principals = [principal.to_owned()];
+    let through = permissions
+        .expand(&principals)
+        .into_iter()
+        .collect::<Vec<_>>()
+        .join(", ");
+    match permissions.decision(&principals, object) {
+        Some(true) => done(&format!("{principal} is allowed {object} (as {through})")),
+        Some(false) => fail(&format!("{principal} is denied {object} (as {through})")),
+        None => fail(&format!(
+            "{principal} is not allowed {object}: no ACE mentions it (as {through})"
+        )),
     }
 }
 
@@ -1286,7 +1486,42 @@ mod tests {
         execute(&shared, "voice_radius 500");
         assert_eq!(shared.voice_radius(), Some(30.0));
         execute(&shared, "admin add someone-1");
-        assert!(shared.admins.read().unwrap().listed.contains("someone-1"));
+        let member = |principal: &str| {
+            shared
+                .permissions
+                .read()
+                .unwrap()
+                .member(&[principal.to_owned()], ace::ADMINS)
+        };
+        assert!(member("identifier.account:someone-1"));
+        execute(&shared, "admin remove someone-1");
+        assert!(!member("identifier.account:someone-1"));
+        // ACEs and principals change live from the console.
+        let allowed = |principal: &str, object: &str| {
+            shared
+                .permissions
+                .read()
+                .unwrap()
+                .allowed(&[principal.to_owned()], object)
+        };
+        assert!(!allowed("resource.greeter", "command.add_ace"));
+        execute(&shared, "add_ace resource.greeter command.add_ace allow");
+        assert!(allowed("resource.greeter", "command.add_ace"));
+        execute(&shared, "add_principal player.4 group.admin");
+        assert!(
+            allowed("player.4", "command.kick"),
+            "group.admin may run commands"
+        );
+        execute(&shared, "remove_principal player.4 group.admin");
+        assert!(!allowed("player.4", "command.kick"));
+        execute(&shared, "add_ace group.admin command maybe");
+        execute(&shared, "remove_ace resource.greeter command.add_ace allow");
+        assert!(!allowed("resource.greeter", "command.add_ace"));
+        assert_eq!(
+            values(&mut complete, "add_ace group.admin command a"),
+            ["allow"]
+        );
+        assert!(values(&mut complete, "add_principal x ").contains(&"group.admin".to_owned()));
         execute(&shared, "verbosity warn resource");
         assert_eq!(log::topic_levels(), [("resource", Level::Warn)]);
         execute(&shared, "verbosity default resource");

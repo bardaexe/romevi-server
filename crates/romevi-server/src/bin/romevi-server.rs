@@ -231,6 +231,10 @@ fn serve(options: ServeOptions) -> Result<()> {
         server.set_population(&path)?;
     }
     server.set_slot_limit(lease.max_players);
+    // Who may do what, before any resource asks. The license's owner is always an admin;
+    // permissions.cfg names any others.
+    server.set_permissions(std::mem::take(&mut settings.permissions));
+    server.set_owner(lease.owner.clone());
     server.set_convars(std::mem::take(&mut settings.convars));
     if settings.starts.is_empty() {
         warn!(
@@ -276,14 +280,12 @@ fn serve(options: ServeOptions) -> Result<()> {
         server.advertise(directory, public_game_port)?;
         info!("server", "advertising to the directory at {directory}");
     }
-    // The license's owner is always an admin; permissions.cfg names any others.
     if lease.owner.is_none() {
         warn!(
             "admin",
             "the portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
         );
     }
-    server.set_admins(lease.owner.clone(), settings.admins.clone());
     server.keep_lease(license.clone(), report, lease)?;
     // Every way of closing stops the resources and frees the license at once, so the portal
     // shows the server offline and its players' friends see them leave straight away.
