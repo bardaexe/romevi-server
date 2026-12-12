@@ -407,58 +407,8 @@ impl Host {
                     {
                         return Err(Error::BadFrame);
                     }
-                    // FiveM's rule: a command needs the ACE `command.<name>`. Anyone may run
-                    // a command its resource did not restrict, unless an ACE denies it.
-                    let principals = self
-                        .players
-                        .get(&source)
-                        .map(ace::player_principals)
-                        .unwrap_or_default();
-                    let decision = self.decision(&principals, &command_object(command));
-                    let authorized = decision == Some(true);
-                    if let Some(result) =
-                        crate::moderation::parse(command, source, &self.connections)
-                    {
-                        if !authorized {
-                            self.reply(source, NOT_PERMITTED);
-                        } else {
-                            match result {
-                                Ok(command) => self.actions.push(WorldAction::Moderate(command)),
-                                Err(error) => self.reply(source, error),
-                            }
-                        }
-                        return Ok("OK".into());
-                    }
-                    let who = self
-                        .players
-                        .get(&source)
-                        .map_or_else(|| format!("player {source}"), |p| p.name.clone());
-                    if decision == Some(false) {
-                        debug!(
-                            "command",
-                            "{who} · #{source} ran {command}: an ACE denies {}",
-                            command_object(command)
-                        );
-                        self.reply(source, NOT_PERMITTED);
-                        return Ok("OK".into());
-                    }
-                    match self.runtime.command(source, command, authorized) {
-                        Ok(()) => info!("command", "{who} · #{source} ran {command}"),
-                        Err(error) => {
-                            // A described command's usage helps them; anything else stays vague.
-                            if let Some(usage) = romevi_script::refusal(&error) {
-                                debug!("command", "{who} · #{source} ran {command}: {usage}");
-                                let usage = usage.to_owned();
-                                self.reply(source, &usage);
-                            } else {
-                                debug!(
-                                    "command",
-                                    "{who} · #{source} ran {command}: refused ({error})"
-                                );
-                                self.reply(source, NOT_PERMITTED);
-                            }
-                        }
-                    }
+                    let command = command.clone();
+                    self.player_command(source, &command);
                     return Ok("OK".into());
                 }
                 if event.name == super::entry::SPAWNED {
@@ -815,8 +765,22 @@ impl Host {
                             self.send(target, &ToClient::NuiReply { id, status, body });
                         }
                     }
-                    Outbound::Command { resource, line } => {
+                    Outbound::Command {
+                        resource,
+                        line,
+                        player: None,
+                    } => {
                         self.resource_command(&resource, &line);
+                    }
+                    // What a player typed into the resource's page: theirs, not the resource's.
+                    Outbound::Command {
+                        line,
+                        player: Some(player),
+                        ..
+                    } => {
+                        if self.players.contains_key(&player) {
+                            self.player_command(player, &format!("/{line}"));
+                        }
                     }
                     Outbound::Log { resource, message } => {
                         info!("script", "{resource} · {message}")
@@ -1103,6 +1067,62 @@ impl Host {
     /// A server resource's `ExecuteCommand`: run as its principal `resource.<name>`, as FiveM
     /// does. Server commands and restricted ones need `command.<name>` allowed; others run
     /// unless denied. Permission commands change the ACEs everyone shares.
+    /// A command line (`/kick 3`) as the player `source` ran it: FiveM's rule, a command
+    /// needs the ACE `command.<name>`; anyone may run a command its resource did not
+    /// restrict, unless an ACE denies it.
+    fn player_command(&mut self, source: u64, command: &str) {
+        // FiveM's rule: a command needs the ACE `command.<name>`. Anyone may run
+        // a command its resource did not restrict, unless an ACE denies it.
+        let principals = self
+            .players
+            .get(&source)
+            .map(ace::player_principals)
+            .unwrap_or_default();
+        let decision = self.decision(&principals, &command_object(command));
+        let authorized = decision == Some(true);
+        if let Some(result) = crate::moderation::parse(command, source, &self.connections) {
+            if !authorized {
+                self.reply(source, NOT_PERMITTED);
+            } else {
+                match result {
+                    Ok(command) => self.actions.push(WorldAction::Moderate(command)),
+                    Err(error) => self.reply(source, error),
+                }
+            }
+            return;
+        }
+        let who = self
+            .players
+            .get(&source)
+            .map_or_else(|| format!("player {source}"), |p| p.name.clone());
+        if decision == Some(false) {
+            debug!(
+                "command",
+                "{who} · #{source} ran {command}: an ACE denies {}",
+                command_object(command)
+            );
+            self.reply(source, NOT_PERMITTED);
+            return;
+        }
+        match self.runtime.command(source, command, authorized) {
+            Ok(()) => info!("command", "{who} · #{source} ran {command}"),
+            Err(error) => {
+                // A described command's usage helps them; anything else stays vague.
+                if let Some(usage) = romevi_script::refusal(&error) {
+                    debug!("command", "{who} · #{source} ran {command}: {usage}");
+                    let usage = usage.to_owned();
+                    self.reply(source, &usage);
+                } else {
+                    debug!(
+                        "command",
+                        "{who} · #{source} ran {command}: refused ({error})"
+                    );
+                    self.reply(source, NOT_PERMITTED);
+                }
+            }
+        }
+    }
+
     fn resource_command(&mut self, resource: &str, line: &str) {
         let principals = [ace::resource_principal(resource)];
         let typed = line
@@ -1277,7 +1297,14 @@ impl Host {
                 name: COMMAND_REPLY.into(),
                 args: vec![serde_json::json!(text)],
             });
-        }
+        } // Server scripts hear it too, with the player: a chat resource shows it in its page.
+        self.runtime.dispatch(
+            &Event {
+                name: COMMAND_REPLY.into(),
+                args: vec![serde_json::json!(player), serde_json::json!(text)],
+            },
+            None,
+        );
     }
 }
 

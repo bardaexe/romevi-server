@@ -430,7 +430,7 @@ fn permissions(resource: &Resource, name: &str, aces: crate::ace::Aces) -> mlua:
     let (state, owner) = (Arc::clone(&resource.state), name.to_owned());
     lua.globals().set(
         "ExecuteCommand",
-        lua.create_function(move |_, text: String| {
+        lua.create_function(move |_, (text, player): (String, Option<u64>)| {
             let text = text.trim().trim_start_matches('/');
             if text.is_empty() || text.len() > 1023 || text.chars().any(char::is_control) {
                 return Err(mlua::Error::runtime(
@@ -446,6 +446,7 @@ fn permissions(resource: &Resource, name: &str, aces: crate::ace::Aces) -> mlua:
             state.outgoing.push_back(Outbound::Command {
                 resource: owner.clone(),
                 line: text.to_owned(),
+                player: player.filter(|player| *player != 0),
             });
             Ok(())
         })?,

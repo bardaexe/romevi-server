@@ -254,6 +254,15 @@ impl Session {
                         // The next synchronisation finds out whether the connection is gone.
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
+                    // The server's orders for this player (spawn, teleport), and the answers.
+                    crate::world::orders(&events);
+                    for answer in crate::world::answers() {
+                        match connection.send_event(&answer) {
+                            Ok(()) => {}
+                            Err(error) if final_error(&error) => return Err(error.to_string()),
+                            Err(error) => tracing::warn!("answering a spawn: {error}"),
+                        }
+                    }
                     // Legacy client scripts, for the resources that ask for them.
                     match scripts.turn(connection, &events) {
                         Ok(()) => {}
@@ -269,6 +278,7 @@ impl Session {
                     // A seat taken back starts outside the world again.
                     reported = None;
                     pages.reconnected();
+                    crate::world::clear();
                     scripts.reconnected();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),

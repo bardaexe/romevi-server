@@ -928,3 +928,52 @@ fn client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode() {
         Err(Error::Resource)
     ));
 }
+
+/// A chat resource's server script runs what a player typed as that player, and hears the
+/// answer to show it in its page: no script in the player's game is involved.
+#[test]
+fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "chat",
+        "server_script 'server.lua'",
+        "
+        RegisterNetEvent('typed', function(line) ExecuteCommand(line, source) end)
+        AddEventHandler('romevi:commandReply', function(player, text)
+          TriggerClientEvent('shown', player, text)
+        end)",
+    );
+    fixture.resource(
+        "tools",
+        "server_script 'server.lua'",
+        "RegisterCommand('secret', function(player) TriggerClientEvent('secret', player) end, true)
+         RegisterCommand('wave', function(player) TriggerClientEvent('waved', player) end, false)",
+    );
+    let mut host = fixture.host(&["chat", "tools"]);
+    host.players(vec![player(1)]);
+    let mut typed = |host: &mut Host, line: &str| {
+        host.frame(
+            1,
+            &Event::new("typed", vec![serde_json::json!(line)])
+                .unwrap()
+                .request()
+                .unwrap(),
+        )
+        .unwrap();
+        // The command leaves the script on one pass and its effects on the next.
+        host.outgoing();
+        host.outgoing();
+        let names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        host.queues.get_mut(&1).unwrap().clear();
+        names
+    };
+    // Unrestricted: the player's to run, and it runs with them as its source.
+    assert_eq!(typed(&mut host, "/wave"), ["waved"]);
+    // Restricted: the player's permissions decide, not the chat resource's.
+    grant(&host, "add_ace resource.chat command allow");
+    let refused = typed(&mut host, "secret");
+    assert!(!refused.contains(&"secret".to_owned()), "{refused:?}");
+    assert!(refused.contains(&"shown".to_owned()), "{refused:?}");
+    grant(&host, "add_ace player.1 command.secret allow");
+    assert!(typed(&mut host, "/secret").contains(&"secret".to_owned()));
+}

@@ -98,6 +98,27 @@ fn prepare(request: &Request) -> Result<(&'static natives::Native, natives::Call
     Ok((native, natives::marshal(native, &request.args)?))
 }
 
+/// Run one native now, checked like the ones the server sends.
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Vec<Value>, String> {
+    let native = natives::table()
+        .find(name)
+        .ok_or_else(|| "this game build has no such native".to_owned())?;
+    // The framework's own calls are written as a script writes them: arguments left off
+    // the end are zero.
+    let call = natives::marshal(native, &natives::prepare(native, args)?)?;
+    // SAFETY: the caller's promise for the thread and scope. The cells are laid out by
+    // `marshal` for this native's parameters; its pointers point into `call`, which lives
+    // until after the results are read.
+    let cells: Option<[u64; RESULT_CELLS]> =
+        unsafe { romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells) };
+    cells
+        .map(|cells| call.results(&cells))
+        .ok_or_else(|| "this game build has no such native".to_owned())
+}
+
 /// Run the queued natives. Once per frame, from the features' tick.
 ///
 /// # Safety

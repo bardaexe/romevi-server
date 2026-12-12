@@ -114,10 +114,12 @@ pub enum Outbound {
     Despawn {
         player: u64,
     },
-    /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow.
+    /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow;
+    /// with a `player`, run as that player (what they typed in the resource's page).
     Command {
         resource: String,
         line: String,
+        player: Option<u64>,
     },
     /// `SendNUIMessage`: hand `data` to the resource's page in the player's game (-1: all).
     NuiMessage {

@@ -33,6 +33,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     session.publish(player::local(image));
     free_roam(image, verified, owner, session);
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
+    unsafe { crate::world::tick(image) };
+    // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
     unsafe { crate::scripts::tick(image) };
