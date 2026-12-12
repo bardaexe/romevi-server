@@ -1,6 +1,6 @@
 //! `manifest.lua`: the files and dependencies of a resource, in FiveM's `fxmanifest.lua` words.
 use crate::sandbox::Sandbox;
-use romevi_session::resource::{check_name, check_path};
+use romevi_session::resource::{check_name, check_path, ui};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -18,6 +18,13 @@ pub struct Manifest {
     pub shared_scripts: Vec<String>,
     pub files: Vec<String>,
     pub dependencies: Vec<String>,
+    /// The resource's page (NUI): an HTML file shown over the player's game.
+    #[serde(default)]
+    pub ui_page: Option<String>,
+    /// What the page may load: every `files` entry of a resource with `ui_page`, patterns
+    /// (`ui/**/*`) included. The server expands them against the folder.
+    #[serde(default)]
+    pub ui_files: Vec<String>,
     /// Lines that were read but do nothing here (`ui_page`, an unknown key...), each saying
     /// where and why: worth a warning, not a refusal.
     #[serde(default, skip)]
@@ -81,8 +88,9 @@ const QUIET: [&str; 14] = [
 /// FiveM manifest keys that mean something ROME VI does not do: ignored, with why.
 fn unsupported(key: &str) -> Option<&'static str> {
     Some(match key {
-        "ui_page" | "loadscreen" | "loadscreen_manual_shutdown" | "loadscreen_cursor" => {
-            "ROME VI has no NUI (HTML pages) yet"
+        "loadscreen" | "loadscreen_manual_shutdown" | "loadscreen_cursor" => {
+            "ROME VI has no loading-screen pages; show a page with `ui_page` once the player \
+             is in"
         }
         "data_file" | "this_is_a_map" | "replace_level_meta" | "before_level_meta"
         | "after_level_meta" => "ROME VI does not stream game data files or maps",
@@ -104,6 +112,13 @@ struct Reading {
     notes: Vec<String>,
     /// The first entry that cannot be used: the manifest stops there.
     failure: Option<ManifestError>,
+    /// `ui_page`, and the line it is on.
+    page: Option<(String, Option<usize>)>,
+    /// Every `files` entry as written, for the page.
+    ui_files: Vec<String>,
+    /// The first `files` entry only a page may have (a pattern, an image...): refused at
+    /// the end unless the manifest has `ui_page`.
+    page_only: Option<ManifestError>,
 }
 
 /// The manifest line that called into Rust (level 1: the caller of this function).
@@ -165,6 +180,17 @@ fn check(list: &str, value: &str) -> Result<(), String> {
     check_path(value).map_err(|why| format!("in `{list}`, {why}"))
 }
 
+/// A `files` entry as a page's file or pattern (`ui/**/*.png`): looser than a script's path.
+fn check_page_file(value: &str) -> Result<(), String> {
+    let plain = value.replace('*', "x");
+    if value.contains("***") || plain.is_empty() {
+        return Err(format!(
+            "in `files`, `{value}` is not a pattern ROME VI reads"
+        ));
+    }
+    ui::check_path(&plain).map_err(|why| format!("in `files`, {why}"))
+}
+
 /// A Lua error from running the manifest, as a line and a message.
 fn located(error: &mlua::Error) -> ManifestError {
     let text = match error {
@@ -220,6 +246,8 @@ impl Manifest {
                     .lock()
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
                 let mut notes = Vec::new();
+                let mut page_files = Vec::new();
+                let mut page_only = None;
                 let read = (|| {
                     let values = match values {
                         mlua::Value::String(value) => vec![value.to_string_lossy()],
@@ -273,12 +301,27 @@ impl Manifest {
                             ));
                             continue;
                         }
-                        check(name, &value)?;
+                        if name == "files" {
+                            // A page's files are checked as such; whether the manifest has
+                            // a page is only known at its end.
+                            check_page_file(&value)?;
+                            page_files.push(value.clone());
+                            if let Err(why) = check(name, &value) {
+                                page_only.get_or_insert(ManifestError::new(at, why));
+                                continue;
+                            }
+                        } else {
+                            check(name, &value)?;
+                        }
                         kept.push(value);
                     }
                     Ok(kept)
                 })();
                 reading.notes.append(&mut notes);
+                reading.ui_files.append(&mut page_files);
+                if reading.page_only.is_none() {
+                    reading.page_only = page_only;
+                }
                 match read {
                     Ok(kept) => {
                         reading.lists.entry(name).or_default().extend(kept);
@@ -295,7 +338,50 @@ impl Manifest {
             vm.lua.globals().set(name, function.clone())?;
             vm.lua.globals().set(singular, function)?;
         }
-        // Anything else a manifest says (fx_version, author, ui_page, data_file 'X' 'y', ...)
+        let page = Arc::clone(&reading);
+        vm.lua.globals().set(
+            "ui_page",
+            vm.lua.create_function(move |lua, value: mlua::Value| {
+                let at = line(lua);
+                let mut reading = page
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                let checked = match &value {
+                    mlua::Value::String(path) => {
+                        let path = path.to_string_lossy();
+                        if path.contains("://") {
+                            Err(format!(
+                                "`ui_page` is `{path}`: a page on the web cannot be a \
+                                 resource's page; ship the page's files with the resource"
+                            ))
+                        } else if reading.page.is_some() {
+                            Err("`ui_page` is set twice; a resource has one page".to_owned())
+                        } else {
+                            ui::check_path(&path)
+                                .map(|()| path)
+                                .map_err(|why| format!("in `ui_page`, {why}"))
+                        }
+                    }
+                    other => Err(format!(
+                        "`ui_page` takes a quoted file name ('ui/index.html'), not {}",
+                        kind(other)
+                    )),
+                };
+                match checked {
+                    Ok(path) => {
+                        reading.page = Some((path, at));
+                        Ok(())
+                    }
+                    Err(message) => {
+                        let error = ManifestError::new(at, message);
+                        let text = error.to_string();
+                        reading.failure.get_or_insert(error);
+                        Err(mlua::Error::runtime(text))
+                    }
+                }
+            })?,
+        )?;
+        // Anything else a manifest says (fx_version, author, data_file 'X' 'y', ...)
         // is not ours to read: every unknown name is a call that does nothing and can be
         // chained. Those that mean something here, or look like a typo, get a note.
         let ignore: mlua::Function = vm
@@ -349,8 +435,20 @@ impl Manifest {
         if let Err(error) = ran {
             return Err(Read::Manifest(located(&error)));
         }
+        let page = reading.page.take().map(|(page, _)| page);
+        if page.is_none()
+            && let Some(error) = reading.page_only.take()
+        {
+            return Err(Read::Manifest(error));
+        }
+        let ui_files = match page {
+            Some(_) => std::mem::take(&mut reading.ui_files),
+            None => Vec::new(),
+        };
         let mut take = |name| reading.lists.remove(name).unwrap_or_default();
         let result = Self {
+            ui_page: page,
+            ui_files,
             client_scripts: take("client_scripts"),
             server_scripts: take("server_scripts"),
             shared_scripts: take("shared_scripts"),
@@ -388,6 +486,9 @@ impl Manifest {
             }
             manifest.push_str("}\n");
         }
+        if let Some(page) = &self.ui_page {
+            manifest.push_str(&format!("ui_page '{}'\n", page.replace('\'', "\\'")));
+        }
         Ok(manifest.into_bytes())
     }
 }
@@ -414,7 +515,6 @@ mod tests {
             game 'gta5'
             author 'someone'
             lua54 'yes'
-            ui_page 'html/index.html'
             data_file 'DLC_ITYP_REQUEST' 'stream/props.ytyp'
             games { 'gta5', 'rdr3' }
             client_script 'client.lua'
@@ -423,6 +523,7 @@ mod tests {
             dependency 'base'
         "#;
         let manifest = Manifest::parse(source).unwrap();
+        assert!(manifest.ui_page.is_none() && manifest.ui_files.is_empty());
         assert_eq!(manifest.client_scripts, ["client.lua"]);
         assert_eq!(manifest.server_scripts, ["server.lua", "db.lua"]);
         assert_eq!(manifest.files, ["data/items.json"]);
@@ -449,8 +550,8 @@ mod tests {
                 "fx_version 'cerulean'\nclient_script 'client.lua'\nfiles {\n 'html/index.html',\n}"
             ),
             "manifest.lua line 3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
-             players' games can only be sent those (ROME VI has no NUI/HTML pages, streamed assets \
-             or other file types yet)"
+             scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
+             images, fonts) go in `files` of a resource with `ui_page`"
         );
         assert!(
             error("\n\nshared_script '@ox_lib/init.lua'")
@@ -477,15 +578,45 @@ mod tests {
     }
 
     #[test]
+    fn a_page_takes_files_of_any_kind_and_patterns() {
+        let manifest = Manifest::parse(
+            b"files { 'ui/dist/**/*', 'ui/Logo Big.png', 'data/items.json' }\nui_page 'ui/dist/index.html'\nserver_script 'server.lua'",
+        )
+        .unwrap();
+        assert_eq!(manifest.ui_page.as_deref(), Some("ui/dist/index.html"));
+        assert_eq!(
+            manifest.ui_files,
+            ["ui/dist/**/*", "ui/Logo Big.png", "data/items.json"]
+        );
+        // Scripts' data stays what it was; the rest is only the page's.
+        assert_eq!(manifest.files, ["data/items.json"]);
+        let client = Manifest::parse(&manifest.client_manifest().unwrap()).unwrap();
+        assert_eq!(client.ui_page.as_deref(), Some("ui/dist/index.html"));
+        let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
+        assert!(
+            error("files { 'ui/**/*' }")
+                .starts_with("manifest.lua line 1: in `files`, `ui/**/*` uses wildcards")
+        );
+        assert!(error("ui_page 'https://example.com/'").contains("a page on the web"));
+        assert!(
+            error("ui_page 'a.html'\nui_page 'b.html'").contains("line 2: `ui_page` is set twice")
+        );
+        assert!(
+            error("ui_page 'a.html'\nfiles { '../secret.html' }").contains("line 2: in `files`")
+        );
+        assert!(error("ui_page { 'a.html' }").contains("takes a quoted file name"));
+    }
+
+    #[test]
     fn ignored_lines_that_matter_are_noted_with_their_line() {
         let manifest = Manifest::parse(
-            b"fx_version 'cerulean'\ngames { 'gta5' }\nui_page 'html/index.html'\nserver_scirpt 'x.lua'\ndependency '/server:5848'\nprovide 'mysql-async'",
+            b"fx_version 'cerulean'\ngames { 'gta5' }\nloadscreen 'html/index.html'\nserver_scirpt 'x.lua'\ndependency '/server:5848'\nprovide 'mysql-async'",
         )
         .unwrap();
         assert_eq!(
             manifest.notes,
             [
-                "manifest.lua line 3: `ui_page` is ignored: ROME VI has no NUI (HTML pages) yet",
+                "manifest.lua line 3: `loadscreen` is ignored: ROME VI has no loading-screen pages; show a page with `ui_page` once the player is in",
                 "manifest.lua line 4: unknown key `server_scirpt` (did you mean `server_script`?); ignored",
                 "manifest.lua line 5: dependency `/server:5848` is a FiveM server requirement; ignored",
                 "manifest.lua line 6: `provide` is ignored: a resource cannot stand in for another; depend on the real name",

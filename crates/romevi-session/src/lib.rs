@@ -40,7 +40,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// wire so released launchers and runtimes keep working: `STATE` names the
 /// mode [`MODE`] and every player has the role [`PLAYER_ROLE`].
 ///
-/// - `JOIN 10 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 10
+/// - `JOIN 11 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 11
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
 ///   are answered with `STATE`, the lobby as the server decided it.
@@ -51,7 +51,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
 ///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
 ///   the same error.
-/// - `INSPECT 10 <key>`: read the roster without taking a seat.
+/// - `INSPECT 11 <key>`: read the roster without taking a seat.
 ///
 /// A server or client of another version answers `ERROR version`, and the
 /// client never falls back. Protocol 7 adds velocity, gait and action flags
@@ -83,9 +83,22 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// Client/shared files are hashed with BLAKE3; server scripts stay private.
 /// `STATE` appends bounded `~<base64 JSON event>` tokens, oldest first.
 /// This remains TCP request/answer; shared-world push transport is separate.
-pub const VERSION: &str = "10";
+///
+/// Protocol 11 adds pages (NUI) and packets:
+///
+/// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
+///   ([`resource::ui::UiIndex`]), or `UI 0 -` when it has none.
+/// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
+///   (at most [`resource::ui::BLOB_CHUNK`]) of the index or of a page's file, named by its
+///   BLAKE3 hash. These are the only frames followed by bytes that are not a line.
+/// - `PULL`, answered `DATA <length>` and one packet ([`packet::ToClient`]), or `DATA 0`
+///   when none waits; `PUSH <length>` followed by one packet ([`packet::ToServer`]),
+///   answered `OK`.
+/// - `STATE` ends with ` +<count>` when packets wait for this player.
+pub const VERSION: &str = "11";
 pub mod datagram;
 pub mod discovery;
+pub mod packet;
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
 pub const MAX_PLAYERS: usize = 8;
@@ -142,6 +155,8 @@ pub struct Snapshot {
     /// Damage the server orders on this member's own hostiles.
     pub wounds: Vec<Wound>,
     pub events: Vec<resource::Event>,
+    /// How many packets wait for this player (`PULL` takes them).
+    pub packets: usize,
 }
 
 /// A hostile of another player's world, and whose it is.
@@ -334,7 +349,52 @@ impl Wire {
         socket.write_all(b"\n")?;
         Ok(())
     }
+
+    /// Read the `length` raw bytes that follow a `DATA` or `PUSH` frame.
+    pub fn read_bytes(&mut self, length: usize) -> Result<Vec<u8>, Error> {
+        use std::io::Read as _;
+        if length > MAX_DATA {
+            return Err(Error::BadFrame);
+        }
+        self.0.get_ref().set_read_timeout(Some(FRAME_TIMEOUT))?;
+        let mut bytes = vec![0; length];
+        self.0.read_exact(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Write `frame` and the raw bytes it announces.
+    pub fn write_with_bytes(&mut self, frame: &str, bytes: &[u8]) -> Result<(), Error> {
+        if bytes.len() > MAX_DATA {
+            return Err(Error::BadFrame);
+        }
+        self.write(frame)?;
+        self.0.get_mut().write_all(bytes)?;
+        Ok(())
+    }
+
+    /// Read `DATA <length>` and its bytes (or the `ERROR` sent instead).
+    pub fn read_data(&mut self) -> Result<Vec<u8>, Error> {
+        let frame = self.read()?;
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
+            Some("ERROR") => return Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
+            Some("DATA") => {}
+            _ => return Err(Error::BadFrame),
+        }
+        let length: usize = parse_field(fields.next())?;
+        if fields.next().is_some() {
+            return Err(Error::BadFrame);
+        }
+        self.read_bytes(length)
+    }
 }
+
+/// The most raw bytes one frame may be followed by: a blob chunk or a packet.
+pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
+    resource::ui::BLOB_CHUNK
+} else {
+    packet::MAX_PACKET
+};
 
 pub struct Connection {
     datagrams: Option<datagram::Client>,
@@ -479,6 +539,7 @@ impl Connection {
                     let mut reliable = parse_snapshot(&self.wire.read()?)?;
                     let events = std::mem::take(&mut reliable.events);
                     let wounds = std::mem::take(&mut reliable.wounds);
+                    let packets = reliable.packets;
                     if reliable.world_epoch > snapshot.world_epoch
                         || reliable.world_epoch == snapshot.world_epoch
                             && reliable.revision >= snapshot.revision
@@ -487,6 +548,7 @@ impl Connection {
                     }
                     snapshot.events.extend(events);
                     snapshot.wounds.extend(wounds);
+                    snapshot.packets = packets;
                 }
                 datagrams.snapshot = snapshot.clone();
                 datagrams
@@ -494,6 +556,7 @@ impl Connection {
                     .events
                     .retain(|event| event.name == "romevi:world");
                 datagrams.snapshot.wounds.clear();
+                datagrams.snapshot.packets = 0;
                 self.datagrams = Some(datagrams);
                 return Ok(snapshot);
             }
@@ -534,6 +597,24 @@ impl Connection {
         self.acknowledged()
     }
 
+    /// Take the next packet the server holds for this player, if one waits (`PULL`).
+    pub fn pull(&mut self) -> Result<Option<packet::ToClient>, Error> {
+        self.wire.write("PULL")?;
+        let bytes = self.wire.read_data()?;
+        if bytes.is_empty() {
+            return Ok(None);
+        }
+        packet::ToClient::decode(&bytes).map(Some)
+    }
+
+    /// Send the server a packet (`PUSH`).
+    pub fn push(&mut self, packet: &packet::ToServer) -> Result<(), Error> {
+        let bytes = packet.encode()?;
+        self.wire
+            .write_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
+        self.acknowledged()
+    }
+
     fn acknowledged(&mut self) -> Result<(), Error> {
         match self.wire.read()?.as_str() {
             "OK" => Ok(()),
@@ -563,7 +644,20 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
     let mut police_by = None;
     let mut wounds = Vec::new();
     let mut events = Vec::new();
+    let mut packets = None;
     for player in fields {
+        // ` +<count>` is the last token: packets wait for this player.
+        if packets.is_some() {
+            return Err(Error::BadFrame);
+        }
+        if let Some(count) = player.strip_prefix('+') {
+            let count: usize = parse_field(Some(count))?;
+            if count == 0 || count > packet::MAX_PENDING {
+                return Err(Error::BadFrame);
+            }
+            packets = Some(count);
+            continue;
+        }
         if let Some(token) = player.strip_prefix('~') {
             if events.len() == resource::MAX_EVENTS_PER_STATE {
                 return Err(Error::BadFrame);
@@ -640,6 +734,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         police_by,
         wounds,
         events,
+        packets: packets.unwrap_or(0),
     })
 }
 
@@ -764,6 +859,66 @@ mod tests {
         ] {
             assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
         }
+    }
+
+    #[test]
+    fn state_says_how_many_packets_wait_as_its_last_token() {
+        let snapshot = parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha +3").unwrap();
+        assert_eq!(snapshot.packets, 3);
+        assert_eq!(
+            parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha")
+                .unwrap()
+                .packets,
+            0
+        );
+        let event = resource::Event::new("a:b", vec![])
+            .unwrap()
+            .token()
+            .unwrap();
+        assert_eq!(
+            parse_snapshot(&format!("STATE free-roam 3 1 4 1:guest:alpha ~{event} +1"))
+                .unwrap()
+                .packets,
+            1
+        );
+        for bad in [
+            "STATE free-roam 3 1 4 1:guest:alpha +0",
+            "STATE free-roam 3 1 4 1:guest:alpha +x",
+            "STATE free-roam 3 1 4 1:guest:alpha +1 +1",
+            "STATE free-roam 3 1 4 +1 1:guest:alpha",
+            "STATE free-roam 3 1 4 1:guest:alpha +100000",
+        ] {
+            assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn frames_may_be_followed_by_raw_bytes() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let payload: Vec<u8> = (0..=255u8).cycle().take(70_000).collect();
+        let sent = payload.clone();
+        let server = std::thread::spawn(move || {
+            let mut wire = Wire::new(listener.accept().unwrap().0).unwrap();
+            assert_eq!(wire.read().unwrap(), "BLOB x 0");
+            wire.write_with_bytes(&format!("DATA {}", sent.len()), &sent)
+                .unwrap();
+            // A line right after raw bytes is still read as a line.
+            wire.write("OK").unwrap();
+            assert_eq!(wire.read().unwrap(), "PULL");
+            wire.write("ERROR resource").unwrap();
+            assert_eq!(wire.read().unwrap(), "PULL");
+            wire.write(&format!("DATA {}", MAX_DATA + 1)).unwrap();
+        });
+        let mut wire = Wire::new(TcpStream::connect(address).unwrap()).unwrap();
+        wire.write("BLOB x 0").unwrap();
+        assert_eq!(wire.read_data().unwrap(), payload);
+        assert_eq!(wire.read().unwrap(), "OK");
+        wire.write("PULL").unwrap();
+        assert!(matches!(wire.read_data(), Err(Error::Resource)));
+        wire.write("PULL").unwrap();
+        assert!(matches!(wire.read_data(), Err(Error::BadFrame)));
+        server.join().unwrap();
     }
 
     #[test]

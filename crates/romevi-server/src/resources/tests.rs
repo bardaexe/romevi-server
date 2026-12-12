@@ -798,3 +798,76 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     grant(&host, "add_ace builtin.everyone command.secret deny");
     assert_eq!(command(&mut host, "/secret"), ["romevi:commandReply"]);
 }
+
+/// The example the package ships (`examples/resources/[examples]/nui-demo`) starts as it is, and
+/// its page and server script hold the conversation the guide describes.
+#[test]
+fn the_nui_demo_example_starts_and_talks_to_its_page() {
+    use romevi_session::packet::{ToClient, ToServer};
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let mut host = Host::with_starts(
+        examples,
+        fixture.0.join("framework.sqlite"),
+        vec!["nui-demo".into()],
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(host.running_names(), ["nui-demo"]);
+    host.players(vec![player(1)]);
+    let heard = |host: &mut Host| {
+        // The server's turn: what the scripts said goes to the players' queues.
+        host.outgoing();
+        let mut packets = Vec::new();
+        loop {
+            let bytes = host.pull(1);
+            if bytes.is_empty() {
+                return packets;
+            }
+            packets.push(ToClient::decode(&bytes).unwrap());
+        }
+    };
+    let call = |host: &mut Host, name: &str, id: u64| {
+        let packet = ToServer::NuiCallback {
+            resource: "nui-demo".into(),
+            name: name.into(),
+            id,
+            body: serde_json::json!({ "note": "hello" }),
+        };
+        host.push(1, &packet.encode().unwrap()).unwrap();
+    };
+    heard(&mut host);
+    // The page loads and says so: it is told who the player is, and shown the HUD.
+    call(&mut host, "ready", 1);
+    let packets = heard(&mut host);
+    assert!(packets.iter().any(|packet| matches!(packet,
+        ToClient::NuiReply { id: 1, status: 200, body } if body["clicks"] == 0)));
+    assert!(packets.iter().any(|packet| matches!(packet,
+        ToClient::NuiMessage { resource, data } if resource == "nui-demo" && data["action"] == "hud")));
+    // The console opens the panel for the player, with the keyboard and the mouse.
+    host.console("nui-demo 1").unwrap();
+    let packets = heard(&mut host);
+    assert!(packets.iter().any(|packet| matches!(packet,
+        ToClient::NuiMessage { data, .. } if data["action"] == "panel" && data["open"] == true)));
+    assert!(packets.iter().any(|packet| matches!(
+        packet,
+        ToClient::NuiFocus {
+            focus: true,
+            cursor: true,
+            ..
+        }
+    )));
+    // A button: the server counts it. Close: the focus goes back to the game.
+    call(&mut host, "click", 2);
+    assert!(heard(&mut host).iter().any(|packet| matches!(packet,
+        ToClient::NuiReply { id: 2, status: 200, body } if body["clicks"] == 1)));
+    call(&mut host, "close", 3);
+    assert!(heard(&mut host).iter().any(|packet| matches!(
+        packet,
+        ToClient::NuiFocus {
+            focus: false,
+            cursor: false,
+            ..
+        }
+    )));
+}

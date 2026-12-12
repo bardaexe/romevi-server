@@ -14,6 +14,24 @@ pub(super) struct Bundle {
     pub scripts: CachedResource,
     pub client: CachedResource,
     pub manifest: Manifest,
+    /// The resource's page (`ui_page`) and its files, when it has one.
+    pub ui: Option<Ui>,
+}
+
+/// A resource's page as players download it: the index, and every file by its hash.
+pub(super) struct Ui {
+    pub index: resource::ui::UiIndex,
+    /// The index as sent, and its hash: the name of this version of the page.
+    pub encoded: std::sync::Arc<Vec<u8>>,
+    pub hash: String,
+    pub blobs: BTreeMap<String, std::sync::Arc<Vec<u8>>>,
+}
+
+impl Ui {
+    /// What `UI <resource>` answers.
+    pub fn frame(&self) -> String {
+        format!("UI {} {}", self.encoded.len(), self.hash)
+    }
 }
 
 /// Resources held only in memory (assets from the portal): name → path → bytes.
@@ -67,6 +85,29 @@ pub(super) enum LoadError {
     Unreadable { path: String, error: std::io::Error },
     #[error("{path} is {} KiB; a resource file can be at most 1024 KiB", .size / 1024)]
     TooBig { path: String, size: usize },
+    #[error(
+        "{path} is {}; a page's file can be at most {}",
+        mebibytes(*.size),
+        mebibytes(resource::ui::MAX_FILE)
+    )]
+    PageFileTooBig { path: String, size: usize },
+    #[error(
+        "`ui_page` is {page}, which does not exist in {folder}; build the page first if it \
+         comes from a bundler (npm run build), and name the built index.html"
+    )]
+    NoPage { page: String, folder: String },
+    #[error("in `files`, `{0}` matches no file of the resource; the page would miss it")]
+    NoMatch(String),
+    #[error("its page has {0} files; a page has at most {max}", max = resource::ui::MAX_FILES)]
+    PageFiles(usize),
+    #[error(
+        "its page weighs {}; a page can be at most {}",
+        mebibytes(*.0),
+        mebibytes(resource::ui::MAX_BUNDLE)
+    )]
+    PageSize(usize),
+    #[error("its page could not be listed: {0}")]
+    PageList(String),
     #[error(
         "{0} is a server script and also listed for players to download; server scripts are \
          never sent to players, so list it in one place only"
@@ -181,6 +222,7 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
     }
     let mut loaded = Loaded::default();
     let mut download = 0usize;
+    let mut pages = 0usize;
     for name in order {
         let Some(bundle) = bundles.remove(&name) else {
             continue;
@@ -194,6 +236,20 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             failed.insert(
                 name,
                 format!("it depends on `{dependency}`, which did not load"),
+            );
+            continue;
+        }
+        let page = bundle.ui.as_ref().map_or(0, |ui| ui.index.size());
+        if pages + page > resource::ui::MAX_DOWNLOAD {
+            failed.insert(
+                name,
+                format!(
+                    "players would download {} for its page, after {} for the pages before \
+                     it; all pages together can be at most {}",
+                    mebibytes(page),
+                    mebibytes(pages),
+                    mebibytes(resource::ui::MAX_DOWNLOAD)
+                ),
             );
             continue;
         }
@@ -211,6 +267,7 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             continue;
         }
         download += size;
+        pages += page;
         for note in &bundle.manifest.notes {
             warn!("resource", "{name}: {note}");
         }
@@ -375,6 +432,53 @@ impl Source<'_> {
         }
     }
 
+    /// A page's file: of any kind, and larger than a script may be.
+    fn read_limited(
+        &self,
+        list: &'static str,
+        path: &str,
+        limit: usize,
+    ) -> Result<Vec<u8>, LoadError> {
+        match self {
+            Source::Folder(folder, shown) => read_limited((folder, shown), list, path, limit),
+            Source::Memory(files) => {
+                let bytes = files.get(path).ok_or_else(|| LoadError::Missing {
+                    list,
+                    path: path.into(),
+                    folder: self.shown(),
+                })?;
+                if bytes.len() > limit {
+                    return Err(LoadError::PageFileTooBig {
+                        path: path.into(),
+                        size: bytes.len(),
+                    });
+                }
+                Ok(bytes.clone())
+            }
+        }
+    }
+
+    /// Every file of the resource, for the patterns of a page's `files`.
+    fn list(&self) -> Result<Vec<String>, LoadError> {
+        Ok(match self {
+            Source::Folder(folder, _) => {
+                let mut paths = Vec::new();
+                walk(folder, "", 0, &mut paths);
+                paths.sort();
+                paths
+            }
+            Source::Memory(files) => files.keys().cloned().collect(),
+        })
+    }
+
+    /// Where the resource is, for messages.
+    fn shown(&self) -> String {
+        match self {
+            Source::Folder(_, shown) => shown.display().to_string(),
+            Source::Memory(_) => "the portal's copy of this asset".into(),
+        }
+    }
+
     fn manifest(&self) -> Result<Vec<u8>, LoadError> {
         match self {
             Source::Folder(folder, shown) if !folder.join(manifest::FILE).is_file() => Err(
@@ -467,14 +571,20 @@ fn load_one(
             client.insert(path.clone(), folder.read(list, path)?);
         }
     }
-    client.insert(
-        manifest::FILE.into(),
-        manifest.client_manifest().map_err(|error| {
-            LoadError::Again(format!(
-                "the players' copy of the manifest could not be made: {error}"
-            ))
-        })?,
-    );
+    let ui = match &manifest.ui_page {
+        Some(page) => Some(load_ui(&folder, page, &manifest.ui_files, &server_files)?),
+        None => None,
+    };
+    let mut client_manifest = manifest.client_manifest().map_err(|error| {
+        LoadError::Again(format!(
+            "the players' copy of the manifest could not be made: {error}"
+        ))
+    })?;
+    if let Some(ui) = &ui {
+        // The page is part of the resource's version: a changed page is a changed resource.
+        client_manifest.extend_from_slice(format!("-- page {}\n", ui.hash).as_bytes());
+    }
+    client.insert(manifest::FILE.into(), client_manifest);
     all.extend(client.clone());
     all.insert(manifest::FILE.into(), source);
     for path in &manifest.server_scripts {
@@ -505,16 +615,122 @@ fn load_one(
             scripts,
             client,
             manifest,
+            ui,
         },
     );
     output.1.push(name.into());
     Ok(())
 }
 
-fn read(
+/// The page of a resource: `page` and everything `patterns` (its `files`) name.
+fn load_ui(
+    source: &Source,
+    page: &str,
+    patterns: &[String],
+    server_files: &BTreeSet<&String>,
+) -> Result<Ui, LoadError> {
+    use resource::ui;
+    let listed = source.list()?;
+    let mut paths = BTreeSet::new();
+    for pattern in patterns {
+        if ui::is_glob(pattern) {
+            let before = paths.len();
+            paths.extend(
+                listed
+                    .iter()
+                    .filter(|path| ui::glob(pattern, path) && ui::check_path(path).is_ok())
+                    .cloned(),
+            );
+            if paths.len() == before && !listed.iter().any(|path| ui::glob(pattern, path)) {
+                return Err(LoadError::NoMatch(pattern.clone()));
+            }
+        } else {
+            paths.insert(pattern.clone());
+        }
+    }
+    if !listed.iter().any(|path| path == page) {
+        return Err(LoadError::NoPage {
+            page: page.into(),
+            folder: source.shown(),
+        });
+    }
+    // FiveM wants the page in `files` too; here naming it once is enough.
+    paths.insert(page.to_owned());
+    // A pattern never hands players the server's scripts or the manifest.
+    paths.retain(|path| !server_files.contains(path) && path != manifest::FILE);
+    if paths.len() > ui::MAX_FILES {
+        return Err(LoadError::PageFiles(paths.len()));
+    }
+    let mut files = BTreeMap::new();
+    let mut total = 0usize;
+    for path in paths {
+        let bytes = source.read_limited("files", &path, ui::MAX_FILE)?;
+        total += bytes.len();
+        if total > ui::MAX_BUNDLE {
+            return Err(LoadError::PageSize(total));
+        }
+        files.insert(path, bytes);
+    }
+    let index = ui::UiIndex::build(page, &files)
+        .map_err(|_| LoadError::PageList("two of its files differ only in case".into()))?;
+    let encoded = index
+        .encode()
+        .map_err(|_| LoadError::PageList("the list of its files is too long".into()))?;
+    let hash = resource::hash(&encoded);
+    let mut blobs = BTreeMap::new();
+    for (file, bytes) in index.files.iter().zip(files.into_values()) {
+        blobs.insert(file.hash.clone(), std::sync::Arc::new(bytes));
+    }
+    Ok(Ui {
+        index,
+        encoded: std::sync::Arc::new(encoded),
+        hash,
+        blobs,
+    })
+}
+
+/// Every file under `folder`, as paths with `/`, links and dot-folders left out.
+fn walk(folder: &Path, relative: &str, depth: usize, output: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if name.starts_with('.') || name == "node_modules" || kind.is_symlink() {
+            continue;
+        }
+        let path = if relative.is_empty() {
+            name
+        } else {
+            format!("{relative}/{name}")
+        };
+        if kind.is_dir() {
+            if depth < 16 {
+                walk(&entry.path(), &path, depth + 1, output);
+            }
+        } else if output.len() < 65_536 {
+            output.push(path);
+        }
+    }
+}
+
+fn read(location: (&Path, &Path), list: &'static str, path: &str) -> Result<Vec<u8>, LoadError> {
+    read_limited(location, list, path, resource::MAX_FILE).map_err(|error| match error {
+        LoadError::PageFileTooBig { path, size } => LoadError::TooBig { path, size },
+        other => other,
+    })
+}
+
+fn read_limited(
     (folder, shown): (&Path, &Path),
     list: &'static str,
     path: &str,
+    limit: usize,
 ) -> Result<Vec<u8>, LoadError> {
     let missing = || LoadError::Missing {
         list,
@@ -536,14 +752,14 @@ fn read(
     let mut bytes = Vec::new();
     fs::File::open(file)
         .map_err(unreadable)?
-        .take(u64::try_from(resource::MAX_FILE + 1).unwrap_or(u64::MAX))
+        .take(u64::try_from(limit + 1).unwrap_or(u64::MAX))
         .read_to_end(&mut bytes)
         .map_err(unreadable)?;
-    if bytes.len() > resource::MAX_FILE {
+    if bytes.len() > limit {
         let size = fs::metadata(folder.join(path)).map_or(bytes.len(), |m| {
             usize::try_from(m.len()).unwrap_or(usize::MAX)
         });
-        return Err(LoadError::TooBig {
+        return Err(LoadError::PageFileTooBig {
             path: path.into(),
             size,
         });

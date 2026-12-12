@@ -233,6 +233,7 @@ mod tests {
                 police_by: None,
                 wounds: Vec::new(),
                 events: Vec::new(),
+                packets: 0,
             }),
         }
     }

@@ -5,6 +5,7 @@ use super::{
 use romevi_script::{Outbound, Runtime, ScriptPlayer, Side, ace};
 use romevi_session::{
     Error, FRAME_LIMIT,
+    packet::{self, ToClient, ToServer},
     resource::{self, Event},
 };
 use std::{
@@ -36,6 +37,12 @@ pub(super) struct Host {
     pub failed: Vec<(String, String)>,
     /// The Discord presence last handed to the launcher leases, by player.
     presence: BTreeMap<u64, serde_json::Value>,
+    /// Packets each player's game has not taken yet (`PULL`), and their bytes.
+    packets: BTreeMap<u64, (VecDeque<Vec<u8>>, usize)>,
+    /// When each player's last packets arrived (`PUSH`), for their rate.
+    pushes: BTreeMap<u64, VecDeque<Instant>>,
+    /// The pages last handed to the connections to serve (`BLOB`): their index hashes.
+    published: Option<Vec<String>>,
 }
 
 impl Drop for Host {
@@ -114,6 +121,9 @@ impl Host {
             assets,
             failed: Vec::new(),
             presence: BTreeMap::new(),
+            packets: BTreeMap::new(),
+            pushes: BTreeMap::new(),
+            published: None,
         };
         host.start_loaded(loaded);
         if let Some(shared) = host.world.as_ref().and_then(std::sync::Weak::upgrade) {
@@ -241,6 +251,8 @@ impl Host {
             );
             self.queues.remove(id);
             self.rates.remove(id);
+            self.packets.remove(id);
+            self.pushes.remove(id);
             self.entries.remove(*id);
             self.connections.remove(id);
         }
@@ -266,6 +278,10 @@ impl Host {
             self.entries.remove(source);
             self.queues.entry(source).or_default().clear();
             self.rates.remove(&source);
+            // A game that reconnected starts its pages again: what was said to the old ones
+            // (and what they were asked) is void.
+            self.packets.remove(&source);
+            self.pushes.remove(&source);
             self.runtime.lifecycle(
                 &Event {
                     name: "playerDropped".into(),
@@ -322,6 +338,16 @@ impl Host {
                     return Err(Error::BadFrame);
                 }
                 Ok(catalog::file_frame(&self.bundle(name)?.client))
+            }
+            Some("UI") => {
+                let name = fields.next().ok_or(Error::BadFrame)?;
+                if fields.next().is_some() {
+                    return Err(Error::BadFrame);
+                }
+                Ok(match &self.bundle(name)?.ui {
+                    Some(ui) => ui.frame(),
+                    None => "UI 0 -".into(),
+                })
             }
             Some("FETCH") => {
                 let name = fields.next().ok_or(Error::BadFrame)?;
@@ -453,6 +479,126 @@ impl Host {
         }
     }
 
+    /// The next packet for `source`'s game, or nothing (`PULL`).
+    pub fn pull(&mut self, source: u64) -> Vec<u8> {
+        let Some((queue, bytes)) = self.packets.get_mut(&source) else {
+            return Vec::new();
+        };
+        let packet = queue.pop_front().unwrap_or_default();
+        *bytes = bytes.saturating_sub(packet.len());
+        packet
+    }
+
+    /// A packet from `source`'s game (`PUSH`).
+    pub fn push(&mut self, source: u64, bytes: &[u8]) -> Result<(), Error> {
+        if !self.players.contains_key(&source) {
+            return Err(Error::BadFrame);
+        }
+        let now = Instant::now();
+        let rate = self.pushes.entry(source).or_default();
+        while rate
+            .front()
+            .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
+        {
+            rate.pop_front();
+        }
+        if rate.len() >= packet::MAX_PER_SECOND {
+            return Err(Error::Rate);
+        }
+        rate.push_back(now);
+        match ToServer::decode(bytes)? {
+            ToServer::NuiCallback {
+                resource,
+                name,
+                id,
+                body,
+            } => {
+                // Only a running resource's own page calls it back.
+                if self.bundle(&resource)?.ui.is_none() {
+                    return Err(Error::Resource);
+                }
+                self.runtime
+                    .nui_callback(&resource, &name, (source, id), &body);
+            }
+            ToServer::NativeResult { .. } => {}
+        }
+        Ok(())
+    }
+
+    /// Queue `packet` for `target`'s game (-1: every player's).
+    fn send(&mut self, target: i64, packet: &ToClient) {
+        let Ok(bytes) = packet.encode() else {
+            warn!("nui", "a packet was too large to send and was dropped");
+            return;
+        };
+        let ids: Vec<u64> = self
+            .players
+            .keys()
+            .copied()
+            .filter(|id| target == -1 || u64::try_from(target).ok() == Some(*id))
+            .collect();
+        for id in ids {
+            let (queue, size) = self.packets.entry(id).or_default();
+            // A game that stopped taking packets loses the oldest, never the server its memory.
+            while queue.len() >= packet::MAX_PENDING
+                || (*size + bytes.len() > packet::MAX_PENDING_BYTES && !queue.is_empty())
+            {
+                if let Some(dropped) = queue.pop_front() {
+                    *size = size.saturating_sub(dropped.len());
+                }
+                warn!(
+                    "nui",
+                    "player {id}'s packet queue is full; the oldest packet was dropped"
+                );
+            }
+            *size += bytes.len();
+            queue.push_back(bytes.clone());
+        }
+    }
+
+    /// Whether `resource` is running with a page; says so on the console when it is not.
+    fn has_page(&self, resource: &str, what: &str) -> bool {
+        let has = self
+            .bundles
+            .iter()
+            .any(|b| b.client.info.name == resource && b.ui.is_some());
+        if !has {
+            warn!(
+                "nui",
+                "{resource} called {what}, but has no page: add `ui_page 'index.html'` to its manifest.lua"
+            );
+        }
+        has
+    }
+
+    /// Hands the running resources' pages to the connections, which serve `BLOB` themselves.
+    fn publish_pages(&mut self) {
+        let active = self.runtime.names();
+        let running: Vec<&catalog::Ui> = self
+            .bundles
+            .iter()
+            .filter(|b| active.contains(&b.client.info.name))
+            .filter_map(|b| b.ui.as_ref())
+            .collect();
+        let hashes: Vec<String> = running.iter().map(|ui| ui.hash.clone()).collect();
+        if self.published.as_ref() == Some(&hashes) {
+            return;
+        }
+        let mut blobs = BTreeMap::new();
+        for ui in running {
+            blobs.insert(ui.hash.clone(), std::sync::Arc::clone(&ui.encoded));
+            for (hash, bytes) in &ui.blobs {
+                blobs.insert(hash.clone(), std::sync::Arc::clone(bytes));
+            }
+        }
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade)
+            && let Ok(mut slot) = shared.blobs.write()
+        {
+            *slot = std::sync::Arc::new(blobs);
+        }
+        self.published = Some(hashes);
+    }
+
     fn bundle(&self, name: &str) -> Result<&Bundle, Error> {
         resource::validate_name(name)?;
         if !self.runtime.names().iter().any(|n| n == name) {
@@ -482,6 +628,11 @@ impl Host {
                 frame.push_str(&token);
                 queue.pop_front();
             }
+        }
+        if let Some((queue, _)) = self.packets.get(&source)
+            && !queue.is_empty()
+        {
+            frame.push_str(&format!(" +{}", queue.len()));
         }
         Ok(frame)
     }
@@ -592,6 +743,42 @@ impl Host {
                         drops.push(WorldAction::Despawn(player));
                     }
                     Outbound::Server(_) => {}
+                    Outbound::NuiMessage {
+                        target,
+                        resource,
+                        data,
+                    } => {
+                        if self.has_page(&resource, "SendNUIMessage") {
+                            self.send(target, &ToClient::NuiMessage { resource, data });
+                        }
+                    }
+                    Outbound::NuiFocus {
+                        target,
+                        resource,
+                        focus,
+                        cursor,
+                    } => {
+                        if self.has_page(&resource, "SetNuiFocus") {
+                            self.send(
+                                target,
+                                &ToClient::NuiFocus {
+                                    resource,
+                                    focus,
+                                    cursor,
+                                },
+                            );
+                        }
+                    }
+                    Outbound::NuiReply {
+                        player,
+                        id,
+                        status,
+                        body,
+                    } => {
+                        if let Ok(target) = i64::try_from(player) {
+                            self.send(target, &ToClient::NuiReply { id, status, body });
+                        }
+                    }
                     Outbound::Command { resource, line } => {
                         self.resource_command(&resource, &line);
                     }
@@ -641,6 +828,7 @@ impl Host {
             );
         }
         self.publish_presence();
+        self.publish_pages();
         drops
     }
 
@@ -1085,9 +1273,19 @@ fn warn_duplicates(root: &std::path::Path) {
 
 /// " · 2 scripts": what a started resource runs, for the log.
 fn describe(bundle: &Bundle) -> String {
-    match bundle.manifest.server_scripts.len() + bundle.manifest.shared_scripts.len() {
+    let scripts = match bundle.manifest.server_scripts.len() + bundle.manifest.shared_scripts.len()
+    {
         0 => String::new(),
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),
+    };
+    match &bundle.ui {
+        Some(ui) => format!(
+            "{scripts} · page {} ({} files, {:.1} MiB)",
+            ui.index.page,
+            ui.index.files.len(),
+            ui.index.size() as f64 / (1024.0 * 1024.0)
+        ),
+        None => scripts,
     }
 }

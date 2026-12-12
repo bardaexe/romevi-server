@@ -80,6 +80,10 @@ spawn points are all resources. It gives them these:
   `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
   `romevi:teleport` with `[x, y, z]`.
+- **Pages (NUI).** A resource's HTML page is drawn over each player's game, and its
+  server script talks to it: `SendNUIMessage(player, data)`,
+  `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.
+  See [Pages over the game (NUI)](#pages-over-the-game-nui).
 - **Discord.** The `SetRichPresence` family sets what a player's Discord profile shows
   while they play here. See [Discord Rich Presence](#discord-rich-presence).
 
@@ -169,12 +173,14 @@ client_script 'client/main.lua'
 shared_script 'config.lua'
 files { 'data/items.json' }      -- sent to players; .lua, .json and .txt only
 dependency 'base'
+ui_page 'ui/index.html'          -- a page over the game: `files` may then be of any kind
 ```
 
 The server ignores other lines. Those that would do something in FiveM but not here
-(`ui_page`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
+(`loadscreen`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
 `server_scirpt`) are logged as warnings with their line. Dependencies start first,
-exactly once. Paths are written out in full: no wildcards (`client/*.lua`) and no other
+exactly once. Paths are written out in full: no wildcards (`client/*.lua`; only a page's
+`files` may be patterns, see [Pages over the game (NUI)](#pages-over-the-game-nui)) and no other
 resource's files (`@ox_lib/init.lua`; depend on the resource and use its exports). A
 FiveM resource's `fxmanifest.lua` is not read: convert the resource with
 [`tools/convert-fivem.py`](../tools/README.md).
@@ -187,7 +193,7 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.lua line 9: in `files`, `html/index.html` is not a .lua, .json or .txt file; players' games can only be sent those (ROME VI has no NUI/HTML pages, streamed assets or other file types yet)
+resource  error: chat did not start: manifest.lua line 9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
 resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
 resource  error: shops did not start: it depends on `money`, which did not load: `server_scripts` names money.lua, which does not exist in resources/[core]/money
 ```
@@ -243,7 +249,7 @@ friends) come from the license heartbeat; nothing else needs setting.
 
 Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
 server. The supported Lua subset is standard Lua 5.4. FiveM-specific
-syntax, NUI/native calls and third-party scripts need compatible host APIs; they are
+syntax, native calls and third-party scripts need compatible host APIs; they are
 not automatically supported by this executable.
 
 ## The console
@@ -370,6 +376,94 @@ logged with the line to add. Resources ask with FiveM's functions:
 
 On the console: `list_aces`, `list_principals`, and `test_ace <principal> <object>`
 (whether it is allowed, and through which principals).
+
+## Pages over the game (NUI)
+
+A resource can show an HTML page over each player's game: a HUD, a menu, a shop. It is
+FiveM's NUI with one difference: the page's other end is the resource's **server**
+script. ROME VI resources have no client scripts; the server tells every player's game
+what to show.
+
+```lua
+-- manifest.lua
+server_script 'server.lua'
+ui_page 'ui/index.html'
+files {
+    'ui/index.html',
+    'ui/style.css',
+    'ui/app.js',
+    'ui/assets/**/*',          -- patterns: * inside one folder name, ** across folders
+}
+```
+
+With `ui_page`, `files` may name files of any kind (HTML, CSS, JavaScript, images,
+fonts, sounds) and patterns; the page itself need not be listed again. Server scripts
+and the manifest are never sent, whatever a pattern matches, and `node_modules` and
+dot-folders are skipped. A page built by a bundler (Vite, webpack) ships its **built**
+folder (`ui/dist/index.html`, `ui/dist/**/*`). Limits: 16 MiB a file, 64 MiB and 2048
+files a page, 256 MiB for all running pages together. Players download each file once:
+files are kept by content, so a restart or an unchanged file costs nothing, and a
+changed page only its changed files.
+
+The server script, with the player first in every call:
+
+| Function | Does |
+|---|---|
+| `SendNUIMessage(player, data)` | The page gets `data` (a table) as a `message` event. `-1`: every player |
+| `SetNuiFocus(player, hasFocus, hasCursor)` | The page gets the player's keyboard (the game gets none); with `hasCursor`, the mouse too, with a cursor |
+| `RegisterNUICallback(name, function(data, cb) ... end)` | What the page calls; `source` is the player, `cb(value)` answers (once; from a thread later is fine) |
+
+```lua
+-- server.lua
+RegisterNUICallback('ready', function(_, cb)       -- the page has loaded
+    cb({ name = GetPlayerName(source) })
+    SendNUIMessage(source, { action = 'open' })
+    SetNuiFocus(source, true, true)
+end)
+RegisterNUICallback('close', function(_, cb)
+    SetNuiFocus(source, false, false)
+    cb('ok')
+end)
+```
+
+The page is written as for FiveM:
+
+```js
+window.addEventListener('message', (event) => {
+  if (event.data.action === 'open') document.body.hidden = false;
+});
+fetch(`https://${GetParentResourceName()}/ready`, { method: 'POST', body: '{}' })
+  .then((response) => response.json())
+  .then((answer) => console.log(answer.name));
+```
+
+`GetParentResourceName()`, `fetch` and `XMLHttpRequest` (jQuery's `$.post`) to
+`https://<resource>/<callback>` or `https://cfx-nui-<resource>/<callback>`, and
+`nui://game/ui/jquery.js` work as on FiveM. A page hears messages only once it has
+loaded: have it call a `ready` callback, as above, and send from there. A callback
+nobody registered answers 404, one whose handler fails 500, and a call is refused while
+the resource is not running. A message is at most 256 KiB as JSON; a player's game that
+stops taking them loses the oldest. Callbacks are for what a player does (a click, a
+form): at most 60 a second from one player.
+
+What to know:
+
+- Every page's background is transparent: leave `html` and `body` without one, and the
+  game shows through. A page that shows nothing costs nothing to draw.
+- A page with the focus keeps it until the server takes it back. Always give players a
+  way out (a Close button, Escape) that calls the server, and release it there.
+- A page cannot reach another resource's files or callbacks, and a player can change
+  their own page: treat what a callback sends as a player's word, and check it on the
+  server (the price, the permission, the distance) like any net event.
+- The engine is [Servo](https://servo.org), not Chromium. Modern HTML, CSS and
+  JavaScript work (Vue and jQuery pages do); sound and video in a page (`<audio>`,
+  `<video>`, WebAudio) do not play yet, and a page that needs a Chromium-only feature
+  may look different. Test in game; a page's script errors are in the player's
+  `framework.log`.
+
+`examples/resources/[examples]/nui-demo` in the server's source (and in the package's
+`resources/[examples]`) is a complete small resource: `ensure nui-demo`, join, and run
+`nui-demo <player id>` on the console.
 
 ## Discord Rich Presence
 

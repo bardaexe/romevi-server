@@ -301,7 +301,7 @@ mod tests {
     fn info() -> Info {
         Info {
             name: "Shared world".into(),
-            protocol: "10".into(),
+            protocol: romevi_session::VERSION.into(),
             mode: "free-roam".into(),
             players: 0,
             capacity: 8,

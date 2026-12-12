@@ -115,7 +115,7 @@ mod tests {
                 .unwrap();
             let mut socket = BufReader::new(socket);
             for (expected, reply) in [
-                ("VOICEJOIN 10 abcdef0123456789", "VOICEJOINED 1\n"),
+                ("VOICEJOIN 11 abcdef0123456789", "VOICEJOINED 1\n"),
                 ("VOICES", "ERROR voice-position\n"),
                 ("VOICES", "VOICES 0\n"),
             ] {
@@ -128,7 +128,7 @@ mod tests {
         let mut client = Client::attach(
             address,
             VoiceIdentity {
-                version: "10".into(),
+                version: "11".into(),
                 token: "abcdef0123456789".into(),
             },
         )

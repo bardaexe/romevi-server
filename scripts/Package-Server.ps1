@@ -32,7 +32,20 @@ foreach($folder in $folders) {
         Copy-Item -LiteralPath $file.FullName -Destination $output
     }
 }
-$manifest=@{schema=1;protocol=10;platform=$Platform.ToLowerInvariant();files=@(Get-ChildItem -LiteralPath $destination -Recurse -File | ForEach-Object {@{path=([IO.Path]::GetRelativePath($destination,$_.FullName).Replace('\','/'));size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})}
+# The example resources (examples\resources, tracked in git) ship beside the host's own, in
+# their [examples] category: not started unless server.cfg says `ensure nui-demo`.
+$examples=Join-Path $repo 'examples\resources'
+if (Test-Path -LiteralPath $examples) {
+    foreach($file in Get-ChildItem -LiteralPath $examples -Recurse -File) {
+        $relative=[IO.Path]::GetRelativePath($examples,$file.FullName)
+        if ($file.Extension -notin @('.lua','.md','.html','.css','.js','.json','.png','.jpg','.svg','.woff2')) { throw "Unexpected example resource file type: $relative" }
+        $output=Join-Path $resourceOutput $relative
+        if (Test-Path -LiteralPath $output) { continue }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $output
+    }
+}
+$manifest=@{schema=1;protocol=11;platform=$Platform.ToLowerInvariant();files=@(Get-ChildItem -LiteralPath $destination -Recurse -File | ForEach-Object {@{path=([IO.Path]::GetRelativePath($destination,$_.FullName).Replace('\','/'));size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})}
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath ($destination+'.zip') -ErrorAction Stop
 Write-Output ($destination+'.zip')

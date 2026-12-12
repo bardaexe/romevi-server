@@ -1,10 +1,12 @@
-//! Bounded resource metadata and script events (protocol 10, TCP).
+//! Bounded resource metadata and script events (protocol 10, TCP); pages in `ui` (protocol 11).
 use crate::Error;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 
 pub mod cache;
 mod client;
+pub mod ui;
+pub mod ui_cache;
 
 pub const MAX_PAYLOAD: usize = 4096;
 pub const MAX_PENDING: usize = 32;
@@ -37,7 +39,8 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
     check_path(path).map_err(|_| Error::BadFrame)
 }
 
-/// The extensions a player's game may be sent.
+/// The extensions a player's game may be sent as scripts and their data. A page's files
+/// (`ui_page`) are sent apart and may be of any kind (see [`ui`]).
 pub const EXTENSIONS: [&str; 3] = [".lua", ".json", ".txt"];
 
 /// Why a resource name is refused, in words for whoever named it.
@@ -66,7 +69,10 @@ pub enum PathProblem {
     Dots(String),
     #[error("`{0}` has a name ending in `.`, which Windows cannot store")]
     TrailingDot(String),
-    #[error("`{0}` uses wildcards; list each file by its name (`client/main.lua`)")]
+    #[error(
+        "`{0}` uses wildcards; list each file by its name (`client/main.lua`). Only the \
+         `files` of a resource with `ui_page` may be patterns"
+    )]
     Wildcard(String),
     #[error(
         "`{0}` names another resource's file; ROME VI does not load `@resource/file` paths: \
@@ -76,8 +82,9 @@ pub enum PathProblem {
     #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]
     Character(String, char),
     #[error(
-        "`{0}` is not a .lua, .json or .txt file; players' games can only be sent those \
-         (ROME VI has no NUI/HTML pages, streamed assets or other file types yet)"
+        "`{0}` is not a .lua, .json or .txt file; scripts and their data are only those. A \
+         page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with \
+         `ui_page`"
     )]
     Extension(String),
     #[error("`{0}` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)")]

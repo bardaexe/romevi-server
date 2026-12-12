@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>nui-demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Always shown, never takes the mouse: the game plays on underneath. -->
+  <div id="hud" hidden>
+    <strong>ROME VI</strong> <span id="hud-text"></span> <span id="uptime"></span>
+  </div>
+
+  <!-- Shown when the server opens it and gives the page the focus. -->
+  <div id="panel" hidden>
+    <h1>Hello, <span id="name">player</span></h1>
+    <p>This page is a file of the resource. The server sent it, opened it, and hears its buttons.</p>
+    <p>Clicks the server counted: <b id="clicks">0</b></p>
+    <input id="note" placeholder="Type a note for the server" maxlength="64">
+    <div class="row">
+      <button id="click">Tell the server</button>
+      <button id="close">Close</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

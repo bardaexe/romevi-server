@@ -147,6 +147,8 @@ struct Shared {
     /// The Discord presence resources set, by player, as the launcher reads it in the lease's
     /// answers (romevi-script `presence.rs`). The resource host keeps it current.
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
+    /// The files of the running resources' pages (NUI), by hash: what `BLOB` serves.
+    blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     started: Instant,
     address: SocketAddr,
 }
@@ -197,6 +199,7 @@ impl Server {
             convars: Default::default(),
             config_directory: std::sync::OnceLock::new(),
             presence: Default::default(),
+            blobs: Default::default(),
             started: Instant::now(),
             address: listener.local_addr()?,
             lobby: Mutex::new(Lobby {
@@ -573,6 +576,56 @@ impl Shared {
                 // for the seat; this one stops answering.
                 return Ok(());
             }
+            // The frames that carry raw bytes (protocol 11): a page's files and packets.
+            match frame.split_whitespace().next() {
+                Some("BLOB") => {
+                    match self.blob(&frame) {
+                        Ok(chunk) => {
+                            wire.write_with_bytes(&format!("DATA {}", chunk.len()), &chunk)?
+                        }
+                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                    }
+                    continue;
+                }
+                Some("PULL") => {
+                    let packet = match (frame.as_str(), self.resources.get()) {
+                        ("PULL", Some(service)) => service.pull(member.id, member.connection),
+                        ("PULL", None) => Ok(Vec::new()),
+                        _ => Err(Error::BadFrame),
+                    };
+                    match packet {
+                        Ok(packet) => {
+                            wire.write_with_bytes(&format!("DATA {}", packet.len()), &packet)?
+                        }
+                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                    }
+                    continue;
+                }
+                Some("PUSH") => {
+                    let mut fields = frame.split_whitespace().skip(1);
+                    let length: usize = romevi_session::parse_field(fields.next())?;
+                    // An oversized or malformed PUSH leaves bytes that are not frames on the
+                    // connection: it ends here.
+                    if fields.next().is_some()
+                        || length == 0
+                        || length > romevi_session::packet::MAX_PACKET
+                    {
+                        wire.write("ERROR bad-frame")?;
+                        return Ok(());
+                    }
+                    let packet = wire.read_bytes(length)?;
+                    let pushed = match self.resources.get() {
+                        Some(service) => service.push(member.id, member.connection, packet),
+                        None => Err(Error::Resource),
+                    };
+                    match pushed {
+                        Ok(()) => wire.write("OK")?,
+                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                    }
+                    continue;
+                }
+                _ => {}
+            }
             match self.request(&member, &frame) {
                 Ok(response) => {
                     let response = if response.starts_with("STATE ") {
@@ -588,6 +641,26 @@ impl Shared {
                 Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
             }
         }
+    }
+
+    /// `BLOB <hash> <offset>`: a piece of a running resource's page.
+    fn blob(&self, frame: &str) -> Result<Vec<u8>, Error> {
+        let mut fields = frame.split_whitespace().skip(1);
+        let hash = fields.next().ok_or(Error::BadFrame)?;
+        let offset: usize = romevi_session::parse_field(fields.next())?;
+        romevi_session::resource::validate_hash(hash)?;
+        if fields.next().is_some() {
+            return Err(Error::BadFrame);
+        }
+        let blobs = Arc::clone(&*self.blobs.read().map_err(|_| Error::Resource)?);
+        let bytes = blobs.get(hash).ok_or(Error::Resource)?;
+        if offset > bytes.len() {
+            return Err(Error::BadFrame);
+        }
+        let end = bytes
+            .len()
+            .min(offset + romevi_session::resource::ui::BLOB_CHUNK);
+        Ok(bytes[offset..end].to_vec())
     }
 
     /// What a sign-in ticket proves: the profile id and its name. No ticket,
@@ -841,7 +914,7 @@ impl Shared {
         }
         if matches!(
             frame.split_whitespace().next(),
-            Some("RESOURCES" | "FILES" | "FETCH" | "EVENT")
+            Some("RESOURCES" | "FILES" | "FETCH" | "EVENT" | "UI")
         ) {
             return match self.resources.get() {
                 Some(service) => service.frame(member.id, member.connection, frame),

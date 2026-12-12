@@ -160,7 +160,7 @@ mod tests {
     fn metadata_is_bounded_and_contains_no_session_secrets() {
         let info = Info {
             name: "Community №1".into(),
-            protocol: "10".into(),
+            protocol: crate::VERSION.into(),
             mode: "free-roam".into(),
             players: 2,
             capacity: 8,

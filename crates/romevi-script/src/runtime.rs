@@ -119,6 +119,26 @@ pub enum Outbound {
         resource: String,
         line: String,
     },
+    /// `SendNUIMessage`: hand `data` to the resource's page in the player's game (-1: all).
+    NuiMessage {
+        target: i64,
+        resource: String,
+        data: serde_json::Value,
+    },
+    /// `SetNuiFocus`: give the resource's page the player's keyboard, and mouse.
+    NuiFocus {
+        target: i64,
+        resource: String,
+        focus: bool,
+        cursor: bool,
+    },
+    /// What a `RegisterNUICallback` handler answered the page with.
+    NuiReply {
+        player: u64,
+        id: u64,
+        status: u16,
+        body: serde_json::Value,
+    },
 }
 
 pub trait Game: Send + Sync {
@@ -155,6 +175,8 @@ pub(crate) struct State {
     pub hooks: Vec<Hook>,
     /// The Discord presence this resource set, by player (`-1`: everyone; presence.rs).
     pub presence: BTreeMap<i64, crate::Presence>,
+    /// What the resource's page may call (`RegisterNUICallback`), by name.
+    pub nui: BTreeMap<String, Function>,
 }
 
 impl State {
@@ -301,6 +323,7 @@ impl Runtime {
                 specs: BTreeMap::new(),
                 hooks: Vec::new(),
                 presence: BTreeMap::new(),
+                nui: BTreeMap::new(),
             })),
             game: game.clone(),
         };
@@ -473,6 +496,90 @@ impl Runtime {
             source,
             handlers: handled,
         });
+        for error in errors {
+            self.record(error);
+        }
+    }
+
+    /// A player's page called `fetch('https://<resource>/<name>')`: run the resource's
+    /// callback with the body and a function that answers. A page that calls what nobody
+    /// registered is answered 404, and one whose handler fails, 500.
+    pub fn nui_callback(
+        &mut self,
+        resource: &str,
+        name: &str,
+        (player, id): (u64, u64),
+        body: &serde_json::Value,
+    ) {
+        let Some(running) = self.resources.get(resource) else {
+            return;
+        };
+        let handler = running
+            .state
+            .lock()
+            .ok()
+            .and_then(|state| state.nui.get(name).cloned());
+        let answer = |status: u16, body: serde_json::Value| {
+            if let Ok(mut state) = running.state.lock()
+                && state.outgoing.len() < 256
+            {
+                state.outgoing.push_back(Outbound::NuiReply {
+                    player,
+                    id,
+                    status,
+                    body,
+                });
+            }
+        };
+        let Some(handler) = handler else {
+            answer(404, serde_json::json!({"error": "no such callback"}));
+            return;
+        };
+        let lua = &running.vm.lua;
+        let answered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let result = (|| {
+            let state = Arc::clone(&running.state);
+            let once = Arc::clone(&answered);
+            let reply = lua.create_function(move |lua, value: Value| {
+                if once.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    return Ok(());
+                }
+                let body: serde_json::Value = lua.from_value(value)?;
+                let mut state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                if state.outgoing.len() >= 256 {
+                    return Err(mlua::Error::runtime("outgoing limit"));
+                }
+                state.outgoing.push_back(Outbound::NuiReply {
+                    player,
+                    id,
+                    status: 200,
+                    body,
+                });
+                Ok(())
+            })?;
+            lua.globals().set("source", player)?;
+            let thread = lua.create_thread(handler)?;
+            let args = MultiValue::from_iter([lua.to_value(body)?, Value::Function(reply)]);
+            running.vm.resume(&thread, args)?;
+            if thread.status() == mlua::ThreadStatus::Resumable {
+                return Err(mlua::Error::runtime(
+                    "NUI callbacks must schedule Wait in CreateThread (and may answer from there)",
+                ));
+            }
+            Ok(())
+        })();
+        let mut errors = Vec::new();
+        if let Err(error) = lua.globals().set("source", 0) {
+            errors.push(format!("{resource}: {error}"));
+        }
+        if let Err(error) = result {
+            if !answered.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                answer(500, serde_json::json!({"error": "the callback failed"}));
+            }
+            errors.push(format!("{resource}/nui callback {name}: {error}"));
+        }
         for error in errors {
             self.record(error);
         }

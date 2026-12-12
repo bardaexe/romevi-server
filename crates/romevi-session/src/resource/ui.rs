@@ -1,0 +1,336 @@
+//! A resource's page (NUI): the files a player's game shows as HTML over the game.
+//!
+//! A resource with `ui_page` has a UI bundle: the page and every file `files` lists (HTML,
+//! CSS, JavaScript, images, fonts...). The server describes it with an index (JSON: the page
+//! and each file's path, size and BLAKE3 hash) and sends the index and the files as blobs,
+//! each named by its hash (`UI`, `BLOB`). A game keeps them by hash and downloads only what it
+//! does not have.
+use super::{PathProblem, hash, validate_hash};
+use crate::Error;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The most files one resource's page may use.
+pub const MAX_FILES: usize = 2048;
+/// The largest single file of a page.
+pub const MAX_FILE: usize = 16 * 1024 * 1024;
+/// The most one resource's page may weigh, all files together.
+pub const MAX_BUNDLE: usize = 64 * 1024 * 1024;
+/// The most every running resource's pages may weigh together.
+pub const MAX_DOWNLOAD: usize = 256 * 1024 * 1024;
+/// The largest index (the list of a page's files).
+pub const MAX_INDEX: usize = 1024 * 1024;
+/// How many bytes of a blob one `BLOB` request answers with.
+pub const BLOB_CHUNK: usize = 256 * 1024;
+
+/// One file of a page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UiFile {
+    pub path: String,
+    pub size: usize,
+    pub hash: String,
+}
+
+/// A resource's page and the files it may load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UiIndex {
+    /// The page shown, one of `files`.
+    pub page: String,
+    pub files: Vec<UiFile>,
+}
+
+/// The index as the server names it in `UI`: how long it is and its hash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiEntry {
+    pub size: usize,
+    pub hash: String,
+}
+
+/// Why a page's file path is refused. Looser than a script's path: pages come from web
+/// tooling, whose file names have capitals, spaces and other punctuation.
+pub fn check_path(path: &str) -> Result<(), PathProblem> {
+    let owned = || path.to_owned();
+    if path.len() > 192 {
+        return Err(PathProblem::TooLong(owned()));
+    }
+    if path.starts_with('@') {
+        return Err(PathProblem::OtherResource(owned()));
+    }
+    if let Some(c) = path
+        .chars()
+        .find(|c| c.is_control() || matches!(c, '\\' | ':' | '"' | '<' | '>' | '|' | '*' | '?'))
+    {
+        return Err(match c {
+            '*' | '?' => PathProblem::Wildcard(owned()),
+            _ => PathProblem::Character(owned(), c),
+        });
+    }
+    for part in path.split('/') {
+        if part.is_empty() {
+            return Err(PathProblem::Empty(owned()));
+        }
+        if part == "." || part == ".." {
+            return Err(PathProblem::Dots(owned()));
+        }
+        if part.ends_with('.') || part.ends_with(' ') {
+            return Err(PathProblem::TrailingDot(owned()));
+        }
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_uppercase();
+        if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            || (stem.len() == 4
+                && (stem.starts_with("COM") || stem.starts_with("LPT"))
+                && matches!(stem.as_bytes()[3], b'1'..=b'9'))
+        {
+            return Err(PathProblem::Device(owned()));
+        }
+    }
+    Ok(())
+}
+
+impl UiIndex {
+    /// The index of `files` (path → bytes) shown through `page`.
+    pub fn build(page: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<Self, Error> {
+        let index = Self {
+            page: page.to_owned(),
+            files: files
+                .iter()
+                .map(|(path, bytes)| UiFile {
+                    path: path.clone(),
+                    size: bytes.len(),
+                    hash: hash(bytes),
+                })
+                .collect(),
+        };
+        index.check()?;
+        Ok(index)
+    }
+
+    /// The bytes sent to players; their hash names this version of the page.
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        let bytes = serde_json::to_vec(self).map_err(|_| Error::BadFrame)?;
+        if bytes.len() > MAX_INDEX {
+            return Err(Error::BadFrame);
+        }
+        Ok(bytes)
+    }
+
+    /// Read an index a server sent, refusing anything out of bounds.
+    pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
+        if bytes.len() > MAX_INDEX {
+            return Err(Error::BadFrame);
+        }
+        let index: Self = serde_json::from_slice(bytes).map_err(|_| Error::BadFrame)?;
+        index.check()?;
+        Ok(index)
+    }
+
+    fn check(&self) -> Result<(), Error> {
+        if self.files.is_empty() || self.files.len() > MAX_FILES {
+            return Err(Error::BadFrame);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut total = 0usize;
+        for file in &self.files {
+            check_path(&file.path).map_err(|_| Error::BadFrame)?;
+            validate_hash(&file.hash)?;
+            total = total.checked_add(file.size).ok_or(Error::BadFrame)?;
+            if file.size > MAX_FILE || !seen.insert(file.path.to_ascii_lowercase()) {
+                return Err(Error::BadFrame);
+            }
+        }
+        if total > MAX_BUNDLE || self.file(&self.page).is_none() {
+            return Err(Error::BadFrame);
+        }
+        Ok(())
+    }
+
+    /// The file a page asks for by path. Web servers on Windows ignore case, and FiveM pages
+    /// are written against one, so an exact match is preferred and a case-blind one accepted.
+    pub fn file(&self, path: &str) -> Option<&UiFile> {
+        self.files
+            .iter()
+            .find(|file| file.path == path)
+            .or_else(|| {
+                self.files
+                    .iter()
+                    .find(|file| file.path.eq_ignore_ascii_case(path))
+            })
+    }
+
+    /// Every byte of the page.
+    pub fn size(&self) -> usize {
+        self.files.iter().map(|file| file.size).sum()
+    }
+}
+
+/// The content type a page's file is served with, by its extension.
+pub fn mime(path: &str) -> &'static str {
+    let extension = path
+        .rsplit('/')
+        .next()
+        .and_then(|name| name.rsplit_once('.'))
+        .map(|(_, extension)| extension.to_ascii_lowercase())
+        .unwrap_or_default();
+    match extension.as_str() {
+        "html" | "htm" => "text/html",
+        "css" => "text/css",
+        "js" | "mjs" => "text/javascript",
+        "json" | "map" => "application/json",
+        "txt" | "lua" => "text/plain",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "eot" => "application/vnd.ms-fontobject",
+        "mp3" => "audio/mpeg",
+        "ogg" | "oga" => "audio/ogg",
+        "wav" => "audio/wav",
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "wasm" => "application/wasm",
+        "xml" => "application/xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Whether `path` matches the manifest pattern `pattern`, in FiveM's glob: `*` is any run of
+/// characters inside one folder name, `**` any run across folders (`ui/**.png`, `ui/**/*`).
+pub fn glob(pattern: &str, path: &str) -> bool {
+    fn matches(pattern: &[u8], path: &[u8]) -> bool {
+        match pattern {
+            [] => path.is_empty(),
+            [b'*', b'*', b'/', rest @ ..] => {
+                // Zero or more whole folders.
+                matches(rest, path)
+                    || (0..path.len())
+                        .filter(|&i| path[i] == b'/')
+                        .any(|i| matches(rest, &path[i + 1..]))
+            }
+            [b'*', b'*', rest @ ..] => (0..=path.len()).any(|i| matches(rest, &path[i..])),
+            [b'*', rest @ ..] => (0..=path.len())
+                .take_while(|&i| i == 0 || path[i - 1] != b'/')
+                .any(|i| matches(rest, &path[i..])),
+            [c, rest @ ..] => path.first() == Some(c) && matches(rest, &path[1..]),
+        }
+    }
+    matches(pattern.as_bytes(), path.as_bytes())
+}
+
+/// Whether a manifest entry is a pattern rather than one file's path.
+pub fn is_glob(pattern: &str) -> bool {
+    pattern.contains('*')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn files(entries: &[(&str, &[u8])]) -> BTreeMap<String, Vec<u8>> {
+        entries
+            .iter()
+            .map(|(path, bytes)| ((*path).to_owned(), bytes.to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn an_index_round_trips_and_names_its_page() {
+        let files = files(&[
+            ("ui/index.html", b"<html></html>"),
+            ("ui/assets/Gilroy Bold.woff2", &[0, 159, 146, 150]),
+        ]);
+        let index = UiIndex::build("ui/index.html", &files).unwrap();
+        let bytes = index.encode().unwrap();
+        assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
+        assert_eq!(index.size(), 17);
+        assert_eq!(index.file("UI/Index.HTML").unwrap().path, "ui/index.html");
+        assert!(index.file("ui/missing.css").is_none());
+        // The page must be one of the files.
+        assert!(UiIndex::build("ui/other.html", &files).is_err());
+    }
+
+    #[test]
+    fn an_index_out_of_bounds_is_refused() {
+        let parse = |json: serde_json::Value| UiIndex::parse(json.to_string().as_bytes());
+        let hash = "0".repeat(64);
+        let file =
+            |path: &str, size: usize| serde_json::json!({"path": path, "size": size, "hash": hash});
+        assert!(parse(serde_json::json!({"page": "a.html", "files": [file("a.html", 1)]})).is_ok());
+        for bad in [
+            serde_json::json!({"page": "a.html", "files": []}),
+            serde_json::json!({"page": "a.html", "files": [file("../a.html", 1)]}),
+            serde_json::json!({"page": "a.html", "files": [file("a.html", MAX_FILE + 1)]}),
+            serde_json::json!({"page": "a.html", "files": [file("a.html", 1), file("A.HTML", 1)]}),
+            serde_json::json!({"page": "a.html", "files": [{"path": "a.html", "size": 1, "hash": "xyz"}]}),
+            serde_json::json!({"page": "a.html", "files": [file("a.html", 1)], "extra": 1}),
+        ] {
+            assert!(parse(bad.clone()).is_err(), "{bad}");
+        }
+        let many: Vec<_> = (0..5)
+            .map(|i| file(&format!("f{i}.bin"), MAX_FILE))
+            .chain([file("a.html", 1)])
+            .collect();
+        assert!(parse(serde_json::json!({"page": "a.html", "files": many})).is_err());
+    }
+
+    #[test]
+    fn page_paths_allow_web_names_but_stay_inside_the_resource() {
+        for path in [
+            "ui/dist/assets/Gilroy/Gilroy-Black.woff2",
+            "html/My Image (1).PNG",
+            "index.html",
+        ] {
+            assert!(check_path(path).is_ok(), "{path}");
+        }
+        for path in [
+            "../index.html",
+            "/index.html",
+            "a//b.css",
+            "a\\b.css",
+            "c:/x.css",
+            "@other/x.js",
+            "ui/*.css",
+            "ui/NUL.txt",
+            "ui/a.",
+        ] {
+            assert!(check_path(path).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn globs_are_fivems() {
+        assert!(glob(
+            "ui/dist/assets/**.png",
+            "ui/dist/assets/weapons/ak.png"
+        ));
+        assert!(glob("ui/dist/assets/**.png", "ui/dist/assets/ak.png"));
+        assert!(!glob("ui/dist/assets/**.png", "ui/dist/app.js"));
+        assert!(glob("ui/*.css", "ui/root.css"));
+        assert!(!glob("ui/*.css", "ui/hud/main.css"));
+        assert!(glob("ui/**/*", "ui/hud/main.css"));
+        assert!(glob("ui/**/*.css", "ui/root.css"));
+        assert!(glob("ui/**/*.css", "ui/a/b/root.css"));
+        assert!(glob("html/**", "html/a/b.js"));
+        assert!(glob("index.html", "index.html") && !glob("index.html", "index.htm"));
+        assert!(is_glob("ui/**") && !is_glob("ui/index.html"));
+    }
+
+    #[test]
+    fn content_types_follow_the_extension() {
+        assert_eq!(mime("ui/index.HTML"), "text/html");
+        assert_eq!(mime("a/b.woff2"), "font/woff2");
+        assert_eq!(mime("a.b/c"), "application/octet-stream");
+    }
+}

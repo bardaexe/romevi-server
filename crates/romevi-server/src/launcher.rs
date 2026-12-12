@@ -160,7 +160,7 @@ impl Shared {
                             return Err(Error::Launcher);
                         }
                         let token = self.launchers.issue(profile)?;
-                        let reply = serde_json::json!({"lease":token,"ttl_ms":LIFE.as_millis(),"protocol":10});
+                        let reply = serde_json::json!({"lease":token,"ttl_ms":LIFE.as_millis(),"protocol":romevi_session::VERSION.parse::<u32>().unwrap_or(0)});
                         owner = Some(Owner {
                             registry: &self.launchers,
                             token,
@@ -314,13 +314,13 @@ mod tests {
         let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
         let server = account_server(store);
         assert!(matches!(
-            server.shared.join("JOIN 10 guest testplayer -"),
+            server.shared.join("JOIN 11 guest testplayer -"),
             Err(Error::Ticket)
         ));
         assert!(matches!(
             server
                 .shared
-                .join(&format!("JOIN 10 guest testplayer - {ticket}")),
+                .join(&format!("JOIN 11 guest testplayer - {ticket}")),
             Err(Error::Launcher)
         ));
         assert!(server.shared.authorize_profile(Some(profile.id)).is_ok());
@@ -331,7 +331,7 @@ mod tests {
         let lease = server.shared.launchers.issue(Some(profile.id)).unwrap();
         let (member, _) = server
             .shared
-            .join(&format!("JOIN 10 guest testplayer - {ticket} {lease}"))
+            .join(&format!("JOIN 11 guest testplayer - {ticket} {lease}"))
             .unwrap();
         drop(member);
         server.shared.launchers.0.lock().unwrap().remove(&lease);
@@ -340,7 +340,7 @@ mod tests {
             server
                 .shared
                 .join(&format!(
-                    "JOIN 10 guest testplayer - {ticket} {replacement}"
+                    "JOIN 11 guest testplayer - {ticket} {replacement}"
                 ))
                 .is_ok()
         );
@@ -363,7 +363,7 @@ mod tests {
         let first_lease = server.shared.launchers.issue(Some(first.id)).unwrap();
         assert!(matches!(
             server.shared.join(&format!(
-                "JOIN 10 host first_player - {} {first_lease}",
+                "JOIN 11 host first_player - {} {first_lease}",
                 tickets[0]
             )),
             Err(Error::BadFrame)
@@ -371,7 +371,7 @@ mod tests {
         let (_first, _) = server
             .shared
             .join(&format!(
-                "JOIN 10 guest first_player - {} {first_lease}",
+                "JOIN 11 guest first_player - {} {first_lease}",
                 tickets[0]
             ))
             .unwrap();
@@ -380,7 +380,7 @@ mod tests {
             server
                 .shared
                 .join(&format!(
-                    "JOIN 10 guest second_player - {} {second_lease}",
+                    "JOIN 11 guest second_player - {} {second_lease}",
                     tickets[1]
                 ))
                 .is_ok()

@@ -149,6 +149,7 @@ pub(crate) fn install(
         crate::api::players(resource, context.0)?;
         crate::api::permissions(resource, context.0, aces)?;
         crate::presence::install(resource)?;
+        crate::nui::install(resource, context.0)?;
     } else {
         commands(resource)?;
     }

@@ -21,6 +21,7 @@ on:
       - server.cfg.example
       - permissions.cfg.example
       - docs/HOSTING.md
+      - examples/**
       - scripts/Package-Server.ps1
       - scripts/next-build.py
       - scripts/last-tag.sh

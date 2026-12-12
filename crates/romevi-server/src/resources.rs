@@ -22,6 +22,10 @@ enum Request {
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     Append(u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),
+    /// `PULL`: the next packet for this player's game.
+    Pull(u64, u64, mpsc::SyncSender<Result<Vec<u8>, Error>>),
+    /// `PUSH`: a packet from this player's game.
+    Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
     /// Stop every resource, then answer: the server is closing.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -46,6 +50,28 @@ impl Service {
 
     pub fn append(&self, id: PlayerId, frame: String) -> Result<String, Error> {
         self.call(|reply| Request::Append(id.get(), frame, reply))
+    }
+
+    fn call_bytes(
+        &self,
+        build: impl FnOnce(mpsc::SyncSender<Result<Vec<u8>, Error>>) -> Request,
+    ) -> Result<Vec<u8>, Error> {
+        let (send, receive) = mpsc::sync_channel(1);
+        self.0.try_send(build(send)).map_err(|_| Error::Resource)?;
+        receive
+            .recv_timeout(Duration::from_secs(2))
+            .map_err(|_| Error::Resource)?
+    }
+
+    /// The next packet for the player's game; empty when none waits.
+    pub fn pull(&self, id: PlayerId, connection: u64) -> Result<Vec<u8>, Error> {
+        self.call_bytes(|reply| Request::Pull(id.get(), connection, reply))
+    }
+
+    /// A packet from the player's game.
+    pub fn push(&self, id: PlayerId, connection: u64, packet: Vec<u8>) -> Result<(), Error> {
+        self.call_bytes(|reply| Request::Push(id.get(), connection, packet, reply))
+            .map(|_| ())
     }
 
     /// A console line for the resources (start, stop, kick, a resource's command...).
@@ -219,6 +245,28 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         debug!("resource", "a player's request timed out before its answer");
                     }
                 }
+                Request::Pull(id, connection, reply) => {
+                    let response = if seated(&server, id, connection) {
+                        host.connection(id, connection);
+                        Ok(host.pull(id))
+                    } else {
+                        Err(Error::Key)
+                    };
+                    if reply.send(response).is_err() {
+                        debug!("nui", "a player's request timed out before its answer");
+                    }
+                }
+                Request::Push(id, connection, packet, reply) => {
+                    let response = if seated(&server, id, connection) {
+                        host.connection(id, connection);
+                        host.push(id, &packet).map(|()| Vec::new())
+                    } else {
+                        Err(Error::Key)
+                    };
+                    if reply.send(response).is_err() {
+                        debug!("nui", "a player's packet timed out before its answer");
+                    }
+                }
                 Request::Append(id, frame, reply) => {
                     if reply.send(host.append(id, frame)).is_err() {
                         debug!("event", "a player's events timed out before their answer");
@@ -247,6 +295,16 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
         apply(&server, &mut host);
         drop(server);
     }
+}
+
+/// Whether `connection` is the one that holds player `id`'s seat.
+fn seated(server: &Shared, id: u64, connection: u64) -> bool {
+    server.lobby.lock().is_ok_and(|lobby| {
+        lobby
+            .seats
+            .get(&PlayerId::new(id))
+            .is_some_and(|seat| seat.connection == connection && seat.left.is_none())
+    })
 }
 
 /// Resources and their commands, for the console.

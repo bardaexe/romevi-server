@@ -1,6 +1,6 @@
 # ROME VI dedicated server (Rage Online Modding Engine VI)
 
-Dedicated multiplayer server, using protocol **10**. There is one mode, free roam:
+Dedicated multiplayer server, using protocol **11**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
 resources the server owner adds. A server owns its world, characters, balances and
 resource databases (in `db/`), separately from players' single-player saves.
@@ -11,7 +11,7 @@ shared-world updates use authenticated UDP; reliable control, resources and
 economy operations use TCP. The host can also serve the server directory and
 signed launcher/runtime downloads on its game TCP endpoint.
 
-Launcher/runtime 0.1.13 remains compatible with this protocol-10 server. Character entry requires native application and server confirmation. No account,
+Protocol 11 adds resources' pages (NUI) and needs a game client built from the same framework commit or newer; a protocol-10 client is refused at JOIN, and the launcher itself needs no update. Character entry requires native application and server confirmation. No account,
 character, economy or world database reset is needed. Complete shared traffic
 and character model switching remain unfinished.
 

@@ -34,8 +34,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
         "JOIN 6 guest guest -",
         "JOIN 7 guest guest -",
         "JOIN 8 guest guest -",
-        "JOIN 9 guest guest -",
-        "JOIN 11 guest guest -",
+        "JOIN 10 guest guest -",
+        "JOIN 12 guest guest -",
         "JOIN 3 guest guest -",
     ] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");

@@ -55,9 +55,10 @@ converted (an unreadable manifest, or its folder already in the output without `
   `Citizen.InvokeNative`, `IsDuplicityVersion`...), each reported with its lines. Those
   scripts need rewriting against ROME VI's API (docs/HOSTING.md); the converter does not
   guess replacements.
-- **NUI and streamed assets.** `ui_page`, `loadscreen`, HTML/JS/CSS/images, `data_file`,
-  `this_is_a_map` and `stream/` files: ROME VI sends players only `.lua`, `.json` and
-  `.txt` files, so these are left out of the manifest.
+- **Streamed assets.** `loadscreen`, `data_file`, `this_is_a_map` and `stream/` files:
+  ROME VI has none of these, so they are left out of the manifest. (A resource's page,
+  `ui_page` with its `files`, is supported: see "Pages over the game (NUI)" in
+  `docs/HOSTING.md`.)
 - **Other languages.** JavaScript (`.js`) and C# (`.dll`) scripts: ROME VI runs Lua only.
 - **Other resources' files.** `@ox_lib/init.lua`-style includes: left out, with a
   `dependency` on that resource added; use its exports instead.
