@@ -30,10 +30,10 @@ impl Shared {
         let id=PlayerId::new(u64::from_le_bytes(bytes[6..14].try_into().map_err(|_|Error::BadFrame)?));
         let (member,key,lane,sequence,payload)={
             let mut lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;
-            let role=lobby.players.get(&id).ok_or(Error::Key)?.role;
+            lobby.players.get(&id).ok_or(Error::Key)?;
             let seat=lobby.seats.get_mut(&id).ok_or(Error::Key)?;
             if seat.left.is_some()||seat.connection==0{return Err(Error::Key);}
-            if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,role,seat.profile)){return Err(Error::Launcher);}
+            if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)){return Err(Error::Launcher);}
             let peer=seat.datagram.as_mut().ok_or(Error::Key)?;if peer.ip!=source.ip().to_canonical(){return Err(Error::Key);}
             let key=datagram::key(&seat.token);let packet=datagram::decode(bytes,&key)?;
             if packet.response||packet.count!=1||packet.part!=0||packet.player!=id.get(){return Err(Error::BadFrame);}
@@ -42,7 +42,7 @@ impl Shared {
             let command=payload.split_whitespace().next();
             if (packet.lane==datagram::MOTION&&!matches!(command,Some("SYNC"|"POLL")))||(packet.lane==datagram::ENTITIES&&command!=Some("WORLD")){return Err(Error::BadFrame);}
             peer.sequence[lane]=packet.sequence;peer.next[lane]=now+Duration::from_millis(50);
-            (Requester{id,role,connection:seat.connection},key,packet.lane,packet.sequence,payload.to_owned())
+            (Requester{id,connection:seat.connection},key,packet.lane,packet.sequence,payload.to_owned())
         };
         let response=self.request_for(&member,&payload,true)?;
         if response.len()>romevi_session::FRAME_LIMIT{return Err(Error::BadFrame);}

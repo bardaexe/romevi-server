@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use romevi_session::{Connection, Motion, Role, Snapshot, Transform};
+use romevi_session::{Connection, Motion, PLAYER_ROLE, Snapshot, Transform};
 use romevi_game::player::Pose;
 
 use crate::launcher::{self, Joined, Link, Request};
@@ -121,7 +121,7 @@ impl Session {
         }
 
         let reply = link
-            .request(1, &Request::Join { address: server.clone(), role: Role::Guest.name().into() })
+            .request(1, &Request::Join { address: server.clone(), role: PLAYER_ROLE.into() })
             .map_err(|error| match error {
                 launcher::Error::Refused(reason) if !reason.is_empty() => reason,
                 _ => launcher::REQUIRED.to_string(),
@@ -129,7 +129,6 @@ impl Session {
         let joined: Joined = serde_json::from_value(reply).map_err(|_| launcher::REQUIRED.to_string())?;
         let mut connection = Connection::join_with_launcher(
             address,
-            Role::Guest,
             &joined.name,
             "",
             joined.ticket.as_deref(),

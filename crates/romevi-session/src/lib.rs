@@ -4,7 +4,7 @@
 //! (`Wire`, the `parse`/`write` functions, `parse_snapshot`), the client's
 //! `Connection` and the title-side exchange in `game`. The client reports
 //! what its title observes and applies what the server decides; it holds no
-//! co-op rule of its own. The dedicated server and every rule it applies
+//! game rule of its own. The dedicated server and every rule it applies
 //! live in `romevi-server`, which depends on this crate and is meant
 //! to move to a private repository; nothing here depends on it. The format
 //! functions are public so that the server can use them, and they apply no
@@ -23,8 +23,6 @@ pub mod resource;
 mod inspect;
 pub use inspect::inspect;
 
-mod control;
-pub use control::Control;
 mod motion;
 pub use motion::{
     action, Action, Combat, Gait, Hostile, Motion, Ride, Transform, DRIVER, MAX_HOSTILES,
@@ -32,31 +30,27 @@ pub use motion::{
 };
 mod fight;
 pub use fight::{Hit, MAX_HIT, MAX_HITS, MAX_WOUNDS, Wound, write_police_by};
-mod story;
-pub use story::{StoryCast, StoryCharacter, StoryState};
 
 pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// The session protocol. The client reports what its title observes and
-/// applies what the server decides; it makes no co-op decision itself.
+/// applies what the server decides; it makes no game decision itself.
 ///
-/// - `JOIN 5 <role> <name> <key>`, answered `JOINED <id> <token>`; `RESUME 5
+/// There is one mode, free roam: every player is an equal member of the
+/// server's world. The words protocol 10 keeps for older modes stay on the
+/// wire so released launchers and runtimes keep working: `STATE` names the
+/// mode [`MODE`] and every player has the role [`PLAYER_ROLE`].
+///
+/// - `JOIN 10 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 10
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
 ///   are answered with `STATE`, the lobby as the server decided it.
 /// - `LOADED <epoch>`: the title has loaded that world. Until it has, the
 ///   server sends this client no other player's motion and ignores its own.
-/// - `OBSERVE <seq> <jason|lucia|->` (Story host): the protagonist it
-///   controls.
-/// - `PROGRESS <mission> <checkpoint>` (Story host): the checkpoint its title
-///   is at.
-/// - `INSPECT 5 <guest key>`: read the roster without taking a seat.
+/// - `INSPECT 10 <key>`: read the roster without taking a seat.
 ///
-/// Protocol 4, in which the host's client decided the Story cast and
-/// published it with `STORY`, is gone from both ends; a server or client of
-/// another version answers `ERROR version`, and the client never falls back.
-/// Protocol 6 adds each role's character to the Story part of `STATE`, so
-/// the client no longer maps the cast to characters itself. Protocol 7 adds
-/// velocity, gait and action flags to the pose.
+/// A server or client of another version answers `ERROR version`, and the
+/// client never falls back. Protocol 7 adds velocity, gait and action flags
+/// to the pose.
 ///
 /// Protocol 8 adds the world around the players:
 ///
@@ -93,59 +87,11 @@ pub const MAX_PLAYERS: usize = 8;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
-    Story,
-    FreeRoam,
-}
-
-impl Mode {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Story => "story",
-            Self::FreeRoam => "free-roam",
-        }
-    }
-}
-
-impl FromStr for Mode {
-    type Err = Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "story" => Ok(Self::Story),
-            "free-roam" => Ok(Self::FreeRoam),
-            _ => Err(Error::BadFrame),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    Host,
-    Guest,
-}
-
-impl Role {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Host => "host",
-            Self::Guest => "guest",
-        }
-    }
-}
-
-impl FromStr for Role {
-    type Err = Error;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "host" => Ok(Self::Host),
-            "guest" => Ok(Self::Guest),
-            _ => Err(Error::BadFrame),
-        }
-    }
-}
+/// The only game mode: the word `STATE`, the server list and the portal use.
+pub const MODE: &str = "free-roam";
+/// The role word every player carries in `JOIN` and `STATE`. Protocol 10
+/// keeps the field; there is no other role.
+pub const PLAYER_ROLE: &str = "guest";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PlayerId(u64);
@@ -164,28 +110,18 @@ impl std::fmt::Display for PlayerId {
     }
 }
 
-/// Title-defined identifiers. The server does not read or distribute save files.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StoryCheckpoint {
-    pub mission: u32,
-    pub checkpoint: u32,
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Player {
     pub id: PlayerId,
-    pub role: Role,
     pub name: String,
     pub motion: Option<Motion>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snapshot {
-    pub mode: Mode,
     pub revision: u64,
     pub world_epoch: u64,
     pub capacity: usize,
-    pub story: Option<StoryState>,
     pub players: Vec<Player>,
     /// Other players' hostiles near this member, as the server chose them.
     pub hostiles: Vec<Seen>,
@@ -236,16 +172,8 @@ pub enum Error {
     Kicked,
     #[error("This account is banned from this server.")]
     Banned,
-    #[error("a story host is already connected")]
-    HostPresent,
-    #[error("the lobby is full")]
+    #[error("the server is full")]
     Full,
-    #[error("only the story host can publish story progress")]
-    HostOnly,
-    #[error("this lobby is running in free-roam mode")]
-    WrongMode,
-    #[error("the server did not accept this story progress")]
-    Progress,
     #[error("the sign-in ticket is not valid or has expired")]
     Ticket,
     #[error("script event rate exceeded")]
@@ -265,11 +193,7 @@ impl Error {
             Self::Launcher => "launcher",
             Self::Kicked => "kicked",
             Self::Banned => "banned",
-            Self::HostPresent => "host-present",
             Self::Full => "full",
-            Self::HostOnly => "host-only",
-            Self::WrongMode => "wrong-mode",
-            Self::Progress => "progress",
             Self::Ticket => "ticket",
             Self::Rate => "rate",
             Self::Resource => "resource",
@@ -285,11 +209,7 @@ impl Error {
             "launcher" => Self::Launcher,
             "kicked" => Self::Kicked,
             "banned" => Self::Banned,
-            "host-present" => Self::HostPresent,
             "full" => Self::Full,
-            "host-only" => Self::HostOnly,
-            "wrong-mode" => Self::WrongMode,
-            "progress" => Self::Progress,
             "ticket" => Self::Ticket,
             "rate" => Self::Rate,
             "resource" => Self::Resource,
@@ -431,19 +351,19 @@ impl Connection {
     pub fn channel_identity(&self) -> (SocketAddr, &str, &str) {
         (self.address, VERSION, &self.token)
     }
-    /// Join the lobby at `address`. A server of another protocol version
+    /// Join the server at `address`. A server of another protocol version
     /// refuses with `Error::Version`.
-    pub fn join(address: SocketAddr, role: Role, name: &str, key: &str) -> Result<Self, Error> {
-        Self::join_as(address, role, name, key, None)
+    pub fn join(address: SocketAddr, name: &str, key: &str) -> Result<Self, Error> {
+        Self::join_as(address, name, key, None)
     }
 
     /// [`Connection::join`] with the launcher's sign-in ticket. A server with
     /// player profiles checks it and shows the profile's name instead of
     /// `name`; a bad or expired ticket is refused with `Error::Ticket`.
-    pub fn join_as(address: SocketAddr, role: Role, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> {
-        Self::join_with_launcher(address,role,name,key,ticket,None)
+    pub fn join_as(address: SocketAddr, name: &str, key: &str, ticket: Option<&str>) -> Result<Self, Error> {
+        Self::join_with_launcher(address,name,key,ticket,None)
     }
-    pub fn join_with_launcher(address:SocketAddr,role:Role,name:&str,key:&str,ticket:Option<&str>,launcher:Option<&str>)->Result<Self,Error>{
+    pub fn join_with_launcher(address:SocketAddr,name:&str,key:&str,ticket:Option<&str>,launcher:Option<&str>)->Result<Self,Error>{
         validate_name(name)?;
         validate_key(key)?;
         if let Some(ticket) = ticket {
@@ -453,7 +373,7 @@ impl Connection {
         let key = if key.is_empty() { "-" } else { key };
         let ticket = ticket.map(|t| format!(" {t}")).unwrap_or_default();
         let launcher=match launcher{Some(value) if value.len()==67 && value.starts_with("l1.") && value[3..].bytes().all(|byte|byte.is_ascii_hexdigit())=>format!(" {value}"),Some(_)=>return Err(Error::Launcher),None=>String::new()};
-        wire.write(&format!("JOIN {VERSION} {} {name} {key}{ticket}{launcher}", role.name()))?;
+        wire.write(&format!("JOIN {VERSION} {PLAYER_ROLE} {name} {key}{ticket}{launcher}"))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
             datagrams:None,
@@ -465,7 +385,7 @@ impl Connection {
     }
 
     /// Take the same seat back on a new connection after this one failed.
-    /// The server keeps a dropped seat, and a host's story, for a while;
+    /// The server keeps a dropped seat for a while;
     /// after that this fails and the client must join again. The server
     /// issues a new token each time.
     pub fn resume(&mut self) -> Result<(), Error> {
@@ -512,26 +432,6 @@ impl Connection {
         }
         self.wire.write(&frame)?;
         parse_snapshot(&self.wire.read()?)
-    }
-
-    /// Report which protagonist the Story host controls. The server decides
-    /// the cast from this and the host's motion; send it before the motion
-    /// it applies to.
-    pub fn observe_control(&mut self, control: Control) -> Result<(), Error> {
-        let mut frame = String::from("OBSERVE");
-        control.write(&mut frame)?;
-        self.wire.write(&frame)?;
-        self.acknowledged()
-    }
-
-    /// Report the story checkpoint the host's title is at. The server
-    /// decides what follows from it; a refusal is `Error::Progress`.
-    pub fn report_progress(&mut self, checkpoint: StoryCheckpoint) -> Result<(), Error> {
-        self.wire.write(&format!(
-            "PROGRESS {} {}",
-            checkpoint.mission, checkpoint.checkpoint
-        ))?;
-        self.acknowledged()
     }
 
     /// Report the people who fight this player near it in its own world.
@@ -583,14 +483,12 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         Some("STATE") => {}
         _ => return Err(Error::BadFrame),
     }
-    let mode = fields.next().ok_or(Error::BadFrame)?.parse::<Mode>()?;
+    if fields.next() != Some(MODE) {
+        return Err(Error::BadFrame);
+    }
     let revision = parse_field(fields.next())?;
     let world_epoch = parse_field(fields.next())?;
     let capacity = parse_field(fields.next())?;
-    let story = match mode {
-        Mode::Story => Some(StoryState::parse(&mut fields)?),
-        Mode::FreeRoam => None,
-    };
     let mut players = Vec::new();
     let mut hostiles = Vec::new();
     let mut police_by = None;
@@ -631,7 +529,9 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         }
         let mut parts = player.split(':');
         let id = PlayerId(parse_field(parts.next())?);
-        let role = parts.next().ok_or(Error::BadFrame)?.parse::<Role>()?;
+        if parts.next() != Some(PLAYER_ROLE) {
+            return Err(Error::BadFrame);
+        }
         let name = parts.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
         let motion = match parts.clone().next() {
@@ -646,23 +546,17 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         }
         players.push(Player {
             id,
-            role,
             name: name.into(),
             motion,
         });
     }
-    if !(2..=MAX_PLAYERS).contains(&capacity)
-        || players.len() > capacity
-        || (mode == Mode::Story && capacity != 2)
-    {
+    if !(2..=MAX_PLAYERS).contains(&capacity) || players.len() > capacity {
         return Err(Error::BadFrame);
     }
     Ok(Snapshot {
-        mode,
         revision,
         world_epoch,
         capacity,
-        story,
         players,
         hostiles,
         police_by,
@@ -698,13 +592,13 @@ mod tests {
             assert!(matches!(parse_joined(frame), Err(Error::BadFrame)), "{frame}");
         }
         assert!(matches!(parse_joined("ERROR full"), Err(Error::Full)));
-        assert!(matches!(parse_joined("ERROR progress 4-5"), Err(Error::Progress)));
+        assert!(matches!(parse_joined("ERROR host-present"), Err(Error::BadFrame)));
     }
 
     #[test]
     fn state_carries_hostiles_after_the_players_they_belong_to() {
         let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
-        let mut frame = String::from("STATE free-roam 3 1 4 1:host:alpha 2:guest:beta");
+        let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
         Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
         let snapshot = parse_snapshot(&frame).expect("a valid state");
         assert_eq!(snapshot.players.len(), 2);
@@ -715,7 +609,7 @@ mod tests {
         Seen { owner: PlayerId(1), hostile }.write(&mut orphan).expect("ascii");
         assert!(matches!(parse_snapshot(&orphan), Err(Error::BadFrame)));
         assert!(matches!(parse_snapshot(&format!("{frame} 3:guest:gamma")), Err(Error::BadFrame)));
-        let mut many = String::from("STATE free-roam 3 1 4 1:host:alpha");
+        let mut many = String::from("STATE free-roam 3 1 4 1:guest:alpha");
         for _ in 0..=MAX_HOSTILES_SHOWN {
             Seen { owner: PlayerId(1), hostile }.write(&mut many).expect("ascii");
         }
@@ -725,7 +619,7 @@ mod tests {
     #[test]
     fn state_carries_the_police_owner_and_wounds_before_the_hostiles() {
         let hostile = Hostile { id: 12, model: 0xabc, transform: Transform::new([5.0, 6.0, 7.0], 1.0).expect("pose") };
-        let mut frame = String::from("STATE free-roam 3 1 4 1:host:alpha 2:guest:beta");
+        let mut frame = String::from("STATE free-roam 3 1 4 1:guest:alpha 2:guest:beta");
         write_police_by(PlayerId(1), &mut frame).expect("ascii");
         Wound { id: 9, amount: 40 }.write(&mut frame).expect("ascii");
         Seen { owner: PlayerId(1), hostile }.write(&mut frame).expect("ascii");
@@ -736,12 +630,20 @@ mod tests {
 
         // The police of nobody listed, two owners, or a player after them is a bad frame.
         for bad in [
-            "STATE free-roam 3 1 4 1:host:alpha ^5",
-            "STATE free-roam 3 1 4 1:host:alpha ^1 ^1",
-            "STATE free-roam 3 1 4 1:host:alpha ^1 2:guest:beta",
-            "STATE free-roam 3 1 4 1:host:alpha *3:5 2:guest:beta",
-            "STATE free-roam 3 1 4 1:host:alpha *3:0",
+            "STATE free-roam 3 1 4 1:guest:alpha ^5",
+            "STATE free-roam 3 1 4 1:guest:alpha ^1 ^1",
+            "STATE free-roam 3 1 4 1:guest:alpha ^1 2:guest:beta",
+            "STATE free-roam 3 1 4 1:guest:alpha *3:5 2:guest:beta",
+            "STATE free-roam 3 1 4 1:guest:alpha *3:0",
         ] {
+            assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn state_has_one_mode_and_one_role() {
+        assert!(parse_snapshot("STATE free-roam 3 1 4 1:guest:alpha").is_ok());
+        for bad in ["STATE story 3 1 2 1:guest:alpha", "STATE free-roam 3 1 4 1:host:alpha"] {
             assert!(matches!(parse_snapshot(bad), Err(Error::BadFrame)), "{bad}");
         }
     }

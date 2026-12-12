@@ -1,13 +1,13 @@
 use super::*;
-use romevi_session::{Connection,Mode,Motion,Role,Transform,datagram::{ENTITIES,MOTION,Reassembly},shared_world::entities::{Kind,Pose,Spawn,State,Task,Update}};
+use romevi_session::{Connection,Motion,Transform,datagram::{ENTITIES,MOTION,Reassembly},shared_world::entities::{Kind,Pose,Spawn,State,Task,Update}};
 fn pair(server:&Server)->(Connection,Connection,thread::JoinHandle<()>){
     let listener=server.listener.try_clone().unwrap();let shared=Arc::clone(&server.shared);
     let accept=thread::spawn(move||{let workers=(0..2).map(|_|{let(socket,_)=listener.accept().unwrap();let shared=Arc::clone(&shared);thread::spawn(move||{assert!(shared.serve(socket).is_err());})}).collect::<Vec<_>>();for worker in workers{worker.join().unwrap();}});
-    let address=server.local_addr().unwrap();let mut first=Connection::join(address,Role::Guest,"first","").unwrap();let mut second=Connection::join(address,Role::Guest,"second","").unwrap();
+    let address=server.local_addr().unwrap();let mut first=Connection::join(address,"first","").unwrap();let mut second=Connection::join(address,"second","").unwrap();
     for (client,x) in [(&mut first,0.0),(&mut second,2.0)]{let snapshot=client.snapshot().unwrap();client.report_loaded(snapshot.world_epoch).unwrap();client.synchronize(snapshot.world_epoch,Motion{sequence:1,transform:Some(Transform::new([x,0.0,0.0],0.0).unwrap())}).unwrap();}
     (first,second,accept)
 }
-fn server()->Server{Server::bind(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:crate::MissionTable::default()}).unwrap()}
+fn server()->Server{Server::bind(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),capacity:2,key:String::new()}).unwrap()}
 fn packet(client:&Connection,lane:u8,sequence:u64,payload:&str)->Vec<u8>{datagram::encode(&Packet{lane,response:false,player:client.player_id.get(),sequence,part:0,count:1,payload:payload.as_bytes()},&datagram::key(client.channel_identity().2)).unwrap()}
 #[test]
 fn client_negotiates_udp_and_its_movement_reaches_the_other_player(){

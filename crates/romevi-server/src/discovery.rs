@@ -67,7 +67,7 @@ impl Shared{
     pub(super) fn public_info(&self)->Result<Info,Error>{
         let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;
         let players=lobby.seats.values().filter(|seat|seat.left.is_none()&&seat.connection!=0).count();
-        Ok(Info{name:self.public_name.get().cloned().unwrap_or_else(||"ROME VI dedicated server".into()),protocol:romevi_session::VERSION.into(),mode:self.mode.name().into(),players,capacity:self.capacity,password:!self.account_only.load(Ordering::Acquire)&&!self.guest_key.is_empty(),sign_in:self.accounts.get().is_some(),launcher:self.require_launcher.load(Ordering::Acquire),public_key:self.accounts.get().map(|accounts|accounts.public_key())})
+        Ok(Info{name:self.public_name.get().cloned().unwrap_or_else(||"ROME VI dedicated server".into()),protocol:romevi_session::VERSION.into(),mode:romevi_session::MODE.into(),players,capacity:self.capacity,password:!self.account_only.load(Ordering::Acquire)&&!self.key.is_empty(),sign_in:self.accounts.get().is_some(),launcher:self.require_launcher.load(Ordering::Acquire),public_key:self.accounts.get().map(|accounts|accounts.public_key())})
     }
 }
 impl Server{

@@ -20,9 +20,6 @@ use std::time::{Duration, Instant};
 
 use romevi_session::{Combat, PlayerId, Transform, Wound, action, MAX_WOUNDS};
 
-/// The friendly share of a hit's damage: one part in this many.
-pub(crate) const FRIENDLY_SHARE: u16 = 4;
-pub(crate) const FRIENDLY_MOST: u16 = 10;
 /// The most one hit by the police of another player's world takes.
 pub(crate) const LOCAL_MOST: u16 = 50;
 /// The most one hit on another player's hostile takes there.
@@ -148,11 +145,6 @@ impl Standing {
     }
 }
 
-/// The damage a player's hit on another player does.
-pub(crate) fn friendly(amount: u16) -> u16 {
-    amount.div_ceil(FRIENDLY_SHARE).min(FRIENDLY_MOST)
-}
-
 /// One member as `police_owner` weighs it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Wanted {
@@ -195,7 +187,7 @@ mod tests {
         let start = Instant::now();
         let mut standing = Standing::default();
         standing.observe(pose([0.0; 3], 200, 0, 0), false, start);
-        standing.hurt(friendly(30));
+        standing.hurt(8);
         assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 192);
         // A game that claims all its health back gets 5 a second.
         standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(1));
@@ -207,13 +199,6 @@ mod tests {
         standing.observe(pose([0.0; 3], 0, 0, action::DEAD), false, start + Duration::from_secs(3));
         standing.observe(pose([0.0; 3], 200, 0, 0), false, start + Duration::from_secs(4));
         assert_eq!(standing.apply(pose([0.0; 3], 200, 0, 0)).combat().unwrap().health, 200);
-    }
-
-    #[test]
-    fn friendly_fire_is_a_quarter_and_at_most_ten() {
-        assert_eq!(friendly(1), 1);
-        assert_eq!(friendly(20), 5);
-        assert_eq!(friendly(1000), 10);
     }
 
     #[test]

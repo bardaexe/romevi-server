@@ -1,5 +1,5 @@
 //! Private resource service. Lua and SQLite live on a single bounded-tick worker.
-use std::{io::BufRead, path::PathBuf, sync::{Arc, Weak, mpsc}, thread, time::{Duration, Instant}};
+use std::{path::PathBuf, sync::{Arc, Weak, mpsc}, thread, time::{Duration, Instant}};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use crate::{Server, Shared};
@@ -49,9 +49,8 @@ impl Server {
         let (send, receive) = mpsc::sync_channel(128);
         let (ready, startup) = mpsc::sync_channel(1);
         let shared = Arc::downgrade(&self.shared);
-        let mode = self.shared.mode;
         thread::Builder::new().name("romevi-resources".into()).spawn(move || {
-            let host=host::Host::with_assets(root,database,mode,starts,assets,Some(shared.clone()));
+            let host=host::Host::with_assets(root,database,starts,assets,Some(shared.clone()));
             match host {
                 Ok(host) => {
                     if ready.send(Ok(())).is_ok() { run(host, receive, shared); }
@@ -64,11 +63,17 @@ impl Server {
         Ok(())
     }
 
+    /// Read console commands (`refresh`, `start`, ...) from the server's standard input.
     pub fn resource_console(&self) -> std::io::Result<()> {
+        self.resource_console_from(std::io::BufReader::new(std::io::stdin()))
+    }
+
+    /// Read console commands from `input`, one per line, until it ends.
+    pub fn resource_console_from(&self, input: impl std::io::BufRead + Send + 'static) -> std::io::Result<()> {
         let Some(service) = self.shared.resources.get() else { return Ok(()); };
         let send = service.0.clone();
         thread::Builder::new().name("romevi-console".into()).spawn(move || {
-            for line in std::io::stdin().lock().lines() {
+            for line in input.lines() {
                 match line {
                     Ok(line) => if send.send(Request::Console(line)).is_err() { break; },
                     Err(error) => { eprintln!("Console input failed: {error}"); break; },
@@ -85,7 +90,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
         let Some(server) = shared.upgrade() else { break; };
         let players = {
             let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.expire(Instant::now(), server.mode);
+            lobby.expire(Instant::now());
             lobby.players.values().filter_map(|player| {
                 let seat = lobby.seats.get(&player.id)?;
                 if seat.left.is_some() { return None; }
@@ -145,23 +150,19 @@ fn apply(server:&Shared,host:&mut host::Host){
             host::WorldAction::Moderate(command)=>moderation.push(command),
             host::WorldAction::Enter{player,connection,prepared}=>{
                 let id=PlayerId::new(player);let epoch=lobby.world_epoch;
-                if server.mode==romevi_session::Mode::FreeRoam {
-                    if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
-                        if !seat.character_ready{
-                            if !seat.motion.authorize_teleport(prepared.spawn,Instant::now()){continue;}
-                            seat.character_ready=true;
-                            if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(romevi_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
-                        }
-                        confirmations.push((player,prepared));
+                if let Some(seat)=lobby.seats.get_mut(&id).filter(|seat|seat.profile.is_some()&&seat.connection==connection&&seat.left.is_none()&&seat.loaded==Some(epoch)){
+                    if !seat.character_ready{
+                        if !seat.motion.authorize_teleport(prepared.spawn,Instant::now()){continue;}
+                        seat.character_ready=true;
+                        if let Some(player)=lobby.players.get_mut(&id){player.motion=Some(romevi_session::Motion{sequence:0,transform:Some(prepared.spawn)});}
                     }
+                    confirmations.push((player,prepared));
                 }
             },
             host::WorldAction::Character(id,ready)=>{
                 let id=PlayerId::new(id);
-                if server.mode==romevi_session::Mode::FreeRoam {
-                    if let Some(seat)=lobby.seats.get_mut(&id){seat.character_ready=ready&&seat.profile.is_some();if !seat.character_ready{seat.motion.restart();}}
-                    if !ready{if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
-                }
+                if let Some(seat)=lobby.seats.get_mut(&id){seat.character_ready=ready&&seat.profile.is_some();if !seat.character_ready{seat.motion.restart();}}
+                if !ready{if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
             },
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);

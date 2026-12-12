@@ -139,7 +139,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::{Mode, Player, Role, Snapshot, Transform};
+    use crate::{Player, Snapshot, Transform};
 
     #[derive(Default)]
     struct Street {
@@ -182,17 +182,14 @@ mod tests {
     }
 
     fn frame(epoch: u64, hostiles: &[(u64, Hostile)]) -> Frame {
-        let player = |id: u64| Player { id: PlayerId(id), role: Role::Guest, name: format!("p{id}"), motion: None };
+        let player = |id: u64| Player { id: PlayerId(id), name: format!("p{id}"), motion: None };
         Frame {
             session: SessionId(1),
             local_player: PlayerId(1),
-            role: Role::Guest,
             snapshot: Arc::new(Snapshot {
-                mode: Mode::FreeRoam,
                 revision: 1,
                 world_epoch: epoch,
                 capacity: 4,
-                story: None,
                 players: vec![player(1), player(2), player(3)],
                 hostiles: hostiles.iter().map(|&(owner, hostile)| Seen { owner: PlayerId(owner), hostile }).collect(),
                 police_by: None,

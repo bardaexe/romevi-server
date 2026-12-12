@@ -17,7 +17,7 @@ impl Fixture {
         std::fs::write(root.join("server.lua"), server).unwrap();
         std::fs::write(root.join("client.lua"), b"RegisterNetEvent('pong',function() end)").unwrap();
     }
-    fn host(&self, starts: &[&str]) -> Host { Host::with_starts(self.0.clone(), self.0.join("framework.sqlite"), romevi_session::Mode::Story, starts.iter().map(|s| (*s).into()).collect()).unwrap() }
+    fn host(&self, starts: &[&str]) -> Host { Host::with_starts(self.0.clone(), self.0.join("framework.sqlite"), starts.iter().map(|s| (*s).into()).collect()).unwrap() }
 }
 impl Drop for Fixture {
     fn drop(&mut self) { if let Err(error) = std::fs::remove_dir_all(&self.0) { eprintln!("fixture cleanup: {error}"); } }
@@ -40,7 +40,7 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     host.console("restart consumer").unwrap();
     // A dependency cycle leaves both resources out, flagged, and does not stop the host.
     fixture.resource("base", "dependency 'consumer'; server_script 'server.lua'", "");
-    let host = Host::with_starts(fixture.0.clone(), fixture.0.join("other.sqlite"), romevi_session::Mode::Story, vec!["consumer".into()]).unwrap();
+    let host = Host::with_starts(fixture.0.clone(), fixture.0.join("other.sqlite"), vec!["consumer".into()]).unwrap();
     assert!(host.bundles.is_empty());
     assert!(host.failed.iter().any(|(name, reason)| name == "consumer" && reason.contains("cycle")), "{:?}", host.failed);
 }
@@ -70,7 +70,7 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
 #[test]
 fn no_resources_folder_still_starts_a_host() {
     let fixture = Fixture::new();
-    let host = Host::with_starts(fixture.0.join("not-there"), fixture.0.join("db.sqlite"), romevi_session::Mode::Story, vec!["anything".into()]).unwrap();
+    let host = Host::with_starts(fixture.0.join("not-there"), fixture.0.join("db.sqlite"), vec!["anything".into()]).unwrap();
     assert!(host.bundles.is_empty());
     assert_eq!(host.failed.len(), 1);
 }
@@ -81,7 +81,7 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it(){
     fixture.resource("consumer","dependency 'base'; server_script 'server.lua'","assert(exports.base:ready())");
     fixture.resource("unused","server_script 'server.lua'","error('must not start')");
     // The config's start list is authoritative: unlisted resources never start.
-    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("framework.sqlite"),romevi_session::Mode::Story,vec!["consumer".into()]).unwrap();
+    let mut host=Host::with_starts(fixture.0.clone(),fixture.0.join("framework.sqlite"),vec!["consumer".into()]).unwrap();
     assert_eq!(host.runtime.names(),["base","consumer"]);
     host.console("refresh").unwrap();assert_eq!(host.bundles.len(),2);assert!(host.runtime.errors.is_empty());
 }
@@ -131,7 +131,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     assert!(host.runtime.errors.is_empty());
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server); storage::install(&mut runtime, db, romevi_session::Mode::Story);
+    let mut runtime = Runtime::new(Side::Server); storage::install(&mut runtime, db);
     let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
     let a = bundles.remove(0);
     let mut scripts = a.scripts;

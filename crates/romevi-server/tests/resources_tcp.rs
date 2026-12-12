@@ -1,40 +1,41 @@
-use std::{io::{BufRead, BufReader, Write}, net::SocketAddr, path::PathBuf, process::{Child, Command, Stdio}, time::{Duration, Instant}};
-use romevi_session::{Connection, Role, resource::{Event, cache::Cache}};
+//! Two headless clients against a real server on a loopback socket. The server runs in this
+//! process: the program itself refuses to start without a portal license.
 
-struct Fixture { child: Child, root: PathBuf, address: SocketAddr }
+use std::{io::{BufReader, Write}, net::SocketAddr, path::PathBuf, time::{Duration, Instant}};
+use romevi_server::{Server, ServerOptions};
+use romevi_session::{Connection, resource::{Event, cache::Cache}};
+
+struct Fixture { root: PathBuf, address: SocketAddr, console: std::io::PipeWriter }
 impl Fixture {
     fn start() -> Self {
         let root = std::env::temp_dir().join(format!("romevi-resources-tcp-{}",std::process::id()));
         std::fs::create_dir_all(root.join("chat")).unwrap();
-        std::fs::write(root.join("server.cfg"),"ensure chat\n").unwrap();
         std::fs::write(root.join("chat/manifest.lua"),"server_script 'server.lua'; client_script 'client.lua'; file 'large.txt'").unwrap();
         std::fs::write(root.join("chat/server.lua"),"RegisterNetEvent('chat:send',function(text) TriggerClientEvent('chat:message',-1,source,text) end)").unwrap();
         std::fs::write(root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function() end)").unwrap();
         std::fs::write(root.join("chat/large.txt"),"chunk\n".repeat(4000)).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_romevi-server"))
-            .args(["serve","--listen","127.0.0.1:0","--mode","free-roam","--config"])
-            .arg(root.join("server.cfg")).arg("--resources").arg(&root).arg("--script-database").arg(root.join("framework.sqlite"))
-            .arg("--world-database").arg(root.join("world.sqlite"))
-            .env_remove("ROMEVI_COOP_HOST_KEY").env_remove("ROMEVI_COOP_GUEST_KEY")
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
-        let mut banner=String::new();
-        BufReader::new(child.stdout.take().unwrap()).read_line(&mut banner).unwrap();
-        let address=banner.split_whitespace().find_map(|word|word.parse().ok()).expect("address in banner");
-        Self {child,root,address}
+        let server = Server::bind(ServerOptions { listen: "127.0.0.1:0".parse().unwrap(), capacity: 4, key: String::new() }).unwrap();
+        server.set_world(&root.join("world.sqlite"), None).unwrap();
+        server.set_resource_list(root.clone(), root.join("framework.sqlite"), vec!["chat".into()]).unwrap();
+        let (input, console) = std::io::pipe().unwrap();
+        server.resource_console_from(BufReader::new(input)).unwrap();
+        let address = server.local_addr().unwrap();
+        // The server thread ends with the test process.
+        std::thread::spawn(move || server.run());
+        Self { root, address, console }
     }
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
-        self.child.kill().unwrap(); self.child.wait().unwrap();
-        std::fs::remove_dir_all(&self.root).unwrap();
+        let _ = std::fs::remove_dir_all(&self.root);
     }
 }
 
 #[test]
 fn two_headless_clients_download_cache_reload_and_exchange_script_events() {
     let mut fixture=Fixture::start();
-    let mut a=Connection::join(fixture.address,Role::Guest,"alice","").unwrap();
-    let mut b=Connection::join(fixture.address,Role::Guest,"bob","").unwrap();
+    let mut a=Connection::join(fixture.address,"alice","").unwrap();
+    let mut b=Connection::join(fixture.address,"bob","").unwrap();
     let cache=Cache::new(&fixture.root.join("cache"),&fixture.address.to_string()).unwrap();
     let bundles=cache.sync(&mut a).unwrap();
     assert_eq!(bundles.len(),1);
@@ -50,7 +51,7 @@ fn two_headless_clients_download_cache_reload_and_exchange_script_events() {
     assert!(next.events.iter().any(|event|event.name=="romevi:world"));
     assert!(b.snapshot().unwrap().events.iter().any(|e|e.name=="chat:message"));
     std::fs::write(fixture.root.join("chat/client.lua"),"RegisterNetEvent('chat:message',function(text) assert(text) end)").unwrap();
-    fixture.child.stdin.as_mut().unwrap().write_all(b"refresh\n").unwrap();
+    fixture.console.write_all(b"refresh\n").unwrap();
     let until=Instant::now()+Duration::from_secs(3);
     while a.resources().unwrap()[0].version_hash==old { assert!(Instant::now()<until); }
     let changed=cache.sync(&mut a).unwrap();

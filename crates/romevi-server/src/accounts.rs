@@ -1,14 +1,10 @@
-//! Player profiles and co-op crews, kept in one `redb` database file on the
-//! server.
+//! Player profiles, kept in one `redb` database file on the server.
 //!
 //! - A profile belongs to one ROME VI portal account ([`crate::auth`]): its
 //!   id comes from the account's id, the same on every server. It holds the
-//!   in-game name (unique here, checked by [`names`]), the character they
-//!   chose, the portal account id and when they were first and last seen.
-//! - A crew is two profiles that play the Story together: where in the story
-//!   they are (the Story part of `STATE` as the server last sent it) and when
-//!   they last played. Game saves stay on the players' PCs; this is all the
-//!   server keeps.
+//!   in-game name (unique here, checked by [`names`]), the portal account id
+//!   and when they were first and last seen. What a player looks like in the
+//!   world (any ped model) is up to the server's resources, not the profile.
 //! - The ticket key ([`crate::ticket::Key`]) and the sign-in key
 //!   ([`crate::auth`]) are made on first start and kept here, with the
 //!   portal's published sign-in keys from the last start.
@@ -19,7 +15,6 @@
 use std::path::Path;
 
 use anyhow::{Context, bail};
-use romevi_session::StoryCharacter;
 use redb::{Database, ReadableTable, TableDefinition};
 
 use crate::names::{self, NameError, Rules};
@@ -28,6 +23,7 @@ pub(crate) mod moderation;
 
 const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
 const NAMES: TableDefinition<&str, u64> = TableDefinition::new("names");
+/// Story Co-op progress older servers kept; deleted on open.
 const CREWS: TableDefinition<&str, &str> = TableDefinition::new("crews");
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta");
 const TICKET_KEY: &str = "ticket_key";
@@ -39,7 +35,6 @@ pub struct Profile {
     /// The profile id ([`profile_id`] of the account).
     pub id: u64,
     pub name: String,
-    pub character: Option<StoryCharacter>,
     /// The ROME VI portal account id.
     pub account: String,
     /// Unix seconds.
@@ -48,11 +43,12 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// The second field held a Story character on older servers; it is
+    /// written as `-` and ignored when read.
     fn record(&self) -> String {
         format!(
-            "{}\t{}\t{}\t{}\t{}",
+            "{}\t-\t{}\t{}\t{}",
             self.name,
-            StoryCharacter::wire(self.character),
             self.first_seen,
             self.last_seen,
             plain(&self.account)
@@ -61,30 +57,18 @@ impl Profile {
 
     fn parse(id: u64, record: &str) -> anyhow::Result<Self> {
         let mut f = record.splitn(5, '\t');
-        let (Some(name), Some(character), Some(first), Some(last), Some(account)) = (f.next(), f.next(), f.next(), f.next(), f.next())
+        let (Some(name), Some(_), Some(first), Some(last), Some(account)) = (f.next(), f.next(), f.next(), f.next(), f.next())
         else {
             bail!("profile {id}: damaged record");
         };
         Ok(Self {
             id,
             name: name.to_owned(),
-            character: character_of(character).with_context(|| format!("profile {id}: character"))?,
             account: account.to_owned(),
             first_seen: first.parse()?,
             last_seen: last.parse()?,
         })
     }
-}
-
-/// Two players' shared Story progress.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Crew {
-    /// The two profile ids, smaller first.
-    pub members: [u64; 2],
-    /// The Story part of `STATE` as the server last sent it.
-    pub story: String,
-    /// Unix seconds.
-    pub last_played: u64,
 }
 
 pub struct Store {
@@ -111,7 +95,7 @@ impl Store {
             moderation::ready(&write)?;
             write.open_table(PROFILES)?;
             write.open_table(NAMES)?;
-            write.open_table(CREWS)?;
+            write.delete_table(CREWS)?;
             let mut meta = write.open_table(META)?;
             for name in [TICKET_KEY, AUTH_SECRET] {
                 if meta.get(name)?.is_none() {
@@ -181,7 +165,7 @@ impl Store {
                         n += 1;
                     }
                     taken.insert(names::key(&name).as_str(), id)?;
-                    Profile { id, name, character: None, account: plain(account), first_seen: now, last_seen: now }
+                    Profile { id, name, account: plain(account), first_seen: now, last_seen: now }
                 }
             };
             if profile.account != account {
@@ -226,63 +210,6 @@ impl Store {
         Ok(result)
     }
 
-    /// Record the character a player chose (`None`: let the server pick).
-    pub fn choose(&self, id: u64, character: Option<StoryCharacter>) -> anyhow::Result<Profile> {
-        let write = self.db.begin_write()?;
-        let profile = {
-            let mut profiles = write.open_table(PROFILES)?;
-            let record = profiles.get(id)?.map(|r| r.value().to_owned()).context("no such profile")?;
-            let profile = Profile { character, ..Profile::parse(id, &record)? };
-            profiles.insert(id, profile.record().as_str())?;
-            profile
-        };
-        write.commit()?;
-        Ok(profile)
-    }
-
-    pub fn crew(&self, a: u64, b: u64) -> anyhow::Result<Option<Crew>> {
-        let read = self.db.begin_read()?;
-        let crews = read.open_table(CREWS)?;
-        let members = pair(a, b);
-        crews.get(crew_key(members).as_str())?.map(|r| parse_crew(members, r.value())).transpose()
-    }
-
-    /// Keep where a crew is in the story.
-    pub fn save_crew(&self, a: u64, b: u64, story: &str, now: u64) -> anyhow::Result<()> {
-        if story.contains(['\t', '\n', '\r']) || story.len() > 512 {
-            bail!("story progress not storable");
-        }
-        let write = self.db.begin_write()?;
-        {
-            let mut crews = write.open_table(CREWS)?;
-            crews.insert(crew_key(pair(a, b)).as_str(), format!("{now}\t{story}").as_str())?;
-        }
-        write.commit()?;
-        Ok(())
-    }
-
-    /// Forget crews not played for `max_idle` seconds; how many went.
-    pub fn prune_crews(&self, now: u64, max_idle: u64) -> anyhow::Result<usize> {
-        let write = self.db.begin_write()?;
-        let gone = {
-            let mut crews = write.open_table(CREWS)?;
-            let mut old = Vec::new();
-            for entry in crews.iter()? {
-                let (key, value) = entry?;
-                let last: u64 = value.value().split('\t').next().unwrap_or("0").parse().unwrap_or(0);
-                if now.saturating_sub(last) > max_idle {
-                    old.push(key.value().to_owned());
-                }
-            }
-            for key in &old {
-                crews.remove(key.as_str())?;
-            }
-            old.len()
-        };
-        write.commit()?;
-        Ok(gone)
-    }
-
     /// Every profile, for the server's own listing.
     pub fn profiles(&self) -> anyhow::Result<Vec<Profile>> {
         let read = self.db.begin_read()?;
@@ -301,28 +228,6 @@ pub fn profile_id(account: &str) -> u64 {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("romevi-account:{account}").as_bytes());
     u64::from_be_bytes(digest[..8].try_into().expect("8 bytes")) | (1 << 63)
-}
-
-fn pair(a: u64, b: u64) -> [u64; 2] {
-    [a.min(b), a.max(b)]
-}
-
-fn crew_key([a, b]: [u64; 2]) -> String {
-    format!("{a:x}-{b:x}")
-}
-
-fn parse_crew(members: [u64; 2], record: &str) -> anyhow::Result<Crew> {
-    let (last, story) = record.split_once('\t').context("damaged crew record")?;
-    Ok(Crew { members, story: story.to_owned(), last_played: last.parse()? })
-}
-
-fn character_of(field: &str) -> anyhow::Result<Option<StoryCharacter>> {
-    match field {
-        "jason" => Ok(Some(StoryCharacter::Jason)),
-        "lucia" => Ok(Some(StoryCharacter::Lucia)),
-        "-" => Ok(None),
-        other => bail!("unknown character {other:?}"),
-    }
 }
 
 /// Text safe inside a record: no tabs or line breaks, at most 128 characters.
@@ -361,25 +266,10 @@ mod tests {
     }
 
     #[test]
-    fn the_chosen_character_is_kept() {
-        let store = Store::in_memory();
-        let lu = store.sign_in("account-5", "Lu", 0).unwrap().id;
-        store.choose(lu, Some(StoryCharacter::Lucia)).unwrap();
-        assert_eq!(store.profile(lu).unwrap().unwrap().character, Some(StoryCharacter::Lucia));
-        assert!(store.profile(6).unwrap().is_none());
-    }
-
-    #[test]
-    fn crews_keep_progress_and_old_ones_are_pruned() {
-        let store = Store::in_memory();
-        store.save_crew(9, 3, "prologue - jason jason", 1_000).unwrap();
-        let crew = store.crew(3, 9).unwrap().unwrap();
-        assert_eq!((crew.members, crew.story.as_str(), crew.last_played), ([3, 9], "prologue - jason jason", 1_000));
-        store.save_crew(4, 5, "x", 5_000).unwrap();
-        assert_eq!(store.prune_crews(5_000, 2_000).unwrap(), 1);
-        assert!(store.crew(3, 9).unwrap().is_none());
-        assert!(store.crew(5, 4).unwrap().is_some());
-        assert!(store.save_crew(1, 2, "a\tb", 0).is_err());
+    fn a_record_from_an_older_server_still_reads() {
+        let old = Profile::parse(7, "Lu\tlucia\t1\t2\taccount-7").unwrap();
+        assert_eq!((old.name.as_str(), old.first_seen, old.last_seen, old.account.as_str()), ("Lu", 1, 2, "account-7"));
+        assert_eq!(old.record(), "Lu\t-\t1\t2\taccount-7");
     }
 
     #[test]

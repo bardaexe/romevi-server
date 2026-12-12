@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 use serde::{Deserialize,Serialize};
-use crate::{Error,Mode,resource::Event};
+use crate::{Error,resource::Event};
 pub mod entities;
 #[derive(Clone,Debug,Deserialize,Serialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
@@ -17,8 +17,7 @@ pub fn clear(){*ENVIRONMENT.lock().unwrap_or_else(|error|error.into_inner())=Non
 // Metadata updates only replace owned values; they never call the native
 // owner. A busy update must not look like leaving the current server world.
 pub fn current()->Option<Environment>{ENVIRONMENT.lock().ok()?.clone()}
-pub fn receive(mode:Mode,events:&[Event])->Result<(),Error>{
-    if mode!=Mode::FreeRoam{clear();return Ok(());}
+pub fn receive(events:&[Event])->Result<(),Error>{
     for event in events.iter().filter(|event|event.name=="romevi:world"){
         let state=Environment::parse(event.args.first().ok_or(Error::BadFrame)?)?;
         let mut current=ENVIRONMENT.lock().map_err(|_|Error::BadFrame)?;

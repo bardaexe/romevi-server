@@ -2,7 +2,7 @@
 use std::{io::{Read,Write},net::{SocketAddr,TcpStream},time::{Duration,Instant}};
 use base64::{Engine as _,engine::general_purpose::STANDARD_NO_PAD};
 use serde::{Deserialize,Serialize};
-use crate::{Error,Mode,MAX_PLAYERS};
+use crate::{Error,MAX_PLAYERS,MODE};
 pub const PAGE:usize=16;
 pub const MAX_SERVERS:usize=256;
 const TIMEOUT:Duration=Duration::from_secs(2);
@@ -10,7 +10,7 @@ const TIMEOUT:Duration=Duration::from_secs(2);
 #[serde(deny_unknown_fields)]
 pub struct Info{pub name:String,pub protocol:String,pub mode:String,pub players:usize,pub capacity:usize,pub password:bool,pub sign_in:bool,pub launcher:bool,pub public_key:Option<String>}
 impl Info{
-    pub fn valid(&self)->bool{!self.name.is_empty()&&self.name.chars().count()<=64&&!self.name.chars().any(char::is_control)&&!self.protocol.is_empty()&&self.protocol.len()<=8&&self.protocol.bytes().all(|b|b.is_ascii_digit())&&self.mode.parse::<Mode>().is_ok()&&(2..=MAX_PLAYERS).contains(&self.capacity)&&self.players<=self.capacity&&(!self.sign_in||self.public_key.as_ref().is_some_and(|key|key.len()==64&&key.bytes().all(|byte|byte.is_ascii_hexdigit())))}
+    pub fn valid(&self)->bool{!self.name.is_empty()&&self.name.chars().count()<=64&&!self.name.chars().any(char::is_control)&&!self.protocol.is_empty()&&self.protocol.len()<=8&&self.protocol.bytes().all(|b|b.is_ascii_digit())&&self.mode==MODE&&(2..=MAX_PLAYERS).contains(&self.capacity)&&self.players<=self.capacity&&(!self.sign_in||self.public_key.as_ref().is_some_and(|key|key.len()==64&&key.bytes().all(|byte|byte.is_ascii_hexdigit())))}
 }
 #[derive(Clone,Debug,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]

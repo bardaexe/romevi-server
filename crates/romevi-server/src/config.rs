@@ -1,6 +1,6 @@
 //! Deliberately supported server.cfg directives; never executes a shell or Lua.
 use anyhow::{bail, Context};
-use romevi_session::{resource, Mode};
+use romevi_session::resource;
 use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
@@ -10,29 +10,26 @@ mod values;
 use tokenize::words;
 #[derive(Debug, Default)]
 pub struct Settings {
-    pub launcher_files: Option<PathBuf>,
-    pub game_files: Option<PathBuf>,
-    pub master_directory: bool,
     pub directory: Option<SocketAddr>,
-    pub public_port: Option<u16>,
-    pub story_hosts: Vec<u64>,
     pub hostname: Option<String>,
     pub listen: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,
-    pub mode: Option<Mode>,
     pub capacity: Option<usize>,
-    pub resources: Option<PathBuf>,
+    /// The `resources` folder beside server.cfg; not configurable.
+    pub resources: PathBuf,
     pub starts: Vec<String>,
-    pub accounts: Option<PathBuf>,
-    pub script_database: Option<PathBuf>,
-    pub world_database: Option<PathBuf>,
+    /// The databases, in the `db` folder beside server.cfg; not configurable.
+    /// Player profiles, sign-in keys and bans (the server's).
+    pub accounts: PathBuf,
+    /// What Lua resources save (theirs).
+    pub script_database: PathBuf,
+    /// The shared world: its clock, weather and entities (the server's).
+    pub world_database: PathBuf,
     pub world_population: Option<PathBuf>,
     pub world_weather: Option<u32>,
     pub voice_radius: Option<f32>,
-    pub require_launcher: bool,
     /// From the portal (Servers → your server); never logged.
     pub license_key: Option<String>,
-    pub portal_url: Option<String>,
 }
 impl Settings {
     /// Create starter files without ever replacing an owner's configuration.
@@ -68,9 +65,11 @@ impl Settings {
         let root = path.parent().context("server.cfg directory")?;
         let mut settings = Self::default();
         settings.file(root, &path, &mut Vec::new())?;
-        if !settings.starts.is_empty() && settings.resources.is_none() {
-            settings.resources = Some(root.join("resources"));
-        }
+        settings.resources = root.join("resources");
+        let db = root.join("db");
+        settings.accounts = db.join("profiles.redb");
+        settings.script_database = db.join("framework.sqlite");
+        settings.world_database = db.join("world.sqlite");
         Ok(settings)
     }
     fn file(&mut self, root: &Path, path: &Path, stack: &mut Vec<PathBuf>) -> anyhow::Result<()> {
@@ -184,8 +183,8 @@ mod tests {
             ["sv_hostname", "Leonida #1 // RP"]
         );
         assert_eq!(
-            words("set resources_path \"D:\\Server\\resources\"").unwrap()[2],
-            "D:\\Server\\resources"
+            words("set world_population \"D:\\Server\\world.json\"").unwrap()[2],
+            "D:\\Server\\world.json"
         );
         assert!(words("ensure core; ensure other").is_err());
     }
@@ -219,6 +218,16 @@ mod tests {
             )
             .unwrap();
         assert_eq!(settings.udp, Some("0.0.0.0:46060".parse().unwrap()));
+        // Portal, port forwarding and central-host download settings are not server.cfg settings.
+        for key in ["portal_url", "public_game_port", "launcher_files", "game_files", "master_directory", "resources_path", "require_launcher", "accounts_database", "script_database", "world_database", "game_mode", "story_host_profiles"] {
+            assert!(settings
+                .directive(root, &["set".into(), key.into(), "1".into()], &mut stack)
+                .is_err());
+        }
+        settings
+            .directive(root, &["set".into(), "license_key".into(), "".into()], &mut stack)
+            .unwrap();
+        assert!(settings.license_key.is_none());
     }
     #[test]
     fn initialization_preserves_owner_files_and_include_cycles_fail() {

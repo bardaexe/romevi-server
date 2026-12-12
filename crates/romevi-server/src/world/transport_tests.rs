@@ -1,10 +1,10 @@
 use std::{sync::{Arc,mpsc},thread,time::Duration};
-use romevi_session::{Connection,Mode,Motion,Role,Transform,shared_world::entities::{Kind,Pose,Spawn,Task,Update}};
-use crate::{Server,ServerOptions,MissionTable};
+use romevi_session::{Connection,Motion,Transform,shared_world::entities::{Kind,Pose,Spawn,Task,Update}};
+use crate::{Server,ServerOptions};
 #[test]
 fn two_tcp_clients_share_entity_identity_and_disconnect_transfers_simulation(){
     let mut random=[0;8];getrandom::fill(&mut random).unwrap();let base=std::env::temp_dir().join(format!("romevi-world-wire-{}",u64::from_le_bytes(random)));std::fs::create_dir(&base).unwrap();
-    let server=Server::bind(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:MissionTable::default()}).unwrap();
+    let server=Server::bind(ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),capacity:2,key:String::new()}).unwrap();
     server.set_world(&base.join("world.sqlite"),None).unwrap();
     let population=base.join("population.json");std::fs::write(&population,serde_json::to_vec(&vec![Spawn{key:"measured-test-car".into(),kind:Kind::Vehicle,model:0x1234,driver_model:None,pose:Pose{position:[0.0;3],heading:0.0,velocity:[0.0;3]},task:Task::Parked}]).unwrap()).unwrap();
     server.set_population(&population).unwrap();
@@ -14,7 +14,7 @@ fn two_tcp_clients_share_entity_identity_and_disconnect_transfers_simulation(){
         let workers=(0..2).map(|index|{let(socket,_)=listener.accept().unwrap();let shared=Arc::clone(&shared);let closed=closed.clone();thread::spawn(move||{let result=shared.serve(socket);assert!(result.is_err());closed.send(index).unwrap();})}).collect::<Vec<_>>();
         for worker in workers{worker.join().unwrap();}
     });
-    let mut first=Connection::join(address,Role::Guest,"first","").unwrap();let mut second=Connection::join(address,Role::Guest,"second","").unwrap();
+    let mut first=Connection::join(address,"first","").unwrap();let mut second=Connection::join(address,"second","").unwrap();
     // A client still preparing its world has no simulation authority yet.
     let bootstrap=Update{world:world.clone(),capabilities:0,reports:Vec::new()};
     assert!(first.world_entities(&bootstrap).is_err());

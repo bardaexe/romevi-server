@@ -1,7 +1,7 @@
 //! Exchanges world state between the title thread and the private session worker.
 //!
-//! The title puts its observations here (its avatar's motion, the Story
-//! host's protagonist and checkpoint) and reads back the lobby the server
+//! The title puts its observations here (its avatar's motion, the people
+//! fighting it, the hits it saw) and reads back the world the server
 //! decided. The worker sends each observation when it changes and applies
 //! nothing itself.
 
@@ -14,10 +14,10 @@ use std::{
 };
 
 use crate::{Connection, Error, Hostile, Motion, Snapshot, Transform};
-pub use crate::{Control, PlayerId, Role, StoryCast, StoryCharacter, StoryCheckpoint, StoryState};
+pub use crate::PlayerId;
 
 mod actors;
-pub use actors::{Actors, Apply, GuestSpawn, World};
+pub use actors::{Actors, Apply, PlayerSpawn, World};
 mod extras;
 pub use extras::{Crowd, Extras};
 
@@ -49,13 +49,11 @@ pub struct SessionId(u64);
 pub struct Frame {
     pub session: SessionId,
     pub local_player: PlayerId,
-    pub role: Role,
     pub snapshot: Arc<Snapshot>,
 }
 
 pub struct GameLink {
     session: SessionId,
-    role: Role,
     exchange: Mutex<Exchange>,
 }
 
@@ -63,14 +61,6 @@ pub struct GameLink {
 struct Exchange {
     frame: Option<Frame>,
     motion: Option<(u64, Motion)>,
-    control: Option<Control>,
-    /// The last report the server acknowledged, so an unchanged one is not
-    /// sent again every 50 ms.
-    control_sent: Option<Control>,
-    /// The checkpoint the host's title reports, and the last one the server
-    /// answered, accepted or not.
-    progress: Option<StoryCheckpoint>,
-    progress_sent: Option<StoryCheckpoint>,
     /// The world epoch last reported as loaded.
     loaded_sent: Option<u64>,
     /// The hostiles near the player its title last found, for that world
@@ -142,44 +132,6 @@ impl GameLink {
         let extra = exchange.hits.len().saturating_sub(MAX_PENDING_HITS);
         exchange.hits.drain(..extra);
     }
-
-    /// The Story host's observation of the protagonist it controls. The
-    /// worker sends it only when it differs from the last one acknowledged.
-    pub fn update_control(&self, control: Control) -> bool {
-        if self.role != Role::Host {
-            return false;
-        }
-        let Ok(mut exchange) = self.exchange.try_lock() else {
-            return false;
-        };
-        if !exchange
-            .frame
-            .as_ref()
-            .is_some_and(|frame| frame.snapshot.mode == crate::Mode::Story)
-        {
-            return false;
-        }
-        exchange.control = Some(control);
-        true
-    }
-
-    /// The Story host's report of the checkpoint its title is at. The
-    /// worker sends it only when it changed; the server decides.
-    ///
-    /// shortcut: nothing calls this yet. Reading the checkpoint id from the
-    /// title is the missing title integration (docs/coop-server-authority.md,
-    /// 2.2 C); the server side and the protocol are ready for it.
-    pub fn update_progress(&self, checkpoint: StoryCheckpoint) -> bool {
-        if self.role != Role::Host {
-            return false;
-        }
-        let Ok(mut exchange) = self.exchange.try_lock() else {
-            return false;
-        };
-        if !exchange.frame.as_ref().is_some_and(|frame|frame.snapshot.mode==crate::Mode::Story){return false;}
-        exchange.progress = Some(checkpoint);
-        true
-    }
 }
 
 /// The title may hold the returned link across ticks. After leaving, it yields no frame.
@@ -191,10 +143,9 @@ pub fn current() -> Option<Arc<GameLink>> {
 pub struct Worker(Arc<GameLink>);
 
 impl Worker {
-    pub fn attach(role: Role) -> Self {
+    pub fn attach() -> Self {
         let link = Arc::new(GameLink {
             session: SessionId(NEXT_SESSION.fetch_add(1, Ordering::Relaxed)),
-            role,
             exchange: Mutex::new(Exchange::default()),
         });
         *ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = Arc::downgrade(&link);
@@ -210,19 +161,15 @@ impl Worker {
         {
             self.0.update_avatar(frame.snapshot.world_epoch, sample());
         }
-        let (motion, control, progress, loaded, title_attached, nearby, hits) = {
+        let (motion, loaded, title_attached, nearby, hits) = {
             let mut slot = self.0.exchange.lock().unwrap_or_else(|e| e.into_inner());
-            let sent = slot.control_sent;
-            let control = slot.control.take().filter(|control| sent != Some(*control));
-            let sent = slot.progress_sent;
-            let progress = slot.progress.take().filter(|mark| sent != Some(*mark));
             let sent = slot.loaded_sent;
             let loaded = slot
                 .motion
                 .map(|(epoch, _)| epoch)
                 .filter(|epoch| sent != Some(*epoch));
             let hits = std::mem::take(&mut slot.hits);
-            (slot.motion.take(), control, progress, loaded, slot.title_attached, slot.nearby.take(), hits)
+            (slot.motion.take(), loaded, slot.title_attached, slot.nearby.take(), hits)
         };
         // First, so that the motion below is not ignored as from a world
         // this client has not loaded.
@@ -233,29 +180,6 @@ impl Worker {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .loaded_sent = Some(epoch);
-        }
-        if let Some(mark) = progress {
-            // A refused report is the server's decision, not a lost
-            // connection; it is not sent again until the title moves on.
-            match connection.report_progress(mark) {
-                Ok(()) | Err(Error::Progress) => {}
-                Err(error) => return Err(error),
-            }
-            self.0
-                .exchange
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .progress_sent = Some(mark);
-        }
-        // Before the motion, so the server measures that motion against the
-        // avatar it belongs to.
-        if let Some(control) = control {
-            connection.observe_control(control)?;
-            self.0
-                .exchange
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .control_sent = Some(control);
         }
         let snapshot = Arc::new(match motion {
             Some((epoch, motion)) => connection.synchronize(epoch, motion)?,
@@ -277,7 +201,6 @@ impl Worker {
             .frame = Some(Frame {
             session: self.0.session,
             local_player: connection.player_id,
-            role: self.0.role,
             snapshot: Arc::clone(&snapshot),
         });
         let interval = if title_attached {

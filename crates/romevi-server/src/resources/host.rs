@@ -8,7 +8,6 @@ pub(super) struct Host {
     entries:super::entry::Entries,
     connections:BTreeMap<u64,u64>,
     actions:Vec<WorldAction>,
-    mode:romevi_session::Mode,
     pub runtime: Runtime,
     pub bundles: Vec<Bundle>,
     pub queues: BTreeMap<u64, VecDeque<Event>>,
@@ -38,18 +37,18 @@ pub(super) enum WorldAction {
 
 impl Host {
     #[cfg(test)]
-    pub fn with_starts(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>)->anyhow::Result<Self>{
-        Self::with_world(root,database,mode,starts,None)
+    pub fn with_starts(root:PathBuf,database:PathBuf,starts:Vec<String>)->anyhow::Result<Self>{
+        Self::with_world(root,database,starts,None)
     }
     #[cfg(test)]
-    pub fn with_world(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
-        Self::with_assets(root,database,mode,starts,catalog::Assets::new(),world)
+    pub fn with_world(root:PathBuf,database:PathBuf,starts:Vec<String>,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
+        Self::with_assets(root,database,starts,catalog::Assets::new(),world)
     }
-    pub fn with_assets(root:PathBuf,database:PathBuf,mode:romevi_session::Mode,starts:Vec<String>,assets:catalog::Assets,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
+    pub fn with_assets(root:PathBuf,database:PathBuf,starts:Vec<String>,assets:catalog::Assets,world:Option<std::sync::Weak<crate::Shared>>)->anyhow::Result<Self>{
         let loaded = catalog::load_with_assets(&root,&starts,&assets);
         let mut runtime = Runtime::new(Side::Server);
-        storage::install_with_world(&mut runtime, storage::open(&database)?, mode,world.clone());
-        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),mode,runtime,bundles:Vec::new(),queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts,assets,failed:Vec::new() };
+        storage::install_with_world(&mut runtime, storage::open(&database)?,world.clone());
+        let mut host=Self { world,entries:Default::default(),connections:BTreeMap::new(),actions:Vec::new(),runtime,bundles:Vec::new(),queues:BTreeMap::new(),players:BTreeMap::new(),rates:BTreeMap::new(),root,starts,assets,failed:Vec::new() };
         host.start_loaded(loaded);
         if let Some(shared)=host.world.as_ref().and_then(std::sync::Weak::upgrade){
             if let Some(world)=shared.world.get(){world.prune_resources(&host.bundles.iter().map(|bundle|bundle.client.info.name.clone()).collect::<Vec<_>>())?;}
@@ -165,7 +164,6 @@ impl Host {
                     return Ok("OK".into());
                 }
                 if event.name=="dar:characterNativeReady" {
-                    if self.mode!=romevi_session::Mode::FreeRoam{return Err(Error::WrongMode);}
                     let prepared=self.entries.acknowledgement(source,&event.args,now).ok_or(Error::Resource)?;
                     self.actions.push(WorldAction::Enter{player:source,connection:self.connections.get(&source).copied().unwrap_or(0),prepared});
                     return Ok("OK".into());
@@ -208,7 +206,7 @@ impl Host {
                     Outbound::Client { target, mut event } => {
                         if let Ok(id)=u64::try_from(target){
                             if event.name=="dar:characterSelected"{
-                                if self.mode==romevi_session::Mode::FreeRoam{if let Err(error)=self.entries.selected(id,&mut event,Instant::now()){eprintln!("Native character preparation rejected: {}",error.code());}}
+                                if let Err(error)=self.entries.selected(id,&mut event,Instant::now()){eprintln!("Native character preparation rejected: {}",error.code());}
                                 drops.push(WorldAction::Character(id,false));
                             }
                             else if event.name=="dar:characterRequired"{self.entries.remove(id);drops.push(WorldAction::Character(id,false));}

@@ -1,6 +1,6 @@
 [package]
 name = "romevi-server"
-description = "The dedicated multiplayer server and every co-op rule it decides"
+description = "The dedicated free-roam multiplayer server and every rule it decides"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,8 +13,8 @@ name = "romevi-server"
 path = "src/bin/romevi-server.rs"
 
 # This crate is meant to leave this repository for a private one before the
-# client is published (docs/coop-server-authority.md, "Crate split"). Nothing
-# in the client (romevi-hle, romevi-gpu, apps/romevi) may depend on it; it
+# client is published. Nothing in the client (romevi-hle, romevi-gpu,
+# apps/romevi) may depend on it; it
 # depends on romevi-session only for the wire format and the client
 # `Connection` its tests drive.
 

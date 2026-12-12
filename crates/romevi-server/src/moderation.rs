@@ -89,7 +89,7 @@ impl Shared {
                 // Reserve the disconnect notification before removing the seat.
                 // Member::drop erases it on every socket-exit path.
                 self.removals.0.lock().map_err(|_|anyhow::anyhow!("disconnect notifications unavailable"))?.insert(connection, removal);
-                lobby.remove(id, self.mode);
+                lobby.remove(id);
                 let players = self.world_players(&lobby);
                 drop(lobby);
                 if let Some(world)=self.world.get() { world.disconnect(target, &players); }

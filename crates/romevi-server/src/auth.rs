@@ -9,7 +9,8 @@
 //! ticket for any other key is refused, so a server in the middle gains nothing.
 //!
 //! Request:  `AUTH 1 <launcher key> <nonce> <sealed join ticket>`
-//! Answer:   `TICKET <nonce> <sealed "ticket\tname\tcharacter">` or `ERROR <why>`
+//! Answer:   `TICKET <nonce> <sealed "ticket\tname\t-">` or `ERROR <why>` (the `-` is
+//!           kept for released launchers)
 //!
 //! Keys and nonces are hex. The launcher makes a new X25519 key for each
 //! request; both sides take X25519(its key, the other's key) through
@@ -22,7 +23,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
-use romevi_session::StoryCharacter;
 use hkdf::Hkdf;
 use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -107,7 +107,8 @@ impl Auth {
         if self.store.is_banned(profile.id).map_err(|_|Refused("server"))? { return Err(Refused("banned")); }
         let key = self.store.ticket_key().map_err(|_| Refused("server"))?;
         let ticket = key.issue(profile.id, now + TICKET_LIFE.as_secs());
-        let reply = format!("{ticket}\t{}\t{}", profile.name, StoryCharacter::wire(profile.character));
+        // The third field (a Story character on older servers) stays for released launchers.
+        let reply = format!("{ticket}\t{}\t-", profile.name);
         let mut nonce = [0; 12];
         getrandom::fill(&mut nonce).map_err(|_| Refused("server"))?;
         let sealed = cipher.encrypt(Nonce::from_slice(&nonce), reply.as_bytes()).map_err(|_| Refused("server"))?;

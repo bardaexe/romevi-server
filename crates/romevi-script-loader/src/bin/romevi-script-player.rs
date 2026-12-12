@@ -1,6 +1,6 @@
 //! Headless protocol-10 resource test client, independent of the installed game.
 use std::{net::SocketAddr, path::PathBuf, time::{Duration, Instant}};
-use romevi_session::{Connection, Role, resource::{Event, cache::Cache}};
+use romevi_session::{Connection, resource::{Event, cache::Cache}};
 use romevi_script_loader::{Action, Plugin, Output};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -9,9 +9,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let module = PathBuf::from(args.next().ok_or("runtime DLL path required")?);
     let home = PathBuf::from(args.next().ok_or("cache home required")?);
     let name = args.next().unwrap_or_else(|| "scriptplayer".into());
-    let key = std::env::var("ROMEVI_COOP_GUEST_KEY").unwrap_or_default();
-    let ticket = std::env::var("ROMEVI_COOP_TICKET").ok();
-    let mut connection = Connection::join_as(address, Role::Guest, &name, &key, ticket.as_deref())?;
+    let key = std::env::var("ROMEVI_SERVER_KEY").unwrap_or_default();
+    let ticket = std::env::var("ROMEVI_TICKET").ok();
+    let mut connection = Connection::join_as(address, &name, &key, ticket.as_deref())?;
     let state = connection.snapshot()?;
     connection.report_loaded(state.world_epoch)?;
     let mut plugin = Plugin::load(&module, None)?;

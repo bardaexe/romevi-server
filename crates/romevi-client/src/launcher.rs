@@ -118,6 +118,7 @@ impl Link {
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum Request {
     /// Sign in to `address` and open its lease; answered with [`Joined`].
+    /// `role` is always [`romevi_session::PLAYER_ROLE`]; released launchers require it.
     Join { address: String, role: String },
     /// Give the lease back.
     Leave { lease: String },

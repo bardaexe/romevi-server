@@ -1,20 +1,15 @@
-//! ROME VI's dedicated multiplayer server: seats, keys and every co-op rule.
+//! ROME VI's dedicated multiplayer server: one free-roam world, its seats
+//! and every rule the players' games follow.
 //!
 //! The client crate (`romevi-session`) only knows the wire format and
 //! reports what its title observes; the decisions are made here (who may
-//! host, when the world resets, which motion is accepted, the Story cast).
-//! It speaks only its own protocol version (`romevi_session::VERSION`, now
-//! 9); every other one is refused, the old protocol 4 (in which the host's
-//! client decided the cast and published it with `STORY`) included. From
-//! protocol 8 it also decides which of the people who fight a player in
-//! that player's world (`NEARBY`) other players see; from protocol 9 it
-//! keeps every player's health and wanted level, judges the hits the games
-//! report (`HITS`) and decides whose game runs the police where players are
-//! together (`fights`).
-//! This crate is meant to move to its own private repository before the
-//! client is published, so that a published client does not also contain
-//! the server (docs/coop-server-authority.md, "Crate split"). Nothing in the
-//! client may depend on it.
+//! join, which motion is accepted, who sees whom). It speaks only its own
+//! protocol version (`romevi_session::VERSION`); every other one is refused.
+//! It decides which of the people who fight a player in that player's world
+//! (`NEARBY`) other players see, keeps every player's health and wanted
+//! level, judges the hits the games report (`HITS`) and decides whose game
+//! runs the police where players are together (`fights`).
+//! Nothing in the client may depend on this crate.
 
 use std::{
     collections::BTreeMap,
@@ -29,12 +24,11 @@ use std::{
 };
 
 use romevi_session::{
-    Control, Error, Hit, Hostile, MAX_HITS, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, Mode,
-    Motion, Player, PlayerId, Role, Seen, StoryCast, StoryCharacter, StoryCheckpoint, StoryState,
-    VERSION, Wire, Wound, parse_field, validate_key, validate_name, write_police_by,
+    Error, Hit, Hostile, MAX_HITS, MAX_HOSTILES, MAX_HOSTILES_SHOWN, MAX_PLAYERS, MODE, Motion,
+    PLAYER_ROLE, Player, PlayerId, Seen, VERSION, Wire, Wound, parse_field, validate_key,
+    validate_name, write_police_by,
 };
 
-mod cast;
 mod resources;
 pub use resources::Assets;
 mod voice;
@@ -46,12 +40,8 @@ pub mod discovery;
 pub mod portal;
 mod updates;
 pub mod config;
-use cast::CastTracker;
 mod fights;
 use fights::{Standing, Wanted};
-mod progress;
-pub use progress::MissionTable;
-use progress::Verdict;
 mod token;
 mod validate;
 pub mod accounts;
@@ -62,19 +52,16 @@ use validate::MotionCheck;
 
 const MAX_SOCKETS: usize = 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
-/// How long a member's seat, and a host's story, outlive its connection. A dropped TCP connection on a 15 fps machine then no longer
-/// ends the mission: the client resumes with its token within this time.
+/// How long a member's seat outlives its connection: a client whose TCP
+/// connection dropped resumes with its token within this time.
 const GRACE: Duration = Duration::from_secs(20);
 
 pub struct ServerOptions {
     pub listen: SocketAddr,
-    pub mode: Mode,
     pub capacity: usize,
-    pub host_key: String,
-    pub guest_key: String,
-    /// Server-only story knowledge (`progress`). Empty means every mission
-    /// change is accepted.
-    pub missions: MissionTable,
+    /// The key players join with when the server has no player accounts
+    /// (empty: an open loopback server). Account servers ignore it.
+    pub key: String,
 }
 
 /// The server's own record of one seat, beside the `Player` every member sees.
@@ -107,16 +94,10 @@ struct Seat {
 struct Lobby {
     players: BTreeMap<PlayerId, Player>,
     seats: BTreeMap<PlayerId, Seat>,
-    story: Option<StoryState>,
     next_id: u64,
     next_connection: u64,
     revision: u64,
     world_epoch: u64,
-    /// The Story cast decision, from the host's reports.
-    cast: CastTracker,
-    /// The mission table forced the current cast; play cannot change it
-    /// until the next mission.
-    forced_cast: bool,
 }
 
 pub struct Server {
@@ -129,17 +110,13 @@ struct Shared {
     directory:std::sync::OnceLock<Mutex<discovery::Listings>>,
     public_name:std::sync::OnceLock<String>,
     account_only:AtomicBool,
-    story_hosts:std::sync::OnceLock<std::collections::BTreeSet<u64>>,
     datagram_port:std::sync::OnceLock<u16>,
     world:std::sync::OnceLock<world::Service>,
     require_launcher:AtomicBool,
     launchers:launcher::Registry,
     removals:moderation::Pending,
-    mode: Mode,
     capacity: usize,
-    host_key: String,
-    guest_key: String,
-    missions: MissionTable,
+    key: String,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
     /// Profiles and launcher sign-in (`--accounts`); none without it.
@@ -150,48 +127,35 @@ struct Shared {
 
 impl Server {
     pub fn bind(options: ServerOptions) -> io::Result<Self> {
-        Self::bind_access(options,None)
+        Self::bind_access(options,false)
     }
-    /// Account-backed access has no shared player password. An empty host list
-    /// allows any verified account to host Story; a nonempty list restricts it.
-    /// Roleplay has no player host.
-    pub fn bind_accounts(mut options:ServerOptions,story_hosts:&[u64])->io::Result<Self>{
-        options.host_key.clear();options.guest_key.clear();
-        Self::bind_access(options,Some(story_hosts))
+    /// Account-backed access: players sign in with their portal account and
+    /// need no shared key.
+    pub fn bind_accounts(mut options:ServerOptions)->io::Result<Self>{
+        options.key.clear();
+        Self::bind_access(options,true)
     }
-    fn bind_access(options:ServerOptions,story_hosts:Option<&[u64]>)->io::Result<Self>{
+    fn bind_access(options:ServerOptions,account_only:bool)->io::Result<Self>{
         if !(2..=MAX_PLAYERS).contains(&options.capacity) {
             return Err(invalid("capacity must be between 2 and 8"));
         }
-        if options.mode == Mode::Story && options.capacity != 2 {
-            return Err(invalid("Story Co-op has one host and one guest"));
-        }
-        validate_key(&options.host_key).map_err(|_| invalid("invalid host key"))?;
-        validate_key(&options.guest_key).map_err(|_| invalid("invalid guest key"))?;
-        let unsafe_lan_keys = options.host_key.is_empty() || options.guest_key.is_empty();
-        let same_keys = !options.host_key.is_empty() && options.host_key == options.guest_key;
-        if same_keys || (story_hosts.is_none()&&!options.listen.ip().to_canonical().is_loopback() && unsafe_lan_keys) {
-            return Err(invalid(
-                "use separate host and guest keys of 16 to 64 characters",
-            ));
+        validate_key(&options.key).map_err(|_| invalid("invalid server key"))?;
+        if !account_only && !options.listen.ip().to_canonical().is_loopback() && options.key.is_empty() {
+            return Err(invalid("a server without accounts needs a key of 16 to 64 characters"));
         }
         let listener = TcpListener::bind(options.listen)?;
         let shared = Shared {
             downloads:std::sync::OnceLock::new(),
             directory:std::sync::OnceLock::new(),
             public_name:std::sync::OnceLock::new(),
-            account_only:AtomicBool::new(story_hosts.is_some()),
-            story_hosts:story_hosts.map(|profiles|std::sync::OnceLock::from(profiles.iter().copied().collect::<std::collections::BTreeSet<_>>())).unwrap_or_default(),
+            account_only:AtomicBool::new(account_only),
             datagram_port:std::sync::OnceLock::new(),
             world:std::sync::OnceLock::new(),
-            require_launcher:AtomicBool::new(story_hosts.is_some()),
+            require_launcher:AtomicBool::new(account_only),
             launchers:launcher::Registry::default(),
             removals:moderation::Pending::default(),
-            mode: options.mode,
             capacity: options.capacity,
-            host_key: options.host_key,
-            guest_key: options.guest_key,
-            missions: options.missions,
+            key: options.key,
             open_sockets: AtomicUsize::new(0),
             accounts: std::sync::OnceLock::new(),
             resources: std::sync::OnceLock::new(),
@@ -199,13 +163,10 @@ impl Server {
             lobby: Mutex::new(Lobby {
                 players: BTreeMap::new(),
                 seats: BTreeMap::new(),
-                story: (options.mode == Mode::Story).then(StoryState::default),
                 next_id: 1,
                 next_connection: 1,
                 revision: 0,
                 world_epoch: 0,
-                cast: CastTracker::default(),
-                forced_cast: false,
             }),
         };
         Ok(Self {
@@ -220,10 +181,9 @@ impl Server {
     }
     pub fn require_launcher(&self){self.shared.require_launcher.store(true,Ordering::Release);}
     pub fn set_world(&self,path:&std::path::Path,weather:Option<u32>)->anyhow::Result<()>{
-        anyhow::ensure!(self.shared.mode==Mode::FreeRoam,"shared world is only available in Roleplay");
         self.shared.world.set(world::Service::open(path,weather)?).map_err(|_|anyhow::anyhow!("shared world already configured"))
     }
-    pub fn set_population(&self,path:&std::path::Path)->anyhow::Result<()>{self.shared.world.get().ok_or_else(||anyhow::anyhow!("configure Roleplay world before population"))?.population(path)}
+    pub fn set_population(&self,path:&std::path::Path)->anyhow::Result<()>{self.shared.world.get().ok_or_else(||anyhow::anyhow!("configure the world before population"))?.population(path)}
 
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         self.listener.local_addr()
@@ -274,18 +234,17 @@ impl Drop for SocketSlot {
 struct Member<'a> {
     server: &'a Shared,
     id: PlayerId,
-    role: Role,
     connection: u64,
 }
-struct Requester {id:PlayerId,role:Role,connection:u64}
+struct Requester {id:PlayerId,connection:u64}
 
 impl Drop for Member<'_> {
     fn drop(&mut self) {
         let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         self.server.removals.forget(self.connection);
-        if self.server.require_launcher.load(Ordering::Acquire) && lobby.seats.get(&self.id).is_some_and(|seat|seat.connection==self.connection && !seat.launcher.as_deref().is_some_and(|lease|self.server.launchers.valid(lease,self.role,seat.profile))) {
+        if self.server.require_launcher.load(Ordering::Acquire) && lobby.seats.get(&self.id).is_some_and(|seat|seat.connection==self.connection && !seat.launcher.as_deref().is_some_and(|lease|self.server.launchers.valid(lease,seat.profile))) {
             eprintln!("Player {} left: launcher session closed",self.id.get());
-            lobby.remove(self.id,self.server.mode);
+            lobby.remove(self.id);
             let players=self.server.world_players(&lobby);drop(lobby);
             if let Some(world)=self.server.world.get(){world.disconnect(self.id.get(),&players);}return;
         }
@@ -296,7 +255,7 @@ impl Drop for Member<'_> {
             // Resumed on another connection, which now holds the seat.
             return;
         }
-        // Keep the seat, and a host's story, for `GRACE`.
+        // Keep the seat for `GRACE`.
         seat.left = Some(Instant::now());
         seat.connection = 0;
         eprintln!("Player {} disconnected; they can reconnect for a short while",self.id.get());
@@ -313,16 +272,16 @@ impl Drop for Member<'_> {
 }
 
 impl Shared {
-    fn requires_character(&self)->bool{self.mode==Mode::FreeRoam&&(self.account_only.load(Ordering::Acquire)||self.resources.get().is_some())}
+    fn requires_character(&self)->bool{self.account_only.load(Ordering::Acquire)||self.resources.get().is_some()}
     fn expire_lobby(&self,lobby:&mut Lobby){
-        lobby.expire(Instant::now(),self.mode);
-        if self.require_launcher.load(Ordering::Acquire){let revoked=lobby.seats.iter().filter_map(|(id,seat)|{let role=lobby.players.get(id)?.role;(!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,role,seat.profile))).then_some(*id)}).collect::<Vec<_>>();for id in revoked{lobby.remove(id,self.mode);}}
+        lobby.expire(Instant::now());
+        if self.require_launcher.load(Ordering::Acquire){let revoked=lobby.seats.iter().filter_map(|(id,seat)|(!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))).then_some(*id)).collect::<Vec<_>>();for id in revoked{lobby.remove(id);}}
     }
     fn world_players(&self,lobby:&Lobby)->Vec<(u64,[f32;3])>{
         lobby.players.values().filter_map(|player|{
             let seat=lobby.seats.get(&player.id)?;
             if seat.left.is_some()||seat.connection==0||seat.loaded!=Some(lobby.world_epoch)||(self.requires_character()&&!seat.character_ready){return None;}
-            if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,player.role,seat.profile)){return None;}
+            if self.require_launcher.load(Ordering::Acquire)&&!seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)){return None;}
             Some((player.id.get(),player.motion?.transform?.position()))
         }).collect()
     }
@@ -338,7 +297,7 @@ impl Shared {
             return self.serve_voice(wire, &hello);
         }
         if hello.split_whitespace().next() == Some("INSPECT") {
-            let response = authenticate(&hello, &self.guest_key)
+            let response = authenticate(&hello, &self.key)
                 .and_then(|()| self.state(None))
                 .unwrap_or_else(|error| format!("ERROR {}", error.code()));
             return wire.write(&response);
@@ -371,7 +330,7 @@ impl Shared {
             last_request = Instant::now();
             if self.require_launcher.load(Ordering::Acquire) {
                 let lobby=self.lobby.lock().map_err(|_|Error::Launcher)?;
-                if !lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,member.role,seat.profile))){wire.write("ERROR launcher")?;return Ok(());}
+                if !lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))){wire.write("ERROR launcher")?;return Ok(());}
             }
             if !self.holds_seat(&member) {
                 // The member resumed on another connection, which now acts
@@ -408,9 +367,9 @@ impl Shared {
         Ok(Some((id, profile.name)))
     }
 
-    /// `JOIN <version> <role> <name> <key> [ticket]`. Every other version is
-    /// refused with `ERROR version`. With a ticket from the launcher's
-    /// sign-in, the profile's name is shown instead of `name`.
+    /// `JOIN <version> guest <name> <key> [ticket] [lease]`. Every other
+    /// version is refused with `ERROR version`. With a ticket from the
+    /// launcher's sign-in, the profile's name is shown instead of `name`.
     fn join(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
         let mut fields = frame.split_whitespace();
         if fields.next() != Some("JOIN") {
@@ -419,7 +378,9 @@ impl Shared {
         if fields.next() != Some(VERSION) {
             return Err(Error::Version);
         }
-        let role = fields.next().ok_or(Error::BadFrame)?.parse::<Role>()?;
+        if fields.next() != Some(PLAYER_ROLE) {
+            return Err(Error::BadFrame);
+        }
         let name = fields.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
         let supplied_key = fields.next().ok_or(Error::BadFrame)?;
@@ -436,17 +397,13 @@ impl Shared {
         } else {
             supplied_key
         };
-        let expected = match role {
-            Role::Host => &self.host_key,
-            Role::Guest => &self.guest_key,
-        };
-        if !self.account_only.load(Ordering::Acquire)&&!key_matches(expected, supplied_key) {
+        if !self.account_only.load(Ordering::Acquire)&&!key_matches(&self.key, supplied_key) {
             return Err(Error::Key);
         }
         let signed = self.signed_in(ticket)?;
         let profile = signed.as_ref().map(|(id, _)| *id);
-        self.authorize_profile(role,profile)?;
-        if self.require_launcher.load(Ordering::Acquire) && !launcher.is_some_and(|lease|self.launchers.valid(lease,role,profile)){return Err(Error::Launcher);}
+        self.authorize_profile(profile)?;
+        if self.require_launcher.load(Ordering::Acquire) && !launcher.is_some_and(|lease|self.launchers.valid(lease,profile)){return Err(Error::Launcher);}
         let name = match &signed {
             Some((_, profile_name)) if validate_name(profile_name).is_ok() => profile_name.as_str(),
             _ => name,
@@ -456,12 +413,7 @@ impl Shared {
         if profile.is_some() && lobby.seats.values().any(|seat| seat.profile == profile) {
             return Err(Error::Ticket);
         }
-        let has_host = lobby.players.values().any(|entry| entry.role == Role::Host);
-        if has_host && role == Role::Host {
-            return Err(Error::HostPresent);
-        }
-        let reserved = usize::from(self.mode == Mode::Story && !has_host && role == Role::Guest);
-        if lobby.players.len() >= self.capacity.saturating_sub(reserved) {
+        if lobby.players.len() >= self.capacity {
             return Err(Error::Full);
         }
         let id = PlayerId::new(lobby.next_id);
@@ -471,7 +423,6 @@ impl Shared {
             id,
             Player {
                 id,
-                role,
                 name: name.into(),
                 motion: None,
             },
@@ -483,7 +434,7 @@ impl Shared {
             id,
             Seat {
                 datagram:None,
-                character_ready:self.mode==Mode::Story,
+                character_ready:false,
                 launcher:launcher.map(str::to_owned),
                 token: token.clone(),
                 connection,
@@ -496,17 +447,12 @@ impl Shared {
                 profile,
             },
         );
-        if role == Role::Host && self.mode == Mode::Story {
-            lobby.cast = CastTracker::default();
-            lobby.reset_world();
-        }
         lobby.revision = lobby.revision.saturating_add(1);
         eprintln!("Player {} joined as {name:?}",id.get());
         Ok((
             Member {
                 server: self,
                 id,
-                role,
                 connection,
             },
             token,
@@ -515,8 +461,8 @@ impl Shared {
 
     /// `RESUME 5 <token>`: give a member its seat back on a new
     /// connection, within `GRACE` of losing the old one (or while the old
-    /// one is still open but no longer answering). The world, the story and
-    /// the player id are kept; the token is replaced.
+    /// one is still open but no longer answering). The player id is kept; the
+    /// token is replaced, and the player enters the world again.
     fn resume(&self, frame: &str) -> Result<(Member<'_>, String), Error> {
         let mut fields = frame.split_whitespace();
         if fields.next() != Some("RESUME") {
@@ -541,22 +487,21 @@ impl Shared {
                 if matches { Some(*id) } else { found }
             })
             .ok_or(Error::Key)?;
-        let role = lobby.players.get(&id).ok_or(Error::Key)?.role;
-        if self.require_launcher.load(Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,role,seat.profile))){return Err(Error::Launcher);}
+        if self.require_launcher.load(Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))){return Err(Error::Launcher);}
         let connection = lobby.connect();
         let token = token::issue();
         let seat = lobby.seats.get_mut(&id).ok_or(Error::Key)?;
         seat.token = token.clone();
         seat.connection = connection;
         seat.left = None;
-        if self.mode==Mode::FreeRoam{seat.character_ready=false;seat.loaded=None;seat.motion.restart();if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}}
+        seat.character_ready=false;seat.loaded=None;seat.motion.restart();
+        if let Some(player)=lobby.players.get_mut(&id){player.motion=None;}
         lobby.revision = lobby.revision.saturating_add(1);
         eprintln!("Player {} reconnected",id.get());
         Ok((
             Member {
                 server: self,
                 id,
-                role,
                 connection,
             },
             token,
@@ -572,13 +517,13 @@ impl Shared {
     }
 
     fn request(&self, member: &Member<'_>, frame: &str) -> Result<String, Error> {
-        self.request_for(&Requester{id:member.id,role:member.role,connection:member.connection},frame,false)
+        self.request_for(&Requester{id:member.id,connection:member.connection},frame,false)
     }
     fn request_for(&self,member:&Requester,frame:&str,unreliable:bool)->Result<String,Error>{
         if !self.lobby.lock().map_err(|_|Error::Key)?.seats.get(&member.id).is_some_and(|seat|seat.connection==member.connection&&seat.left.is_none()){return Err(Error::Key);}
         if self.require_launcher.load(Ordering::Acquire) {
             let lobby=self.lobby.lock().map_err(|_|Error::Launcher)?;
-            let valid=lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,member.role,seat.profile)));
+            let valid=lobby.seats.get(&member.id).is_some_and(|seat|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile)));
             if !valid{return Err(Error::Launcher);}
         }
         if matches!(frame.split_whitespace().next(), Some("RESOURCES" | "FILES" | "FETCH" | "EVENT")) {
@@ -593,7 +538,6 @@ impl Shared {
         match fields.next() {
             Some("DATAGRAM") if fields.next().is_none()=>self.datagram_port.get().map(|port|format!("DATAGRAM 1 {port}")).ok_or(Error::Resource),
             Some("WORLD")=>{
-                if self.mode!=Mode::FreeRoam{return Err(Error::WrongMode);}
                 let payload=fields.next().ok_or(Error::BadFrame)?;if fields.next().is_some(){return Err(Error::BadFrame);}
                 let players={let lobby=self.lobby.lock().map_err(|_|Error::BadFrame)?;self.world_players(&lobby)};
                 self.world.get().ok_or(Error::Resource)?.exchange(member.id.get(),payload,&players)
@@ -611,10 +555,6 @@ impl Shared {
                 // dropped; the pose itself is checked below.
                 let motion = Motion { transform: motion.transform.map(validate::sanitize), ..motion };
                 let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                let host_present = lobby
-                    .players
-                    .values()
-                    .any(|player| player.role == Role::Host);
                 let world = lobby.world_epoch;
                 let now = Instant::now();
                 let newer = lobby
@@ -623,13 +563,13 @@ impl Shared {
                     .ok_or(Error::BadFrame)?
                     .motion
                     .is_none_or(|old| motion.is_newer_than(old));
-                let open = newer && epoch == world && (self.mode == Mode::FreeRoam || host_present);
+                let open = newer && epoch == world;
                 // Only after this member reported the world loaded, and only
                 // motion that passes the server's checks.
                 let accepted = open
                     && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
                         if seat.connection!=member.connection||seat.loaded!=Some(world)||(self.requires_character()&&!seat.character_ready){return false;}
-                        match self.mode{Mode::FreeRoam=>seat.motion.accept_roleplay(motion.transform,now),Mode::Story=>seat.motion.accept(motion.transform,now)}
+                        seat.motion.accept(motion.transform,now)
                     });
                 if accepted {
                     let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
@@ -637,14 +577,6 @@ impl Shared {
                     lobby.revision = lobby.revision.saturating_add(1);
                     if let Some(pose) = motion.transform {
                         lobby.observe(member.id, pose, now);
-                    }
-                    // The motion is stored first so that a cast change
-                    // below clears it with the rest of the old world.
-                    if member.role == Role::Host && lobby.story.is_some()
-                        && !lobby.forced_cast
-                        && let Some(cast) = lobby.cast.motion(motion.transform, now)
-                    {
-                        lobby.assign_cast(cast);
                     }
                 }
                 let wounds = if unreliable{Vec::new()}else{lobby.take_wounds(member.id)};
@@ -669,7 +601,7 @@ impl Shared {
                     for hit in hits {
                         let target=match hit{Hit::Player(id,_)|Hit::Local(id,_)=>Some(id),Hit::Hostile{..}=>None};
                         if self.requires_character()&&target.is_some_and(|id|!lobby.seats.get(&id).is_some_and(|seat|seat.character_ready)){continue;}
-                        lobby.hit(member.id,hit,now,self.mode);
+                        lobby.hit(member.id,hit,now);
                     }
                     lobby.revision = lobby.revision.saturating_add(1);
                 }
@@ -719,57 +651,6 @@ impl Shared {
                 }
                 Ok("OK".into())
             }
-            Some("OBSERVE") => {
-                let control = Control::parse(&mut fields)?;
-                if fields.next().is_some() {
-                    return Err(Error::BadFrame);
-                }
-                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                if lobby.story.is_none() {
-                    return Err(Error::WrongMode);
-                }
-                if member.role != Role::Host {
-                    return Err(Error::HostOnly);
-                }
-                lobby.cast.observe(control, Instant::now());
-                Ok("OK".into())
-            }
-            Some("PROGRESS") => {
-                let next = StoryCheckpoint {
-                    mission: parse_field(fields.next())?,
-                    checkpoint: parse_field(fields.next())?,
-                };
-                if fields.next().is_some() {
-                    return Err(Error::BadFrame);
-                }
-                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                let previous = lobby.story.ok_or(Error::WrongMode)?;
-                if member.role != Role::Host {
-                    return Err(Error::HostOnly);
-                }
-                match self.missions.judge(previous.checkpoint, next) {
-                    Verdict::Unchanged => {}
-                    Verdict::Advance => {
-                        lobby.story = Some(StoryState {
-                            checkpoint: Some(next),
-                            ..previous
-                        });
-                        lobby.revision = lobby.revision.saturating_add(1);
-                    }
-                    Verdict::NewWorld { cast } => {
-                        lobby.story = Some(StoryState {
-                            cast: cast.unwrap_or(previous.cast),
-                            checkpoint: Some(next),
-                            ..previous
-                        });
-                        lobby.forced_cast = cast.is_some();
-                        lobby.reset_world();
-                        lobby.revision = lobby.revision.saturating_add(1);
-                    }
-                    Verdict::Refused => return Err(Error::Progress),
-                }
-                Ok("OK".into())
-            }
             _ => Err(Error::BadFrame),
         }
     }
@@ -801,23 +682,13 @@ impl Shared {
                 (id, pose)
             });
         let mut frame = format!(
-            "STATE {} {} {} {}",
-            self.mode.name(),
+            "STATE {MODE} {} {} {}",
             lobby.revision,
             lobby.world_epoch,
             self.capacity
         );
-        if let Some(story) = lobby.story {
-            write_story(story, &mut frame)?;
-        }
         for player in lobby.players.values() {
-            write!(
-                frame,
-                " {}:{}:{}",
-                player.id,
-                player.role.name(),
-                player.name
-            )
+            write!(frame, " {}:{PLAYER_ROLE}:{}", player.id, player.name)
             .map_err(|_| Error::BadFrame)?;
             let visible = match filter {
                 None => true,
@@ -899,19 +770,6 @@ impl Lobby {
         connection
     }
 
-    fn reset_world(&mut self) {
-        self.world_epoch = self.world_epoch.saturating_add(1);
-        for player in self.players.values_mut() {
-            player.motion = None;
-        }
-        for seat in self.seats.values_mut() {
-            seat.motion.restart();
-            seat.nearby.clear();
-            seat.nearby_at = None;
-            seat.standing = Standing::default();
-        }
-    }
-
     fn pose(&self, id: PlayerId) -> Option<romevi_session::Transform> {
         self.players.get(&id).and_then(|player| player.motion).and_then(|motion| motion.transform)
     }
@@ -972,11 +830,11 @@ impl Lobby {
     }
 
     /// Judge one hit `shooter`'s game saw (`fights`).
-    fn hit(&mut self,shooter:PlayerId,hit:Hit,now:Instant,mode:Mode){
+    fn hit(&mut self,shooter:PlayerId,hit:Hit,now:Instant){
         let Some(from) = self.pose(shooter) else {
             return;
         };
-        if mode==Mode::FreeRoam&&self.seats.get(&shooter).is_some_and(|seat|seat.standing.apply(from).combat().is_some_and(|combat|combat.health==0)){return;}
+        if self.seats.get(&shooter).is_some_and(|seat|seat.standing.apply(from).combat().is_some_and(|combat|combat.health==0)){return;}
         let reaches = |pose: Option<romevi_session::Transform>| {
             pose.is_some_and(|pose| validate::distance(from, pose) <= fights::HIT_REACH)
         };
@@ -986,8 +844,7 @@ impl Lobby {
         match hit {
             Hit::Player(target, amount) if target != shooter && reaches(self.pose(target))&&self.seats.get(&target).is_some_and(|seat|seat.left.is_none()&&seat.connection!=0&&seat.loaded==Some(self.world_epoch)) => {
                 if let Some(seat) = self.seats.get_mut(&target) {
-                    let damage=match mode{Mode::Story=>fights::friendly(amount),Mode::FreeRoam=>amount.min(romevi_session::MAX_HIT)};
-                    seat.standing.hurt(damage);
+                    seat.standing.hurt(amount.min(romevi_session::MAX_HIT));
                 }
             }
             Hit::Hostile { owner, id, amount } if owner != shooter => {
@@ -1022,23 +879,17 @@ impl Lobby {
         }
     }
 
-    /// Free a seat. A Story host leaving ends the story, as it always has.
-    fn remove(&mut self, id: PlayerId, mode: Mode) {
+    /// Free a seat.
+    fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
-        let Some(player) = self.players.remove(&id) else {
+        if self.players.remove(&id).is_none() {
             return;
-        };
-        if player.role == Role::Host && mode == Mode::Story {
-            self.story = Some(StoryState::default());
-            self.cast = CastTracker::default();
-            self.forced_cast = false;
-            self.reset_world();
         }
         self.revision = self.revision.saturating_add(1);
     }
 
     /// Free the seats whose connection dropped more than `GRACE` ago.
-    fn expire(&mut self, now: Instant, mode: Mode) {
+    fn expire(&mut self, now: Instant) {
         let expired: Vec<PlayerId> = self
             .seats
             .iter()
@@ -1046,68 +897,14 @@ impl Lobby {
             .map(|(id, _)| *id)
             .collect();
         for id in expired {
-            self.remove(id, mode);
+            self.remove(id);
         }
     }
 
-    /// Publish a cast the server decided, resetting the world when it
-    /// changes (`changes_world`).
-    fn assign_cast(&mut self, cast: StoryCast) {
-        let Some(previous) = self.story else { return };
-        let next = StoryState { cast, ..previous };
-        if next == previous {
-            return;
-        }
-        self.story = Some(next);
-        if changes_world(previous, next) {
-            self.reset_world();
-        }
-        self.revision = self.revision.saturating_add(1);
-    }
 }
 
-/// Whether moving from one Story state to the next replaces the world both
-/// players are in: a new cast or a new mission does, a later checkpoint in
-/// the same mission does not. Motion from the old world is then dropped.
-fn changes_world(previous: StoryState, next: StoryState) -> bool {
-    previous.cast != next.cast
-        || previous.checkpoint.map(|mark| mark.mission) != next.checkpoint.map(|mark| mark.mission)
-}
-
-/// The character each role plays in a cast, host first. Only the server
-/// decides this; clients show what `STATE` carries.
-const fn cast_characters(cast: StoryCast) -> [Option<StoryCharacter>; 2] {
-    use StoryCharacter::{Jason, Lucia};
-    match cast {
-        StoryCast::Prologue => [Some(Jason), Some(Jason)],
-        StoryCast::LuciaSolo => [Some(Lucia), None],
-        StoryCast::Duo => [Some(Jason), Some(Lucia)],
-        StoryCast::DuoLuciaHost => [Some(Lucia), Some(Jason)],
-    }
-}
-
-/// Write the Story part of `STATE`: the cast, the checkpoint and each role's
-/// character, which the client reads with `StoryState::parse`.
-fn write_story(story: StoryState, frame: &mut String) -> Result<(), Error> {
-    use std::fmt::Write as _;
-    let cast = match story.cast {
-        StoryCast::Prologue => "prologue",
-        StoryCast::LuciaSolo => "lucia-solo",
-        StoryCast::Duo => "duo",
-        StoryCast::DuoLuciaHost => "duo-lucia-host",
-    };
-    write!(frame, " {cast}").map_err(|_| Error::BadFrame)?;
-    match story.checkpoint {
-        Some(mark) => write!(frame, " {} {}", mark.mission, mark.checkpoint),
-        None => write!(frame, " -"),
-    }
-    .map_err(|_| Error::BadFrame)?;
-    let [host, guest] = cast_characters(story.cast);
-    write!(frame, " {} {}", StoryCharacter::wire(host), StoryCharacter::wire(guest)).map_err(|_| Error::BadFrame)
-}
-
-/// Check a one-shot `INSPECT <version> <guest key>` request. Inspection
-/// reads the roster with the guest credential and never occupies a seat.
+/// Check a one-shot `INSPECT <version> <key>` request. Inspection reads the
+/// roster with the join key and never occupies a seat.
 fn authenticate(frame: &str, expected_key: &str) -> Result<(), Error> {
     let mut fields = frame.split_whitespace();
     if fields.next() != Some("INSPECT") {
@@ -1141,17 +938,6 @@ fn invalid(message: &'static str) -> io::Error {
 }
 
 #[cfg(test)]
-impl Shared {
-    /// Free a seat at once, as if its grace time had passed.
-    fn remove_now(&self, id: PlayerId) {
-        self.lobby
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(id, self.mode);
-    }
-}
-
-#[cfg(test)]
 impl Lobby {
     /// Move every dropped connection's departure into the past instead of
     /// sleeping through the grace time.
@@ -1167,4 +953,4 @@ impl Lobby {
 }
 
 #[cfg(test)]
-mod story_tests;
+mod lobby_tests;

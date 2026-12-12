@@ -1,48 +1,8 @@
-# Copy to server.cfg, then: romevi-server serve --config server.cfg
-# CLI options override settings here. Paths are relative to this file.
-# This is ROME VI's supported Lua 5.4 host, not a FiveM executable.
 sv_hostname "Leonida Roleplay"
+
 endpoint_add_tcp "127.0.0.1:46060"
 endpoint_add_udp "127.0.0.1:46060"
+
 sv_maxclients 8
-set game_mode "free-roam"
-set resources_path "resources"
-set accounts_database "profiles.redb"
-set script_database "framework.sqlite"
-set world_database "world.sqlite"
 set voice_radius 30
-set require_launcher true
-
-# Players sign in with their ROME VI portal account (a join ticket from the portal)
-# and keep the launcher open while they play. No shared passwords.
-# Empty allows any signed-in player to host Co-op. List account ids to restrict
-# hosting on a private server. A lobby still has only one host. Roleplay has none.
-set story_host_profiles ""
-# The license key from the portal (Servers > New server; shown once) lists the
-# server in the launcher and loads its portal assets. Without it the server is
-# private.
-# set license_key "romevi_sk_..."
-# The port players connect to, if it differs from the one above (port forwarding).
-# set public_game_port 46060
-# Only for a portal other than https://portal.romevi.net:
-# set portal_url "https://portal.example.com"
-# On the central authority only, enable the public directory and whitelisted
-# release downloads on this same TCP endpoint. These folders are operator-owned.
-# set master_directory true
-# set launcher_files "/home/romevi/Launcher"
-# set game_files "/home/romevi/GameFile"
-# Open the configured UDP port as well as TCP when hosting online.
-# Enable a verified model/spawn catalog only after the CND population adapter
-# is tested: set world_population "population.json"
-# Weather 0 leaves native weather unconfigured; supply a verified native hash.
-# set world_weather 0
-
-# Optional local permissions/settings include. add_ace/add_principal are not
-# implemented; admin identities are up to your resources.
-# exec permissions.cfg
-
-# Resources to start, one `ensure` line each, from the resources/ folder (or a
-# protected asset from the portal). Dependencies start first, exactly once. A
-# resource that fails to load or start is reported and left out; the server and
-# the other resources keep running.
-# ensure my_resource
+set license_key ""

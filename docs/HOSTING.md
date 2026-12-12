@@ -1,7 +1,9 @@
 # Hosting a ROME VI server
 
-Each dedicated server owns a separate world and player database. Co-op and
-Roleplay are different modes. Server Lua runs on the host. Only files declared
+ROME VI is a multiplayer mod with one mode, free roam: players join a server,
+up to its player limit, and go around the map using the resources the server
+owner adds. Each server owns a separate world and player database. Server Lua
+runs on the host. Only files declared
 as client/shared scripts or client assets are downloaded by joining players;
 server scripts and databases are excluded. Client cache entries are checked
 against server-provided content hashes.
@@ -15,12 +17,16 @@ the `romevi-server` program with the new one and start it again (your `server.cf
 resources and databases stay as they are).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
 Existing `server.cfg` and `permissions.cfg` files are preserved.
-Edit `server.cfg`, then run `romevi-server serve --config server.cfg`.
+Create a server on the portal (Servers > New server) and put its license key in
+`server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
+one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
+`server.cfg` from the folder it runs in, or else from next to the program;
+`--config <file>` names another.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
-With `accounts_database` configured, online access requires a ROME VI portal
-account and a live launcher session. Shared host/guest passwords are unnecessary.
+Online access always requires a ROME VI portal account and a live launcher
+session. No shared password is needed.
 Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
 the portal for a one-minute join ticket for this server, signed by the portal and
 naming this server's sign-in key, and the server checks it against the portal's
@@ -28,39 +34,28 @@ published keys (`/api/v1/oauth/jwks`). The server never sees a password or a
 token that works on the portal, and a ticket for another server is refused. The
 keys are fetched on start and kept in the account database, so the server still
 signs players in if it restarts while the portal is down. Players come from
-`https://portal.romevi.net` unless `set portal_url` names another portal.
-`romevi-server auth-key --accounts profiles.redb` prints the sign-in key (the
+`https://portal.romevi.net`.
+`romevi-server auth-key` prints the sign-in key (the
 launcher also reads it from the server); run it while the service is stopped.
 
-Use `set game_mode "story"` and `sv_maxclients 2` for story co-op.
-Any signed-in player can occupy an available Story host seat by default.
-Optionally restrict hosting with `set story_host_profiles "account-id,..."`.
 Account registration never grants administrator privileges.
 
-One running instance owns one game mode. To use the same public endpoint for
-Roleplay instead of Co-op, stop the Co-op service before starting Roleplay on
-that endpoint, and disable the old service's automatic startup. Retain the
-original account database path. Keep Roleplay's world and resource
-databases separate, and retain directory/download settings on the new primary
-service so launcher login, browsing and updates remain available.
+Only one process may open an account database at a time. To run more than one
+server, give each its own folder (its own `server.cfg`, `resources` and `db`) and
+endpoint; each signs players
+in through the portal, and a player's profile id is the same on each.
 
-Only one process may open an account database at a time. When running both modes
-later, use different endpoints and account database files; both sign players in
-through the portal, and a player's profile id is the same on each.
-Do not point two active services at the same redb file.
-
-Use `set game_mode "free-roam"` for Roleplay (maximum eight players in this
-build). Roleplay with the framework requires a verified sign-in and selected
+`sv_maxclients` sets the player limit (2 to 8 in this build; the license's plan
+may allow fewer). Roleplay with the framework requires a verified sign-in and selected
 server character; unsigned LAN guests cannot create persistent characters.
 The spawn point comes from your resources (measured coordinates and a heading
 in radians); a missing or invalid spawn keeps native entry blocked. Character selection generates a connection-scoped nonce; the
 client acknowledges it after applying the character, spawn and isolation.
 Only the matching confirmation enables movement. Reconnect invalidates the old
 acknowledgement. Pending characters do not receive periodic job paychecks.
-Roleplay enables full player damage, including lethal hits. The server checks
+Player damage is applied in full, including lethal hits. The server checks
 active entry, loaded world, range and report rate, then applies health updates.
-Dead players cannot continue reporting player attacks. Story Co-op retains
-reduced friendly-fire damage. Native hit detection and health application must
+Dead players cannot continue reporting player attacks. Native hit detection and health application must
 also be enabled and verified in the client before this is playable in-game.
 
 ## On a Linux machine (systemd)
@@ -78,7 +73,7 @@ Wants=network-online.target
 [Service]
 User=romevi
 WorkingDirectory=/home/romevi/server
-ExecStart=/home/romevi/server/romevi-server serve --config server.cfg
+ExecStart=/home/romevi/server/romevi-server
 Restart=on-failure
 RestartSec=5
 # Ctrl-C equivalent: the server releases its license lease on SIGINT.
@@ -128,15 +123,12 @@ then add to server.cfg:
 set license_key "romevi_sk_..."
 ```
 
-`portal_url` defaults to `https://portal.romevi.net`; set it only for another
-portal (a local one in development).
-
 On start the server opens a lease on the key, renews it every 30 seconds with
 its player count, and releases it on Ctrl-C. One key runs one server at a time:
 a second server on the same key waits up to 90 seconds (in case the first one
 crashed) and then refuses to start; a server whose lease is taken over stops.
 While licensed and listed, the server appears in the launcher's server list at
-the address it connects from, on `public_game_port`. Player slots are capped by
+the address it connects from, on the `endpoint_add_tcp` port. Player slots are capped by
 the owner's plan.
 
 Assets assigned to the server in the portal are downloaded, checked against
@@ -145,15 +137,23 @@ resource. New asset versions load on the next server start. Without a license
 key the server runs privately: not listed, no portal assets.
 
 Console commands include `refresh`, `start`, `stop` and `restart`; dependencies
-are checked. Database settings are paths to SQLite/redb files, not a MySQL
-connection string. The supported Lua subset is standard Lua 5.4. FiveM-specific
+are checked. Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
+server. The supported Lua subset is standard Lua 5.4. FiveM-specific
 syntax, NUI/native calls, ACE permissions and third-party scripts need compatible
 host APIs; they are not automatically supported by this executable.
 
 ## Persistence and shared world
 
-Back up the accounts database, `framework.sqlite` and `world.sqlite` while the
-server is stopped (or use an SQLite-aware backup). The world stores its own
+Every database lives in the `db` folder beside `server.cfg`, under fixed names:
+
+| File | Belongs to | Holds |
+|---|---|---|
+| `db/profiles.redb` | the server | player profiles, sign-in keys, bans |
+| `db/world.sqlite` | the server | the shared world: clock, weather, entities |
+| `db/framework.sqlite` | your resources | what Lua resources save (KVP, characters, money) |
+
+Back up the `db` folder while the server is stopped (or use an SQLite-aware
+backup). The world stores its own
 identity, clock/weather configuration, entity IDs and last persisted poses.
 Entity ownership generations advance on handover and restart; late or replayed
 reports from previous owners cannot update the new owner's entity.
@@ -183,23 +183,23 @@ TCP gameplay connection.
 The native population simulation adapter and measured population catalog remain
 integration work. A successful dedicated server build is not proof of working
 in-game traffic. Weather hash zero explicitly means unconfigured native weather.
-Native character appearance/spawn and Story isolation are also unfinished;
-the current CND client keeps Roleplay gameplay blocked after character selection.
+Native character appearance/spawn and hiding the single-player missions online
+are also unfinished; the current CND client keeps Roleplay gameplay blocked after
+character selection.
 
-Jason creation and selection are temporarily disabled online while native model
-switching is repaired. Existing Jason profiles, balances and inventories remain
-saved. Players can use a separate Lucia slot; this does not convert an existing
-character or affect Story Mode.
+What a character looks like is a ped model your resources choose; no ped (Jason,
+Lucia or any other) is special to the server. Native model switching is still
+being repaired.
 
 ## Discovery and launcher downloads
 
-Set `directory_endpoint` and `public_game_port` to advertise an account-backed
+Set `directory_endpoint` to advertise an account-backed
 server. The directory verifies the public game endpoint before listing it and
 removes expired registrations. A central account server can enable the embedded
-directory with `set master_directory true`. Every server signs players in with
+directory with `--master-directory`. Every server signs players in with
 their portal account; characters and each server's economy remain separate.
 
-On the central host, configure both `launcher_files` and `game_files` to enable
+On the central host, pass both `--launcher-files` and `--game-files` to enable
 read-only release downloads on the game TCP port. The launcher checks signed
 `/Launcher/latest.json` and `/GameFile/latest.json` manifests and verifies artifact
 hashes. Upload versioned artifacts first and their signed manifests last.

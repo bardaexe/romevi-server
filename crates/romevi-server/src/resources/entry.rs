@@ -28,7 +28,7 @@ impl Entries {
         let selection=bytes.iter().map(|byte|format!("{byte:02x}")).collect::<String>();
         data.insert("selection".into(),json!(selection));
         // Missing/invalid operator coordinates can still save the profile, but
-        // can never authorize native entry or import the player's Story pose.
+        // can never authorize native entry or import the player's single-player pose.
         if let Some(spawn)=spawn(&event.args[1]){
             self.0.insert(id,Pending{prepared:Prepared{slot,selection,spawn},expires:now+PREPARE_TIME,entered:false});
         }

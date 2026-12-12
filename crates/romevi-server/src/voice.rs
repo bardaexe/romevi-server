@@ -27,7 +27,7 @@ impl Shared {
             let frame = wire.read()?;
             let roster = {
                 let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                if self.require_launcher.load(std::sync::atomic::Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|lobby.players.get(&id).is_some_and(|player|seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,player.role,seat.profile)))) {
+                if self.require_launcher.load(std::sync::atomic::Ordering::Acquire) && !lobby.seats.get(&id).is_some_and(|seat|lobby.players.contains_key(&id)&&seat.launcher.as_deref().is_some_and(|lease|self.launchers.valid(lease,seat.profile))) {
                     return wire.write("ERROR launcher");
                 }
                 if !lobby.seats.get(&id).is_some_and(|seat| seat.connection == generation && seat.left.is_none()) {

@@ -1,23 +1,23 @@
 use std::{collections::BTreeMap,sync::Mutex,time::{Duration,Instant}};
 use chacha20poly1305::{aead::Aead,ChaCha20Poly1305,Nonce};
-use romevi_session::{Error,PlayerId,Role,Wire};
+use romevi_session::{Error,PlayerId,Wire};
 use serde_json::Value;
 use crate::{Shared,key_matches};
 const LIFE:Duration=Duration::from_secs(8);
-struct Lease {role:Role,profile:Option<u64>,expires:Instant,bound:Option<PlayerId>,banned:bool}
+struct Lease {profile:Option<u64>,expires:Instant,bound:Option<PlayerId>,banned:bool}
 #[derive(Default)]
 pub(crate) struct Registry(Mutex<BTreeMap<String,Lease>>);
 impl Registry {
-    pub(super) fn issue(&self,role:Role,profile:Option<u64>)->Result<String,Error> {
+    pub(super) fn issue(&self,profile:Option<u64>)->Result<String,Error> {
         let mut leases=self.0.lock().map_err(|_|Error::Launcher)?;
         let now=Instant::now();leases.retain(|_,lease|lease.expires>now);
         if leases.len()>=128{return Err(Error::Launcher);}
         let mut bytes=[0;32];getrandom::fill(&mut bytes).map_err(|_|Error::Launcher)?;
         let token=format!("l1.{}",hex(&bytes));
-        leases.insert(token.clone(),Lease{role,profile,expires:now+LIFE,bound:None,banned:false});Ok(token)
+        leases.insert(token.clone(),Lease{profile,expires:now+LIFE,bound:None,banned:false});Ok(token)
     }
-    pub(crate) fn valid(&self,token:&str,role:Role,profile:Option<u64>)->bool {
-        self.0.lock().is_ok_and(|leases|leases.get(token).is_some_and(|lease|!lease.banned && lease.expires>Instant::now() && lease.role==role && lease.profile==profile))
+    pub(crate) fn valid(&self,token:&str,profile:Option<u64>)->bool {
+        self.0.lock().is_ok_and(|leases|leases.get(token).is_some_and(|lease|!lease.banned && lease.expires>Instant::now() && lease.profile==profile))
     }
     pub(crate) fn bind(&self,token:&str,id:PlayerId)->Result<(),Error> {
         let mut leases=self.0.lock().map_err(|_|Error::Launcher)?;
@@ -40,15 +40,14 @@ impl Registry {
 struct Owner<'a>{registry:&'a Registry,token:String}
 impl Drop for Owner<'_>{fn drop(&mut self){match self.registry.0.lock(){Ok(mut leases)=>{leases.remove(&self.token);},Err(error)=>eprintln!("Launcher lease cleanup failed: {error}"),}}}
 impl Shared {
-    pub(super) fn authorize_profile(&self,role:Role,profile:Option<u64>)->Result<(),Error>{
+    pub(super) fn authorize_profile(&self,profile:Option<u64>)->Result<(),Error>{
         if let Some(profile)=profile {
             if let Some(accounts)=self.accounts.get(){
                 if accounts.store().is_banned(profile).map_err(|_|Error::Ticket)?{return Err(Error::Banned);}
             }
         }
         if !self.account_only.load(std::sync::atomic::Ordering::Acquire){return Ok(());}
-        let profile=profile.ok_or(Error::Ticket)?;
-        if role==Role::Host&&(self.mode!=romevi_session::Mode::Story||!self.story_hosts.get().is_some_and(|hosts|hosts.is_empty()||hosts.contains(&profile))){return Err(Error::Launcher);}
+        profile.ok_or(Error::Ticket)?;
         Ok(())
     }
     pub(super) fn serve_launcher(&self,mut wire:Wire,first:&str)->Result<(),Error> {
@@ -61,18 +60,17 @@ impl Shared {
                 peer=Some(client);
                 let reply=match request.get("op").and_then(Value::as_str) {
                     Some("open") if owner.is_none()=>{
-                        let role=request.get("role").and_then(Value::as_str).ok_or(Error::Launcher)?.parse::<Role>()?;
+                        // Released launchers also send `"role":"guest"`; there is no other role.
                         let ticket=request.get("ticket").and_then(Value::as_str).filter(|value|!value.is_empty());
-                        let authorized=self.signed_in(ticket).and_then(|signed|{let profile=signed.map(|(id,_)|id);self.authorize_profile(role,profile)?;Ok(profile)});
+                        let authorized=self.signed_in(ticket).and_then(|signed|{let profile=signed.map(|(id,_)|id);self.authorize_profile(profile)?;Ok(profile)});
                         let profile=match authorized{
                             Ok(profile)=>profile,
                             Err(Error::Banned)=>return seal(&cipher,&serde_json::json!({"error":"banned"})),
                             Err(error)=>return Err(error),
                         };
                         let supplied=request.get("key").and_then(Value::as_str).unwrap_or("");
-                        let expected=match role{Role::Host=>&self.host_key,Role::Guest=>&self.guest_key};
-                        if profile.is_none() && (expected.is_empty() || !key_matches(expected,supplied)){return Err(Error::Launcher);}
-                        let token=self.launchers.issue(role,profile)?;
+                        if profile.is_none() && (self.key.is_empty() || !key_matches(&self.key,supplied)){return Err(Error::Launcher);}
+                        let token=self.launchers.issue(profile)?;
                         let reply=serde_json::json!({"lease":token,"ttl_ms":LIFE.as_millis(),"protocol":10});
                         owner=Some(Owner{registry:&self.launchers,token});reply
                     },
@@ -124,55 +122,49 @@ fn decode(text:&str)->Result<Vec<u8>,Error>{
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn account_server(store:crate::accounts::Store)->crate::Server{
+        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),capacity:2,key:String::new()}).unwrap();
+        server.set_accounts(crate::auth::Auth::new(store,crate::auth::portal::testing::keys()).unwrap());server
+    }
     #[test]
     fn account_ban_invalidates_its_leases_and_preserves_a_typed_heartbeat_refusal(){
         // Given live leases for two different authenticated accounts.
-        let registry=Registry::default();let banned=registry.issue(Role::Guest,Some(7)).unwrap();let other=registry.issue(Role::Guest,Some(8)).unwrap();
+        let registry=Registry::default();let banned=registry.issue(Some(7)).unwrap();let other=registry.issue(Some(8)).unwrap();
         // When an administrator bans the first account.
         registry.revoke_profile(7);
         // Then gameplay authorization stops immediately, and only its owner receives a ban refusal.
-        assert!(!registry.valid(&banned,Role::Guest,Some(7)));
+        assert!(!registry.valid(&banned,Some(7)));
         assert!(matches!(registry.ping(&banned),Err(Error::Banned)));
-        assert!(registry.valid(&other,Role::Guest,Some(8)));assert!(registry.ping(&other).is_ok());
+        assert!(registry.valid(&other,Some(8)));assert!(registry.ping(&other).is_ok());
     }
     #[test]
-    fn account_access_needs_a_real_profile_live_lease_and_host_allowlist(){
+    fn account_access_needs_a_real_profile_and_a_live_lease(){
         let store=crate::accounts::Store::in_memory();let profile=store.sign_in("player-account","player_one",1).unwrap();let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;let ticket=store.ticket_key().unwrap().issue(profile.id,expiry);
-        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::Story,capacity:2,host_key:"old-host-key-123456".into(),guest_key:"old-guest-key-123456".into(),missions:crate::MissionTable::default()},&[profile.id]).unwrap();server.set_accounts(crate::auth::Auth::new(store,crate::auth::portal::testing::keys()).unwrap());
+        let server=account_server(store);
         assert!(matches!(server.shared.join("JOIN 10 guest testplayer -"),Err(Error::Ticket)));
         assert!(matches!(server.shared.join(&format!("JOIN 10 guest testplayer - {ticket}")),Err(Error::Launcher)));
-        assert!(server.shared.authorize_profile(Role::Host,Some(profile.id)).is_ok());assert!(server.shared.authorize_profile(Role::Host,Some(profile.id+1)).is_err());
-        let lease=server.shared.launchers.issue(Role::Guest,Some(profile.id)).unwrap();let (member,_)=server.shared.join(&format!("JOIN 10 guest testplayer - {ticket} {lease}")).unwrap();assert_eq!(member.role,Role::Guest);drop(member);
-        server.shared.launchers.0.lock().unwrap().remove(&lease);let replacement=server.shared.launchers.issue(Role::Guest,Some(profile.id)).unwrap();assert!(server.shared.join(&format!("JOIN 10 guest testplayer - {ticket} {replacement}")).is_ok());
+        assert!(server.shared.authorize_profile(Some(profile.id)).is_ok());assert!(matches!(server.shared.authorize_profile(None),Err(Error::Ticket)));
+        let lease=server.shared.launchers.issue(Some(profile.id)).unwrap();let (member,_)=server.shared.join(&format!("JOIN 10 guest testplayer - {ticket} {lease}")).unwrap();drop(member);
+        server.shared.launchers.0.lock().unwrap().remove(&lease);let replacement=server.shared.launchers.issue(Some(profile.id)).unwrap();assert!(server.shared.join(&format!("JOIN 10 guest testplayer - {ticket} {replacement}")).is_ok());
     }
     #[test]
-    fn any_verified_account_can_host_but_cannot_replace_an_occupied_host(){
+    fn every_player_joins_alike_and_no_one_hosts(){
         let store=crate::accounts::Store::in_memory();
         let first=store.sign_in("first-account","first_player",1).unwrap();
         let second=store.sign_in("second-account","second_player",1).unwrap();
         let expiry=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()+60;
         let tickets=[store.ticket_key().unwrap().issue(first.id,expiry),store.ticket_key().unwrap().issue(second.id,expiry)];
-        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::Story,capacity:2,host_key:String::new(),guest_key:String::new(),missions:crate::MissionTable::default()},&[]).unwrap();
-        server.set_accounts(crate::auth::Auth::new(store,crate::auth::portal::testing::keys()).unwrap());
-        assert!(matches!(server.shared.join("JOIN 10 host first_player -"),Err(Error::Ticket)));
-        assert!(matches!(server.shared.join(&format!("JOIN 10 host first_player - {}",tickets[0])),Err(Error::Launcher)));
-        let first_lease=server.shared.launchers.issue(Role::Host,Some(first.id)).unwrap();
-        let (_host,_)=server.shared.join(&format!("JOIN 10 host first_player - {} {first_lease}",tickets[0])).unwrap();
-        let second_lease=server.shared.launchers.issue(Role::Host,Some(second.id)).unwrap();
-        assert!(matches!(server.shared.join(&format!("JOIN 10 host second_player - {} {second_lease}",tickets[1])),Err(Error::HostPresent)));
-        let guest_lease=server.shared.launchers.issue(Role::Guest,Some(second.id)).unwrap();
-        assert!(server.shared.join(&format!("JOIN 10 guest second_player - {} {guest_lease}",tickets[1])).is_ok());
+        let server=account_server(store);
+        let first_lease=server.shared.launchers.issue(Some(first.id)).unwrap();
+        assert!(matches!(server.shared.join(&format!("JOIN 10 host first_player - {} {first_lease}",tickets[0])),Err(Error::BadFrame)));
+        let (_first,_)=server.shared.join(&format!("JOIN 10 guest first_player - {} {first_lease}",tickets[0])).unwrap();
+        let second_lease=server.shared.launchers.issue(Some(second.id)).unwrap();
+        assert!(server.shared.join(&format!("JOIN 10 guest second_player - {} {second_lease}",tickets[1])).is_ok());
     }
     #[test]
-    fn roleplay_never_accepts_a_player_host_even_with_an_empty_allowlist(){
-        let server=crate::Server::bind_accounts(crate::ServerOptions{listen:"127.0.0.1:0".parse().unwrap(),mode:romevi_session::Mode::FreeRoam,capacity:2,host_key:String::new(),guest_key:String::new(),missions:crate::MissionTable::default()},&[]).unwrap();
-        assert!(matches!(server.shared.authorize_profile(Role::Host,Some(123)),Err(Error::Launcher)));
-        assert!(server.shared.authorize_profile(Role::Guest,Some(123)).is_ok());
-    }
+    fn lease_is_bound_to_its_profile(){let registry=Registry::default();let token=registry.issue(Some(7)).unwrap();assert!(registry.valid(&token,Some(7)));assert!(!registry.valid(&token,Some(8)));}
     #[test]
-    fn lease_is_bound_to_role_and_profile(){let registry=Registry::default();let token=registry.issue(Role::Guest,Some(7)).unwrap();assert!(registry.valid(&token,Role::Guest,Some(7)));assert!(!registry.valid(&token,Role::Host,Some(7)));assert!(!registry.valid(&token,Role::Guest,Some(8)));}
+    fn closed_launcher_revokes_its_lease(){let registry=Registry::default();let token=registry.issue(None).unwrap();let owner=Owner{registry:&registry,token:token.clone()};drop(owner);assert!(!registry.valid(&token,None));}
     #[test]
-    fn closed_launcher_revokes_its_lease(){let registry=Registry::default();let token=registry.issue(Role::Guest,None).unwrap();let owner=Owner{registry:&registry,token:token.clone()};drop(owner);assert!(!registry.valid(&token,Role::Guest,None));}
-    #[test]
-    fn expired_lease_cannot_be_renewed(){let registry=Registry::default();let token=registry.issue(Role::Guest,None).unwrap();registry.0.lock().unwrap().get_mut(&token).unwrap().expires=Instant::now()-Duration::from_secs(1);assert!(!registry.valid(&token,Role::Guest,None));assert!(registry.ping(&token).is_err());}
+    fn expired_lease_cannot_be_renewed(){let registry=Registry::default();let token=registry.issue(None).unwrap();registry.0.lock().unwrap().get_mut(&token).unwrap().expires=Instant::now()-Duration::from_secs(1);assert!(!registry.valid(&token,None));assert!(registry.ping(&token).is_err());}
 }
