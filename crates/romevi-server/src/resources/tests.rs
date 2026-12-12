@@ -476,3 +476,96 @@ fn the_presence_resources_set_is_handed_to_the_leases_per_player() {
     host.outgoing();
     assert!(host.presence().is_empty());
 }
+
+#[test]
+fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "bad_script",
+        "server_script 'server.lua'",
+        "\nlocal x = nil\nx.y = 1",
+    );
+    fixture.resource("bad_syntax", "server_script 'server.lua'", "function(");
+    fixture.resource("missing_file", "server_script 'nope.lua'", "");
+    fixture.resource(
+        "web_page",
+        "fx_version 'cerulean'\nfiles {\n  'html/index.html'\n}",
+        "",
+    );
+    fixture.resource("needs_web", "dependency 'web_page'", "");
+    fixture.resource("loop_a", "dependency 'loop_b'", "");
+    fixture.resource("loop_b", "dependency 'loop_a'", "");
+    std::fs::create_dir_all(fixture.0.join("fivem")).unwrap();
+    std::fs::write(
+        fixture.0.join("fivem/fxmanifest.lua"),
+        "fx_version 'cerulean'",
+    )
+    .unwrap();
+    let host = fixture.host(&[
+        "bad_script",
+        "bad_syntax",
+        "missing_file",
+        "web_page",
+        "needs_web",
+        "loop_a",
+        "fivem",
+        "absent",
+        "Upper",
+    ]);
+    let why = |name: &str| {
+        host.failed
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, why)| why.clone())
+            .unwrap_or_else(|| panic!("{name} did not fail: {:?}", host.failed))
+    };
+    assert_eq!(
+        why("bad_script"),
+        "server.lua line 3: attempt to index a nil value (local 'x')"
+    );
+    assert_eq!(
+        why("bad_syntax"),
+        "server.lua line 1: this is not valid Lua: <name> expected near '('"
+    );
+    assert_eq!(
+        why("missing_file"),
+        format!(
+            "`server_scripts` names nope.lua, which does not exist in {}",
+            fixture.0.join("missing_file").display()
+        )
+    );
+    assert!(
+        why("web_page").starts_with(
+            "manifest.lua line 2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
+        ),
+        "{}",
+        why("web_page")
+    );
+    assert!(
+        why("needs_web")
+            .starts_with("it depends on `web_page`, which did not load: manifest.lua line 2"),
+        "{}",
+        why("needs_web")
+    );
+    assert!(
+        why("loop_a").contains("cycle (loop_a → loop_b → loop_a)"),
+        "{}",
+        why("loop_a")
+    );
+    assert!(
+        why("fivem").contains("has no manifest.lua; it has FiveM's fxmanifest.lua instead"),
+        "{}",
+        why("fivem")
+    );
+    assert_eq!(
+        why("absent"),
+        format!(
+            "there is no folder called `absent` in {}",
+            fixture.0.display()
+        )
+    );
+    assert!(why("Upper").contains("has capital letters"));
+    for (_, why) in &host.failed {
+        assert!(!why.contains("invalid session message"), "{why}");
+    }
+}

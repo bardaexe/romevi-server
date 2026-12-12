@@ -129,15 +129,40 @@ in-game framework) is released from romevi-client-artifacts.
 ## Resources and configuration
 
 `ensure resource_name` or `start resource_name` selects resources. Each resource
-folder has a `manifest.lua` naming its scripts, files and dependencies; the
-server reads those and ignores any other lines (such as `fx_version` or
-`author`). Dependencies start first, exactly once.
+folder has a `manifest.lua` naming its scripts, files and dependencies, in FiveM's
+words:
+
+```lua
+fx_version 'cerulean'            -- read and ignored, like game, author, version, lua54
+server_scripts { 'server/main.lua', 'server/db.lua' }
+client_script 'client/main.lua'
+shared_script 'config.lua'
+files { 'data/items.json' }      -- sent to players; .lua, .json and .txt only
+dependency 'base'
+```
+
+The server ignores other lines. Those that would do something in FiveM but not here
+(`ui_page`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
+`server_scirpt`) are logged as warnings with their line. Dependencies start first,
+exactly once. Paths are written out in full: no wildcards (`client/*.lua`) and no other
+resource's files (`@ox_lib/init.lua`; depend on the resource and use its exports). A
+FiveM resource's `fxmanifest.lua` is not read: convert the resource with
+[`tools/convert-fivem.py`](../tools/README.md).
 
 Resources never stop the server. A resource that cannot load (missing folder or
 file, broken manifest, a dependency that failed, the 8 MiB download limit) or
 whose script fails on start is reported on the console and left out; the others
 start normally, and players are never sent a resource that is not running.
-`refresh` loads the list again the same way.
+`refresh` loads the list again the same way. The report says what is wrong, in which
+file and on which line, for example:
+
+```text
+resource  error: chat did not start: manifest.lua line 9: in `files`, `html/index.html` is not a .lua, .json or .txt file; players' games can only be sent those (ROME VI has no NUI/HTML pages, streamed assets or other file types yet)
+resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `server_scripts` names money.lua, which does not exist in resources/[core]/money
+```
+
+`resources` on the console lists each resource with the same reason.
 
 `exec file.cfg` includes another file under the configuration directory; cycles,
 escaping includes and unknown directives fail startup with a file and line

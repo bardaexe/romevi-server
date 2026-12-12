@@ -1,0 +1,67 @@
+//! A script's failure in words for its author: which file, which line, what went wrong.
+use mlua::Error;
+
+/// `error`, raised while `resource` ran, as `server.lua line 3: attempt to index a nil value`.
+pub fn describe(resource: &str, error: &Error) -> String {
+    let (text, syntax) = match error {
+        Error::CallbackError { cause, .. } => return describe(resource, cause),
+        Error::WithContext { cause, .. } => return describe(resource, cause),
+        Error::SyntaxError { message, .. } => (message.clone(), true),
+        Error::RuntimeError(message) => (message.clone(), false),
+        Error::MemoryError(_) => {
+            return "it used more than 16 MiB of memory; keep less in Lua tables".to_owned();
+        }
+        Error::ExternalError(error) => return error.to_string(),
+        other => (other.to_string(), false),
+    };
+    if text.contains("resource instruction limit") {
+        return "a script ran too long without returning (100,000 Lua instructions); \
+                move long work into CreateThread and Wait between steps"
+            .to_owned();
+    }
+    if text.contains("top-level scripts cannot Wait") {
+        return "a script called Wait outside CreateThread; only threads can wait".to_owned();
+    }
+    let first = text.lines().next().unwrap_or_default();
+    let prefix = format!("{resource}/");
+    if let Some(rest) = first.strip_prefix(&prefix)
+        && let Some((file, rest)) = rest.split_once(':')
+        && let Some((line, message)) = rest.split_once(':')
+        && let Ok(line) = line.parse::<usize>()
+    {
+        let message = message.trim();
+        return if syntax {
+            format!("{file} line {line}: this is not valid Lua: {message}")
+        } else {
+            format!("{file} line {line}: {message}")
+        };
+    }
+    first.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::describe;
+
+    #[test]
+    fn failures_name_the_file_and_line() {
+        let runtime = mlua::Error::runtime("chat/server.lua:3: attempt to index a nil value");
+        assert_eq!(
+            describe("chat", &runtime),
+            "server.lua line 3: attempt to index a nil value"
+        );
+        let syntax = mlua::Error::SyntaxError {
+            message: "chat/client/main.lua:1: <name> expected near '('".into(),
+            incomplete_input: false,
+        };
+        assert_eq!(
+            describe("chat", &syntax),
+            "client/main.lua line 1: this is not valid Lua: <name> expected near '('"
+        );
+        assert!(
+            describe("chat", &mlua::Error::runtime("resource instruction limit"))
+                .contains("CreateThread")
+        );
+        assert_eq!(describe("chat", &mlua::Error::runtime("plain")), "plain");
+    }
+}

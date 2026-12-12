@@ -140,11 +140,13 @@ impl Host {
                 .iter()
                 .find(|d| !self.runtime.names().contains(*d))
             {
-                Some(dependency) => Err(format!("its dependency {dependency} did not start")),
+                Some(dependency) => {
+                    Err(format!("it depends on `{dependency}`, which did not start"))
+                }
                 None => self
                     .runtime
                     .start(&bundle.scripts, None)
-                    .map_err(|error| error.to_string()),
+                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
             };
             match started {
                 Ok(()) => {
@@ -685,7 +687,7 @@ impl Host {
 
     fn stop_one(&mut self, name: &str) -> anyhow::Result<()> {
         if !self.running(name) {
-            anyhow::bail!("{name} is not running");
+            anyhow::bail!("{name} is not running (`resources` lists what runs)");
         }
         if let Some(dependant) = self.bundles.iter().find(|b| {
             self.running(&b.client.info.name) && b.manifest.dependencies.iter().any(|d| d == name)
@@ -714,16 +716,21 @@ impl Host {
             .bundles
             .into_iter()
             .find(|b| b.client.info.name == name)
-            .ok_or_else(|| anyhow::anyhow!("there is no resource called {name}"))?;
+            .ok_or_else(|| anyhow::anyhow!("{name} did not load"))?;
         if let Some(missing) = bundle
             .manifest
             .dependencies
             .iter()
             .find(|d| !self.running(d))
         {
-            anyhow::bail!("{name} depends on {missing}; start it first");
+            anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
         }
-        self.runtime.start(&bundle.scripts, None)?;
+        self.runtime.start(&bundle.scripts, None).map_err(|error| {
+            anyhow::anyhow!(
+                "{name} did not start: {}",
+                romevi_script::describe_failure(name, &error)
+            )
+        })?;
         self.runtime
             .set_players(&self.players.values().cloned().collect::<Vec<_>>());
         info!("resource", "{name} started{}", describe(&bundle));

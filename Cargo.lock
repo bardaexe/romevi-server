@@ -1402,6 +1402,7 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "sha2",
+ "thiserror",
  "ureq",
  "x25519-dalek",
  "zeroize",

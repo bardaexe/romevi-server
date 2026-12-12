@@ -20,6 +20,7 @@ path = "src/bin/romevi-server.rs"
 
 [dependencies]
 anyhow.workspace = true
+thiserror.workspace = true
 ed25519-dalek = "2"
 zeroize = "1"
 clap.workspace = true

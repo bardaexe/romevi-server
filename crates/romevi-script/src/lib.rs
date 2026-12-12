@@ -3,6 +3,7 @@
 mod api;
 mod commands;
 mod exports;
+mod failure;
 pub mod manifest;
 pub mod native;
 mod output;
@@ -13,6 +14,7 @@ mod scheduler;
 mod spec;
 pub use api::COMMAND_EVENT;
 pub use commands::refusal;
+pub use failure::describe as describe_failure;
 pub use mlua;
 pub use presence::Presence;
 pub use runtime::{

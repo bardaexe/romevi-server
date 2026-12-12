@@ -30,36 +30,112 @@ pub struct FileEntry {
 }
 
 pub fn validate_name(name: &str) -> Result<(), Error> {
-    if name.is_empty()
-        || name.len() > 64
-        || !name
-            .bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
+    check_name(name).map_err(|_| Error::BadFrame)
+}
+
+pub fn validate_path(path: &str) -> Result<(), Error> {
+    check_path(path).map_err(|_| Error::BadFrame)
+}
+
+/// The extensions a player's game may be sent.
+pub const EXTENSIONS: [&str; 3] = [".lua", ".json", ".txt"];
+
+/// Why a resource name is refused, in words for whoever named it.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NameProblem {
+    #[error("a resource name cannot be empty")]
+    Empty,
+    #[error("`{0}` is longer than 64 characters")]
+    TooLong(String),
+    #[error("`{0}` has capital letters; resource names are lowercase (rename the folder to `{1}`)")]
+    Uppercase(String, String),
+    #[error("`{0}` contains `{1}`; resource names use lowercase letters, digits, `_` and `-` only")]
+    Character(String, char),
+}
+
+/// Why a file path in a resource is refused, in words for whoever wrote it.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum PathProblem {
+    #[error("`{0}` is longer than 192 characters")]
+    TooLong(String),
+    #[error("`{0}` has an empty folder name (a leading, trailing or doubled `/`)")]
+    Empty(String),
+    #[error(
+        "`{0}` uses `.` or `..`; paths are relative to the resource's folder and stay inside it"
+    )]
+    Dots(String),
+    #[error("`{0}` has a name ending in `.`, which Windows cannot store")]
+    TrailingDot(String),
+    #[error("`{0}` uses wildcards; list each file by its name (`client/main.lua`)")]
+    Wildcard(String),
+    #[error(
+        "`{0}` names another resource's file; ROME VI does not load `@resource/file` paths: \
+         add `dependency` on that resource and use its exports"
+    )]
+    OtherResource(String),
+    #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]
+    Character(String, char),
+    #[error(
+        "`{0}` is not a .lua, .json or .txt file; players' games can only be sent those \
+         (ROME VI has no NUI/HTML pages, streamed assets or other file types yet)"
+    )]
+    Extension(String),
+    #[error("`{0}` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)")]
+    Device(String),
+}
+
+/// As `validate_name`, saying what is wrong.
+pub fn check_name(name: &str) -> Result<(), NameProblem> {
+    if name.is_empty() {
+        return Err(NameProblem::Empty);
+    }
+    if name.len() > 64 {
+        return Err(NameProblem::TooLong(name.into()));
+    }
+    if let Some(c) = name
+        .chars()
+        .find(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-')))
     {
-        return Err(Error::BadFrame);
+        let lower = name.to_ascii_lowercase();
+        if c.is_ascii_uppercase() && check_name(&lower).is_ok() {
+            return Err(NameProblem::Uppercase(name.into(), lower));
+        }
+        return Err(NameProblem::Character(name.into(), c));
     }
     Ok(())
 }
 
-pub fn validate_path(path: &str) -> Result<(), Error> {
-    if path.len() > 192
-        || !path.split('/').all(|part| {
-            !part.is_empty()
-                && part != "."
-                && part != ".."
-                && !part.ends_with('.')
-                && part
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
-        })
-    {
-        return Err(Error::BadFrame);
+/// As `validate_path`, saying what is wrong.
+pub fn check_path(path: &str) -> Result<(), PathProblem> {
+    let owned = || path.to_owned();
+    if path.len() > 192 {
+        return Err(PathProblem::TooLong(owned()));
     }
-    if ![".lua", ".json", ".txt"]
-        .iter()
-        .any(|ext| path.ends_with(ext))
-    {
-        return Err(Error::BadFrame);
+    if path.starts_with('@') {
+        return Err(PathProblem::OtherResource(owned()));
+    }
+    if path.contains(['*', '?']) {
+        return Err(PathProblem::Wildcard(owned()));
+    }
+    for part in path.split('/') {
+        if part.is_empty() {
+            return Err(PathProblem::Empty(owned()));
+        }
+        if part == "." || part == ".." {
+            return Err(PathProblem::Dots(owned()));
+        }
+        if let Some(c) = part
+            .chars()
+            .find(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')))
+        {
+            return Err(PathProblem::Character(owned(), c));
+        }
+        if part.ends_with('.') {
+            return Err(PathProblem::TrailingDot(owned()));
+        }
+    }
+    if !EXTENSIONS.iter().any(|ext| path.ends_with(ext)) {
+        return Err(PathProblem::Extension(owned()));
     }
     // Reject Windows device aliases as caches are also used on Windows.
     for part in path.split('/') {
@@ -73,7 +149,7 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
                 && (stem.starts_with("COM") || stem.starts_with("LPT"))
                 && matches!(stem.as_bytes()[3], b'1'..=b'9'))
         {
-            return Err(Error::BadFrame);
+            return Err(PathProblem::Device(owned()));
         }
     }
     Ok(())
@@ -191,5 +267,21 @@ mod tests {
         assert_eq!(Event::parse(&event.token().unwrap()).unwrap(), event);
         assert!(Event::new("x", vec![serde_json::json!("x".repeat(MAX_PAYLOAD))]).is_err());
         assert!(Event::from_request("x", &encode(b"{}")).is_err());
+    }
+    #[test]
+    fn refusals_say_what_is_wrong() {
+        let path = |p: &str| check_path(p).unwrap_err().to_string();
+        assert!(path("html/index.html").contains("not a .lua, .json or .txt file"));
+        assert!(path("client/*.lua").contains("wildcards"));
+        assert!(path("@ox_lib/init.lua").contains("another resource's file"));
+        assert!(path("../server.lua").contains("`.` or `..`"));
+        assert!(path("my file.lua").contains("contains ` `"));
+        let name = |n: &str| check_name(n).unwrap_err().to_string();
+        assert_eq!(
+            name("PolyZone"),
+            "`PolyZone` has capital letters; resource names are lowercase (rename the folder to `polyzone`)"
+        );
+        assert!(name("my.res").contains("contains `.`"));
+        assert!(check_name("ox_lib").is_ok() && check_path("client/main.lua").is_ok());
     }
 }

@@ -242,7 +242,7 @@ impl Runtime {
         game: Option<Arc<dyn Game>>,
     ) -> mlua::Result<()> {
         let name = &bundle.info.name;
-        romevi_session::resource::validate_name(name).map_err(mlua::Error::external)?;
+        romevi_session::resource::check_name(name).map_err(mlua::Error::external)?;
         if self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource already started"));
         }
@@ -250,8 +250,9 @@ impl Runtime {
             bundle
                 .files
                 .get("manifest.lua")
-                .ok_or_else(|| mlua::Error::runtime("missing manifest"))?,
-        )?;
+                .ok_or_else(|| mlua::Error::runtime("the resource has no manifest.lua"))?,
+        )
+        .map_err(mlua::Error::external)?;
         let resource = Resource {
             vm: Sandbox::with_budget(Arc::clone(&self.budget))?,
             state: Arc::new(Mutex::new(State {

@@ -1,9 +1,15 @@
+//! `manifest.lua`: the files and dependencies of a resource, in FiveM's `fxmanifest.lua` words.
 use crate::sandbox::Sandbox;
+use romevi_session::resource::{check_name, check_path};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
+    fmt,
     sync::{Arc, Mutex},
 };
+
+/// The file every resource has.
+pub const FILE: &str = "manifest.lua";
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
@@ -12,88 +18,357 @@ pub struct Manifest {
     pub shared_scripts: Vec<String>,
     pub files: Vec<String>,
     pub dependencies: Vec<String>,
+    /// Lines that were read but do nothing here (`ui_page`, an unknown key...), each saying
+    /// where and why: worth a warning, not a refusal.
+    #[serde(default, skip)]
+    pub notes: Vec<String>,
+}
+
+/// Why a manifest cannot be used: the line, when known, and what is wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManifestError {
+    pub line: Option<usize>,
+    pub message: String,
+}
+
+impl ManifestError {
+    fn new(line: Option<usize>, message: impl Into<String>) -> Self {
+        Self {
+            line,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for ManifestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "{FILE} line {line}: {}", self.message),
+            None => write!(f, "{FILE}: {}", self.message),
+        }
+    }
+}
+
+impl std::error::Error for ManifestError {}
+
+/// The lists a manifest fills, each with its singular form (`client_script 'a.lua'`).
+const LISTS: [(&str, &str); 5] = [
+    ("client_scripts", "client_script"),
+    ("server_scripts", "server_script"),
+    ("shared_scripts", "shared_script"),
+    ("files", "file"),
+    ("dependencies", "dependency"),
+];
+
+/// FiveM manifest keys that change nothing here: read and ignored without a word.
+const QUIET: [&str; 14] = [
+    "fx_version",
+    "game",
+    "games",
+    "author",
+    "description",
+    "version",
+    "name",
+    "repository",
+    "lua54",
+    "use_fxv2_oal",
+    "use_experimental_fxv2_oal",
+    "rdr3_warning",
+    "node_version",
+    "convar_category",
+];
+
+/// FiveM manifest keys that mean something ROME VI does not do: ignored, with why.
+fn unsupported(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "ui_page" | "loadscreen" | "loadscreen_manual_shutdown" | "loadscreen_cursor" => {
+            "ROME VI has no NUI (HTML pages) yet"
+        }
+        "data_file" | "this_is_a_map" | "replace_level_meta" | "before_level_meta"
+        | "after_level_meta" => "ROME VI does not stream game data files or maps",
+        "export" | "exports" | "server_export" | "server_exports" => {
+            "exports are registered from scripts with `exports('name', function)`"
+        }
+        "provide" | "provides" => "a resource cannot stand in for another; depend on the real name",
+        "escrow_ignore" | "dependency_escrow" => "escrow (encrypted) resources cannot run here",
+        "server_only" | "clr_disable_task_scheduler" | "disable_lazy_natives" => {
+            "it has no meaning in ROME VI"
+        }
+        _ => return None,
+    })
+}
+
+#[derive(Default)]
+struct Reading {
+    lists: BTreeMap<&'static str, Vec<String>>,
+    notes: Vec<String>,
+    /// The first entry that cannot be used: the manifest stops there.
+    failure: Option<ManifestError>,
+}
+
+/// The manifest line that called into Rust (level 1: the caller of this function).
+fn line(lua: &mlua::Lua) -> Option<usize> {
+    lua.inspect_stack(1, |debug| debug.current_line()).flatten()
+}
+
+fn note(line: Option<usize>, message: String) -> String {
+    match line {
+        Some(line) => format!("{FILE} line {line}: {message}"),
+        None => format!("{FILE}: {message}"),
+    }
+}
+
+/// The closest of `names` to a mistyped key, if one is near.
+fn near<'a>(key: &str, names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    names
+        .into_iter()
+        .map(|name| (distance(key, name), name))
+        .filter(|(d, name)| *d <= 2.max(name.len() / 4))
+        .min()
+        .map(|(_, name)| name)
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let next = (row[j + 1] + 1)
+                .min(row[j] + 1)
+                .min(previous + usize::from(ca != *cb));
+            previous = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
+}
+
+/// What a Lua value is, in a sentence.
+fn kind(value: &mlua::Value) -> &'static str {
+    match value {
+        mlua::Value::Nil => "nothing (nil)",
+        mlua::Value::Boolean(_) => "a boolean",
+        mlua::Value::Integer(_) | mlua::Value::Number(_) => "a number",
+        mlua::Value::Table(_) => "a table",
+        mlua::Value::Function(_) => "a function",
+        _ => "a value of another kind",
+    }
+}
+
+/// One entry of a list, checked: why it cannot be used, if it cannot.
+fn check(list: &str, value: &str) -> Result<(), String> {
+    if list == "dependencies" {
+        return check_name(value).map_err(|why| format!("in `dependencies`, {why}"));
+    }
+    check_path(value).map_err(|why| format!("in `{list}`, {why}"))
+}
+
+/// A Lua error from running the manifest, as a line and a message.
+fn located(error: &mlua::Error) -> ManifestError {
+    let text = match error {
+        mlua::Error::SyntaxError { message, .. } => message.clone(),
+        mlua::Error::RuntimeError(message) => message.clone(),
+        mlua::Error::CallbackError { cause, .. } => return located(cause),
+        mlua::Error::MemoryError(_) => {
+            return ManifestError::new(None, "the manifest uses too much memory");
+        }
+        other => other.to_string(),
+    };
+    if text.contains("resource instruction limit") || text.contains("cannot Wait") {
+        return ManifestError::new(
+            None,
+            "the manifest ran too long; it should only list files (a loop that never ends?)",
+        );
+    }
+    // "manifest.lua:4: syntax error near 'is'"
+    let prefix = format!("{FILE}:");
+    if let Some(rest) = text.split_once(&prefix).map(|(_, rest)| rest)
+        && let Some((number, message)) = rest.split_once(':')
+        && let Ok(line) = number.trim().parse::<usize>()
+    {
+        let message = message.trim();
+        let message = if matches!(error, mlua::Error::SyntaxError { .. }) {
+            format!("this is not valid Lua: {message}")
+        } else {
+            message.to_owned()
+        };
+        return ManifestError::new(Some(line), message);
+    }
+    ManifestError::new(None, text)
 }
 
 impl Manifest {
-    pub fn parse(bytes: &[u8]) -> mlua::Result<Self> {
+    pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
+        Self::read(bytes).map_err(|error| match error {
+            Read::Manifest(error) => error,
+            Read::Lua(error) => {
+                ManifestError::new(None, format!("the manifest could not run: {error}"))
+            }
+        })
+    }
+
+    fn read(bytes: &[u8]) -> Result<Self, Read> {
         let vm = Sandbox::new()?;
-        let lists = Arc::new(Mutex::new(BTreeMap::<String, Vec<String>>::new()));
-        for name in [
-            "client_scripts",
-            "server_scripts",
-            "shared_scripts",
-            "files",
-            "dependencies",
-        ] {
-            let lists = Arc::clone(&lists);
-            let function = vm.lua.create_function(move |_, values: mlua::Value| {
-                let values = match values {
-                    mlua::Value::String(value) => vec![value.to_str()?.to_owned()],
-                    mlua::Value::Table(values) => values
-                        .sequence_values::<String>()
-                        .collect::<mlua::Result<Vec<_>>>()?,
-                    _ => return Err(mlua::Error::runtime("manifest entries must be strings")),
-                };
-                if values.len() > 64 {
-                    return Err(mlua::Error::runtime("too many manifest entries"));
-                }
-                let mut lists = lists
+        let reading = Arc::new(Mutex::new(Reading::default()));
+        for (name, singular) in LISTS {
+            let reading = Arc::clone(&reading);
+            let function = vm.lua.create_function(move |lua, values: mlua::Value| {
+                let at = line(lua);
+                let mut reading = reading
                     .lock()
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                lists.entry(name.into()).or_default().extend(values);
-                Ok(())
+                let mut notes = Vec::new();
+                let read = (|| {
+                    let values = match values {
+                        mlua::Value::String(value) => vec![value.to_string_lossy()],
+                        mlua::Value::Table(values) => {
+                            let mut list = Vec::new();
+                            for (index, value) in
+                                values.sequence_values::<mlua::Value>().enumerate()
+                            {
+                                match value.map_err(|error| error.to_string())? {
+                                    mlua::Value::String(value) => {
+                                        list.push(value.to_string_lossy())
+                                    }
+                                    other => {
+                                        return Err(format!(
+                                            "`{name}` entry {} is {}, not a quoted name",
+                                            index + 1,
+                                            kind(&other)
+                                        ));
+                                    }
+                                }
+                            }
+                            list
+                        }
+                        other => {
+                            return Err(format!(
+                                "`{singular}` takes a quoted name ('{}') or a list ({{ 'a', 'b' }}), not {}",
+                                if name == "dependencies" {
+                                    "other"
+                                } else {
+                                    "file.lua"
+                                },
+                                kind(&other)
+                            ));
+                        }
+                    };
+                    if values.len() > 64 {
+                        return Err(format!(
+                            "`{name}` lists {} entries at once; at most 64",
+                            values.len()
+                        ));
+                    }
+                    let mut kept = Vec::new();
+                    for value in values {
+                        // FiveM's server and game requirements ('/server:5848', '/onesync').
+                        if name == "dependencies" && value.starts_with('/') {
+                            notes.push(note(
+                                at,
+                                format!(
+                                    "dependency `{value}` is a FiveM server requirement; ignored"
+                                ),
+                            ));
+                            continue;
+                        }
+                        check(name, &value)?;
+                        kept.push(value);
+                    }
+                    Ok(kept)
+                })();
+                reading.notes.append(&mut notes);
+                match read {
+                    Ok(kept) => {
+                        reading.lists.entry(name).or_default().extend(kept);
+                        Ok(())
+                    }
+                    Err(message) => {
+                        let error = ManifestError::new(at, message);
+                        let text = error.to_string();
+                        reading.failure.get_or_insert(error);
+                        Err(mlua::Error::runtime(text))
+                    }
+                }
             })?;
             vm.lua.globals().set(name, function.clone())?;
-            let singular = match name {
-                "dependencies" => "dependency",
-                "files" => "file",
-                _ => name.trim_end_matches('s'),
-            };
             vm.lua.globals().set(singular, function)?;
         }
-        // Anything else a manifest says (fx_version, author, ui_page, data_file 'X' 'y', ...) is
-        // not ours to read: every unknown name is a call that does nothing and can be chained.
+        // Anything else a manifest says (fx_version, author, ui_page, data_file 'X' 'y', ...)
+        // is not ours to read: every unknown name is a call that does nothing and can be
+        // chained. Those that mean something here, or look like a typo, get a note.
         let ignore: mlua::Function = vm
             .lua
             .load("local ignore; ignore = function() return ignore end; return ignore")
             .eval()?;
         let unknown = vm.lua.create_table()?;
+        let notes = Arc::clone(&reading);
         unknown.set(
             "__index",
             vm.lua
-                .create_function(move |_, _: mlua::MultiValue| Ok(ignore.clone()))?,
+                .create_function(move |lua, (_, key): (mlua::Value, mlua::Value)| {
+                    let key = match key {
+                        mlua::Value::String(key) => key.to_string_lossy(),
+                        _ => return Ok(ignore.clone()),
+                    };
+                    if QUIET.contains(&key.as_str()) {
+                        return Ok(ignore.clone());
+                    }
+                    let message = match unsupported(&key) {
+                        Some(why) => format!("`{key}` is ignored: {why}"),
+                        None => {
+                            let names = LISTS
+                                .iter()
+                                .flat_map(|(plural, singular)| [*plural, *singular]);
+                            match near(&key, names) {
+                                Some(near) => {
+                                    format!("unknown key `{key}` (did you mean `{near}`?); ignored")
+                                }
+                                None => format!("unknown key `{key}`; ignored"),
+                            }
+                        }
+                    };
+                    if let Ok(mut reading) = notes.lock()
+                        && reading.notes.len() < 32
+                    {
+                        let at = line(lua);
+                        reading.notes.push(note(at, message));
+                    }
+                    Ok(ignore.clone())
+                })?,
         )?;
         vm.lua.globals().set_metatable(Some(unknown))?;
-        vm.exec(bytes, "@manifest.lua")?;
-        let mut lists = lists
+        let ran = vm.exec(bytes, &format!("@{FILE}"));
+        let mut reading = reading
             .lock()
             .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if let Some(failure) = reading.failure.take() {
+            return Err(Read::Manifest(failure));
+        }
+        if let Err(error) = ran {
+            return Err(Read::Manifest(located(&error)));
+        }
+        let mut take = |name| reading.lists.remove(name).unwrap_or_default();
         let result = Self {
-            client_scripts: lists.remove("client_scripts").unwrap_or_default(),
-            server_scripts: lists.remove("server_scripts").unwrap_or_default(),
-            shared_scripts: lists.remove("shared_scripts").unwrap_or_default(),
-            files: lists.remove("files").unwrap_or_default(),
-            dependencies: lists.remove("dependencies").unwrap_or_default(),
+            client_scripts: take("client_scripts"),
+            server_scripts: take("server_scripts"),
+            shared_scripts: take("shared_scripts"),
+            files: take("files"),
+            dependencies: take("dependencies"),
+            notes: std::mem::take(&mut reading.notes),
         };
-        for path in result
-            .client_scripts
-            .iter()
-            .chain(&result.server_scripts)
-            .chain(&result.shared_scripts)
-            .chain(&result.files)
-        {
-            romevi_session::resource::validate_path(path).map_err(mlua::Error::external)?;
-        }
-        for dependency in &result.dependencies {
-            romevi_session::resource::validate_name(dependency).map_err(mlua::Error::external)?;
-        }
-        if result.client_scripts.len()
+        let count = result.client_scripts.len()
             + result.server_scripts.len()
             + result.shared_scripts.len()
-            + result.files.len()
-            > 63
-        {
-            return Err(mlua::Error::runtime("resource file limit"));
+            + result.files.len();
+        if count > 63 {
+            return Err(Read::Manifest(ManifestError::new(
+                None,
+                format!(
+                    "it lists {count} files; a resource has at most 63 (the manifest is the 64th)"
+                ),
+            )));
         }
         Ok(result)
     }
@@ -114,6 +389,17 @@ impl Manifest {
             manifest.push_str("}\n");
         }
         Ok(manifest.into_bytes())
+    }
+}
+
+enum Read {
+    Manifest(ManifestError),
+    Lua(mlua::Error),
+}
+
+impl From<mlua::Error> for Read {
+    fn from(error: mlua::Error) -> Self {
+        Self::Lua(error)
     }
 }
 
@@ -153,5 +439,58 @@ mod tests {
             Manifest::parse(client.as_bytes()).unwrap().client_scripts,
             ["client.lua"]
         );
+    }
+
+    #[test]
+    fn refusals_name_the_line_and_what_is_wrong() {
+        let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
+        assert_eq!(
+            error(
+                "fx_version 'cerulean'\nclient_script 'client.lua'\nfiles {\n 'html/index.html',\n}"
+            ),
+            "manifest.lua line 3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
+             players' games can only be sent those (ROME VI has no NUI/HTML pages, streamed assets \
+             or other file types yet)"
+        );
+        assert!(
+            error("\n\nshared_script '@ox_lib/init.lua'")
+                .starts_with("manifest.lua line 3: in `shared_scripts`, `@ox_lib/init.lua` names another resource's file")
+        );
+        assert!(
+            error("client_scripts { 'client/*.lua' }")
+                .contains("line 1: in `client_scripts`, `client/*.lua` uses wildcards")
+        );
+        assert!(
+            error("dependency 'PolyZone'")
+                .contains("line 1: in `dependencies`, `PolyZone` has capital letters")
+        );
+        assert_eq!(
+            error("server_script 'server.lua'\nthis is not lua"),
+            "manifest.lua line 2: this is not valid Lua: syntax error near 'is'"
+        );
+        assert_eq!(
+            error("server_scripts { 'a.lua', 42 }"),
+            "manifest.lua line 1: `server_scripts` entry 2 is a number, not a quoted name"
+        );
+        assert!(error("while true do end").contains("ran too long"));
+        assert!(error("error('nope')").starts_with("manifest.lua line 1: nope"));
+    }
+
+    #[test]
+    fn ignored_lines_that_matter_are_noted_with_their_line() {
+        let manifest = Manifest::parse(
+            b"fx_version 'cerulean'\ngames { 'gta5' }\nui_page 'html/index.html'\nserver_scirpt 'x.lua'\ndependency '/server:5848'\nprovide 'mysql-async'",
+        )
+        .unwrap();
+        assert_eq!(
+            manifest.notes,
+            [
+                "manifest.lua line 3: `ui_page` is ignored: ROME VI has no NUI (HTML pages) yet",
+                "manifest.lua line 4: unknown key `server_scirpt` (did you mean `server_script`?); ignored",
+                "manifest.lua line 5: dependency `/server:5848` is a FiveM server requirement; ignored",
+                "manifest.lua line 6: `provide` is ignored: a resource cannot stand in for another; depend on the real name",
+            ]
+        );
+        assert!(manifest.server_scripts.is_empty() && manifest.dependencies.is_empty());
     }
 }
