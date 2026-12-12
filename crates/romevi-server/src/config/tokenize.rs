@@ -1,7 +1,7 @@
 //! server.cfg quoting, escapes and comments; never executes its input.
 use anyhow::bail;
 
-pub(super) fn words(line: &str) -> anyhow::Result<Vec<String>> {
+pub(crate) fn words(line: &str) -> anyhow::Result<Vec<String>> {
     let mut result = Vec::new();
     let mut word = String::new();
     let mut quoted = None;

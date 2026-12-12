@@ -195,7 +195,12 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 
 `exec file.cfg` includes another file under the configuration directory; cycles,
 escaping includes and unknown directives fail startup with a file and line
-number. CLI options override settings. server.cfg is the only start list; a
+number. On the console (and from a resource's `ExecuteCommand`, with `command.exec`
+allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as console
+commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
+the rest take effect at once, and each line is shown as it runs. Lines only read at
+start (`endpoint_add_tcp`, `set license_key`...) are refused with a note; a file cannot
+leave server.cfg's folder or nest more than 8 deep. CLI options override settings. server.cfg is the only start list; a
 server with no `ensure` lines starts without resources. The `resources/` folder
 is yours and is not tracked by git.
 
@@ -270,6 +275,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | The server.cfg settings, changed live |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `GetConvar` |
 | `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |
+| `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line, as console commands |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 `verbosity debug resource` shows more for one topic only; `verbosity default resource`

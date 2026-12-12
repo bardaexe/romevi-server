@@ -142,6 +142,8 @@ struct Shared {
     console: std::sync::RwLock<console::Catalog>,
     /// Variables resources read with `GetConvar` (server.cfg `set`, the console's `set`).
     convars: romevi_script::Convars,
+    /// The folder server.cfg is in: where the console's `exec` finds files.
+    config_directory: std::sync::OnceLock<std::path::PathBuf>,
     /// The Discord presence resources set, by player, as the launcher reads it in the lease's
     /// answers (romevi-script `presence.rs`). The resource host keeps it current.
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
@@ -193,6 +195,7 @@ impl Server {
             permissions: Default::default(),
             console: Default::default(),
             convars: Default::default(),
+            config_directory: std::sync::OnceLock::new(),
             presence: Default::default(),
             started: Instant::now(),
             address: listener.local_addr()?,

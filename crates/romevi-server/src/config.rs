@@ -7,7 +7,7 @@ use std::{
 };
 mod tokenize;
 mod values;
-use tokenize::words;
+pub(crate) use tokenize::words;
 #[derive(Debug, Default)]
 pub struct Settings {
     pub directory: Option<SocketAddr>,
@@ -15,6 +15,8 @@ pub struct Settings {
     pub listen: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,
     pub capacity: Option<usize>,
+    /// The folder server.cfg is in: where `exec` finds files, on the console too.
+    pub config_directory: PathBuf,
     /// The `resources` folder beside server.cfg; not configurable.
     pub resources: PathBuf,
     pub starts: Vec<String>,
@@ -71,6 +73,7 @@ impl Settings {
         let root = path.parent().context("server.cfg directory")?;
         let mut settings = Self::default();
         settings.file(root, &path, &mut Vec::new())?;
+        settings.config_directory = root.to_path_buf();
         settings.resources = root.join("resources");
         let db = root.join("db");
         settings.accounts = db.join("profiles.redb");

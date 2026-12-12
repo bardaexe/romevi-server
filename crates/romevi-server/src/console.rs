@@ -164,6 +164,21 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 false,
             ),
             b(
+                "exec",
+                &[],
+                "Server",
+                spec(
+                    "Run a .cfg file's lines as console commands",
+                    vec![param(
+                        "file",
+                        String,
+                        false,
+                        "A file in server.cfg's folder, such as permissions.cfg",
+                    )],
+                ),
+                false,
+            ),
+            b(
                 "players",
                 &["who"],
                 "Players",
@@ -660,6 +675,7 @@ fn run(shared: &Arc<Shared>, name: &str, args: &[&str]) -> Flow {
         "players" => players(shared),
         "admins" => admins(shared),
         "admin" => admin(shared, args[0], args[1]),
+        "exec" => return exec(shared, args[0]),
         "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
             permission(shared, &format!("{name} {}", args.join(" ")))
         }
@@ -989,6 +1005,96 @@ fn admin(shared: &Shared, action: &str, account: &str) {
     }
 }
 
+/// server.cfg lines that only mean something when the server starts.
+const START_ONLY: [&str; 2] = ["endpoint_add_tcp", "endpoint_add_udp"];
+
+thread_local! {
+    /// How deep `exec` runs files that `exec` others: a file cannot run itself forever.
+    static EXEC_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `exec file.cfg`: each line of a file in server.cfg's folder, as if typed here. Settings
+/// change live; ensure, add_ace and the rest work as on the console.
+fn exec(shared: &Arc<Shared>, file: &str) -> Flow {
+    let Some(directory) = shared.config_directory.get() else {
+        fail("this server has no server.cfg folder to read files from");
+        return Flow::Continue;
+    };
+    let read = (|| {
+        let root = directory
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", directory.display()))?;
+        let path = root.join(file);
+        if !path.is_file() {
+            return Err(format!(
+                "there is no file {file} in {} (exec reads files in server.cfg's folder)",
+                directory.display()
+            ));
+        }
+        let path = path.canonicalize().map_err(|e| format!("{file}: {e}"))?;
+        if !path.starts_with(&root) {
+            return Err(format!("{file} is outside server.cfg's folder"));
+        }
+        if std::fs::metadata(&path)
+            .map_err(|e| format!("{file}: {e}"))?
+            .len()
+            > 65536
+        {
+            return Err(format!("{file} is over 64 KiB"));
+        }
+        std::fs::read_to_string(&path).map_err(|e| format!("{file} could not be read: {e}"))
+    })();
+    let text = match read {
+        Ok(text) => text,
+        Err(why) => {
+            fail(&why);
+            return Flow::Continue;
+        }
+    };
+    if EXEC_DEPTH.get() >= 8 {
+        fail(&format!(
+            "{file}: exec goes more than 8 files deep (does a file exec itself?)"
+        ));
+        return Flow::Continue;
+    }
+    EXEC_DEPTH.set(EXEC_DEPTH.get() + 1);
+    let mut ran = 0;
+    let mut flow = Flow::Continue;
+    for (index, line) in text.lines().enumerate() {
+        let words = match crate::config::words(line) {
+            Ok(words) => words,
+            Err(error) => {
+                fail(&format!("{file}:{}: {error}", index + 1));
+                continue;
+            }
+        };
+        let Some(first) = words.first() else {
+            continue;
+        };
+        if START_ONLY.contains(&first.as_str()) {
+            fail(&format!(
+                "{file}:{}: {first} is read when the server starts; change it in server.cfg and restart",
+                index + 1
+            ));
+            continue;
+        }
+        let command = words.join(" ");
+        say(&paint(DIM, &format!("  {file}:{} › {command}", index + 1)));
+        ran += 1;
+        if let Flow::Quit = execute(shared, &command) {
+            flow = Flow::Quit;
+            break;
+        }
+    }
+    EXEC_DEPTH.set(EXEC_DEPTH.get() - 1);
+    info!(
+        "setting",
+        "ran {file} ({ran} line{})",
+        if ran == 1 { "" } else { "s" }
+    );
+    flow
+}
+
 /// `add_ace`, `remove_ace`, `add_principal`, `remove_principal`: until the server restarts.
 fn permission(shared: &Shared, line: &str) {
     let change = match ace::Change::parse(line) {
@@ -1295,6 +1401,11 @@ impl crate::Server {
         self.shared.slot_limit.store(limit, Ordering::Release);
     }
 
+    /// The folder server.cfg is in: the console's `exec` reads files there.
+    pub fn set_config_directory(&self, directory: PathBuf) {
+        let _ = self.shared.config_directory.set(directory);
+    }
+
     /// Variables from server.cfg, for resources' GetConvar.
     pub fn set_convars(&self, variables: impl IntoIterator<Item = (String, String)>) {
         if let Ok(mut store) = self.shared.convars.write() {
@@ -1539,6 +1650,29 @@ mod tests {
         wait("a category starts what is inside", &|| {
             state("waver") == Some(State::Running)
         });
+        // exec runs a .cfg file's lines, nested files too, and stays in server.cfg's folder.
+        server.set_config_directory(root.clone());
+        std::fs::write(
+            root.join("live.cfg"),
+            "# settings, changed live\nset motd \"hello world\" // a comment\n\
+             add_ace group.mod command.kick allow\nendpoint_add_tcp \"0.0.0.0:1\"\nexec more.cfg\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("more.cfg"), "add_principal player.7 group.mod\n").unwrap();
+        std::fs::write(root.join("loop.cfg"), "exec loop.cfg\n").unwrap();
+        assert!(matches!(execute(&shared, "exec live.cfg"), Flow::Continue));
+        assert_eq!(shared.convars.read().unwrap()["motd"], "hello world");
+        assert!(allowed("player.7", "command.kick"));
+        execute(&shared, "exec loop.cfg");
+        let outside = root.with_file_name(format!("romevi-outside-{}.cfg", std::process::id()));
+        std::fs::write(&outside, "set escaped yes\n").unwrap();
+        execute(
+            &shared,
+            &format!("exec ../{}", outside.file_name().unwrap().to_str().unwrap()),
+        );
+        std::fs::remove_file(&outside).unwrap();
+        assert!(!shared.convars.read().unwrap().contains_key("escaped"));
+        execute(&shared, "exec missing.cfg");
         assert!(matches!(execute(&shared, "exit"), Flow::Quit));
         assert!(
             server
