@@ -1,0 +1,49 @@
+"""Tests for next-build.py: python -m unittest discover -s scripts -p "test_*.py"."""
+
+import importlib.util
+import pathlib
+import unittest
+
+spec = importlib.util.spec_from_file_location("next_build", pathlib.Path(__file__).with_name("next-build.py"))
+nb = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(nb)
+
+
+def rel(channel, version, source=None, platform="windows"):
+    return {"channel": channel, "platform": platform, "version": version, "source": source}
+
+
+class Pick(unittest.TestCase):
+    def test_the_first_build_is_1_and_old_versions_do_not_count(self):
+        old = [rel("release", "0.1.18"), rel("dev", "0.1.1")]
+        self.assertEqual(nb.pick(old, "dev", "a+s"), ("1", "a+s", [], ""))
+
+    def test_one_count_across_every_channel(self):
+        listed = [rel("alpha", "7", "x+s"), rel("dev", "9", "y+s"), rel("release", "5", "z+s")]
+        self.assertEqual(nb.pick(listed, "dev", "n+s")[0], "10")
+        self.assertEqual(nb.pick(listed, "release", "n+s")[0], "10")
+
+    def test_a_promoted_build_keeps_its_number_and_its_framework(self):
+        listed = [rel("dev", "12", "c2+s9"), rel("dev", "11", "c1+s1")]
+        # c1 goes on to Alpha while the framework has moved to s9: still build 11, built from s1.
+        self.assertEqual(nb.pick(listed, "alpha", "c1+s9"), ("11", "c1+s1", [], ""))
+        # Not backwards: a Release commit reaching Dev later is a new build there.
+        listed = [rel("release", "4", "r+s")]
+        self.assertEqual(nb.pick(listed, "dev", "r+s2")[0], "5")
+
+    def test_a_rerun_keeps_the_number_and_skips_platforms_already_published(self):
+        listed = [rel("release", "3", "abc", "windows"), rel("release", "2", "old", "windows")]
+        self.assertEqual(nb.pick(listed, "release", "abc", ["windows", "linux"]), ("3", "abc", ["windows"], "old"))
+
+    def test_dev_rebuilds_with_a_newer_framework_get_a_new_number(self):
+        listed = [rel("dev", "4", "c+s1")]
+        self.assertEqual(nb.pick(listed, "dev", "c+s2")[:2], ("5", "c+s2"))
+
+    def test_previous_is_the_channels_build_before_this_commit(self):
+        listed = [rel("beta", "6", "b6+s"), rel("dev", "8", "d8+s"), rel("beta", "3", "b3+s")]
+        self.assertEqual(nb.pick(listed, "beta", "new+s")[3], "b6")
+        self.assertEqual(nb.pick(listed, "beta", "b6+s")[3], "b3")
+
+
+if __name__ == "__main__":
+    unittest.main()

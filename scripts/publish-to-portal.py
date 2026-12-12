@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Publish a file on the portal's Downloads page (and to the launcher's updater).
 
-    python scripts/publish-release.py <product> <channel> <platform> <version> <file> [--notes FILE]
+    python scripts/publish-release.py <product> <channel> <platform> <version> <file> [--notes FILE] [--source COMMITS]
     python scripts/publish-release.py notes <release id> <notes FILE>   (replace a release's notes)
 
 product: launcher | build | server; channel: release | beta | alpha | dev;
-platform: windows | linux | macos | any. The file is published under its own name.
+platform: windows | linux | macos | any. The file is published under its own name. --source
+records what it was built from (scripts/next-build.py numbers builds by it).
 
 Asks the API for an upload link, sends the file straight to storage, then registers it with
 its size and SHA-256. Needs PORTAL_RELEASE_TOKEN (the environment, or deploy/.env) and talks to
@@ -55,6 +56,11 @@ def main(argv):
         at = argv.index("--notes")
         notes = Path(argv[at + 1]).read_text(encoding="utf-8")
         del argv[at : at + 2]
+    source = None
+    if "--source" in argv:
+        at = argv.index("--source")
+        source = argv[at + 1]
+        del argv[at : at + 2]
     token = setting("PORTAL_RELEASE_TOKEN")
     if not token:
         sys.exit("PORTAL_RELEASE_TOKEN is not set (environment or deploy/.env)")
@@ -85,7 +91,7 @@ def main(argv):
         except urllib.error.HTTPError as error:
             sys.exit(f"upload: HTTP {error.code} {error.read().decode(errors='replace')[:400]}")
 
-    release = call("POST", f"{api}/releases", token, {**kind, "storage_key": link["storage_key"], "size": size, "sha256": digest.hexdigest(), "notes": notes})
+    release = call("POST", f"{api}/releases", token, {**kind, "storage_key": link["storage_key"], "size": size, "sha256": digest.hexdigest(), "notes": notes, "source": source})
     print(f"published {product} {version} ({channel}, {platform}): {release['id']}")
 
 

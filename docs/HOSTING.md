@@ -122,9 +122,10 @@ command per line from standard input and prints the log without colours. Stop th
 `auth-key` or a backup: only one process may open the account database.
 
 Releases: each push to `main` that changes the server builds the Windows and Linux packages
-and publishes each on the portal under the next server version (`server-v*` tags;
-`.github/workflows/release.yml`). Each platform publishes on its own, on the same count, so a
-version can have one or both; **Run workflow** on GitHub can build just one. It needs the
+and publishes each on the portal as the next server build: builds are numbered 1, 2, 3, ...
+(`scripts/next-build.py`, `.github/workflows/release.yml`). Each platform publishes on its own
+under the same number, so a build can have one or both; **Run workflow** on GitHub can build
+just one, and running it again for the same commit publishes only what that build lacks. It needs the
 repository secret `PORTAL_RELEASE_TOKEN`. The game client (the runtime, with this repository's
 in-game framework) is released from romevi-client-artifacts.
 
