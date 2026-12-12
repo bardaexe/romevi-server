@@ -34,6 +34,8 @@ pub(super) struct Host {
     assets: catalog::Assets,
     /// Resources that did not load or start, and why. They are left out; everything else runs.
     pub failed: Vec<(String, String)>,
+    /// The Discord presence last handed to the launcher leases, by player.
+    presence: BTreeMap<u64, serde_json::Value>,
 }
 
 impl Drop for Host {
@@ -109,6 +111,7 @@ impl Host {
             starts,
             assets,
             failed: Vec::new(),
+            presence: BTreeMap::new(),
         };
         host.start_loaded(loaded);
         if let Some(shared) = host.world.as_ref().and_then(std::sync::Weak::upgrade) {
@@ -602,7 +605,32 @@ impl Host {
                 "cleaning up resource population failed: {error:#}"
             );
         }
+        self.publish_presence();
         drops
+    }
+
+    /// Hands the players' Discord presence to the launcher leases (launcher.rs), when it changed.
+    fn publish_presence(&mut self) {
+        let now: BTreeMap<u64, serde_json::Value> = self
+            .players
+            .keys()
+            .filter_map(|id| Some((*id, self.runtime.presence(*id)?.to_json())))
+            .collect();
+        if now == self.presence {
+            return;
+        }
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade)
+            && let Ok(mut board) = shared.presence.lock()
+        {
+            board.clone_from(&now);
+        }
+        self.presence = now;
+    }
+
+    /// The Discord presence the leases are handed now, by player.
+    #[cfg(test)]
+    pub fn presence(&self) -> &BTreeMap<u64, serde_json::Value> {
+        &self.presence
     }
 
     pub fn console(&mut self, line: &str) -> anyhow::Result<()> {

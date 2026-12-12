@@ -444,3 +444,35 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
     // Kicking is an admin command too.
     assert_eq!(run(&mut host, 1, "/kick 2 no")[0].0, "romevi:commandReply");
 }
+
+#[test]
+fn the_presence_resources_set_is_handed_to_the_leases_per_player() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "presence",
+        "server_script 'server.lua'",
+        r#"
+        SetRichPresence(-1, "In the city")
+        AddEventHandler("playerJoining", function()
+            SetDiscordRichPresenceDetails(source, "Just arrived")
+        end)
+        "#,
+    );
+    let mut host = fixture.host(&["presence"]);
+    host.players(vec![player(1), player(2)]);
+    host.outgoing();
+    let presence = host.presence();
+    assert_eq!(
+        presence.get(&1),
+        Some(&serde_json::json!({ "details": "Just arrived", "state": "In the city" }))
+    );
+    assert_eq!(presence.len(), 2);
+    // A player who left is no longer handed anything; one who stays keeps theirs.
+    host.players(vec![player(1)]);
+    host.outgoing();
+    assert_eq!(host.presence().keys().copied().collect::<Vec<_>>(), [1]);
+    // The resource stopped: nothing is left.
+    host.console("stop presence").unwrap();
+    host.outgoing();
+    assert!(host.presence().is_empty());
+}

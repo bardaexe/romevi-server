@@ -130,6 +130,8 @@ pub(crate) struct State {
     pub specs: BTreeMap<String, crate::CommandSpec>,
     /// Hooks registered since the server last read them.
     pub hooks: Vec<Hook>,
+    /// The Discord presence this resource set, by player (`-1`: everyone; presence.rs).
+    pub presence: BTreeMap<i64, crate::Presence>,
 }
 
 impl State {
@@ -262,6 +264,7 @@ impl Runtime {
                 commands: BTreeMap::new(),
                 specs: BTreeMap::new(),
                 hooks: Vec::new(),
+                presence: BTreeMap::new(),
             })),
             game: game.clone(),
         };
@@ -350,8 +353,30 @@ impl Runtime {
         for resource in self.resources.values() {
             if let Ok(mut state) = resource.state.lock() {
                 state.players = players.to_vec();
+                // A player who left takes their presence with them.
+                state.presence.retain(|target, _| {
+                    *target == crate::presence::EVERYONE
+                        || players.iter().any(|p| i64::try_from(p.id) == Ok(*target))
+                });
             }
         }
+    }
+
+    /// The Discord presence the running resources set for `player`: everyone's first, then the
+    /// player's own, each across resources in name order. None when they set nothing.
+    pub fn presence(&self, player: u64) -> Option<crate::Presence> {
+        let player = i64::try_from(player).ok()?;
+        let mut merged = crate::Presence::default();
+        for target in [crate::presence::EVERYONE, player] {
+            for resource in self.resources.values() {
+                if let Ok(state) = resource.state.lock()
+                    && let Some(layer) = state.presence.get(&target)
+                {
+                    merged.overlay(layer);
+                }
+            }
+        }
+        (!merged.is_empty()).then_some(merged)
     }
 
     pub fn dispatch(&mut self, event: &Event, source: Option<u64>) {

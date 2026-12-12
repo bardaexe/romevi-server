@@ -6,6 +6,7 @@ mod exports;
 pub mod manifest;
 pub mod native;
 mod output;
+pub mod presence;
 mod runtime;
 mod sandbox;
 mod scheduler;
@@ -13,6 +14,7 @@ mod spec;
 pub use api::COMMAND_EVENT;
 pub use commands::refusal;
 pub use mlua;
+pub use presence::Presence;
 pub use runtime::{
     CommandInfo, Convars, Dispatched, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer, Side,
 };

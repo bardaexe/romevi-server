@@ -72,6 +72,8 @@ spawn points are all resources. It gives them these:
   `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player; their game gets
   `romevi:teleport` with `[x, y, z]`.
+- **Discord.** The `SetRichPresence` family sets what a player's Discord profile shows
+  while they play here. See [Discord Rich Presence](#discord-rich-presence).
 
 Event names starting `romevi:` belong to the server.
 
@@ -246,6 +248,63 @@ server), `resource`, `boolean` or `text` (the rest of the line; last only).
 a param to those words. Options are `--name` flags, or `--name value` /
 `--name=value` when they have a `value`. Names are letters, digits, `_` and `-`.
 `source` is `0` when the console runs the command.
+
+## Discord Rich Presence
+
+Players who run Discord see ROME VI on their profile (the launcher's "Show what I'm
+playing on Discord", on by default). On your server it shows, with no work from you,
+the server's name, "Playing online" with the player count (3 of 32), how long they
+have played, and a **View server** button to the server's page on the portal.
+Server scripts can replace any part of it, for everyone or for one player:
+
+| Function | Sets |
+|---|---|
+| `SetDiscordAppId(player, id)` | Your own Discord application: its name shows as "Playing ...", and the images name its assets |
+| `SetDiscordRichPresenceDetails(player, text)` | The first line (default: the server's name) |
+| `SetRichPresence(player, text)` | The second line (default: "Playing online") |
+| `SetDiscordRichPresenceAsset(player, key)` | The large image: an asset key of the application, or an `https://` image address |
+| `SetDiscordRichPresenceAssetText(player, text)` | The large image's hover text |
+| `SetDiscordRichPresenceAssetSmall(player, key)` | The small image |
+| `SetDiscordRichPresenceAssetSmallText(player, text)` | The small image's hover text |
+| `SetDiscordRichPresenceAction(player, index, label, url)` | Button `0` or `1`: a label and an `https://` address; `nil, nil` removes it |
+| `ClearDiscordRichPresence(player)` | Removes everything this resource set for `player` |
+
+`player` is a player's id (`source`) or `-1` for everyone, now and later. A player's
+own values win over everyone's; between resources, the later name in alphabetical
+order wins a field both set. `nil` or `""` clears a field. The names follow FiveM's
+client functions, with the player first because they run in server scripts.
+
+```lua
+-- Everyone: the server's own lines and a link to its Discord.
+SetRichPresence(-1, "Roleplay in Vice City")
+SetDiscordRichPresenceAction(-1, 0, "Join our Discord", "https://discord.gg/example")
+
+-- One player: their job, as a small picture from your own application.
+SetDiscordAppId(-1, "123456789012345678")
+SetDiscordRichPresenceAsset(-1, "logo")
+AddEventHandler("job:changed", function(player, job)
+  SetRichPresence(player, "On duty: " .. job)
+  SetDiscordRichPresenceAssetSmall(player, job)        -- an asset named like the job
+  SetDiscordRichPresenceAssetSmallText(player, job)
+end)
+```
+
+Rules, checked when you call (a broken one raises an error naming it):
+
+- Texts are 2 to 128 characters, without control characters.
+- An application id is the 17 to 20 digits shown at discord.com/developers/applications.
+  With your own application, upload its art under Rich Presence › Art Assets; ROME VI's
+  logo is not one of its assets, so set your own large image.
+- Images are asset keys (letters, digits, `_`, `-`, `.`) or `https://` addresses, at most
+  256 characters.
+- Up to two buttons; a label is 1 to 32 characters, an address `https://` and at most
+  512 characters. Discord shows buttons to others, never to the player themselves.
+
+Setting a value costs nothing on the server; the player's launcher reads it every two
+seconds and sends a change to Discord at most once every 15 seconds, the latest one
+winning (Discord's own limit). A player's values go when they leave and a resource's
+when it stops, and whatever is left unset is ROME VI's again. Client scripts have no
+presence functions: send values from the server.
 
 ## Persistence and shared world
 

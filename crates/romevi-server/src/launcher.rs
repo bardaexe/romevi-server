@@ -45,6 +45,10 @@ impl Registry {
             })
         })
     }
+    /// The player the lease's game joined as, once it did.
+    fn bound(&self, token: &str) -> Option<PlayerId> {
+        self.0.lock().ok()?.get(token)?.bound
+    }
     pub(crate) fn bind(&self, token: &str, id: PlayerId) -> Result<(), Error> {
         let mut leases = self.0.lock().map_err(|_| Error::Launcher)?;
         let lease = leases
@@ -178,7 +182,10 @@ impl Shared {
                             Err(error) => return Err(error),
                         }
                         sequence = next;
-                        serde_json::json!({"sequence":sequence,"ttl_ms":LIFE.as_millis()})
+                        let mut reply =
+                            serde_json::json!({"sequence":sequence,"ttl_ms":LIFE.as_millis()});
+                        self.lease_news(&current.token, &mut reply);
+                        reply
                     }
                     Some("close") if owner.is_some() => {
                         drop(owner.take());
@@ -199,6 +206,21 @@ impl Shared {
                 return Ok(());
             }
             frame = wire.read()?;
+        }
+    }
+    /// What the launcher shows on the player's Discord (its discord.rs): the player count, the
+    /// slots, and the presence the resources set for the lease's player.
+    fn lease_news(&self, token: &str, reply: &mut Value) {
+        if let Ok(info) = self.public_info() {
+            reply["players"] = info.players.into();
+            reply["capacity"] = info.capacity.into();
+        }
+        if let Some(presence) = self
+            .launchers
+            .bound(token)
+            .and_then(|id| self.presence.lock().ok()?.get(&id.get()).cloned())
+        {
+            reply["presence"] = presence;
         }
     }
     fn open_launcher(&self, frame: &str) -> Result<([u8; 32], ChaCha20Poly1305, Value), Error> {
@@ -363,6 +385,42 @@ mod tests {
                 ))
                 .is_ok()
         );
+    }
+    #[test]
+    fn a_ping_tells_the_launcher_the_count_and_its_players_presence() {
+        let server = account_server(crate::accounts::Store::in_memory());
+        let token = server.shared.launchers.issue(Some(7)).unwrap();
+        let presence = serde_json::json!({ "state": "Downtown" });
+        server
+            .shared
+            .presence
+            .lock()
+            .unwrap()
+            .insert(4, presence.clone());
+        // Before its game joined: the count only.
+        let mut reply = serde_json::json!({ "sequence": 1 });
+        server.shared.lease_news(&token, &mut reply);
+        assert_eq!(
+            reply,
+            serde_json::json!({ "sequence": 1, "players": 0, "capacity": 2 })
+        );
+        // Joined as player 4: its presence too, and no one else's.
+        server
+            .shared
+            .launchers
+            .bind(&token, PlayerId::new(4))
+            .unwrap();
+        server.shared.lease_news(&token, &mut reply);
+        assert_eq!(reply["presence"], presence);
+        let other = server.shared.launchers.issue(Some(8)).unwrap();
+        server
+            .shared
+            .launchers
+            .bind(&other, PlayerId::new(5))
+            .unwrap();
+        let mut reply = serde_json::json!({});
+        server.shared.lease_news(&other, &mut reply);
+        assert!(reply.get("presence").is_none());
     }
     #[test]
     fn lease_is_bound_to_its_profile() {

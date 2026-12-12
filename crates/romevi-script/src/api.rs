@@ -146,6 +146,7 @@ pub(crate) fn install(
     }
     if context.1 == Side::Server {
         crate::api::players(resource, context.0)?;
+        crate::presence::install(resource)?;
     } else {
         commands(resource)?;
     }
