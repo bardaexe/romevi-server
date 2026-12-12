@@ -55,7 +55,19 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
     citizen.set(
         "CreateThread",
         lua.globals().get::<Function>("CreateThread")?,
+    )?;
+    // The rest of FiveM's `Citizen` table, made of the above.
+    lua.load(
+        r#"
+        SetTimeout = SetTimeout or function(ms, callback)
+            CreateThread(function() Wait(ms) callback() end)
+        end
+        Citizen.SetTimeout = SetTimeout
+        Citizen.Trace = function(text) print((tostring(text):gsub('\n$', ''))) end
+        "#,
     )
+    .set_name("=citizen")
+    .exec()
 }
 
 pub(crate) fn tick(resource: &Resource, clock: (Duration, Instant)) -> Vec<mlua::Error> {

@@ -4,7 +4,10 @@ use std::{collections::BTreeMap, time::Duration};
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"client_script 'main.lua'".to_vec()),
+        (
+            "manifest.lua".into(),
+            b"client_script 'main.lua'\nlegacy_client_scripts 'yes'".to_vec(),
+        ),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -70,12 +73,6 @@ fn named_natives_receive_the_runtime_owner_and_stop_releases_it() {
         fn release_resource(&self, name: &str) -> Result<(), String> {
             self.0.lock().unwrap().push((name.into(), 0));
             Ok(())
-        }
-        fn player_ped(&self) -> u64 {
-            1
-        }
-        fn coords(&self, _: u64) -> Result<[f32; 3], String> {
-            Ok([0.0; 3])
         }
     }
     // Given a game bridge and actual resource VM.
@@ -218,4 +215,135 @@ fn shared_object_exports_keep_functions_across_resource_states() {
             None,
         )
         .unwrap();
+}
+
+/// What a FiveM client script finds in a player's game under `legacy_client_scripts 'yes'`.
+#[test]
+fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
+    use romevi_script::Game;
+    use std::sync::{Arc, Mutex};
+    const PED: &str = "000000000000000000000000000000A1";
+    /// A game that records what it is asked to run, in the form the server sends it too.
+    #[derive(Default)]
+    struct Fake(Mutex<Vec<(u64, Vec<serde_json::Value>)>>);
+    impl Game for Fake {
+        fn invoke(
+            &self,
+            hash: u64,
+            args: Vec<serde_json::Value>,
+        ) -> Result<Vec<serde_json::Value>, String> {
+            let native = romevi_session::natives::table().by_hash(hash).unwrap();
+            self.0.lock().unwrap().push((hash, args));
+            Ok(match native.name {
+                "PLAYER_PED_ID" => vec![serde_json::json!(PED)],
+                "GET_ENTITY_COORDS" => vec![serde_json::json!({"x": 1.0, "y": 2.0, "z": 3.0})],
+                "GET_ENTITY_HEALTH" => vec![serde_json::json!(200)],
+                _ => vec![],
+            })
+        }
+    }
+    let game = Arc::new(Fake::default());
+    let mut runtime = Runtime::new(Side::Client);
+    runtime
+        .start(
+            &bundle(
+                "legacy",
+                r#"
+        -- Natives by name, in either spelling, and by hash.
+        local ped = PlayerPedId()
+        local coords = GetEntityCoords(ped)
+        assert(coords == vector3(1.0, 2.0, 3.0) and coords.x == 1.0)
+        assert(GET_ENTITY_HEALTH(ped) == 200)
+        assert(Citizen.InvokeNative('GET_ENTITY_HEALTH', ped) == 200)
+        SetEntityCoords(ped, coords + vector3(0.0, 0.0, 1.0), false, false, false, false)
+        -- A global that is no native is still nil, and a script's own function wins.
+        assert(NoSuchNativeAnywhere == nil and ESX == nil)
+        function GetEntityHealth() return 1 end
+        assert(GetEntityHealth() == 1)
+        -- Vectors.
+        local a, b = vector3(1, 2, 2), vec3(1, 2, 2)
+        assert(a == b and #a == 3.0 and #(a - vector3(1, 2, 0)) == 2.0)
+        assert((a * 2).z == 4.0 and (-a).x == -1.0 and (a / 2).y == 1.0)
+        assert(vector4(1, 2, 3, 90).w == 90.0 and vector4(1, 2, 3, 4).xyz == a + vector3(0, 0, 1))
+        assert(tostring(vector2(1, 2.5)) == 'vector2(1, 2.5)' and vec(1, 2, 3) == vector3(1, 2, 3))
+        assert(json.encode(vector3(1, 2, 3)):find('"z":3') ~= nil)
+        -- CfxLua.
+        local count = 0
+        count += `adder` == GetHashKey('adder') and 2 or 0
+        local config
+        assert(count == 2 and config?.debug == nil)
+        -- Threads, timers, events.
+        assert(Citizen.CreateThread == CreateThread and Citizen.Wait == Wait)
+        assert(type(Citizen.SetTimeout) == 'function' and type(Citizen.Trace) == 'function')
+        RegisterNetEvent('legacy:reply', function(n) Reply = n end)
+        for _, name in ipairs({ 'AddEventHandler', 'TriggerEvent', 'TriggerServerEvent', 'print',
+            'GetCurrentResourceName', 'LoadResourceFile', 'SetTimeout' }) do
+            assert(type(_G[name]) == 'function', name)
+        end
+        assert(type(json) == 'table' and exports ~= nil)
+        assert(LoadResourceFile(GetCurrentResourceName(), 'main.lua'):find('legacy:reply'))
+        -- The server's, not the game's.
+        for _, name in ipairs({ 'SetNuiFocus', 'SendNUIMessage', 'RegisterNUICallback',
+            'RegisterCommand', 'RegisterKeyMapping' }) do
+            assert(_G[name] == nil, name)
+        end
+        CreateThread(function()
+            Wait(0)
+            TriggerServerEvent('legacy:hello', count)
+        end)
+    "#,
+            ),
+            Some(game.clone()),
+        )
+        .unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    runtime.tick(Duration::from_millis(1), Duration::from_millis(50));
+    runtime.tick(Duration::from_millis(2), Duration::from_millis(50));
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    assert!(runtime.drain().iter().any(|out| matches!(
+        out,
+        Outbound::Server(Event { name, .. }) if name == "legacy:hello"
+    )));
+    // The game got the natives in the checked form: an entity as its id, the vector whole.
+    let calls = game.0.lock().unwrap();
+    let names: Vec<_> = calls
+        .iter()
+        .map(|(hash, _)| {
+            romevi_session::natives::table()
+                .by_hash(*hash)
+                .unwrap()
+                .name
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "PLAYER_PED_ID",
+            "GET_ENTITY_COORDS",
+            "GET_ENTITY_HEALTH",
+            "GET_ENTITY_HEALTH",
+            "SET_ENTITY_COORDS"
+        ]
+    );
+    assert_eq!(calls[4].1[0], serde_json::json!(PED));
+    assert_eq!(
+        calls[4].1[1],
+        serde_json::json!({"x": 1.0, "y": 2.0, "z": 4.0})
+    );
+}
+
+/// The syntax additions are for legacy resources only: a ROME VI resource is standard Lua.
+#[test]
+fn cfxlua_syntax_is_not_read_without_the_legacy_setting() {
+    let mut plain = bundle("plain", "local a = 1 a += 1");
+    plain
+        .files
+        .insert("manifest.lua".into(), b"server_script 'main.lua'".to_vec());
+    assert!(Runtime::new(Side::Server).start(&plain, None).is_err());
+    let mut legacy = bundle("old", "local a = 1 a += 1 assert(a == 2 and `adder`)");
+    legacy.files.insert(
+        "manifest.lua".into(),
+        b"server_script 'main.lua'\nlegacy_client_scripts 'yes'".to_vec(),
+    );
+    Runtime::new(Side::Server).start(&legacy, None).unwrap();
 }

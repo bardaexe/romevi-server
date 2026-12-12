@@ -57,13 +57,94 @@ return function(player, native, ...)
 end
 "#;
 
-/// A result as a script sees it: no entity and no value are `nil`.
+/// A result as a script sees it: no entity and no value are `nil`, a vector is a `vector3`.
 fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
     if value.is_null() {
-        Ok(Value::Nil)
-    } else {
-        lua.to_value(value)
+        return Ok(Value::Nil);
     }
+    if let Some(object) = value.as_object()
+        && object.len() == 3
+        && let (Some(x), Some(y), Some(z)) = (
+            object.get("x").and_then(serde_json::Value::as_f64),
+            object.get("y").and_then(serde_json::Value::as_f64),
+            object.get("z").and_then(serde_json::Value::as_f64),
+        )
+    {
+        let vector3: Function = lua.globals().get("vector3")?;
+        return vector3.call((x, y, z));
+    }
+    lua.to_value(value)
+}
+
+/// A function that runs `native` in this game with the script's arguments, at once.
+fn caller(
+    lua: &mlua::Lua,
+    native: &'static natives::Native,
+    game: Arc<dyn crate::runtime::Game>,
+) -> mlua::Result<Function> {
+    lua.create_function(move |lua, args: MultiValue| {
+        let given = args
+            .into_iter()
+            .map(|value| lua.from_value(value))
+            .collect::<mlua::Result<Vec<serde_json::Value>>>()?;
+        let wire = natives::prepare(native, &given).map_err(mlua::Error::runtime)?;
+        game.invoke(native.hash, wire)
+            .map_err(|error| mlua::Error::runtime(format!("{}: {error}", native.name)))?
+            .iter()
+            .map(|value| to_lua(lua, value))
+            .collect::<mlua::Result<MultiValue>>()
+    })
+}
+
+/// In a player's game (legacy client scripts): every native of the table is a global under
+/// its name in either spelling (`GetEntityCoords`, `GET_ENTITY_COORDS`), and
+/// `Citizen.InvokeNative(hash, ...)` runs one by its hash. They run at once, in this game,
+/// and return what the native returned.
+pub(crate) fn install_client(
+    resource: &Resource,
+    game: Arc<dyn crate::runtime::Game>,
+) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let citizen: mlua::Table = lua.globals().get("Citizen")?;
+    let bridge = Arc::clone(&game);
+    citizen.set(
+        "InvokeNative",
+        lua.create_function(move |lua, (hash, args): (Value, MultiValue)| {
+            let name = match &hash {
+                Value::Integer(hash) => format!("0x{:016X}", *hash as u64),
+                Value::String(name) => name.to_string_lossy(),
+                _ => return Err(mlua::Error::runtime("a native's hash or name is required")),
+            };
+            let native = natives::table().find(&name).ok_or_else(|| {
+                mlua::Error::runtime(format!("`{name}` is not a native of this game build"))
+            })?;
+            caller(lua, native, Arc::clone(&bridge))?.call::<MultiValue>(args)
+        })?,
+    )?;
+    // A global nobody defined, named like a native, is that native: found once, then a plain
+    // global.
+    let lookup = lua.create_function(move |lua, (globals, key): (mlua::Table, Value)| {
+        let Value::String(key) = key else {
+            return Ok(Value::Nil);
+        };
+        let Ok(name) = key.to_str() else {
+            return Ok(Value::Nil);
+        };
+        // Short names and hashes are not looked up: `i`, `cb`, `_0x12`.
+        if name.len() < 4 || name.starts_with("0x") || name.starts_with("_0") {
+            return Ok(Value::Nil);
+        }
+        let Some(native) = natives::table().find(&name) else {
+            return Ok(Value::Nil);
+        };
+        let function = caller(lua, native, Arc::clone(&game))?;
+        globals.raw_set(key.clone(), function.clone())?;
+        Ok(Value::Function(function))
+    })?;
+    let meta = lua.create_table()?;
+    meta.set("__index", lookup)?;
+    lua.globals().set_metatable(Some(meta))?;
+    Ok(())
 }
 
 pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {

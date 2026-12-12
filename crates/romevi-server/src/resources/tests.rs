@@ -75,7 +75,7 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     let fixture = Fixture::new();
     fixture.resource(
         "base",
-        "server_script 'server.lua'; client_script 'client.lua'",
+        "server_script 'server.lua'; client_script 'client.lua'; legacy_client_scripts 'yes'",
         "exports('ready',function() return true end)",
     );
     fixture.resource(
@@ -866,4 +866,65 @@ fn the_nui_demo_example_starts_and_talks_to_its_page() {
             ..
         }
     )));
+}
+
+/// ROME VI resources run on the server. A FiveM resource's client scripts are refused with the
+/// reason and the way out; with `legacy_client_scripts 'yes'` they are sent to players.
+#[test]
+fn client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode() {
+    let fixture = Fixture::new();
+    // As it comes from FiveM.
+    fixture.resource(
+        "fivem",
+        "fx_version 'cerulean'\nserver_script 'server.lua'\nclient_script 'client.lua'",
+        "",
+    );
+    // Marked as legacy.
+    fixture.resource(
+        "legacy",
+        "server_script 'server.lua'\nclient_script 'client.lua'\nshared_script 'shared.lua'\nlegacy_client_scripts 'yes'",
+        "assert(Shared == 1)",
+    );
+    // The ROME VI way: the shared script and the data are the server's own.
+    fixture.resource(
+        "native",
+        "server_script 'server.lua'\nshared_script 'shared.lua'\nfile 'data.json'",
+        "assert(Shared == 1 and LoadResourceFile('native', 'data.json') == '{}')",
+    );
+    for name in ["legacy", "native"] {
+        std::fs::write(fixture.0.join(name).join("shared.lua"), "Shared = 1").unwrap();
+    }
+    std::fs::write(fixture.0.join("native/data.json"), "{}").unwrap();
+    let mut host = fixture.host(&["fivem", "legacy", "native"]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(host.running_names(), ["legacy", "native"]);
+    let (_, why) = host
+        .failed
+        .iter()
+        .find(|(name, _)| name == "fivem")
+        .expect("the FiveM resource is refused");
+    assert!(
+        why.contains("manifest.lua line 3")
+            && why.contains("`client.lua`")
+            && why.contains("runs on the server")
+            && why.contains("legacy_client_scripts 'yes'"),
+        "{why}"
+    );
+    // Players get the legacy resource's scripts, and nothing of the other.
+    let files = host.frame(1, "FILES legacy").unwrap();
+    assert!(
+        files.contains("client.lua:") && files.contains("shared.lua:"),
+        "{files}"
+    );
+    let files = host.frame(1, "FILES native").unwrap();
+    assert!(
+        files.contains("manifest.lua:")
+            && !files.contains("shared.lua")
+            && !files.contains("data.json"),
+        "{files}"
+    );
+    assert!(matches!(
+        host.frame(1, "FETCH native shared.lua 0"),
+        Err(Error::Resource)
+    ));
 }

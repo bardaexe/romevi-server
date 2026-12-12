@@ -172,12 +172,59 @@ words:
 ```lua
 fx_version 'cerulean'            -- read and ignored, like game, author, version, lua54
 server_scripts { 'server/main.lua', 'server/db.lua' }
-client_script 'client/main.lua'
-shared_script 'config.lua'
-files { 'data/items.json' }      -- sent to players; .lua, .json and .txt only
+shared_script 'config.lua'       -- runs before the server scripts
+files { 'data/items.json' }      -- data the scripts read: .lua, .json and .txt only
 dependency 'base'
 ui_page 'ui/index.html'          -- a page over the game: `files` may then be of any kind
 ```
+
+A resource runs on the server and nowhere else. Its scripts decide what happens and tell
+each player's game what to do: natives with [`InvokeNative(player, ...)`](#game-natives),
+pages with [`SendNUIMessage(player, ...)`](#pages-over-the-game-nui), and the server owns
+the entities. Players are sent a resource's page and nothing more: not its scripts, not its
+`files`. So `client_script` is refused:
+
+```text
+resource  error: hud did not start: manifest.lua line 4: `client_scripts` lists `client/main.lua`, but ROME VI resources have no client scripts: a resource runs on the server, which tells each player's game what to do (natives through InvokeNative(player, ...), pages through SendNUIMessage(player, ...)). Move this script's logic into a server script (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add `legacy_client_scripts 'yes'` to the manifest (compatibility mode)
+```
+
+[docs/PORTING.md](PORTING.md) shows how a FiveM resource becomes a ROME VI one.
+
+### Legacy client scripts
+
+`legacy_client_scripts 'yes'` in a manifest lets the resource run FiveM-style client
+scripts in players' games while it is being ported:
+
+```lua
+legacy_client_scripts 'yes'
+client_scripts { 'client/main.lua', 'client/hud.lua' }
+shared_script 'config.lua'       -- now runs in the game too
+files { 'data/items.json' }      -- now sent to players too
+```
+
+The server says so each time such a resource starts:
+
+```text
+resource  warn: hud runs 2 client scripts in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them
+```
+
+It is a compatibility mode, not the way to build a resource: what runs in a player's game
+can be read and changed by that player, so nothing there can be trusted, and it is not what
+ROME VI is built around. What a legacy client script finds in the game:
+
+| | |
+| --- | --- |
+| Natives | Every native of the [table](natives/README.md) as a global under its name in either spelling (`GetEntityCoords`, `GET_ENTITY_COORDS`), and `Citizen.InvokeNative(hash, ...)`. They run at once in that game and return their results; arguments are checked as the server's are. A name that is no native of GTA VI is `nil`, and calling it is the script's error |
+| Vectors | `vector2`, `vector3`, `vector4`, `vec2`, `vec3`, `vec4`, `vec`, `quat`, `norm`: `+ - * /`, `==`, `#v` for the length (`#(a - b)` is a distance), `.x .y .z .w`, `.xy`, `.xyz`. Natives return coordinates as `vector3`. (Server scripts have them as well) |
+| Threads | `CreateThread`, `Wait`, `SetTimeout` and the same under `Citizen.` (`Citizen.CreateThread`, `Citizen.Wait`, `Citizen.SetTimeout`, `Citizen.Trace`) |
+| Events | `RegisterNetEvent`, `AddEventHandler`, `TriggerEvent`, `TriggerServerEvent`; the server's `TriggerClientEvent(name, player, ...)` reaches them |
+| Other | `GetHashKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName` |
+| CfxLua syntax | In every script of a legacy resource, server scripts included: `` `adder` `` (a hash), `a += b` and the other compound assignments, `a?.b` and `a?[k]`. Rewritten into standard Lua 5.4 before the script is compiled; line numbers stay the same |
+
+What it does not find: FiveM's own functions that are not game natives (`SetNuiFocus`,
+`SendNUIMessage` and `RegisterNUICallback` are the server's here, `RegisterCommand` and
+`RegisterKeyMapping` too), state bags, and GTA V natives that GTA VI does not have. The
+Lua runtime is loaded in a player's game only when the server has a legacy resource.
 
 The server ignores other lines. Those that would do something in FiveM but not here
 (`loadscreen`, `data_file`, `provide`, `export`...) and unknown keys (a typo such as
@@ -185,8 +232,9 @@ The server ignores other lines. Those that would do something in FiveM but not h
 exactly once. Paths are written out in full: no wildcards (`client/*.lua`; only a page's
 `files` may be patterns, see [Pages over the game (NUI)](#pages-over-the-game-nui)) and no other
 resource's files (`@ox_lib/init.lua`; depend on the resource and use its exports). A
-FiveM resource's `fxmanifest.lua` is not read: convert the resource with
-[`tools/convert-fivem.py`](../tools/README.md).
+FiveM resource's `fxmanifest.lua` is not read: [docs/PORTING.md](PORTING.md) shows how to
+port the resource, and [`tools/convert-fivem.py`](../tools/README.md) writes its
+`manifest.lua`.
 
 Resources never stop the server. A resource that cannot load (missing folder or
 file, broken manifest, a dependency that failed, the 8 MiB download limit) or

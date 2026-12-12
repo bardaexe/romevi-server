@@ -18,6 +18,12 @@ pub struct Manifest {
     pub shared_scripts: Vec<String>,
     pub files: Vec<String>,
     pub dependencies: Vec<String>,
+    /// `legacy_client_scripts 'yes'`: the resource ships scripts that run in each player's
+    /// game, as on FiveM. Compatibility only: ROME VI resources run on the server. Without
+    /// it a manifest that lists client scripts is refused, and nothing but the resource's
+    /// page is sent to players.
+    #[serde(default)]
+    pub legacy_client_scripts: bool,
     /// The resource's page (NUI): an HTML file shown over the player's game.
     #[serde(default)]
     pub ui_page: Option<String>,
@@ -106,8 +112,27 @@ fn unsupported(key: &str) -> Option<&'static str> {
     })
 }
 
+/// The manifest key that lets a resource ship client scripts.
+pub const LEGACY: &str = "legacy_client_scripts";
+
+/// What a manifest with client scripts and no [`LEGACY`] line is told.
+fn client_scripts_refused(script: &str) -> String {
+    format!(
+        "`client_scripts` lists `{script}`, but ROME VI resources have no client scripts: a \
+         resource runs on the server, which tells each player's game what to do (game natives \
+         with `InvokeNative(player, ...)`, pages with `SendNUIMessage(player, ...)`), so players \
+         run nothing a server sent them. Move the script's work to a server script \
+         (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add \
+         `{LEGACY} 'yes'` to the manifest (compatibility mode)"
+    )
+}
+
 #[derive(Default)]
 struct Reading {
+    /// `legacy_client_scripts`, when the manifest says it.
+    legacy: Option<bool>,
+    /// The line of the first `client_scripts` entry.
+    client_at: Option<usize>,
     lists: BTreeMap<&'static str, Vec<String>>,
     notes: Vec<String>,
     /// The first entry that cannot be used: the manifest stops there.
@@ -324,6 +349,12 @@ impl Manifest {
                 }
                 match read {
                     Ok(kept) => {
+                        if name == "client_scripts"
+                            && !kept.is_empty()
+                            && reading.client_at.is_none()
+                        {
+                            reading.client_at = at;
+                        }
                         reading.lists.entry(name).or_default().extend(kept);
                         Ok(())
                     }
@@ -338,6 +369,38 @@ impl Manifest {
             vm.lua.globals().set(name, function.clone())?;
             vm.lua.globals().set(singular, function)?;
         }
+        let legacy = Arc::clone(&reading);
+        vm.lua.globals().set(
+            LEGACY,
+            vm.lua.create_function(move |lua, value: mlua::Value| {
+                let at = line(lua);
+                let mut reading = legacy
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                let wanted = match &value {
+                    mlua::Value::Boolean(yes) => Some(*yes),
+                    mlua::Value::String(word) => match word.to_string_lossy().as_str() {
+                        "yes" | "true" => Some(true),
+                        "no" | "false" => Some(false),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                match wanted {
+                    Some(wanted) => {
+                        reading.legacy = Some(wanted);
+                        Ok(())
+                    }
+                    None => {
+                        let error =
+                            ManifestError::new(at, format!("`{LEGACY}` takes 'yes' or 'no'"));
+                        let text = error.to_string();
+                        reading.failure.get_or_insert(error);
+                        Err(mlua::Error::runtime(text))
+                    }
+                }
+            })?,
+        )?;
         let page = Arc::clone(&reading);
         vm.lua.globals().set(
             "ui_page",
@@ -445,8 +508,21 @@ impl Manifest {
             Some(_) => std::mem::take(&mut reading.ui_files),
             None => Vec::new(),
         };
+        let legacy = reading.legacy.unwrap_or(false);
+        if !legacy
+            && let Some(script) = reading
+                .lists
+                .get("client_scripts")
+                .and_then(|scripts| scripts.first())
+        {
+            return Err(Read::Manifest(ManifestError::new(
+                reading.client_at,
+                client_scripts_refused(script),
+            )));
+        }
         let mut take = |name| reading.lists.remove(name).unwrap_or_default();
         let result = Self {
+            legacy_client_scripts: legacy,
             ui_page: page,
             ui_files,
             client_scripts: take("client_scripts"),
@@ -471,8 +547,17 @@ impl Manifest {
         Ok(result)
     }
 
+    /// The manifest players' games are sent: what runs there. Without
+    /// `legacy_client_scripts` that is nothing but the page.
     pub fn client_manifest(&self) -> mlua::Result<Vec<u8>> {
         let mut manifest = String::new();
+        if !self.legacy_client_scripts {
+            if let Some(page) = &self.ui_page {
+                manifest.push_str(&format!("ui_page '{}'\n", page.replace('\'', "\\'")));
+            }
+            return Ok(manifest.into_bytes());
+        }
+        manifest.push_str(&format!("{LEGACY} 'yes'\n"));
         for (name, paths) in [
             ("client_scripts", &self.client_scripts),
             ("shared_scripts", &self.shared_scripts),
@@ -518,12 +603,14 @@ mod tests {
             data_file 'DLC_ITYP_REQUEST' 'stream/props.ytyp'
             games { 'gta5', 'rdr3' }
             client_script 'client.lua'
+            legacy_client_scripts 'yes'
             server_scripts { 'server.lua', 'db.lua' }
             files { 'data/items.json' }
             dependency 'base'
         "#;
         let manifest = Manifest::parse(source).unwrap();
         assert!(manifest.ui_page.is_none() && manifest.ui_files.is_empty());
+        assert!(manifest.legacy_client_scripts);
         assert_eq!(manifest.client_scripts, ["client.lua"]);
         assert_eq!(manifest.server_scripts, ["server.lua", "db.lua"]);
         assert_eq!(manifest.files, ["data/items.json"]);
@@ -532,13 +619,69 @@ mod tests {
 
     #[test]
     fn the_client_copy_lists_only_what_the_client_needs() {
-        let manifest =
-            Manifest::parse(b"server_script 'server.lua'\nclient_script 'client.lua'").unwrap();
+        let manifest = Manifest::parse(
+            b"server_script 'server.lua'\nclient_script 'client.lua'\nlegacy_client_scripts 'yes'",
+        )
+        .unwrap();
         let client = String::from_utf8(manifest.client_manifest().unwrap()).unwrap();
         assert!(client.contains("'client.lua'") && !client.contains("server.lua"));
+        // The game runs a resource's scripts only when its manifest starts with this line
+        // (`LEGACY_LINE` in romevi-script-loader).
+        assert!(
+            client.starts_with("legacy_client_scripts 'yes'\n"),
+            "{client}"
+        );
+        let read = Manifest::parse(client.as_bytes()).unwrap();
+        assert!(read.legacy_client_scripts);
+        assert_eq!(read.client_scripts, ["client.lua"]);
+    }
+
+    #[test]
+    fn client_scripts_need_the_legacy_setting_and_nothing_else_reaches_players() {
+        // The way ROME VI resources are built: nothing for players but the page.
+        let manifest = Manifest::parse(
+            b"server_script 'server.lua'\nshared_script 'config.lua'\nfile 'items.json'\nui_page 'ui/index.html'",
+        )
+        .unwrap();
+        assert!(!manifest.legacy_client_scripts);
+        assert_eq!(manifest.shared_scripts, ["config.lua"]);
         assert_eq!(
-            Manifest::parse(client.as_bytes()).unwrap().client_scripts,
-            ["client.lua"]
+            String::from_utf8(manifest.client_manifest().unwrap()).unwrap(),
+            "ui_page 'ui/index.html'\n"
+        );
+        // A FiveM resource as it comes: refused, saying how ROME VI works and what to add.
+        for source in [
+            "fx_version 'cerulean'\n\nclient_scripts {\n  'client/main.lua',\n  'client/hud.lua',\n}\nserver_script 'server.lua'",
+            "client_script 'client/main.lua'\nlegacy_client_scripts 'no'",
+        ] {
+            let error = Manifest::parse(source.as_bytes()).unwrap_err();
+            let text = error.to_string();
+            assert!(text.contains("`client/main.lua`"), "{text}");
+            assert!(text.contains("runs on the server"), "{text}");
+            assert!(text.contains("InvokeNative(player, ...)"), "{text}");
+            assert!(text.contains("legacy_client_scripts 'yes'"), "{text}");
+            assert!(text.contains("docs/PORTING.md"), "{text}");
+        }
+        assert!(
+            Manifest::parse(b"fx_version 'cerulean'\n\nclient_scripts {\n  'a.lua',\n}")
+                .unwrap_err()
+                .to_string()
+                .starts_with("manifest.lua line 3: ")
+        );
+        // The setting may come after the scripts, and says yes or no.
+        for yes in ["'yes'", "'true'", "(true)"] {
+            let source = format!("client_script 'client.lua'\nlegacy_client_scripts {yes}");
+            assert!(
+                Manifest::parse(source.as_bytes())
+                    .unwrap()
+                    .legacy_client_scripts
+            );
+        }
+        assert_eq!(
+            Manifest::parse(b"legacy_client_scripts 'maybe'")
+                .unwrap_err()
+                .to_string(),
+            "manifest.lua line 1: `legacy_client_scripts` takes 'yes' or 'no'"
         );
     }
 
@@ -547,7 +690,7 @@ mod tests {
         let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
         assert_eq!(
             error(
-                "fx_version 'cerulean'\nclient_script 'client.lua'\nfiles {\n 'html/index.html',\n}"
+                "fx_version 'cerulean'\nserver_script 'server.lua'\nfiles {\n 'html/index.html',\n}"
             ),
             "manifest.lua line 3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \

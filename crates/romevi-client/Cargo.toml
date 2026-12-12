@@ -16,6 +16,7 @@ romevi-abi.workspace = true
 romevi-game.workspace = true
 romevi-session.workspace = true
 romevi-nui.workspace = true
+romevi-script-loader.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 hmac.workspace = true

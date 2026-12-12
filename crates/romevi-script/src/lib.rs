@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod ace;
 mod api;
+mod cfxlua;
 mod commands;
 mod exports;
 mod failure;

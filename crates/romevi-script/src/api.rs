@@ -155,6 +155,9 @@ pub(crate) fn install(
         commands(resource)?;
     }
     crate::natives::install_hash(resource)?;
+    lua.load(include_str!("vectors.lua"))
+        .set_name("=vectors")
+        .exec()?;
     if let Some(game) = game {
         natives(resource, context.0, game)?;
     }
@@ -523,20 +526,5 @@ fn natives(resource: &Resource, owner: &str, game: Arc<dyn Game>) -> mlua::Resul
             })?,
         )?;
     }
-    let bridge = Arc::clone(&game);
-    lua.globals().set(
-        "PlayerPedId",
-        lua.create_function(move |_, ()| Ok(bridge.player_ped()))?,
-    )?;
-    lua.globals().set(
-        "GetEntityCoords",
-        lua.create_function(move |lua, entity: u64| {
-            let [x, y, z] = game.coords(entity).map_err(mlua::Error::runtime)?;
-            let coords = lua.create_table()?;
-            coords.set("x", x)?;
-            coords.set("y", y)?;
-            coords.set("z", z)?;
-            Ok(coords)
-        })?,
-    )
+    crate::natives::install_client(resource, game)
 }

@@ -25,7 +25,7 @@ impl Fixture {
         std::fs::create_dir_all(root.join("chat")).unwrap();
         std::fs::write(
             root.join("chat/manifest.lua"),
-            "server_script 'server.lua'; client_script 'client.lua'; file 'large.txt'",
+            "server_script 'server.lua'; client_script 'client.lua'; file 'large.txt'; legacy_client_scripts 'yes'",
         )
         .unwrap();
         std::fs::write(root.join("chat/server.lua"),"RegisterNetEvent('chat:send',function(text) TriggerClientEvent('chat:message',-1,source,text) end)").unwrap();

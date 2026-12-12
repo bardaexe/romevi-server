@@ -164,7 +164,10 @@ fn values_that_break_discords_rules_raise_an_error() {
 fn client_scripts_have_no_presence_functions() {
     let mut runtime = Runtime::new(Side::Client);
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"client_script 'main.lua'".to_vec()),
+        (
+            "manifest.lua".into(),
+            b"client_script 'main.lua'\nlegacy_client_scripts 'yes'".to_vec(),
+        ),
         (
             "main.lua".into(),
             b"assert(SetRichPresence == nil)".to_vec(),

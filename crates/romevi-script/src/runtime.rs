@@ -166,8 +166,6 @@ pub trait Game: Send + Sync {
     fn release_resource(&self, _resource: &str) -> Result<(), String> {
         Ok(())
     }
-    fn player_ped(&self) -> u64;
-    fn coords(&self, entity: u64) -> Result<[f32; 3], String>;
 }
 
 pub(crate) struct State {
@@ -352,6 +350,7 @@ impl Runtime {
                 initialize(name, &resource.vm.lua)?;
             }
             install_require(&resource, (&manifest, bundle))?;
+            install_files(&resource, name, bundle)?;
             let scripts = manifest.shared_scripts.iter().chain(match self.side {
                 Side::Client => &manifest.client_scripts,
                 Side::Server => &manifest.server_scripts,
@@ -361,7 +360,9 @@ impl Runtime {
                     .files
                     .get(path)
                     .ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
-                resource.vm.exec(bytes, &format!("@{name}/{path}"))?;
+                resource
+                    .vm
+                    .exec(&source(&manifest, bytes), &format!("@{name}/{path}"))?;
             }
             Ok::<(), mlua::Error>(())
         })();
@@ -651,6 +652,39 @@ impl Drop for Runtime {
     }
 }
 
+/// A script as it is compiled: a legacy resource's may be written in CfxLua.
+fn source<'a>(manifest: &Manifest, bytes: &'a [u8]) -> std::borrow::Cow<'a, [u8]> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) if manifest.legacy_client_scripts => {
+            std::borrow::Cow::Owned(crate::cfxlua::preprocess(text).into_bytes())
+        }
+        _ => std::borrow::Cow::Borrowed(bytes),
+    }
+}
+
+/// `LoadResourceFile(resource, path)`: a file of this resource as text, or nil. Only the
+/// resource's own files, and on a player's game only the ones it was sent.
+fn install_files(resource: &Resource, name: &str, bundle: &CachedResource) -> mlua::Result<()> {
+    let files = bundle.files.clone();
+    let owner = name.to_owned();
+    resource.vm.lua.globals().set(
+        "LoadResourceFile",
+        resource
+            .vm
+            .lua
+            .create_function(move |lua, (resource, path): (String, String)| {
+                if resource != owner {
+                    return Ok(Value::Nil);
+                }
+                let path = path.trim_start_matches("./").replace('\\', "/");
+                match files.get(&path) {
+                    Some(bytes) => Ok(Value::String(lua.create_string(bytes)?)),
+                    None => Ok(Value::Nil),
+                }
+            })?,
+    )
+}
+
 fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> mlua::Result<()> {
     let files: BTreeMap<String, Vec<u8>> = input
         .0
@@ -663,7 +697,7 @@ fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> 
                 .1
                 .files
                 .get(path)
-                .map(|bytes| (path.clone(), bytes.clone()))
+                .map(|bytes| (path.clone(), source(input.0, bytes).into_owned()))
         })
         .collect();
     let cache = resource.vm.lua.create_table()?;

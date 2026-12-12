@@ -1,6 +1,7 @@
 use romevi_script::Game;
 
-/// Host callback: 0 = legacy invoke, 1 = local ped, 2 = coordinates,
+/// Host callback: 0 = run a game native (the value is its hash, the input its arguments
+/// as JSON in the wire form of `romevi_session::natives`, the output its results),
 /// 3 = trusted resource-scoped invoke, 4 = resource cleanup.
 /// Return JSON byte length, or a negative value on failure. The output buffer
 /// has 64 KiB capacity. Callbacks run synchronously on the creating thread.
@@ -57,11 +58,5 @@ impl Game for Bridge {
     fn release_resource(&self, resource: &str) -> Result<(), String> {
         let _: Vec<serde_json::Value> = self.call((4, 0), &[serde_json::json!(resource)])?;
         Ok(())
-    }
-    fn player_ped(&self) -> u64 {
-        self.call((1, 0), &[]).unwrap_or(0)
-    }
-    fn coords(&self, entity: u64) -> Result<[f32; 3], String> {
-        self.call((2, entity), &[])
     }
 }

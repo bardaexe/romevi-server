@@ -163,6 +163,7 @@ impl Host {
             match started {
                 Ok(()) => {
                     info!("resource", "{name} started{}", describe(&bundle));
+                    warn_legacy(&name, &bundle);
                     self.bundles.push(bundle);
                 }
                 Err(reason) => self.failed.push((name, reason)),
@@ -1075,6 +1076,7 @@ impl Host {
             match started {
                 Ok(()) => {
                     info!("resource", "{name} started{}", describe(&bundle));
+                    warn_legacy(&name, &bundle);
                     self.bundles.retain(|b| b.client.info.name != name);
                     self.bundles.push(bundle);
                 }
@@ -1251,6 +1253,7 @@ impl Host {
         self.runtime
             .set_players(&self.players.values().cloned().collect::<Vec<_>>());
         info!("resource", "{name} started{}", describe(&bundle));
+        warn_legacy(&name, &bundle);
         self.failed.retain(|(n, _)| n != name);
         self.bundles.retain(|b| b.client.info.name != name);
         self.bundles.push(bundle);
@@ -1302,6 +1305,18 @@ fn warn_duplicates(root: &std::path::Path) {
                 .map(|f| root.join(f).display().to_string())
                 .collect::<Vec<_>>()
                 .join(" and ")
+        );
+    }
+}
+
+/// Say that a resource runs client scripts: allowed, and not how resources are meant to be.
+fn warn_legacy(name: &str, bundle: &Bundle) {
+    if bundle.manifest.legacy_client_scripts {
+        let scripts = bundle.manifest.client_scripts.len();
+        warn!(
+            "resource",
+            "{name} runs {scripts} client script{} in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them",
+            if scripts == 1 { "" } else { "s" }
         );
     }
 }

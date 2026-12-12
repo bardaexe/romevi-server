@@ -9,10 +9,10 @@ protocol, the client Lua runtime and voice. One commit changes both ends, and `c
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, runs client Lua, draws the in-game UI. |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, runs the server's natives and legacy client Lua, draws the in-game UI. |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
-| `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime the framework loads for server scripts. |
+| `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime. The framework loads it only when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, the web server its pages load from, and the picture it shares with the game. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the

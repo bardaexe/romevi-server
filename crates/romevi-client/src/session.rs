@@ -193,7 +193,8 @@ impl Session {
 
         let mut pages =
             crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
-        let result = self.play(&mut connection, &launcher_lost, &mut pages);
+        let mut scripts = crate::scripts::Scripts::new();
+        let result = self.play(&mut connection, &launcher_lost, (&mut pages, &mut scripts));
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         if let Some(lease) = joined.lease {
@@ -206,7 +207,7 @@ impl Session {
         &self,
         connection: &mut Connection,
         launcher_lost: &AtomicBool,
-        pages: &mut crate::pages::Pages,
+        (pages, scripts): (&mut crate::pages::Pages, &mut crate::scripts::Scripts),
     ) -> Result<(), String> {
         let mut sequence = 0u32;
         let mut epoch = 0u64;
@@ -239,9 +240,10 @@ impl Session {
                     transform,
                 },
             ) {
-                Ok(snapshot) => {
+                Ok(mut snapshot) => {
                     epoch = snapshot.world_epoch;
                     let packets = snapshot.packets;
+                    let events = std::mem::take(&mut snapshot.events);
                     if let Ok(mut state) = self.state.lock() {
                         state.snapshot = Some(snapshot);
                     }
@@ -252,6 +254,12 @@ impl Session {
                         // The next synchronisation finds out whether the connection is gone.
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
+                    // Legacy client scripts, for the resources that ask for them.
+                    match scripts.turn(connection, &events) {
+                        Ok(()) => {}
+                        Err(error) if final_error(&error) => return Err(error.to_string()),
+                        Err(error) => tracing::warn!("client scripts: {error}"),
+                    }
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
@@ -261,6 +269,7 @@ impl Session {
                     // A seat taken back starts outside the world again.
                     reported = None;
                     pages.reconnected();
+                    scripts.reconnected();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });

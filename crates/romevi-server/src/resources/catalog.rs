@@ -571,6 +571,12 @@ fn load_one(
             client.insert(path.clone(), folder.read(list, path)?);
         }
     }
+    // Shared scripts and data files are the server's too. Players' games get them only in
+    // legacy mode, where they have client scripts to use them.
+    all.extend(client.clone());
+    if !manifest.legacy_client_scripts {
+        client.clear();
+    }
     let ui = match &manifest.ui_page {
         Some(page) => Some(load_ui(&folder, page, &manifest.ui_files, &server_files)?),
         None => None,

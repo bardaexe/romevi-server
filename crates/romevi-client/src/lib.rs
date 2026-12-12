@@ -8,6 +8,7 @@ mod log;
 mod natives;
 pub mod nui;
 mod pages;
+mod scripts;
 pub mod session;
 pub mod settings;
 pub mod storage;
