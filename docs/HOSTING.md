@@ -128,8 +128,35 @@ in-game framework) is released from romevi-client-artifacts.
 
 ## Resources and configuration
 
-`ensure resource_name` or `start resource_name` selects resources. Each resource
-folder has a `manifest.lua` naming its scripts, files and dependencies, in FiveM's
+`ensure resource_name` or `start resource_name` selects resources.
+
+Resource folders can be grouped in **category folders**, as on FiveM: a folder in
+`resources` whose name is in square brackets is not a resource but holds resources,
+and categories can hold categories.
+
+```text
+resources/
+  [core]/
+    spawn/          ensure spawn
+    chat/
+  [gameplay]/
+    [jobs]/
+      taxi/         ensure taxi
+    shops/
+  loading/          ensure loading
+```
+
+A resource is named after its own folder, wherever that is (`ensure taxi`, not
+`ensure [gameplay]/[jobs]/taxi`), so two folders of one name anywhere in `resources`
+are refused, naming both, until one is renamed. `ensure [core]` starts every resource
+inside `[core]`, its nested categories included, in dependency order; the same works
+for `start`, `stop` and `restart` on the console (`stop [gameplay]` stops dependants
+first; a resource another running resource still needs keeps running and is reported).
+A category that does not exist is an error naming it. Two categories of one name
+(`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
+console's resource commands without a restart; Tab completes categories too.
+
+Each resource folder has a `manifest.lua` naming its scripts, files and dependencies, in FiveM's
 words:
 
 ```lua
@@ -235,7 +262,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
 | `resources` | Every resource: running, stopped, or why it failed |
-| `start`, `stop`, `restart`, `ensure <resource>`, `refresh` | Resources from their files; dependencies are checked |
+| `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | Resources from their files; dependencies are checked |
 | `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | The server.cfg settings, changed live |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `GetConvar` |
 | `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |

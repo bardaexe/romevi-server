@@ -560,7 +560,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     assert_eq!(
         why("absent"),
         format!(
-            "there is no folder called `absent` in {}",
+            "there is no folder called `absent` in {} (nor in a [category] folder inside it)",
             fixture.0.display()
         )
     );
@@ -568,4 +568,91 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     for (_, why) in &host.failed {
         assert!(!why.contains("invalid session message"), "{why}");
     }
+}
+
+#[test]
+fn category_folders_hold_resources_and_start_together() {
+    let fixture = Fixture::new();
+    fixture.resource("[core]/alpha", "server_script 'server.lua'", "");
+    fixture.resource(
+        "[core]/beta",
+        "dependency 'gamma'; server_script 'server.lua'",
+        "",
+    );
+    fixture.resource("[core]/[deep]/gamma", "server_script 'server.lua'", "");
+    fixture.resource("[gameplay]/delta", "server_script 'server.lua'", "");
+    fixture.resource("top", "dependency 'delta'; server_script 'server.lua'", "");
+    // A name is its folder's name, wherever the folder is.
+    let mut host = fixture.host(&["[core]", "top", "[nothing]"]);
+    assert_eq!(
+        host.runtime.names(),
+        ["alpha", "beta", "delta", "gamma", "top"]
+    );
+    assert_eq!(
+        host.failed,
+        [(
+            "[nothing]".to_owned(),
+            format!(
+                "there is no category folder called `[nothing]` in {} (categories are folders \
+                 whose name is in brackets, such as resources/[core])",
+                fixture.0.display()
+            )
+        )]
+    );
+    let (states, categories) = host.states();
+    assert_eq!(categories, ["[core]", "[deep]", "[gameplay]"]);
+    assert_eq!(
+        states
+            .iter()
+            .find(|s| s.name == "gamma")
+            .and_then(|s| s.category.as_deref()),
+        Some("[core]/[deep]")
+    );
+
+    // The console runs a category's resources together, dependants stopped first.
+    host.console("stop [core]").unwrap();
+    assert_eq!(host.runtime.names(), ["delta", "top"]);
+    assert!(host.console("stop [core]").is_err(), "nothing runs");
+    host.console("start [deep]").unwrap();
+    assert_eq!(host.runtime.names(), ["delta", "gamma", "top"]);
+    host.console("ensure [core]").unwrap();
+    assert_eq!(
+        host.runtime.names(),
+        ["alpha", "beta", "delta", "gamma", "top"]
+    );
+    host.console("restart [core]").unwrap();
+    assert_eq!(host.runtime.names().len(), 5);
+    // delta is needed by top, which is outside [gameplay]: it says so and stays.
+    let error = host.console("stop [gameplay]").unwrap_err().to_string();
+    assert!(error.contains("1 of 1 did not stop"), "{error}");
+    assert!(host.running_names().contains(&"delta".to_owned()));
+    assert!(
+        host.console("start [nothing]")
+            .unwrap_err()
+            .to_string()
+            .contains("there is no category folder called [nothing]")
+    );
+    // A single resource inside a category starts by its name.
+    host.console("stop beta").unwrap();
+    host.console("start beta").unwrap();
+}
+
+#[test]
+fn two_folders_of_one_name_are_refused_naming_both() {
+    let fixture = Fixture::new();
+    fixture.resource("[a]/twin", "server_script 'server.lua'", "");
+    fixture.resource("[b]/[c]/twin", "server_script 'server.lua'", "");
+    fixture.resource("[b]/single", "server_script 'server.lua'", "");
+    let host = fixture.host(&["twin", "[b]"]);
+    assert_eq!(host.runtime.names(), ["single"]);
+    let why = &host.failed.iter().find(|(n, _)| n == "twin").unwrap().1;
+    assert_eq!(
+        why,
+        &format!(
+            "2 folders are called `twin`: {} and {}; a resource is named after its folder, so \
+             rename all but one",
+            fixture.0.join("[a]").join("twin").display(),
+            fixture.0.join("[b]").join("[c]").join("twin").display()
+        )
+    );
 }

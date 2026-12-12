@@ -21,6 +21,8 @@ mod editor;
 #[derive(Clone, Default)]
 pub struct Catalog {
     pub resources: Vec<ResourceState>,
+    /// Category folders (`[core]`) in the resources folder; `ensure [core]` runs what is inside.
+    pub categories: Vec<String>,
     pub commands: Vec<CommandInfo>,
 }
 
@@ -30,6 +32,8 @@ pub struct ResourceState {
     pub state: State,
     /// An asset from the portal, not a folder.
     pub from_portal: bool,
+    /// The category folders it is in (`[core]/[jobs]`), if any.
+    pub category: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -250,8 +254,13 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 &[],
                 "Resources",
                 spec(
-                    "Start a resource from its files",
-                    vec![param("resource", Resource, false, "Its folder's name")],
+                    "Start a resource, or every resource in a [category], from its files",
+                    vec![param(
+                        "resource",
+                        Resource,
+                        false,
+                        "Its folder's name, or a [category]",
+                    )],
                 ),
                 true,
             ),
@@ -260,8 +269,13 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 &[],
                 "Resources",
                 spec(
-                    "Stop a resource",
-                    vec![param("resource", Resource, false, "A running resource")],
+                    "Stop a resource, or every resource in a [category]",
+                    vec![param(
+                        "resource",
+                        Resource,
+                        false,
+                        "A running resource, or a [category]",
+                    )],
                 ),
                 true,
             ),
@@ -270,8 +284,13 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 &[],
                 "Resources",
                 spec(
-                    "Stop a resource and start it again from its files",
-                    vec![param("resource", Resource, false, "A running resource")],
+                    "Stop a resource (or a [category]) and start it again from its files",
+                    vec![param(
+                        "resource",
+                        Resource,
+                        false,
+                        "A running resource, or a [category]",
+                    )],
                 ),
                 true,
             ),
@@ -280,8 +299,13 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 &[],
                 "Resources",
                 spec(
-                    "Start a resource, or restart it when it runs",
-                    vec![param("resource", Resource, false, "Its folder's name")],
+                    "Start a resource (or a [category]), or restart it when it runs",
+                    vec![param(
+                        "resource",
+                        Resource,
+                        false,
+                        "Its folder's name, or a [category]",
+                    )],
                 ),
                 true,
             ),
@@ -861,6 +885,8 @@ fn resources(shared: &Shared) {
     for r in list {
         let from = if r.from_portal {
             paint(DIM, " · from the portal")
+        } else if let Some(category) = &r.category {
+            paint(DIM, &format!(" · {category}"))
         } else {
             String::new()
         };
@@ -1145,6 +1171,8 @@ mod tests {
     fn commands_change_a_running_server() {
         let root = std::env::temp_dir().join(format!("romevi-console-{}", std::process::id()));
         std::fs::create_dir_all(root.join("greeter")).unwrap();
+        std::fs::create_dir_all(root.join("[extras]/waver")).unwrap();
+        std::fs::write(root.join("[extras]/waver/manifest.lua"), "").unwrap();
         std::fs::write(
             root.join("greeter/manifest.lua"),
             "server_script 'server.lua'",
@@ -1222,6 +1250,9 @@ mod tests {
             "it already runs"
         );
         assert_eq!(values(&mut complete, "verbosity info pl"), ["player"]);
+        // Categories complete for the resource commands, with how many resources they hold.
+        assert_eq!(values(&mut complete, "ensure ["), ["[extras]"]);
+        assert_eq!(values(&mut complete, "start w"), ["waver"]);
         let mut hint = editor::Hint {
             shared: Arc::downgrade(&shared),
             accept: String::new(),
@@ -1268,6 +1299,10 @@ mod tests {
         execute(&shared, "start greeter");
         wait("start starts it", &|| {
             state("greeter") == Some(State::Running)
+        });
+        execute(&shared, "ensure [extras]");
+        wait("a category starts what is inside", &|| {
+            state("waver") == Some(State::Running)
         });
         assert!(matches!(execute(&shared, "exit"), Flow::Quit));
         assert!(

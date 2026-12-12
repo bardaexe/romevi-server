@@ -10,6 +10,7 @@ use std::{
 };
 mod catalog;
 pub use catalog::Assets;
+pub(crate) use catalog::is_category;
 mod entry;
 mod host;
 mod population;
@@ -250,8 +251,10 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
 
 /// Resources and their commands, for the console.
 fn publish(server: &Shared, host: &host::Host) {
+    let (resources, categories) = host.states();
     let catalog = crate::console::Catalog {
-        resources: host.states(),
+        resources,
+        categories,
         commands: host.runtime.commands(),
     };
     if let Ok(mut slot) = server.console.write() {

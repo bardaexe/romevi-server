@@ -118,9 +118,11 @@ impl Settings {
             }
             "ensure" | "start" => {
                 let [name] = tail else {
-                    bail!("ensure requires one resource name");
+                    bail!("{command} takes one resource name (its folder's name) or a [category]");
                 };
-                resource::validate_name(name)?;
+                if !crate::resources::is_category(name) {
+                    resource::check_name(name)?;
+                }
                 if !self.starts.contains(name) {
                     if self.starts.len() >= resource::MAX_RESOURCES {
                         bail!("resource limit exceeded");
@@ -227,12 +229,25 @@ mod tests {
         let mut settings = Settings::default();
         let root = Path::new(".");
         let mut stack = Vec::new();
-        for name in ["base", "core", "base"] {
+        for name in ["base", "core", "base", "[gameplay]", "[my scripts]"] {
             settings
                 .directive(root, &["ensure".into(), name.into()], &mut stack)
                 .unwrap();
         }
-        assert_eq!(settings.starts, ["base", "core"]);
+        assert_eq!(
+            settings.starts,
+            ["base", "core", "[gameplay]", "[my scripts]"]
+        );
+        let error = settings
+            .directive(root, &["ensure".into(), "PolyZone".into()], &mut stack)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("has capital letters"), "{error}");
+        assert!(
+            settings
+                .directive(root, &["ensure".into(), "[a/b]".into()], &mut stack)
+                .is_err()
+        );
         // Any other setting is a variable resources read with GetConvar.
         settings
             .directive(

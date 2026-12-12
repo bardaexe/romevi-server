@@ -30,8 +30,24 @@ pub(super) enum LoadError {
         .0.display()
     )]
     NoResources(PathBuf),
-    #[error("there is no folder called `{name}` in {}", .root.display())]
+    #[error(
+        "there is no folder called `{name}` in {} (nor in a [category] folder inside it)",
+        .root.display()
+    )]
     NotFound { name: String, root: PathBuf },
+    #[error(
+        "{} folders are called `{name}`: {}; a resource is named after its folder, so rename \
+         all but one",
+        .folders.len(),
+        .folders.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(" and ")
+    )]
+    Duplicate { name: String, folders: Vec<PathBuf> },
+    #[error(
+        "there is no category folder called `{name}` in {} (categories are folders whose name \
+         is in brackets, such as resources/[core])",
+        .root.display()
+    )]
+    NoCategory { name: String, root: PathBuf },
     #[error(
         "{} leads outside the resources folder (a link?); resources must be inside it",
         .0.display()
@@ -119,15 +135,38 @@ pub(super) fn load_selected(root: &Path, names: &[String]) -> Loaded {
 ///
 /// A resource that cannot load (a missing folder or file, a bad manifest, a dependency that
 /// failed, the download limit) is left out and reported; it never stops the others.
+///
+/// A category (`[core]`, a folder whose name is in brackets) stands for every resource inside
+/// it, nested categories included.
 pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -> Loaded {
     let folders = Folders {
         root: root.to_path_buf(),
         canonical: root.canonicalize().ok(),
+        index: Index::scan(root),
     };
     let mut bundles = BTreeMap::new();
     let mut order = Vec::new();
     let mut failed = BTreeMap::new();
+    let mut expanded: Vec<String> = Vec::new();
     for name in names {
+        if is_category(name) {
+            match folders.index.members(name) {
+                Some(members) => expanded.extend(members.iter().cloned()),
+                None => {
+                    let error = LoadError::NoCategory {
+                        name: name.clone(),
+                        root: root.to_path_buf(),
+                    };
+                    failed.insert(name.clone(), error.to_string());
+                }
+            }
+        } else {
+            expanded.push(name.clone());
+        }
+    }
+    let mut seen = BTreeSet::new();
+    expanded.retain(|name| seen.insert(name.clone()));
+    for name in &expanded {
         let mut visiting = Vec::new();
         if let Err(error) = visit(
             (&folders, assets, name),
@@ -185,10 +224,93 @@ fn mebibytes(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
 }
 
-/// The resources folder: as configured (for messages) and as found on disk.
+/// A category's name: a folder name in brackets, such as `[core]` or `[my scripts]`.
+pub(crate) fn is_category(name: &str) -> bool {
+    name.len() > 2
+        && name.len() <= 66
+        && name.starts_with('[')
+        && name.ends_with(']')
+        && !name[1..name.len() - 1].contains(['[', ']', '/', '\\', '"', '\''])
+        && !name.chars().any(char::is_control)
+}
+
+/// How deep categories may nest (`[a]/[b]/...`).
+const CATEGORY_DEPTH: usize = 8;
+
+/// What the resources folder holds: each resource folder by name, and each category with the
+/// resources inside it. Read again every time resources load, so new folders are found.
+#[derive(Default)]
+pub(super) struct Index {
+    /// Resource folders by name, relative to the resources folder. More than one: the name is
+    /// taken twice, and neither can load until one is renamed.
+    pub resources: BTreeMap<String, Vec<PathBuf>>,
+    /// Categories (`[core]`) and the resources inside them, nested ones included, in the order
+    /// of their paths. Two categories of the same name (`[a]/[misc]`, `[b]/[misc]`) are one.
+    pub categories: BTreeMap<String, Vec<String>>,
+}
+
+impl Index {
+    pub fn scan(root: &Path) -> Self {
+        let mut index = Self::default();
+        if let Ok(canonical) = root.canonicalize() {
+            index.walk(&canonical, &canonical, Path::new(""), &mut Vec::new());
+        }
+        index
+    }
+
+    fn walk(&mut self, root: &Path, folder: &Path, relative: &Path, parents: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(folder) else {
+            return;
+        };
+        let mut entries: Vec<_> = entries
+            .flatten()
+            .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
+            .filter(|(name, path)| !name.starts_with('.') && path.is_dir())
+            .collect();
+        entries.sort();
+        for (name, path) in entries {
+            let inside = relative.join(&name);
+            if is_category(&name) {
+                // A category that leads outside the resources folder (a link) is not followed.
+                if parents.len() >= CATEGORY_DEPTH
+                    || !path.canonicalize().is_ok_and(|p| p.starts_with(root))
+                {
+                    continue;
+                }
+                self.categories.entry(name.clone()).or_default();
+                parents.push(name);
+                self.walk(root, &path, &inside, parents);
+                parents.pop();
+            } else {
+                for category in parents.iter() {
+                    let members = self.categories.entry(category.clone()).or_default();
+                    if !members.contains(&name) {
+                        members.push(name.clone());
+                    }
+                }
+                self.resources.entry(name).or_default().push(inside);
+            }
+        }
+    }
+
+    /// The resources inside `category`, nested categories included.
+    pub fn members(&self, category: &str) -> Option<&[String]> {
+        self.categories.get(category).map(Vec::as_slice)
+    }
+
+    /// Names taken by more than one folder, with the folders.
+    pub fn duplicates(&self) -> impl Iterator<Item = (&String, &Vec<PathBuf>)> {
+        self.resources
+            .iter()
+            .filter(|(_, folders)| folders.len() > 1)
+    }
+}
+
+/// The resources folder: as configured (for messages), as found on disk, and what is in it.
 struct Folders {
     root: PathBuf,
     canonical: Option<PathBuf>,
+    index: Index,
 }
 
 impl Folders {
@@ -198,20 +320,30 @@ impl Folders {
             .canonical
             .as_deref()
             .ok_or_else(|| LoadError::NoResources(self.root.clone()))?;
-        let folder = root.join(name);
-        if !folder.is_dir() {
-            return Err(LoadError::NotFound {
-                name: name.into(),
-                root: self.root.clone(),
-            });
-        }
-        let folder = folder
+        let relative = match self.index.resources.get(name).map(Vec::as_slice) {
+            Some([one]) => one,
+            Some(many) if !many.is_empty() => {
+                return Err(LoadError::Duplicate {
+                    name: name.into(),
+                    folders: many.iter().map(|f| self.root.join(f)).collect(),
+                });
+            }
+            _ => {
+                return Err(LoadError::NotFound {
+                    name: name.into(),
+                    root: self.root.clone(),
+                });
+            }
+        };
+        let shown = self.root.join(relative);
+        let folder = root
+            .join(relative)
             .canonicalize()
-            .map_err(|_| LoadError::Escapes(self.root.join(name)))?;
+            .map_err(|_| LoadError::Escapes(shown.clone()))?;
         if !folder.starts_with(root) {
-            return Err(LoadError::Escapes(self.root.join(name)));
+            return Err(LoadError::Escapes(shown));
         }
-        Ok((folder, self.root.join(name)))
+        Ok((folder, shown))
     }
 }
 

@@ -337,13 +337,13 @@ fn values(
                 .collect()
         }
         (_, _, ParamKind::Resource) => {
-            let catalog = shared
+            let (catalog, categories) = shared
                 .console
                 .read()
-                .map(|c| c.resources.clone())
+                .map(|c| (c.resources.clone(), c.categories.clone()))
                 .unwrap_or_default();
-            catalog
-                .into_iter()
+            let mut list: Vec<_> = catalog
+                .iter()
                 .filter(|r| match command {
                     "stop" | "restart" => r.state == super::State::Running,
                     "start" => r.state != super::State::Running,
@@ -355,9 +355,30 @@ fn values(
                         super::State::Stopped => "stopped".to_owned(),
                         super::State::Failed(why) => format!("failed: {why}"),
                     };
-                    (r.name, None, Some(state))
+                    (r.name.clone(), None, Some(state))
                 })
-                .collect()
+                .collect();
+            if matches!(command, "start" | "stop" | "restart" | "ensure") {
+                list.extend(categories.into_iter().map(|category| {
+                    let inside = catalog
+                        .iter()
+                        .filter(|r| {
+                            r.category
+                                .as_deref()
+                                .is_some_and(|c| c.split('/').any(|part| part == category))
+                        })
+                        .count();
+                    (
+                        category,
+                        None,
+                        Some(format!(
+                            "category · {inside} resource{}",
+                            if inside == 1 { "" } else { "s" }
+                        )),
+                    )
+                }));
+            }
+            list
         }
         (_, _, ParamKind::Boolean) => ["true", "false"]
             .iter()

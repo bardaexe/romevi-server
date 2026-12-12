@@ -90,6 +90,7 @@ impl Host {
         assets: catalog::Assets,
         world: Option<std::sync::Weak<crate::Shared>>,
     ) -> anyhow::Result<Self> {
+        warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);
         let mut runtime = Runtime::new(Side::Server);
         // The server's variables (server.cfg `set`, the console), for GetConvar.
@@ -172,23 +173,25 @@ impl Host {
         }
     }
 
-    /// The resources the console knows: running, failed, and the rest it could start.
-    pub fn states(&self) -> Vec<crate::console::ResourceState> {
+    /// The resources the console knows: running, failed, and the rest it could start; and the
+    /// categories (`[core]`) in the resources folder.
+    pub fn states(&self) -> (Vec<crate::console::ResourceState>, Vec<String>) {
         use crate::console::{ResourceState, State};
         let running = self.runtime.names();
+        let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
-        if let Ok(entries) = std::fs::read_dir(&self.root) {
-            for entry in entries.flatten() {
-                if entry.path().join("manifest.lua").is_file()
-                    && let Some(name) = entry.file_name().to_str()
-                {
-                    names.insert(name.to_owned());
-                }
+        for (name, folders) in &index.resources {
+            if folders.iter().any(|folder| {
+                ["manifest.lua", "fxmanifest.lua", "__resource.lua"]
+                    .iter()
+                    .any(|file| self.root.join(folder).join(file).is_file())
+            }) {
+                names.insert(name.clone());
             }
         }
         names.extend(running.iter().cloned());
         names.extend(self.failed.iter().map(|(name, _)| name.clone()));
-        names
+        let resources = names
             .into_iter()
             .map(|name| {
                 let state = if running.contains(&name) {
@@ -198,13 +201,22 @@ impl Host {
                 } else {
                     State::Stopped
                 };
+                let category = index
+                    .resources
+                    .get(&name)
+                    .and_then(|folders| folders.first())
+                    .and_then(|folder| folder.parent())
+                    .filter(|parent| !parent.as_os_str().is_empty())
+                    .map(|parent| parent.to_string_lossy().replace('\\', "/"));
                 ResourceState {
                     from_portal: self.assets.contains_key(&name),
                     name,
                     state,
+                    category,
                 }
             })
-            .collect()
+            .collect();
+        (resources, index.categories.into_keys().collect())
     }
     fn prune_population(&self) -> anyhow::Result<()> {
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
@@ -642,6 +654,14 @@ impl Host {
             return Ok(());
         }
         let words: Vec<_> = line.split_whitespace().collect();
+        if let [
+            command @ ("start" | "stop" | "restart" | "ensure"),
+            category,
+        ] = words.as_slice()
+            && catalog::is_category(category)
+        {
+            return self.category(command, category);
+        }
         match words.as_slice() {
             ["stop", name] => self.stop_one(name)?,
             ["start", name] => self.start_one(name)?,
@@ -660,6 +680,7 @@ impl Host {
                     "resource",
                     "refreshing: every resource restarts from its files"
                 );
+                warn_duplicates(&self.root);
                 let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
                 for bundle in std::mem::take(&mut self.bundles).iter().rev() {
                     let name = &bundle.client.info.name;
@@ -679,6 +700,154 @@ impl Host {
             }
         }
         Ok(())
+    }
+
+    /// `start`, `stop`, `restart` or `ensure` for every resource in a category (`[core]`),
+    /// nested categories included, in dependency order.
+    fn category(&mut self, command: &str, category: &str) -> anyhow::Result<()> {
+        let index = catalog::Index::scan(&self.root);
+        let members: Vec<String> = index
+            .members(category)
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "there is no category folder called {category} in {} (categories are \
+                     folders whose name is in brackets, such as resources/[core])",
+                    self.root.display()
+                )
+            })?
+            .to_vec();
+        if members.is_empty() {
+            anyhow::bail!("{category} has no resource folders in it");
+        }
+        let mut failures = Vec::new();
+        let stopping: Vec<String> = match command {
+            "start" => Vec::new(),
+            _ => members
+                .iter()
+                .filter(|n| self.running(n))
+                .cloned()
+                .collect(),
+        };
+        match command {
+            "restart" | "stop" if stopping.is_empty() => {
+                anyhow::bail!("nothing in {category} is running; `start {category}` starts it")
+            }
+            "start" if members.iter().all(|n| self.running(n)) => {
+                anyhow::bail!("everything in {category} is already running")
+            }
+            _ => {}
+        }
+        // Dependants first: the reverse of the order they started in.
+        let order: Vec<String> = self
+            .bundles
+            .iter()
+            .rev()
+            .map(|b| b.client.info.name.clone())
+            .filter(|name| stopping.contains(name))
+            .collect();
+        for name in &order {
+            if let Err(error) = self.stop_one(name) {
+                failures.push(format!("{error:#}"));
+            }
+        }
+        let starting: Vec<String> = match command {
+            "stop" => Vec::new(),
+            "restart" => stopping
+                .iter()
+                .filter(|n| !self.running(n))
+                .cloned()
+                .collect(),
+            _ => members
+                .iter()
+                .filter(|n| !self.running(n))
+                .cloned()
+                .collect(),
+        };
+        if !starting.is_empty() {
+            failures.extend(self.start_many(&starting));
+            if !self.starts.iter().any(|n| n == category) {
+                self.starts.push(category.to_owned());
+            }
+        }
+        if command == "stop" {
+            self.starts.retain(|n| n != category);
+        }
+        if failures.is_empty() {
+            info!(
+                "resource",
+                "{category}: {} resource{} {}",
+                members.len(),
+                if members.len() == 1 { "" } else { "s" },
+                if command == "stop" {
+                    "stopped"
+                } else {
+                    "running"
+                }
+            );
+            return Ok(());
+        }
+        for failure in &failures {
+            error!("resource", "{failure}");
+        }
+        anyhow::bail!(
+            "{category}: {} of {} did not {command}; the reasons are above",
+            failures.len(),
+            members.len()
+        )
+    }
+
+    /// Loads `names` and starts those that are not running, dependencies first (a dependency
+    /// among them starts before what needs it). Returns why each that did not start did not.
+    fn start_many(&mut self, names: &[String]) -> Vec<String> {
+        let loaded = catalog::load_with_assets(&self.root, names, &self.assets);
+        let mut failures: Vec<String> = Vec::new();
+        for (name, why) in loaded.failed {
+            if names.contains(&name) {
+                failures.push(format!("{name} did not load: {why}"));
+                self.failed.retain(|(n, _)| *n != name);
+                self.failed.push((name, why));
+            }
+        }
+        for bundle in loaded.bundles {
+            let name = bundle.client.info.name.clone();
+            if self.running(&name) || !names.contains(&name) {
+                continue;
+            }
+            let started = match bundle
+                .manifest
+                .dependencies
+                .iter()
+                .find(|d| !self.running(d))
+            {
+                Some(missing) => Err(format!(
+                    "it depends on `{missing}`, which is not running; start it first"
+                )),
+                None => self
+                    .runtime
+                    .start(&bundle.scripts, None)
+                    .map_err(|error| romevi_script::describe_failure(&name, &error)),
+            };
+            self.failed.retain(|(n, _)| *n != name);
+            match started {
+                Ok(()) => {
+                    info!("resource", "{name} started{}", describe(&bundle));
+                    self.bundles.retain(|b| b.client.info.name != name);
+                    self.bundles.push(bundle);
+                }
+                Err(why) => {
+                    failures.push(format!("{name} did not start: {why}"));
+                    self.failed.push((name, why));
+                }
+            }
+        }
+        self.runtime
+            .set_players(&self.players.values().cloned().collect::<Vec<_>>());
+        failures
+    }
+
+    #[cfg(test)]
+    pub fn running_names(&self) -> Vec<String> {
+        self.runtime.names()
     }
 
     fn running(&self, name: &str) -> bool {
@@ -758,6 +927,23 @@ impl Host {
                 args: vec![serde_json::json!(text)],
             });
         }
+    }
+}
+
+/// Two resource folders of one name: neither loads until one is renamed. Said once per scan.
+fn warn_duplicates(root: &std::path::Path) {
+    let index = catalog::Index::scan(root);
+    for (name, folders) in index.duplicates() {
+        warn!(
+            "resource",
+            "{} folders are called {name}: {}; rename all but one",
+            folders.len(),
+            folders
+                .iter()
+                .map(|f| root.join(f).display().to_string())
+                .collect::<Vec<_>>()
+                .join(" and ")
+        );
     }
 }
 
