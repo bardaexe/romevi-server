@@ -41,7 +41,9 @@ mod entities;
 mod fights;
 mod launcher;
 mod moderation;
+mod npcs;
 pub mod portal;
+mod props;
 mod referee;
 mod updates;
 mod views;
@@ -115,7 +117,7 @@ struct Lobby {
     next_connection: u64,
     revision: u64,
     world_epoch: u64,
-    /// The shared entities: vehicles.
+    /// The shared entities: vehicles, peds, objects.
     entities: entities::Registry,
 }
 
@@ -164,6 +166,8 @@ struct Shared {
     rules: Mutex<fights::Rules>,
     /// Explosions, projectiles and fire: the resources' rules, launches in flight, fires.
     blasts: Mutex<blasts::Book>,
+    /// The relationship groups resources set between peds (`npcs::Relations`).
+    relations: Mutex<npcs::Relations>,
     /// Each player's push stream: the connection it was opened on, and where its frames go.
     /// The server's own orders (the fight's) go here; the resources hold their own sender.
     streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -220,6 +224,7 @@ impl Server {
             blobs: Default::default(),
             rules: Mutex::new(fights::Rules::default()),
             blasts: Mutex::new(blasts::Book::default()),
+            relations: Mutex::new(npcs::Relations::default()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
@@ -652,7 +657,8 @@ impl Shared {
                 origin,
                 direction,
                 hit,
-            } => self.shot(member, seen, weapon, (origin, direction), hit),
+                shooter,
+            } => self.shot(member, seen, weapon, (origin, direction), hit, shooter),
             ToServer::Propose {
                 reference,
                 model,
@@ -679,6 +685,8 @@ impl Shared {
             ),
             ToServer::Seat { entity, seat } => self.ask_seat(member, entity, seat),
             ToServer::Leave { entity } => self.left_vehicle(member, entity),
+            ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
+            ToServer::Take { entity } => self.take_pickup(member, entity),
             _ => return None,
         })
     }
@@ -741,6 +749,10 @@ impl Shared {
     ) -> Result<(), Error> {
         use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
+        // The relationship groups resources set, as every game must have them.
+        if let Some(relations) = self.relations_event() {
+            wire.write(&format!("EVENTS {}", relations.token()?))?;
+        }
         let mut clock: Option<Instant> = None;
         let mut sent: Option<world::Settings> = None;
         loop {
@@ -1215,15 +1227,27 @@ impl Shared {
             }
         }
         // The entities its game simulates, from a game in the world. A vehicle its report shows
-        // wrecked for the first time: resources hear it.
+        // wrecked, or a ped dead, for the first time: resources hear it.
         if entered && sync.epoch == world {
             for report in &sync.reports {
                 let was = lobby.entities.destroyed(report.id);
-                if lobby.entities.report(member.id, sync.sequence, report)
-                    && !was
-                    && lobby.entities.destroyed(report.id)
-                {
-                    happenings.push(entities::Happening::Destroyed { entity: report.id });
+                if !lobby.entities.report(member.id, sync.sequence, report) {
+                    continue;
+                }
+                lobby.entities.remember(report.id, clock);
+                if was || !lobby.entities.destroyed(report.id) {
+                    continue;
+                }
+                match lobby.entities.get(report.id) {
+                    Some(entity) if entity.kind == romevi_session::entity::Kind::Ped => {
+                        let (killer, weapon) = npcs::credited(&entity.life, now);
+                        happenings.push(entities::Happening::Died {
+                            entity: report.id,
+                            killer,
+                            weapon,
+                        });
+                    }
+                    _ => happenings.push(entities::Happening::Destroyed { entity: report.id }),
                 }
             }
         }

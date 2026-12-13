@@ -7,9 +7,13 @@
 //! from a former simulator, or one from before the override, is dropped. Each game maps ids to
 //! its own handles.
 //!
-//! Phase 2 has one kind, vehicles. Their state ([`Body`]) is what the simulating game reads of
-//! its vehicle: where it is, its rotation and velocity, its engine and body health and a few
-//! [`status`] flags. It travels packed ([`PackedBody`]), as a player's state does.
+//! Three kinds share the registry. **Vehicles** (phase 2): their state ([`Body`]) is what the
+//! simulating game reads of its vehicle: where it is, its rotation and velocity, its engine and
+//! body health and a few [`status`] flags. **Peds** (phase 4) that resources create: the same
+//! body, where `engine` is the ped's health and `body` its armour ([`ped`]), and what the server
+//! decided of them ([`PedDetail`]: weapon, relationship group, task). **Objects** (phase 4):
+//! props, doors and pickups ([`ObjectDetail`]). A body travels packed ([`PackedBody`]), as a
+//! player's state does; the detail travels with it in the views.
 
 use crate::Error;
 
@@ -46,18 +50,24 @@ impl std::fmt::Display for EntityId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
     Vehicle,
+    Ped,
+    Object,
 }
 
 impl Kind {
     pub const fn code(self) -> u8 {
         match self {
             Self::Vehicle => 1,
+            Self::Ped => 2,
+            Self::Object => 3,
         }
     }
 
     pub const fn from_code(code: u8) -> Option<Self> {
         match code {
             1 => Some(Self::Vehicle),
+            2 => Some(Self::Ped),
+            3 => Some(Self::Object),
             _ => None,
         }
     }
@@ -66,6 +76,264 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Vehicle => "vehicle",
+            Self::Ped => "ped",
+            Self::Object => "object",
+        }
+    }
+}
+
+/// A ped's state, as a [`Body`] carries it: `engine` is its health (0 to 1000), `body` its
+/// armour (0 to 1000), and these flags.
+pub mod ped {
+    /// Dead. The same bit as a vehicle's wreck, and as sticky.
+    pub const DEAD: u16 = super::status::DESTROYED;
+    /// The most health or armour a ped's body carries.
+    pub const MAX_HEALTH: f32 = 1000.0;
+    /// A ped's maximum health unless a resource sets another.
+    pub const DEFAULT_MAX_HEALTH: u16 = 200;
+}
+
+/// What the server decided of a ped, as bits of [`PedDetail::flags`].
+pub mod ped_flag {
+    /// Takes no damage from anyone (`SetEntityInvincible`).
+    pub const INVINCIBLE: u8 = 1 << 0;
+    /// Does not move (`FreezeEntityPosition`).
+    pub const FROZEN: u8 = 1 << 1;
+    /// Its simulating game said the task ended: a new simulator does not start it again.
+    pub const TASK_ENDED: u8 = 1 << 2;
+    pub const KNOWN: u8 = (1 << 3) - 1;
+}
+
+/// The longest animation dictionary or name a task carries.
+pub const MAX_ANIMATION_TEXT: usize = 64;
+
+/// Whether `text` may name an animation: 1 to [`MAX_ANIMATION_TEXT`] printable ASCII characters.
+pub fn animation_text(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= MAX_ANIMATION_TEXT
+        && text.bytes().all(|b| b.is_ascii_graphic())
+}
+
+/// What a resource tells a ped to do, run by its simulating game. Coordinates travel as f32
+/// bits, speeds in centimetres a second, so a task compares exactly on both ends.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Task {
+    /// Stand where it is (no task).
+    Stand,
+    /// Walk about.
+    Wander,
+    /// Go to a point.
+    GoTo { to: [u32; 3], speed: u16 },
+    /// Follow a player (their id) or an entity (its id), keeping an offset in centimetres.
+    Follow {
+        target: u64,
+        offset: [i16; 3],
+        speed: u16,
+    },
+    /// Get into a seat of a shared vehicle.
+    EnterVehicle { vehicle: EntityId, seat: i8 },
+    /// Get out of a shared vehicle.
+    LeaveVehicle { vehicle: EntityId },
+    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), the game's
+    /// flags.
+    Animation {
+        dictionary: String,
+        name: String,
+        flags: i32,
+        duration: i32,
+    },
+    /// Fight a player (their id) or a ped (its id).
+    Combat { target: u64 },
+}
+
+impl Task {
+    pub const fn code(&self) -> u8 {
+        match self {
+            Self::Stand => 0,
+            Self::Wander => 1,
+            Self::GoTo { .. } => 2,
+            Self::Follow { .. } => 3,
+            Self::EnterVehicle { .. } => 4,
+            Self::LeaveVehicle { .. } => 5,
+            Self::Animation { .. } => 6,
+            Self::Combat { .. } => 7,
+        }
+    }
+
+    /// The word scripts and the log use.
+    pub const fn name(&self) -> &'static str {
+        match self {
+            Self::Stand => "stand",
+            Self::Wander => "wander",
+            Self::GoTo { .. } => "goTo",
+            Self::Follow { .. } => "follow",
+            Self::EnterVehicle { .. } => "enterVehicle",
+            Self::LeaveVehicle { .. } => "leaveVehicle",
+            Self::Animation { .. } => "animation",
+            Self::Combat { .. } => "combat",
+        }
+    }
+
+    /// Go to `to` at `speed` metres a second; `None` for a point off the map.
+    pub fn go_to(to: [f32; 3], speed: f32) -> Option<Self> {
+        on_map(to).then(|| Self::GoTo {
+            to: to.map(f32::to_bits),
+            speed: speed_code(speed),
+        })
+    }
+
+    /// Follow `target` at `offset` metres from it.
+    pub fn follow(target: u64, offset: [f32; 3], speed: f32) -> Option<Self> {
+        (target != 0 && offset.iter().all(|v| v.is_finite())).then(|| Self::Follow {
+            target,
+            offset: offset.map(centi),
+            speed: speed_code(speed),
+        })
+    }
+
+    /// Whether every part stands for a real task.
+    pub fn valid(&self) -> bool {
+        match self {
+            Self::GoTo { to, .. } => on_map(to.map(f32::from_bits)),
+            Self::Follow { target, .. } | Self::Combat { target } => *target != 0,
+            Self::EnterVehicle { seat, .. } => (crate::DRIVER..=crate::MAX_SEAT).contains(seat),
+            Self::Animation {
+                dictionary, name, ..
+            } => animation_text(dictionary) && animation_text(name),
+            Self::Stand | Self::Wander | Self::LeaveVehicle { .. } => true,
+        }
+    }
+}
+
+fn on_map(at: [f32; 3]) -> bool {
+    at.iter().all(|v| v.is_finite() && v.abs() <= MAP_LIMIT)
+}
+
+/// Metres a second as centimetres a second, at most 65 m/s; a speed that is not a number is 1.
+fn speed_code(speed: f32) -> u16 {
+    if speed.is_finite() {
+        (speed * 100.0).round().clamp(0.0, 65535.0) as u16
+    } else {
+        100
+    }
+}
+
+/// A ped as the server decided it: what views carry beside its body.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PedDetail {
+    /// The weapon in its hands (its hash; 0 none).
+    pub weapon: u32,
+    /// Its relationship group (the group's hash; 0 the game's own for the model).
+    pub group: u32,
+    pub max_health: u16,
+    /// [`ped_flag`] bits.
+    pub flags: u8,
+    pub task: Task,
+    /// Raised with every task a resource gives, so the simulating game starts the new one.
+    pub task_number: u16,
+}
+
+impl Default for PedDetail {
+    fn default() -> Self {
+        Self {
+            weapon: 0,
+            group: 0,
+            max_health: ped::DEFAULT_MAX_HEALTH,
+            flags: 0,
+            task: Task::Stand,
+            task_number: 0,
+        }
+    }
+}
+
+/// What an object is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Role {
+    /// A prop a resource placed: frozen, or physical and simulated by a nearby game.
+    Prop,
+    /// A door of the map (its model, near its position) whose lock the server holds.
+    Door,
+    /// A pickup: taken once, as the server decides.
+    Pickup,
+}
+
+impl Role {
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Prop => 0,
+            Self::Door => 1,
+            Self::Pickup => 2,
+        }
+    }
+
+    pub const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Prop),
+            1 => Some(Self::Door),
+            2 => Some(Self::Pickup),
+            _ => None,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Prop => "prop",
+            Self::Door => "door",
+            Self::Pickup => "pickup",
+        }
+    }
+}
+
+/// What the server decided of an object, as bits of [`ObjectDetail::flags`].
+pub mod object_flag {
+    /// Does not move: nobody simulates it.
+    pub const FROZEN: u8 = 1 << 0;
+    /// A door that is locked.
+    pub const LOCKED: u8 = 1 << 1;
+    /// A pickup that was taken and has not come back.
+    pub const HIDDEN: u8 = 1 << 2;
+    pub const KNOWN: u8 = (1 << 3) - 1;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ObjectDetail {
+    pub role: Role,
+    /// [`object_flag`] bits.
+    pub flags: u8,
+}
+
+/// What views carry of an entity beside its body: a vehicle's is its seats
+/// ([`PackedEntity::seats`]), so it has none here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Detail {
+    #[default]
+    None,
+    Ped(PedDetail),
+    Object(ObjectDetail),
+}
+
+impl Detail {
+    /// Whether this is the detail an entity of `kind` has.
+    pub fn fits(&self, kind: Kind) -> bool {
+        matches!(
+            (kind, self),
+            (Kind::Vehicle, Self::None)
+                | (Kind::Ped, Self::Ped(_))
+                | (Kind::Object, Self::Object(_))
+        )
+    }
+
+    pub fn ped(&self) -> Option<&PedDetail> {
+        match self {
+            Self::Ped(detail) => Some(detail),
+            _ => None,
+        }
+    }
+
+    pub fn object(&self) -> Option<&ObjectDetail> {
+        match self {
+            Self::Object(detail) => Some(detail),
+            _ => None,
         }
     }
 }
@@ -194,7 +462,8 @@ impl PackedBody {
     }
 }
 
-/// Who sits where: the seat ([`crate::DRIVER`] or a passenger seat from 0) and the player.
+/// Who sits where: the seat ([`crate::DRIVER`] or a passenger seat from 0) and who: a player's
+/// id, or a ped's entity id (from [`ENTITY_BASE`]).
 pub type Seats = Vec<(i8, u64)>;
 
 /// An entity as a game is told of it: everything a view can carry.
@@ -206,8 +475,10 @@ pub struct PackedEntity {
     /// The player whose game simulates it; 0 for none (it rests where it is).
     pub simulator: u64,
     pub generation: u32,
-    /// Seat by seat, in order.
+    /// Seat by seat, in order (vehicles).
     pub seats: Seats,
+    /// What the server decided of a ped or an object.
+    pub detail: Detail,
 }
 
 /// What a simulating game reports of an entity it simulates: the generation it was given, and
@@ -229,15 +500,32 @@ pub struct Shared {
     /// The player whose game simulates it, if any.
     pub simulator: Option<crate::PlayerId>,
     pub generation: u32,
+    /// Who sits where: a player, or a ped by its entity id as a `PlayerId` (from
+    /// [`ENTITY_BASE`]).
     pub seats: Vec<(i8, crate::PlayerId)>,
+    pub detail: Detail,
 }
 
 impl Shared {
     /// Read what a view carried.
     pub fn read(id: EntityId, packed: &PackedEntity) -> Result<Self, Error> {
+        let kind = Kind::from_code(packed.kind).ok_or(Error::BadFrame)?;
+        let valid = packed.detail.fits(kind)
+            && (kind == Kind::Vehicle || packed.seats.is_empty())
+            && packed
+                .detail
+                .ped()
+                .is_none_or(|ped| ped.task.valid() && ped.flags & !ped_flag::KNOWN == 0)
+            && packed
+                .detail
+                .object()
+                .is_none_or(|object| object.flags & !object_flag::KNOWN == 0);
+        if !valid {
+            return Err(Error::BadFrame);
+        }
         Ok(Self {
             id,
-            kind: Kind::from_code(packed.kind).ok_or(Error::BadFrame)?,
+            kind,
             model: packed.model,
             body: packed.body.unpack()?,
             simulator: (packed.simulator != 0).then(|| crate::PlayerId::new(packed.simulator)),
@@ -247,7 +535,16 @@ impl Shared {
                 .iter()
                 .map(|(seat, player)| (*seat, crate::PlayerId::new(*player)))
                 .collect(),
+            detail: packed.detail.clone(),
         })
+    }
+
+    /// The vehicle and seat ped `ped` has among `entities`, if any.
+    pub fn seat_of_ped(entities: &[Shared], ped: EntityId) -> Option<(EntityId, i8)> {
+        let me = crate::PlayerId::new(u64::from(ped.get()));
+        entities
+            .iter()
+            .find_map(|entity| entity.seat_of(me).map(|seat| (entity.id, seat)))
     }
 
     /// The seat `player` has in it, if any.

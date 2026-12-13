@@ -49,7 +49,7 @@ pub(crate) const MELEE_REACH: f32 = 3.5;
 /// Shots a second no weapon exceeds.
 pub(crate) const MAX_SHOTS_PER_SECOND: u32 = 30;
 /// A death within this long of a hit is that attacker's kill.
-const KILL_CREDIT: Duration = Duration::from_secs(10);
+pub(crate) const KILL_CREDIT: Duration = Duration::from_secs(10);
 /// The maximum health assumed until a game reports its own.
 const DEFAULT_MAX_HEALTH: f32 = 200.0;
 
@@ -179,20 +179,10 @@ impl Standing {
         (self.health.unwrap_or(max), max)
     }
 
-    /// Take `amount` (the game's units) dealt by `attacker` with `weapon`: the health left,
-    /// and whether this killed.
-    pub(crate) fn hurt(
-        &mut self,
-        amount: f32,
-        attacker: PlayerId,
-        weapon: u32,
-        now: Instant,
-    ) -> (f32, bool) {
-        self.harm(amount, Some(attacker), weapon, now)
-    }
-
-    /// Take `amount` as [`Standing::hurt`] does, blamed on `attacker` or, with none, on nobody
-    /// (an explosion or fire of the world's): a death that follows is then nobody's kill.
+    /// Take `amount` (the game's units) dealt with `weapon`, blamed on `attacker` (a player, or
+    /// a shared ped by its entity id) or, with none, on nobody (an explosion or fire of the
+    /// world's): the health left, and whether this killed. A death that follows without an
+    /// attacker is nobody's kill.
     pub(crate) fn harm(
         &mut self,
         amount: f32,
@@ -351,14 +341,29 @@ pub(crate) enum Refusal {
     SafeZone = 8,
     /// Teammates, with friendly fire off.
     FriendlyFire = 9,
+    /// A resource made the target invincible (a shared ped, `SetEntityInvincible`).
+    Invincible = 10,
 }
 
-/// One side of a hit, as the referee sees it.
+/// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).
 pub(crate) struct Fighter<'a> {
-    pub id: PlayerId,
-    pub standing: &'a Standing,
-    /// Where the player is now; none when not in the world.
+    pub id: u64,
+    pub dead: bool,
+    pub history: &'a History,
+    /// Where it is now; none when not in the world.
     pub position: Option<[f32; 3]>,
+}
+
+impl<'a> Fighter<'a> {
+    /// A player as their standing has them.
+    pub(crate) fn player(id: PlayerId, standing: &'a Standing, position: Option<[f32; 3]>) -> Self {
+        Self {
+            id: id.get(),
+            dead: standing.dead(),
+            history: &standing.history,
+            position,
+        }
+    }
 }
 
 fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -398,24 +403,24 @@ pub(crate) fn judge(
     rules: &Rules,
 ) -> Result<f32, Refusal> {
     let from = shooter.position.ok_or(Refusal::Shooter)?;
-    if shooter.standing.dead() {
+    if shooter.dead {
         return Err(Refusal::Shooter);
     }
     if target.id == shooter.id {
         return Err(Refusal::Target);
     }
     let now_at = target.position.ok_or(Refusal::Target)?;
-    if target.standing.dead() {
+    if target.dead {
         return Err(Refusal::Dead);
     }
     let when = rewound(shot.seen, now, window);
-    let then = target.standing.history.at(when).unwrap_or(now_at);
+    let then = target.history.at(when).unwrap_or(now_at);
     let point = shot.hit.point;
     if !point.iter().all(|c| c.is_finite()) || distance(point, then) > HIT_TOLERANCE {
         return Err(Refusal::Missed);
     }
     if weapons::class(shot.weapon).close() {
-        let attacker = shooter.standing.history.at(when).unwrap_or(from);
+        let attacker = shooter.history.at(when).unwrap_or(from);
         if distance(attacker, then).min(distance(from, then)) > MELEE_REACH {
             return Err(Refusal::Reach);
         }
@@ -440,7 +445,8 @@ pub(crate) fn judge(
     if rules.safe(from) || rules.safe(then) || rules.safe(now_at) {
         return Err(Refusal::SafeZone);
     }
-    if !rules.friendly_fire && rules.teammates(shooter.id, target.id) {
+    if !rules.friendly_fire && rules.teammates(PlayerId::new(shooter.id), PlayerId::new(target.id))
+    {
         return Err(Refusal::FriendlyFire);
     }
     Ok(rules.damage(shot.weapon))
@@ -511,8 +517,8 @@ mod tests {
         let mut standing = Standing::default();
         standing.observe(pose(200, 0), now, 0);
         let attacker = PlayerId::new(9);
-        assert_eq!(standing.hurt(150.0, attacker, 7, now), (50.0, false));
-        assert_eq!(standing.hurt(150.0, attacker, 7, now), (0.0, true));
+        assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (50.0, false));
+        assert_eq!(standing.harm(150.0, Some(attacker), 7, now), (0.0, true));
         // Its game still says it lives: the server's word holds, and others are shown it dead.
         assert_eq!(standing.observe(pose(200, 0), now, 50), None);
         let shown = standing.apply(pose(200, 0));
@@ -578,16 +584,8 @@ mod tests {
             (800, [20.0, 0.0, 0.0]),
             (1000, [30.0, 0.0, 0.0]),
         ]);
-        let shooter = Fighter {
-            id: PlayerId::new(1),
-            standing: &shooter_standing,
-            position: Some([0.0; 3]),
-        };
-        let target = Fighter {
-            id: PlayerId::new(2),
-            standing: &target_standing,
-            position: Some([30.0, 0.0, 0.0]),
-        };
+        let shooter = Fighter::player(PlayerId::new(1), &shooter_standing, Some([0.0; 3]));
+        let target = Fighter::player(PlayerId::new(2), &target_standing, Some([30.0, 0.0, 0.0]));
         let rules = Rules::default();
         // Seen 200 ms ago, where it was then: taken, with the pistol's damage.
         assert_eq!(
@@ -647,11 +645,7 @@ mod tests {
             Err(Refusal::Reach)
         );
         // Oneself.
-        let me = Fighter {
-            id: PlayerId::new(1),
-            standing: &target_standing,
-            position: Some([30.0, 0.0, 0.0]),
-        };
+        let me = Fighter::player(PlayerId::new(1), &target_standing, Some([30.0, 0.0, 0.0]));
         assert_eq!(
             judge(
                 &shot(1000, [30.0, 0.0, 1.0]),
@@ -670,16 +664,8 @@ mod tests {
         use romevi_script::FightRule;
         let near = standing_at(&[(0, [0.0; 3])]);
         let far = standing_at(&[(0, [5.0, 0.0, 0.0])]);
-        let shooter = Fighter {
-            id: PlayerId::new(1),
-            standing: &near,
-            position: Some([0.0; 3]),
-        };
-        let target = Fighter {
-            id: PlayerId::new(2),
-            standing: &far,
-            position: Some([5.0, 0.0, 0.0]),
-        };
+        let shooter = Fighter::player(PlayerId::new(1), &near, Some([0.0; 3]));
+        let target = Fighter::player(PlayerId::new(2), &far, Some([5.0, 0.0, 0.0]));
         let hit = shot(0, [5.0, 0.0, 1.0]);
         let mut rules = Rules::default();
         rules.change(FightRule::WeaponDamage {

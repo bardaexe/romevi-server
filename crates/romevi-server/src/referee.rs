@@ -9,9 +9,13 @@
 //!   the attacker's, and every game that has the target in view.
 //! - `romevi:refused` `{target, code}`: to the shooter, a hit the server did not take, and why
 //!   (`fights::Refusal`).
+//!
+//! A target may be a shared ped (its entity id) and a shot a shared ped's, which its simulating
+//! game claims (phase 4, `crate::npcs`): the same rule, with the ped's own history and health.
 
 use std::time::Instant;
 
+use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
@@ -59,7 +63,9 @@ impl Shared {
             })
     }
 
-    /// A shot from `member`'s game (`fight.shot`): judged, and what it decided sent.
+    /// A shot from `member`'s game (`fight.shot`): its player's, or (`shooter`) a shared ped's
+    /// that game simulates. Judged, and what it decided sent. The target is a player, or a
+    /// shared ped by its entity id (`crate::npcs`).
     pub(crate) fn shot(
         &self,
         member: &Requester,
@@ -67,6 +73,7 @@ impl Shared {
         weapon: u32,
         (origin, direction): ([f32; 3], [f32; 3]),
         hit: Option<Hit>,
+        shooter: Option<u32>,
     ) -> Result<(), Error> {
         let window = self.rewind_window();
         let (now, clock) = (Instant::now(), self.clock());
@@ -82,18 +89,30 @@ impl Shared {
                         && (!requires_spawn || seat.spawned)
                 })
             };
-            let seat = lobby
-                .seats
+            let shooter = match shooter {
+                None => None,
+                Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
+            };
+            let crate::Lobby {
+                seats, entities, ..
+            } = &mut *lobby;
+            let seat = seats
                 .get_mut(&member.id)
                 .filter(|seat| seat.connection == member.connection && seat.left.is_none())
                 .ok_or(Error::Key)?;
-            if !seat.standing.shoot(now) {
+            // A game shoots no faster than any weapon can: its player, and each of its peds.
+            let rated = match shooter {
+                None => seat.standing.shoot(now),
+                Some(ped) => entities
+                    .get_mut(ped)
+                    .is_none_or(|entity| crate::npcs::shoot(&mut entity.life, now)),
+            };
+            if !rated {
                 return Err(Error::Rate);
             }
             let Some(hit) = hit else {
                 return Ok(());
             };
-            let target = PlayerId::new(hit.target);
             let shot = Shot {
                 seen,
                 weapon,
@@ -101,30 +120,40 @@ impl Shared {
                 direction,
                 hit,
             };
+            let attacker = shooter.map_or(member.id.get(), |ped| u64::from(ped.get()));
             let verdict = {
                 let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
-                let shooter_pose = lobby
-                    .pose(member.id)
-                    .filter(|_| in_world(&lobby, member.id));
-                let target_pose = lobby.pose(target).filter(|_| in_world(&lobby, target));
-                match (lobby.seats.get(&member.id), lobby.seats.get(&target)) {
-                    (Some(shooter_seat), Some(target_seat)) => fights::judge(
-                        &shot,
-                        clock,
-                        window,
-                        &Fighter {
-                            id: member.id,
-                            standing: &shooter_seat.standing,
-                            position: shooter_pose.map(|pose| pose.position()),
-                        },
-                        &Fighter {
-                            id: target,
-                            standing: &target_seat.standing,
-                            position: target_pose.map(|pose| pose.position()),
-                        },
-                        &rules,
-                    ),
-                    _ => Err(Refusal::Target),
+                let lobby = &*lobby;
+                let fighter = |id: u64| -> Option<Fighter<'_>> {
+                    match EntityId::new(id) {
+                        Some(ped) => crate::npcs::fighter(&lobby.entities, ped),
+                        None => {
+                            let player = PlayerId::new(id);
+                            let pose = lobby.pose(player).filter(|_| in_world(lobby, player));
+                            lobby.seats.get(&player).map(|seat| {
+                                Fighter::player(
+                                    player,
+                                    &seat.standing,
+                                    pose.map(|pose| pose.position()),
+                                )
+                            })
+                        }
+                    }
+                };
+                // A ped's shot is its simulating game's to claim.
+                let simulates = shooter.is_none_or(|ped| {
+                    lobby.entities.get(ped).is_some_and(|entity| {
+                        entity.kind == romevi_session::entity::Kind::Ped
+                            && entity.simulator == Some(member.id)
+                    })
+                });
+                match (fighter(attacker).filter(|_| simulates), fighter(hit.target)) {
+                    (None, _) => Err(Refusal::Shooter),
+                    (_, None) => Err(Refusal::Target),
+                    (Some(_), Some(_)) if crate::npcs::invincible(&lobby.entities, hit.target) => {
+                        Err(Refusal::Invincible)
+                    }
+                    (Some(by), Some(on)) => fights::judge(&shot, clock, window, &by, &on, &rules),
                 }
             };
             match verdict {
@@ -136,50 +165,68 @@ impl Shared {
                         decisions.order([member.id], &event);
                     }
                 }
-                Ok(points) => {
-                    let seat = lobby.seats.get_mut(&target).ok_or(Error::Key)?;
-                    let (_, max) = seat.standing.health();
-                    let amount = points / 100.0 * max;
-                    let (health, killed) = seat.standing.hurt(amount, member.id, weapon, now);
-                    let watchers = watchers(&lobby, target, member.id);
-                    if let Ok(event) = Event::new(
-                        DAMAGE,
-                        vec![json!({
-                            "target": target.get(),
-                            "attacker": member.id.get(),
-                            "weapon": weapon,
-                            "damage": amount,
-                            "health": health,
-                            "dead": killed,
-                            "bone": hit.bone,
-                        })],
-                    ) {
-                        decisions.order(watchers, &event);
+                Ok(points) => match EntityId::new(hit.target) {
+                    Some(ped) => crate::npcs::hurt(
+                        &mut lobby,
+                        ped,
+                        crate::npcs::Blow {
+                            attacker,
+                            claimant: member.id,
+                            weapon,
+                            points,
+                            bone: hit.bone,
+                        },
+                        now,
+                        &mut decisions,
+                    ),
+                    None => {
+                        let target = PlayerId::new(hit.target);
+                        let seat = lobby.seats.get_mut(&target).ok_or(Error::Key)?;
+                        let (_, max) = seat.standing.health();
+                        let amount = points / 100.0 * max;
+                        let (health, killed) =
+                            seat.standing
+                                .harm(amount, Some(PlayerId::new(attacker)), weapon, now);
+                        let watchers = watchers(&lobby, target, member.id);
+                        if let Ok(event) = Event::new(
+                            DAMAGE,
+                            vec![json!({
+                                "target": target.get(),
+                                "attacker": attacker,
+                                "weapon": weapon,
+                                "damage": amount,
+                                "health": health,
+                                "dead": killed,
+                                "bone": hit.bone,
+                            })],
+                        ) {
+                            decisions.order(watchers, &event);
+                        }
+                        if let Ok(event) = Event::new(
+                            PLAYER_DAMAGED,
+                            vec![json!({
+                                "attacker": attacker,
+                                "weapon": weapon,
+                                "damage": amount,
+                                "health": health,
+                                "bone": hit.bone,
+                            })],
+                        ) {
+                            decisions.resources.push((target.get(), event));
+                        }
+                        if killed {
+                            died(
+                                &mut decisions,
+                                target,
+                                Death {
+                                    killer: Some(PlayerId::new(attacker)),
+                                    weapon,
+                                },
+                                None,
+                            );
+                        }
                     }
-                    if let Ok(event) = Event::new(
-                        PLAYER_DAMAGED,
-                        vec![json!({
-                            "attacker": member.id.get(),
-                            "weapon": weapon,
-                            "damage": amount,
-                            "health": health,
-                            "bone": hit.bone,
-                        })],
-                    ) {
-                        decisions.resources.push((target.get(), event));
-                    }
-                    if killed {
-                        died(
-                            &mut decisions,
-                            target,
-                            Death {
-                                killer: Some(member.id),
-                                weapon,
-                            },
-                            None,
-                        );
-                    }
-                }
+                },
             }
         }
         self.send(decisions);
@@ -354,6 +401,7 @@ mod tests {
                         point: [x, 0.0, 1.0],
                         bone: 0,
                     }),
+                    shooter: None,
                 })
                 .unwrap();
         };

@@ -1,13 +1,23 @@
 //! The registry of shared entities: what exists besides players, which player's game simulates
-//! each, who sits where, and when one leaves the world. Phase 2 fills it with vehicles.
+//! each, who sits where, and when one leaves the world. Phase 2 filled it with vehicles; phase 4
+//! adds the peds and objects resources create (props, doors, pickups).
 //!
-//! Rules (`docs/design/SERVER-AUTHORITY.md`, section 3.3):
+//! Rules (`docs/design/SERVER-AUTHORITY.md`, sections 3.3 and 3.8):
 //!
 //! - **Ids** are the server's ([`EntityId`], from [`ENTITY_BASE`]), never reused while it runs.
 //! - **One simulating game an entity.** Whoever has the driver's seat simulates it. After the
 //!   driver leaves, their game keeps it until they are farther than [`HANDOVER_DISTANCE`] or
 //!   gone; then the nearest player within [`SIMULATE_RADIUS`] takes it, or nobody and it rests
 //!   where it is. A player whose game is silent for [`SILENT`] loses what it simulated.
+//! - **Peds** are simulated by a nearby game: their simulator keeps them while within
+//!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
+//!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the
+//!   vehicle goes with its driver. Seats hold peds by their entity id.
+//! - **Objects**: a physical prop is simulated as a vehicle nobody drives; a frozen prop, a
+//!   door and a pickup by nobody (the server's state is all there is).
+//! - **Health of a ped** is the server's: a hit is decided here (`crate::creatures`), and its
+//!   simulating game's report counts only when it is lower (its own world hurt it: a fall, a
+//!   fight between its peds). A death stays one.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
 //!   generation; a report carrying an older one is dropped.
 //! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports
@@ -26,9 +36,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
-    Body, ENTITY_BASE, EntityId, Kind, PackedBody, PackedEntity, Report, status,
+    Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
+    Report, Role, object_flag, ped, ped_flag, status,
 };
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
+
+use crate::fights::History;
 
 /// The most shared entities a server keeps.
 pub(crate) const MAX_ENTITIES: usize = 4096;
@@ -52,6 +65,12 @@ pub(crate) const UNSEATED: Duration = Duration::from_secs(1);
 pub(crate) const DEFAULT_ABANDON: Duration = Duration::from_secs(600);
 /// How often the registry hands entities over and lets abandoned ones go.
 pub(crate) const MAINTAIN_EVERY: Duration = Duration::from_millis(100);
+/// A ped's simulating player keeps it while this near; farther, the nearest player takes it.
+pub(crate) const PED_KEEP: f32 = 80.0;
+/// The most entities one resource has in the world at once, unless the owner sets
+/// `resource_entity_limit`; and the most peds (`resource_ped_limit`).
+pub(crate) const DEFAULT_RESOURCE_LIMIT: usize = 1024;
+pub(crate) const DEFAULT_RESOURCE_PEDS: usize = 128;
 /// The side of a grid cell, in metres.
 pub(crate) const CELL: f32 = 128.0;
 
@@ -119,6 +138,10 @@ pub(crate) enum Removal {
     Abandoned,
     /// The player who brought it in left (`Orphan::WithOwner`).
     OwnerLeft,
+    /// The resource that made it stopped.
+    ResourceStopped,
+    /// A pickup that does not come back was taken.
+    Collected,
 }
 
 impl Removal {
@@ -127,8 +150,31 @@ impl Removal {
             Self::Deleted => "deleted",
             Self::Abandoned => "abandoned",
             Self::OwnerLeft => "owner-left",
+            Self::ResourceStopped => "resource-stopped",
+            Self::Collected => "collected",
         }
     }
+}
+
+/// A ped's fight, as the server keeps it beside its body.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Life {
+    /// Where it was, by the server's clock: for judging hits on it.
+    pub history: History,
+    /// The last to hurt it (a player's or a ped's id), with what, when: a death that follows is
+    /// theirs within `fights::KILL_CREDIT`.
+    pub last_hurt: Option<(u64, u32, Instant)>,
+    /// Its shots in the current second.
+    pub shots: Option<(Instant, u32)>,
+}
+
+/// A pickup's own state.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Pickup {
+    /// How long after it is taken it comes back; none: it leaves the world.
+    pub respawn: Option<Duration>,
+    /// When it was taken, while hidden.
+    pub taken: Option<Instant>,
 }
 
 pub(crate) struct Entity {
@@ -142,6 +188,11 @@ pub(crate) struct Entity {
     pub seats: BTreeMap<i8, PlayerId>,
     pub locked: bool,
     pub orphan: Orphan,
+    /// What the server decided of a ped or an object (none for a vehicle).
+    pub detail: Detail,
+    /// A ped's fight.
+    pub life: Life,
+    pub pickup: Pickup,
     /// The number of the sync its simulator last reported it in.
     reported: Option<u32>,
     /// Since when nobody sat in it or came near.
@@ -154,8 +205,55 @@ impl Entity {
         self.body.position()
     }
 
+    /// Who has the driver's seat: a player, or a ped by its id.
     pub(crate) fn driver(&self) -> Option<PlayerId> {
         self.seats.get(&DRIVER).copied()
+    }
+
+    /// The player at the wheel, if a player drives it.
+    pub(crate) fn player_driver(&self) -> Option<PlayerId> {
+        self.driver().filter(|driver| !is_ped(*driver))
+    }
+
+    pub(crate) fn ped(&self) -> Option<&PedDetail> {
+        self.detail.ped()
+    }
+
+    pub(crate) fn object(&self) -> Option<&ObjectDetail> {
+        self.detail.object()
+    }
+
+    /// Whether this is a dead ped or a wreck.
+    pub(crate) fn dead(&self) -> bool {
+        self.body.flags & status::DESTROYED != 0
+    }
+
+    /// A ped's health and its maximum, as the server keeps them.
+    pub(crate) fn health(&self) -> (f32, f32) {
+        let max = f32::from(self.ped().map_or(ped::DEFAULT_MAX_HEALTH, |p| p.max_health));
+        let health = if self.dead() {
+            0.0
+        } else {
+            f32::from(self.body.engine.max(0))
+        };
+        (health, max)
+    }
+
+    /// Whether some game simulates an entity like this one: not a frozen prop, a door or a
+    /// pickup.
+    pub(crate) fn simulated(&self) -> bool {
+        match self.object() {
+            Some(object) => object.role == Role::Prop && object.flags & object_flag::FROZEN == 0,
+            None => true,
+        }
+    }
+
+    /// The resource that made it, if one did.
+    pub(crate) fn resource(&self) -> Option<&str> {
+        match &self.origin {
+            Origin::Resource(name) => Some(name),
+            Origin::Player(_) => None,
+        }
     }
 
     /// The player who brought it in, if one did.
@@ -179,6 +277,7 @@ impl Entity {
                 .iter()
                 .map(|(seat, player)| (*seat, player.get()))
                 .collect(),
+            detail: self.detail.clone(),
         }
     }
 
@@ -223,6 +322,27 @@ pub(crate) enum Happening {
     Destroyed {
         entity: EntityId,
     },
+    /// A ped died in its simulating game (its report): `killer` the last to hurt it within the
+    /// kill credit.
+    Died {
+        entity: EntityId,
+        killer: Option<u64>,
+        weapon: u32,
+    },
+    /// A pickup came back.
+    Respawned {
+        entity: EntityId,
+    },
+}
+
+/// Whether a seat holder is a ped (its entity id) rather than a player.
+pub(crate) fn is_ped(holder: PlayerId) -> bool {
+    holder.get() >= u64::from(ENTITY_BASE)
+}
+
+/// A ped's id as seats hold it.
+pub(crate) fn holder(ped: EntityId) -> PlayerId {
+    PlayerId::new(u64::from(ped.get()))
 }
 
 /// A seat taken.
@@ -288,7 +408,7 @@ impl Registry {
     }
 
     /// Bring an entity into the world, at rest, simulated by nobody until the next
-    /// maintenance (or a driver) gives it a game.
+    /// maintenance (or a driver) gives it a game; with the default detail of its kind.
     pub(crate) fn create(
         &mut self,
         kind: Kind,
@@ -296,10 +416,36 @@ impl Registry {
         body: &Body,
         origin: Origin,
     ) -> Result<EntityId, Refusal> {
-        if model == 0 {
+        let detail = match kind {
+            Kind::Vehicle => Detail::None,
+            Kind::Ped => Detail::Ped(PedDetail::default()),
+            Kind::Object => Detail::Object(ObjectDetail {
+                role: Role::Prop,
+                flags: 0,
+            }),
+        };
+        self.create_with(kind, model, body, origin, detail)
+    }
+
+    /// [`Registry::create`] with its detail. A ped's health is at most its maximum; peds and
+    /// objects a resource makes do not count against a player.
+    pub(crate) fn create_with(
+        &mut self,
+        kind: Kind,
+        model: u64,
+        body: &Body,
+        origin: Origin,
+        detail: Detail,
+    ) -> Result<EntityId, Refusal> {
+        if model == 0 || !detail.fits(kind) {
             return Err(Refusal::State);
         }
-        let body = PackedBody::pack(body).map_err(|_| Refusal::State)?;
+        let mut body = *body;
+        if let Detail::Ped(ped) = &detail {
+            body.engine = body.engine.clamp(0.0, f32::from(ped.max_health));
+            body.body = body.body.clamp(0.0, ped::MAX_HEALTH);
+        }
+        let body = PackedBody::pack(&body).map_err(|_| Refusal::State)?;
         if self.entities.len() >= MAX_ENTITIES {
             return Err(Refusal::Limit);
         }
@@ -325,7 +471,16 @@ impl Registry {
                 body,
                 seats: BTreeMap::new(),
                 locked: false,
-                orphan: Orphan::WhenAbandoned,
+                // What a resource places stays until it is deleted; peds and vehicles follow
+                // FiveM's default.
+                orphan: if kind == Kind::Object {
+                    Orphan::Keep
+                } else {
+                    Orphan::WhenAbandoned
+                },
+                detail,
+                life: Life::default(),
+                pickup: Pickup::default(),
                 reported: None,
                 idle_since: None,
                 cell,
@@ -342,8 +497,30 @@ impl Registry {
             .count()
     }
 
-    /// Take an entity out of the world; who sat in it, and where.
+    /// How many entities resource `name` made that are in the world, and how many are peds.
+    pub(crate) fn made_by(&self, name: &str) -> (usize, usize) {
+        self.entities
+            .values()
+            .filter(|entity| entity.resource() == Some(name))
+            .fold((0, 0), |(all, peds), entity| {
+                (all + 1, peds + usize::from(entity.kind == Kind::Ped))
+            })
+    }
+
+    /// The entities resource `name` made.
+    pub(crate) fn of_resource(&self, name: &str) -> Vec<EntityId> {
+        self.entities
+            .values()
+            .filter(|entity| entity.resource() == Some(name))
+            .map(|entity| entity.id)
+            .collect()
+    }
+
+    /// Take an entity out of the world; who sat in it, and where. A ped in a seat gives it up.
     pub(crate) fn remove(&mut self, id: EntityId) -> Option<(Entity, Vec<(PlayerId, i8)>)> {
+        if self.entities.get(&id)?.kind == Kind::Ped {
+            self.leave(holder(id));
+        }
         let entity = self.entities.remove(&id)?;
         if let Some(cell) = self.grid.get_mut(&entity.cell) {
             cell.remove(&id);
@@ -397,6 +574,91 @@ impl Registry {
             entity.reported = None;
         }
         Ok(())
+    }
+
+    /// Change what the server decided of a ped or an object. Its body and generation stay: its
+    /// simulating game is not made to take its state up, and the views carry the change.
+    pub(crate) fn set_detail(
+        &mut self,
+        id: EntityId,
+        edit: impl FnOnce(&mut Detail),
+    ) -> Result<(), Refusal> {
+        let entity = self.entities.get_mut(&id).ok_or(Refusal::Unknown)?;
+        let kind = entity.kind;
+        let mut detail = entity.detail.clone();
+        edit(&mut detail);
+        if !detail.fits(kind) {
+            return Err(Refusal::State);
+        }
+        entity.detail = detail;
+        Ok(())
+    }
+
+    /// Mutable access to an entity, for the decisions that keep their own rules
+    /// (`crate::creatures`).
+    pub(crate) fn get_mut(&mut self, id: EntityId) -> Option<&mut Entity> {
+        self.entities.get_mut(&id)
+    }
+
+    /// A body the server decided (a hit, a death), without a new generation: the simulating game
+    /// is ordered separately and keeps its motion.
+    pub(crate) fn decide_body(
+        &mut self,
+        id: EntityId,
+        edit: impl FnOnce(&mut Body),
+    ) -> Result<(), Refusal> {
+        let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        let mut body = entity.body.unpack().map_err(|_| Refusal::State)?;
+        edit(&mut body);
+        let packed = PackedBody::pack(&body).map_err(|_| Refusal::State)?;
+        self.set_body(id, packed);
+        Ok(())
+    }
+
+    /// Seat ped `ped` in `seat` of vehicle `id` (a resource's order). The seat must be free or
+    /// the ped's; a ped in another seat leaves it. A locked vehicle is no matter to a resource.
+    pub(crate) fn sit_ped(&mut self, ped: EntityId, id: EntityId, seat: i8) -> Result<(), Refusal> {
+        if !(DRIVER..=MAX_SEAT).contains(&seat) {
+            return Err(Refusal::Seat);
+        }
+        if self.entities.get(&ped).map(|e| e.kind) != Some(Kind::Ped) {
+            return Err(Refusal::Unknown);
+        }
+        let vehicle = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        if vehicle.kind != Kind::Vehicle {
+            return Err(Refusal::Unknown);
+        }
+        let me = holder(ped);
+        match vehicle.seats.get(&seat) {
+            Some(other) if *other != me => return Err(Refusal::Taken),
+            Some(_) => return Ok(()),
+            None => {}
+        }
+        self.leave(me);
+        if let Some(vehicle) = self.entities.get_mut(&id) {
+            vehicle.seats.insert(seat, me);
+            vehicle.idle_since = None;
+        }
+        self.occupants.insert(
+            me,
+            Occupant {
+                entity: id,
+                seat,
+                since: Instant::now(),
+                away: None,
+            },
+        );
+        Ok(())
+    }
+
+    /// Add a position to a ped's history, at the server's clock `at`.
+    pub(crate) fn remember(&mut self, id: EntityId, at: u32) {
+        if let Some(entity) = self.entities.get_mut(&id)
+            && entity.kind == Kind::Ped
+        {
+            let position = entity.body.position();
+            entity.life.history.push(at, position);
+        }
     }
 
     pub(crate) fn set_locked(&mut self, id: EntityId, locked: bool) -> Result<(), Refusal> {
@@ -549,7 +811,9 @@ impl Registry {
 
     /// A report from `player`'s game, in its sync numbered `sequence`: taken only from the
     /// entity's simulator, for its generation, and newer than the last one taken. A wreck stays
-    /// one.
+    /// one, and so does a death. Of a ped only the motion is taken as it is: its health and
+    /// armour only when lower (not at all when invincible), and the server's flags stay. Of an
+    /// object, its motion.
     pub(crate) fn report(&mut self, player: PlayerId, sequence: u32, report: &Report) -> bool {
         let Some(entity) = self.entities.get_mut(&report.id) else {
             return false;
@@ -557,17 +821,41 @@ impl Registry {
         if entity.simulator != Some(player)
             || entity.generation != report.generation
             || entity.reported.is_some_and(|last| !newer(sequence, last))
+            || !entity.simulated()
         {
             return false;
         }
         entity.reported = Some(sequence);
+        let kept = entity.body;
         let mut body = report.body;
-        body.flags |= entity.body.flags & status::DESTROYED;
+        match entity.kind {
+            Kind::Vehicle => body.flags |= kept.flags & status::DESTROYED,
+            Kind::Ped => {
+                let invincible = entity
+                    .ped()
+                    .is_some_and(|p| p.flags & ped_flag::INVINCIBLE != 0);
+                if invincible || kept.flags & ped::DEAD != 0 {
+                    (body.engine, body.body) = (kept.engine, kept.body);
+                    body.flags = kept.flags;
+                } else {
+                    body.engine = body.engine.clamp(0, kept.engine.max(0));
+                    body.body = body.body.min(kept.body);
+                    let died = body.flags & ped::DEAD != 0 || body.engine <= 0;
+                    body.flags = kept.flags | if died { ped::DEAD } else { 0 };
+                    if died {
+                        body.engine = 0;
+                    }
+                }
+            }
+            Kind::Object => {
+                (body.engine, body.body, body.flags) = (kept.engine, kept.body, kept.flags);
+            }
+        }
         self.set_body(report.id, body);
         true
     }
 
-    /// Whether `id` is a wreck.
+    /// Whether `id` is a wreck or a dead ped.
     pub(crate) fn destroyed(&self, id: EntityId) -> bool {
         self.entities
             .get(&id)
@@ -616,8 +904,73 @@ impl Registry {
             .is_none_or(|at| now.saturating_duration_since(at) >= MAINTAIN_EVERY)
     }
 
-    /// Hand entities over, give up the seats of players who are gone, and let abandoned
-    /// entities go (after `abandon`; never without one). `players` is everyone on the server.
+    /// Who should simulate each entity now (see the module's rules). `players` is everyone on
+    /// the server.
+    fn choose(&self, players: &[Presence]) -> BTreeMap<EntityId, Option<PlayerId>> {
+        let rule = |entity: &Entity, keep: f32| -> Option<PlayerId> {
+            let at = entity.position();
+            let distance_of = |id: PlayerId| {
+                players
+                    .iter()
+                    .find(|p| p.id == id && p.active)
+                    .and_then(|p| p.position)
+                    .map(|position| distance(position, at))
+            };
+            entity
+                .simulator
+                .filter(|current| distance_of(*current).is_some_and(|d| d <= keep))
+                .or_else(|| {
+                    players
+                        .iter()
+                        .filter(|p| p.active)
+                        .filter_map(|p| Some((p.id, distance(p.position?, at))))
+                        .filter(|(_, d)| *d <= SIMULATE_RADIUS)
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .map(|(id, _)| id)
+                })
+        };
+        let mut chosen = BTreeMap::new();
+        // Vehicles a player drives, then vehicles a ped drives (with their driver), then the
+        // other vehicles; then peds, a seated one with its vehicle; then objects.
+        for entity in self.entities.values().filter(|e| e.kind == Kind::Vehicle) {
+            if let Some(driver) = entity.player_driver() {
+                chosen.insert(entity.id, Some(driver));
+            } else if let Some(ped) = entity
+                .driver()
+                .and_then(|driver| EntityId::new(driver.get()))
+                .and_then(|id| self.entities.get(&id))
+            {
+                let simulator = rule(ped, PED_KEEP);
+                chosen.insert(ped.id, simulator);
+                chosen.insert(entity.id, simulator);
+            }
+        }
+        for entity in self.entities.values().filter(|e| e.kind == Kind::Vehicle) {
+            chosen
+                .entry(entity.id)
+                .or_insert_with(|| rule(entity, HANDOVER_DISTANCE));
+        }
+        for entity in self.entities.values() {
+            if chosen.contains_key(&entity.id) {
+                continue;
+            }
+            let simulator = match entity.kind {
+                Kind::Vehicle => continue,
+                Kind::Ped => match self.occupants.get(&holder(entity.id)) {
+                    Some(seat) => chosen.get(&seat.entity).copied().flatten(),
+                    None => rule(entity, PED_KEEP),
+                },
+                Kind::Object if entity.simulated() => rule(entity, HANDOVER_DISTANCE),
+                Kind::Object => None,
+            };
+            chosen.insert(entity.id, simulator);
+        }
+        chosen
+    }
+
+    /// Hand entities over, give up the seats of players who are gone, bring taken pickups back,
+    /// and let abandoned entities go (after `abandon`; never without one). `players` is
+    /// everyone on the server.
     pub(crate) fn maintain(
         &mut self,
         now: Instant,
@@ -627,12 +980,12 @@ impl Registry {
         self.maintained = Some(now);
         let mut happenings = Vec::new();
         let active = |id: PlayerId| players.iter().any(|p| p.id == id && p.active);
-        // Seats of players who are not in the world.
+        // Seats of players who are not in the world (peds keep theirs while they exist).
         let gone: Vec<PlayerId> = self
             .occupants
             .keys()
             .copied()
-            .filter(|player| !active(*player))
+            .filter(|holder| !is_ped(*holder) && !active(*holder))
             .collect();
         for player in gone {
             if let Some((entity, seat)) = self.leave(player) {
@@ -643,32 +996,28 @@ impl Registry {
                 });
             }
         }
+        let chosen = self.choose(players);
         let mut removed = Vec::new();
         for entity in self.entities.values_mut() {
             let at = entity.position();
-            let distance_of = |id: PlayerId| {
-                players
-                    .iter()
-                    .find(|p| p.id == id && p.active)
-                    .and_then(|p| p.position)
-                    .map(|position| distance(position, at))
-            };
-            let simulator = match entity.driver() {
-                Some(driver) => Some(driver),
-                None => entity.simulator.filter(|current| {
-                    distance_of(*current).is_some_and(|d| d <= HANDOVER_DISTANCE)
-                }),
-            };
-            let simulator = simulator.or_else(|| {
-                players
-                    .iter()
-                    .filter(|p| p.active)
-                    .filter_map(|p| Some((p.id, distance(p.position?, at))))
-                    .filter(|(_, d)| *d <= SIMULATE_RADIUS)
-                    .min_by(|a, b| a.1.total_cmp(&b.1))
-                    .map(|(id, _)| id)
-            });
-            happenings.extend(entity.hand_to(simulator));
+            happenings.extend(entity.hand_to(chosen.get(&entity.id).copied().flatten()));
+            // A taken pickup comes back when its time is up; one that does not come back goes.
+            if let Some(taken) = entity.pickup.taken {
+                match entity.pickup.respawn {
+                    None => {
+                        removed.push((entity.id, Removal::Collected));
+                        continue;
+                    }
+                    Some(after) if now.saturating_duration_since(taken) >= after => {
+                        entity.pickup.taken = None;
+                        if let Detail::Object(object) = &mut entity.detail {
+                            object.flags &= !object_flag::HIDDEN;
+                        }
+                        happenings.push(Happening::Respawned { entity: entity.id });
+                    }
+                    Some(_) => {}
+                }
+            }
             if entity.orphan == Orphan::WithOwner
                 && entity
                     .owner()
@@ -695,16 +1044,39 @@ impl Registry {
             }
         }
         for (id, reason) in removed {
-            if let Some((_, seated)) = self.remove(id) {
-                for (player, seat) in seated {
-                    happenings.push(Happening::Left {
-                        player,
-                        entity: id,
-                        seat,
-                    });
-                }
-                happenings.push(Happening::Removed { entity: id, reason });
+            happenings.extend(self.take_out(id, reason));
+        }
+        happenings
+    }
+
+    /// Take an entity out of the world for `reason`: what that makes happen (who left their
+    /// seat, and the removal).
+    pub(crate) fn take_out(&mut self, id: EntityId, reason: Removal) -> Vec<Happening> {
+        let mut happenings = Vec::new();
+        // A ped's own seat goes with it.
+        if let Some((vehicle, seat)) = self
+            .entities
+            .get(&id)
+            .filter(|entity| entity.kind == Kind::Ped)
+            .and_then(|_| self.seat_of(holder(id)))
+        {
+            happenings.push(Happening::Left {
+                player: holder(id),
+                entity: vehicle,
+                seat,
+            });
+        }
+        if let Some((_, seated)) = self.remove(id) {
+            for (player, seat) in seated {
+                happenings.push(Happening::Left {
+                    player,
+                    entity: id,
+                    seat,
+                });
             }
+            happenings.push(Happening::Removed { entity: id, reason });
+        } else {
+            happenings.clear();
         }
         happenings
     }

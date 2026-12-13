@@ -14,6 +14,8 @@ pub(crate) use catalog::is_category;
 mod entry;
 mod host;
 pub(crate) use host::Outgoing;
+mod objects;
+mod peds;
 mod storage;
 #[cfg(test)]
 mod tests;

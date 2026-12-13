@@ -175,6 +175,7 @@ impl Host {
                 Ok(()) => info!("resource", "{name} stopped"),
                 Err(error) => error!("resource", "{name} did not stop cleanly: {error}"),
             }
+            self.stopped(name);
         }
     }
 
@@ -539,12 +540,15 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
-                // The server takes shots, vehicles' packets, explosions, projectiles, fire and
-                // the games' word on burning and hooks before the resources see them.
+                // The server takes shots, vehicles', peds' and pickups' packets, explosions,
+                // projectiles, fire and the games' word on burning and hooks before the
+                // resources see them.
                 ToServer::Shot { .. }
                 | ToServer::Propose { .. }
                 | ToServer::Seat { .. }
                 | ToServer::Leave { .. }
+                | ToServer::TaskEnded { .. }
+                | ToServer::Take { .. }
                 | ToServer::Explosion(_)
                 | ToServer::Projectile(_)
                 | ToServer::Fire(_)
@@ -1078,6 +1082,7 @@ impl Host {
                     let name = &bundle.client.info.name;
                     if self.running(name) {
                         self.runtime.stop(name)?;
+                        self.stopped(name);
                         debug!("resource", "{name} stopped");
                     }
                 }
@@ -1420,8 +1425,16 @@ impl Host {
             );
         }
         self.runtime.stop(name)?;
+        self.stopped(name);
         info!("resource", "{name} stopped");
         Ok(())
+    }
+
+    /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
+    fn stopped(&self, name: &str) {
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+            shared.resource_stopped(name);
+        }
     }
 
     /// Loads `name` again from its files (or the portal's copy) and starts it.

@@ -48,9 +48,12 @@ const CONTENT_TYPE: &str = "application/vnd.romevi.telemetry+zstd";
 pub(crate) enum Entity {
     None,
     Player(PlayerId),
-    Ped,
+    /// A ped: the server's id for a shared one (phase 4), 0 for one that is not.
+    Ped(u32),
     /// A vehicle: the server's id for a shared one, 0 for one that is not.
     Vehicle(u32),
+    /// An object: the server's id for a shared one (phase 4: props, doors, pickups).
+    Object(u32),
 }
 
 impl Entity {
@@ -58,16 +61,17 @@ impl Entity {
         match self {
             Self::None => 0,
             Self::Player(_) => 1,
-            Self::Ped => 2,
+            Self::Ped(_) => 2,
             Self::Vehicle(_) => 3,
+            Self::Object(_) => 4,
         }
     }
 
     fn id(self) -> u32 {
         match self {
             Self::Player(id) => id.get() as u32,
-            Self::Vehicle(id) => id,
-            _ => 0,
+            Self::Ped(id) | Self::Vehicle(id) | Self::Object(id) => id,
+            Self::None => 0,
         }
     }
 }
@@ -92,6 +96,11 @@ pub(crate) mod act {
     /// A fire started in this game and was claimed (`arg`: 0 the ground, 1 the player, 2 a
     /// shared vehicle, 3 anything else).
     pub const FIRE: u16 = 17;
+    /// The player reached a shared pickup and this game claimed it (`entity`: the pickup).
+    pub const PICKUP: u16 = 18;
+    /// The player opened or went through a shared door (`entity`: the door; `arg`: 1 it was
+    /// locked here, 0 not).
+    pub const DOOR: u16 = 19;
 }
 
 /// Decision codes (`docs/telemetry.md`).
@@ -123,6 +132,20 @@ pub(crate) mod decision {
     pub const SEAT_ORDERED: u16 = 19;
     /// This game took a vehicle's simulation (`value` 1) or gave it up (`value` 0).
     pub const SIMULATION: u16 = 20;
+    /// The server gave the player a pickup (`entity`: the pickup).
+    pub const PICKUP_GRANTED: u16 = 21;
+    /// The server refused the player a pickup (`entity`: the pickup; `code`: the reason).
+    pub const PICKUP_REFUSED: u16 = 22;
+    /// A shared door's lock applied here by the server's word (`entity`: the door; `value` 1
+    /// locked, 0 unlocked).
+    pub const DOOR_STATE: u16 = 23;
+    /// This game took a shared ped's simulation (`value` 1) or gave it up (`value` 0).
+    pub const PED_SIMULATION: u16 = 24;
+    /// This game started a resource's task on a shared ped it simulates (`entity`: the ped;
+    /// `code`: the task, 0 stand to 7 combat).
+    pub const PED_TASK: u16 = 25;
+    /// This game took a shared object's simulation (`value` 1) or gave it up (`value` 0).
+    pub const OBJECT_SIMULATION: u16 = 26;
 }
 
 /// One record, without its time.

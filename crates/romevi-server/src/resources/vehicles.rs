@@ -1,5 +1,7 @@
 //! The script API for shared entities (phase 2): vehicles a resource creates, deletes, reads and
-//! changes, seats it gives, and who simulates what. Each call goes to the server's registry
+//! changes, seats it gives, and who simulates what. The calls that name any entity
+//! (`DeleteEntity`, `GetEntityCoords`, `SetEntityCoords`, `GetEntityType`...) take peds and
+//! objects too (phase 4: `peds.rs`, `objects.rs`). Each call goes to the server's registry
 //! (`crate::entities`) through `crate::driving`; documented in `docs/HOSTING.md`, "Vehicles".
 //!
 //! Names follow FiveM's where one exists. An entity is named by its id (from 1048576, apart
@@ -15,7 +17,7 @@ use romevi_session::{DRIVER, PlayerId};
 use crate::Shared;
 use crate::entities::{Origin, Orphan, Refusal};
 
-fn failure(refusal: Refusal) -> mlua::Error {
+pub(super) fn failure(refusal: Refusal) -> mlua::Error {
     mlua::Error::runtime(match refusal {
         Refusal::Unknown => "no such entity",
         Refusal::Taken => "the seat is taken",
@@ -30,20 +32,20 @@ fn failure(refusal: Refusal) -> mlua::Error {
     })
 }
 
-fn server(world: &Weak<Shared>) -> mlua::Result<Arc<Shared>> {
+pub(super) fn server(world: &Weak<Shared>) -> mlua::Result<Arc<Shared>> {
     world
         .upgrade()
         .ok_or_else(|| mlua::Error::runtime("the server is closing"))
 }
 
 /// An id that names a shared entity (not a player).
-fn entity(id: u64) -> Option<EntityId> {
+pub(super) fn entity(id: u64) -> Option<EntityId> {
     (id >= u64::from(ENTITY_BASE))
         .then(|| EntityId::new(id))
         .flatten()
 }
 
-fn vector3(lua: &Lua, [x, y, z]: [f32; 3]) -> mlua::Result<Value> {
+pub(super) fn vector3(lua: &Lua, [x, y, z]: [f32; 3]) -> mlua::Result<Value> {
     let vector3: Function = lua.globals().get("vector3")?;
     vector3.call((x, y, z))
 }
@@ -100,7 +102,9 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
         lua.create_function(move |_, id: u64| match entity(id) {
             Some(id) => Ok(server(&w)?
                 .with_entity(id, |entity| match entity.kind {
+                    Kind::Ped => 1,
                     Kind::Vehicle => 2,
+                    Kind::Object => 3,
                 })
                 .unwrap_or(0)),
             None => Ok(if player_name.call::<Value>(id)?.is_nil() {
@@ -151,6 +155,8 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     getters(lua, world)?;
     setters(lua, world)?;
     seats(lua, world)?;
+    super::peds::install(name, lua, world)?;
+    super::objects::install(name, lua, world)?;
     Ok(())
 }
 

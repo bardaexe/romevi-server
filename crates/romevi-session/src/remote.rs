@@ -410,6 +410,7 @@ mod tests {
             simulator: simulator.map(PlayerId::new),
             generation,
             seats: vec![],
+            detail: crate::entity::Detail::None,
         };
         let mut remotes = Remotes::default();
         for n in 0..4u32 {

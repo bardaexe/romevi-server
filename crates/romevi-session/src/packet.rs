@@ -195,6 +195,8 @@ pub enum ToServer {
     /// what the game was showing, from the views), with what, along which ray, and what it hit
     /// if anything. The server judges the hit and decides the damage; the game never names an
     /// amount.
+    /// `shooter` names a shared ped this game simulates when the ped shot, not the player
+    /// (phase 4); absent, the shot is the player's.
     #[serde(rename = "fight.shot")]
     Shot {
         seen: u32,
@@ -203,6 +205,8 @@ pub enum ToServer {
         direction: [f32; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hit: Option<Hit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shooter: Option<u32>,
     },
     /// The game proposes the vehicle its player drives for the shared world (a car taken from
     /// traffic, say): its model and state, and the seat its player has in it (the driver's).
@@ -231,6 +235,13 @@ pub enum ToServer {
     /// The game's player left shared entity `entity`.
     #[serde(rename = "vehicle.leave")]
     Leave { entity: u32 },
+    /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
+    /// (reached its point, finished its animation, lost its target).
+    #[serde(rename = "ped.task")]
+    TaskEnded { entity: u32, number: u16 },
+    /// The game's player takes shared pickup `entity`: the server answers `romevi:pickup`.
+    #[serde(rename = "pickup.take")]
+    Take { entity: u32 },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).
     #[serde(rename = "blast.explosion")]
     Explosion(blast::Explosion),
@@ -263,8 +274,9 @@ pub enum ToServer {
     },
 }
 
-/// What a shot hit, as the shooter's game saw it: the player (the server's id), the point
-/// hit in world coordinates, and the bone (the game's bone tag; 0 when unknown).
+/// What a shot hit, as the shooter's game saw it: the player (the server's id) or the shared
+/// ped (its entity id), the point hit in world coordinates, and the bone (the game's bone tag;
+/// 0 when unknown).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hit {
@@ -426,6 +438,23 @@ mod tests {
                 seat: 0,
             },
             ToServer::Leave { entity: 1 << 20 },
+            ToServer::TaskEnded {
+                entity: 1 << 20,
+                number: 3,
+            },
+            ToServer::Take { entity: 1 << 20 },
+            ToServer::Shot {
+                seen: 5,
+                weapon: 7,
+                origin: [0.0; 3],
+                direction: [1.0, 0.0, 0.0],
+                hit: Some(Hit {
+                    target: 3,
+                    point: [4.0, 0.0, 0.0],
+                    bone: 0,
+                }),
+                shooter: Some(1 << 20),
+            },
             ToServer::Burning { burning: true },
             ToServer::Hooks { on: false },
         ] {

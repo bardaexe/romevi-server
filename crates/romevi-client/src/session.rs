@@ -360,7 +360,16 @@ impl Session {
             let pose = self.pose().filter(|_| reported == Some(epoch));
             // With it, the state of the shared vehicles this game simulates.
             let simulated = if pose.is_some() {
-                crate::vehicles::reports()
+                let mut reports = crate::vehicles::reports();
+                reports.extend(crate::peds::reports());
+                reports.extend(crate::objects::reports());
+                // A sync carries at most `MAX_REPORTS`: more take turns.
+                let limit = romevi_session::state::MAX_REPORTS;
+                if reports.len() > limit {
+                    let turn = (sequence as usize).wrapping_mul(limit) % reports.len();
+                    reports.rotate_left(turn);
+                }
+                reports
             } else {
                 Vec::new()
             };
@@ -398,6 +407,8 @@ impl Session {
                     crate::world::clear();
                     crate::fight::clear();
                     crate::vehicles::clear();
+                    crate::peds::clear();
+                    crate::objects::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     scripts.reconnected();
@@ -456,6 +467,8 @@ fn turn(
     crate::world::orders(events);
     crate::fight::orders(events);
     crate::vehicles::orders(events);
+    crate::peds::orders(events);
+    crate::objects::orders(events);
     crate::blasts::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
@@ -469,8 +482,10 @@ fn turn(
             Err(error) => tracing::warn!("reporting shots: {error}"),
         }
     }
-    // Seats and vehicles this game asks for.
-    let asked = crate::vehicles::requests();
+    // Seats and vehicles this game asks for, the peds' tasks that ended here, pickups.
+    let mut asked = crate::vehicles::requests();
+    asked.extend(crate::peds::requests());
+    asked.extend(crate::objects::requests());
     if !asked.is_empty() {
         match connection.push_all(&asked) {
             Ok(_) => {}

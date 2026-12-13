@@ -17,6 +17,11 @@
 //!   that started here, naming the shared vehicles this game simulates by the server's id; the
 //!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
+//! Shared peds (phase 4, `crate::peds`): the copies of those another game simulates are
+//! stand-ins too; the damage the local player does to a shared ped, and the damage a ped this
+//! game simulates does to the local player, a stand-in or a shared ped, is withheld and becomes
+//! a report, the ped's naming it as its shooter (claimed by this game, which simulates it).
+//!
 //! Damage the local player takes from their own surroundings (a fall, drowning) stays the
 //! game's.
 
@@ -49,8 +54,8 @@ const BLAST_WEAPONS: [&str; 4] = [
     "WEAPONSPEC_FIRE",
 ];
 
-/// The stand-ins as last seen: address to player.
-static STAND_INS: Mutex<BTreeMap<u64, PlayerId>> = Mutex::new(BTreeMap::new());
+/// The stand-ins and shared peds as last seen: address to the player's or the ped's server id.
+static STAND_INS: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
 
 /// Install and turn on the hooks, with the fight's policy. From attach only.
 pub(crate) fn install(image: &Image) {
@@ -86,12 +91,16 @@ pub(crate) struct Shot {
     pub end: Option<[f32; 3]>,
 }
 
-/// Damage the local player did to another player's stand-in.
+/// Damage the local player, or a shared ped this game simulates, did to another player's
+/// stand-in, the local player or a shared ped.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Struck {
-    pub player: PlayerId,
+    /// The player's server id, or the shared ped's.
+    pub target: u64,
+    /// The shared ped that did it, and where it was; none: the local player.
+    pub shooter: Option<(EntityId, [f32; 3])>,
     pub weapon: u32,
-    /// Where the stand-in was.
+    /// Where the one hit was.
     pub point: [f32; 3],
 }
 
@@ -105,11 +114,25 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         return;
     }
     hooks::next_frame();
-    let mut known = BTreeMap::new();
+    let mut known: BTreeMap<u64, u64> = BTreeMap::new();
     for (player, value) in crate::others::live() {
         // SAFETY: the caller's promise.
         if let Some(address) = unsafe { hooks::entity_address(image, value) } {
-            known.insert(address, player);
+            known.insert(address, player.get());
+        }
+    }
+    // Shared peds: the copies are stand-ins, the ones this game simulates its own to claim for.
+    let mut peds: BTreeMap<u64, EntityId> = BTreeMap::new();
+    let mut ped_copies = Vec::new();
+    for (id, guid, simulating) in crate::peds::copies() {
+        // SAFETY: the caller's promise.
+        if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
+            if simulating {
+                peds.insert(address, id);
+            } else {
+                ped_copies.push(address);
+            }
+            known.insert(address, u64::from(id.get()));
         }
     }
     // The shared vehicles' copies: the ones this game simulates are named in its claims, the
@@ -126,11 +149,22 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
             }
         }
     }
-    hooks::with_policy(|policy| {
-        policy.set_stand_ins(known.keys().copied());
-        policy.set_vehicle_copies(copies);
-    });
     let local = image.read_u64(image.at(player::LOCAL_PLAYER)).unwrap_or(0);
+    hooks::with_policy(|policy| {
+        policy.set_stand_ins(
+            known
+                .keys()
+                .copied()
+                .filter(|address| !peds.contains_key(address)),
+        );
+        policy.set_vehicle_copies(copies);
+        policy.set_simulated_peds(peds.keys().copied());
+    });
+    if let Some(me) = me
+        && local != 0
+    {
+        known.insert(local, me.get());
+    }
 
     let (events, dropped) = hooks::drain();
     if dropped > 0 {
@@ -150,15 +184,29 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
                 }
             }
             Event::Damage { damage, decision } if decision.claim => {
-                let Some(&player) = known.get(&damage.victim.address) else {
+                let Some(&target) = known.get(&damage.victim.address) else {
                     continue;
+                };
+                let shooter = match peds.get(&damage.inflictor.address) {
+                    Some(ped) => {
+                        let Some(from) = player::pose_of(image, damage.inflictor.address) else {
+                            continue;
+                        };
+                        Some((*ped, from.position))
+                    }
+                    None if damage.inflictor.address == local && target != me_id(me) => None,
+                    None => continue,
                 };
                 let Some(pose) = player::pose_of(image, damage.victim.address) else {
                     continue;
                 };
-                if struck.len() < PER_FRAME && !struck.iter().any(|s: &Struck| s.player == player) {
+                let once = !struck.iter().any(|s: &Struck| {
+                    s.target == target && s.shooter.map(|s| s.0) == shooter.map(|s| s.0)
+                });
+                if struck.len() < PER_FRAME && once {
                     struck.push(Struck {
-                        player,
+                        target,
+                        shooter,
                         weapon: damage.weapon,
                         point: pose.position,
                     });
@@ -185,14 +233,36 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     }
 }
 
-/// The reports for one frame's shots and hits. Each hit goes with a shot of the same frame, in
-/// order; a hit with no shot (a blow, or a shot the hook did not see) gets its own report, from
-/// the player toward the stand-in.
+fn me_id(me: Option<PlayerId>) -> u64 {
+    me.map_or(0, PlayerId::get)
+}
+
+/// The reports for one frame's shots and hits. Each of the local player's hits goes with a shot
+/// of the same frame, in order; a hit with no shot (a blow, or a shot the hook did not see) gets
+/// its own report, from the player toward the one hit. A shared ped's hit is reported from where
+/// the ped was, naming it.
 pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -> Vec<Report> {
     let camera = me.and_then(|me| me.camera);
     let weapon = me.map_or(0, |me| me.weapon);
     let mut out = Vec::new();
-    let mut hits = struck.iter();
+    for hit in struck {
+        let Some((ped, from)) = hit.shooter else {
+            continue;
+        };
+        // From about the ped's chest, where its weapon is.
+        let origin = [from[0], from[1], from[2] + 0.5];
+        let Some(direction) = unit(origin, hit.point) else {
+            continue;
+        };
+        out.push(Report {
+            weapon: hit.weapon,
+            origin,
+            direction,
+            hit: Some(to_hit(hit)),
+            shooter: Some(ped),
+        });
+    }
+    let mut hits = struck.iter().filter(|hit| hit.shooter.is_none());
     for shot in shots {
         let origin = shot.muzzle.or(camera.map(|c| c.0));
         let direction = origin
@@ -208,6 +278,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             origin,
             direction,
             hit: hit.map(to_hit),
+            shooter: None,
         });
     }
     for hit in hits {
@@ -220,6 +291,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
             origin,
             direction,
             hit: Some(to_hit(hit)),
+            shooter: None,
         });
     }
     out
@@ -227,7 +299,7 @@ pub(crate) fn reports(shots: &[Shot], struck: &[Struck], me: Option<&Reading>) -
 
 fn to_hit(struck: &Struck) -> Hit {
     Hit {
-        target: struck.player.get(),
+        target: struck.target,
         point: struck.point,
         // The game's own reference to the body part is not a bone id the server knows.
         bone: 0,
@@ -240,8 +312,9 @@ fn unit(from: [f32; 3], to: [f32; 3]) -> Option<[f32; 3]> {
     (length.is_finite() && length > 1e-3).then(|| [d[0] / length, d[1] / length, d[2] / length])
 }
 
-/// A server damage order for `target` is about to be carried out: let its damage through, even
-/// when the game applies it a few frames later. `me` is this player's server id.
+/// A server damage order for `target` (a player, or a shared ped by its id) is about to be
+/// carried out: let its damage through, even when the game applies it a few frames later. `me`
+/// is this player's server id.
 pub(crate) fn expect(image: &Image, target: PlayerId, me: Option<PlayerId>) {
     if !hooks::installed() {
         return;
@@ -255,7 +328,7 @@ pub(crate) fn expect(image: &Image, target: PlayerId, me: Option<PlayerId>) {
             .and_then(|stand_ins| {
                 stand_ins
                     .iter()
-                    .find(|(_, player)| **player == target)
+                    .find(|(_, id)| **id == target.get())
                     .map(|(address, _)| *address)
             })
             .unwrap_or(0)
@@ -290,10 +363,40 @@ mod tests {
 
     fn struck(player: u64, at: [f32; 3]) -> Struck {
         Struck {
-            player: PlayerId::new(player),
+            target: player,
+            shooter: None,
             weapon: 0xA271_9263,
             point: at,
         }
+    }
+
+    #[test]
+    fn a_shared_ped_s_hit_is_reported_from_the_ped_naming_it() {
+        let me = me();
+        let ped = EntityId::new(1_048_577).unwrap();
+        let by_ped = Struck {
+            target: 2,
+            shooter: Some((ped, [0.0, 0.0, 0.5])),
+            weapon: 0xA271_9263,
+            point: [0.0, 10.0, 1.0],
+        };
+        let shot = Shot {
+            muzzle: Some([0.0, 0.0, 1.0]),
+            end: Some([0.0, 10.0, 1.0]),
+        };
+        let out = reports(
+            &[shot],
+            &[by_ped, struck(1_048_578, [0.0, 5.0, 1.0])],
+            Some(&me),
+        );
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].shooter, Some(ped));
+        assert_eq!(out[0].origin, [0.0, 0.0, 1.0]);
+        assert_eq!(out[0].direction, [0.0, 1.0, 0.0]);
+        assert_eq!(out[0].hit.map(|h| h.target), Some(2));
+        // The player's own hit, on a shared ped, goes with the player's shot.
+        assert_eq!(out[1].shooter, None);
+        assert_eq!(out[1].hit.map(|h| h.target), Some(1_048_578));
     }
 
     #[test]

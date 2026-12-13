@@ -287,7 +287,7 @@ pub unsafe fn tick(image: &Image) {
         let resource = request.resource.as_deref().unwrap_or(SERVER);
         // A shared vehicle the call names is this game's copy of it.
         let mut args = request.args.clone();
-        let outcome = natives::resolve_entities(&mut args, crate::vehicles::local)
+        let outcome = natives::resolve_entities(&mut args, shared_local)
             .and_then(|()| find(&request))
             .and_then(|native| {
                 // SAFETY: the caller's promise for the thread and scope.
@@ -408,6 +408,13 @@ impl<'a> Game<'a> {
         // (not a script's number) that live through the call.
         unsafe { self.raw("DELETE_ENTITY", &[(&raw mut cell) as u64]) };
     }
+}
+
+/// This game's entity for a shared one (a vehicle, ped or object), if it has its copy.
+fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128> {
+    crate::vehicles::local(id)
+        .or_else(|| crate::peds::local(id))
+        .or_else(|| crate::objects::local(id))
 }
 
 /// A `Vector3` a native gave.

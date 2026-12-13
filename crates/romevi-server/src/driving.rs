@@ -63,6 +63,13 @@ pub(crate) enum Pending {
         entity: EntityId,
         seat: i8,
     },
+    /// A pickup the player's game takes (phase 4, `crate::props`).
+    Pickup {
+        player: PlayerId,
+        connection: u64,
+        entity: EntityId,
+        model: u64,
+    },
 }
 
 /// A model key as scripts see it: the same 64 bits, as Lua's integer.
@@ -77,13 +84,17 @@ fn event(name: &str, body: Value) -> Option<Event> {
 impl Pending {
     pub(crate) fn player(&self) -> PlayerId {
         match self {
-            Self::Propose { player, .. } | Self::Seat { player, .. } => *player,
+            Self::Propose { player, .. }
+            | Self::Seat { player, .. }
+            | Self::Pickup { player, .. } => *player,
         }
     }
 
     fn connection(&self) -> u64 {
         match self {
-            Self::Propose { connection, .. } | Self::Seat { connection, .. } => *connection,
+            Self::Propose { connection, .. }
+            | Self::Seat { connection, .. }
+            | Self::Pickup { connection, .. } => *connection,
         }
     }
 
@@ -101,6 +112,10 @@ impl Pending {
             Self::Seat { entity, seat, .. } => {
                 (ENTERING, json!({"vehicle": entity.get(), "seat": seat}))
             }
+            Self::Pickup { entity, model, .. } => (
+                crate::props::PICKING_UP,
+                json!({"pickup": entity.get(), "model": model_value(*model)}),
+            ),
         };
         Event::new(name, vec![body]).unwrap_or_else(|_| Event {
             name: name.to_owned(),
@@ -119,6 +134,7 @@ impl Pending {
                 SEAT,
                 json!({"entity": entity.get(), "seat": seat, "granted": false, "code": code as u32}),
             ),
+            Self::Pickup { entity, .. } => crate::props::answer(*entity, Some(code)),
         };
         if let Some(answer) = answer {
             decisions.order([self.player()], &answer);
@@ -149,8 +165,11 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 player,
                 entity,
                 seat,
-            } => event(LEFT, json!({"vehicle": entity.get(), "seat": seat}))
-                .map(|event| (player.get(), event)),
+            } => match EntityId::new(player.get()) {
+                Some(ped) => crate::npcs::left_vehicle(ped, entity, seat),
+                None => event(LEFT, json!({"vehicle": entity.get(), "seat": seat}))
+                    .map(|event| (player.get(), event)),
+            },
             Happening::Removed { entity, reason } => event(
                 REMOVED,
                 json!({"entity": entity.get(), "reason": reason.name()}),
@@ -159,6 +178,12 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
             Happening::Destroyed { entity } => {
                 event(DESTROYED, json!({"vehicle": entity.get()})).map(|event| (0, event))
             }
+            Happening::Died {
+                entity,
+                killer,
+                weapon,
+            } => crate::npcs::died_event(entity, killer, weapon),
+            Happening::Respawned { entity } => crate::props::respawned(entity),
         };
         decisions.resources.extend(told);
     }
@@ -288,6 +313,9 @@ impl Shared {
                 seat,
                 ..
             } => lobby.entities.may_sit(*player, *entity, *seat, at),
+            Pending::Pickup { player, entity, .. } => {
+                crate::props::may_take(lobby, *player, *entity, at)
+            }
         }
     }
 
@@ -326,7 +354,7 @@ impl Shared {
     }
 
     /// Check a decision, then put it to the resources (or settle it at once without them).
-    fn ask(&self, pending: Pending) {
+    pub(crate) fn ask(&self, pending: Pending) {
         let checked = {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             self.check(&lobby, &pending)
@@ -374,6 +402,9 @@ impl Shared {
 
     fn apply(&self, lobby: &mut Lobby, pending: &Pending, now: Instant, decisions: &mut Decisions) {
         match pending {
+            Pending::Pickup { player, entity, .. } => {
+                crate::props::taken(lobby, *player, *entity, now, decisions)
+            }
             Pending::Propose {
                 player,
                 reference,
@@ -498,60 +529,32 @@ impl Shared {
 
     // What resources do with entities.
 
-    /// `CreateVehicle`: a vehicle at rest at `body`, brought in by `resource`.
+    /// `CreateVehicle`: a vehicle at rest at `body`, brought in by `resource` (within its
+    /// limits, `crate::npcs`).
     pub(crate) fn create_vehicle(
         &self,
         resource: &str,
         model: u64,
         body: &Body,
     ) -> Result<EntityId, Refusal> {
-        let id = {
-            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.entities.create(
-                Kind::Vehicle,
-                model,
-                body,
-                Origin::Resource(resource.to_owned()),
-            )?
-        };
-        let mut decisions = Decisions::default();
-        decisions.resources.extend(
-            event(
-                CREATED,
-                json!({
-                    "entity": id.get(),
-                    "kind": Kind::Vehicle.name(),
-                    "model": model_value(model),
-                    "creator": resource,
-                }),
-            )
-            .map(|event| (0, event)),
-        );
-        self.send(decisions);
-        Ok(id)
+        self.create_for(
+            resource,
+            Kind::Vehicle,
+            model,
+            body,
+            romevi_session::entity::Detail::None,
+        )
     }
 
     /// `DeleteEntity`: whether it was there.
     pub(crate) fn delete_entity(&self, id: EntityId) -> bool {
-        let removed = {
+        let happenings = {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.entities.remove(id)
+            lobby.entities.take_out(id, Removal::Deleted)
         };
-        let Some((_, seated)) = removed else {
+        if happenings.is_empty() {
             return false;
-        };
-        let mut happenings: Vec<Happening> = seated
-            .into_iter()
-            .map(|(player, seat)| Happening::Left {
-                player,
-                entity: id,
-                seat,
-            })
-            .collect();
-        happenings.push(Happening::Removed {
-            entity: id,
-            reason: Removal::Deleted,
-        });
+        }
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
         self.send(decisions);

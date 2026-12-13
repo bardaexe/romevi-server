@@ -13,6 +13,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use romevi_session::PlayerId;
+use romevi_session::entity::EntityId;
 use romevi_session::packet::{Hit, ToServer};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
@@ -47,13 +48,15 @@ static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 /// Shots waiting for the session thread, and whether each still needs its time.
 static REPORTS: Mutex<VecDeque<Report>> = Mutex::new(VecDeque::new());
 
-/// A shot of the local player's, as the game saw it.
+/// A shot of the local player's, or of a shared ped this game simulates, as the game saw it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Report {
     pub weapon: u32,
     pub origin: [f32; 3],
     pub direction: [f32; 3],
     pub hit: Option<Hit>,
+    /// The shared ped that shot; none: the local player.
+    pub shooter: Option<EntityId>,
 }
 
 pub(crate) fn read(event: &Event) -> Option<Order> {
@@ -102,20 +105,22 @@ pub(crate) fn orders(events: &[Event]) {
     }
 }
 
-/// Queue a shot of the local player's for the server (and telemetry).
+/// Queue a shot for the server; the local player's are recorded for telemetry.
 pub(crate) fn report(report: Report) {
-    telemetry::record(Record::Shot {
-        weapon: report.weapon,
-        origin: report.origin,
-        direction: report.direction,
-    });
-    if let Some(hit) = report.hit {
+    if report.shooter.is_none() {
+        telemetry::record(Record::Shot {
+            weapon: report.weapon,
+            origin: report.origin,
+            direction: report.direction,
+        });
+    }
+    if let Some(hit) = report.hit.filter(|_| report.shooter.is_none()) {
         let distance = (0..3)
             .map(|i| (hit.point[i] - report.origin[i]).powi(2))
             .sum::<f32>()
             .sqrt();
         telemetry::record(Record::Hit {
-            entity: Entity::Player(PlayerId::new(hit.target)),
+            entity: target_entity(hit.target),
             weapon: report.weapon,
             bone: hit.bone,
             distance: distance.min(10_000.0),
@@ -143,8 +148,17 @@ pub(crate) fn reports(seen: u32) -> Vec<ToServer> {
             origin: report.origin,
             direction: report.direction,
             hit: report.hit,
+            shooter: report.shooter.map(|ped| ped.get()),
         })
         .collect()
+}
+
+/// A target as telemetry names it: a player, or a shared ped by its id.
+fn target_entity(id: u64) -> Entity {
+    match EntityId::new(id) {
+        Some(ped) => Entity::Ped(ped.get()),
+        None => Entity::Player(PlayerId::new(id)),
+    }
 }
 
 /// The session ended: that server's orders and this game's reports to it are void.
@@ -158,7 +172,7 @@ pub(crate) fn clear() {
 }
 
 fn entity_of(player: Option<PlayerId>) -> Entity {
-    player.map_or(Entity::None, Entity::Player)
+    player.map_or(Entity::None, |id| target_entity(id.get()))
 }
 
 /// Carry the server's fight orders out; once a frame. `me` is this player's server id.
@@ -171,7 +185,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
         match order {
             Order::Refused { target, code } => telemetry::record(Record::Decision {
                 decision: telemetry::decision::HIT_REFUSED,
-                entity: Entity::Player(target),
+                entity: target_entity(target.get()),
                 weapon: 0,
                 value: 0.0,
                 code,
@@ -187,9 +201,26 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
             } => {
                 crate::hits::expect(game.image(), target, me);
                 let killer = attacker
-                    .and_then(crate::others::stand_in)
+                    .and_then(|attacker| match EntityId::new(attacker.get()) {
+                        Some(ped) => crate::peds::local(ped),
+                        None => crate::others::stand_in(attacker),
+                    })
                     .map_or(Value::Null, crate::natives::entity);
-                if Some(target) == me {
+                if let Some(ped) = EntityId::new(target.get()) {
+                    // A shared ped: its health in this game's copy.
+                    crate::peds::damaged(game, ped, health, dead, &killer);
+                    if attacker == me && damage > 0.0 {
+                        telemetry::record(Record::Damage {
+                            given: true,
+                            entity: target_entity(target.get()),
+                            weapon,
+                            bone,
+                            amount: damage,
+                            health_after: health,
+                            fatal: dead,
+                        });
+                    }
+                } else if Some(target) == me {
                     if let Some(ped) = game.ped() {
                         // The server's health, and at 0 the death, in this game.
                         let amount = if dead { 0 } else { health.round() as i64 };
@@ -238,7 +269,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                     } else {
                         telemetry::decision::DAMAGE
                     },
-                    entity: Entity::Player(target),
+                    entity: target_entity(target.get()),
                     weapon,
                     value: damage,
                     code: 0,
@@ -324,6 +355,7 @@ mod tests {
                 point: [5.0, 0.0, 0.0],
                 bone: 0,
             }),
+            shooter: None,
         });
         let sent = reports(1234);
         assert!(matches!(

@@ -1,0 +1,80 @@
+use std::time::{Duration, Instant};
+
+use romevi_session::PlayerId;
+use romevi_session::entity::{ObjectDetail, Role, object_flag};
+
+use super::*;
+use crate::entities::Happening;
+use crate::{Server, ServerOptions};
+
+fn server() -> Server {
+    Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
+    let server = server();
+    let shared = &server.shared;
+    let detail = ObjectDetail {
+        role: Role::Pickup,
+        flags: object_flag::FROZEN,
+    };
+    let pickup = shared
+        .create_object(
+            "test",
+            1,
+            ([0.0; 3], 0.0),
+            detail,
+            Some(Duration::from_secs(30)),
+        )
+        .unwrap();
+    // A respawn past a day, or an unknown flag, is refused.
+    assert!(
+        shared
+            .create_object("test", 1, ([0.0; 3], 0.0), detail, Some(MAX_RESPAWN * 2))
+            .is_err()
+    );
+    let now = Instant::now();
+    let mut lobby = shared.lobby.lock().unwrap();
+    let mut decisions = Decisions::default();
+    taken(&mut lobby, PlayerId::new(1), pickup, now, &mut decisions);
+    assert_eq!(decisions.resources.len(), 1, "resources hear who took it");
+    let hidden = |lobby: &crate::Lobby| {
+        lobby
+            .entities
+            .get(pickup)
+            .and_then(|e| e.object())
+            .is_some_and(|o| o.flags & object_flag::HIDDEN != 0)
+    };
+    assert!(hidden(&lobby));
+    // Hidden, it cannot be taken again.
+    assert_eq!(
+        may_take(&lobby, PlayerId::new(2), pickup, Some([0.0; 3])),
+        Err(Refusal::Taken)
+    );
+    let early = lobby
+        .entities
+        .maintain(now + Duration::from_secs(10), &[], None);
+    assert!(early.is_empty() && hidden(&lobby));
+    let back = lobby
+        .entities
+        .maintain(now + Duration::from_secs(31), &[], None);
+    assert!(matches!(back.as_slice(), [Happening::Respawned { entity }] if *entity == pickup));
+    assert!(!hidden(&lobby));
+}
+
+#[test]
+fn the_answer_to_a_claim_says_granted_or_why_not() {
+    let id = romevi_session::entity::EntityId::new(1 << 20).unwrap();
+    let granted = answer(id, None).unwrap();
+    assert_eq!(granted.args[0]["granted"], true);
+    assert_eq!(granted.args[0]["code"], 0);
+    let refused = answer(id, Some(Refusal::TooFar)).unwrap();
+    assert_eq!(refused.args[0]["granted"], false);
+    assert_eq!(refused.args[0]["code"], Refusal::TooFar as u32);
+}

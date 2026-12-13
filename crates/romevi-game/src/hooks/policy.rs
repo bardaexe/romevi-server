@@ -98,6 +98,12 @@ pub struct Policy {
     /// and catch no fire here except by order (their health is their simulating game's), but
     /// what they do, a collision, stays the game's.
     vehicle_copies: BTreeSet<u64>,
+    /// Shared peds this game simulates (phase 4). Their fights with players and with each
+    /// other are the server's to judge: damage the local player does to one, and damage one
+    /// does to the local player, a stand-in or another of them, is blocked and claimed. Their
+    /// own falls and the like stay the game's. (The copies of shared peds another game simulates
+    /// are stand-ins.)
+    simulated_peds: BTreeSet<u64>,
     passes: Vec<Pass>,
 }
 
@@ -114,6 +120,7 @@ impl Default for Policy {
             blast_until: 0,
             stand_ins: BTreeSet::new(),
             vehicle_copies: BTreeSet::new(),
+            simulated_peds: BTreeSet::new(),
             passes: Vec::new(),
         }
     }
@@ -141,6 +148,7 @@ impl Policy {
     pub fn clear_stand_ins(&mut self) {
         self.stand_ins.clear();
         self.vehicle_copies.clear();
+        self.simulated_peds.clear();
         self.passes.clear();
     }
     pub fn is_stand_in(&self, entity: u64) -> bool {
@@ -152,6 +160,13 @@ impl Policy {
     }
     pub fn is_vehicle_copy(&self, entity: u64) -> bool {
         entity != 0 && self.vehicle_copies.contains(&entity)
+    }
+    /// Make exactly these entities the shared peds this game simulates.
+    pub fn set_simulated_peds(&mut self, entities: impl IntoIterator<Item = u64>) {
+        self.simulated_peds = entities.into_iter().filter(|&e| e != 0).collect();
+    }
+    pub fn is_simulated_ped(&self, entity: u64) -> bool {
+        entity != 0 && self.simulated_peds.contains(&entity)
     }
 
     /// Let the next `count` damages to `victim` through, until frame `until`: for an order whose
@@ -219,20 +234,31 @@ impl Policy {
     }
 
     /// Decide one damage. An order goes through; a stand-in takes (and, when harmless, deals) none,
-    /// and a vehicle's copy takes none; everything else follows [`Policy::damage`].
+    /// and a vehicle's copy takes none; a shared ped this game simulates takes none from the
+    /// local player and deals none to players or shared peds (both claimed, the server's to
+    /// decide); everything else follows [`Policy::damage`].
     pub fn decide_damage(&mut self, damage: &Damage, cx: &Context) -> DamageDecision {
         let victim = damage.victim.address;
         let inflictor = damage.inflictor.address;
-        let claim = cx.local_player != 0
+        let mine = cx.local_player != 0
             && inflictor == cx.local_player
             && victim != 0
             && victim != cx.local_player;
+        // A shared ped this game simulates hurting someone the server keeps the health of.
+        let by_ped = self.is_simulated_ped(inflictor)
+            && victim != inflictor
+            && ((cx.local_player != 0 && victim == cx.local_player)
+                || self.is_stand_in(victim)
+                || self.is_simulated_ped(victim));
+        let claim = mine || by_ped;
         let victim_stand_in = self.is_stand_in(victim) || self.is_vehicle_copy(victim);
         let stand_in = victim_stand_in || self.is_stand_in(inflictor);
         let verdict = if cx.ordered || self.take_pass(victim, cx.frame) {
             Verdict::Allow
         } else if victim_stand_in
             || (self.harmless_stand_ins && stand_in)
+            || by_ped
+            || (mine && self.is_simulated_ped(victim))
             || self.withholds(damage, cx)
         {
             Verdict::Block
@@ -416,6 +442,44 @@ mod tests {
         p.clear_stand_ins();
         assert!(!p.is_vehicle_copy(COPY));
         assert_eq!(p.decide_damage(&hit, &cx()).verdict, Verdict::Allow);
+    }
+
+    #[test]
+    fn a_simulated_ped_s_fights_are_claimed_for_the_server_and_its_falls_are_not() {
+        const PED: u64 = 0x5000;
+        const OTHER: u64 = 0x6000;
+        let mut p = Policy::default();
+        p.set_simulated_peds([PED, OTHER, 0]);
+        p.add_stand_in(STAND_IN);
+        assert!(p.is_simulated_ped(PED) && !p.is_simulated_ped(0));
+        // The local player's hit on it: blocked and claimed.
+        let mine = p.decide_damage(&damage(PED, ME, 40.0), &cx());
+        assert_eq!(mine.verdict, Verdict::Block);
+        assert!(mine.claim);
+        // Its hits on the local player, a stand-in and another shared ped: the same.
+        for victim in [ME, STAND_IN, OTHER] {
+            let by = p.decide_damage(&damage(victim, PED, 40.0), &cx());
+            assert_eq!(by.verdict, Verdict::Block, "victim {victim:#x}");
+            assert!(by.claim, "victim {victim:#x}");
+        }
+        // A fall, or a fight with a ped of the game's own: the game's.
+        let fall = p.decide_damage(&damage(PED, 0, 40.0), &cx());
+        assert_eq!(fall.verdict, Verdict::Allow);
+        assert!(!fall.claim);
+        let stranger = p.decide_damage(&damage(STRANGER, PED, 40.0), &cx());
+        assert_eq!(stranger.verdict, Verdict::Allow);
+        assert!(!stranger.claim);
+        // The server's order reaches it.
+        let ordered = Context {
+            ordered: true,
+            ..cx()
+        };
+        assert_eq!(
+            p.decide_damage(&damage(PED, ME, 40.0), &ordered).verdict,
+            Verdict::Allow
+        );
+        p.clear_stand_ins();
+        assert!(!p.is_simulated_ped(PED));
     }
 
     #[test]

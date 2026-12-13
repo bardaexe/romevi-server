@@ -57,7 +57,11 @@ pub mod entity_part {
     pub const STATUS: u8 = 1 << 4;
     /// The simulating player and the generation.
     pub const CONTROL: u8 = 1 << 5;
-    pub const SEATS: u8 = 1 << 6;
+    /// What the server decided beside the body: a vehicle's seats, a ped's or an object's
+    /// detail ([`crate::entity::Detail`]).
+    pub const DETAIL: u8 = 1 << 6;
+    /// A vehicle's detail is its seats.
+    pub const SEATS: u8 = DETAIL;
     /// The game forgets it (deleted, or out of range); nothing follows.
     pub const REMOVED: u8 = 1 << 7;
     pub const ALL: u8 = (1 << 7) - 1;
@@ -371,7 +375,10 @@ pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 
             entity_part::CONTROL,
             entity.simulator != base.simulator || entity.generation != base.generation,
         ),
-        (entity_part::SEATS, entity.seats != base.seats),
+        (
+            entity_part::DETAIL,
+            entity.seats != base.seats || entity.detail != base.detail,
+        ),
     ] {
         if differs {
             mask |= bit;
@@ -421,13 +428,160 @@ fn write_entity(
         out.varint(entity.simulator);
         out.varint(u64::from(entity.generation));
     }
-    if mask & entity_part::SEATS != 0 {
-        out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
-        for (seat, player) in entity.seats.iter().take(usize::from(u8::MAX)) {
-            out.u8(*seat as u8);
-            out.varint(*player);
+    if mask & entity_part::DETAIL != 0 {
+        write_detail(out, entity);
+    }
+}
+
+/// A vehicle's seats, or a ped's or an object's detail.
+fn write_detail(out: &mut Writer, entity: &PackedEntity) {
+    use crate::entity::{Detail, Task};
+    match &entity.detail {
+        Detail::None => {
+            out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
+            for (seat, player) in entity.seats.iter().take(usize::from(u8::MAX)) {
+                out.u8(*seat as u8);
+                out.varint(*player);
+            }
+        }
+        Detail::Ped(ped) => {
+            out.u32(ped.weapon);
+            out.u32(ped.group);
+            out.u16(ped.max_health);
+            out.u8(ped.flags);
+            out.u16(ped.task_number);
+            out.u8(ped.task.code());
+            match &ped.task {
+                Task::Stand | Task::Wander => {}
+                Task::GoTo { to, speed } => {
+                    out.three_u32(*to);
+                    out.u16(*speed);
+                }
+                Task::Follow {
+                    target,
+                    offset,
+                    speed,
+                } => {
+                    out.varint(*target);
+                    out.three_i16(*offset);
+                    out.u16(*speed);
+                }
+                Task::EnterVehicle { vehicle, seat } => {
+                    out.varint(u64::from(vehicle.get()));
+                    out.u8(*seat as u8);
+                }
+                Task::LeaveVehicle { vehicle } => out.varint(u64::from(vehicle.get())),
+                Task::Animation {
+                    dictionary,
+                    name,
+                    flags,
+                    duration,
+                } => {
+                    for text in [dictionary, name] {
+                        let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
+                        out.u8(bytes.len() as u8);
+                        out.0.extend_from_slice(bytes);
+                    }
+                    out.u32(*flags as u32);
+                    out.u32(*duration as u32);
+                }
+                Task::Combat { target } => out.varint(*target),
+            }
+        }
+        Detail::Object(object) => {
+            out.u8(object.role.code());
+            out.u8(object.flags);
         }
     }
+}
+
+/// Read a detail for an entity of kind `kind` into `entity`.
+fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
+    use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role, Task};
+    let entity_id = |value: u64| crate::entity::EntityId::new(value).ok_or(Error::BadFrame);
+    match Kind::from_code(entity.kind).ok_or(Error::BadFrame)? {
+        Kind::Vehicle => {
+            let count = input.u8()?;
+            let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
+            for _ in 0..count {
+                let seat = input.u8()? as i8;
+                let player = input.varint()?;
+                if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
+                    || player == 0
+                    || seats.iter().any(|(s, p)| *s == seat || *p == player)
+                {
+                    return Err(Error::BadFrame);
+                }
+                seats.push((seat, player));
+            }
+            entity.seats = seats;
+            entity.detail = Detail::None;
+        }
+        Kind::Ped => {
+            let weapon = input.u32()?;
+            let group = input.u32()?;
+            let max_health = input.u16()?;
+            let flags = input.u8()?;
+            let task_number = input.u16()?;
+            let task = match input.u8()? {
+                0 => Task::Stand,
+                1 => Task::Wander,
+                2 => Task::GoTo {
+                    to: input.three_u32()?,
+                    speed: input.u16()?,
+                },
+                3 => Task::Follow {
+                    target: input.varint()?,
+                    offset: input.three_i16()?,
+                    speed: input.u16()?,
+                },
+                4 => Task::EnterVehicle {
+                    vehicle: entity_id(input.varint()?)?,
+                    seat: input.u8()? as i8,
+                },
+                5 => Task::LeaveVehicle {
+                    vehicle: entity_id(input.varint()?)?,
+                },
+                6 => {
+                    let mut text = || -> Result<String, Error> {
+                        let length = usize::from(input.u8()?);
+                        let (head, rest) =
+                            input.0.split_at_checked(length).ok_or(Error::BadFrame)?;
+                        input.0 = rest;
+                        String::from_utf8(head.to_vec()).map_err(|_| Error::BadFrame)
+                    };
+                    let dictionary = text()?;
+                    let name = text()?;
+                    Task::Animation {
+                        dictionary,
+                        name,
+                        flags: input.u32()? as i32,
+                        duration: input.u32()? as i32,
+                    }
+                }
+                7 => Task::Combat {
+                    target: input.varint()?,
+                },
+                _ => return Err(Error::BadFrame),
+            };
+            entity.seats.clear();
+            entity.detail = Detail::Ped(PedDetail {
+                weapon,
+                group,
+                max_health,
+                flags,
+                task,
+                task_number,
+            });
+        }
+        Kind::Object => {
+            let role = Role::from_code(input.u8()?).ok_or(Error::BadFrame)?;
+            let flags = input.u8()?;
+            entity.seats.clear();
+            entity.detail = Detail::Object(ObjectDetail { role, flags });
+        }
+    }
+    Ok(())
 }
 
 /// The bytes `entity`'s entry takes against `base`: 0 when it did not change.
@@ -470,6 +624,7 @@ fn read_entity(
             simulator: 0,
             generation: 0,
             seats: Vec::new(),
+            detail: crate::entity::Detail::None,
         },
         None => return Err(Error::BadFrame),
     };
@@ -495,21 +650,8 @@ fn read_entity(
         entity.simulator = input.varint()?;
         entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
     }
-    if mask & entity_part::SEATS != 0 {
-        let count = input.u8()?;
-        let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
-        for _ in 0..count {
-            let seat = input.u8()? as i8;
-            let player = input.varint()?;
-            if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
-                || player == 0
-                || seats.iter().any(|(s, p)| *s == seat || *p == player)
-            {
-                return Err(Error::BadFrame);
-            }
-            seats.push((seat, player));
-        }
-        entity.seats = seats;
+    if mask & entity_part::DETAIL != 0 {
+        read_detail(input, &mut entity)?;
     }
     // Every entity must stand for a real one.
     crate::entity::Shared::read(id, &entity)?;
@@ -1020,6 +1162,7 @@ mod tests {
             simulator: 4,
             generation: 2,
             seats: vec![(DRIVER, 4), (0, 7)],
+            detail: crate::entity::Detail::None,
         }
     }
 
@@ -1096,6 +1239,161 @@ mod tests {
         let mut out = Writer::default();
         write_entity(&mut out, id, Some(&twice), None);
         assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    }
+
+    fn ped(task: crate::entity::Task) -> PackedEntity {
+        use crate::entity::{Body, Detail, Kind, PedDetail, ped_flag};
+        PackedEntity {
+            kind: Kind::Ped.code(),
+            model: 0x0B88_1AEE,
+            body: PackedBody::pack(&Body {
+                engine: 200.0,
+                body: 50.0,
+                ..Body::at([10.0, 2.0, 3.0], 45.0)
+            })
+            .unwrap(),
+            simulator: 4,
+            generation: 1,
+            seats: vec![],
+            detail: Detail::Ped(PedDetail {
+                weapon: 0x1B06_D571,
+                group: 0x8A1F_00C1,
+                max_health: 200,
+                flags: ped_flag::INVINCIBLE,
+                task,
+                task_number: 3,
+            }),
+        }
+    }
+
+    #[test]
+    fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detail() {
+        use crate::entity::{Detail, Kind, ObjectDetail, Role, Task, object_flag};
+        let base = u64::from(crate::entity::ENTITY_BASE);
+        let (guard, door) = (
+            EntityId::new(base + 1).unwrap(),
+            EntityId::new(base + 2).unwrap(),
+        );
+        let door_state = |flags| PackedEntity {
+            kind: Kind::Object.code(),
+            model: 0x1234,
+            body: PackedBody::pack(&crate::entity::Body::at([1.0, 1.0, 1.0], 0.0)).unwrap(),
+            simulator: 0,
+            generation: 1,
+            seats: vec![],
+            detail: Detail::Object(ObjectDetail {
+                role: Role::Door,
+                flags,
+            }),
+        };
+        let tasks = [
+            Task::Stand,
+            Task::Wander,
+            Task::go_to([5.0, -6.0, 7.0], 2.0).unwrap(),
+            Task::follow(3, [1.0, 0.0, 0.0], 1.5).unwrap(),
+            Task::EnterVehicle {
+                vehicle: EntityId::new(base + 9).unwrap(),
+                seat: DRIVER,
+            },
+            Task::LeaveVehicle {
+                vehicle: EntityId::new(base + 9).unwrap(),
+            },
+            Task::Animation {
+                dictionary: "amb@world_human_guard_patrol@male@base".into(),
+                name: "base".into(),
+                flags: 1,
+                duration: -1,
+            },
+            Task::Combat { target: base + 5 },
+        ];
+        for task in tasks {
+            let first = View {
+                number: 1,
+                time: 0,
+                base: 0,
+                ack: 0,
+                revision: 0,
+                epoch: 0,
+                players: vec![],
+                entities: vec![
+                    (guard, Some(ped(task.clone()))),
+                    (door, Some(door_state(object_flag::LOCKED))),
+                ],
+            };
+            let bytes = first.encode(None);
+            assert!(bytes.len() < datagram_room(), "{}", bytes.len());
+            assert_eq!(View::decode(&bytes, |_| None).unwrap(), first, "{task:?}");
+        }
+        // Known, then told to stand still and unlocked: only the details travel.
+        let known = View {
+            number: 1,
+            time: 0,
+            base: 0,
+            ack: 0,
+            revision: 0,
+            epoch: 0,
+            players: vec![],
+            entities: vec![
+                (guard, Some(ped(Task::Wander))),
+                (door, Some(door_state(object_flag::LOCKED))),
+            ],
+        }
+        .seen(None);
+        let mut stand = ped(Task::Stand);
+        if let Detail::Ped(detail) = &mut stand.detail {
+            detail.task_number = 4;
+        }
+        let next = View {
+            number: 2,
+            time: 0,
+            base: 1,
+            ack: 0,
+            revision: 0,
+            epoch: 0,
+            players: vec![],
+            entities: vec![(guard, Some(stand)), (door, Some(door_state(0)))],
+        };
+        let bytes = next.encode(Some(&known));
+        let header = 34 + 2;
+        let ped_entry = 3 + 1 + (4 + 4 + 2 + 1 + 2 + 1);
+        let door_entry = 3 + 1 + 2;
+        assert_eq!(bytes.len(), header + ped_entry + door_entry);
+        let read = View::decode(&bytes, |n| (n == 1).then(|| known.clone())).unwrap();
+        assert_eq!(read, next);
+        // An animation without a dictionary, or a task code no one knows, is not a task.
+        let mut out = Writer::default();
+        write_entity(
+            &mut out,
+            guard,
+            Some(&ped(Task::Animation {
+                dictionary: String::new(),
+                name: "x".into(),
+                flags: 0,
+                duration: 0,
+            })),
+            None,
+        );
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+        let mut out = Writer::default();
+        write_entity(&mut out, guard, Some(&ped(Task::Wander)), None);
+        let last = out.0.len() - 1;
+        out.0[last] = 99;
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+        // A detail that is not its kind's is refused.
+        assert!(
+            crate::entity::Shared::read(
+                guard,
+                &PackedEntity {
+                    detail: ped(Task::Stand).detail,
+                    ..car(1.0)
+                }
+            )
+            .is_err()
+        );
+    }
+
+    fn datagram_room() -> usize {
+        crate::datagram::CHUNK
     }
 
     #[test]

@@ -47,14 +47,17 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
     };
-    // The shared vehicles near this player: copies, what this game simulates, seats.
-    crate::vehicles::tick(
-        &game,
-        me,
-        session.in_world(),
-        &session.entities(),
-        reading.as_ref(),
-    );
+    // The shared entities near this player: vehicles (copies, what this game simulates,
+    // seats), then peds (which sit in the vehicles' copies) and objects.
+    let entities = session.entities();
+    let vehicles: Vec<_> = entities
+        .iter()
+        .filter(|e| e.kind == romevi_session::entity::Kind::Vehicle)
+        .cloned()
+        .collect();
+    crate::vehicles::tick(&game, me, session.in_world(), &vehicles, reading.as_ref());
+    crate::peds::tick(&game, me, session.in_world(), &entities);
+    crate::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = guests() && session.in_world();
     crate::others::tick(&game, shown, &session.others());

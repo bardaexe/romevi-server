@@ -1653,3 +1653,234 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     host.stop_all();
 }
+
+/// The ped and object functions (phase 4): peds made, changed, tasked and grouped; props,
+/// doors and pickups; limits; what a resource made leaves with it.
+#[test]
+fn resources_create_and_command_peds_and_objects() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server
+        .shared
+        .convars
+        .write()
+        .unwrap()
+        .insert("resource_ped_limit".into(), "2".into());
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "guards",
+        "server_script 'server.lua'",
+        r#"
+        local guard = CreatePed(4, 0x1234, 10.0, 20.0, 1.0, 45.0)
+        assert(guard >= 1048576 and GetEntityType(guard) == 1)
+        assert(GetEntityModel(guard) == 0x1234 and GetEntityCoords(guard).x == 10.0)
+        assert(GetEntityHealth(guard) == 200 and GetEntityMaxHealth(guard) == 200)
+        SetPedMaxHealth(guard, 300)
+        SetEntityHealth(guard, 250)
+        assert(GetEntityHealth(guard) == 250 and GetEntityMaxHealth(guard) == 300)
+        SetPedArmour(guard, 40)
+        assert(GetPedArmour(guard) == 40)
+        GiveWeaponToPed(guard, -1716589765, 100, false, true)
+        assert(GetSelectedPedWeapon(guard) == 2578377531)
+        SetEntityInvincible(guard, true)
+        assert(GetEntityInvincible(guard))
+        local ok, group = AddRelationshipGroup('GUARDS')
+        assert(ok and group == GetHashKey('GUARDS'))
+        SetPedRelationshipGroupHash(guard, group)
+        assert(GetPedRelationshipGroupHash(guard) == group)
+        SetRelationshipBetweenGroups(5, group, GetHashKey('PLAYER'))
+        assert(GetRelationshipBetweenGroups(group, GetHashKey('PLAYER')) == 5)
+        assert(not pcall(SetRelationshipBetweenGroups, 9, group, group))
+        ClearRelationshipBetweenGroups(5, group, GetHashKey('PLAYER'))
+        assert(GetRelationshipBetweenGroups(group, GetHashKey('PLAYER')) == 255)
+        TaskGoToCoordAnyMeans(guard, 15.0, 20.0, 1.0, 2.0)
+        local task, number, ended = GetPedTask(guard)
+        assert(task == 'goTo' and number == 1 and not ended)
+        TaskWanderStandard(guard)
+        TaskCombatPed(guard, 3)
+        TaskPlayAnim(guard, 'amb@world', 'idle', 8.0, 8.0, -1, 1)
+        assert(select(2, GetPedTask(guard)) == 4)
+        assert(not pcall(TaskCombatPed, guard, guard), 'not itself')
+        assert(not pcall(TaskGoToCoordAnyMeans, 1, 0.0, 0.0, 0.0), 'a player is not a ped')
+        local car = CreateVehicle(0x99, 10.0, 25.0, 1.0)
+        TaskEnterVehicle(guard, car, 10000, -1)
+        assert(GetPedInVehicleSeat(car, -1) == guard)
+        local driver = CreatePedInsideVehicle(car, 4, 0x1234, 0)
+        assert(GetPedInVehicleSeat(car, 0) == driver)
+        -- Two peds is this resource's limit.
+        assert(not pcall(CreatePed, 4, 0x1234, 0.0, 0.0, 0.0, 0.0))
+        TaskLeaveVehicle(guard, car, 0)
+        assert(GetPedInVehicleSeat(car, -1) == 0)
+        local peds = GetAllPeds()
+        assert(#peds == 2)
+        SetEntityHealth(driver, 0)
+        assert(IsPedDeadOrDying(driver) and IsEntityDead(driver))
+
+        local crate = CreateObject(0x55, 1.0, 2.0, 3.0, true, true, false)
+        assert(GetEntityType(crate) == 3 and not IsEntityPositionFrozen(crate))
+        FreezeEntityPosition(crate, true)
+        assert(IsEntityPositionFrozen(crate))
+        local door = CreateDoor(0x66, 4.0, 5.0, 6.0, true)
+        assert(DoorSystemGetDoorState(door) == 1)
+        DoorSystemSetDoorState(door, 0)
+        assert(DoorSystemGetDoorState(door) == 0)
+        assert(not pcall(DoorSystemSetDoorState, crate, 1), 'a crate is not a door')
+        assert(DoorSystemGetDoorState(crate) == nil)
+        local pickup = CreatePickup(0x77, 7.0, 8.0, 9.0, 30)
+        assert(IsPickupAvailable(pickup) and not IsPickupAvailable(crate))
+        assert(not pcall(CreatePickup, 0x77, 0.0, 0.0, 0.0, -1))
+        assert(#GetAllObjects() == 3)
+        made = { guard = guard, crate = crate, car = car }
+        "#,
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["guards".into()]).bundles;
+    runtime.start(&bundles[0].scripts, None).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    let shared = &server.shared;
+    assert_eq!(
+        shared.entities_of(romevi_session::entity::Kind::Ped).len(),
+        2
+    );
+    let group = romevi_session::natives::joaat("GUARDS");
+    let relations = shared.relations.lock().unwrap().clone();
+    assert_eq!(
+        relations.groups.get(&group).map(String::as_str),
+        Some("GUARDS")
+    );
+    // The resource stops: its peds and objects go; its vehicle stays.
+    shared.resource_stopped("guards");
+    assert!(
+        shared
+            .entities_of(romevi_session::entity::Kind::Ped)
+            .is_empty()
+    );
+    assert!(
+        shared
+            .entities_of(romevi_session::entity::Kind::Object)
+            .is_empty()
+    );
+    assert_eq!(shared.vehicles().len(), 1);
+}
+
+/// The compound example (`examples/resources/[examples]/compound`) starts as it is: guards on
+/// patrol in their group, the door locked, pickups refused while a guard stands.
+#[test]
+fn the_compound_example_guards_its_door_and_pickups() {
+    use romevi_session::entity::{Kind, Role, Task, object_flag};
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let mut host = Host::with_world(
+        examples,
+        fixture.0.join("framework.sqlite"),
+        vec!["compound".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let shared = &server.shared;
+    let guards = shared.entities_of(Kind::Ped);
+    assert_eq!(guards.len(), 3);
+    let group = romevi_session::natives::joaat("COMPOUND_GUARDS");
+    for guard in &guards {
+        let detail = shared
+            .with_entity(*guard, |e| e.ped().cloned())
+            .flatten()
+            .unwrap();
+        assert_eq!(detail.group, group);
+        assert_eq!(
+            detail.weapon,
+            romevi_session::natives::joaat("WEAPON_PISTOL")
+        );
+        assert!(matches!(detail.task, Task::GoTo { .. }));
+    }
+    let objects = shared.entities_of(Kind::Object);
+    let roles: Vec<(Role, u8)> = objects
+        .iter()
+        .filter_map(|id| shared.with_entity(*id, |e| e.object().copied()).flatten())
+        .map(|object| (object.role, object.flags & object_flag::LOCKED))
+        .collect();
+    assert_eq!(
+        roles
+            .iter()
+            .filter(|(role, _)| *role == Role::Pickup)
+            .count(),
+        2
+    );
+    assert!(roles.contains(&(Role::Door, object_flag::LOCKED)));
+    let pickup = objects
+        .iter()
+        .copied()
+        .find(|id| {
+            shared
+                .with_entity(*id, |e| e.object().is_some_and(|o| o.role == Role::Pickup))
+                .unwrap_or(false)
+        })
+        .unwrap();
+    let picking = super::super::driving::Pending::Pickup {
+        player: romevi_session::PlayerId::new(1),
+        connection: 1,
+        entity: pickup,
+        model: 0,
+    };
+    assert!(
+        host.runtime.lifecycle_cancellable(&picking.event(), 1),
+        "nothing is taken while a guard stands"
+    );
+    // A guard at the end of its walk goes back.
+    let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
+    let before = shared
+        .with_entity(guards[0], |e| e.ped().map(|p| p.task_number))
+        .flatten();
+    host.runtime.lifecycle(
+        &event(
+            "romevi:pedTaskEnded",
+            serde_json::json!({"ped": guards[0].get(), "task": "goTo", "number": 1}),
+        ),
+        0,
+    );
+    let after = shared
+        .with_entity(guards[0], |e| e.ped().map(|p| p.task_number))
+        .flatten();
+    assert_eq!(after, before.map(|n| n + 1));
+    // The last guard down opens the door.
+    for guard in &guards {
+        host.runtime.lifecycle(
+            &event(
+                "romevi:pedDied",
+                serde_json::json!({"ped": guard.get(), "killer": null, "weapon": 0}),
+            ),
+            0,
+        );
+    }
+    let door = objects
+        .iter()
+        .copied()
+        .find(|id| {
+            shared
+                .with_entity(*id, |e| e.object().is_some_and(|o| o.role == Role::Door))
+                .unwrap_or(false)
+        })
+        .unwrap();
+    let locked = shared
+        .with_entity(door, |e| e.object().map(|o| o.flags & object_flag::LOCKED))
+        .flatten();
+    assert_eq!(locked, Some(0));
+    assert!(!host.runtime.lifecycle_cancellable(&picking.event(), 1));
+}

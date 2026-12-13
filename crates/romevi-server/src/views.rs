@@ -6,19 +6,22 @@
 //! step. Pair by pair: with 8 players that is at most 56 distances a turn; a grid of cells
 //! replaces it when the player limit grows. Entities have their own radii
 //! ([`ENTITY_ENTER_RADIUS`], [`ENTITY_LEAVE_RADIUS`]) and are found through the registry's grid;
-//! a viewer always hears of what its game simulates and where its player sits.
+//! a viewer always hears of what its game simulates and where its player sits. Each kind has its
+//! own radii ([`radii`]): a prop is not worth sending from as far as a vehicle.
 //!
 //! Entities share a view's room: after the players, a view takes the entities that changed until
 //! it would outgrow one datagram ([`datagram::CHUNK`]), those the viewer drives or simulates
-//! first, then the nearest, each the nearer the longer it waited, so none waits for ever. What
-//! did not fit goes in the next views. An entity at rest is not sent at all, and the motion of
-//! one the viewer simulates is not sent back to it.
+//! first, then the nearest, each the nearer the longer it waited, so none waits for ever. Each
+//! kind has a budget, a share of the room ([`budget`]) it fills first, so a crowd of props does
+//! not hold vehicles back; room a kind leaves goes to the others. What did not fit goes in the
+//! next views. An entity at rest is not sent at all, and the motion of one the viewer simulates
+//! is not sent back to it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::{
     Error, PlayerId, Transform, datagram,
-    entity::EntityId,
+    entity::{EntityId, Kind},
     state::{Baselines, Packed, Seen, Sync, View, entity_entry_size},
 };
 
@@ -33,6 +36,24 @@ pub(crate) const ENTITY_ENTER_RADIUS: f32 = 250.0;
 pub(crate) const ENTITY_LEAVE_RADIUS: f32 = 275.0;
 /// The room a view's entities have at least, however many players it lists.
 pub(crate) const MIN_ENTITY_ROOM: usize = 192;
+
+/// The radii an entity of `kind` enters a view within and leaves it beyond.
+pub(crate) const fn radii(kind: Kind) -> (f32, f32) {
+    match kind {
+        Kind::Vehicle => (ENTITY_ENTER_RADIUS, ENTITY_LEAVE_RADIUS),
+        Kind::Ped => (200.0, 225.0),
+        Kind::Object => (150.0, 175.0),
+    }
+}
+
+/// The share of a view's entity room, in percent, a kind fills before the others' leftovers.
+pub(crate) const fn budget(kind: Kind) -> usize {
+    match kind {
+        Kind::Vehicle => 40,
+        Kind::Ped => 35,
+        Kind::Object => 25,
+    }
+}
 
 /// One viewer's side of the deltas.
 #[derive(Default)]
@@ -129,8 +150,8 @@ impl Viewer {
                 .near(at, ENTITY_LEAVE_RADIUS)
                 .filter(|entity| {
                     let distance = between(at, entity.position());
-                    distance <= ENTITY_ENTER_RADIUS
-                        || self.entities.contains(&entity.id) && distance <= ENTITY_LEAVE_RADIUS
+                    let (enter, leave) = radii(entity.kind);
+                    distance <= enter || self.entities.contains(&entity.id) && distance <= leave
                 })
                 .map(|entity| entity.id);
             for id in mine.chain(near) {
@@ -155,7 +176,13 @@ impl Viewer {
                     continue;
                 }
                 let urgent = simulating || entity.seats.values().any(|p| *p == me);
-                changed.push((urgent, between(at, entity.position()), id, state));
+                changed.push((
+                    urgent,
+                    between(at, entity.position()),
+                    id,
+                    state,
+                    entity.kind,
+                ));
             }
         }
         let mut entries: Vec<_> = base
@@ -174,7 +201,7 @@ impl Viewer {
                 .sum::<usize>(),
         );
         let waited = &self.waited;
-        let priority = |(urgent, distance, id, _): &(bool, f32, EntityId, _)| {
+        let priority = |(urgent, distance, id, ..): &(bool, f32, EntityId, _, Kind)| {
             let waited = waited.get(id).copied().unwrap_or(0) as f32;
             (!urgent, distance / (1.0 + waited))
         };
@@ -182,10 +209,26 @@ impl Viewer {
             let (a, b) = (priority(a), priority(b));
             a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
         });
-        let mut deferred = Vec::new();
-        for (_, _, id, state) in changed {
+        // First each kind within its budget (what the viewer simulates or sits in within none),
+        // then whatever is left in the order of priority.
+        let total = room;
+        let mut spent: BTreeMap<Kind, usize> = BTreeMap::new();
+        let mut later = Vec::new();
+        for (urgent, _, id, state, kind) in changed {
             let known = base.and_then(|base| base.entities.get(&id));
             let size = entity_entry_size(id, Some(&state), known);
+            let used = spent.entry(kind).or_default();
+            if size <= room && (urgent || *used + size <= total * budget(kind) / 100) {
+                room -= size;
+                *used += size;
+                self.waited.remove(&id);
+                entries.push((id, Some(state)));
+            } else {
+                later.push((id, state, size));
+            }
+        }
+        let mut deferred = Vec::new();
+        for (id, state, size) in later {
             if size <= room {
                 room -= size;
                 self.waited.remove(&id);
@@ -213,7 +256,6 @@ impl Viewer {
     }
 
     /// The entities in this viewer's range now.
-    #[cfg(test)]
     pub(crate) fn entities_in_range(&self) -> &BTreeSet<EntityId> {
         &self.entities
     }
