@@ -3,8 +3,12 @@
 //!
 //! - **Copies.** Every shared vehicle the server's views list gets a copy in this game, made
 //!   with the game's own vehicle creation. A copy this game does not simulate is put where the
-//!   views have it (interpolated) each frame, and cannot be hurt here. The copy of a vehicle this
-//!   game simulates is left to the game's physics, and its state is reported with each sync.
+//!   views have it (interpolated) each frame, and cannot be hurt here: it is invincible, and with
+//!   the game hooks also a stand-in of the hooks' policy (`crate::hits`), which withholds damage
+//!   and fire on it except by the server's order. Its health and wreck are the simulating game's,
+//!   from that game's reports: a copy the server has as a wreck is wrecked here (with the
+//!   hooks). The copy of a vehicle this game simulates is left to the game's physics and damage,
+//!   and its state is reported with each sync; an explosion of it is claimed (`crate::blasts`).
 //!   When the server raises a vehicle's generation (a hand-over, or a resource changed it), the
 //!   simulating game takes the server's state up once.
 //! - **Bringing a car in.** At the wheel of a car that is not shared (a car from traffic), the
@@ -31,7 +35,7 @@ use serde_json::{Value, json};
 use crate::local::Reading;
 use crate::natives::{Game, entity as handle};
 use crate::others::{self, Body};
-use crate::telemetry::{self, Entity, Record};
+use crate::telemetry::{self, Entity, Record, decision};
 
 const PROPOSAL: &str = "romevi:proposal";
 const SEAT: &str = "romevi:seat";
@@ -44,15 +48,6 @@ const PROPOSE_AGAIN: Duration = Duration::from_secs(5);
 const OUT_FOR: Duration = Duration::from_millis(500);
 /// Orders kept between frames.
 const KEPT: usize = 64;
-
-/// Telemetry decisions of this phase that `docs/telemetry.md` does not list yet: in the range
-/// its rule keeps for experiments until the portal names them.
-pub(crate) mod decision {
-    pub const VEHICLE_ACCEPTED: u16 = 1001;
-    pub const VEHICLE_REFUSED: u16 = 1002;
-    pub const SEAT_ORDERED: u16 = 1003;
-    pub const SIMULATION: u16 = 1004;
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Order {
@@ -110,6 +105,8 @@ struct Copy {
     simulating: Option<bool>,
     /// The generation this game took up.
     generation: u32,
+    /// Shown as a wreck here.
+    wrecked: bool,
 }
 
 #[derive(Default)]
@@ -178,6 +175,23 @@ pub(crate) fn clear() {
 /// This game's entity for a shared one, if it has its copy.
 pub(crate) fn local(id: EntityId) -> Option<u128> {
     VEHICLES.lock().ok()?.copies.get(&id)?.body.live()
+}
+
+/// Every copy this game has: the shared vehicle, this game's entity, and whether this game
+/// simulates it.
+pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
+    VEHICLES.lock().map_or_else(
+        |_| Vec::new(),
+        |vehicles| {
+            vehicles
+                .copies
+                .iter()
+                .filter_map(|(id, copy)| {
+                    Some((*id, copy.body.live()?, copy.simulating == Some(true)))
+                })
+                .collect()
+        },
+    )
 }
 
 /// The shared vehicle a game entity is the copy of.
@@ -275,6 +289,23 @@ fn take_up(game: &Game, vehicle: &Value, state: &State) {
     );
 }
 
+/// A copy of a vehicle the server has as a wreck is wrecked here too, by an explosion neither
+/// seen nor heard (what is seen and heard of it came as the explosion's own order), run as an
+/// order so no one claims it. Only with the hooks, which withhold its blast from the local
+/// player; without them the copy stays as it was.
+fn wreck(game: &Game, vehicle: &Value) {
+    if !romevi_game::hooks::installed() {
+        return;
+    }
+    romevi_game::hooks::ordered(|| {
+        game.run("SET_ENTITY_INVINCIBLE", &[vehicle.clone(), json!(false)]);
+        game.run(
+            "EXPLODE_VEHICLE",
+            &[vehicle.clone(), json!(false), json!(true)],
+        );
+    });
+}
+
 fn record(decision: u16, id: EntityId, value: f32, code: u32) {
     telemetry::record(Record::Decision {
         decision,
@@ -351,6 +382,7 @@ pub(crate) fn tick(
             adopted: false,
             simulating: None,
             generation: 0,
+            wrecked: false,
         });
         if matches!(copy.body, Body::Resting(0)) {
             copy.body = Body::Loading {
@@ -412,6 +444,10 @@ pub(crate) fn tick(
         } else {
             copy.generation = shared.generation;
             place(game, &vehicle, &shared.body);
+            if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
+                copy.wrecked = true;
+                wreck(game, &vehicle);
+            }
         }
         // The other players in it.
         for (seat, player) in &shared.seats {
@@ -463,6 +499,7 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                                 adopted: true,
                                 simulating: None,
                                 generation: 0,
+                                wrecked: false,
                             },
                         );
                         record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);
@@ -493,9 +530,9 @@ fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading:
                 }
                 record(
                     if granted {
-                        telemetry::decision::SEAT_GRANTED
+                        decision::SEAT_GRANTED
                     } else {
-                        telemetry::decision::SEAT_REFUSED
+                        decision::SEAT_REFUSED
                     },
                     entity,
                     f32::from(seat),

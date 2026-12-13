@@ -240,6 +240,16 @@ pub enum ToServer {
     /// A fire that started in this game, not by the server's order.
     #[serde(rename = "blast.fire")]
     Fire(blast::Ignition),
+    /// This game's player started burning (`burning` true) or stopped: the game's own burn
+    /// damage to them is withheld (with its hooks on), and the server burns them while it lasts,
+    /// fire it never heard of included (fire that spread in this game).
+    #[serde(rename = "blast.burning")]
+    Burning { burning: bool },
+    /// Whether this game's hooks are on (`ROMEVI_GAME_HOOKS`): sent once a session. Without
+    /// them the game cannot withhold its own fire damage to its player, so the server does not
+    /// add its burn damage on top.
+    #[serde(rename = "game.hooks")]
+    Hooks { on: bool },
     /// The game is ending itself, and why: its memory for natives ran out while `resource`
     /// ran `native` (both when known). Sent once, if the connection allows, before the game
     /// leaves the server and closes.
@@ -416,6 +426,8 @@ mod tests {
                 seat: 0,
             },
             ToServer::Leave { entity: 1 << 20 },
+            ToServer::Burning { burning: true },
+            ToServer::Hooks { on: false },
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
         }

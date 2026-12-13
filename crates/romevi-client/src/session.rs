@@ -458,8 +458,9 @@ fn turn(
     crate::vehicles::orders(events);
     crate::blasts::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
-    // server's time of what the game shows.
-    let mut shots = crate::fight::reports(seen.unwrap_or(0));
+    // server's time of what the game shows; once a session, whether the game hooks are on.
+    let mut shots: Vec<_> = crate::blasts::hooks_status().into_iter().collect();
+    shots.extend(crate::fight::reports(seen.unwrap_or(0)));
     shots.extend(crate::blasts::claims(seen.unwrap_or(0)));
     if !shots.is_empty() {
         match connection.push_all(&shots) {

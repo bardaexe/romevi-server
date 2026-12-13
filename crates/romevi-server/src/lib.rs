@@ -639,7 +639,11 @@ impl Shared {
     fn own_packet(&self, member: &Requester, packet: &[u8]) -> Option<Result<(), Error>> {
         use romevi_session::packet::ToServer;
         Some(match ToServer::decode(packet).ok()? {
-            claim @ (ToServer::Explosion(_) | ToServer::Projectile(_) | ToServer::Fire(_)) => {
+            claim @ (ToServer::Explosion(_)
+            | ToServer::Projectile(_)
+            | ToServer::Fire(_)
+            | ToServer::Burning { .. }
+            | ToServer::Hooks { .. }) => {
                 return self.blast_claim(member, &claim);
             }
             ToServer::Shot {
@@ -1210,10 +1214,17 @@ impl Shared {
                 });
             }
         }
-        // The entities its game simulates, from a game in the world.
+        // The entities its game simulates, from a game in the world. A vehicle its report shows
+        // wrecked for the first time: resources hear it.
         if entered && sync.epoch == world {
             for report in &sync.reports {
-                lobby.entities.report(member.id, sync.sequence, report);
+                let was = lobby.entities.destroyed(report.id);
+                if lobby.entities.report(member.id, sync.sequence, report)
+                    && !was
+                    && lobby.entities.destroyed(report.id)
+                {
+                    happenings.push(entities::Happening::Destroyed { entity: report.id });
+                }
             }
         }
         happenings.extend(self.maintain_entities(&mut lobby, now));

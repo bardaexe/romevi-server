@@ -94,6 +94,10 @@ pub struct Policy {
     /// Until this frame an explosion or fire near the local player is recent.
     blast_until: u64,
     stand_ins: BTreeSet<u64>,
+    /// Copies of shared vehicles this game does not simulate: like stand-ins they take no damage
+    /// and catch no fire here except by order (their health is their simulating game's), but
+    /// what they do, a collision, stays the game's.
+    vehicle_copies: BTreeSet<u64>,
     passes: Vec<Pass>,
 }
 
@@ -109,6 +113,7 @@ impl Default for Policy {
             blast_weapons: BTreeSet::new(),
             blast_until: 0,
             stand_ins: BTreeSet::new(),
+            vehicle_copies: BTreeSet::new(),
             passes: Vec::new(),
         }
     }
@@ -135,10 +140,18 @@ impl Policy {
     }
     pub fn clear_stand_ins(&mut self) {
         self.stand_ins.clear();
+        self.vehicle_copies.clear();
         self.passes.clear();
     }
     pub fn is_stand_in(&self, entity: u64) -> bool {
         entity != 0 && self.stand_ins.contains(&entity)
+    }
+    /// Make exactly these entities the copies of shared vehicles this game does not simulate.
+    pub fn set_vehicle_copies(&mut self, entities: impl IntoIterator<Item = u64>) {
+        self.vehicle_copies = entities.into_iter().filter(|&e| e != 0).collect();
+    }
+    pub fn is_vehicle_copy(&self, entity: u64) -> bool {
+        entity != 0 && self.vehicle_copies.contains(&entity)
     }
 
     /// Let the next `count` damages to `victim` through, until frame `until`: for an order whose
@@ -205,8 +218,8 @@ impl Policy {
         true
     }
 
-    /// Decide one damage. An order goes through; a stand-in takes (and, when harmless, deals) none;
-    /// everything else follows [`Policy::damage`].
+    /// Decide one damage. An order goes through; a stand-in takes (and, when harmless, deals) none,
+    /// and a vehicle's copy takes none; everything else follows [`Policy::damage`].
     pub fn decide_damage(&mut self, damage: &Damage, cx: &Context) -> DamageDecision {
         let victim = damage.victim.address;
         let inflictor = damage.inflictor.address;
@@ -214,7 +227,7 @@ impl Policy {
             && inflictor == cx.local_player
             && victim != 0
             && victim != cx.local_player;
-        let victim_stand_in = self.is_stand_in(victim);
+        let victim_stand_in = self.is_stand_in(victim) || self.is_vehicle_copy(victim);
         let stand_in = victim_stand_in || self.is_stand_in(inflictor);
         let verdict = if cx.ordered || self.take_pass(victim, cx.frame) {
             Verdict::Allow
@@ -245,12 +258,13 @@ impl Policy {
         }
     }
 
-    /// Decide one fire: never on a stand-in unless ordered; others follow [`Policy::fire`].
+    /// Decide one fire: never on a stand-in or a vehicle's copy unless ordered; others follow
+    /// [`Policy::fire`].
     pub fn decide_fire(&self, fire: &Fire, cx: &Context) -> Verdict {
         if cx.ordered {
             return Verdict::Allow;
         }
-        if self.is_stand_in(fire.entity) {
+        if self.is_stand_in(fire.entity) || self.is_vehicle_copy(fire.entity) {
             return Verdict::Block;
         }
         match self.fire {
@@ -367,6 +381,41 @@ mod tests {
             1,
             "setting the stand-ins keeps waiting passes"
         );
+    }
+
+    #[test]
+    fn vehicle_copies_take_no_damage_and_catch_no_fire_but_still_hit() {
+        const COPY: u64 = 0x4000;
+        let mut p = Policy::default();
+        p.set_vehicle_copies([COPY, 0]);
+        assert!(p.is_vehicle_copy(COPY) && !p.is_vehicle_copy(0));
+        assert!(!p.is_stand_in(COPY), "a copy is not a player's stand-in");
+        let mut hit = damage(COPY, ME, 40.0);
+        hit.victim.kind = Some(EntityKind::Vehicle);
+        let decided = p.decide_damage(&hit, &cx());
+        assert_eq!(decided.verdict, Verdict::Block);
+        assert!(decided.stand_in);
+        // A copy that runs the player over hurts them: collisions stay the game's.
+        let mut run_over = damage(ME, COPY, 40.0);
+        run_over.inflictor.kind = Some(EntityKind::Vehicle);
+        assert_eq!(p.decide_damage(&run_over, &cx()).verdict, Verdict::Allow);
+        // The server's orders reach it.
+        let ordered = Context {
+            ordered: true,
+            ..cx()
+        };
+        assert_eq!(p.decide_damage(&hit, &ordered).verdict, Verdict::Allow);
+        let fire = Fire {
+            params: 1,
+            target: FireTarget::Vehicle,
+            entity: COPY,
+            position: None,
+        };
+        assert_eq!(p.decide_fire(&fire, &cx()), Verdict::Block);
+        assert_eq!(p.decide_fire(&fire, &ordered), Verdict::Allow);
+        p.clear_stand_ins();
+        assert!(!p.is_vehicle_copy(COPY));
+        assert_eq!(p.decide_damage(&hit, &cx()).verdict, Verdict::Allow);
     }
 
     #[test]

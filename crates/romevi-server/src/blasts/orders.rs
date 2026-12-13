@@ -14,19 +14,21 @@
 //!   `player`, on the shared vehicle `vehicle`, or else in the world at `at` (0: none). Sent to
 //!   the games within [`FIRE_RANGE`] but the claimer's.
 //! - `romevi:blastRefused` `{claim, code, id}`: to the claimer, a claim the server did not take
-//!   (`claim`: `explosion`, `projectile` or `fire`; `code`: [`Refusal`]; `id`: the launch's
-//!   number, for a projectile).
+//!   (`claim`: `explosion`, `projectile` or `fire`, a burn its game reported included; `code`:
+//!   [`Refusal`]; `id`: the launch's number, for a projectile).
 //! - The damage is phase 1's `romevi:damage` (`crate::referee`), with `cause` `explosion` or
 //!   `fire`.
 //!
 //! Events for resources, with the claimer as `source` (0 for the server's own):
 //! `romevi:explosion`, `romevi:projectile`, `romevi:fire`; the damage is `romevi:playerDamaged`
-//! with `cause`, and deaths `romevi:playerDied`.
+//! with `cause`, and deaths `romevi:playerDied`. A shared vehicle's explosion also raises
+//! `romevi:vehicleDestroyed` (`crate::driving`).
 
 use std::time::Instant;
 
 use romevi_script::Blast;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
+use romevi_session::entity::{EntityId, Kind};
 use romevi_session::packet::ToServer;
 use romevi_session::resource::Event;
 use romevi_session::{Error, PlayerId};
@@ -131,6 +133,8 @@ impl Shared {
             ToServer::Explosion(claim) => self.explosion_claim(member, claim),
             ToServer::Projectile(claim) => self.launch_claim(member, claim),
             ToServer::Fire(claim) => self.fire_claim(member, claim),
+            ToServer::Burning { burning } => self.burning_claim(member, *burning),
+            ToServer::Hooks { on } => self.hooks_said(member, *on),
             _ => return None,
         })
     }
@@ -167,6 +171,7 @@ impl Shared {
     fn explosion_claim(&self, member: &Requester, claim: &Explosion) -> Result<(), Error> {
         let moment = self.moment();
         let mut decisions = Decisions::default();
+        let mut wrecked = None;
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
@@ -175,14 +180,21 @@ impl Shared {
             let judged = book
                 .judge_explosion(claim, member.id, position, moment.now)
                 .and_then(|flight| {
-                    if let Some(vehicle) = claim.vehicle {
-                        self.vehicle_claim(member.id, vehicle)?;
-                    }
-                    Ok(flight)
+                    let vehicle = match claim.vehicle {
+                        Some(vehicle) => Some(vehicle_claim(&lobby, member.id, vehicle)?),
+                        None => None,
+                    };
+                    Ok((flight, vehicle))
                 });
             match judged {
                 Err(refusal) => refuse(&mut decisions, member.id, "explosion", refusal, 0),
-                Ok(flight) => {
+                Ok((flight, vehicle)) => {
+                    // The vehicle is a wreck, as the claimer's game has it.
+                    if let Some(id) = vehicle
+                        && lobby.entities.wreck_reported(id) == Ok(true)
+                    {
+                        wrecked = Some(id);
+                    }
                     let boom = Boom {
                         at: claim.at,
                         kind: claim.kind,
@@ -206,6 +218,12 @@ impl Shared {
                     );
                 }
             }
+        }
+        if let Some(id) = wrecked {
+            crate::driving::told(
+                vec![crate::entities::Happening::Destroyed { entity: id }],
+                &mut decisions,
+            );
         }
         self.send(decisions);
         Ok(())
@@ -277,7 +295,9 @@ impl Shared {
             let judged = book
                 .judge_fire(claim, position, target_place)
                 .and_then(|()| match (claim.on, claim.vehicle) {
-                    (Burning::Vehicle, Some(vehicle)) => self.vehicle_claim(member.id, vehicle),
+                    (Burning::Vehicle, Some(vehicle)) => {
+                        vehicle_claim(&lobby, member.id, vehicle).map(|_| ())
+                    }
                     (Burning::Vehicle, None) => Err(Refusal::Vehicle),
                     _ => Ok(()),
                 });
@@ -308,10 +328,54 @@ impl Shared {
         Ok(())
     }
 
-    /// The shared vehicle a game says exploded or caught fire. The vehicle registry (phase 2)
-    /// decides here: whether `claimer`'s game simulates it, and its health and wreck. Until it
-    /// is merged, any id is taken and passed on to the games and resources as it came.
-    fn vehicle_claim(&self, _claimer: PlayerId, _vehicle: u64) -> Result<(), Refusal> {
+    /// `player`'s game says its player started or stopped burning (`blast.burning`). A start
+    /// is judged as a fire on them; one the server had no burn for is shown in the games near
+    /// them and told to resources, as a fire they caught.
+    fn burning_claim(&self, member: &Requester, burning: bool) -> Result<(), Error> {
+        let moment = self.moment();
+        let mut decisions = Decisions::default();
+        {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
+            self.blast_claimer(&lobby, &mut book, member, moment.now)?;
+            if !burning {
+                book.report_burning(member.id, false, moment.now);
+            } else {
+                let judged = match self.blast_alive(&lobby, member.id) {
+                    None => Err(Refusal::Claimer),
+                    Some(_) if !book.rules.fire_allowed => Err(Refusal::Forbidden),
+                    Some(place) if book.rules.forbidden_at(place) => Err(Refusal::Zone),
+                    Some(place) => Ok(place),
+                };
+                match judged {
+                    Err(refusal) => refuse(&mut decisions, member.id, "fire", refusal, 0),
+                    Ok(place) => {
+                        if book.report_burning(member.id, true, moment.now) {
+                            self.fire_orders(
+                                &lobby,
+                                &mut decisions,
+                                place,
+                                None,
+                                Some(member.id),
+                                None,
+                                0,
+                                (Some(member.id), member.id.get()),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        self.send(decisions);
+        Ok(())
+    }
+
+    /// `player`'s game says whether its hooks are on (`game.hooks`).
+    fn hooks_said(&self, member: &Requester, on: bool) -> Result<(), Error> {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
+        self.blast_claimer(&lobby, &mut book, member, Instant::now())?;
+        book.set_hooks(member.id, on);
         Ok(())
     }
 
@@ -605,7 +669,11 @@ impl Shared {
                     (None, 0),
                 );
             }
-            if let Some((points, owner, weapon)) = exposure.damage {
+            // A game without its hooks hurts its player with its own fire, the server's
+            // orders included: the server adds none.
+            if let Some((points, owner, weapon)) = exposure.damage
+                && book.hooks_on(player)
+            {
                 self.blast_harm(
                     &mut lobby,
                     &mut decisions,
@@ -619,6 +687,16 @@ impl Shared {
         }
         self.send(decisions);
     }
+}
+
+/// The shared vehicle a game says exploded or caught fire, by the registry (phase 2): it exists,
+/// is a vehicle, and `claimer`'s game simulates it. Its health and wreck are that game's word.
+fn vehicle_claim(lobby: &Lobby, claimer: PlayerId, vehicle: u64) -> Result<EntityId, Refusal> {
+    EntityId::new(vehicle)
+        .and_then(|id| lobby.entities.get(id))
+        .filter(|entity| entity.kind == Kind::Vehicle && entity.simulator == Some(claimer))
+        .map(|entity| entity.id)
+        .ok_or(Refusal::Vehicle)
 }
 
 /// Tell the claimer its claim was not taken.

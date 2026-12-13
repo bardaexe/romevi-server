@@ -156,6 +156,9 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 json!({"entity": entity.get(), "reason": reason.name()}),
             )
             .map(|event| (0, event)),
+            Happening::Destroyed { entity } => {
+                event(DESTROYED, json!({"vehicle": entity.get()})).map(|event| (0, event))
+            }
         };
         decisions.resources.extend(told);
     }
@@ -692,10 +695,15 @@ impl Shared {
         true
     }
 
-    // For the explosions of phase 3: vehicles hurt and wrecked by the server.
+    // Vehicles hurt and wrecked by the server. An explosion's damage to a shared vehicle is
+    // its simulating game's (its reports, and the explosion it claims: `blasts/orders.rs`);
+    // these are for the server's own word.
 
-    /// The vehicles within `radius` of `at`, with their distance: what an explosion reaches.
-    #[allow(dead_code, reason = "phase 3 (explosions) is its caller")]
+    /// The vehicles within `radius` of `at`, with their distance.
+    #[allow(
+        dead_code,
+        reason = "no caller yet: explosions leave vehicles to their games"
+    )]
     pub(crate) fn vehicles_near(&self, at: [f32; 3], radius: f32) -> Vec<(EntityId, f32)> {
         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby
@@ -710,7 +718,10 @@ impl Shared {
     /// Lower a vehicle's engine and body health by these amounts (the game's units). At an
     /// engine health of -4000 it is wrecked ([`Shared::wreck_vehicle`]). Like every change a
     /// resource makes, its simulating game takes the new state up. Whether it is wrecked now.
-    #[allow(dead_code, reason = "phase 3 (explosions) is its caller")]
+    #[allow(
+        dead_code,
+        reason = "no caller yet: explosions leave vehicles to their games"
+    )]
     pub(crate) fn damage_vehicle(
         &self,
         id: EntityId,

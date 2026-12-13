@@ -15,7 +15,14 @@
 //! - **Fire.** A fire a game started is claimed (`blast.fire`); the server orders it to the
 //!   games in range, and each game spreads its own. The server keeps each fire for
 //!   [`FIRE_LIFE`]: a player who comes within [`FIRE_REACH`] catches fire, and a burning player
-//!   loses [`BURN_PER_SECOND`] for [`BURN`], ordered as damage like any other.
+//!   loses [`BURN_PER_SECOND`] for [`BURN`], ordered as damage like any other. A game also says
+//!   when its player starts and stops burning (`blast.burning`), which covers fire that spread
+//!   there and the server never saw: they burn while it lasts.
+//! - **Hooks.** A game says whether its hooks are on (`game.hooks`). Without them it cannot
+//!   withhold its own fire damage to its player, so the server takes none of its burn damage
+//!   from them (explosions it shows without hooks do no damage there, so theirs stays).
+//! - **Shared vehicles.** A claim may name one; only the game that simulates it may, and an
+//!   explosion of one wrecks it (`romevi:vehicleDestroyed`). Its health is its game's.
 //! - **Rules** ([`Rules`]): explosion types, projectile weapons and fire allowed or not, each
 //!   type's damage and radius, and zones where none of them is taken. Phase 1's safe zones
 //!   protect the players in them from all of it, and friendly fire off spares teammates.
@@ -29,7 +36,7 @@ mod orders;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use romevi_script::Blast;
@@ -283,6 +290,10 @@ pub(crate) struct Book {
     next_flight: u64,
     fires: VecDeque<Fire>,
     burns: BTreeMap<PlayerId, Burn>,
+    /// The players whose games say they are burning.
+    aflame: BTreeSet<PlayerId>,
+    /// The players whose games say their hooks are on.
+    hooked: BTreeSet<PlayerId>,
     /// Claims in the current second: when it started, and how many.
     claims: BTreeMap<PlayerId, (Instant, u32)>,
 }
@@ -306,15 +317,62 @@ impl Book {
 
     /// No fire is kept and no one burns: a sync has nothing to do here.
     pub(crate) fn quiet(&self) -> bool {
-        self.fires.is_empty() && self.burns.is_empty()
+        self.fires.is_empty() && self.burns.is_empty() && self.aflame.is_empty()
     }
 
-    /// Forget the players who left (`present` is false for them): their launches, burns and
-    /// claims.
+    /// Forget the players who left (`present` is false for them): their launches, burns,
+    /// claims and what their games said.
     pub(crate) fn prune(&mut self, present: impl Fn(PlayerId) -> bool) {
         self.flights.retain(|_, flight| present(flight.owner));
         self.burns.retain(|player, _| present(*player));
+        self.aflame.retain(|player| present(*player));
+        self.hooked.retain(|player| present(*player));
         self.claims.retain(|player, _| present(*player));
+    }
+
+    /// What `player`'s game says of its hooks.
+    pub(crate) fn set_hooks(&mut self, player: PlayerId, on: bool) {
+        if on {
+            self.hooked.insert(player);
+        } else {
+            self.hooked.remove(&player);
+        }
+    }
+
+    /// Whether `player`'s game said its hooks are on (until it says, they are taken as off).
+    pub(crate) fn hooks_on(&self, player: PlayerId) -> bool {
+        self.hooked.contains(&player)
+    }
+
+    /// `player`'s game says they started (`burning`) or stopped burning. While they burn by
+    /// its word their burn goes on ([`Book::exposure`]); a burn of the server's own runs its
+    /// time whatever the game says. True when this starts a burn the server did not have.
+    pub(crate) fn report_burning(&mut self, player: PlayerId, burning: bool, now: Instant) -> bool {
+        if !burning {
+            self.aflame.remove(&player);
+            return false;
+        }
+        self.aflame.insert(player);
+        match self.burns.get_mut(&player) {
+            Some(burn) if burn.until > now => false,
+            Some(burn) => {
+                burn.until = now;
+                false
+            }
+            None => {
+                self.burns.insert(
+                    player,
+                    Burn {
+                        owner: None,
+                        weapon: 0,
+                        until: now,
+                        last: now,
+                        owed: 0.0,
+                    },
+                );
+                true
+            }
+        }
     }
 
     /// Judge an explosion claim from `claimer` (where they are now; none when not in the
@@ -506,6 +564,7 @@ impl Book {
         self.fires.retain(|fire| fire.until > now);
         let Some(position) = position else {
             self.burns.remove(&player);
+            self.aflame.remove(&player);
             return Exposure::default();
         };
         let mut exposure = Exposure::default();
@@ -520,6 +579,18 @@ impl Book {
             self.ignite(player, owner, weapon, now);
             exposure.caught = Some((owner, weapon));
         }
+        // Burning by their game's word: the burn lasts until now at least, and goes on.
+        let reported = self.aflame.contains(&player);
+        if reported {
+            let burn = self.burns.entry(player).or_insert(Burn {
+                owner: None,
+                weapon: 0,
+                until: now,
+                last: now,
+                owed: 0.0,
+            });
+            burn.until = burn.until.max(now);
+        }
         let Some(burn) = self.burns.get_mut(&player) else {
             return exposure;
         };
@@ -527,7 +598,7 @@ impl Book {
         let elapsed = end.saturating_duration_since(burn.last).min(BURN_GAP);
         burn.last = end;
         burn.owed += BURN_PER_SECOND * elapsed.as_secs_f32();
-        let over = now >= burn.until;
+        let over = now >= burn.until && !reported;
         if burn.owed >= BURN_STEP || (over && burn.owed > 0.0) {
             exposure.damage = Some((burn.owed, burn.owner, burn.weapon));
             burn.owed = 0.0;

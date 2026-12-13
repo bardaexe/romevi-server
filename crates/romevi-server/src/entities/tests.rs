@@ -131,6 +131,32 @@ fn the_driver_simulates_and_reports_of_other_generations_are_dropped() {
 }
 
 #[test]
+fn a_wreck_is_its_simulating_game_s_word_and_stays_one() {
+    let now = Instant::now();
+    let mut registry = Registry::default();
+    let id = car(&mut registry, 0.0);
+    let a = PlayerId::new(1);
+    registry.sit(a, id, DRIVER, None, true, now).unwrap();
+    let generation = registry.get(id).unwrap().generation;
+    assert!(!registry.destroyed(id));
+    // Its game says it exploded: a wreck, with no new generation to take up.
+    assert_eq!(registry.wreck_reported(id), Ok(true));
+    assert_eq!(registry.wreck_reported(id), Ok(false), "once");
+    let entity = registry.get(id).unwrap();
+    assert!(registry.destroyed(id));
+    assert_eq!((entity.body.engine, entity.body.body), (-4000, 0));
+    assert_eq!(entity.generation, generation);
+    // A report sent before its game knew still leaves it a wreck.
+    assert!(registry.report(a, 1, &report(id, generation, 3.0)));
+    assert!(registry.destroyed(id));
+    assert_eq!(registry.get(id).unwrap().position()[0], 3.0);
+    assert_eq!(
+        registry.wreck_reported(EntityId::new(u64::from(ENTITY_BASE) + 99).unwrap()),
+        Err(Refusal::Unknown)
+    );
+}
+
+#[test]
 fn seats_are_refused_far_away_locked_or_out_of_range_unless_forced() {
     let now = Instant::now();
     let mut registry = Registry::default();

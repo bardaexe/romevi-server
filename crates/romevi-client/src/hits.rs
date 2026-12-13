@@ -4,15 +4,18 @@
 //! Installed only when `ROMEVI_GAME_HOOKS` is `1` ([`install`], at attach). Then, each frame:
 //!
 //! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game
-//!   and deal none (their shots are for show);
+//!   and deal none (their shots are for show). The copies of shared vehicles this game does not
+//!   simulate (`crate::vehicles`) become its vehicle copies: they take no damage and catch no
+//!   fire here, their health being their simulating game's word, but still hit what they run
+//!   into;
 //! - the local player's shots (`CWeapon::Fire`) and the damage they did to stand-ins (the damage
 //!   funnel) become [`fight::report`]s: the ray, the weapon and the player hit. The amount the
 //!   game computed is never sent; the server decides it;
 //! - [`expect`] lets the damage of a server order through (`fight::tick` runs inside
 //!   `hooks::ordered`, and a pass covers damage the game applies a little later);
 //! - explosions, fires and projectile set-ups go to [`crate::blasts`], which claims the ones
-//!   that started here; the local player's explosion and fire damage is withheld, the server's
-//!   to decide (phase 3).
+//!   that started here, naming the shared vehicles this game simulates by the server's id; the
+//!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
 //! Damage the local player takes from their own surroundings (a fall, drowning) stays the
 //! game's.
@@ -24,6 +27,7 @@ use romevi_game::hooks::{self, Event, Observe};
 use romevi_game::image::Image;
 use romevi_game::player;
 use romevi_session::PlayerId;
+use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 
 use crate::fight::{self, Report};
@@ -108,7 +112,24 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
             known.insert(address, player);
         }
     }
-    hooks::with_policy(|policy| policy.set_stand_ins(known.keys().copied()));
+    // The shared vehicles' copies: the ones this game simulates are named in its claims, the
+    // others are withheld from harm.
+    let mut simulated: BTreeMap<u64, EntityId> = BTreeMap::new();
+    let mut copies = Vec::new();
+    for (id, guid, simulating) in crate::vehicles::copies() {
+        // SAFETY: the caller's promise.
+        if let Some(address) = unsafe { hooks::entity_address(image, guid) } {
+            if simulating {
+                simulated.insert(address, id);
+            } else {
+                copies.push(address);
+            }
+        }
+    }
+    hooks::with_policy(|policy| {
+        policy.set_stand_ins(known.keys().copied());
+        policy.set_vehicle_copies(copies);
+    });
     let local = image.read_u64(image.at(player::LOCAL_PLAYER)).unwrap_or(0);
 
     let (events, dropped) = hooks::drain();
@@ -155,7 +176,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
         let [x, y, z] = me.position;
         Some(([x, y, z + 1.0], direction))
     });
-    crate::blasts::observe(image, &blasts, local, me, fallback);
+    crate::blasts::observe(image, &blasts, local, me, fallback, &simulated);
     if let Ok(mut stand_ins) = STAND_INS.lock() {
         *stand_ins = known;
     }

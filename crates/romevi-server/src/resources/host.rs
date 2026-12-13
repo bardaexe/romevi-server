@@ -539,15 +539,17 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
-                // The server takes shots, vehicles' packets, explosions, projectiles and fire
-                // before the resources see them.
+                // The server takes shots, vehicles' packets, explosions, projectiles, fire and
+                // the games' word on burning and hooks before the resources see them.
                 ToServer::Shot { .. }
                 | ToServer::Propose { .. }
                 | ToServer::Seat { .. }
                 | ToServer::Leave { .. }
                 | ToServer::Explosion(_)
                 | ToServer::Projectile(_)
-                | ToServer::Fire(_) => {}
+                | ToServer::Fire(_)
+                | ToServer::Burning { .. }
+                | ToServer::Hooks { .. } => {}
             }
         }
         Ok(())

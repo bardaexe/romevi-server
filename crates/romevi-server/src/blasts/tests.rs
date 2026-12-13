@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 
 use romevi_script::Blast;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
+use romevi_session::entity::{Body, status};
 use romevi_session::packet::ToServer;
-use romevi_session::{Action, Combat, Connection, PlayerId, Pushed, Transform};
+use romevi_session::{Action, Combat, Connection, DRIVER, PlayerId, Pushed, Transform};
 
 use super::orders::{EXPLOSION, FIRE, PROJECTILE, REFUSED};
 use super::*;
@@ -283,6 +284,70 @@ fn fires_are_judged_and_burn_whoever_comes_near() {
 }
 
 #[test]
+fn a_burn_its_game_reports_lasts_until_it_says_it_stopped() {
+    let start = Instant::now();
+    let me = PlayerId::new(1);
+    let here = Some([0.0; 3]);
+    let mut book = Book::default();
+    assert!(!book.hooks_on(me), "hooks are off until the game says");
+    book.set_hooks(me, true);
+    assert!(book.hooks_on(me));
+    // Fire that spread in the game, which the server never saw: a burn of nobody's.
+    assert!(book.report_burning(me, true, start));
+    assert!(!book.quiet());
+    assert!(!book.report_burning(me, true, start), "burning already");
+    let step = Duration::from_millis(250);
+    let mut at = start;
+    let mut taken = 0.0;
+    // Ten seconds, longer than a burn of the server's own: it lasts while the game says.
+    for _ in 0..40 {
+        at += step;
+        let exposure = book.exposure(me, here, at);
+        assert_eq!(exposure.caught, None);
+        if let Some((points, owner, weapon)) = exposure.damage {
+            assert_eq!((owner, weapon), (None, 0));
+            taken += points;
+        }
+    }
+    assert!(
+        (taken - BURN_PER_SECOND * 10.0).abs() < BURN_STEP + 0.01,
+        "{taken}"
+    );
+    // It stopped: what was owed is settled, and nothing more.
+    book.report_burning(me, false, at);
+    at += step;
+    let last = book.exposure(me, here, at);
+    taken += last.damage.map_or(0.0, |(points, ..)| points);
+    assert!((taken - BURN_PER_SECOND * 10.0).abs() < 0.01, "{taken}");
+    at += step;
+    assert_eq!(book.exposure(me, here, at), Exposure::default());
+    assert!(book.quiet());
+
+    // A burn of the server's own runs its time whatever the game says.
+    assert!(book.ignite(me, None, 0, at));
+    assert!(!book.report_burning(me, true, at));
+    book.report_burning(me, false, at);
+    let mut burnt = 0.0;
+    for _ in 0..40 {
+        at += step;
+        burnt += book
+            .exposure(me, here, at)
+            .damage
+            .map_or(0.0, |(points, ..)| points);
+    }
+    assert!(
+        (burnt - BURN_PER_SECOND * BURN.as_secs_f32()).abs() < 0.01,
+        "{burnt}"
+    );
+    // A dead player stops burning, whatever their game said; one who left is forgotten.
+    book.report_burning(me, true, at);
+    assert_eq!(book.exposure(me, None, at), Exposure::default());
+    assert!(book.quiet());
+    book.prune(|_| false);
+    assert!(!book.hooks_on(me));
+}
+
+#[test]
 fn a_projectile_is_shown_to_the_games_near_its_path() {
     // Beside the path, 50 m along it: 10 m from it.
     assert_eq!(
@@ -379,6 +444,8 @@ fn two_games(server: &Server) -> (Connection, Connection) {
     for (client, x) in [(&mut thrower, 0.0), (&mut victim, 10.0)] {
         sequence += 1;
         client.synchronize(0, sequence, Some(pose(x))).unwrap();
+        // Games with their hooks on, which withhold their own fire damage.
+        client.push(&ToServer::Hooks { on: true }).unwrap();
     }
     (thrower, victim)
 }
@@ -618,4 +685,190 @@ fn claims_past_the_rate_are_refused() {
         }
     }
     assert!(refused >= 5, "{refused} refused");
+}
+
+/// The orders on a stream within `wait`.
+fn orders_within(
+    stream: &romevi_session::Listener,
+    wait: Duration,
+) -> Vec<(String, serde_json::Value)> {
+    let mut out = Vec::new();
+    while let Some(order) = next_order(stream, wait) {
+        out.push(order);
+    }
+    out
+}
+
+#[test]
+fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them() {
+    let server = serve();
+    let (thrower, mut victim) = two_games(&server);
+    let (thrower_stream, victim_stream) = (thrower.listen().unwrap(), victim.listen().unwrap());
+    let victim_id = victim.player_id.get();
+    // Fire spread to the victim in their game: the others show them burning, and the server
+    // burns them while their game says so, blamed on nobody.
+    victim.push(&ToServer::Burning { burning: true }).unwrap();
+    let (name, shown) = order(&thrower_stream);
+    assert_eq!(name, FIRE);
+    assert_eq!(shown["player"], victim_id);
+    assert_eq!(shown["owner"], 0);
+    let mut sequence = 100;
+    let mut health = 200.0;
+    let until = Instant::now() + Duration::from_secs(4);
+    while Instant::now() < until && health > 180.0 {
+        sequence += 1;
+        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        for (name, body) in orders_within(&victim_stream, Duration::from_millis(60)) {
+            if name == crate::referee::DAMAGE {
+                assert_eq!(body["cause"], "fire");
+                assert_eq!(body["attacker"], 0);
+                health = body["health"].as_f64().unwrap();
+            }
+        }
+    }
+    assert!(health <= 180.0, "burning took {}", 200.0 - health);
+    // It stopped: once what was owed is settled, syncs take nothing.
+    victim.push(&ToServer::Burning { burning: false }).unwrap();
+    for _ in 0..2 {
+        sequence += 1;
+        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+    }
+    orders_within(&victim_stream, Duration::from_millis(200));
+    for _ in 0..5 {
+        sequence += 1;
+        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        thread::sleep(Duration::from_millis(100));
+    }
+    assert!(
+        orders_within(&victim_stream, Duration::from_millis(200))
+            .iter()
+            .all(|(name, _)| name != crate::referee::DAMAGE)
+    );
+
+    // A game without hooks hurts its player with its own fire: the server's fire is shown
+    // there, and burns them in no order of the server's.
+    victim.push(&ToServer::Hooks { on: false }).unwrap();
+    server.shared.blast_order(Blast::Ignite {
+        at: [10.0, 0.0, 0.0],
+        owner: None,
+        player: Some(victim_id),
+    });
+    let (name, shown) = order(&victim_stream);
+    assert_eq!(name, FIRE);
+    assert_eq!(shown["player"], victim_id);
+    victim.push(&ToServer::Burning { burning: true }).unwrap();
+    for _ in 0..10 {
+        sequence += 1;
+        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        thread::sleep(Duration::from_millis(100));
+    }
+    assert!(
+        orders_within(&victim_stream, Duration::from_millis(200))
+            .iter()
+            .all(|(name, _)| name != crate::referee::DAMAGE)
+    );
+    // Fire forbidden: a game's word that its player burns is refused like a fire.
+    server
+        .shared
+        .blast_order(Blast::FireAllowed { allowed: false });
+    let mut thrower = thrower;
+    thrower.push(&ToServer::Burning { burning: true }).unwrap();
+    let refused = orders_within(&thrower_stream, Duration::from_millis(300))
+        .into_iter()
+        .find(|(name, _)| name == REFUSED)
+        .expect("refused");
+    assert_eq!(refused.1["claim"], "fire");
+    assert_eq!(refused.1["code"], Refusal::Forbidden as u32);
+}
+
+#[test]
+fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
+    let server = serve();
+    let (mut thrower, mut victim) = two_games(&server);
+    let (thrower_stream, victim_stream) = (thrower.listen().unwrap(), victim.listen().unwrap());
+    // A car at x 5 that the thrower drives: the thrower's game simulates it.
+    let car = server
+        .shared
+        .create_vehicle("test", 0x0123_4567, &Body::at([5.0, 0.0, 0.0], 0.0))
+        .unwrap();
+    server
+        .shared
+        .put_in_vehicle(thrower.player_id, car, DRIVER)
+        .unwrap();
+    let generation = server.shared.with_entity(car, |e| e.generation).unwrap();
+    let blown = |vehicle: u64| {
+        let mut claim = explosion([5.0, 0.0, 0.0]);
+        claim.kind = 7;
+        claim.own = false;
+        claim.vehicle = Some(vehicle);
+        ToServer::Explosion(claim)
+    };
+    let refused = |stream: &romevi_session::Listener| {
+        orders_within(stream, Duration::from_millis(300))
+            .into_iter()
+            .find(|(name, _)| name == REFUSED)
+            .map(|(_, body)| body)
+    };
+    // Not by a game that does not simulate it, nor a vehicle that does not exist.
+    victim.push(&blown(u64::from(car.get()))).unwrap();
+    let no = refused(&victim_stream).expect("refused");
+    assert_eq!(
+        (no["claim"].as_str(), no["code"].as_u64()),
+        (Some("explosion"), Some(Refusal::Vehicle as u64))
+    );
+    thrower.push(&blown(u64::from(car.get()) + 1000)).unwrap();
+    assert_eq!(
+        refused(&thrower_stream).expect("refused")["code"],
+        Refusal::Vehicle as u32
+    );
+    victim
+        .push(&ToServer::Fire(Ignition {
+            at: [5.0, 0.0, 0.0],
+            on: Burning::Vehicle,
+            player: None,
+            vehicle: Some(u64::from(car.get())),
+            own: false,
+            weapon: 0,
+        }))
+        .unwrap();
+    assert_eq!(refused(&victim_stream).expect("refused")["claim"], "fire");
+    assert!(!server.shared.lobby.lock().unwrap().entities.destroyed(car));
+
+    // By the simulating game: shown to the others naming the car, which is a wreck now, as
+    // that game has it (no new generation for it to take up).
+    thrower.push(&blown(u64::from(car.get()))).unwrap();
+    let (name, shown) = order(&victim_stream);
+    assert_eq!(name, EXPLOSION);
+    assert_eq!(shown["vehicle"], car.get());
+    assert!(server.shared.lobby.lock().unwrap().entities.destroyed(car));
+    let (flags, engine, after) = server
+        .shared
+        .with_entity(car, |e| (e.body.flags, e.body.engine, e.generation))
+        .unwrap();
+    assert_eq!(flags & status::DESTROYED, status::DESTROYED);
+    assert_eq!(flags & status::ENGINE, 0);
+    assert_eq!((engine, after), (-4000, generation));
+    // Its fire, from the same game, is taken.
+    thrower
+        .push(&ToServer::Fire(Ignition {
+            at: [5.0, 0.0, 0.0],
+            on: Burning::Vehicle,
+            player: None,
+            vehicle: Some(u64::from(car.get())),
+            own: false,
+            weapon: 0,
+        }))
+        .unwrap();
+    let fire = orders_within(&victim_stream, Duration::from_millis(500))
+        .into_iter()
+        .find(|(name, _)| name == FIRE)
+        .expect("the fire is shown");
+    assert_eq!(fire.1["vehicle"], car.get());
+    // Resources hear of the wreck.
+    let mut decisions = crate::referee::Decisions::default();
+    crate::driving::told(
+        vec![crate::entities::Happening::Destroyed { entity: car }],
+        &mut decisions,
+    );
+    assert_eq!(decisions.resources[0].1.name, "romevi:vehicleDestroyed");
 }

@@ -8,25 +8,36 @@
 //!   explosion that was not the server's order and not a stand-in's (`blast.explosion`), a
 //!   launch of the local player's once its velocity is measured over two frames
 //!   (`blast.projectile`), and a fire that is not spreading from one this game already has
-//!   (`blast.fire`). The game shows its own at once; the session thread sends the claims with
+//!   (`blast.fire`). A shared vehicle this game simulates is named by the server's id (its copy,
+//!   `crate::vehicles`), and its explosion is always claimed (the others' copies cannot go off
+//!   by themselves). The game shows its own at once; the session thread sends the claims with
 //!   the server's time of what the game was showing.
+//! - **Burning.** With the hooks, the local player's burning (`IS_ENTITY_ON_FIRE`) starting and
+//!   stopping is told (`blast.burning`): the server burns them while it lasts, fire that spread
+//!   here and it never heard of included. Once a session the game tells the server whether its
+//!   hooks are on (`game.hooks`, [`hooks_status`]): without them its own fire damage to the
+//!   player is not withheld, so the server adds none.
 //! - **Orders** ([`tick`], inside `hooks::ordered`): `romevi:explosion` makes the explosion
 //!   (owned by the blamed player's stand-in when there is one) and ends the copy of the
 //!   projectile it detonates; `romevi:projectile` flies a copy from the thrower's stand-in;
-//!   `romevi:fire` starts the fire on the player, the stand-in or the ground. They harm no player
-//!   here: the local player's explosion and fire damage is withheld (`Policy::withhold_blasts`),
-//!   and the server orders it as `romevi:damage` (`crate::fight`).
+//!   `romevi:fire` starts the fire on the player, the stand-in, the vehicle's copy or the
+//!   ground. They harm no player here: the local player's explosion and fire damage is withheld
+//!   (`Policy::withhold_blasts`), and the server orders it as `romevi:damage` (`crate::fight`).
+//!   Without the hooks an ordered explosion is shown at no damage, and an ordered fire burns
+//!   the local player by the game's own damage (the server then adds none).
 //! - **Telemetry** records the launches, explosions and fires this game claims, the server's
 //!   orders and its refusals (action and decision codes in `crate::telemetry`).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use romevi_game::hooks::{self, Event, FireTarget, Verdict};
 use romevi_game::image::Image;
 use romevi_session::PlayerId;
 use romevi_session::blast::{Burning, Explosion, Ignition, Launch};
+use romevi_session::entity::EntityId;
 use romevi_session::packet::ToServer;
 use romevi_session::resource::Event as Pushed;
 use serde_json::{Value, json};
@@ -109,11 +120,17 @@ pub(crate) enum Pending {
     Explosion(Explosion),
     Launch(Launch),
     Fire(Ignition),
+    /// The local player started (true) or stopped burning.
+    Burning(bool),
 }
 
 static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 static CLAIMS: Mutex<VecDeque<Pending>> = Mutex::new(VecDeque::new());
 static LOCAL: Mutex<Local> = Mutex::new(Local::new());
+/// The server of this session was told whether the hooks are on.
+static HOOKS_TOLD: AtomicBool = AtomicBool::new(false);
+/// The local player burns, as last told.
+static BURNING: AtomicBool = AtomicBool::new(false);
 
 fn vec3(value: &Value) -> Option<[f32; 3]> {
     let array = value.as_array()?;
@@ -217,8 +234,16 @@ pub(crate) fn claims(seen: u32) -> Vec<ToServer> {
             Pending::Explosion(explosion) => ToServer::Explosion(Explosion { seen, ..explosion }),
             Pending::Launch(launch) => ToServer::Projectile(launch),
             Pending::Fire(fire) => ToServer::Fire(fire),
+            Pending::Burning(burning) => ToServer::Burning { burning },
         })
         .collect()
+}
+
+/// For the session thread: once a session, whether this game's hooks are on (`game.hooks`).
+pub(crate) fn hooks_status() -> Option<ToServer> {
+    (!HOOKS_TOLD.swap(true, Ordering::AcqRel)).then(|| ToServer::Hooks {
+        on: hooks::installed(),
+    })
 }
 
 /// The session ended: that server's orders, this game's claims to it, and what was kept of
@@ -233,6 +258,8 @@ pub(crate) fn clear() {
     if let Ok(mut local) = LOCAL.lock() {
         *local = Local::new();
     }
+    HOOKS_TOLD.store(false, Ordering::Release);
+    BURNING.store(false, Ordering::Release);
 }
 
 fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -346,6 +373,8 @@ pub(crate) enum Sighting {
         source: u64,
         /// A stand-in's (blocked) or the server's order: only remembered.
         foreign: bool,
+        /// The shared vehicle this game simulates that went off.
+        vehicle: Option<EntityId>,
     },
     Launch {
         entity: u64,
@@ -358,16 +387,21 @@ pub(crate) enum Sighting {
         /// On the local player's ped.
         me: bool,
         foreign: bool,
+        /// On a shared vehicle this game simulates.
+        vehicle: Option<EntityId>,
     },
 }
 
 /// The sightings of one frame's hook events. `local`: the local player's ped (address);
-/// `place`: where an entity is.
+/// `place`: where an entity is; `vehicles`: the shared vehicles this game simulates, by their
+/// address here.
 pub(crate) fn sightings(
     events: &[Event],
     local: u64,
     place: impl Fn(u64) -> Option<[f32; 3]>,
+    vehicles: &BTreeMap<u64, EntityId>,
 ) -> Vec<Sighting> {
+    let shared = |address: u64| vehicles.get(&address).copied().filter(|_| address != 0);
     let mut out = Vec::new();
     for event in events {
         match *event {
@@ -383,6 +417,7 @@ pub(crate) fn sightings(
                 projectile: explosion.projectile,
                 source: explosion.source,
                 foreign: ordered || verdict == Verdict::Block,
+                vehicle: shared(explosion.source).or_else(|| shared(explosion.owner)),
             }),
             Event::Projectile(projectile) if local != 0 && projectile.owner == local => {
                 out.push(Sighting::Launch {
@@ -397,18 +432,23 @@ pub(crate) fn sightings(
                 ordered,
             } => {
                 let me = local != 0 && fire.entity == local;
+                let vehicle = match fire.target {
+                    FireTarget::Vehicle => shared(fire.entity),
+                    _ => None,
+                };
                 out.push(Sighting::Fire {
                     at: fire.position.or_else(|| place(fire.entity)),
                     on: match fire.target {
                         FireTarget::World => Burning::World,
                         FireTarget::Ped if me => Burning::Player,
-                        // Shared vehicles are named once the registry (phase 2) maps them.
+                        FireTarget::Vehicle if vehicle.is_some() => Burning::Vehicle,
                         FireTarget::Ped | FireTarget::Vehicle | FireTarget::Object => {
                             Burning::Other
                         }
                     },
                     me,
                     foreign: ordered || verdict == Verdict::Block,
+                    vehicle,
                 });
             }
             _ => {}
@@ -457,6 +497,7 @@ pub(crate) fn decide(
                 projectile,
                 source,
                 foreign,
+                vehicle,
             } => {
                 let launch = [projectile, source]
                     .into_iter()
@@ -469,7 +510,9 @@ pub(crate) fn decide(
                     })
                     .map(|i| local.launches.remove(i));
                 let mine = own || launch.is_some();
-                let chained = !mine && local.consequence(at, true, now);
+                // A shared vehicle of this game's going off is never another's chain: only
+                // this game can claim it.
+                let chained = !mine && vehicle.is_none() && local.consequence(at, true, now);
                 local.remember(at, true, now);
                 if foreign || chained || !at.iter().all(|c| c.is_finite()) {
                     continue;
@@ -486,7 +529,7 @@ pub(crate) fn decide(
                     own: mine,
                     weapon: launch.map_or(0, |l| l.weapon),
                     projectile: launch.filter(|l| l.reported).map(|l| l.id),
-                    vehicle: None,
+                    vehicle: vehicle.map(|id| u64::from(id.get())),
                 }));
             }
             Sighting::Fire {
@@ -494,6 +537,7 @@ pub(crate) fn decide(
                 on,
                 me: mine,
                 foreign,
+                vehicle,
             } => {
                 let Some(at) = at.filter(|at| at.iter().all(|c| c.is_finite())) else {
                     continue;
@@ -507,7 +551,7 @@ pub(crate) fn decide(
                     at,
                     on,
                     player: if mine { me.map(PlayerId::get) } else { None },
-                    vehicle: None,
+                    vehicle: vehicle.map(|id| u64::from(id.get())),
                     own: false,
                     weapon: 0,
                 }));
@@ -567,19 +611,21 @@ pub(crate) fn measure(
     out
 }
 
-/// From `crate::hits`, once a frame: the hooks' explosion, fire and projectile events. Each
-/// claim is queued for the server and recorded for telemetry.
+/// From `crate::hits`, once a frame: the hooks' explosion, fire and projectile events, with the
+/// shared vehicles this game simulates by their address. Each claim is queued for the server and
+/// recorded for telemetry.
 pub(crate) fn observe(
     image: &Image,
     events: &[Event],
     local: u64,
     me: Option<PlayerId>,
     fallback: Option<([f32; 3], [f32; 3])>,
+    vehicles: &BTreeMap<u64, EntityId>,
 ) {
     let place = |entity: u64| romevi_game::player::position_of(image, entity);
     let now = Instant::now();
     let frame = hooks::frame();
-    let seen = sightings(events, local, place);
+    let seen = sightings(events, local, place, vehicles);
     let Ok(mut kept) = LOCAL.lock() else {
         return;
     };
@@ -604,6 +650,11 @@ pub(crate) fn observe(
     }
 }
 
+/// A claim's vehicle as telemetry names it.
+fn claimed_vehicle(vehicle: Option<u64>) -> Entity {
+    vehicle.map_or(Entity::None, |id| Entity::Vehicle(id as u32))
+}
+
 fn record_claim(pending: &Pending) {
     let record = match *pending {
         Pending::Launch(launch) => Record::Action {
@@ -615,15 +666,16 @@ fn record_claim(pending: &Pending) {
         Pending::Explosion(explosion) => Record::Action {
             action: telemetry::act::EXPLOSION,
             weapon: explosion.weapon,
-            entity: Entity::None,
+            entity: claimed_vehicle(explosion.vehicle),
             arg: explosion.kind as i32,
         },
         Pending::Fire(fire) => Record::Action {
             action: telemetry::act::FIRE,
             weapon: fire.weapon,
-            entity: Entity::None,
+            entity: claimed_vehicle(fire.vehicle),
             arg: burning_code(fire.on),
         },
+        Pending::Burning(_) => return,
     };
     telemetry::record(record);
 }
@@ -648,13 +700,19 @@ fn entity_of(player: Option<PlayerId>) -> Entity {
 /// Carry the server's blast orders out; once a frame, inside `hooks::ordered`. `me` is this
 /// player's server id.
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
-    // The local player burning: the game's own burn damage to them is the server's to decide.
-    if hooks::installed()
-        && let Some(ped) = game.ped()
-        && game.bool("IS_ENTITY_ON_FIRE", &[ped])
-    {
-        let until = hooks::frame() + 10;
-        hooks::with_policy(|policy| policy.blast_near(until));
+    // The local player burning: the game's own burn damage to them is the server's to decide,
+    // and the server is told when it starts and stops.
+    if hooks::installed() {
+        let burning = game
+            .ped()
+            .is_some_and(|ped| game.bool("IS_ENTITY_ON_FIRE", &[ped]));
+        if burning {
+            let until = hooks::frame() + 10;
+            hooks::with_policy(|policy| policy.blast_near(until));
+        }
+        if BURNING.swap(burning, Ordering::AcqRel) != burning {
+            claim(Pending::Burning(burning));
+        }
     }
     let batch: Vec<Order> = match ORDERS.lock() {
         Ok(mut orders) => orders.drain(..).collect(),
@@ -703,7 +761,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 vehicle,
                 weapon,
             } => {
-                ignite(game, at, player, me, now);
+                ignite(game, at, player, EntityId::new(vehicle), me, now);
                 telemetry::record(Record::Decision {
                     decision: telemetry::decision::FIRE,
                     entity: entity_of(player.or(owner)),
@@ -858,18 +916,29 @@ fn fly(
     }
 }
 
-fn ignite(game: &Game, at: [f32; 3], player: Option<PlayerId>, me: Option<PlayerId>, now: Instant) {
-    let ped = match player {
-        Some(player) if Some(player) == me => game.ped(),
-        Some(player) => crate::others::stand_in(player).map(crate::natives::entity),
-        None => None,
+fn ignite(
+    game: &Game,
+    at: [f32; 3],
+    player: Option<PlayerId>,
+    vehicle: Option<EntityId>,
+    me: Option<PlayerId>,
+    now: Instant,
+) {
+    let entity = match (player, vehicle) {
+        (Some(player), _) if Some(player) == me => game.ped(),
+        (Some(player), _) => crate::others::stand_in(player).map(crate::natives::entity),
+        (None, Some(vehicle)) => crate::vehicles::local(vehicle).map(crate::natives::entity),
+        (None, None) => None,
     };
-    match ped {
-        Some(ped) => {
-            game.run("START_ENTITY_FIRE", &[ped, json!(1.0), json!(0), json!(0)]);
+    match entity {
+        Some(entity) => {
+            game.run(
+                "START_ENTITY_FIRE",
+                &[entity, json!(1.0), json!(0), json!(0)],
+            );
         }
-        // Burning players not shown here burn nowhere; a shared vehicle's fire is lit where it
-        // is said to be until the registry (phase 2) gives this game its copy.
+        // Burning players not shown here burn nowhere; a shared vehicle this game has no copy
+        // of burns where it is said to be.
         None if player.is_none() => {
             game.run(
                 "START_SCRIPT_FIRE",
@@ -890,6 +959,11 @@ mod tests {
 
     const ME: u64 = 0x1000;
     const ROCKET: u64 = 0x5000;
+    const CAR: u64 = 0x6000;
+
+    fn none() -> BTreeMap<u64, EntityId> {
+        BTreeMap::new()
+    }
 
     fn boom(owner: u64, projectile: u64, at: [f32; 3]) -> Event {
         Event::Explosion {
@@ -1008,6 +1082,7 @@ mod tests {
             &[boom(ME, 0, [10.0, 0.0, 0.0]), boom(0, 0, [12.0, 0.0, 0.0])],
             ME,
             |_| None,
+            &none(),
         );
         let claims = decide(&mut local, &seen, me, 1, now);
         // The player's own; the second, 2 m from it at once, is its chain (a car it set off).
@@ -1021,7 +1096,7 @@ mod tests {
         let later = now + CHAIN_TIME + Duration::from_millis(1);
         let claims = decide(
             &mut local,
-            &sightings(&[boom(0, 0, [12.0, 0.0, 0.0])], ME, |_| None),
+            &sightings(&[boom(0, 0, [12.0, 0.0, 0.0])], ME, |_| None, &none()),
             me,
             2,
             later,
@@ -1042,7 +1117,7 @@ mod tests {
         assert!(
             decide(
                 &mut local,
-                &sightings(&[ordered, blocked], ME, |_| None),
+                &sightings(&[ordered, blocked], ME, |_| None, &none()),
                 me,
                 3,
                 later
@@ -1062,7 +1137,7 @@ mod tests {
             owner: ME,
             weapon: 0x9C77_67FE,
         });
-        let seen = sightings(&[launch], ME, |_| None);
+        let seen = sightings(&[launch], ME, |_| None, &none());
         assert!(decide(&mut local, &seen, me, 1, start).is_empty());
         // Frame 2: its first place; frame 3, 100 ms later, 4 m on.
         assert!(measure(&mut local, 2, start, |_| Some([0.0, 0.0, 1.0]), None).is_empty());
@@ -1075,7 +1150,7 @@ mod tests {
         // Its detonation, blamed on nobody in the game's eyes, is the player's and names it.
         let claims = decide(
             &mut local,
-            &sightings(&[boom(0, ROCKET, [80.0, 0.0, 1.0])], ME, |_| None),
+            &sightings(&[boom(0, ROCKET, [80.0, 0.0, 1.0])], ME, |_| None, &none()),
             me,
             40,
             later,
@@ -1098,7 +1173,7 @@ mod tests {
         });
         decide(
             &mut local,
-            &sightings(&[other], ME, |_| None),
+            &sightings(&[other], ME, |_| None, &none()),
             me,
             50,
             later,
@@ -1115,7 +1190,7 @@ mod tests {
             owner: 0x2000,
             weapon: 1,
         });
-        assert!(sightings(&[theirs], ME, |_| None).is_empty());
+        assert!(sightings(&[theirs], ME, |_| None, &none()).is_empty());
     }
 
     #[test]
@@ -1125,7 +1200,7 @@ mod tests {
         let me = Some(PlayerId::new(1));
         let claims = decide(
             &mut local,
-            &sightings(&[fire([0.0; 3])], ME, |_| None),
+            &sightings(&[fire([0.0; 3])], ME, |_| None, &none()),
             me,
             1,
             now,
@@ -1141,7 +1216,7 @@ mod tests {
         for x in [6.0, 12.0] {
             let claims = decide(
                 &mut local,
-                &sightings(&[fire([x, 0.0, 0.0])], ME, |_| None),
+                &sightings(&[fire([x, 0.0, 0.0])], ME, |_| None, &none()),
                 me,
                 2,
                 now + Duration::from_secs(3),
@@ -1161,7 +1236,7 @@ mod tests {
         };
         let claims = decide(
             &mut local,
-            &sightings(&[on_me], ME, |_| Some([100.0, 0.0, 0.0])),
+            &sightings(&[on_me], ME, |_| Some([100.0, 0.0, 0.0]), &none()),
             me,
             3,
             now,
@@ -1185,13 +1260,94 @@ mod tests {
         assert!(
             decide(
                 &mut local,
-                &sightings(&[fire([510.0, 0.0, 0.0])], ME, |_| None),
+                &sightings(&[fire([510.0, 0.0, 0.0])], ME, |_| None, &none()),
                 me,
                 4,
                 now + Duration::from_secs(1),
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_shared_vehicle_this_game_simulates_is_named_and_always_claimed() {
+        let mut local = Local::new();
+        let now = Instant::now();
+        let me = Some(PlayerId::new(1));
+        let car = EntityId::new(1 << 20).unwrap();
+        let simulated = BTreeMap::from([(CAR, car)]);
+        // A grenade of the player's, and the shared car beside it going off at once: not its
+        // chain, but the car's own explosion, naming it.
+        let mut went_off = boom(0, 0, [11.0, 0.0, 0.0]);
+        if let Event::Explosion { explosion, .. } = &mut went_off {
+            explosion.source = CAR;
+            explosion.kind = 7;
+        }
+        let seen = sightings(
+            &[boom(ME, 0, [10.0, 0.0, 0.0]), went_off],
+            ME,
+            |_| None,
+            &simulated,
+        );
+        let claims = decide(&mut local, &seen, me, 1, now);
+        assert!(matches!(
+            claims.as_slice(),
+            [
+                Pending::Explosion(Explosion { vehicle: None, .. }),
+                Pending::Explosion(Explosion {
+                    kind: 7,
+                    vehicle: Some(id),
+                    own: false,
+                    ..
+                }),
+            ] if *id == u64::from(car.get())
+        ));
+        // A car this game does not simulate (another's copy) is not named.
+        assert!(matches!(
+            sightings(&[went_off], ME, |_| None, &none()).as_slice(),
+            [Sighting::Explosion { vehicle: None, .. }]
+        ));
+        // Fire on the car: on a shared vehicle, by its id; on any other, this game's own.
+        let on = |entity: u64| Event::Fire {
+            fire: Burnt {
+                params: 1,
+                target: FireTarget::Vehicle,
+                entity,
+                position: None,
+            },
+            verdict: Verdict::Allow,
+            ordered: false,
+        };
+        let claims = decide(
+            &mut local,
+            &sightings(&[on(CAR)], ME, |_| Some([300.0, 0.0, 0.0]), &simulated),
+            me,
+            2,
+            now,
+        );
+        assert!(matches!(
+            claims.as_slice(),
+            [Pending::Fire(Ignition {
+                on: Burning::Vehicle,
+                vehicle: Some(id),
+                ..
+            })] if *id == u64::from(car.get())
+        ));
+        let claims = decide(
+            &mut local,
+            &sightings(&[on(0x6100)], ME, |_| Some([600.0, 0.0, 0.0]), &simulated),
+            me,
+            3,
+            now,
+        );
+        assert!(matches!(
+            claims.as_slice(),
+            [Pending::Fire(Ignition {
+                on: Burning::Other,
+                vehicle: None,
+                ..
+            })]
+        ));
     }
 
     #[test]
@@ -1213,15 +1369,22 @@ mod tests {
             projectile: Some(1),
             vehicle: None,
         }));
+        claim(Pending::Burning(true));
         let sent = claims(4321);
         assert!(matches!(
             sent.as_slice(),
             [
                 ToServer::Projectile(Launch { id: 1, .. }),
-                ToServer::Explosion(Explosion { seen: 4321, .. })
+                ToServer::Explosion(Explosion { seen: 4321, .. }),
+                ToServer::Burning { burning: true },
             ]
         ));
         assert!(claims(1).is_empty());
+        // Whether the hooks are on is told once a session.
+        assert_eq!(hooks_status(), Some(ToServer::Hooks { on: false }));
+        assert_eq!(hooks_status(), None);
+        clear();
+        assert!(hooks_status().is_some());
     }
 
     #[test]
@@ -1260,7 +1423,8 @@ mod tests {
             "_REMOVE_ALL_PROJECTILES_OWNED_BY_PED",
             std::slice::from_ref(&ped),
         );
-        check("IS_ENTITY_ON_FIRE", &[ped]);
+        check("IS_ENTITY_ON_FIRE", std::slice::from_ref(&ped));
+        check("EXPLODE_VEHICLE", &[ped, json!(false), json!(true)]);
         // The copy flies the way the launch went, at its speed.
         let args = copy_args(&crate::natives::entity(1), 7, [0.0; 3], [0.0, 30.0, 40.0]);
         assert_eq!(args[1], vector([0.0, COPY_RANGE * 0.6, COPY_RANGE * 0.8]));

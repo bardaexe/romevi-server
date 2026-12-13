@@ -115,6 +115,14 @@ pub(crate) mod decision {
     pub const EXPLOSION_REFUSED: u16 = 14;
     pub const PROJECTILE_REFUSED: u16 = 15;
     pub const FIRE_REFUSED: u16 = 16;
+    /// A car this game proposed was brought into the shared world (`entity`: the vehicle).
+    pub const VEHICLE_ACCEPTED: u16 = 17;
+    /// A car this game proposed was refused (`code`: the reason).
+    pub const VEHICLE_REFUSED: u16 = 18;
+    /// A resource put the player in a seat (`value`: the seat) or took them out (`value` -2).
+    pub const SEAT_ORDERED: u16 = 19;
+    /// This game took a vehicle's simulation (`value` 1) or gave it up (`value` 0).
+    pub const SIMULATION: u16 = 20;
 }
 
 /// One record, without its time.

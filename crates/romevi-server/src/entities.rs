@@ -10,6 +10,8 @@
 //!   where it is. A player whose game is silent for [`SILENT`] loses what it simulated.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
 //!   generation; a report carrying an older one is dropped.
+//! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports
+//!   and its explosion claims (phase 3); a wreck stays one (only a resource's change undoes it).
 //! - **Seats** are the server's decisions ([`Registry::sit`], [`Registry::leave`]). A seat is
 //!   given up when its player's game shows them out of every vehicle for [`UNSEATED`], once
 //!   [`SEAT_GRACE`] after it was given has passed, or when the player leaves the world.
@@ -23,7 +25,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{Body, ENTITY_BASE, EntityId, Kind, PackedBody, PackedEntity, Report};
+use romevi_session::entity::{
+    Body, ENTITY_BASE, EntityId, Kind, PackedBody, PackedEntity, Report, status,
+};
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
 /// The most shared entities a server keeps.
@@ -214,6 +218,10 @@ pub(crate) enum Happening {
     Removed {
         entity: EntityId,
         reason: Removal,
+    },
+    /// A vehicle was wrecked by its simulating game (a report, or an explosion it claimed).
+    Destroyed {
+        entity: EntityId,
     },
 }
 
@@ -540,7 +548,8 @@ impl Registry {
     }
 
     /// A report from `player`'s game, in its sync numbered `sequence`: taken only from the
-    /// entity's simulator, for its generation, and newer than the last one taken.
+    /// entity's simulator, for its generation, and newer than the last one taken. A wreck stays
+    /// one.
     pub(crate) fn report(&mut self, player: PlayerId, sequence: u32, report: &Report) -> bool {
         let Some(entity) = self.entities.get_mut(&report.id) else {
             return false;
@@ -552,8 +561,30 @@ impl Registry {
             return false;
         }
         entity.reported = Some(sequence);
-        self.set_body(report.id, report.body);
+        let mut body = report.body;
+        body.flags |= entity.body.flags & status::DESTROYED;
+        self.set_body(report.id, body);
         true
+    }
+
+    /// Whether `id` is a wreck.
+    pub(crate) fn destroyed(&self, id: EntityId) -> bool {
+        self.entities
+            .get(&id)
+            .is_some_and(|entity| entity.body.flags & status::DESTROYED != 0)
+    }
+
+    /// Its simulating game says `id` exploded: a wreck, as that game has it. No new generation,
+    /// so the game is not made to take up the server's state. Whether it was not one before.
+    pub(crate) fn wreck_reported(&mut self, id: EntityId) -> Result<bool, Refusal> {
+        let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        let mut body = entity.body;
+        let was = body.flags & status::DESTROYED != 0;
+        body.flags = (body.flags | status::DESTROYED) & !status::ENGINE;
+        body.engine = -4000;
+        body.body = 0;
+        self.set_body(id, body);
+        Ok(!was)
     }
 
     /// What `player`'s game shows of them now: in a vehicle or not. A seated player shown in
