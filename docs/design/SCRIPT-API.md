@@ -1,0 +1,2128 @@
+# The scripting API, version 2
+
+The design of the API that resources are written against. It replaces the flat global functions
+and the named events of today with classes, groups and hooks, and removes everything that was there
+for scripts written for another platform. Nothing of the old API stays: a resource written for it
+is ported, or written again.
+
+This file is the plan. Once it is built, the truth is the reference (`*.api.toml` beside the code,
+section 8) and this file is history.
+
+Decided by the owner, and not open here:
+
+1. Everything has a home, and the home's name says where it lives.
+2. Natives are `Native.<Domain>.<NAME>(...)`, with the game's own names. In a player's game they
+   run directly; from the server they hang off the player: `player.Native.Ped. ...`.
+3. Runtime functions are classes (`Player`, `Vehicle`, `Bucket`...) and, where there is no object,
+   plain groups (`World`, `Http`, `Nui`...).
+4. Hooks are named functions on their class (`Player.OnDied(fn)`). The handler gets the object;
+   there is no `source`. Handlers run as threads, so they can wait.
+5. No backward compatibility. No global of the old API, no client scripts, no word about any other
+   platform anywhere in the product.
+6. One source: classes, documentation, editor completion, the MCP and the skills are generated from
+   the one reference, or checked against it.
+7. Every example is very basic and stands alone.
+8. HTTP, promises, routing buckets and player profiles are in the new style, and documented.
+
+```lua
+Player.OnSpawned(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    player:SetArmour(100)
+    player:SetBucket(3)
+    player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+end)
+```
+
+This is the owner's approved example with two details filled in: the weapon is one of the game's
+real names, and the native's ped argument is the player object itself (4.4).
+
+Contents: 1 principles, 2 mapping, 3 classes and groups, 4 natives, 5 in-game functions,
+6 manifest, 7 what is deleted, 8 the reference, 9 documentation, 10 examples brief, 11 phases,
+12 open questions.
+
+---
+
+## 1. Principles and naming
+
+### 1.1 Homes
+
+A resource's script sees three kinds of names, and nothing else that ROME VI adds:
+
+| Kind | What it is | Called as | Names |
+| --- | --- | --- | --- |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key` |
+| Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
+
+Three more classes have objects but no global name, because a script never makes one itself:
+`Task` and `TaskGroup` (what running an in-game function returns) and `Handler` (what registering
+a hook returns).
+
+Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
+the rest of what the sandbox allows today. Those are the only lower-case globals.
+
+That is 33 global names for the whole API. A name that is not on this list and not Lua's own does
+not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
+
+### 1.2 Casing
+
+| What | Casing | Example |
+| --- | --- | --- |
+| Classes, groups | `PascalCase` | `RelationshipGroup` |
+| Functions, methods, properties, hooks | `PascalCase` | `Player.All()`, `player:SetHealth(200)`, `player.Name`, `Player.OnDied(fn)` |
+| Natives | The game's own: `UPPER_SNAKE_CASE`, with a leading `_` where the name has one | `Native.Ped.SET_PED_ARMOUR` |
+| Native domains | The game's namespace, first letter upper case, the rest lower | `Ped`, `Entity`, `Shapetest` |
+| Fields of plain tables (options, what a hook hands over, an HTTP response) | `camelCase` | `{ timeout = 5000 }`, `hit.damage`, `response.status` |
+| Vector fields | Lower case | `position.x` |
+| Words for a fixed choice | Lower case, `-` between words | `'strict'`, `'owner-left'` |
+| Server settings | As in `server.cfg` | `Server.GetSetting('sv_maxclients', 32)` |
+| The game's names for its things | As the game has them | `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`, `'airbus'` |
+
+Abbreviations are words: `Http`, `Nui`, `Json`, `Id`, not `HTTP` or `ID`.
+
+### 1.3 Dot and colon
+
+- A dot on a class or a group: `Player.Get(3)`, `Http.Get(url)`, `Vector3(1, 2, 3)`.
+- A colon on an object: `player:Spawn(position)`, `promise:Await()`.
+- Dots all the way for natives: `player.Native.Ped.SET_PED_ARMOUR(player, 100)`.
+
+A method called with a dot, or a class function called with a colon, is an error that says what to
+write: `Player.Spawn: call it on a player, with a colon: player:Spawn(...)`.
+
+### 1.4 Property or method
+
+- A **property** is a fact that cannot change while the object lives. No parentheses: `player.Id`,
+  `player.Name`, `player.Account`, `vehicle.Model`, `bucket.Id`, `task.Player`. Properties are
+  read-only: assigning one is an error.
+- Everything that can change is a **method**: `player:GetHealth()`, `vehicle:IsLocked()`.
+- Objects are closed. Reading or assigning a name the class does not have is an error that names
+  the closest one (`Player has no 'name'. Did you mean 'Name'?`). A resource keeps its own data in
+  its own table, keyed by the object: `money[player] = 500`.
+
+### 1.5 Method names
+
+| Prefix | Meaning | Returns |
+| --- | --- | --- |
+| `Get...` | Reads a value. | The value, or nil when there is none. |
+| `Is...`, `Has...` | Reads a yes or no. | A boolean. |
+| `Set...(value)` | Changes one value. | `true`, or `false, reason`. |
+| A verb (`Spawn`, `Kick`, `Delete`, `GoTo`) | Does something. | `true`, or `false, reason`; a few return a `Task` or a `Promise`. |
+| `Class.Create(...)` | Makes a new one in the world. | The object. Never nil: it raises when it cannot. |
+| `Class.Get(id)` | Finds one. | The object, or nil. |
+| `Class.All()` | Lists them. | A list of objects, ordered by id. |
+| `Group.Add...(name, ...)`, `Group.Remove...(name)` | A named thing that is not an object (a zone). | `true`; removing returns whether it was there. |
+| `Class.On...(fn)` | Registers a hook. | A `Handler`. |
+
+No name has two spellings. Where today has several names for one thing, one stays.
+
+### 1.6 Objects and values
+
+- **One object per thing.** `Player.Get(3)` returns the same object every time, so objects compare
+  with `==` and work as table keys. A player who leaves and joins again is a new object.
+- **An object or its id.** Every parameter that takes an API object also takes its id
+  (`player:PutInVehicle(vehicle)` and `player:PutInVehicle(1048590)`). Results are always objects.
+- **Names or hashes.** Every parameter that takes a weapon, a model, a relationship group, a
+  weather or a control takes its name or its number. Results are numbers (a model its 64-bit key,
+  the others their 32-bit hash), because the game gives no way back from a number to a name.
+- **Positions are vectors.** Every position, offset and velocity is one `Vector3` argument and one
+  `Vector3` result, never three numbers. A table with `x`, `y` and `z` is accepted as an argument.
+  Where a heading can follow a position, a `Vector4` gives both (`w` is the heading).
+- **Options are one table**, last, for anything with more than one optional value:
+  `World.CreateExplosion(position, type, { scale = 2 })`.
+- **Objects stay on the server.** `Json.Encode` of an object is an error (`send player.Id`). Passed
+  to another resource (an export, an event) an object arrives as that resource's object for the
+  same thing. Passed to a native or to an in-game function, a player or an entity arrives as that
+  game's own handle for it (section 4.4).
+- `tostring(object)` reads well in a log: `Player 3 (Ana)`, `Vehicle 1048590`, `Bucket 3`.
+
+### 1.7 Hooks
+
+```lua
+Player.OnDied(function(player, death)
+    Thread.Wait(5000)
+    player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+end)
+```
+
+- A hook is registered by calling it with a function. It returns a `Handler`; `handler:Remove()`
+  takes it off. A resource's handlers go when it stops. A resource has at most 256.
+- The handler's first argument is the object the hook is about. Players, entities and buckets are
+  objects, never ids. What does not fit in arguments comes as one plain table, last (`hit`,
+  `death`, `proposal`).
+- **Every handler runs as its own thread.** `Thread.Wait`, `promise:Await()` and every other
+  waiting call work inside it. A handler that waits counts as one of the resource's threads until
+  it ends. The one exception is `Resource.OnStopping`: the resource is going, so waiting there is
+  an error.
+- Handlers run in the order they were registered, the resources in the order they started. Each
+  runs until it ends or first waits, then the next one starts. An error in one is logged with the
+  resource, the hook and the traceback, and the others still run.
+- **Hooks that ask.** Four hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp` and `Streets.OnProposed`. A handler that returns `false` refuses; any other
+  result allows. One refusal is enough, and every handler still runs. The answer is what the
+  handler returns before it first waits: a handler that waits first has allowed (the debug log
+  says so).
+- Hooks are the server's own. A resource's own happenings are custom events (`Event.On`,
+  `Event.Emit`), which follow the same rules except that they cannot ask.
+
+### 1.8 When something is wrong
+
+Three cases, told apart the same way everywhere:
+
+| Case | What happens | Example |
+| --- | --- | --- |
+| **A mistake in the script**: a wrong type, a value out of range, an unknown name, a limit reached, a call in the wrong place. | A Lua error naming the function, the argument and what was expected. | `player:SetHealth('full')`, `Vehicle.Create` past the entity limit or off the map |
+| **Nothing there**: no such thing, or the object is gone (the player left, the entity was deleted). | Lookups and `Get...` return nil, `Is...` returns false, and anything that would change it does nothing and returns `false, 'gone'`. Never an error. | `Player.Get(99)`, `vehicle:GetPosition()` after `vehicle:Delete()` |
+| **The world says no**: the thing is there, the request is valid, the state forbids it. | `false, reason`. | `player:SetHealth(100)` on a dead player: `false, 'dead'` |
+
+`reason` is one word from a fixed list in the reference: `gone`, `dead`, `not-spawned`, `taken`,
+`locked`, `too-far`, `bucket`, `not-yours`, `refused`. Each method's reference entry lists the ones
+it can give.
+
+Work that is awaited fails by raising, in the thread that waits: `task:Await()` raises when the
+function failed in the game, `promise:Await()` raises the rejection. Two ends are quiet: when the
+player left, or the resource is stopping, the waiting thread simply ends (one line in the debug
+log), because nothing the script could do next would matter.
+
+`pcall` works as in Lua for all of this.
+
+### 1.9 At once, or awaited
+
+| Kind of call | Form |
+| --- | --- |
+| What the server knows or decides (players, entities, buckets, fights, permissions, settings, storage, the database). | Returns at once. |
+| What needs an answer from outside the server (HTTP, a player's profile from the portal). | Returns a `Promise`. `promise:Await()` waits for it in a thread; `promise:Then(fn)` does not wait. |
+| What runs in a player's game (an in-game function, `player:Preload`, `player:DisableControls`). | Returns a `Task`: a promise that can also be sent messages and cancelled. |
+| A native in a player's game. | `player.Native...` sends and returns nothing; `player.Native.Await...` waits for the result (section 4.5). |
+| An order to a player's game or a ped (`player:Spawn`, `ped:GoTo`). | Returns at once; a hook tells when it happened (`Player.OnSpawned`, `Ped.OnTaskEnded`). |
+
+`Await` and `Thread.Wait` need a thread: a handler, a command, a timer, `Thread.Create`, or the
+script's own top level while the resource loads. There is nowhere else a script runs, so they
+always work, except in `Resource.OnStopping`.
+
+### 1.10 Units
+
+One unit per quantity, everywhere in the API:
+
+| Quantity | Unit | Changed from today |
+| --- | --- | --- |
+| Distance, position | Metres, in the game's world coordinates. | |
+| Heading | Degrees, the game's own heading. | `player:Spawn` took radians. |
+| Duration, timeout, interval | Milliseconds. | A pickup's respawn time was in seconds. |
+| Speed, velocity | Metres per second. A ped's walking speed is the game's: 1 walks, 2 runs. | |
+| Health, armour | The game's units, as the natives give them. | |
+| Weapon and explosion damage | Points of a 100-point health bar. | |
+| Time of day | Hour (0 to 23) and minute (0 to 59). | |
+| Seats | The game's numbers: -1 the driver's, 0 and up the passengers'. | |
+| Ids | Integers. A player's id is small; an entity's is 1048576 and up. | |
+| Sizes | Bytes. | |
+
+Server settings keep their own names and units (`vehicle_abandon_seconds`): they are the owner's,
+not the API's.
+
+---
+
+## 2. The mapping
+
+Every name the reference lists today, and where it goes. The tables are made from
+`docs/api/romevi-api.json` by id and checked against it by count: an id of the reference that is
+missing here, or a row here that the reference does not have, fails the check.
+
+| What | Listed today | New home | Merged into another name | Unchanged name | Removed | Internal |
+| --- | --- | --- | --- | --- | --- | --- |
+| Functions, methods, tables and variables | 226 | 191 | 15 | 3 | 17 | 0 |
+| Classes | 7 | 3 | 0 | 4 | 0 | 0 |
+| Events | 43 | 28 | 0 | 0 | 1 | 14 |
+| Manifest keys | 41 | 1 | 0 | 7 | 33 | 0 |
+| **All** | **317** | **223** | **15** | **14** | **51** | **14** |
+
+- **New home**: the same thing under its new name.
+- **Merged**: today's second name for something; only the first name moves.
+- **Unchanged name**: it is already where it belongs (Lua's own names, `InGameFunction`).
+- **Removed**: gone, with the reason and what to write instead.
+- **Internal**: an event between the server and the games' framework that no script hears today
+  either. It leaves the reference's public part.
+
+So of 317 names, 252 have a place in the new API, 51 are removed and 14 were never a script's.
+
+The rest of the reference is not renamed by this design: the console's 36 commands, the 36 settings
+and 13 variables of `server.cfg`, and the 31 ACE objects and 7 principals. Their descriptions lose
+every mention of another platform (section 7.3). The natives are covered by one rule (2.5).
+
+### 2.1 Functions, methods, tables and variables (226)
+
+Grouped by the reference file that describes them today. **Where** is where it exists today:
+`S` server scripts, `I` in-game functions, `L` client scripts (removed as a whole).
+
+**`crates/romevi-server/src/resources/objects.api.toml`** (12)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AddDoorToSystem` | S | `Door.Add(name, model, position)` | A name instead of a hash the resource picks; the unused arguments are gone. |
+| `CreateObject` | S | `Object.Create(model, position)` |  |
+| `CreateObjectNoOffset` | S | `Object.Create(model, position)` | A second name for the same thing. |
+| `CreatePickup` | S | `Pickup.Create(model, position, respawnMs?)` | Milliseconds now (was seconds). |
+| `DoorSystemGetDoorState` | S | `door:IsLocked()` |  |
+| `DoorSystemSetDoorState` | S | `door:SetLocked(locked)` | A boolean, not 0 and 1. |
+| `FreezeEntityPosition` | S | `ped:SetFrozen(on)`, `object:SetFrozen(on)` |  |
+| `GetAllObjects` | S | `Object.All()` | Pickups among them, as `Pickup` objects. |
+| `IsDoorRegisteredWithSystem` | S | `Door.Get(name) ~= nil` |  |
+| `IsEntityPositionFrozen` | S | `ped:IsFrozen()`, `object:IsFrozen()` |  |
+| `IsPickupAvailable` | S | `pickup:IsAvailable()` |  |
+| `RemoveDoorFromSystem` | S | `door:Remove()` |  |
+
+**`crates/romevi-script/src/runtime.api.toml`** (45)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AddEventHandler` | SL | `Event.On(name, handler)` | For a resource's own events only. The server's events are hooks on their class (table 2.3). |
+| `CancelEvent` | SL | removed | A handler of an asking hook returns `false` (section 1.7). |
+| `Citizen` | SIL | removed | The table is gone. |
+| `Citizen.Await` | SL | `promise:Await()` | Also `task:Await()`: a task is a promise. |
+| `Citizen.CreateThread` | SL | `Thread.Create(fn)` | A second name for the same thing. |
+| `Citizen.SetTimeout` | SL | `Timer.After(ms, fn)` | A second name for the same thing. |
+| `Citizen.Trace` | SL | removed | Use `print`. |
+| `Citizen.Wait` | SIL | `Thread.Wait(ms?)` | A second name for the same thing. |
+| `CreateThread` | SL | `Thread.Create(fn)` |  |
+| `GetConvar` | SL | `Server.GetSetting(name, default?)` | Returns the default's type: a string for a string or no default. |
+| `GetConvarInt` | SL | `Server.GetSetting(name, default)` | A second name for the same thing. Give a number as the default and a number comes back. |
+| `GetCurrentResourceName` | SIL | `Resource.Name` | A property. In a game too. |
+| `GetGameTimer` | SIL | `Timer.Now()` | In a game too. |
+| `LoadResourceFile` | SL | `Resource.LoadFile(path)` | Only this resource's files, so no resource argument. |
+| `Promise:next` | S | `promise:Then(onResolved?, onRejected?)` |  |
+| `Promise:reject` | S | `promise:Reject(reason)` |  |
+| `Promise:resolve` | S | `promise:Resolve(...)` |  |
+| `RegisterNetEvent` | SL | removed | No script runs in a game that could raise one. A page calls `Nui.OnCallback`; an in-game function calls `Server.Report`. |
+| `SetTimeout` | SL | `Timer.After(ms, fn)` | Returns a `Timer`. |
+| `TriggerClientEvent` | SL | removed | Client scripts are gone. Use `Nui.Send`, `task:Send`, `player.Native`. |
+| `TriggerEvent` | SL | `Event.Emit(name, ...)` |  |
+| `TriggerServerEvent` | SL | removed | Client scripts are gone. In a game: `Server.Report(data)`. |
+| `Wait` | SIL | `Thread.Wait(ms?)` | In a game too. Works in every handler now. |
+| `WasEventCanceled` | SL | removed | Handlers no longer see each other's answers; any `false` refuses. |
+| `exports` | SL | `Resource.Export(name, fn)`, `Resource.Import(resource)` | `Resource.Import('bank').Balance(player)`: a dot, no `self`. |
+| `json` | SIL | `Json` | The group. In a game too. |
+| `json.decode` | SIL | `Json.Decode(text)` |  |
+| `json.encode` | SIL | `Json.Encode(value)` |  |
+| `norm` | SIL | `vector:Normalized()` |  |
+| `print` | SIL | `print(...)` | Lua's own name; unchanged on both sides. |
+| `promise` | SL | `Promise` | The class. |
+| `promise.all` | SL | `Promise.All(promises)` | Rejects with the first failure. |
+| `promise.first` | SL | `Promise.First(promises)` |  |
+| `promise.map` | SL | `Promise.Map(items, fn)` |  |
+| `promise.new` | SL | `Promise.New(executor?)` |  |
+| `quat` | SIL | removed | Nothing in the API takes a quaternion. |
+| `require` | S | `require(name)` | Lua's own name; unchanged. Scripts are those of the manifest's `scripts`. |
+| `source` | SL | removed | The handler's arguments carry the player (`Player.OnDied(function(player) ... end)`); a command's handler gets `player` first. |
+| `vec` | SIL | removed | Name the size: `Vector2`, `Vector3`, `Vector4`. |
+| `vec2` | SIL | `Vector2(x, y)` | A second name for the same thing. |
+| `vec3` | SIL | `Vector3(x, y, z)` | A second name for the same thing. |
+| `vec4` | SIL | `Vector4(x, y, z, w)` | A second name for the same thing. |
+| `vector2` | SIL | `Vector2(x, y)` | In a game too. |
+| `vector3` | SIL | `Vector3(x, y, z)` | In a game too. |
+| `vector4` | SIL | `Vector4(x, y, z, w)` | In a game too. |
+
+**`crates/romevi-script/src/blasts.api.toml`** (9)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AddExplosion` | S | `World.CreateExplosion(position, type, options?)` | `options = { scale, owner }`. |
+| `AddNoBlastZone` | S | `World.AddNoBlastZone(name, position, radius)` |  |
+| `RemoveNoBlastZone` | S | `World.RemoveNoBlastZone(name)` |  |
+| `SetExplosionAllowed` | S | `World.SetExplosionAllowed(type, allowed)` |  |
+| `SetExplosionDamage` | S | `World.SetExplosionDamage(type, damage?, radius?)` |  |
+| `SetFireAllowed` | S | `World.SetFireAllowed(allowed)` |  |
+| `SetPlayerOnFire` | S | `player:SetOnFire(owner?)` |  |
+| `SetProjectileAllowed` | S | `World.SetProjectileAllowed(weapon, allowed)` |  |
+| `StartFire` | S | `World.StartFire(position, owner?)` |  |
+
+**`crates/romevi-server/src/resources/peds.api.toml`** (38)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AddRelationshipGroup` | S | `RelationshipGroup.Create(name)` | Returns the group, not `true` and a hash. |
+| `ClearPedSecondaryTask` | S | `ped:ClearTask()` | A second name for the same thing. |
+| `ClearPedTasks` | S | `ped:ClearTask()` |  |
+| `ClearPedTasksImmediately` | S | `ped:ClearTask()` | A second name for the same thing. |
+| `ClearRelationshipBetweenGroups` | S | `group:ClearFeeling(other)` |  |
+| `CreatePed` | S | `Ped.Create(model, position, heading?)` | The unused `type` is gone. |
+| `CreatePedInsideVehicle` | S | `Ped.CreateInVehicle(model, vehicle, seat?)` |  |
+| `GetAllPeds` | S | `Ped.All()` |  |
+| `GetEntityHealth` | S | `ped:GetHealth()`, `player:GetHealth()` |  |
+| `GetEntityInvincible` | S | `ped:IsInvincible()` |  |
+| `GetEntityMaxHealth` | S | `ped:GetMaxHealth()` |  |
+| `GetPedArmour` | S | `ped:GetArmour()` |  |
+| `GetPedRelationshipGroupHash` | S | `ped:GetGroup()` |  |
+| `GetPedTask` | S | `ped:GetTask()` |  |
+| `GetRelationshipBetweenGroups` | S | `group:GetFeeling(other)` | nil for none, not 255. |
+| `GetSelectedPedWeapon` | S | `ped:GetWeapon()` | nil for none. |
+| `GiveWeaponToPed` | S | `ped:GiveWeapon(weapon)` | A name or a hash; the unused arguments are gone. |
+| `IsEntityDead` | S | `ped:IsDead()`, `player:IsDead()` | A second name for the same thing. |
+| `IsPedDeadOrDying` | S | `ped:IsDead()`, `player:IsDead()` |  |
+| `RemoveAllPedWeapons` | S | `ped:RemoveWeapon()` | A second name for the same thing. |
+| `RemoveWeaponFromPed` | S | `ped:RemoveWeapon()` |  |
+| `SetEntityHealth` | S | `ped:SetHealth(health)` |  |
+| `SetEntityInvincible` | S | `ped:SetInvincible(on)` |  |
+| `SetPedArmour` | S | `ped:SetArmour(armour)` |  |
+| `SetPedMaxHealth` | S | `ped:SetMaxHealth(max)` |  |
+| `SetPedRelationshipGroupHash` | S | `ped:SetGroup(group)` |  |
+| `SetPlayerHealth` | S | `player:SetHealth(health)` |  |
+| `SetRelationshipBetweenGroups` | S | `group:SetFeeling(other, feeling)` | A word, not 0 to 5. |
+| `TaskCombatPed` | S | `ped:Attack(target)` |  |
+| `TaskEnterVehicle` | S | `ped:EnterVehicle(vehicle, seat?)` |  |
+| `TaskFollowNavMeshToCoord` | S | `ped:GoTo(position, speed?)` | A second name for the same thing. |
+| `TaskFollowToOffsetOfEntity` | S | `ped:FollowAtOffset(target, offset, speed?)` |  |
+| `TaskGoStraightToCoord` | S | `ped:GoTo(position, speed?)` | A second name for the same thing. |
+| `TaskGoToCoordAnyMeans` | S | `ped:GoTo(position, speed?)` |  |
+| `TaskGoToEntity` | S | `ped:Follow(target, distance?, speed?)` |  |
+| `TaskPlayAnim` | S | `ped:PlayAnimation(dictionary, name, options?)` | `options = { duration, flags, aiFlags }`; the unused blends are gone. |
+| `TaskStandStill` | S | `ped:StandStill()` |  |
+| `TaskWanderStandard` | S | `ped:Wander()` |  |
+
+**`crates/romevi-script/src/api.api.toml`** (25)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AddSafeZone` | S | `Fight.AddSafeZone(name, position, radius)` |  |
+| `DespawnPlayer` | S | `player:Despawn()` |  |
+| `DropPlayer` | S | `player:Kick(reason)` |  |
+| `ExecuteCommand` | S | `Command.Run(line)`, `player:RunCommand(line)` | As the resource, or as a player. |
+| `GetEntityCoords` | S | `entity:GetPosition()`, `player:GetPosition()` |  |
+| `GetNumPlayerIdentifiers` | S | removed | `#player:GetIdentifiers()`. |
+| `GetPlayerHealth` | S | `player:GetHealth()` |  |
+| `GetPlayerIdentifier` | S | removed | `player.Account` is the portal account; `player:GetIdentifiers()` the list. |
+| `GetPlayerIdentifiers` | S | `player:GetIdentifiers()` |  |
+| `GetPlayerName` | S | `player.Name` |  |
+| `GetPlayerPed` | S | removed | Pass the `Player` wherever an entity is wanted: natives and ped orders take it. |
+| `GetPlayers` | S | `Player.All()` | Objects, not ids. |
+| `IsAceAllowed` | S | `Resource.IsAllowed(object)` |  |
+| `IsPlayerAceAllowed` | S | `player:IsAllowed(object)` |  |
+| `IsPlayerAdmin` | S | `player:IsAdmin()` |  |
+| `IsPlayerDead` | S | `player:IsDead()` | `false` before the game reported. |
+| `IsPrincipalAceAllowed` | S | `Permission.IsAllowed(principal, object)` |  |
+| `RegisterCommand` | S | `Command.Register(name, handler, options?)` | `restricted` moves into `options`; the handler gets a `Player` or nil. |
+| `RemoveSafeZone` | S | `Fight.RemoveSafeZone(name)` |  |
+| `SetEntityCoords` | S | `entity:SetPosition(position)`, `player:SetPosition(position)` |  |
+| `SetFriendlyFire` | S | `Fight.SetFriendlyFire(enabled)` |  |
+| `SetPlayerTeam` | S | `player:SetTeam(team?)` |  |
+| `SetWeaponDamage` | S | `Fight.SetWeaponDamage(weapon, damage?)` |  |
+| `SpawnPlayer` | S | `player:Spawn(position, heading?)` | Heading in degrees now (was radians). |
+| `ExecuteCommand` | L | removed | Client scripts are gone. A page sends the line to `Nui.OnCallback`, which calls `player:RunCommand(line)`. |
+
+**`crates/romevi-script/src/natives.api.toml`** (7)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `AwaitNative` | S | `player.Native.Await.<Domain>.<NAME>(...)` | Waits and returns the results. |
+| `Citizen.InvokeNative` | S | removed | It only raised an error on the server. |
+| `GetHashKey` | SIL | `Hash.Of(name)` | In a game too. |
+| `GetModelKey` | SIL | `Hash.Model(name)` | In a game too. |
+| `InvokeNative` | S | `player.Native.<Domain>.<NAME>(...)` | Sends and forgets. No `-1`: loop over `Player.All()`. No callback form. |
+| `NativeOut` | S | `Native.Out(kind?)` | In a game too. |
+| `Citizen.InvokeNative` | IL | removed | No call by hash. Natives are `Native.<Domain>.<NAME>(...)`; the bare globals are gone too. |
+
+**`crates/romevi-script/src/presence.api.toml`** (9)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `ClearDiscordRichPresence` | S | `Discord.ClearPresence(player)`, `Discord.ClearDefaultPresence()` |  |
+| `SetDiscordAppId` | S | `Discord.SetPresence(player, { appId = ... })` | For everyone: `Discord.SetDefaultPresence`. |
+| `SetDiscordRichPresenceAction` | S | `Discord.SetPresence(player, { buttons = { ... } })` |  |
+| `SetDiscordRichPresenceAsset` | S | `Discord.SetPresence(player, { largeImage = ... })` |  |
+| `SetDiscordRichPresenceAssetSmall` | S | `Discord.SetPresence(player, { smallImage = ... })` |  |
+| `SetDiscordRichPresenceAssetSmallText` | S | `Discord.SetPresence(player, { smallText = ... })` |  |
+| `SetDiscordRichPresenceAssetText` | S | `Discord.SetPresence(player, { largeText = ... })` |  |
+| `SetDiscordRichPresenceDetails` | S | `Discord.SetPresence(player, { details = ... })` |  |
+| `SetRichPresence` | S | `Discord.SetPresence(player, { state = ... })` |  |
+
+**`crates/romevi-server/src/resources/vehicles.api.toml`** (31)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `CreateVehicle` | S | `Vehicle.Create(model, position, heading?)` |  |
+| `DeleteEntity` | S | `entity:Delete()` |  |
+| `DoesEntityExist` | S | `entity:Exists()` | By id: `Entity.Get(id) ~= nil`. A player: `player:IsConnected()`. |
+| `GetAllVehicles` | S | `Vehicle.All()` |  |
+| `GetEntityCreator` | S | `entity:GetCreator()` |  |
+| `GetEntityHeading` | S | `entity:GetHeading()` |  |
+| `GetEntityModel` | S | `entity.Model` |  |
+| `GetEntityPopulationType` | S | `entity:IsFromStreets()` | A boolean, not 5 and 7. |
+| `GetEntitySpeed` | S | `entity:GetSpeed()` |  |
+| `GetEntityType` | S | `entity.Kind` | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |
+| `GetEntityVelocity` | S | `entity:GetVelocity()` |  |
+| `GetIsVehicleEngineRunning` | S | `vehicle:IsEngineOn()` |  |
+| `GetPedInVehicleSeat` | S | `vehicle:GetOccupant(seat)` | A `Player`, a `Ped` or nil. |
+| `GetPedVehicleSeat` | S | `player:GetSeat()`, `ped:GetSeat()` |  |
+| `GetVehicleBodyHealth` | S | `vehicle:GetBodyHealth()` |  |
+| `GetVehicleDoorLockStatus` | S | `vehicle:IsLocked()` |  |
+| `GetVehicleEngineHealth` | S | `vehicle:GetEngineHealth()` |  |
+| `GetVehiclePedIsIn` | S | `player:GetVehicle()`, `ped:GetVehicle()` | nil for none, not 0. |
+| `IsVehicleDestroyed` | S | `vehicle:IsDestroyed()` |  |
+| `NetworkGetEntityOwner` | S | `entity:GetSimulator()` | A `Player` or nil, not -1. |
+| `SetEntityHeading` | S | `entity:SetHeading(heading)` |  |
+| `SetEntityOrphanMode` | S | `entity:SetLifetime(mode)` | `'resource'`, `'creator'` or `'forever'`, not 0, 1 and 2. |
+| `SetEntityVelocity` | S | `entity:SetVelocity(velocity)` |  |
+| `SetPedIntoVehicle` | S | `player:PutInVehicle(vehicle, seat?)`, `ped:PutInVehicle(vehicle, seat?)` |  |
+| `SetStreetModelAllowed` | S | `Streets.SetModelAllowed(model, allowed)` |  |
+| `SetVehicleBodyHealth` | S | `vehicle:SetBodyHealth(health)` |  |
+| `SetVehicleDoorsLocked` | S | `vehicle:SetLocked(locked)` | A boolean, not 1 and 2. |
+| `SetVehicleEngineHealth` | S | `vehicle:SetEngineHealth(health)` |  |
+| `SetVehicleEngineOn` | S | `vehicle:SetEngineOn(on)` |  |
+| `TaskLeaveVehicle` | S | `player:LeaveVehicle()`, `ped:LeaveVehicle()` |  |
+| `WreckVehicle` | S | `vehicle:Destroy()` |  |
+
+**`crates/romevi-server/src/resources/buckets.api.toml`** (14)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `DeleteRoutingBucket` | S | `bucket:Close()` |  |
+| `FreezeRoutingBucketTime` | S | `bucket:SetTimeFrozen(frozen)` |  |
+| `GetEntityRoutingBucket` | S | `entity:GetBucket()` |  |
+| `GetPlayerRoutingBucket` | S | `player:GetBucket()` | A `Bucket`. |
+| `GetPlayersInRoutingBucket` | S | `bucket:GetPlayers()` |  |
+| `GetRoutingBucketTime` | S | `bucket:GetTime()` |  |
+| `GetRoutingBucketWeather` | S | `bucket:GetWeather()` |  |
+| `GetRoutingBuckets` | S | `Bucket.All()` |  |
+| `SetEntityRoutingBucket` | S | `entity:SetBucket(bucket)` |  |
+| `SetPlayerRoutingBucket` | S | `player:SetBucket(bucket)` |  |
+| `SetRoutingBucketEntityLockdownMode` | S | `bucket:SetEntityLockdown(mode)` |  |
+| `SetRoutingBucketPopulationEnabled` | S | `bucket:SetPopulationEnabled(enabled)` |  |
+| `SetRoutingBucketTime` | S | `bucket:SetTime(hour, minute)` |  |
+| `SetRoutingBucketWeather` | S | `bucket:SetWeather(weather)` | The weather's name or its hash. |
+
+**`crates/romevi-script/src/ingame/server.api.toml`** (13)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `DisableControls` | S | `player:DisableControls(controls, pad?)` | No `-1`: call it per player. |
+| `InGameFunction` | S | `InGameFunction(fn)` | Unchanged. |
+| `InGameFunction:run` | S | `fn:Run(player, ...)`, `fn:RunForAll(...)` | `RunForAll` replaces `run(-1, ...)`. |
+| `Preload` | S | `player:Preload(what)` | No `-1`: call it per player. |
+| `RegisterKeyMapping` | S | `Key.OnPressed(key, fn)`, `Key.OnReleased(key, fn)` | No event name, description or mapper. |
+| `Task:await` | S | `task:Await()` |  |
+| `Task:cancel` | S | `task:Cancel()` |  |
+| `Task:onDone` | S | `task:Then(onDone?, onFailed?)` | A task is a promise. |
+| `Task:onReport` | S | `task:OnReport(fn)` |  |
+| `Task:send` | S | `task:Send(data)` |  |
+| `TaskGroup:cancel` | S | `group:Cancel()` |  |
+| `TaskGroup:onReport` | S | `group:OnReport(fn)` | The handler gets `player, data`. |
+| `TaskGroup:send` | S | `group:Send(data)` |  |
+
+**`crates/romevi-server/src/resources/storage.api.toml`** (9)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `GetGameMode` | S | removed | It only ever said `free-roam`: modes are resources. |
+| `GetResourceKvp` | S | `Storage.Get(key)` |  |
+| `MySQL` | S | `Database` | The group. |
+| `MySQL.insert` | S | `Database.Insert(sql, params?)` |  |
+| `MySQL.query` | S | `Database.Query(sql, params?)` | One form: it returns the rows. No `.await`, no callback. |
+| `MySQL.scalar` | S | `Database.Scalar(sql, params?)` |  |
+| `MySQL.transaction` | S | `Database.Transaction(statements)` | Each statement is `{ sql = ..., params = ... }`. |
+| `MySQL.update` | S | `Database.Execute(sql, params?)` |  |
+| `SetResourceKvp` | S | `Storage.Set(key, value)` | Takes any JSON value, not only text. |
+
+**`crates/romevi-script/src/profiles.api.toml`** (1)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `GetPlayerProfile` | S | `player:GetProfile(fields)` | Returns a promise of `{ shared, refused }`. |
+
+**`crates/romevi-script/src/http.api.toml`** (2)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `PerformHttpRequest` | S | `Http.Request(options):Then(fn)` | Also `Http.Get`, `Http.Post`. One response table. |
+| `PerformHttpRequestAwait` | S | `Http.Request(options):Await()` |  |
+
+**`crates/romevi-script/src/nui.api.toml`** (6)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `RegisterNUICallback` | SIL | `Nui.OnCallback(name, fn)` | The handler gets `player, data` (in a game: `data`) and answers by returning. |
+| `RegisterNuiCallback` | SL | `Nui.OnCallback(name, fn)` | A second name for the same thing. |
+| `SendNUIMessage` | S | `Nui.Send(player, data)`, `Nui.SendAll(data)` | `SendAll` replaces `-1`. |
+| `SetNuiFocus` | S | `Nui.SetFocus(player, focus, cursor?)` | No `-1`. |
+| `SendNUIMessage` | IL | `Nui.Send(data)` | In a game. |
+| `SetNuiFocus` | IL | `Nui.SetFocus(focus, cursor?)` | In a game. |
+
+**`crates/romevi-script/src/ingame/game.api.toml`** (5)
+
+| Today | Where | New home | Note |
+| --- | --- | --- | --- |
+| `IsKeyDown` | I | `Key.IsDown(key)` | In a game. |
+| `IsKeyJustPressed` | I | `Key.WasPressed(key)` | In a game. |
+| `IsKeyJustReleased` | I | `Key.WasReleased(key)` | In a game. |
+| `OnMessage` | I | `Server.OnMessage(fn)` | In a game. |
+| `Report` | I | `Server.Report(data)` | In a game. |
+
+### 2.2 Classes (7)
+
+| Today | New home | Note |
+| --- | --- | --- |
+| `InGameFunction` | `InGameFunction` | Methods in PascalCase. |
+| `Promise` | `Promise` | `state` and `value` become `promise:GetState()` and `promise:Await()`. |
+| `Task` | `Task` | A `Promise` with `Send`, `OnReport`, `Cancel`; `player` becomes `task.Player`, `state` `task:GetState()`. |
+| `TaskGroup` | `TaskGroup` |  |
+| `vector2` | `Vector2` | `#v` becomes `v:Length()`. |
+| `vector3` | `Vector3` | `#v` becomes `v:Length()`; `.xy` becomes `v:ToVector2()`. |
+| `vector4` | `Vector4` | `.xy` and `.xyz` become `v:ToVector2()` and `v:ToVector3()`. |
+
+### 2.3 Events (43)
+
+The 28 events resources hear become hooks. `source` is gone from all of them: the player it named
+is an argument, or a field (`reporter`) where there may be none.
+
+| Event today | Heard by | New home | Note |
+| --- | --- | --- | --- |
+| `onResourceStart` | resources | `Resource.OnStarted(fn(name))` |  |
+| `onResourceStop` | resources | `Resource.OnStopping(fn(name))` | The one hook whose handler cannot wait. |
+| `playerDropped` | resources | `Player.OnLeft(fn(player, reason))` |  |
+| `playerJoining` | resources | `Player.OnJoining(fn(player))` |  |
+| `romevi:commandReply` | resources | `Command.OnReply(fn(player, text))` |  |
+| `romevi:enteredVehicle` | resources | `Vehicle.OnEntered(fn(vehicle, player, seat, fromSeat))` |  |
+| `romevi:enteringVehicle` | resources | `Vehicle.OnEntering(fn(vehicle, player, seat))` | Asks. |
+| `romevi:entityCreated` | resources | `Entity.OnCreated(fn(entity, creator))` | `creator` is a `Player`, a resource's name or nil. |
+| `romevi:entityRemoved` | resources | `Entity.OnRemoved(fn(entity, reason))` |  |
+| `romevi:entitySimulatorChanged` | resources | `Entity.OnSimulatorChanged(fn(entity, simulator, previous))` | Players or nil. The generation count is not handed over. |
+| `romevi:explosion` | resources | `World.OnExplosion(fn(explosion))` | `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`. |
+| `romevi:fire` | resources | `World.OnFire(fn(fire))` | `fire = { position, owner, player, vehicle, weapon, reporter }`. |
+| `romevi:leftVehicle` | resources | `Vehicle.OnLeft(fn(vehicle, player, seat))` |  |
+| `romevi:pedDamaged` | resources | `Ped.OnDamaged(fn(ped, hit))` | `hit = { attacker, weapon, damage, health, bone }`. |
+| `romevi:pedDied` | resources | `Ped.OnDied(fn(ped, death))` | `death = { killer, weapon }`; `killer` is a `Player`, a `Ped` or nil. |
+| `romevi:pedLeftVehicle` | resources | `Vehicle.OnPedLeft(fn(vehicle, ped, seat))` |  |
+| `romevi:pedTaskEnded` | resources | `Ped.OnTaskEnded(fn(ped, task, number))` |  |
+| `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
+| `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
+| `romevi:pickupRespawned` | resources | `Pickup.OnRespawned(fn(pickup))` |  |
+| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))` | `hit = { attacker, weapon, damage, health, bone, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
+| `romevi:playerDied` | resources | `Player.OnDied(fn(player, death))` | `death = { killer, weapon }`; `killer` is a `Player` or nil. |
+| `romevi:playerSpawned` | resources | `Player.OnSpawned(fn(player))` | The token is not handed over. |
+| `romevi:projectile` | resources | `World.OnProjectile(fn(player, projectile))` | `projectile = { id, weapon, position, velocity }`. |
+| `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
+| `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
+| `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
+| `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
+| `romevi:teleport` | game | internal: not part of the API | As above. |
+| `romevi:world` | game | internal: not part of the API | The server's word to the games' framework. No script hears it. |
+| `romevi:blastRefused` | internal | internal: not part of the API |  |
+| `romevi:command` | internal | removed | Only a client script's `ExecuteCommand` sent it. |
+| `romevi:damage` | internal | internal: not part of the API |  |
+| `romevi:pickup` | internal | internal: not part of the API |  |
+| `romevi:proposal` | internal | internal: not part of the API |  |
+| `romevi:refused` | internal | internal: not part of the API |  |
+| `romevi:relationships` | internal | internal: not part of the API |  |
+| `romevi:seat` | internal | internal: not part of the API |  |
+| `romevi:seatOrder` | internal | internal: not part of the API |  |
+| `romevi:spawn` | internal | internal: not part of the API |  |
+| `romevi:spawned` | internal | internal: not part of the API |  |
+| `romevi:street` | internal | internal: not part of the API |  |
+| `romevi:streets` | internal | internal: not part of the API |  |
+
+### 2.4 Manifest keys (41)
+
+| Key today | Today | New | Note |
+| --- | --- | --- | --- |
+| `after_level_meta` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `author` | ignored | `author` | Text for people. |
+| `before_level_meta` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `client_scripts` (`client_script`) | read | removed | Client scripts are gone. |
+| `clr_disable_task_scheduler` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `convar_category` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `data_file` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `dependencies` (`dependency`) | read | `dependencies` (`dependency`) |  |
+| `dependency_escrow` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `description` | ignored | `description` | Text for people; `resources` shows it. |
+| `disable_lazy_natives` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `escrow_ignore` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `export` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `exports` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `files` (`file`) | read | `files` (`file`) | No longer sent to players for scripts; a page's files still are. |
+| `fx_version` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `game` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `games` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `legacy_client_scripts` | read | removed | Client scripts are gone. |
+| `loadscreen` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `loadscreen_cursor` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `loadscreen_manual_shutdown` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `lua54` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `name` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `node_version` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `provide` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `provides` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `rdr3_warning` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `replace_level_meta` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `repository` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `server_export` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `server_exports` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `server_only` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `server_scripts` (`server_script`) | read | `scripts` (`script`) | There is one kind of script. |
+| `shared_scripts` (`shared_script`) | read | removed | List them first in `scripts`. |
+| `this_is_a_map` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `ui_page` | read | `ui_page` |  |
+| `ui_sites` (`ui_site`) | read | `ui_sites` (`ui_site`) |  |
+| `use_experimental_fxv2_oal` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `use_fxv2_oal` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
+| `version` | ignored | `version` | Text for people. |
+
+### 2.5 Natives (one rule for 6,829)
+
+| Today | New | Note |
+| --- | --- | --- |
+| `InvokeNative(player, 'NAME', ...)`, `AwaitNative(player, 'NAME', ...)` | `player.Native.<Domain>.NAME(...)`, `player.Native.Await.<Domain>.NAME(...)` | 6,816 callable natives, each under its one domain. |
+| `NAME(...)` as a global in an in-game function | `Native.<Domain>.NAME(...)` | |
+| The `PascalCase` spelling of each native (`SetPedArmour`) | removed | One spelling: the game's. |
+| The 465 natives' older names (aliases) | removed as callable names | Search still finds the native by them. |
+| A call by hash (`0x...`) | removed | A native without a name is not in the API: 11 unnamed ones, and the 2 that crash the game on purpose. |
+
+---
+
+## 3. Classes and groups
+
+Every class and group in full. In the signatures `?` marks an optional argument, `A|B` a choice,
+`T[]` a list. **New** marks what the server cannot do today (section 11 says in which phase it is
+built); everything else is today's behaviour under its new name. Limits are today's unless said.
+
+Shared argument types:
+
+| Type | Accepts |
+| --- | --- |
+| `position` | A `Vector3`, a `Vector4` (its `w` is ignored unless said), or a table with `x`, `y`, `z`. |
+| `model` | A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`). |
+| `weapon` | A weapon's `WEAPONSPEC_` name or its 32-bit hash. |
+| `bucket` | A `Bucket` or its number, 0 to 4294967295. |
+| `target` | A `Player`, a `Ped` or a `Vehicle`, or its id. |
+
+### 3.1 `Player`
+
+A player connected to the server. Server scripts only.
+
+| Find | Returns | Meaning |
+| --- | --- | --- |
+| `Player.Get(id)` | `Player?` | The player with this id; nil when there is none. |
+| `Player.GetByAccount(account)` | `Player?` | The connected player of this portal account. **New.** |
+| `Player.All()` | `Player[]` | Every player in the server's world, by id. |
+| `Player.Count()` | `integer` | How many there are. **New.** |
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `player.Id` | `integer` | The server's id for this connection. |
+| `player.Name` | `string` | Their name. |
+| `player.Account` | `string` | Their portal account (`account:3f2a-77`): the same on every server and across name changes. Save a player's data under it. |
+| `player.Native` | natives | The natives of this player's game (section 4.5). |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `player:IsConnected()` | `boolean` | Whether they are still here. |
+| `player:GetIdentifiers()` | `string[]` | Their identifiers, the account first. Put `identifier.` in front of one to name the player in an ACE. |
+| `player:IsAdmin()` | `boolean` | Whether they are in `group.admin`. |
+| `player:IsAllowed(object)` | `boolean` | Whether they are allowed an ACE object (`'command.kick'`). |
+| `player:Kick(reason)` | `boolean` | Disconnects them; the text is shown to them. |
+| `player:RunCommand(line)` | `boolean` | Runs a command line as this player, with their permissions. |
+| `player:Spawn(position, heading?)` | `boolean` | Orders their game to put them in the world there. `Player.OnSpawned` follows when the game has. Also brings a dead player back. A `Vector4` gives the heading. |
+| `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
+| `player:IsSpawned()` | `boolean` | Whether they are in the world. **New.** |
+| `player:GetPosition()` | `Vector3?` | Where they are; nil before their game reported. |
+| `player:SetPosition(position)` | `boolean, reason?` | Moves them: their game is ordered to. `not-spawned`. |
+| `player:GetHealth()` | `number?` | Their health. |
+| `player:SetHealth(health)` | `boolean, reason?` | Sets it, at most their maximum. 0 kills them (nobody's kill). `dead`, `not-spawned`. |
+| `player:IsDead()` | `boolean` | Whether they are dead; false before their game reported. |
+| `player:GetArmour()` | `number` | Their armour. **New.** |
+| `player:SetArmour(armour)` | `boolean, reason?` | Sets it, 0 to 100. The server keeps it and their game applies it. **New.** |
+| `player:GiveWeapon(weapon)` | `boolean, reason?` | Puts this weapon in their hands: one weapon, as a ped has. **New.** |
+| `player:RemoveWeapon()` | `boolean` | Takes the weapon the server gave. **New.** |
+| `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
+| `player:SetTeam(team?)` | `boolean` | Their team, for friendly fire: a name of 1 to 64 bytes, or nil for none. |
+| `player:GetTeam()` | `string?` | Their team. **New.** |
+| `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
+| `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
+| `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
+| `player:GetVehicle()` | `Vehicle?` | The vehicle they sit in. |
+| `player:GetSeat()` | `integer?` | The seat they sit in. |
+| `player:PutInVehicle(vehicle, seat?)` | `boolean, reason?` | Seats them at once (the driver's seat if left out); whoever had the seat is put out. `bucket`, `too-far`. |
+| `player:LeaveVehicle()` | `boolean` | Orders them out of their vehicle. |
+| `player:GetProfile(fields)` | `Promise` | Asks the portal for fields of their profile (3.1.1). |
+| `player:Preload(what)` | `Task` | Loads models, animation dictionaries and collision in their game (5.5). |
+| `player:DisableControls(controls, pad?)` | `Task` | Disables game controls in their game until the task is cancelled (5.5). |
+
+A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
+entity argument, as a ped's target, as an argument of an in-game function. There is no separate
+"player ped" to ask for.
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
+| `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
+| `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
+| `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
+| `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon }`: `killer` a `Player`, a `Ped` or nil. |
+
+#### 3.1.1 Profiles
+
+`player:GetProfile({ 'username', 'avatar' })` returns a promise of
+`{ shared = { username = 'ana' }, refused = { 'avatar' } }`. The fields are `avatar`, `username`,
+`nickname`, `email` and `about`. The values come from the portal, never from the player's PC; the
+player decides field by field for this server, is asked at most once per field in a play session,
+and has two minutes to answer. A shared but empty field is `''`. The promise rejects only when the
+portal cannot be reached. The consent rules are today's and are not changed by this design.
+
+### 3.2 `Entity`
+
+What vehicles, peds, objects and pickups have in common. Each of them is an `Entity`: everything
+here works on all four. Players are not entities. Server scripts only.
+
+| Find | Returns | Meaning |
+| --- | --- | --- |
+| `Entity.Get(id)` | `Vehicle\|Ped\|Object\|Pickup\|nil` | The entity with this id, as an object of its own class. |
+| `Entity.All()` | `Entity[]` | Every shared entity. **New.** |
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `entity.Id` | `integer` | Its id, the same in every resource. |
+| `entity.Kind` | `string` | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |
+| `entity.Model` | `integer` | Its 64-bit model key. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `entity:Exists()` | `boolean` | Whether it is still in the world. |
+| `entity:Delete()` | `boolean` | Removes it for everyone. |
+| `entity:GetPosition()` | `Vector3?` | Where it is. |
+| `entity:SetPosition(position)` | `boolean, reason?` | Puts it there in every game. |
+| `entity:GetHeading()` | `number?` | Its heading. |
+| `entity:SetHeading(heading)` | `boolean, reason?` | Turns it. |
+| `entity:GetVelocity()` | `Vector3?` | Its velocity. |
+| `entity:SetVelocity(velocity)` | `boolean, reason?` | Sets it. |
+| `entity:GetSpeed()` | `number?` | Its speed. |
+| `entity:GetBucket()` | `Bucket?` | The routing bucket it is in. |
+| `entity:SetBucket(bucket)` | `boolean` | Moves it to another bucket. |
+| `entity:GetCreator()` | `Player\|string\|nil` | The player who brought it in, the name of the resource that created it, or nil for one of the streets' own. |
+| `entity:GetSimulator()` | `Player?` | The player whose game simulates it now. |
+| `entity:IsFromStreets()` | `boolean` | Whether it came from the game's own traffic and pedestrians. |
+| `entity:SetLifetime(mode)` | `boolean` | When it leaves by itself. `'resource'` (the default): when abandoned and when its resource stops. `'creator'`: also when the player who brought it in leaves. `'forever'`: only when a resource deletes it. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Entity.OnCreated(fn)` | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
+| `Entity.OnRemoved(fn)` | `fn(entity, reason)` | It left. `reason`: `'deleted'`, `'abandoned'`, `'owner-left'`, `'resource-stopped'`, `'dead'`, `'collected'`, `'unseen'` or `'bucket-closed'`. The object's properties still read. |
+| `Entity.OnSimulatorChanged(fn)` | `fn(entity, simulator, previous)` | Another game simulates it now. Both are a `Player` or nil. |
+
+### 3.3 `Vehicle`
+
+A shared vehicle. An `Entity`. Every game within range shows it; the game of its driver simulates
+it.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `Vehicle.Create(model, position, heading?)` | `Vehicle` | A new vehicle. Raises when the server or the resource is at its entity limit, or the place is off the map. |
+| `Vehicle.Get(id)` | `Vehicle?` | The vehicle with this id. |
+| `Vehicle.All()` | `Vehicle[]` | Every shared vehicle. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `vehicle:GetEngineHealth()` | `number?` | Its engine's health. |
+| `vehicle:SetEngineHealth(health)` | `boolean, reason?` | Sets it. |
+| `vehicle:GetBodyHealth()` | `number?` | Its body's health. |
+| `vehicle:SetBodyHealth(health)` | `boolean, reason?` | Sets it. |
+| `vehicle:IsEngineOn()` | `boolean` | Whether the engine runs. |
+| `vehicle:SetEngineOn(on)` | `boolean, reason?` | Starts or stops it. |
+| `vehicle:IsLocked()` | `boolean` | Whether it is locked. |
+| `vehicle:SetLocked(locked)` | `boolean` | Locks or unlocks it: a locked vehicle's seats are refused to anyone outside. |
+| `vehicle:Destroy()` | `boolean` | Wrecks it; it stays in the world as a wreck. |
+| `vehicle:IsDestroyed()` | `boolean` | Whether it is a wreck. |
+| `vehicle:GetOccupant(seat)` | `Player\|Ped\|nil` | Who sits in a seat. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Vehicle.OnProposed(fn)` | `fn(player, proposal)` | **Asks.** A player's game wants to share a car it drove off in from the streets. `proposal = { model, position, heading }`. Return `false` to refuse. |
+| `Vehicle.OnEntering(fn)` | `fn(vehicle, player, seat)` | **Asks.** A player is about to take a seat. Return `false` to refuse. |
+| `Vehicle.OnEntered(fn)` | `fn(vehicle, player, seat, fromSeat)` | A player sits in a seat. `fromSeat` is the seat they moved from inside the vehicle, or nil. |
+| `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
+| `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
+| `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+
+### 3.4 `Ped`
+
+A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `Ped.Create(model, position, heading?)` | `Ped` | A new ped with all its health. Raises as `Vehicle.Create` does. |
+| `Ped.CreateInVehicle(model, vehicle, seat?)` | `Ped` | A new ped already seated (the driver's seat if left out). Raises when the seat is taken. |
+| `Ped.Get(id)` | `Ped?` | The ped with this id. |
+| `Ped.All()` | `Ped[]` | Every shared ped. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `ped:GetHealth()` | `number?` | Its health. |
+| `ped:SetHealth(health)` | `boolean, reason?` | Sets it; 0 kills it. `dead`. |
+| `ped:GetMaxHealth()` | `number?` | Its maximum health. |
+| `ped:SetMaxHealth(max)` | `boolean` | Sets it, up to 1000. |
+| `ped:GetArmour()` | `number?` | Its armour. |
+| `ped:SetArmour(armour)` | `boolean` | Sets it, 0 to 100. |
+| `ped:IsDead()` | `boolean` | Whether it is dead or dying. |
+| `ped:IsInvincible()` | `boolean` | Whether hits leave its health alone. |
+| `ped:SetInvincible(on)` | `boolean` | Makes it so. |
+| `ped:IsFrozen()` | `boolean` | Whether it is held in place. |
+| `ped:SetFrozen(on)` | `boolean` | Holds it in place, or lets it go. |
+| `ped:GiveWeapon(weapon)` | `boolean` | The weapon it holds: one. |
+| `ped:RemoveWeapon()` | `boolean` | Takes it. |
+| `ped:GetWeapon()` | `integer?` | The hash of the weapon it holds, or nil. |
+| `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
+| `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
+| `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |
+| `ped:GetSeat()` | `integer?` | The seat it sits in. |
+| `ped:PutInVehicle(vehicle, seat?)` | `boolean, reason?` | Seats it at once. `taken`, `bucket`. |
+
+Orders. A ped has one task at a time: a new order replaces the one before. The game of the player
+who simulates the ped carries it out. Each returns `true`, or `false, reason` (`dead`, `taken`).
+
+| Order | Meaning |
+| --- | --- |
+| `ped:StandStill()` | Stands where it is. |
+| `ped:Wander()` | Walks around as the streets' people do. |
+| `ped:GoTo(position, speed?)` | Goes there by whatever way it finds. `speed` 1 walks (the default), 2 runs. |
+| `ped:Follow(target, distance?, speed?)` | Follows a player, a ped or a vehicle, `distance` metres behind (1 if left out), until another order. |
+| `ped:FollowAtOffset(target, offset, speed?)` | Follows keeping to an offset from it: a `Vector3` of metres to the right, ahead and up. |
+| `ped:EnterVehicle(vehicle, seat?)` | The seat is the ped's at once (refused when taken), and it gets in. |
+| `ped:LeaveVehicle()` | Gets out. |
+| `ped:PlayAnimation(dictionary, name, options?)` | Plays a clip, by the game's dictionary and clip names. `options = { duration, flags, aiFlags }`: milliseconds, and the game's two flag sets, each passed as it is. |
+| `ped:Attack(target)` | Fights a player or another ped. Its game decides how; the server decides what its hits do. |
+| `ped:ClearTask()` | Stops what it does. |
+| `ped:GetTask()` | Returns `name, number, ended`: `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`, `'animation'` or `'combat'`; a count of the orders it was given; and whether this one ended. Nil when it has none. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Ped.OnDamaged(fn)` | `fn(ped, hit)` | The server lowered its health. `hit = { attacker, weapon, damage, health, bone }`. |
+| `Ped.OnDied(fn)` | `fn(ped, death)` | It died. `death = { killer, weapon }`. |
+| `Ped.OnTaskEnded(fn)` | `fn(ped, task, number)` | Its task ended: the task's name and its number, as `ped:GetTask()` gives them. |
+
+### 3.5 `Object`
+
+A shared object: a prop every game shows in the same place. An `Entity`.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `Object.Create(model, position)` | `Object` | A new object, exactly there. Raises as `Vehicle.Create` does. |
+| `Object.Get(id)` | `Object?` | The object with this id (a `Pickup` for a pickup). |
+| `Object.All()` | `Object[]` | Every shared object, pickups among them. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `object:IsFrozen()` | `boolean` | Whether it is held in place. |
+| `object:SetFrozen(on)` | `boolean` | Holds it in place, or lets physics have it. |
+
+### 3.6 `Pickup`
+
+An object a player takes by walking into it. An `Object`. What it gives is the resource's to
+decide, in `Pickup.OnCollected`.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `Pickup.Create(model, position, respawnMs?)` | `Pickup` | A new pickup. After it is taken it is hidden and comes back after `respawnMs`; without one it leaves the world. |
+| `Pickup.Get(id)` | `Pickup?` | The pickup with this id. |
+| `Pickup.All()` | `Pickup[]` | Every pickup. **New.** |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `pickup:IsAvailable()` | `boolean` | Whether it is there to take now. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Pickup.OnPickingUp(fn)` | `fn(pickup, player)` | **Asks.** A player in the world, alive and within 3 m, claims it. Return `false` to refuse. |
+| `Pickup.OnCollected(fn)` | `fn(pickup, player)` | The player has it: give them what it is for. |
+| `Pickup.OnRespawned(fn)` | `fn(pickup)` | It is back. |
+
+### 3.7 `Bucket`
+
+A routing bucket: a separate copy of the world. Players and entities in different buckets do not
+see or touch each other. Bucket 0 is where everyone starts; it follows the server's clock and
+weather and cannot be closed.
+
+| Find | Returns | Meaning |
+| --- | --- | --- |
+| `Bucket.Get(number)` | `Bucket` | The bucket with this number. Always an object: a bucket needs no creating, it opens when something is put in it or set on it. |
+| `Bucket.All()` | `Bucket[]` | The open buckets. |
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `bucket.Id` | `integer` | Its number. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `bucket:IsOpen()` | `boolean` | Whether it holds anything or has settings. **New.** |
+| `bucket:GetPlayers()` | `Player[]` | The players in it. |
+| `bucket:SetPopulationEnabled(enabled)` | `boolean` | Whether its players' streets have the game's own traffic and pedestrians. |
+| `bucket:SetEntityLockdown(mode)` | `boolean` | What players may bring in. `'inactive'` (the default): cars they drive off in and their streets' population. `'relaxed'`: the population, no cars of their own. `'strict'`: only what resources make. |
+| `bucket:GetWeather()` | `integer?` | Its weather's hash. |
+| `bucket:SetWeather(weather)` | `boolean` | Sets its weather, by name (`'CLEAR'`) or hash. Not bucket 0. |
+| `bucket:GetTime()` | `integer, integer` | Its time of day: the hour and the minute. |
+| `bucket:SetTime(hour, minute)` | `boolean` | Sets it. Not bucket 0. |
+| `bucket:SetTimeFrozen(frozen)` | `boolean` | Stops or starts its clock. Not bucket 0. |
+| `bucket:Close()` | `boolean` | Moves its players to bucket 0, removes its entities and forgets its settings. Not bucket 0. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Bucket.OnClosed(fn)` | `fn(bucket)` | A bucket was closed. |
+
+Calling a "not bucket 0" method on bucket 0 is a mistake, and raises.
+
+### 3.8 `Door`
+
+A door of the map that the server keeps locked or unlocked for everyone. A resource names its
+doors; the names are its own.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `Door.Add(name, model, position)` | `Door` | Puts the map's door of this model at this place under the server's lock. Adding a name again moves that door. |
+| `Door.Get(name)` | `Door?` | This resource's door of that name. |
+| `Door.All()` | `Door[]` | This resource's doors. **New.** |
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `door.Name` | `string` | Its name. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `door:IsLocked()` | `boolean` | Whether it is locked. |
+| `door:SetLocked(locked)` | `boolean` | Locks or unlocks it; every game near it applies that. |
+| `door:Remove()` | `boolean` | Gives the door back to the game. |
+
+### 3.9 `RelationshipGroup`
+
+How groups of peds feel about each other. Players are in the group `PLAYER`.
+
+| Find or make | Returns | Meaning |
+| --- | --- | --- |
+| `RelationshipGroup.Create(name)` | `RelationshipGroup` | A new group, or the one of that name. |
+| `RelationshipGroup.Get(name)` | `RelationshipGroup?` | The group of that name or hash. |
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `group.Name` | `string` | Its name. |
+| `group.Hash` | `integer` | Its 32-bit hash, as natives want it. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `group:SetFeeling(other, feeling)` | `boolean` | How this group feels about another (one way): `'companion'`, `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'`. |
+| `group:GetFeeling(other)` | `string?` | That feeling, or nil when none was set. |
+| `group:ClearFeeling(other)` | `boolean` | Forgets it. |
+
+### 3.10 `Fight`
+
+The rules of fights: the server decides what every hit does.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Fight.SetWeaponDamage(weapon, damage?)` | `boolean` | A weapon's damage per hit, 0 to 1000 points of a 100-point bar; nil goes back to the server's table. |
+| `Fight.SetFriendlyFire(enabled)` | `boolean` | Whether players of the same team (`player:SetTeam`) can hurt each other. |
+| `Fight.AddSafeZone(name, position, radius)` | `boolean` | A sphere where nobody is hurt. Name of 1 to 64 bytes, radius up to 10000 m. The same name again moves it. |
+| `Fight.RemoveSafeZone(name)` | `boolean` | Removes it; false when there was none. |
+
+### 3.11 `World`
+
+Explosions, projectiles and fire.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `World.CreateExplosion(position, type, options?)` | `boolean` | An explosion of one of the game's types. `options = { scale, owner }`: scale 0 to 4 (1 if left out), and the player blamed. |
+| `World.StartFire(position, owner?)` | `boolean` | A fire on the ground. |
+| `World.SetExplosionAllowed(type, allowed)` | `boolean` | Whether players' games may cause an explosion type; `'all'` for every type. |
+| `World.SetExplosionDamage(type, damage?, radius?)` | `boolean` | A type's damage at its centre (0 to 1000 points) and reach (0.5 to 100 m); nil goes back to the server's table. |
+| `World.SetProjectileAllowed(weapon, allowed)` | `boolean` | Whether a weapon's rockets or grenades may be launched; `'all'` for every weapon. |
+| `World.SetFireAllowed(allowed)` | `boolean` | Whether players' games may start fires. |
+| `World.AddNoBlastZone(name, position, radius)` | `boolean` | A sphere where no explosion or fire is taken. |
+| `World.RemoveNoBlastZone(name)` | `boolean` | Removes it. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `World.OnExplosion(fn)` | `fn(explosion)` | The server took an explosion. `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`: `owner` the player blamed, `reporter` the player whose game reported it (nil when a resource made it), `projectile` true for a launch's detonation. |
+| `World.OnProjectile(fn)` | `fn(player, projectile)` | A player launched a rocket or threw a grenade. `projectile = { id, weapon, position, velocity }`. |
+| `World.OnFire(fn)` | `fn(fire)` | The server took a fire. `fire = { position, owner, player, vehicle, weapon, reporter }`: `player` the player set alight, nil for a fire on the ground. |
+
+### 3.12 `Streets`
+
+The game's own traffic and pedestrians, which each player's game proposes to share.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Streets.SetModelAllowed(model, allowed)` | `boolean` | Keeps a model out of the shared streets, or lets it back in. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Streets.OnProposed(fn)` | `fn(player, proposal)` | **Asks.** A player's game proposes a pedestrian or a car of the streets. `proposal = { model, kind, position }`, `kind` `'vehicle'` or `'ped'`. Return `false` to keep it out. Raised only while a resource has a handler. |
+
+### 3.13 `Server`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Server.GetSetting(name, default?)` | `string\|number\|boolean\|nil` | A `set` variable of `server.cfg`, or one of the shared world's settings. The result has the default's type: a number default gives a number, a boolean a boolean, a string or none a string. The default when it is not set or does not read as that type. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Server.OnTick(fn)` | `fn(elapsedMs)` | Every server tick, with the milliseconds since the one before. **New.** The server's own pace, at most 100 a second; not a clock. A handler that is still waiting when the next tick comes is not started again until it ends. |
+
+In an in-game function, `Server` is the way back to the server: `Server.Report(data)` and
+`Server.OnMessage(fn)` (section 5.3).
+
+### 3.14 `Resource`
+
+This resource, and its dealings with the others.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `Resource.Name` | `string` | This resource's name. Also in an in-game function. |
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Resource.LoadFile(path)` | `string?` | The text of one of this resource's own files, as its manifest lists them; nil when there is none. |
+| `Resource.Export(name, fn)` | | Offers a function to other resources. At most 128. |
+| `Resource.Import(resource)` | `table` | Another resource's exports, as a table of functions: `Resource.Import('bank').GetBalance(player)`. |
+| `Resource.IsAllowed(object)` | `boolean` | Whether this resource (`resource.<name>`) is allowed an ACE object. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Resource.OnStarted(fn)` | `fn(name)` | A resource started, this one included. |
+| `Resource.OnStopping(fn)` | `fn(name)` | A resource is stopping, this one included. The handler cannot wait. |
+
+Calls between resources:
+
+- Exports are called with a dot. There is no `self` and no resource-name argument.
+- Arguments and results cross between the two resources' Lua states: numbers, strings, booleans,
+  vectors and tables are copied; functions can be called back; API objects arrive as the other
+  resource's object for the same thing.
+- An export runs in the caller's thread, so it may wait, and the caller waits with it.
+- `Resource.Import` of a resource that is not running raises; so does calling an export of a
+  resource that has stopped since. Name the resource under `dependencies` in the manifest so it
+  starts first.
+- The table is live: an export added later is there.
+
+### 3.15 `Event`
+
+A resource's own events, between resources on the server. The server's own happenings are hooks,
+not events: no event name belongs to the server.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Event.On(name, fn)` | `Handler` | Hears an event: `fn(...)` gets what was emitted. Runs as a thread. |
+| `Event.Emit(name, ...)` | | Raises an event for every resource that hears it, this one included. Values cross as for exports. |
+
+Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). Nothing reaches a
+player's game or a page through events:
+
+| From | To | With |
+| --- | --- | --- |
+| Server script | Another resource | `Event.Emit`, or an export |
+| Server script | A page | `Nui.Send(player, data)` |
+| A page | Server script | `Nui.call(name, data)` in the page, heard by `Nui.OnCallback(name, fn)` |
+| Server script | A running in-game function | `task:Send(data)`, heard by `Server.OnMessage(fn)` |
+| An in-game function | Server script | `Server.Report(data)`, heard by `task:OnReport(fn)` |
+| An in-game function | Its page | `Nui.Send(data)`; the page's `Nui.call` is heard by `Nui.OnCallback` in the game |
+
+### 3.16 `Command`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Command.Register(name, handler, options?)` | | Adds a command the console and players can run. One word, up to 64 bytes. At most 64 per resource. |
+| `Command.Run(line)` | `boolean` | Runs a command line as this resource (`resource.<name>`). |
+
+`handler(player, args, raw, options)`: `player` is the `Player` who ran it, or nil for the console
+and for resources; `args` the words after the name; `raw` the whole line; `options` the
+`--options` given. It runs as a thread.
+
+`options` of `Command.Register`:
+
+| Field | Meaning |
+| --- | --- |
+| `restricted` | `true`: only for those allowed `command.<name>` (admins are). False if left out. |
+| `help` | What it does, for `help` and the console. |
+| `params` | A list of `{ name, type, optional, choices, help }`. `type` is `'string'` (the default), `'number'`, `'player'`, `'resource'`, `'boolean'` or `'text'` (the rest of the line, last only). A `'player'` param arrives as a `Player`. Wrong input is refused with the usage before the handler runs. |
+| `options` | A list of `{ name, value, help }`: `--name` flags, or `--name value` when `value` is set. |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Command.OnReply(fn)` | `fn(player, text)` | A command a player ran has something to tell them: a chat resource shows it. |
+
+### 3.17 `Permission`
+
+The server's ACE lists, which the owner writes in `server.cfg` and `permissions.cfg`. Scripts ask;
+they do not change them.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Permission.IsAllowed(principal, object)` | `boolean` | Whether a principal (`'group.mod'`, `'identifier.account:3f2a-77'`, `'resource.bank'`) is allowed an object. |
+
+For a player, `player:IsAllowed(object)` and `player:IsAdmin()`; for this resource,
+`Resource.IsAllowed(object)`.
+
+### 3.18 `Storage`
+
+A resource's own small values, kept across restarts in `db/framework.sqlite`. Each resource has
+its own keys.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Storage.Set(key, value)` | | Saves a value under a key: a string, a number, a boolean or a table, stored as JSON. Key up to 128 bytes, value up to 64 KiB encoded. `nil` removes the key. |
+| `Storage.Get(key)` | `any` | What was saved; nil when nothing is. |
+
+### 3.19 `Database`
+
+SQL, on the server's SQLite database. All of it returns at once: there is no callback and no
+awaiting form. SQL up to 64 KiB with `?` placeholders; a query has 100 ms and gives at most 4096
+rows. An SQL error raises.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Database.Query(sql, params?)` | `table[]` | The rows, each a table by column name. |
+| `Database.Scalar(sql, params?)` | `any` | The first column of the first row, or nil. |
+| `Database.Insert(sql, params?)` | `integer` | Runs an insert; the new row's id. |
+| `Database.Execute(sql, params?)` | `integer` | Runs any other statement; how many rows it changed. |
+| `Database.Transaction(statements)` | `boolean` | Runs up to 64 statements together, all or none. Each is `{ sql = '...', params = { ... } }`. |
+
+### 3.20 `Json`
+
+Also in an in-game function.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Json.Encode(value)` | `string` | The value as JSON. A vector becomes `{ "x": ..., "y": ..., "z": ... }`. An API object, a function or a cycle raises. |
+| `Json.Decode(text)` | `any` | The value of JSON text; raises when it is not JSON. |
+
+### 3.21 `Hash`
+
+Also in an in-game function.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Hash.Of(name)` | `integer` | The game's 32-bit hash of a name: weapons, relationship groups, controls, weather. |
+| `Hash.Model(name)` | `integer` | A model's 64-bit key: vehicles, peds, objects. Not the same number as `Hash.Of`. |
+
+### 3.22 `Thread`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Thread.Create(fn, ...)` | | Runs `fn(...)` as a new thread, from the next server tick. A resource has at most 128 threads; handlers that are waiting count. |
+| `Thread.Wait(ms?)` | | Pauses this thread; 0 or nothing waits for the next tick. Also in an in-game function, where the next tick is the next frame. |
+
+A thread may run 100,000 instructions between two waits; a loop that never waits is stopped with
+an error that says so.
+
+### 3.23 `Timer`
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Timer.After(ms, fn)` | `Timer` | Calls `fn()` once, after `ms`. |
+| `Timer.Every(ms, fn)` | `Timer` | Calls `fn()` every `ms` until cancelled. **New.** A call that is still waiting when the next is due is not started again until it ends. |
+| `Timer.Now()` | `integer` | Milliseconds since the server started. In an in-game function, the game's timer. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `timer:Cancel()` | `boolean` | Stops it; false when it had already ended. |
+| `timer:IsActive()` | `boolean` | Whether it will still call. |
+
+The function runs as a thread. A timer counts as one of the resource's threads.
+
+### 3.24 `Promise`
+
+A value that arrives later.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Promise.New(executor?)` | `Promise` | A new pending promise. `executor(resolve, reject)` is called at once, if given. |
+| `Promise.All(promises)` | `Promise` | Resolves with the list of every result, in order; rejects with the first failure. |
+| `Promise.First(promises)` | `Promise` | Settles as the first of them to settle does. |
+| `Promise.Map(items, fn)` | `Promise` | `Promise.All` of `fn(item)` for each item. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `promise:Resolve(...)` | | Settles it with values. Only the first `Resolve` or `Reject` counts. |
+| `promise:Reject(reason)` | | Settles it as failed. |
+| `promise:Then(onResolved?, onRejected?)` | `Promise` | Calls one of the two when it settles; returns a promise of what that returns. |
+| `promise:Await()` | the values | Waits in this thread until it settles; returns its values, or raises its reason. |
+| `promise:GetState()` | `string` | `'pending'`, `'resolved'` or `'rejected'`. |
+
+### 3.25 `Http`
+
+Requests from the server to the web. Each returns a promise of a **response**, and never rejects:
+no answer is a response too.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Http.Get(url, headers?)` | `Promise` | A `GET`. |
+| `Http.Post(url, body, headers?)` | `Promise` | A `POST`. A table body is sent as JSON, with `Content-Type: application/json`. |
+| `Http.Request(options)` | `Promise` | Any request. `options = { url, method, body, headers, followRedirects }`: `method` is `'GET'` if left out; `followRedirects = false` answers a redirect instead of following it. |
+
+The response:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `status` | `integer` | The HTTP status; 0 when there was no answer. |
+| `ok` | `boolean` | True for 200 to 299. |
+| `body` | `string?` | The body, whatever the status. Nil only when there was no answer. |
+| `headers` | `table` | Lower-case names; reading them in any case works. A header sent more than once is a list. |
+| `error` | `string?` | Why there was no answer: no such host, refused, timed out, too large, too many redirects. |
+
+Only `http://` and `https://`. A request has 30 seconds, a body up to 16 MiB and 5 redirects; a
+resource has 32 going at once and 256 waiting, and one more raises.
+
+Changed from today: the body is there for a status of 400 and more (today it is nil and the text
+comes as an error string).
+
+### 3.26 `Nui`
+
+A resource's page in a player's game (`ui_page` in the manifest).
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Nui.Send(player, data)` | `boolean` | Sends the player's page a message: its `Nui.onMessage` handler gets `data`. Sent as JSON, up to 256 KiB. |
+| `Nui.SendAll(data)` | | Sends it to the page of every player here now. |
+| `Nui.SetFocus(player, focus, cursor?)` | `boolean` | Gives the player's page the keyboard, and the mouse too with `cursor`; `false` gives them back to the game. |
+| `Nui.OnCallback(name, fn)` | `Handler` | Answers the page's `Nui.call(name, data)`. `fn(player, data)` gets the page's data; what it returns is the answer, as JSON. It runs as a thread, so it may wait before answering. Names of 1 to 64 characters; at most 256. |
+
+In an in-game function the same group has no player argument: `Nui.Send(data)`,
+`Nui.SetFocus(focus, cursor?)`, and `Nui.OnCallback(name, fn)` with `fn(data)`, which takes the
+page's calls of that name in that game while the function runs (at most 64).
+
+#### 3.26.1 In the page
+
+A page is ordinary HTML and JavaScript. ROME VI gives it one object, `Nui`. It is JavaScript, so
+its members are in JavaScript's casing:
+
+| Member | Meaning |
+| --- | --- |
+| `Nui.resource` | The resource's name. |
+| `Nui.call(name, data?)` | Calls the resource's callback `name` (`Nui.OnCallback` in Lua) with `data`; returns a promise of the answer, already parsed. Rejects when there is no such callback or its handler failed. |
+| `Nui.onMessage(fn)` | `fn(data)` gets each message the resource sends (`Nui.Send` in Lua). |
+
+```js
+Nui.onMessage((data) => { document.body.textContent = data.text })
+document.onclick = async () => { console.log(await Nui.call('clicked', { at: Date.now() })) }
+```
+
+A page's own files are relative paths. A page that wants a library ships it in `files`. The
+functions and addresses that pages had for compatibility are removed (7.1).
+
+### 3.27 `Discord`
+
+What a player's Discord profile shows while they play here. A presence is one table:
+
+| Field | Meaning |
+| --- | --- |
+| `appId` | Your own Discord application's id, 17 to 20 digits: its name shows as "Playing ...", and the images name its assets. |
+| `details` | The first line, 2 to 128 characters. |
+| `state` | The second line. |
+| `largeImage`, `largeText` | The large image's asset name, and its hover text. |
+| `smallImage`, `smallText` | The small image's. |
+| `buttons` | Up to two `{ label, url }`: label up to 32 characters, an `https://` URL up to 512. |
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Discord.SetPresence(player, presence)` | `boolean` | This resource's presence for one player. The table replaces what the resource set for them before. |
+| `Discord.SetDefaultPresence(presence)` | | This resource's presence for everyone, now and later. A player's own fields win over it. |
+| `Discord.ClearPresence(player)` | `boolean` | Removes what this resource set for a player. |
+| `Discord.ClearDefaultPresence()` | | Removes what it set for everyone. |
+
+Between resources, the later name in alphabetical order wins a field both set.
+
+### 3.28 `Key`
+
+Keys of the player's keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or
+a Windows virtual key number. Nothing is pressed while a page has the keyboard or the game is not
+in front.
+
+On the server:
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `Key.OnPressed(key, fn)` | `fn(player)` | A player pressed the key. For every player, now and later. **New** in this form. |
+| `Key.OnReleased(key, fn)` | `fn(player)` | A player let it go. |
+
+In an in-game function, every frame:
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `Key.IsDown(key)` | `boolean` | Whether it is held now. |
+| `Key.WasPressed(key)` | `boolean` | Whether it went down since the frame before. |
+| `Key.WasReleased(key)` | `boolean` | Whether it went up since the frame before. |
+
+### 3.29 `InGameFunction`, `Task`, `TaskGroup`
+
+Code of the resource that runs in a player's game. Section 5 has the rules; these are the classes.
+
+| Make | Returns | Meaning |
+| --- | --- | --- |
+| `InGameFunction(fn)` | `InGameFunction` | Marks a function of the resource's script as one that runs in players' games. Only while the resource loads. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `fn:Run(player, ...)` | `Task` | Runs it in one player's game, as a thread there, with these arguments. |
+| `fn:RunForAll(...)` | `TaskGroup` | Runs it in every player's game, and in the game of each player who joins later. |
+
+A `Task` is a `Promise`: everything in 3.24 works on it. It resolves with what the function
+returned and rejects with its error.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `task.Player` | `Player` | The player whose game runs it. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `task:Await()` | the values | Waits until the function ends in the game; returns what it returned. |
+| `task:Then(onDone?, onFailed?)` | `Promise` | Without waiting. |
+| `task:OnReport(fn)` | `Task` | `fn(data)` gets each `Server.Report(data)` of the run. |
+| `task:Send(data)` | `Task` | Hands the running function `data`: its `Server.OnMessage` handler gets it. |
+| `task:Cancel()` | `boolean` | Stops the run in the game. |
+| `task:GetState()` | `string` | `'pending'` while it runs, then `'resolved'` or `'rejected'`. |
+
+A `TaskGroup` is the runs of one function in everyone's games. It is not a promise: it has no end.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `group:OnReport(fn)` | `TaskGroup` | `fn(player, data)` gets each report, with the player it came from. |
+| `group:Send(data)` | `TaskGroup` | Sends `data` to every run. |
+| `group:Cancel()` | `boolean` | Stops every run, and stops starting it for players who join. |
+| `group:GetTask(player)` | `Task?` | The run in one player's game. **New.** |
+
+### 3.30 `Vector2`, `Vector3`, `Vector4`
+
+Values, not objects: two vectors with the same numbers are equal, and a vector never changes.
+Also in an in-game function.
+
+| Make | Meaning |
+| --- | --- |
+| `Vector2(x, y)`, `Vector3(x, y, z)`, `Vector4(x, y, z, w)` | A vector. |
+
+| Field or operator | Meaning |
+| --- | --- |
+| `v.x`, `v.y`, `v.z`, `v.w` | Its numbers. |
+| `a + b`, `a - b`, `-a` | Sum, difference, opposite. |
+| `a * n`, `a / n` | Scaled by a number. |
+| `a == b` | Equal numbers. |
+| `tostring(v)` | `Vector3(1.0, 2.0, 3.0)`. |
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `v:Length()` | `number` | Its length. |
+| `v:Normalized()` | vector | The same direction, length 1. |
+| `v:Distance(other)` | `number` | The distance between two points. |
+| `v:Dot(other)` | `number` | The dot product. |
+| `v:Cross(other)` | `Vector3` | The cross product (`Vector3` only). |
+| `v:Unpack()` | numbers | Its numbers, as separate values. |
+| `v:ToVector2()`, `v:ToVector3()` | vector | The first two or three numbers (`Vector3` and `Vector4`). |
+
+### 3.31 `Handler`
+
+What registering a hook, an event or a page callback returns.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `handler:Remove()` | `boolean` | Takes the handler off; false when it already was. |
+
+---
+
+## 4. Natives
+
+The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives
+are everything else the game can do, called by the game's names.
+
+### 4.1 The form
+
+```lua
+Native.<Domain>.<NAME>(arguments)                  -- in an in-game function: runs in that game, now
+player.Native.<Domain>.<NAME>(arguments)           -- on the server: runs in that player's game
+player.Native.Await.<Domain>.<NAME>(arguments)     -- on the server: runs there and waits for the result
+```
+
+One native has one name and one domain. There is no other way to call one: no global per native,
+no second spelling, no call by hash, no function that takes the name as a string.
+
+### 4.2 Domains
+
+A domain is one of the game's namespaces, written with its first letter in upper case and the rest
+in lower case. There are 58, with the number of natives in each:
+
+`Aicoverpoint` (1), `Aitransport` (15), `Animscene` (4), `Animscript` (22), `Attribute` (3), `Audio` (307), `Builtin` (2), `Cam` (137), `Camera` (46), `Clock` (41), `Collectable` (43), `Databinding` (20), `Datafile` (17), `Debug` (11), `Decorator` (17), `Dlc` (2), `Entity` (407), `Event` (35), `Fire` (18), `Flock` (4), `Graphics` (256), `Hud` (191), `Ik` (4), `Interior` (29), `Inventory` (98), `Itemdatabase` (81), `Itemset` (7), `Law` (115), `Localization` (1), `Map` (45), `Misc` (714), `Mobile` (22), `Network` (101), `Object` (182), `Pad` (23), `Path` (29), `Pathfind` (70), `Ped` (919), `Perschar` (63), `Physics` (28), `Player` (616), `Population` (40), `Propset` (7), `Script` (262), `Shapetest` (13), `Stats` (99), `Streaming` (130), `System` (4), `Task` (533), `Txd` (10), `Uiapps` (9), `Uievents` (18), `Uilog` (6), `Unlock` (7), `Vehicle` (729), `Volume` (40), `Water` (11), `Weapon` (165)
+
+`Native.Ped` (the game's functions about peds) and `Ped` (ROME VI's class of shared peds) are
+different things; `Native.` in front always tells them apart.
+
+### 4.3 Names
+
+- The name is the one name the natives table (`crates/romevi-session/data/natives.tsv`) gives the
+  native, exactly: upper case, underscores. `Native.Ped.SET_PED_ARMOUR`.
+- A name that starts with `_` is one ROME VI proposes for a native whose real name is not proven
+  yet (4,926 of them today). The underscore is part of the name. When a name is proven, the table
+  changes, the old name stops working, and the release notes list it; the old name stays findable
+  in search.
+- A native's older names (aliases) are for search only. They cannot be called.
+- A native without a name cannot be called (11 today), and neither can the two that crash the game
+  on purpose.
+- A name that is built at run time is indexed: `Native.Ped[name](...)`.
+- A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
+  SET_PED_ARMOUR?`, or `GET_ENTITY_COORDS is in Native.Entity`.
+- Each native's reference entry says how sure its name and signature are (`traced`,
+  `verified-high`, `corroborated`...), as today. 820 are fully documented; the rest have their
+  signature only.
+
+### 4.4 Arguments and results
+
+By the type the table gives each parameter:
+
+| The native's type | Give it | It returns |
+| --- | --- | --- |
+| `int`, `float` | A number. | A number. |
+| `BOOL` | A boolean. | A boolean. |
+| `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as `Hash.Of`). | The hash. |
+| `Hash64` named `modelKey` | The model's 64-bit key, or its name (as `Hash.Model`). | The key. |
+| Any other `Hash64` | The 64-bit number. | The number. |
+| `const char*` | A string. | A string. |
+| `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
+| `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
+| `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
+| `Any` | A number, a boolean or a handle. | A number. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`. | What the native wrote, after its own result. |
+| `void` | | Nothing. |
+
+**Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
+that means something only in that one player's game, and only while the entity lives. It can be
+given back to natives of the same game. It is not an API object, it is not an id, and it is not
+valid in another player's game.
+
+**API objects as arguments.** A `Vehicle`, `Ped`, `Object` or `Pickup` given to a native arrives as
+that game's entity for the shared one. A `Player` arrives as that player's ped in the target game:
+their own ped in their own game, the ped the game shows for them in someone else's. **New** for
+players. If the game does not have the thing (out of range, another bucket), the call is not made:
+the sending form drops it with a line in the debug log, the awaiting form raises.
+
+**`Native.Out(kind?)`** stands in for a parameter the native writes into. `kind` is `'int'` (the
+default), `'float'`, `'bool'`, `'vector3'`, `'entity'`, or a number of 8-byte cells. What was
+written comes back after the native's own result, in the order of the parameters.
+
+Arguments are checked against the native's signature before anything is sent: a wrong count or
+type is a mistake and raises at once, on the server too.
+
+### 4.5 From the server
+
+A native runs in one player's game, so on the server it hangs off the player.
+
+| Form | What it does | Returns |
+| --- | --- | --- |
+| `player.Native.Ped.NAME(...)` | Sends the call and goes on. Calls to one player arrive in the order they were made. Works anywhere, without a thread. | Nothing. |
+| `player.Native.Await.Ped.NAME(...)` | Sends the call and waits, in this thread, for the game's answer. | The native's result, then what its `Native.Out` arguments got. |
+
+```lua
+player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+```
+
+- The awaiting form raises when the game does not answer within 10 seconds or the native failed
+  there. If the player left, the waiting thread ends quietly (1.8).
+- A resource has at most 512 calls waiting for an answer and 1024 queued; one more raises.
+- There is no call for everyone. Loop: `for _, player in ipairs(Player.All()) do ... end`.
+- On the server the global `Native` has only `Native.Out`. `Native.Ped.NAME(...)` there is an error
+  that says what to write: `natives run in a player's game: use player.Native.Ped.NAME(...), or
+  call it inside an in-game function`.
+- Two forms and not one because they cost differently and fail differently, and because a call
+  that returned a promise would be true in every `if`.
+
+**Use the class when there is one.** A native changes one game. What the server keeps (health,
+armour, weapons, positions, seats, buckets, doors) is changed with the class's methods, so the
+server knows and every game agrees. `player.Native.Ped.SET_PED_ARMOUR(player, 100)` shows armour in
+one game until the server's own value replaces it; `player:SetArmour(100)` is the armour.
+
+### 4.6 In a player's game
+
+Inside an in-game function `Native.Ped.NAME(...)` calls the game directly, in the frame, and
+returns the result. Nothing is sent and nothing waits. API objects that were passed as the
+function's arguments have already arrived as handles (5.4). `Native.Out` works the same.
+
+### 4.7 In the editor
+
+`docs/api/lua/natives.lua` is generated from the natives table: one class per domain with every
+native as a typed function, its parameters named and its result typed. A second, compact set of
+the same functions without results types `player.Native`; `player.Native.Await` uses the first set.
+Completion after `Native.Ped.` lists that domain only.
+
+---
+
+## 5. In-game functions
+
+Code of a resource that runs in a player's game, frame by frame: a HUD, a marker, a key. The idea
+and the limits are today's. The names inside are the new ones.
+
+### 5.1 Defining and running
+
+```lua
+local showHealth = InGameFunction(function(colour)
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        Nui.Send({ health = Native.Entity.GET_ENTITY_HEALTH(ped), colour = colour })
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    showHealth:Run(player, 'green')
+end)
+```
+
+- `InGameFunction(fn)` only while the resource loads, at the top of a server script, and only a
+  function written in the resource's scripts: its text is what the game gets.
+- The function cannot use a local variable of the server script. One that does is refused when the
+  resource starts, naming the variable. Pass values as arguments.
+- A resource defines at most 256, of 64 KiB each and 1 MiB together; it has at most 64 runs going
+  in one game and 4096 in all.
+- It runs as a thread in the game. A run that never calls `Thread.Wait` is stopped.
+
+### 5.2 What a function sees
+
+Inside an in-game function the globals are these, and nothing else:
+
+| Name | What |
+| --- | --- |
+| `Native` | Every native, called directly (4.6), and `Native.Out`. |
+| `Thread.Wait(ms?)` | Pauses the run; 0 waits one frame. |
+| `Timer.Now()` | The game's timer, in milliseconds. |
+| `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
+| `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
+| `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
+| `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
+| `Resource.Name` | The resource's name. |
+| `print`, and Lua's own library | `print` writes to the player's debug log. |
+
+No `Player`, no entities, no hooks, no events, no files, no network, no storage: those are the
+server's. The reference marks each entry with the side it exists on, and the editor shows only
+this list inside an `InGameFunction`.
+
+### 5.3 Talking to the server
+
+| In the game | On the server | Meaning |
+| --- | --- | --- |
+| `Server.Report(data)` | `task:OnReport(fn)` | Sends the server a value, as JSON, up to 16 KiB. At most 30 a second in one game, all functions together: past that it returns `false` and the report is dropped. |
+| `Server.OnMessage(fn)` | `task:Send(data)` | `fn(data)` gets what the server sends this run. |
+| `return ...` | `task:Await()`, `task:Then(fn)` | What the function returns ends the task with those values. |
+| An error | `task:Await()` raises | The task rejects with the message. |
+
+### 5.4 Arguments and results
+
+Arguments and results cross as JSON: tables, strings, numbers, booleans and vectors. Functions do
+not cross.
+
+An API object passed as an argument arrives as that game's handle for it, ready for natives: a
+`Vehicle`, `Ped`, `Object` or `Pickup` as the game's entity, a `Player` as that player's ped there.
+It arrives as nil when that game does not have it. **New.** Handles do not cross back: a handle in
+a result or a report is an error, because it would mean nothing on the server.
+
+The player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
+
+### 5.5 ROME VI's own in-game functions
+
+Three things every resource needs are built in, as methods and hooks on the server:
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| `player:Preload(what)` | `Task` | Loads in the player's game what is about to be used. `what = { models, animDicts, collision, timeout }`: lists of models and animation dictionaries (names or numbers), a position whose collision to load, and a timeout in milliseconds (10000 if left out). The task ends when all are loaded, and fails after the timeout, naming what did not load. |
+| `player:DisableControls(controls, pad?)` | `Task` | Disables game controls every frame, by name or hash, until `task:Cancel()`. |
+| `Key.OnPressed(key, fn)`, `Key.OnReleased(key, fn)` | `Handler` | Watches a key in every game and calls `fn(player)` on the server. |
+
+The first two are per player. For everyone, call them in `Player.OnJoining` or loop over
+`Player.All()`.
+
+---
+
+## 6. The manifest
+
+A resource is a folder with a `manifest.lua`. Only that name is a manifest.
+
+```lua
+description 'A HUD that shows your health'
+author 'Ana'
+version '1.0.0'
+
+scripts { 'server.lua' }
+
+ui_page 'ui/index.html'
+files {
+    'ui/index.html',
+    'ui/app.js',
+}
+```
+
+| Key | Takes | Meaning |
+| --- | --- | --- |
+| `scripts` (`script`) | A list of paths, `*` allowed | The resource's Lua scripts, run on the server in this order when it starts. `require` finds these. |
+| `files` (`file`) | A list of paths, `*` allowed | Other files of the resource: its page's files, and what `Resource.LoadFile` reads. Page files are what players' games download. |
+| `dependencies` (`dependency`) | A list of resource names | Resources that must be running first. |
+| `ui_page` | A path | The resource's page, shown in every player's game. |
+| `ui_sites` (`ui_site`) | A list of `https://` hosts | The sites on the web the page may reach; none by default. |
+| `description` | Text | What it is, for people; the console's `resources` shows it. |
+| `author` | Text | Who made it. |
+| `version` | Text | Its version. |
+
+Changes:
+
+- `server_scripts` becomes `scripts`. There is one kind of script, so the key does not say which.
+- `shared_scripts` is gone: there is nothing to share scripts with. List them first in `scripts`.
+- `client_scripts` and `legacy_client_scripts` are gone with client scripts.
+- The singular spellings stay (`script 'server.lua'`), because that is how a one-line manifest
+  reads.
+- **Every other key is an error.** Today 33 keys of other platforms are read and ignored, some with
+  a warning. Now a key that is not in the table above stops the resource from starting, and the
+  error names the key and its line (`manifest.lua:2: unknown key 'game'`). For our own renamed key
+  the error says so: `'server_scripts' is now 'scripts'`.
+- A folder with another platform's manifest and no `manifest.lua` is simply not a resource. The
+  server no longer looks for other names and no longer suggests converting.
+
+---
+
+## 7. What is deleted
+
+### 7.1 Client scripts, as a whole
+
+ROME VI ran scripts of another platform inside players' games ("legacy client scripts"). All of it
+goes: the scripts, their events, their download, their host.
+
+| Where | What goes | What stays |
+| --- | --- | --- |
+| `crates/romevi-script/src/cfxlua.rs` | The source rewriting for another dialect of Lua. | Its Lua tokenizer (`tokens`, `Kind`), which `ingame/source.rs` uses: moved to `lex.rs`. |
+| `crates/romevi-script/src/runtime.rs` | `Side::Client` and everything only it reaches. | `Side::Server`, and the in-game runner's own side. |
+| `crates/romevi-script/src/surface.rs` | `legacy_client`. | The server and in-game probes, rewritten for classes. |
+| `crates/romevi-script/src/natives.rs` | `install_client`: a global per native in two spellings. | The signature model and the `Native` tables. |
+| `crates/romevi-script/src/manifest.rs` | `client_scripts`, `legacy_client_scripts`, the lists of ignored keys. | The eight keys of section 6. |
+| `crates/romevi-client/src/scripts.rs` | The client-script half: `Scripts`, `Network`, `Host`. | `Functions`: running in-game functions. |
+| `crates/romevi-client/src/ingame.rs` | `Taker::Legacy`, `Frame.legacy`. | The rest. |
+| `crates/romevi-client/src/settings.rs` | `ROMEVI_SCRIPTS`. | `ROMEVI_SCRIPT_PLUGIN`. |
+| `crates/romevi-script-loader` | `host.rs`, `host/network.rs`, `host/runtime.rs`, `bin/romevi-script-player.rs`. | `lib.rs` (`Plugin`) and `functions.rs`. |
+| `crates/romevi-script-plugin` | The client-script operations (start, stop, event, tick) and `Runtime::new(Side::Client)`. | The in-game operations (define, forget, run, send, cancel, frame, callback). The C ABI goes from 2 to 3; `include/romevi_script.h` follows. |
+| `crates/romevi-session/src/resource` | `client.rs`, and `Cache`'s download of script bundles in `cache.rs`. | `CachedResource` and `version_hash`; the download of page files. |
+| `crates/romevi-server/src/resources/host.rs` | Client events reaching resources through the `EVENT` frame; `romevi:command`; `warn_legacy`; the search for other manifest names. | The `EVENT` frame for the framework's own 13 internal names only; `RESOURCES`, `UI` and `FETCH` for pages. |
+| `crates/romevi-server/src/resources/catalog.rs` | Building script bundles for players; the "convert it" advice. | Page bundles. |
+| `crates/romevi-nui/assets/bridge.js`, `src/web.rs`, `assets/jquery.js` | `GetParentResourceName`, `invokeNative`, the second callback address, the `nui://` addresses, the built-in jQuery. | The page's `Nui` object (3.26.1) and the callback transport. |
+
+### 7.2 The old script API
+
+Every global of section 2 that is not Lua's own: the 217 server names, the in-game globals, the
+bare native globals, `source`, the `Citizen`, `exports`, `promise`, `json` and `MySQL` tables in
+their old shapes, and the named events (`AddEventHandler('playerJoining', ...)`). The primitives
+behind them stay; only their names and shapes go. The Lua files that built the old shapes
+(`exports.lua`, `vectors.lua`, `promise.lua`, the in-game `builtins.lua`) are replaced by the new
+class files.
+
+### 7.3 Tools, files and words
+
+| What | Action |
+| --- | --- |
+| `tools/convert-fivem.py`, `tools/test_convert_fivem.py` | Deleted. |
+| `tools/skills/port-fivem-resource/` | Deleted. |
+| `docs/api/lua/legacy.lua` (and its copy under `tools/vscode/data`) | Deleted; no longer generated. |
+| `docs/PORTING.md`, `docs/site/developers/porting.md`, the "Moving over" section of `docs/site/_nav.yml` | Deleted. |
+| `docs/HOSTING.md`, section "Legacy client scripts" | Deleted. |
+| `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | The lines that ship the converter and the porting skill. |
+| `tools/vscode` | The legacy environment in `luals/plugin.lua`, legacy data and tests, old snippets. |
+| `README.md`, `tools/README.md`, `permissions.cfg.example`, `docs/framework/*.md`, `docs/design/*.md` (not this file), every `*.api.toml` description, every code comment | Every mention of another platform reworded or removed. 109 tracked files have one today. |
+| Example manifests | `fx_version`, `game` lines removed; `server_script` becomes `script`. |
+| Portal (`romevi-portal`) | The porting prompt of the MCP, the `legacy` reference kind, search by another platform's spelling, and the same words in its pages. |
+
+After this, a check fails the build when a tracked file contains the name of another platform
+(section 8.5). This file is the one exception: it has to name what it deletes.
+
+### 7.4 What each crate is for afterwards
+
+| Crate | Purpose |
+| --- | --- |
+| `romevi-abi` | The game runtime's contract with the client DLL. Unchanged. |
+| `romevi-api` | The reference: reads every `*.api.toml` and the natives table, generates the JSON, the editor's definitions and the checks. Rewritten for classes. |
+| `romevi-client` | The in-game client: joins servers, applies the shared world, runs in-game functions and pages. Loses client scripts. |
+| `romevi-game` | ROME VI's knowledge of the game: build, hooks, natives, memory layout. Unchanged. |
+| `romevi-nui` | Renders resources' pages for the game. Loses the compatibility layer, gains the page's `Nui` object. |
+| `romevi-script` | The sandboxed Lua runtime of the server's resources, the classes and groups of the API, and the in-game function runner's language side. |
+| `romevi-script-loader` | Loads the Lua runtime DLL into the client, for in-game functions only. |
+| `romevi-script-plugin` | The Lua runtime DLL (`romevi-lua.dll`) that runs in-game functions in a player's game. |
+| `romevi-server` | The dedicated server and every rule it decides; the world side of the classes (`Player`, `Vehicle`, `Bucket`...). |
+| `romevi-session` | The session protocol, the natives table and its signature model. |
+| `romevi-voice` | Voice. Unchanged. |
+
+---
+
+## 8. The reference
+
+One source for everything a script can name. Each class is described beside the code that
+implements it, in a `*.api.toml` file, as functions are today. `crates/romevi-api` reads them all
+and generates everything else. Unknown fields are refused, as today.
+
+### 8.1 The format
+
+```toml
+[[class]]
+name = "Player"
+kind = "class"                      # "class", "group" or "value" (vectors)
+sides = ["server"]                  # "server", "ingame"
+summary = "A player connected to the server."
+description = """Longer text, in Markdown."""
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Their name."
+
+[[class.function]]                  # called with a dot: Player.Get(id)
+name = "Get"
+params = [{ name = "id", type = "integer", doc = "The player's id." }]
+returns = [{ type = "Player?", doc = "Nil when there is none." }]
+summary = "The player with this id."
+
+[[class.method]]                    # called with a colon: player:SetHealth(health)
+name = "SetHealth"
+params = [{ name = "health", type = "number", doc = "In the game's units, at most their maximum." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-spawned"]
+summary = "Sets their health."
+
+[[class.hook]]
+name = "OnDamaged"
+args = [{ name = "player", type = "Player" }, { name = "hit", type = "PlayerHit" }]
+asks = false                        # true: returning false refuses
+summary = "The server lowered a player's health."
+```
+
+A class that builds on another names it: `extends = "Entity"` on `Vehicle`, `Ped` and `Object`,
+`extends = "Object"` on `Pickup`, `extends = "Promise"` on `Task`.
+
+Further tables:
+
+| Table | For |
+| --- | --- |
+| `[[extend]]` with `class = "Player"` | Adds members to a class from another file, so a member is described beside its code (`player:SetBucket` in `buckets.api.toml`). A member defined twice fails the build. |
+| `[[shape]]` | A plain table with named fields: what a hook hands over (`PlayerHit`), an options table (`PreloadOptions`), the HTTP response. Fields have `name`, `type`, `optional`, `doc`. Used by name in `type`. |
+| `[[reason]]` | The fixed reason words of 1.8, each with its meaning. |
+| `[[global]]` | Lua's own names whose behaviour ROME VI defines: `print`, `require`. |
+| `[[page]]` | The members of the page's JavaScript object (3.26.1). |
+| `[[event]]` | Only the internal names between server and games, with `audience = "internal"`. |
+| `[[manifest]]`, `[[setting]]`, `[[command]]`, `[[directive]]`, `[[principal]]` | As today. |
+
+Members that differ by side (`Nui.Send(player, data)` on the server, `Nui.Send(data)` in a game)
+are two entries with `side = "server"` and `side = "ingame"`.
+
+Every entry can carry `since`, `see` (ids), and `waits = true` (it needs a thread).
+`[[function]]` is gone: nothing lives outside a class.
+
+Ids, used by `see`, the documentation, the MCP and the examples:
+
+| Id | Example |
+| --- | --- |
+| `ref:class/<Name>` | `ref:class/Player` |
+| `ref:function/<Class>.<Name>` | `ref:function/Player.Get` |
+| `ref:method/<Class>:<Name>` | `ref:method/Player:SetHealth` |
+| `ref:property/<Class>.<Name>` | `ref:property/Player.Name` |
+| `ref:hook/<Class>.<Name>` | `ref:hook/Player.OnDamaged` |
+| `ref:shape/<Name>`, `ref:reason/<word>`, `ref:page/<name>` | `ref:shape/PlayerHit` |
+| `ref:native/<NAME>` | `ref:native/SET_PED_ARMOUR` |
+| `ref:manifest/<key>`, `ref:setting/<name>`, `ref:command/<name>`, `ref:ace/<object>`, `ref:principal/<name>` | As today. |
+
+A side-specific entry adds `@ingame`: `ref:function/Nui.Send@ingame`.
+
+### 8.2 Examples
+
+Examples stay in `*.examples.toml` files beside the reference, keyed by id. Each has a `title`, the
+`lua`, and for a page example a `page` with the JavaScript. Section 10 is the brief for writing
+them.
+
+### 8.3 In the runtime
+
+The classes are built by Lua files that ship inside the runtime (`api/*.lua` for the server, one
+file for the in-game side), over primitives that Rust registers in a table those files alone can
+reach. Each class is declared through one helper that records its functions, methods, properties
+and hooks. That record is the runtime's own list of the API, and the surface probe
+(`crates/romevi-script/src/surface.rs`) reads it, together with every global name.
+
+### 8.4 What is generated
+
+| Output | From | For |
+| --- | --- | --- |
+| `docs/api/romevi-api.json` (`schema_version` 2) and `romevi-api.schema.json` | Everything | The website's reference pages, the MCP, the VS Code extension. |
+| `docs/api/lua/server.lua` | Classes with side `server` | Completion and checking in server scripts. |
+| `docs/api/lua/ingame.lua` | Classes with side `ingame` | The same inside an `InGameFunction`. |
+| `docs/api/lua/natives.lua` | The natives table | `Native.<Domain>` for both sides (4.7). |
+| `docs/api/page/nui.d.ts` | `[[page]]` | Completion in a page's JavaScript. |
+| The class list and rules block of `tools/skills/romevi-resources/SKILL.md` | Classes | The skill for AI assistants; the rest of the skill is checked, not generated. |
+| `tools/vscode/data/api` | A copy of `docs/api` | The extension. |
+
+The portal copies `docs/api/romevi-api.json` and `docs/site` at its own build, as today, so its
+pages and its MCP always answer from the same file.
+
+### 8.5 Checks that fail the build
+
+`cargo run -p romevi-api -- --check` and `cargo test -p romevi-api`, as today, with these rules:
+
+1. **The runtime and the reference agree, both ways, on each side.** Every class, function,
+   method, property and hook the runtime's record has is in the reference, and the other way
+   round. The global names are exactly the 33 of section 1.1 plus Lua's allowed list on the
+   server, and exactly the list of 5.2 in a game.
+2. **Naming.** Classes and members are `PascalCase`; hooks start with `On`; a member that starts
+   with `Is` or `Has` returns one boolean; a property does not start with `Get`; no two members of
+   a class differ only by case; no member appears under two names.
+3. **Completeness.** Every entry has a summary; every parameter and result a type; every type
+   names a class, a shape or a basic type; every `reasons` word is a `[[reason]]`; every `see` id
+   exists; every hook says whether it asks.
+4. **Examples.** Every class, function, method and hook has at least one example. Each example is
+   Lua 5.4 that parses; every API name and native name in it exists in the reference on the side
+   where it is used; a native is called with the right number of arguments; and each server
+   example starts as a resource in the test host without an error.
+5. **Words.** No tracked file names another platform. Code blocks in `docs/site` and in the skills
+   pass the same name check as examples, so an old name cannot come back in prose.
+6. **Nothing drifted.** Every generated file equals what would be generated now.
+7. **The natives table and the domains agree**: every callable native is in exactly one domain,
+   and a domain's Lua name is unique.
+
+---
+
+## 9. Documentation
+
+The site's pages live in `docs/site` and are served by the portal, which also generates the
+reference pages from `docs/api/romevi-api.json`. No page mentions another platform, and there is
+no page about moving from one. Every code block is in the new API and passes the name check
+(8.5, rule 5).
+
+### 9.1 `docs/site/developers`
+
+| Page | Action | What it says |
+| --- | --- | --- |
+| `index.md` | Rewritten | What a resource is, what runs where (server scripts, in-game functions, pages), where to start. |
+| `first-resource.md` | Rewritten | A folder, a `manifest.lua`, a `server.lua` that spawns the player; start it and see it work. |
+| `api-overview.md` | **New** | How the API is organised: classes, groups and natives; dot and colon; properties and methods; what is returned when something is wrong; what waits. Section 1 for coders. |
+| `manifest.md` | Rewritten | The eight keys, with one manifest that uses them all. |
+| `example-game-mode.md` | Rewritten | One small complete game mode, read top to bottom. |
+| `server-scripts.md` | Rewritten | How a script runs: load order, `require`, the sandbox and its limits, `print`, reading settings with `Server.GetSetting`. |
+| `threads-and-timers.md` | **New** | `Thread`, `Timer`, `Promise`: waiting, repeating, doing two things at once, `Server.OnTick`. |
+| `players.md` | Rewritten | The `Player` class: joining, spawning, health, armour, weapons, teams, leaving; keeping data by `player.Account`. |
+| `events.md` | Rewritten | Hooks: how to register one, what the handler gets, hooks that ask. Then a resource's own events with `Event`. |
+| `commands.md` | Rewritten | `Command.Register`, parameters and options, restricted commands, replies. |
+| `permissions.md` | **New** | Asking the server's ACE lists from a script: `player:IsAllowed`, `Permission`, `Resource.IsAllowed`. |
+| `storage.md` | **New** | `Storage` for small values and `Database` for SQL. |
+| `http.md` | **New** | `Http`: a request, the response table, limits, awaiting or not. |
+| `resources-together.md` | **New** | Exports and imports, dependencies, events between resources. |
+| `debugging.md` | Rewritten | Reading errors, the debug log, the console, common mistakes with their messages. |
+| `in-game-functions.md` | Rewritten | Section 5: defining, running, what is available, reports and messages, keys, preloading. |
+| `natives.md` | Rewritten | Section 4: the form, domains, names with an underscore, arguments, handles, the two forms from the server, when to use a class instead. |
+| `pages.md` | Rewritten | A page: `ui_page`, the page's `Nui` object, `Nui.Send` and `Nui.OnCallback`, focus, `ui_sites`. |
+| `discord-presence.md` | Rewritten | `Discord.SetPresence` and its table. |
+| `player-profiles.md` | Rewritten | `player:GetProfile`, the fields, the player's consent. |
+| `vehicles.md` | Rewritten | `Vehicle` and the `Entity` methods: creating, seats, locking, lifetime, the hooks. |
+| `peds-and-objects.md` | Rewritten | `Ped`, its orders and groups; `Object`, `Pickup`, `Door`. |
+| `streets.md` | Rewritten | `Streets`, proposals, lockdown per bucket. |
+| `fights.md` | Rewritten | `Fight`: damage, teams, safe zones; `Player.OnDamaged`, `Player.OnDied`. |
+| `explosions-and-fire.md` | Rewritten | `World`: explosions, projectiles, fire, no-blast zones. |
+| `routing-buckets.md` | Rewritten | `Bucket`: separate worlds, their weather and time, closing. |
+| `security.md` | Rewritten | What the sandbox allows, why the server decides, what never to trust from a page or a report. |
+| `telemetry.md` | Edited | Wording only. |
+| `porting.md` | **Deleted** | |
+
+Navigation (`docs/site/_nav.yml`): Getting started, Scripting, In players' games, The shared world,
+Going further. The section "Moving over" is deleted.
+
+The reference section is generated, not written: one page per class and group (its functions,
+methods, properties and hooks, each with its example), the natives by domain, the manifest, the
+settings, the commands and the permissions.
+
+### 9.2 `docs/site/owners`
+
+| Page | Action | What changes |
+| --- | --- | --- |
+| `index.md` | Edited | Wording. |
+| `install.md` | Edited | Wording; the package no longer contains a converter. |
+| `resources.md` | Rewritten | What a resource folder is, `manifest.lua`, starting and stopping, what players download (pages only). No client scripts, no converting. |
+| `server-cfg.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
+| `permissions.md` | Edited | Wording; the system is unchanged. |
+| `console.md` | Edited | Wording; the script-related commands' help. |
+| `moderation.md` | Checked | No API in it; wording check only. |
+| `troubleshooting.md` | Edited | The parts about client scripts removed; new entries for "unknown key" in a manifest and "attempt to call a nil value" from an old resource. |
+| `updating.md` | Edited | One section: this version has a new scripting API, resources written for the old one must be updated by their authors, and how the server reports one. |
+
+`docs/site/players` is not about the API; it only goes through the wording check.
+
+### 9.3 Outside the site
+
+| File | Action |
+| --- | --- |
+| `README.md`, `tools/README.md` | Edited: the API in one paragraph, no converter, no porting. |
+| `docs/HOSTING.md` | Edited: the client-scripts section deleted, examples in the new API. |
+| `docs/PORTING.md` | Deleted. |
+| `tools/skills/romevi-resources/SKILL.md` | Rewritten around classes; its class list is generated (8.4). |
+| `tools/vscode/README.md`, snippets | Rewritten: `romevi-manifest`, `romevi-hook`, `romevi-command`, `romevi-page`, `romevi-ingame`, `romevi-native`. |
+| Portal `web/docs-pages/ai.md`, the MCP's instructions and its "write a new resource" prompt | Rewritten. |
+
+The MCP keeps its tools. `list_reference` takes the new kinds (`class`, `function`, `method`,
+`property`, `hook`, `shape`, and the unchanged ones); `get_reference` of a class returns the class
+with all its members; `search_natives` and `get_native` give each native's domain and its three
+call forms, and no longer search by another platform's spelling.
+
+---
+
+## 10. Examples brief
+
+For whoever writes the examples (a cheaper model, in batches by class). Everything needed is in
+this section, the reference entry of the thing, and section 3.
+
+### 10.1 Rules
+
+1. **One example per reference id**, in the `*.examples.toml` beside the entry, keyed by its id.
+   Every function, method and hook gets one; a class gets one that shows its most common use.
+2. **It stands alone.** Pasted into the `server.lua` of a resource whose manifest is
+   `script 'server.lua'`, it works. No variable that is not defined in it, no `...`, no "your code
+   here", no helper from another example.
+3. **It is very basic.** One idea. 3 to 12 lines. One entry point. No configuration tables, no
+   framework, no extra features, no error handling unless the entry is about failing.
+4. **The entry point is real.** A player comes from a hook (`Player.OnSpawned(function(player)`)
+   or from a command (`Command.Register('heal', function(player)`). Never a made-up id. A command
+   that needs a player starts with `if not player then return end`.
+5. **Only real names.** Use only these, or names the reference entry itself gives:
+   - Vehicle model: `'airbus'`.
+   - Ped models: `'s_m_x_aa_securityguard_00'`, `'s_m_x_mc_tacticalheavy_00'`.
+   - Object models: `'prop_am_barrier_rope_01c'`, `'prop_am_gate_compound_02b_l'` (a gate, for
+     doors), `'prop_am_com_bag_firstaid_01a'` (for pickups).
+   - Weapon: `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`.
+   - Weather: `'CLEAR'`.
+   - Positions: `Vector3(-990.0, -2700.0, 20.0)` and points within 30 m of it.
+   - Keys: `'E'`, `'F5'`.
+   - Web addresses: `https://example.com/...`.
+   - Animations: no real name is known. Use `'your@dictionary'` and `'your_clip'`, and say in the
+     title that they are placeholders.
+   Never invent a model, a weapon, an animation or a native. Never use a name from another game.
+6. **Natives** only by a name that is in the natives table, in its domain, with the arguments its
+   reference entry lists. Prefer natives whose confidence is `traced` or `verified-high`. Where a
+   class method does the same thing, the example uses the method.
+7. **Style.** Four spaces. Single quotes. No semicolons. `local` for every variable, named in
+   `lowerCamelCase`. At most one short comment, only where the line would not explain itself.
+   `print` is how an example shows a result.
+8. **A title**: one line that says what the example does, starting with a verb: "Give every player
+   who spawns a pistol".
+9. **Never** mention another platform, the old API, or how something "used to" be written.
+10. **In-game functions** are defined at the top of the example and run from a hook. Inside, only
+    the names of section 5.2.
+11. **Page examples** have two parts: `lua` for the server script and `page` for the page's
+    JavaScript, which uses only the `Nui` object.
+12. **Check before finishing**: `cargo run -p romevi-api -- --check` passes. If the reference does
+    not say enough to write an example, do not guess: leave it out and list the id.
+
+### 10.2 Five model examples
+
+**A hook and a method** (`ref:hook/Player.OnJoining`). Spawn every player who joins.
+
+```lua
+Player.OnJoining(function(player)
+    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+end)
+```
+
+**A command that makes something** (`ref:function/Vehicle.Create`). Give the player a car and seat
+them in it.
+
+```lua
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
+```
+
+**Waiting for an answer** (`ref:function/Http.Get`). Fetch a page from the web and print it.
+
+```lua
+Command.Register('fetch', function()
+    local response = Http.Get('https://example.com/hello.txt'):Await()
+    if response.ok then
+        print(response.body)
+    else
+        print('No answer:', response.status, response.error)
+    end
+end)
+```
+
+**A native in a player's game** (`ref:native/GET_ENTITY_HEALTH`). Clean the player's ped and read
+its health from the game.
+
+```lua
+Player.OnSpawned(function(player)
+    player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+    local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+    print(player.Name, 'has', health, 'health in their game')
+end)
+```
+
+**An in-game function that reports** (`ref:method/Task:OnReport`). Tell the server each time the
+player presses E.
+
+```lua
+local watchKey = InGameFunction(function(key)
+    while true do
+        if Key.WasPressed(key) then
+            Server.Report({ pressedAt = Timer.Now() })
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    watchKey:Run(player, 'E'):OnReport(function(report)
+        print(player.Name, 'pressed E at', report.pressedAt)
+    end)
+end)
+```
+
+---
+
+## 11. Implementation
+
+The new API is built beside the old one, everything that uses the API is moved, and only then is
+the old one deleted. The workspace builds and every test passes at the end of each phase; the
+reference check (`cargo run -p romevi-api -- --check`) passes too, in the form each phase leaves
+it. Work is on the branch `script-api-v2`.
+
+| Phase | What | Files | Can run in parallel |
+| --- | --- | --- | --- |
+| **1. The reference learns classes** | The tables of 8.1 and their ids beside today's `[[function]]`; `schema_version` 2 with both kinds of entry; the editor definitions for classes. No runtime change. | `crates/romevi-api/src/{model,build,docs,facts,luals,lib,main}.rs`, `crates/romevi-api/tests/reference.rs` | No: everything after depends on it. |
+| **2. The runtime core** | The class helper and its record (8.3); objects with identity, closed objects, errors of 1.3 and 1.4; handlers as threads and hooks that ask; `Thread`, `Timer` (`Every`), `Promise`, `Json`, `Hash`, the vectors, `Event`, `Resource` with exports, `Command`, `Permission`, `Server` (`GetSetting`, `OnTick`), `Handler`. The surface probe reads the record. Old names untouched. | `crates/romevi-script/src/{runtime,scheduler,surface,exports,sandbox}.rs`, new `crates/romevi-script/src/api/*.lua`, `crates/romevi-script/src/{runtime,api,ace}.api.toml`, `crates/romevi-script/tests/runtime.rs` | No: the streams of phase 3 build on it. |
+| **3a. Players and fights** | `Player`, `Fight`, `World`, `Streets`, and their hooks. | `crates/romevi-server/src/resources/host.rs`, `crates/romevi-server/src/events.api.toml`, `crates/romevi-script/src/{api,blasts}.api.toml`, `crates/romevi-server/src/resources/tests.rs` | Yes, with the other 3 streams. |
+| **3b. Entities** | `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Door`, `RelationshipGroup`, and their hooks. | `crates/romevi-server/src/resources/{vehicles,peds,objects}.rs` and their `.api.toml` | Yes. |
+| **3c. Buckets and data** | `Bucket`, `Storage`, `Database`. | `crates/romevi-server/src/resources/{buckets,storage}.rs` and their `.api.toml` | Yes. |
+| **3d. Web, pages, presence, profiles** | `Http`, `Nui` with the page's object, `Discord`, `player:GetProfile`. | `crates/romevi-script/src/{http,nui,presence,profiles}*`, `crates/romevi-nui/assets/bridge.js`, `crates/romevi-server/tests/nui_tcp.rs` | Yes. |
+| **3e. Natives** | `Native` in a game, `player.Native` and `Await`, `Native.Out`, players and API objects as arguments, the generated `natives.lua`. | `crates/romevi-script/src/natives.rs`, `crates/romevi-session/src/natives.rs`, `crates/romevi-client/src/natives.rs`, `crates/romevi-api/src/{natives,luals}.rs`, `crates/romevi-server/tests/natives_tcp.rs` | Yes. |
+| **3f. In-game functions** | The in-game globals of 5.2, `fn:Run` and `RunForAll`, `Task` as a promise, object arguments, `Key.OnPressed`, `player:Preload`, `player:DisableControls`. | `crates/romevi-script/src/ingame/*`, `crates/romevi-script-plugin/src/{lib,tests}.rs`, `crates/romevi-server/tests/functions_tcp.rs` | Yes; shares the argument rules with 3e, so agree on them first. |
+| **4. What the server could not do** | A player's weapon and armour kept by the server and applied by their game; `player:IsSpawned`, `GetTeam`, and the other small **New** entries of section 3. | `crates/romevi-server/src/resources/host.rs` and the player state, `crates/romevi-client/src/peds.rs`, `crates/romevi-session/src/packet.rs` | Yes, with phase 3, after phase 2. |
+| **5. Move everything over** | Every test fixture, example resource and bundled resource rewritten in the new API; manifests use `scripts`. | `crates/romevi-server/src/resources/tests.rs`, `crates/romevi-server/tests/*_tcp.rs`, `crates/romevi-script/tests/*`, `crates/romevi-script/src/http/tests.rs`, `examples/resources/**` | Yes: one agent per test file or example folder. |
+| **6. Delete the old** | Sections 7.1 to 7.3: old globals and named events, client scripts, the loader's and plugin's client half (C ABI 3), the manifest's old keys, page compatibility, the converter and its skill, `legacy.lua`. `[[function]]` leaves the reference; the surface check becomes exact (8.5, rule 1). The session protocol number goes up once here, for everything phases 3 to 6 changed on the wire. | The files of 7.1 and 7.3, `crates/romevi-session/src/lib.rs`, `crates/romevi-api/*`, `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | Partly: client scripts (client, loader, plugin, session) and the old script globals (script, server) are two streams. |
+| **7. Examples** | One example per id, written from section 10 by a cheaper model, in batches by class; rule 4 of 8.5 turned on. | `crates/**/*.examples.toml` | Yes: one batch per class. |
+| **8. Documentation and tools** | The pages of section 9, the skill, the VS Code extension (definitions, snippets, manifest check, in-game environment), the wording everywhere; rule 5 of 8.5 turned on. | `docs/site/**`, `docs/HOSTING.md`, `README.md`, `tools/**`, `permissions.cfg.example`, `docs/framework/*`, `docs/design/*` | Yes: pages, extension and wording are three streams. |
+| **9. The portal** | The synced reference and pages, the reference pages' generator and search for classes, the MCP's kinds, tools, prompts and instructions. | `romevi-portal`: `scripts/sync-docs.py`, `web/docs-build/generate.ts`, `web/src/docs/*`, `web/docs-pages/ai.md`, `crates/api/src/mcp/*` | After phase 8; the website and the MCP are two streams. |
+
+Notes:
+
+- Phases 1 and 2 are the only ones that cannot be split. From phase 3 on, each stream owns its
+  files; `host.rs` is touched by 3a and 4, which therefore go one after the other.
+- While both APIs exist (phases 2 to 5) the reference holds both, and the exact surface check of
+  rule 1 runs per kind: the new record against `[[class]]`, the old globals against `[[function]]`.
+- A server and a client of this version do not talk to older ones: the protocol number changes in
+  phase 6, and the plugin's C ABI with it. They are released together.
+- The server repository is finished and green before the portal is changed, because the portal
+  builds from the server's `docs/api` and `docs/site`.
+
+---
+
+## 12. Open questions
+
+Each has a recommendation; the design above already follows it.
+
+1. **`Thread.Wait(ms)` only, or also a bare `Wait(ms)`?** It is the most typed call in any script.
+   Recommendation: only `Thread.Wait`. One exception would be the first of many, and the rule
+   "nothing lower-case or bare is ours" is what makes the API readable.
+2. **A player's weapon and armour as the server's own state.** The approved example needs
+   `player:GiveWeapon` and `player:SetArmour`, which the server cannot do for players today.
+   Recommendation: build them in this version (phase 4), one weapon per player as for peds; a
+   fuller inventory is a later feature.
+3. **Two native forms from the server** (`player.Native...` sends, `player.Native.Await...`
+   waits), or one that always waits. Recommendation: two. Most native calls from the server set
+   something and need no answer, and waiting for each would cost a round trip and need a thread.
+4. **`scripts` in the manifest instead of `server_scripts`.** Recommendation: rename. With client
+   scripts gone the word "server" distinguishes nothing, and every manifest is rewritten anyway.
+5. **The page's `Nui` object** (`Nui.call`, `Nui.onMessage`, `Nui.resource`) in place of the
+   removed page functions. Recommendation: add it. Without it a page has no way to learn its
+   resource's name, and every page would repeat the same `fetch` code.
+6. **Seat numbers.** The API keeps the game's: -1 is the driver. Recommendation: keep them, because
+   natives use the same numbers and two numberings in one script would be worse than one odd one.
