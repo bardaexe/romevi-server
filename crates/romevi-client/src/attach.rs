@@ -126,6 +126,8 @@ fn attach(host: &HostV1) -> Result<(), String> {
         verified,
         owner: None,
         failed: false,
+        waited: None,
+        frames: 0,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
     // The game hooks only when the switch says so; without them the game runs unpatched.
@@ -152,6 +154,37 @@ struct Tick {
     owner: Option<Owner>,
     /// The owner could not be started for a reason that will not change this session.
     failed: bool,
+    /// When the wait for the owner was last logged, and how many frames it has lasted.
+    waited: Option<std::time::Instant>,
+    frames: u64,
+}
+
+/// How often a wait for the framework's script thread is logged.
+const WAITING_EVERY: std::time::Duration = std::time::Duration::from_secs(15);
+
+impl Tick {
+    /// The framework's script thread cannot start yet: say what it waits for, now and then,
+    /// with the game scripts that are running, so a wait that never ends shows in the log.
+    fn waiting(&mut self, image: &Image, what: &str) {
+        self.frames += 1;
+        let now = std::time::Instant::now();
+        if self.waited.is_some_and(|at| now - at < WAITING_EVERY) {
+            return;
+        }
+        self.waited = Some(now);
+        let running: Vec<String> = script::threads(image)
+            .iter()
+            .map(|t| format!("{:#010x}/{}", t.hash, t.state))
+            .collect();
+        tracing::info!(
+            "framework script thread: waiting for {what} ({} frames so far); game scripts \
+             running (hash/state), {}: {}; looking for {:#010x} in state 2",
+            self.frames,
+            running.len(),
+            running.join(" "),
+            script::HOST_SCRIPT_HASH,
+        );
+    }
 }
 
 static TICK: Mutex<Option<Tick>> = Mutex::new(None);
@@ -167,7 +200,10 @@ fn tick() {
     let owner = match state.owner {
         Some(owner) => owner,
         // The game script the owner copies runs once the player is in the world.
-        None if player::local(image).is_none() => return,
+        None if player::local(image).is_none() => {
+            state.waiting(image, "the local player");
+            return;
+        }
         // SAFETY: the frame driver runs on the game's main thread.
         None => match unsafe { Owner::start(image, state.verified) } {
             Ok(owner) => {
@@ -175,7 +211,14 @@ fn tick() {
                 state.owner = Some(owner);
                 owner
             }
-            Err(script::Error::NotReady | script::Error::NoHost) => return,
+            Err(script::Error::NotReady) => {
+                state.waiting(image, "the game to report it is ready");
+                return;
+            }
+            Err(script::Error::NoHost) => {
+                state.waiting(image, "the game script the framework copies");
+                return;
+            }
             Err(error) => {
                 tracing::error!(
                     "framework script thread refused: {error}; online features stay off"
