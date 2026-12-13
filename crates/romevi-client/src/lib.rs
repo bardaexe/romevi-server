@@ -22,6 +22,7 @@ mod scripts;
 pub mod session;
 pub mod settings;
 pub mod storage;
+mod streets;
 mod telemetry;
 mod vehicles;
 mod world;

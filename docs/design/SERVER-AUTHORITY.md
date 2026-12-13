@@ -2,9 +2,9 @@
 
 Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), phase 1
 with the engine hooks feeding the game's hit reports, phase 2 (shared vehicles) and phase 3
-(explosions, projectiles, fire) and phase 4 (peds and objects resources create), all in
-protocol 15 (see "Built" under section 7). Phases 2 to 4 are untried in the game. Nothing after
-phase 4 is built. This replaces the first version
+(explosions, projectiles, fire), phase 4 (peds and objects resources create) and phase 5
+(shared streets and scaling), all in protocol 15 (see "Built" under section 7). Phases 2 to 5
+are untried in the game. Every phase of this page is built. This replaces the first version
 of this page
 (commit 6e13172), which had the server check and model far more than it needs to.
 
@@ -293,7 +293,7 @@ Scope and order only. Each phase is playable by itself.
 | 2. Drive | Share vehicles: drive, ride as a passenger, crash into each other, leave a car and find it again | The registry and ids; vehicles created by resources and proposed from traffic; the driver's game simulates; hand-over; binary entity updates on UDP with deltas; interest for entities; the script interface for entities | Yes |
 | 3. Explosions, projectiles, fire | Use grenades, rockets and fire against each other; destroy vehicles | Explosions issued by the server with damage from distance; projectiles by launch and detonation; fire by order | Partly (projectiles) |
 | 4. Resource-created NPCs and objects | Meet NPCs and objects that resources create | Peds with tasks, simulated by the nearest game; objects, doors, pickups | Yes |
-| 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` | Yes, most of all |
+| 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` (built: `sv_maxclients` up to 128) | Yes, most of all |
 
 **Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/local.rs`),
 binary views with deltas and interest (`romevi-session/src/state.rs`,
@@ -398,6 +398,60 @@ map door by a hash it picks, the model and the place (`AddDoorToSystem`), and na
 hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in the object's
 detail. Copies of peds another game simulates walk after the views as stand-ins do
 (`others::walk`), instead of being put there each frame.
+
+Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`streets.rs`, in the
+server and the game): no game network layer was usable (section 4), so the streets are registry
+entities like the rest, and the population is the games' own, at the owner's density. The server
+gives out the map's 128 m cells: each cell within 160 m of a player in the world has one
+populator, the nearest when given, kept within 240 m; games are told their cells
+(`romevi:streets`). A game proposes what its population made in its cells (`street.propose`,
+32 at most, a car with its driver) and deletes what it made in others'; the server accepts
+(`romevi:street`) unless it is not the game's cell (`Refusal::NotYours`, 11), a double within
+2 m (`Refusal::Duplicate`, 12), out of reach or over the limits: per cell (`street_cell_peds` 12,
+`street_cell_vehicles` 8, scaled by the population convars), per game (`street_player_peds` 48,
+`street_player_vehicles` 32, counted over what it simulates) and 2048 in all. They are
+`Origin::Street` entities: views mark them (the kind byte's high bit), the simulator rule hands
+them to their cell's populator first, they leave 5 s after nobody is within 250 m (peds) or
+300 m (cars), dead or wrecked after `ped_dead_remove_seconds`, and the resources hear of them only
+through seats, deaths and wrecks (`GetEntityPopulationType` is 5 for them). A player who takes a
+street car's wheel pulls the driver out and owns the car as one brought in. **Scaling**: the
+registry indexes who simulates what (a view no longer walks every entity for it); the cells
+reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
+`MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
+server.cfg command checked at start and on the console (`config::WORLD_SETTINGS`). Measured
+(`streets/load.rs`, headless games over loopback TCP, release build):
+
+| Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | groups of 4, 600 m apart | 160 | 171 µs | 2.7 % | 7.6 KB/s | 10.5 KB/s | 251 | 126 |
+| 32 | groups of 4 | 640 | 165 µs | 10.5 % | 10.0 KB/s | 14.9 KB/s | 1318 | 165 |
+| 64 | groups of 4 | 1280 | 145 µs | 18.5 % | 10.0 KB/s | 14.7 KB/s | 2048 (the cap) | 128 |
+| 128 | groups of 4 | 2560 | 165 µs | 42.1 % | 9.2 KB/s | 13.6 KB/s | 2048 (the cap) | 64 |
+| 8 | all within 100 m | 160 | 122 µs | 2.0 % | 2.2 KB/s | 6.7 KB/s | 82 | 82 |
+| 32 | all within 100 m | 640 | 89 µs | 5.7 % | 1.1 KB/s | 14.5 KB/s | 85 | 85 |
+| 64 | all within 100 m | 1280 | 114 µs | 14.6 % | 0.9 KB/s | 21.5 KB/s | 88 | 87 |
+| 128 | all within 100 m | 2560 | 200 µs | 51.3 % | 0.8 KB/s | 21.4 KB/s | 85 | 85 |
+
+The time is measured inside the server's sync handler and includes waiting for the world's
+lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
+bytes are the syncs and views on the wire (TCP; UDP carries the same bytes in datagrams), not the
+push stream's events. A view is at most about one datagram (1000 bytes) of entities and lists at
+most the 64 nearest players, so what a player receives levels off near 21 KB/s however many are
+near; what a player sends is its own state and up to 16 reports of what its game simulates.
+Limits seen: the streets' 2048 entities fill at 16 separate groups of players (more groups each
+get fewer); a crowd's streets are as full as one game's population, since one game populates the
+cells around it; every sync takes the one world lock, so at 128 players half a core goes to
+syncs and the lock is the next ceiling.
+
+Two limits the measuring found, fixed: a server took 64 connections at once, which is 32 players
+(each has a session and a push stream), now `2 × 128 + 64`; and a view's wire carries 64 players
+while the server remembered all it listed, so past 64 near players the deltas broke (the game
+dropped the connection), now a view lists the 64 nearest.
+
+Not done: interest between players is still pair by pair (at 128 players it is 16 thousand
+distances a round, cheap beside the views); a crowd's streets are simulated by the one game that
+populates them (its reports take turns, 16 a sync); the game side is untried, in particular how
+a game finds its own population.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

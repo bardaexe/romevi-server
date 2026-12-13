@@ -186,6 +186,38 @@ pub(crate) fn copies() -> Vec<(EntityId, u128, bool)> {
     )
 }
 
+/// A pedestrian of this game's own population the server took for the shared streets (phase 5,
+/// `crate::streets`): it becomes the copy of shared ped `id`. When a copy was already being made
+/// for it, the game's own pedestrian goes instead. False: it went.
+pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
+    let Ok(mut peds) = PEDS.lock() else {
+        return false;
+    };
+    let copy = peds.copies.entry(id).or_insert_with(|| Copy {
+        model,
+        body: Body::Resting(0),
+        simulating: None,
+        generation: 0,
+        applied: None,
+        task: None,
+        dead: false,
+        seated: None,
+        tasked: None,
+        armed: Armed::Unarmed,
+    });
+    match copy.body {
+        Body::Loading { .. } | Body::Resting(_) => {
+            copy.body = Body::Live(guid);
+            true
+        }
+        Body::Live(own) if own == guid => true,
+        _ => {
+            game.delete(guid);
+            false
+        }
+    }
+}
+
 /// A server damage order for ped `id`: its health here, and at 0 its death (run inside
 /// `hooks::ordered`, by `crate::fight`).
 pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer: &Value) {

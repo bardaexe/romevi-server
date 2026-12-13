@@ -184,6 +184,17 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 weapon,
             } => crate::npcs::died_event(entity, killer, weapon),
             Happening::Respawned { entity } => crate::props::respawned(entity),
+            // The game's own business: only it is told.
+            Happening::Populate {
+                player,
+                cells,
+                limits,
+            } => {
+                if let Some(event) = crate::streets::populate_event(&cells, limits) {
+                    decisions.order([player], &event);
+                }
+                None
+            }
         };
         decisions.resources.extend(told);
     }
@@ -236,6 +247,7 @@ impl Shared {
         entities::Lifetimes {
             abandon: self.seconds("vehicle_abandon_seconds", entities::DEFAULT_ABANDON),
             dead: self.seconds("ped_dead_remove_seconds", entities::DEFAULT_DEAD),
+            streets: self.street_limits(),
         }
     }
 
@@ -270,7 +282,7 @@ impl Shared {
     }
 
     /// Where `member` is, if they hold their seat and are in the world.
-    fn member_at(
+    pub(crate) fn member_at(
         &self,
         lobby: &Lobby,
         player: PlayerId,

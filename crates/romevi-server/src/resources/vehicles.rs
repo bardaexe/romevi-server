@@ -29,6 +29,8 @@ pub(super) fn failure(refusal: Refusal) -> mlua::Error {
         Refusal::Seat => "no such seat",
         Refusal::Busy => "the resources are busy",
         Refusal::State => "not a valid state (model, position or number)",
+        Refusal::NotYours => "another game populates that part of the streets",
+        Refusal::Duplicate => "the streets have it already",
     })
 }
 
@@ -269,8 +271,22 @@ fn getters(lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
             match server(&w)?.with_entity(id, |entity| entity.origin.clone()) {
                 Some(Origin::Player(player)) => lua.to_value(&player.get()),
                 Some(Origin::Resource(name)) => lua.to_value(&name),
-                None => Ok(Value::Nil),
+                Some(Origin::Street(_)) | None => Ok(Value::Nil),
             }
+        })?,
+    )?;
+    let w = world.clone();
+    // FiveM's numbers: 5 the streets' own (ambient), 7 made on purpose (a resource's or a
+    // player's), 0 no such entity.
+    globals.set(
+        "GetEntityPopulationType",
+        lua.create_function(move |_, id: u64| {
+            let Some(id) = entity(id) else {
+                return Ok(0);
+            };
+            Ok(server(&w)?
+                .with_entity(id, |entity| if entity.ambient() { 5 } else { 7 })
+                .unwrap_or(0))
         })?,
     )?;
     Ok(())

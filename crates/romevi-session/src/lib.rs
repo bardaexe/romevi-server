@@ -99,6 +99,13 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// shot may name the shared ped that fired it (`shooter`), a game says when a ped's task ended
 /// (`ped.task`) and claims pickups (`pickup.take`); the server answers `romevi:pickup` and pushes
 /// `romevi:relationships`.
+/// Phase 5, still 15 (nothing of it had shipped either): shared streets. The server gives each
+/// game the cells it populates (`romevi:streets`); a game proposes the pedestrians and traffic
+/// its own population made there (`street.propose`), answered `romevi:street`, and they are
+/// entities like the others, marked in a view by the kind byte's high bit
+/// ([`entity::STREET`]). A door's detail carries its hash in the door system. A roster or a
+/// listing may name up to [`PLAYER_CEILING`] slots (the server's owner sets `max_players`,
+/// [`MAX_PLAYERS`] by default).
 /// Protocols 12, 13 and 14 never shipped: a game and a server talk only when both are 15.
 pub const VERSION: &str = "15";
 pub mod datagram;
@@ -109,7 +116,11 @@ pub mod push;
 pub use push::{Listener, Pushed};
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
+/// The most players a server holds unless its owner raises it (`set max_players`, phase 5).
 pub const MAX_PLAYERS: usize = 8;
+/// The most players the protocol carries: what a server's owner may raise `max_players` to,
+/// and the most slots a game accepts in a roster or a server's listing.
+pub const PLAYER_CEILING: usize = 128;
 /// How long a player may take, after joining, to report free roam (`LOADED ... free-roam`).
 pub const FREE_ROAM_WITHIN: Duration = Duration::from_secs(300);
 /// The word `LOADED` carries: the client ended the game's story.
@@ -752,7 +763,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         let name = parts.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
         if parts.next().is_some()
-            || players.len() == MAX_PLAYERS
+            || players.len() == PLAYER_CEILING
             || players.iter().any(|entry: &Player| entry.id == id)
         {
             return Err(Error::BadFrame);
@@ -763,7 +774,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
             motion: None,
         });
     }
-    if !(2..=MAX_PLAYERS).contains(&capacity) || players.len() > capacity {
+    if !(2..=PLAYER_CEILING).contains(&capacity) || players.len() > capacity {
         return Err(Error::BadFrame);
     }
     Ok(Snapshot {

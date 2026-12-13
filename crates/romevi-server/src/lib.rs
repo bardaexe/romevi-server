@@ -16,15 +16,15 @@ use std::{
     net::{SocketAddr, TcpListener, TcpStream},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
 };
 
 use romevi_session::{
-    Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_ROLE, Player, PlayerId,
-    VERSION, Wire, parse_field, push, validate_key, validate_name,
+    Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_CEILING, PLAYER_ROLE,
+    Player, PlayerId, VERSION, Wire, parse_field, push, validate_key, validate_name,
 };
 
 #[macro_use]
@@ -45,6 +45,7 @@ mod npcs;
 pub mod portal;
 mod props;
 mod referee;
+mod streets;
 mod updates;
 mod views;
 mod voice;
@@ -58,7 +59,9 @@ mod token;
 mod validate;
 use validate::MotionCheck;
 
-const MAX_SOCKETS: usize = 64;
+/// Connections open at once: two a player (its session and its push stream) at the most players
+/// the protocol carries, and room for those joining, inspecting or downloading.
+const MAX_SOCKETS: usize = 2 * romevi_session::PLAYER_CEILING + 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
 /// The largest sync a game sends: a full sample, its header and its reports.
 const MAX_SYNC: usize = 64
@@ -141,6 +144,8 @@ struct Shared {
     capacity: AtomicUsize,
     /// The most slots the license's plan allows.
     slot_limit: AtomicUsize,
+    /// What the games' syncs have cost, for the console's `status`.
+    load: Load,
     key: String,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
@@ -186,8 +191,8 @@ impl Server {
         Self::bind_access(options, true)
     }
     fn bind_access(options: ServerOptions, account_only: bool) -> io::Result<Self> {
-        if !(2..=MAX_PLAYERS).contains(&options.capacity) {
-            return Err(invalid("capacity must be between 2 and 8"));
+        if !(2..=PLAYER_CEILING).contains(&options.capacity) {
+            return Err(invalid("capacity must be between 2 and the player ceiling"));
         }
         validate_key(&options.key).map_err(|_| invalid("invalid server key"))?;
         if !account_only
@@ -211,6 +216,7 @@ impl Server {
             removals: moderation::Pending::default(),
             capacity: AtomicUsize::new(options.capacity),
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
+            load: Load::default(),
             key: options.key,
             open_sockets: AtomicUsize::new(0),
             accounts: std::sync::OnceLock::new(),
@@ -313,6 +319,31 @@ struct Member<'a> {
     id: PlayerId,
     connection: u64,
 }
+/// What the games' syncs have cost the server since it started: how many, the time spent
+/// answering them, and their bytes each way.
+#[derive(Default)]
+pub(crate) struct Load {
+    syncs: AtomicU64,
+    nanos: AtomicU64,
+    received: AtomicU64,
+    sent: AtomicU64,
+}
+
+impl Load {
+    fn count(&self, started: Instant, received: usize, sent: usize) {
+        let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        self.syncs.fetch_add(1, Ordering::Relaxed);
+        self.nanos.fetch_add(nanos, Ordering::Relaxed);
+        self.received.fetch_add(received as u64, Ordering::Relaxed);
+        self.sent.fetch_add(sent as u64, Ordering::Relaxed);
+    }
+
+    /// Syncs, nanoseconds answering them, bytes received, bytes sent.
+    pub(crate) fn read(&self) -> [u64; 4] {
+        [&self.syncs, &self.nanos, &self.received, &self.sent].map(|n| n.load(Ordering::Relaxed))
+    }
+}
+
 struct Requester {
     id: PlayerId,
     connection: u64,
@@ -687,6 +718,7 @@ impl Shared {
             ToServer::Leave { entity } => self.left_vehicle(member, entity),
             ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
             ToServer::Take { entity } => self.take_pickup(member, entity),
+            ToServer::Street { entities } => self.propose_street(member, &entities),
             _ => return None,
         })
     }
@@ -792,7 +824,7 @@ impl Shared {
     }
 
     /// What the owner set for every game (population, telemetry), from the convars.
-    fn world_settings(&self) -> world::Settings {
+    pub(crate) fn world_settings(&self) -> world::Settings {
         self.convars
             .read()
             .map(|convars| world::Settings::from_convars(&convars))
@@ -1158,6 +1190,14 @@ impl Shared {
     /// roam (and, on a server that spawns, after its spawn) is its state taken and others shown
     /// to it; a sample the motion checks refuse is not stored.
     fn sync(&self, member: &Requester, bytes: &[u8]) -> Result<Vec<u8>, Error> {
+        let started = Instant::now();
+        let answer = self.answer_sync(member, bytes);
+        self.load
+            .count(started, bytes.len(), answer.as_ref().map_or(0, Vec::len));
+        answer
+    }
+
+    fn answer_sync(&self, member: &Requester, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         if self.require_launcher.load(Ordering::Acquire) {
             let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
             let valid = lobby.seats.get(&member.id).is_some_and(|seat| {

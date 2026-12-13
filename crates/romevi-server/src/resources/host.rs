@@ -540,11 +540,12 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
-                // The server takes shots, vehicles', peds' and pickups' packets, explosions,
-                // projectiles, fire and the games' word on burning and hooks before the
-                // resources see them.
+                // The server takes shots, vehicles', peds', pickups' and the streets' packets,
+                // explosions, projectiles, fire and the games' word on burning and hooks before
+                // the resources see them.
                 ToServer::Shot { .. }
                 | ToServer::Propose { .. }
+                | ToServer::Street { .. }
                 | ToServer::Seat { .. }
                 | ToServer::Leave { .. }
                 | ToServer::TaskEnded { .. }

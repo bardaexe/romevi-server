@@ -825,6 +825,17 @@ fn status(shared: &Shared) {
             String::new()
         }
     ));
+    let [syncs, nanos, received, sent] = shared.load.read();
+    if let (Some(each), Some(into), Some(out)) = (
+        nanos.checked_div(syncs),
+        received.checked_div(syncs),
+        sent.checked_div(syncs),
+    ) {
+        say(&format!(
+            "  syncs       {syncs} answered · {} µs each · {into} B in, {out} B out each",
+            each / 1000
+        ));
+    }
     say(&format!(
         "  resources   {running} running{}",
         if failed > 0 {
@@ -1341,6 +1352,19 @@ fn set(shared: &Arc<Shared>, name: Option<&str>, value: &str) {
         return;
     }
     let value = value.trim_matches('"');
+    // The shared world's settings take what server.cfg takes.
+    if let Err(error) = crate::config::check_world_setting(name, value) {
+        fail(&error.to_string());
+        return;
+    }
+    let value = if crate::config::WORLD_SETTINGS
+        .iter()
+        .any(|(w, _)| *w == name)
+    {
+        value.trim()
+    } else {
+        value
+    };
     if let Ok(mut variables) = shared.convars.write() {
         if variables.len() >= 256 && !variables.contains_key(name) {
             fail("at most 256 variables");
@@ -1587,6 +1611,14 @@ mod tests {
         assert_eq!(shared.name(), "My test server");
         execute(&shared, "set greeting hello world");
         assert_eq!(shared.convars.read().unwrap()["greeting"], "hello world");
+        // The shared world's settings take on the console what they take in server.cfg.
+        for (name, _) in crate::config::WORLD_SETTINGS {
+            execute(&shared, &format!("set {name} 1"));
+            assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name}");
+            execute(&shared, &format!("set {name} 1000000"));
+            assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name} refused");
+            execute(&shared, &format!("unset {name}"));
+        }
         execute(&shared, "set license_key nope");
         assert!(!shared.convars.read().unwrap().contains_key("license_key"));
         execute(&shared, "unset greeting");

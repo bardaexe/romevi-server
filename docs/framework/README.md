@@ -215,6 +215,36 @@ table is applied between groups the game has), doors (traced, untried; see
 [NATIVES-TRACED.md](../design/NATIVES-TRACED.md#what-the-game-must-confirm)), and
 hiding pickups.
 
+## Shared streets
+
+Phase 5 (`romevi-client/src/streets.rs`; the server's `streets.rs`). The game's own population
+fills the streets, and the server shares it: two players together see one crowd.
+
+- **Cells.** The server tells each game the 128 m cells it populates (`romevi:streets`
+  `{on, size, cells, peds, vehicles}`), whenever they change. Until it does, or with `on` false,
+  the game's population is its own.
+- **Finding the population.** The game gives no list of its pedestrians and cars: every 250 ms
+  the game looks at 4 points of a ring around its player (31 points out to 120 m) for the
+  nearest pedestrian and car (`GET_CLOSEST_PED`, `GET_CLOSEST_VEHICLE`), skipping the player,
+  players, mission entities (every copy is one) and what it already proposed or kept.
+- **Proposals.** What is in the game's own cells, within 140 m, is proposed (`street.propose`,
+  at most 32 a packet): kind, model, place, rotation, velocity, health; a car with its driver
+  (`GET_PED_IN_VEHICLE_SEAT`), the driver naming the car's reference. What is in another
+  game's cell is deleted (its copy stands for it). `romevi:street` `{accepted: [[reference,
+  entity]], refused: [[reference, code]]}` answers: an accepted one becomes the copy of the
+  shared entity once the views list it (`vehicles::adopt`, `peds::adopt`, before the frame's
+  copies are made); one refused as a double (12), as another game's (11) or over the limits (5)
+  is deleted; one refused otherwise stays the game's own and is not proposed for 30 s.
+- **Views** mark the streets' own (the kind byte's high bit, `entity::STREET`; `Shared::street`).
+  A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
+  generation; a pedestrian it simulates gets the server's task, wander.
+
+Not tried in the game yet: any of it. In particular `GET_CLOSEST_PED`'s and
+`GET_CLOSEST_VEHICLE`'s arguments in this build (their flags and the model key), whether they
+ever give back mission entities or the dead, how many of the game's population the probing finds,
+how deleting pedestrians in other players' cells looks, adopting the game's own ped or car as a
+copy (mission entity, invincible when not simulated), and the drivers' wander.
+
 ## Fights
 
 The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL's side is
@@ -357,8 +387,13 @@ pickup granted, 22 a pickup refused (`code` the reason), 23 a door's lock applie
 server's word (`value` 1 locked, 0 unlocked), 24 a shared ped's simulation taken or given up,
 25 a task started on a shared ped this game simulates (`value` its number, `code` the task: 0
 stand, 1 wander, 2 go to, 3 follow, 4 enter a vehicle, 5 leave one, 6 animation, 7 combat), 26
-a shared object's simulation taken or given up. Action codes beyond the portal's: 18 a pickup
-claimed, 19 a shared door opened near the player (`arg` 1 when it was locked here). Shared peds
+a shared object's simulation taken or given up, 27 the cells of the streets this game populates
+(`value` how many, `code` 1 shared, 0 not), 28 pedestrians and cars of this game's population
+taken for the streets (`value` how many in one answer), 29 one refused (`code` the reason: 5
+limits, 11 another game's cell, 12 a double). Action codes beyond the portal's: 18 a pickup
+claimed, 19 a shared door opened near the player (`arg` 1 when it was locked here), 20 the
+player dealt with one of the shared streets' own (`entity` it; `arg` 1 got into a street car, 2
+hurt a street pedestrian). Shared peds
 and objects are named by the server's id (`entity_kind` 2 and 4); a hit on a shared ped, and
 the damage and death the server orders for it, name the ped. A
 background thread makes a batch about every minute, compresses it

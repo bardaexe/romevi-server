@@ -301,10 +301,16 @@ fn values(
             .iter()
             .map(|(k, help)| ((*k).to_owned(), None, Some((*help).to_owned())))
             .collect();
+            list.extend(
+                crate::config::WORLD_SETTINGS
+                    .iter()
+                    .map(|(k, _)| ((*k).to_owned(), None, Some("world setting".to_owned()))),
+            );
             if let Ok(variables) = shared.convars.read() {
                 list.extend(
                     variables
                         .keys()
+                        .filter(|k| crate::config::WORLD_SETTINGS.iter().all(|(w, _)| w != k))
                         .map(|k| (k.clone(), None, Some("variable".to_owned()))),
                 );
             }

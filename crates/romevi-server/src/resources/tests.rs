@@ -1536,6 +1536,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(math.abs(GetEntityHeading(car) - 90.0) < 0.01)
         assert(NetworkGetEntityOwner(car) == -1)
         assert(GetEntityCreator(car) == 'garage')
+        assert(GetEntityPopulationType(car) == 7 and GetEntityPopulationType(1) == 0)
         assert(GetVehicleDoorLockStatus(car) == 1)
         SetVehicleDoorsLocked(car, 2)
         assert(GetVehicleDoorLockStatus(car) == 2)

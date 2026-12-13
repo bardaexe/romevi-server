@@ -76,7 +76,8 @@ struct ServeOptions {
 
     #[arg(long)]
     listen: Option<SocketAddr>,
-    /// Player slots, 2 to 8 (default 4); the license's plan may allow fewer.
+    /// Player slots, as `sv_maxclients` (2 to the protocol's ceiling, default 8); the
+    /// license's plan may allow fewer.
     #[arg(long)]
     capacity: Option<usize>,
     /// More blocked words for player names, one per line.
@@ -175,7 +176,9 @@ fn serve(options: ServeOptions) -> Result<()> {
     let directory = directory.or(settings.directory);
     let public_game_port = listen.port();
     let name = name.or(settings.hostname);
-    let mut capacity = capacity.or(settings.capacity).unwrap_or(4);
+    let mut capacity = capacity
+        .or(settings.capacity)
+        .unwrap_or(romevi_session::MAX_PLAYERS);
     // The license lease comes first: a key runs one server at a time.
     let report = portal::Report {
         hostname: name

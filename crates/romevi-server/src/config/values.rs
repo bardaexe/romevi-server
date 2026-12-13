@@ -54,6 +54,12 @@ impl Settings {
             | "story_host_profiles" => {
                 bail!("{key} is no longer a server.cfg setting; see server.cfg.example")
             }
+            // The shared world's own: checked here, kept as variables (resources read them too).
+            _ if world_setting(key).is_some() => {
+                check_world_setting(key, value)?;
+                self.convars.retain(|(k, _)| k != key);
+                self.convars.push((key.to_owned(), value.trim().to_owned()));
+            }
             // Anything else is a variable for resources (GetConvar). Values are never logged.
             _ => {
                 if !(1..=64).contains(&key.len())
@@ -74,5 +80,87 @@ impl Settings {
             }
         }
         Ok(())
+    }
+}
+
+/// What a shared-world setting takes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Takes {
+    /// A number from the first to the second, decimals allowed.
+    Number(f64, f64, &'static str),
+    /// A whole number from the first to the second.
+    Whole(u64, u64, &'static str),
+    /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
+    Switch,
+}
+
+/// The shared world's settings (phases 0 to 5): `set <name> <value>` in server.cfg or on the
+/// console. Each is read when it is used, so a change on the console counts at once. Their
+/// defaults are in docs/HOSTING.md (Settings).
+pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
+    ("population_crowd", Takes::Number(0.0, 1.5, "")),
+    ("population_traffic", Takes::Number(0.0, 1.5, "")),
+    ("telemetry", Takes::Switch),
+    ("hit_rewind_ms", Takes::Whole(0, 1000, " milliseconds")),
+    (
+        "vehicle_abandon_seconds",
+        Takes::Whole(0, 604_800, " seconds"),
+    ),
+    (
+        "ped_dead_remove_seconds",
+        Takes::Whole(0, 604_800, " seconds"),
+    ),
+    (
+        "resource_entity_limit",
+        Takes::Whole(0, crate::entities::MAX_ENTITIES as u64, ""),
+    ),
+    (
+        "resource_ped_limit",
+        Takes::Whole(0, crate::entities::MAX_ENTITIES as u64, ""),
+    ),
+    ("street_cell_peds", Takes::Whole(0, 64, "")),
+    ("street_cell_vehicles", Takes::Whole(0, 64, "")),
+    ("street_player_peds", Takes::Whole(0, 256, "")),
+    ("street_player_vehicles", Takes::Whole(0, 256, "")),
+];
+
+/// What shared-world setting `name` takes, if it is one.
+pub(crate) fn world_setting(name: &str) -> Option<Takes> {
+    WORLD_SETTINGS
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, takes)| *takes)
+}
+
+/// Whether `value` is one shared-world setting `name` takes; the error says what it takes.
+/// Anything that is not such a setting passes.
+pub(crate) fn check_world_setting(name: &str, value: &str) -> anyhow::Result<()> {
+    let value = value.trim();
+    match world_setting(name) {
+        None => Ok(()),
+        Some(Takes::Number(low, high, unit)) => match value.parse::<f64>() {
+            Ok(n) if n.is_finite() && (low..=high).contains(&n) => Ok(()),
+            _ => bail!("{name} must be {low} to {high}{unit}"),
+        },
+        Some(Takes::Whole(low, high, unit)) => match value.parse::<u64>() {
+            Ok(n) if (low..=high).contains(&n) => Ok(()),
+            _ => bail!("{name} must be a whole number, {low} to {high}{unit}"),
+        },
+        Some(Takes::Switch) => {
+            if switch(value).is_some() {
+                Ok(())
+            } else {
+                bail!("{name} must be on or off")
+            }
+        }
+    }
+}
+
+/// `on`/`off` and their other spellings.
+pub(crate) fn switch(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "on" | "true" | "yes" => Some(true),
+        "0" | "off" | "false" | "no" => Some(false),
+        _ => None,
     }
 }

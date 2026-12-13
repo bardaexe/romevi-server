@@ -210,6 +210,34 @@ pub(crate) fn telemetry_entity(entity: &Value) -> Entity {
     Entity::Vehicle(guid(entity).and_then(shared).map_or(0, EntityId::get))
 }
 
+/// A car of this game's own traffic the server took for the shared streets (phase 5,
+/// `crate::streets`): it becomes the copy of shared vehicle `id`. When a copy was already being
+/// made for it, the game's own car goes instead. False: it went.
+pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
+    let Ok(mut vehicles) = VEHICLES.lock() else {
+        return false;
+    };
+    let copy = vehicles.copies.entry(id).or_insert_with(|| Copy {
+        model,
+        body: Body::Resting(0),
+        adopted: false,
+        simulating: None,
+        generation: 0,
+        wrecked: false,
+    });
+    match copy.body {
+        Body::Loading { .. } | Body::Resting(_) => {
+            copy.body = Body::Live(guid);
+            true
+        }
+        Body::Live(own) if own == guid => true,
+        _ => {
+            game.delete(guid);
+            false
+        }
+    }
+}
+
 /// Where `player`'s stand-in sits, when it sits in a copy of a shared vehicle.
 pub(crate) fn rider(player: PlayerId) -> Option<(u128, i8)> {
     VEHICLES.lock().ok()?.riders.get(&player).copied()

@@ -1,5 +1,5 @@
 //! Public metadata only. Discovery never sends a key, ticket or player roster.
-use crate::{Error, MAX_PLAYERS, MODE};
+use crate::{Error, MODE, PLAYER_CEILING};
 use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -32,7 +32,7 @@ impl Info {
             && self.protocol.len() <= 8
             && self.protocol.bytes().all(|b| b.is_ascii_digit())
             && self.mode == MODE
-            && (2..=MAX_PLAYERS).contains(&self.capacity)
+            && (2..=PLAYER_CEILING).contains(&self.capacity)
             && self.players <= self.capacity
             && (!self.sign_in
                 || self.public_key.as_ref().is_some_and(|key| {

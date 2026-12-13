@@ -502,7 +502,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
     use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role, Task};
     let entity_id = |value: u64| crate::entity::EntityId::new(value).ok_or(Error::BadFrame);
-    match Kind::from_code(entity.kind).ok_or(Error::BadFrame)? {
+    match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
             let count = input.u8()?;
             let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
@@ -1329,6 +1329,30 @@ mod tests {
             assert!(bytes.len() < datagram_room(), "{}", bytes.len());
             assert_eq!(View::decode(&bytes, |_| None).unwrap(), first, "{task:?}");
         }
+        // One of the streets' own (phase 5) says so in its kind byte, and reads as a ped.
+        let walker = PackedEntity {
+            kind: Kind::Ped.code() | crate::entity::STREET,
+            ..ped(Task::Wander)
+        };
+        let street = View {
+            number: 1,
+            time: 0,
+            base: 0,
+            ack: 0,
+            revision: 0,
+            epoch: 0,
+            players: vec![],
+            entities: vec![(guard, Some(walker.clone()))],
+        };
+        let read = View::decode(&street.encode(None), |_| None).unwrap();
+        assert_eq!(read, street);
+        let shared = crate::entity::Shared::read(guard, &walker).unwrap();
+        assert!(shared.street && shared.kind == Kind::Ped);
+        assert!(
+            !crate::entity::Shared::read(guard, &ped(Task::Wander))
+                .unwrap()
+                .street
+        );
         // Known, then told to stand still and unlocked: only the details travel.
         let known = View {
             number: 1,

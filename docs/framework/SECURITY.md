@@ -154,6 +154,14 @@ Only these to the server, and nothing a server did not set up:
   player's own are;
 - that its player reached a shared pickup (`pickup.take`): the server gives it only to a player
   in the world, alive and within 3 m, once, and resources may refuse it;
+- pedestrians and cars its own population made (`street.propose`, phase 5: kind, model, place,
+  rotation, velocity, health; a driver names its car), at most 32 a packet. The server takes one
+  only in a cell it gave that game to populate, within 150 m of its player, with a finite state on
+  the map and no other of its kind within 2 m, and only under the owner's limits a cell
+  (`street_cell_peds`, `street_cell_vehicles`) and a game (`street_player_peds`,
+  `street_player_vehicles`), and 2048 in all; nobody near for 5 s, they go. A game cannot make a
+  street entity another game's, give it health beyond the ped's maximum, or keep it alive by
+  proposing it again: it is one entity like the others, reported only by its simulating game;
 - what exploded, was launched by its player or caught fire in it, and was not the server's
   order (`blast.explosion`, `blast.projectile`, `blast.fire`): the type, the place, the
   velocity of a launch, whether its player is to blame, at most 20 a second. The server

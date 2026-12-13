@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use romevi_session::{
     Error, PlayerId, Transform, datagram,
     entity::{EntityId, Kind},
-    state::{Baselines, Packed, Seen, Sync, View, entity_entry_size},
+    state::{Baselines, MAX_VIEW, Packed, Seen, Sync, View, entity_entry_size},
 };
 
 use crate::entities::{Registry, distance as between};
@@ -106,7 +106,10 @@ impl Viewer {
             }
         }
         // Nearest first: if a view ever outgrows a datagram, the near players are its first part.
+        // A view lists at most `MAX_VIEW` (the wire's limit): the nearest. What it lists is
+        // what the game will know, so the rest are not listed at all.
         listed.sort_by(|a, b| a.0.total_cmp(&b.0));
+        listed.truncate(MAX_VIEW);
         self.shown = listed.iter().map(|(_, id, _)| *id).collect();
         self.number = self.number.wrapping_add(1).max(1);
         let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
@@ -370,6 +373,32 @@ mod tests {
         // A viewer without a pose sees nobody.
         viewer.view(ME, None, (&[(b, at(10.0))], &none), HEADER, 0);
         assert!(viewer.shown().is_empty());
+    }
+
+    #[test]
+    fn a_crowd_beyond_what_a_view_lists_gives_the_nearest_and_deltas_stay_readable() {
+        let none = Registry::default();
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let crowd: Vec<(PlayerId, Option<Transform>)> = (0..100u64)
+            .map(|i| (PlayerId::new(i + 2), at(1.0 + i as f32)))
+            .collect();
+        let first = viewer.view(ME, at(0.0), (&crowd, &none), HEADER, 0);
+        let view = game.read(&first);
+        assert_eq!(view.players.len(), MAX_VIEW);
+        assert_eq!(view.players[0].0, PlayerId::new(2), "the nearest first");
+        assert_eq!(viewer.shown().len(), MAX_VIEW);
+        // They move; deltas against what the game confirmed read as they should.
+        let moved: Vec<_> = crowd
+            .iter()
+            .map(|(id, _)| (*id, at(101.0 - (id.get() - 2) as f32)))
+            .collect();
+        for ack in [1, 2] {
+            let bytes = viewer.view(ME, at(0.0), (&moved, &none), HEADER, ack);
+            let view = game.read(&bytes);
+            assert_eq!(view.players.len(), MAX_VIEW);
+            assert_eq!(view.players[0].0, PlayerId::new(101));
+        }
     }
 
     #[test]

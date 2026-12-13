@@ -101,6 +101,9 @@ pub(crate) mod act {
     /// The player opened or went through a shared door (`entity`: the door; `arg`: 1 it was
     /// locked here, 0 not).
     pub const DOOR: u16 = 19;
+    /// The player dealt with one of the shared streets' own (phase 5; `entity`: it; `arg`: 1
+    /// got into a street car, 2 hurt a street pedestrian).
+    pub const STREET: u16 = 20;
 }
 
 /// Decision codes (`docs/telemetry.md`).
@@ -146,6 +149,15 @@ pub(crate) mod decision {
     pub const PED_TASK: u16 = 25;
     /// This game took a shared object's simulation (`value` 1) or gave it up (`value` 0).
     pub const OBJECT_SIMULATION: u16 = 26;
+    /// The server gave this game the cells of the streets it populates (phase 5; `value`: how
+    /// many; `code`: 1 the streets are shared, 0 not).
+    pub const STREET_CELLS: u16 = 27;
+    /// Pedestrians and cars of this game's population taken for the shared streets (`value`:
+    /// how many in one answer).
+    pub const STREET_ACCEPTED: u16 = 28;
+    /// One this game proposed for the streets was refused (`code`: the reason, 11 another
+    /// game's cell, 12 a double, 5 over the limits).
+    pub const STREET_REFUSED: u16 = 29;
 }
 
 /// One record, without its time.

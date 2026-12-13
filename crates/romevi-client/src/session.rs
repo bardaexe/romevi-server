@@ -409,6 +409,7 @@ impl Session {
                     crate::vehicles::clear();
                     crate::peds::clear();
                     crate::objects::clear();
+                    crate::streets::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     scripts.reconnected();
@@ -469,6 +470,7 @@ fn turn(
     crate::vehicles::orders(events);
     crate::peds::orders(events);
     crate::objects::orders(events);
+    crate::streets::orders(events);
     crate::blasts::orders(events);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
@@ -486,6 +488,7 @@ fn turn(
     let mut asked = crate::vehicles::requests();
     asked.extend(crate::peds::requests());
     asked.extend(crate::objects::requests());
+    asked.extend(crate::streets::requests());
     if !asked.is_empty() {
         match connection.push_all(&asked) {
             Ok(_) => {}

@@ -242,6 +242,12 @@ pub enum ToServer {
     /// The game's player takes shared pickup `entity`: the server answers `romevi:pickup`.
     #[serde(rename = "pickup.take")]
     Take { entity: u32 },
+    /// Pedestrians and traffic this game's own population made in the cells the server gave it
+    /// to populate (phase 5, `romevi:streets`), proposed for the shared streets: at most
+    /// [`MAX_STREET_PROPOSALS`]. The server answers `romevi:street`; until then, and when
+    /// refused, they are this game's alone.
+    #[serde(rename = "street.propose")]
+    Street { entities: Vec<Ambient> },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).
     #[serde(rename = "blast.explosion")]
     Explosion(blast::Explosion),
@@ -272,6 +278,35 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         native: Option<String>,
     },
+}
+
+/// The most ambient entities one `street.propose` carries.
+pub const MAX_STREET_PROPOSALS: usize = 32;
+
+/// A pedestrian or a vehicle of the game's own population, as it proposes it for the shared
+/// streets: the game's number for it (`reference`, which the answer names), what it is
+/// ([`crate::entity::Kind`]'s code: 1 a vehicle, 2 a ped), its model and state. A ped's `engine`
+/// is its health and `body` its armour. A ped in a vehicle of the same proposal names it by its
+/// reference, with its seat.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ambient {
+    pub reference: u32,
+    pub kind: u8,
+    pub model: u64,
+    pub position: [f32; 3],
+    #[serde(default)]
+    pub rotation: [f32; 3],
+    #[serde(default)]
+    pub velocity: [f32; 3],
+    #[serde(default = "full_health")]
+    pub engine: f32,
+    #[serde(default = "full_health")]
+    pub body: f32,
+    #[serde(default)]
+    pub flags: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat: Option<(u32, i8)>,
 }
 
 /// What a shot hit, as the shooter's game saw it: the player (the server's id) or the shared
@@ -443,6 +478,34 @@ mod tests {
                 number: 3,
             },
             ToServer::Take { entity: 1 << 20 },
+            ToServer::Street {
+                entities: vec![
+                    Ambient {
+                        reference: 1,
+                        kind: 1,
+                        model: 0xC0FFEE,
+                        position: [1.0, 2.0, 3.0],
+                        rotation: [0.0, 0.0, 45.0],
+                        velocity: [5.0, 0.0, 0.0],
+                        engine: 1000.0,
+                        body: 1000.0,
+                        flags: 1,
+                        seat: None,
+                    },
+                    Ambient {
+                        reference: 2,
+                        kind: 2,
+                        model: 0xBEEF,
+                        position: [1.0, 2.0, 3.0],
+                        rotation: [0.0; 3],
+                        velocity: [0.0; 3],
+                        engine: 200.0,
+                        body: 0.0,
+                        flags: 0,
+                        seat: Some((1, -1)),
+                    },
+                ],
+            },
             ToServer::Shot {
                 seen: 5,
                 weapon: 7,

@@ -120,12 +120,10 @@ impl Settings {
         Self {
             crowd: population("population_crowd"),
             traffic: population("population_traffic"),
-            telemetry: !convars.get("telemetry").is_some_and(|value| {
-                matches!(
-                    value.trim().to_ascii_lowercase().as_str(),
-                    "0" | "false" | "off" | "no"
-                )
-            }),
+            telemetry: convars
+                .get("telemetry")
+                .and_then(|value| crate::config::switch(value))
+                .unwrap_or(true),
         }
     }
 }

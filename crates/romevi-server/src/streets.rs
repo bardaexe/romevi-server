@@ -1,0 +1,411 @@
+//! Shared streets (phase 5): pedestrians and traffic every player sees the same.
+//!
+//! The game makes its own population (its spawner, at the owner's `population_crowd` and
+//! `population_traffic`); the server decides which game's population fills which part of the
+//! map, so that two players standing together do not each bring a crowd of their own:
+//!
+//! - **Cells.** The map is cut into squares of [`CELL`] metres. Every cell within
+//!   [`POPULATE_RADIUS`] of a player in the world has one populator: the nearest player when it
+//!   was given, kept while within [`KEEP_RADIUS`] (so two players walking side by side do not
+//!   trade cells at every step). A game is told its cells, and the limits, with
+//!   `romevi:streets` `{on, size, cells: [[x, y], ...], peds, vehicles}` (`on` false: the
+//!   streets are not shared; each game keeps its own population, as before phase 5) whenever
+//!   they change.
+//! - **Proposals.** A game proposes what its population made in its own cells
+//!   (`street.propose`, at most [`MAX_STREET_PROPOSALS`] at once) and deletes what it made in
+//!   cells others populate: there, it shows the others' copies. The server answers
+//!   `romevi:street` `{accepted: [[reference, entity], ...], refused: [[reference, code],
+//!   ...]}`, and an accepted one is an entity like any other ([`Origin::Street`]), simulated by
+//!   the game that proposed it until the registry's rules hand it over (the cell's populator
+//!   first).
+//! - **Acceptance.** A proposal is refused ([`Refusal`] codes) unless: the game's player is in
+//!   the world and within [`REACH`] of it ([`Refusal::TooFar`]); the cell is the game's
+//!   ([`Refusal::NotYours`]); its state is one ([`Refusal::State`]); no entity of its kind is
+//!   within [`DUPLICATE`] metres ([`Refusal::Duplicate`]); and the cell, the game and the
+//!   server are under their limits ([`Refusal::Limit`]): `street_cell_peds` and
+//!   `street_cell_vehicles` a cell (12 and 8, scaled by `population_crowd` and
+//!   `population_traffic`), `street_player_peds` and `street_player_vehicles` what one game
+//!   simulates of them (48 and 32), and [`MAX_STREETS`] in all (half the world's entities, so
+//!   resources keep room). A ped proposed in a vehicle of the same proposal sits in it.
+//! - **Cleanup.** The streets' own leave the world once no player in it has been within
+//!   [`relevant`] for [`GRACE`], and a dead pedestrian or a wreck after
+//!   `ped_dead_remove_seconds`, as any dead ped. Resources hear of them when a player deals
+//!   with one (seats, deaths, wrecks), not of their coming and going.
+//! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
+//!   out (the seat is the player's), and the car becomes theirs, as one they brought in
+//!   ([`entities::MAX_PROPOSED`]).
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
+use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
+use romevi_session::resource::Event;
+use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
+use serde_json::json;
+
+use crate::entities::{self, CELL, Happening, Origin, Presence, Refusal, Registry};
+use crate::referee::Decisions;
+use crate::{Requester, Shared};
+
+/// A player's game populates the cells within this (from the player to the cell's nearest
+/// point).
+pub(crate) const POPULATE_RADIUS: f32 = 160.0;
+/// A populator keeps a cell while within this of it.
+pub(crate) const KEEP_RADIUS: f32 = 240.0;
+/// A game proposes what is within this of its player.
+pub(crate) const REACH: f32 = entities::SIMULATE_RADIUS;
+/// Another entity of the kind this near is the same one.
+pub(crate) const DUPLICATE: f32 = 2.0;
+/// The streets' own leave this long after nobody was near.
+pub(crate) const GRACE: Duration = Duration::from_secs(5);
+/// The most of the streets' own in the world.
+pub(crate) const MAX_STREETS: usize = entities::MAX_ENTITIES / 2;
+/// The limits when the owner sets none.
+pub(crate) const DEFAULT_CELL_PEDS: u16 = 12;
+pub(crate) const DEFAULT_CELL_VEHICLES: u16 = 8;
+pub(crate) const DEFAULT_PLAYER_PEDS: u16 = 48;
+pub(crate) const DEFAULT_PLAYER_VEHICLES: u16 = 32;
+
+const STREETS: &str = "romevi:streets";
+const ANSWER: &str = "romevi:street";
+
+/// Within this of a player, one of the streets' own is still needed: a little past where the
+/// views stop showing it.
+pub(crate) const fn relevant(kind: Kind) -> f32 {
+    match kind {
+        Kind::Ped => 250.0,
+        Kind::Vehicle | Kind::Object => entities::RELEVANT_RADIUS,
+    }
+}
+
+/// How full the streets may be: a cell, and what one game simulates. All zero: the streets
+/// are not shared.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Limits {
+    pub cell_peds: u16,
+    pub cell_vehicles: u16,
+    pub player_peds: u16,
+    pub player_vehicles: u16,
+}
+
+impl Limits {
+    /// Whether the streets are shared at all.
+    pub(crate) fn on(&self) -> bool {
+        self.cell_peds > 0 || self.cell_vehicles > 0
+    }
+
+    /// A cell's limit and a game's, for `kind`.
+    fn of(&self, kind: Kind) -> (usize, usize) {
+        match kind {
+            Kind::Ped => (self.cell_peds.into(), self.player_peds.into()),
+            _ => (self.cell_vehicles.into(), self.player_vehicles.into()),
+        }
+    }
+}
+
+/// Who populates which cell, and what each game was told.
+#[derive(Debug, Default)]
+pub(crate) struct Cells {
+    owners: BTreeMap<(i32, i32), PlayerId>,
+    told: BTreeMap<PlayerId, (Vec<(i32, i32)>, Limits)>,
+}
+
+/// How far `at` is from the nearest point of `cell`, on the ground.
+fn reach(cell: (i32, i32), at: [f32; 3]) -> f32 {
+    let axis = |index: i32, value: f32| {
+        let low = index as f32 * CELL;
+        (low - value).max(value - (low + CELL)).max(0.0)
+    };
+    axis(cell.0, at[0]).hypot(axis(cell.1, at[1]))
+}
+
+/// The cells within `radius` of `at`.
+fn cells_within(at: [f32; 3], radius: f32) -> impl Iterator<Item = (i32, i32)> {
+    let low = entities::cell_of([at[0] - radius, at[1] - radius, 0.0]);
+    let high = entities::cell_of([at[0] + radius, at[1] + radius, 0.0]);
+    (low.0..=high.0)
+        .flat_map(move |x| (low.1..=high.1).map(move |y| (x, y)))
+        .filter(move |cell| reach(*cell, at) <= radius)
+}
+
+impl Cells {
+    /// Who populates `cell`.
+    pub(crate) fn populator(&self, cell: (i32, i32)) -> Option<PlayerId> {
+        self.owners.get(&cell).copied()
+    }
+
+    /// The cells `player` populates.
+    #[cfg(test)]
+    pub(crate) fn of(&self, player: PlayerId) -> Vec<(i32, i32)> {
+        self.owners
+            .iter()
+            .filter(|(_, owner)| **owner == player)
+            .map(|(cell, _)| *cell)
+            .collect()
+    }
+
+    /// Give out the cells for where the players are now: what each game must be told.
+    pub(crate) fn assign(&mut self, players: &[Presence], limits: Limits) -> Vec<Happening> {
+        let active: Vec<(PlayerId, [f32; 3])> = players
+            .iter()
+            .filter(|p| p.active)
+            .filter_map(|p| Some((p.id, p.position?)))
+            .collect();
+        if limits.on() {
+            self.owners.retain(|cell, owner| {
+                active
+                    .iter()
+                    .any(|(id, at)| id == owner && reach(*cell, *at) <= KEEP_RADIUS)
+            });
+            for (_, at) in &active {
+                for cell in cells_within(*at, POPULATE_RADIUS) {
+                    if self.owners.contains_key(&cell) {
+                        continue;
+                    }
+                    // The nearest player (the lower id when as near).
+                    if let Some((owner, _)) = active.iter().min_by(|a, b| {
+                        reach(cell, a.1)
+                            .total_cmp(&reach(cell, b.1))
+                            .then(a.0.cmp(&b.0))
+                    }) {
+                        self.owners.insert(cell, *owner);
+                    }
+                }
+            }
+        } else {
+            self.owners.clear();
+        }
+        let mut cells: BTreeMap<PlayerId, Vec<(i32, i32)>> = BTreeMap::new();
+        for (cell, owner) in &self.owners {
+            cells.entry(*owner).or_default().push(*cell);
+        }
+        self.told
+            .retain(|player, _| players.iter().any(|p| p.id == *player));
+        let mut happenings = Vec::new();
+        for presence in players {
+            let mine = cells.remove(&presence.id).unwrap_or_default();
+            let known = self.told.get(&presence.id);
+            if known.is_some_and(|(had, told)| *had == mine && *told == limits) {
+                continue;
+            }
+            // A game is told nothing until it is in the world with the streets shared (its
+            // own population is its own until then).
+            if known.is_none() && (!presence.active || !limits.on()) {
+                continue;
+            }
+            self.told.insert(presence.id, (mine.clone(), limits));
+            happenings.push(Happening::Populate {
+                player: presence.id,
+                cells: mine,
+                limits,
+            });
+        }
+        happenings
+    }
+}
+
+/// `romevi:streets` for a game.
+pub(crate) fn populate_event(cells: &[(i32, i32)], limits: Limits) -> Option<Event> {
+    Event::new(
+        STREETS,
+        vec![json!({
+            "on": limits.on(),
+            "size": CELL,
+            "cells": cells.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>(),
+            "peds": limits.cell_peds,
+            "vehicles": limits.cell_vehicles,
+        })],
+    )
+    .ok()
+}
+
+/// What one proposal came to.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Answer {
+    Accepted(u32, EntityId),
+    Refused(u32, Refusal),
+}
+
+/// Settle `player`'s proposal (at `at`, `None` when out of the world) against the registry:
+/// vehicles first, then peds (seated in a vehicle of the proposal when they name one). What
+/// is accepted is handed to `player`'s game.
+pub(crate) fn settle(
+    registry: &mut Registry,
+    player: PlayerId,
+    at: Option<[f32; 3]>,
+    proposals: &[Ambient],
+    limits: Limits,
+) -> Vec<Answer> {
+    let mut answers = Vec::new();
+    let mut accepted: BTreeMap<u32, EntityId> = BTreeMap::new();
+    let mut ordered: Vec<&Ambient> = proposals.iter().collect();
+    ordered.sort_by_key(|p| p.kind != Kind::Vehicle.code());
+    for proposal in ordered {
+        let answer = match settle_one(registry, player, at, proposal, limits, &accepted) {
+            Ok(id) => {
+                accepted.insert(proposal.reference, id);
+                Answer::Accepted(proposal.reference, id)
+            }
+            Err(code) => Answer::Refused(proposal.reference, code),
+        };
+        answers.push(answer);
+    }
+    answers
+}
+
+fn settle_one(
+    registry: &mut Registry,
+    player: PlayerId,
+    at: Option<[f32; 3]>,
+    proposal: &Ambient,
+    limits: Limits,
+    accepted: &BTreeMap<u32, EntityId>,
+) -> Result<EntityId, Refusal> {
+    let at = at.ok_or(Refusal::Absent)?;
+    let kind = Kind::from_code(proposal.kind)
+        .filter(|kind| *kind != Kind::Object)
+        .ok_or(Refusal::State)?;
+    let body = Body {
+        position: proposal.position,
+        rotation: proposal.rotation,
+        velocity: proposal.velocity,
+        engine: proposal.engine,
+        body: proposal.body,
+        flags: proposal.flags,
+    };
+    if proposal.model == 0 || !body.valid() {
+        return Err(Refusal::State);
+    }
+    if entities::distance(at, body.position) > REACH {
+        return Err(Refusal::TooFar);
+    }
+    let cell = entities::cell_of(body.position);
+    if registry.streets.populator(cell) != Some(player) {
+        return Err(Refusal::NotYours);
+    }
+    let seat = match proposal.seat {
+        Some((vehicle, seat)) if kind == Kind::Ped => {
+            if !(DRIVER..=MAX_SEAT).contains(&seat) {
+                return Err(Refusal::Seat);
+            }
+            Some((*accepted.get(&vehicle).ok_or(Refusal::Seat)?, seat))
+        }
+        Some(_) => return Err(Refusal::State),
+        None => None,
+    };
+    // A ped in a car stands where the car is: only one on foot can be another's double.
+    if seat.is_none()
+        && registry.near(body.position, DUPLICATE).any(|other| {
+            other.kind == kind
+                && registry.seat_of(entities::holder(other.id)).is_none()
+                && entities::distance(other.position(), body.position) <= DUPLICATE
+        })
+    {
+        return Err(Refusal::Duplicate);
+    }
+    let (per_cell, per_player) = limits.of(kind);
+    let in_cell = registry
+        .in_cell(cell)
+        .filter(|e| e.ambient() && e.kind == kind)
+        .count();
+    let simulated = registry
+        .simulated_by(player)
+        .into_iter()
+        .filter_map(|id| registry.get(id))
+        .filter(|e| e.ambient() && e.kind == kind)
+        .count();
+    let all = registry.all().filter(|e| e.ambient()).count();
+    if in_cell >= per_cell || simulated >= per_player || all >= MAX_STREETS {
+        return Err(Refusal::Limit);
+    }
+    // A pedestrian walks about; a driver is left to drive (its simulating game has it drive
+    // about, and nothing is ordered).
+    let detail = match kind {
+        Kind::Ped => Detail::Ped(PedDetail {
+            task: if seat.is_some() {
+                Task::Stand
+            } else {
+                Task::Wander
+            },
+            ..PedDetail::default()
+        }),
+        _ => Detail::None,
+    };
+    let id = registry.create_with(kind, proposal.model, &body, Origin::Street(player), detail)?;
+    registry.hand(id, Some(player));
+    if let Some((vehicle, seat)) = seat
+        && let Err(code) = registry.sit_ped(id, vehicle, seat)
+    {
+        registry.remove(id);
+        return Err(code);
+    }
+    Ok(id)
+}
+
+impl Shared {
+    /// How full the streets may be: the owner's limits, scaled by the population they set.
+    pub(crate) fn street_limits(&self) -> Limits {
+        let world = self.world_settings();
+        let read = |name: &str, default: u16| {
+            self.convars
+                .read()
+                .ok()
+                .and_then(|convars| convars.get(name)?.trim().parse::<u16>().ok())
+                .unwrap_or(default)
+        };
+        let scaled = |n: u16, by: f32| (f32::from(n) * by).round() as u16;
+        Limits {
+            cell_peds: scaled(read("street_cell_peds", DEFAULT_CELL_PEDS), world.crowd),
+            cell_vehicles: scaled(
+                read("street_cell_vehicles", DEFAULT_CELL_VEHICLES),
+                world.traffic,
+            ),
+            player_peds: read("street_player_peds", DEFAULT_PLAYER_PEDS),
+            player_vehicles: read("street_player_vehicles", DEFAULT_PLAYER_VEHICLES),
+        }
+    }
+
+    /// `street.propose` from `member`'s game: settled at once (the resources are not asked),
+    /// answered `romevi:street`.
+    pub(crate) fn propose_street(
+        &self,
+        member: &Requester,
+        proposals: &[Ambient],
+    ) -> Result<(), Error> {
+        if proposals.is_empty() || proposals.len() > MAX_STREET_PROPOSALS {
+            return Err(Error::BadFrame);
+        }
+        let limits = self.street_limits();
+        let answers = {
+            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let at = self
+                .member_at(&lobby, member.id, member.connection)
+                .ok()
+                .flatten()
+                .filter(|_| limits.on());
+            settle(&mut lobby.entities, member.id, at, proposals, limits)
+        };
+        let (mut accepted, mut refused) = (Vec::new(), Vec::new());
+        for answer in answers {
+            match answer {
+                Answer::Accepted(reference, id) => accepted.push(json!([reference, id.get()])),
+                Answer::Refused(reference, code) => refused.push(json!([reference, code as u32])),
+            }
+        }
+        let mut decisions = Decisions::default();
+        if let Ok(event) = Event::new(
+            ANSWER,
+            vec![json!({"accepted": accepted, "refused": refused})],
+        ) {
+            decisions.order([member.id], &event);
+        }
+        self.send(decisions);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod load;

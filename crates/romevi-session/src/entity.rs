@@ -46,6 +46,10 @@ impl std::fmt::Display for EntityId {
     }
 }
 
+/// The bit of a view's kind byte ([`PackedEntity::kind`]) that says the entity is the
+/// streets' own (phase 5): a pedestrian or a car of the shared population.
+pub const STREET: u8 = 0x80;
+
 /// What an entity is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Kind {
@@ -484,6 +488,7 @@ pub type Seats = Vec<(i8, u64)>;
 /// An entity as a game is told of it: everything a view can carry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackedEntity {
+    /// [`Kind::code`], with [`STREET`] for the streets' own.
     pub kind: u8,
     pub model: u64,
     pub body: PackedBody,
@@ -519,12 +524,14 @@ pub struct Shared {
     /// [`ENTITY_BASE`]).
     pub seats: Vec<(i8, crate::PlayerId)>,
     pub detail: Detail,
+    /// The streets' own (phase 5): a pedestrian or a car of the shared population.
+    pub street: bool,
 }
 
 impl Shared {
     /// Read what a view carried.
     pub fn read(id: EntityId, packed: &PackedEntity) -> Result<Self, Error> {
-        let kind = Kind::from_code(packed.kind).ok_or(Error::BadFrame)?;
+        let kind = Kind::from_code(packed.kind & !STREET).ok_or(Error::BadFrame)?;
         let valid = packed.detail.fits(kind)
             && (kind == Kind::Vehicle || packed.seats.is_empty())
             && packed
@@ -551,6 +558,7 @@ impl Shared {
                 .map(|(seat, player)| (*seat, crate::PlayerId::new(*player)))
                 .collect(),
             detail: packed.detail.clone(),
+            street: packed.kind & STREET != 0,
         })
     }
 

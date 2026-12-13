@@ -8,6 +8,7 @@ use std::{
 mod tokenize;
 mod values;
 pub(crate) use tokenize::words;
+pub(crate) use values::{WORLD_SETTINGS, check_world_setting, switch};
 #[derive(Debug, Default)]
 pub struct Settings {
     pub directory: Option<SocketAddr>,
@@ -168,8 +169,11 @@ impl Settings {
                     bail!("sv_maxclients requires a number");
                 };
                 let n = value.parse().context("invalid capacity")?;
-                if !(2..=romevi_session::MAX_PLAYERS).contains(&n) {
-                    bail!("capacity must be 2 to 8");
+                if !(2..=romevi_session::PLAYER_CEILING).contains(&n) {
+                    bail!(
+                        "sv_maxclients must be 2 to {}",
+                        romevi_session::PLAYER_CEILING
+                    );
                 }
                 self.capacity = Some(n);
             }
@@ -306,6 +310,75 @@ mod tests {
             let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
             settings.directive(root, &line, &mut stack).unwrap();
         }
+    }
+    #[test]
+    fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
+        let mut random = [0; 8];
+        getrandom::fill(&mut random).unwrap();
+        let root = std::env::temp_dir().join(format!("romevi-cfg-{}", u64::from_le_bytes(random)));
+        std::fs::create_dir_all(&root).unwrap();
+        let good = [
+            ("population_crowd", "0.5"),
+            ("population_traffic", "1.5"),
+            ("telemetry", "off"),
+            ("hit_rewind_ms", "250"),
+            ("vehicle_abandon_seconds", "0"),
+            ("ped_dead_remove_seconds", "90"),
+            ("resource_entity_limit", "512"),
+            ("resource_ped_limit", "64"),
+            ("street_cell_peds", "10"),
+            ("street_cell_vehicles", "6"),
+            ("street_player_peds", "40"),
+            ("street_player_vehicles", "24"),
+        ];
+        assert_eq!(
+            good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+            WORLD_SETTINGS.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+            "every setting is tried"
+        );
+        let mut text = "sv_maxclients 64\n".to_owned();
+        for (key, value) in good {
+            text.push_str(&format!("set {key} \"{value}\"\n"));
+        }
+        std::fs::write(root.join("server.cfg"), &text).unwrap();
+        let settings = Settings::load(&root.join("server.cfg")).unwrap();
+        assert_eq!(settings.capacity, Some(64));
+        for (key, value) in good {
+            assert!(
+                settings.convars.iter().any(|(k, v)| k == key && v == value),
+                "{key}"
+            );
+        }
+        for (key, value) in [
+            ("population_crowd", "2"),
+            ("population_traffic", "lots"),
+            ("telemetry", "maybe"),
+            ("hit_rewind_ms", "1001"),
+            ("vehicle_abandon_seconds", "-1"),
+            ("ped_dead_remove_seconds", "1.5"),
+            ("resource_entity_limit", "5000"),
+            ("resource_ped_limit", "x"),
+            ("street_cell_peds", "65"),
+            ("street_cell_vehicles", "-3"),
+            ("street_player_peds", "257"),
+            ("street_player_vehicles", ""),
+        ] {
+            std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
+            let error = format!(
+                "{:#}",
+                Settings::load(&root.join("server.cfg")).unwrap_err()
+            );
+            assert!(error.contains(&format!("{key} must be")), "{error}");
+        }
+        for bad in ["sv_maxclients 1", "sv_maxclients 129"] {
+            std::fs::write(root.join("server.cfg"), bad).unwrap();
+            let error = format!(
+                "{:#}",
+                Settings::load(&root.join("server.cfg")).unwrap_err()
+            );
+            assert!(error.contains("sv_maxclients must be 2 to 128"), "{error}");
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
     #[test]
     fn initialization_preserves_owner_files_and_include_cycles_fail() {

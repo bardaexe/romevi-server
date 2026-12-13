@@ -28,6 +28,11 @@
 //! - **Leaving the world.** An entity nobody sits in, with no player within [`RELEVANT_RADIUS`],
 //!   is abandoned; after the owner's `vehicle_abandon_seconds` it leaves the world, unless a
 //!   resource keeps it ([`Orphan::Keep`]). Saving across restarts is the resources' business.
+//! - **Streets** (phase 5, `crate::streets`): pedestrians and traffic a game's own population
+//!   made, in a cell the server gave that game to populate ([`Origin::Street`]). Their
+//!   simulator is kept as any entity's, and taken over first by the game that populates the
+//!   cell they are in. Nobody near them for [`crate::streets::GRACE`]: they leave the world. A
+//!   player who takes the wheel of one makes it theirs, as a car they brought in.
 //!
 //! Interest uses a grid of [`CELL`]-metre squares, so finding what is near a player does not
 //! walk every entity.
@@ -37,7 +42,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
     Body, Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
-    Report, Role, object_flag, ped, ped_flag, status,
+    Report, Role, STREET, object_flag, ped, ped_flag, status,
 };
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 
@@ -76,21 +81,23 @@ pub(crate) const DEFAULT_RESOURCE_PEDS: usize = 128;
 /// The side of a grid cell, in metres.
 pub(crate) const CELL: f32 = 128.0;
 
-/// How long what nobody uses stays: the owner's convars.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// How long what nobody uses stays, and how full the streets may be: the owner's convars.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Lifetimes {
     /// An abandoned entity (`vehicle_abandon_seconds`); none: for ever.
     pub abandon: Option<Duration>,
-    /// A dead ped (`ped_dead_remove_seconds`); none: for ever.
+    /// A dead ped, and a wrecked car of the streets (`ped_dead_remove_seconds`); none: for ever.
     pub dead: Option<Duration>,
+    /// The streets' limits, which games are told with their cells.
+    pub streets: crate::streets::Limits,
 }
 
 impl From<Option<Duration>> for Lifetimes {
-    /// Abandonment alone; the dead stay.
+    /// Abandonment alone; the dead stay, and the streets are empty.
     fn from(abandon: Option<Duration>) -> Self {
         Self {
             abandon,
-            dead: None,
+            ..Self::default()
         }
     }
 }
@@ -123,6 +130,8 @@ pub(crate) enum Origin {
     Resource(String),
     /// A player's game proposed it (a car taken from traffic) and the server accepted.
     Player(PlayerId),
+    /// The streets' own (phase 5): that player's game populated the cell it appeared in.
+    Street(PlayerId),
 }
 
 /// Why the server said no, as the code games and resources are told.
@@ -148,6 +157,10 @@ pub(crate) enum Refusal {
     Busy = 9,
     /// The state given is not one (an unknown model, a number that is not finite).
     State = 10,
+    /// Another game populates that part of the streets (phase 5).
+    NotYours = 11,
+    /// The streets have it already: one of its kind is there.
+    Duplicate = 12,
 }
 
 /// Why an entity left the world.
@@ -163,8 +176,11 @@ pub(crate) enum Removal {
     ResourceStopped,
     /// A pickup that does not come back was taken.
     Collected,
-    /// A ped was dead for the owner's `ped_dead_remove_seconds`.
+    /// A ped was dead for the owner's `ped_dead_remove_seconds` (or a car of the streets a
+    /// wreck).
     Dead,
+    /// One of the streets' own had nobody near it.
+    Unseen,
 }
 
 impl Removal {
@@ -176,6 +192,7 @@ impl Removal {
             Self::ResourceStopped => "resource-stopped",
             Self::Collected => "collected",
             Self::Dead => "dead",
+            Self::Unseen => "unseen",
         }
     }
 }
@@ -287,7 +304,7 @@ impl Entity {
     pub(crate) fn resource(&self) -> Option<&str> {
         match &self.origin {
             Origin::Resource(name) => Some(name),
-            Origin::Player(_) => None,
+            Origin::Player(_) | Origin::Street(_) => None,
         }
     }
 
@@ -295,14 +312,19 @@ impl Entity {
     pub(crate) fn owner(&self) -> Option<PlayerId> {
         match self.origin {
             Origin::Player(player) => Some(player),
-            Origin::Resource(_) => None,
+            Origin::Resource(_) | Origin::Street(_) => None,
         }
+    }
+
+    /// Whether it is the streets' own: a pedestrian or a car of the shared population.
+    pub(crate) fn ambient(&self) -> bool {
+        matches!(self.origin, Origin::Street(_))
     }
 
     /// The whole entity, as a view carries it.
     pub(crate) fn packed(&self) -> PackedEntity {
         PackedEntity {
-            kind: self.kind.code(),
+            kind: self.kind.code() | if self.ambient() { STREET } else { 0 },
             model: self.model,
             body: self.body,
             simulator: self.simulator.map_or(0, PlayerId::get),
@@ -335,7 +357,7 @@ impl Entity {
 }
 
 /// What the registry did on its own, for the games and the resources to be told.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Happening {
     Simulator {
         entity: EntityId,
@@ -367,6 +389,13 @@ pub(crate) enum Happening {
     /// A pickup came back.
     Respawned {
         entity: EntityId,
+    },
+    /// The cells of the streets `player`'s game populates changed, or their limits did: its
+    /// game is told (`romevi:streets`).
+    Populate {
+        player: PlayerId,
+        cells: Vec<(i32, i32)>,
+        limits: crate::streets::Limits,
     },
 }
 
@@ -410,8 +439,17 @@ pub(crate) struct Registry {
     occupants: BTreeMap<PlayerId, Occupant>,
     /// The door system: each door's hash (the resource's choice) and its entity.
     doors: BTreeMap<u32, EntityId>,
+    /// What each player's game simulates.
+    simulating: BTreeMap<PlayerId, BTreeSet<EntityId>>,
+    /// Who populates which cell of the streets, and what each game was told.
+    pub(crate) streets: crate::streets::Cells,
     issued: u32,
     maintained: Option<Instant>,
+}
+
+/// The cell of the grid `position` is in.
+pub(crate) fn cell_of(position: [f32; 3]) -> (i32, i32) {
+    cell(position)
 }
 
 fn cell(position: [f32; 3]) -> (i32, i32) {
@@ -576,6 +614,7 @@ impl Registry {
             self.leave(holder(id));
         }
         let entity = self.entities.remove(&id)?;
+        self.unindex(id, entity.simulator);
         if let Some(object) = entity.object()
             && object.role == Role::Door
             && self.doors.get(&object.door) == Some(&id)
@@ -743,11 +782,52 @@ impl Registry {
 
     /// What `player`'s game simulates.
     pub(crate) fn simulated_by(&self, player: PlayerId) -> Vec<EntityId> {
-        self.entities
-            .values()
-            .filter(|entity| entity.simulator == Some(player))
-            .map(|entity| entity.id)
-            .collect()
+        self.simulating
+            .get(&player)
+            .map(|ids| ids.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// Keep the index of who simulates what in step with the hand-overs among `happenings`.
+    fn index(&mut self, happenings: &[Happening]) {
+        for happening in happenings {
+            if let Happening::Simulator {
+                entity, from, to, ..
+            } = happening
+            {
+                self.unindex(*entity, *from);
+                if let Some(to) = to {
+                    self.simulating.entry(*to).or_default().insert(*entity);
+                }
+            }
+        }
+    }
+
+    fn unindex(&mut self, id: EntityId, simulator: Option<PlayerId>) {
+        if let Some(player) = simulator
+            && let Some(ids) = self.simulating.get_mut(&player)
+        {
+            ids.remove(&id);
+            if ids.is_empty() {
+                self.simulating.remove(&player);
+            }
+        }
+    }
+
+    /// Give `id` to `simulator` now (a new generation), as the registry does on its own.
+    pub(crate) fn hand(&mut self, id: EntityId, simulator: Option<PlayerId>) -> Option<Happening> {
+        let happening = self.entities.get_mut(&id)?.hand_to(simulator)?;
+        self.index(std::slice::from_ref(&happening));
+        Some(happening)
+    }
+
+    /// The entities in `cell`.
+    pub(crate) fn in_cell(&self, cell: (i32, i32)) -> impl Iterator<Item = &Entity> {
+        self.grid
+            .get(&cell)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.entities.get(id))
     }
 
     /// The entities whose cell is within `radius` of `at` (a superset of those within it).
@@ -809,12 +889,24 @@ impl Registry {
             });
         }
         let from = self.leave(player);
+        // A car from the streets is the player's once they take its wheel, as one they
+        // brought in themselves (within their limit).
+        let taken = seat == DRIVER
+            && !is_ped(player)
+            && self.entities.get(&id).is_some_and(Entity::ambient)
+            && self.brought_by(player) < MAX_PROPOSED;
         let entity = self.entities.get_mut(&id).ok_or(Refusal::Unknown)?;
         entity.seats.insert(seat, player);
         entity.idle_since = None;
+        if taken {
+            entity.origin = Origin::Player(player);
+            entity.orphan = Orphan::WhenAbandoned;
+            entity.orphan_chosen = false;
+        }
         if seat == DRIVER {
             happenings.extend(entity.hand_to(Some(player)));
         }
+        self.index(&happenings);
         self.occupants.insert(
             player,
             Occupant {
@@ -840,8 +932,15 @@ impl Registry {
             return Err(Refusal::Seat);
         }
         let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        // A pedestrian of the streets gives a player its seat (the player pulls it out).
+        let street_ped = |holder: &PlayerId| {
+            EntityId::new(holder.get())
+                .and_then(|ped| self.entities.get(&ped))
+                .is_some_and(Entity::ambient)
+        };
         match entity.seats.get(&seat) {
             Some(holder) if *holder == player => return Ok(()),
+            Some(holder) if !is_ped(player) && street_ped(holder) => {}
             Some(_) => return Err(Refusal::Taken),
             None => {}
         }
@@ -979,9 +1078,18 @@ impl Registry {
                     .and_then(|p| p.position)
                     .map(|position| distance(position, at))
             };
+            // The streets' own go first to the game that populates where they are.
+            let populator = || {
+                entity
+                    .ambient()
+                    .then(|| self.streets.populator(entity.cell))
+                    .flatten()
+                    .filter(|p| distance_of(*p).is_some_and(|d| d <= SIMULATE_RADIUS))
+            };
             entity
                 .simulator
                 .filter(|current| distance_of(*current).is_some_and(|d| d <= keep))
+                .or_else(populator)
                 .or_else(|| {
                     players
                         .iter()
@@ -1040,9 +1148,14 @@ impl Registry {
         players: &[Presence],
         lifetimes: impl Into<Lifetimes>,
     ) -> Vec<Happening> {
-        let Lifetimes { abandon, dead } = lifetimes.into();
+        let Lifetimes {
+            abandon,
+            dead,
+            streets,
+        } = lifetimes.into();
         self.maintained = Some(now);
-        let mut happenings = Vec::new();
+        // Who populates which cell of the streets: games whose cells changed are told.
+        let mut happenings = self.streets.assign(players, streets);
         let active = |id: PlayerId| players.iter().any(|p| p.id == id && p.active);
         // Seats of players who are not in the world (peds keep theirs while they exist).
         let gone: Vec<PlayerId> = self
@@ -1062,9 +1175,18 @@ impl Registry {
         }
         let chosen = self.choose(players);
         let mut removed = Vec::new();
+        // Hand-overs of the streets' own are not told to the resources: there are many.
+        let mut hushed = Vec::new();
+        let handed = happenings.len();
         for entity in self.entities.values_mut() {
             let at = entity.position();
-            happenings.extend(entity.hand_to(chosen.get(&entity.id).copied().flatten()));
+            if let Some(handover) = entity.hand_to(chosen.get(&entity.id).copied().flatten()) {
+                if entity.ambient() {
+                    hushed.push(handover);
+                } else {
+                    happenings.push(handover);
+                }
+            }
             // A taken pickup comes back when its time is up; one that does not come back goes.
             if let Some(taken) = entity.pickup.taken {
                 match entity.pickup.respawn {
@@ -1082,8 +1204,9 @@ impl Registry {
                     Some(_) => {}
                 }
             }
-            // A dead ped lies there for the owner's time, unless a resource keeps it.
-            if entity.kind == Kind::Ped && entity.dead() {
+            // A dead ped lies there for the owner's time, unless a resource keeps it; so does a
+            // wreck of the streets.
+            if entity.dead() && (entity.kind == Kind::Ped || entity.ambient()) {
                 let since = *entity.dead_since.get_or_insert(now);
                 if !entity.kept()
                     && dead.is_some_and(|after| now.saturating_duration_since(since) >= after)
@@ -1100,6 +1223,26 @@ impl Registry {
                     .is_some_and(|owner| !players.iter().any(|p| p.id == owner))
             {
                 removed.push((entity.id, Removal::OwnerLeft));
+                continue;
+            }
+            // The streets' own leave soon after nobody is near: each game's population would
+            // have let them go.
+            if entity.ambient() {
+                let relevant = crate::streets::relevant(entity.kind);
+                let near = entity.kept()
+                    || entity.seats.values().any(|holder| !is_ped(*holder))
+                    || players.iter().any(|p| {
+                        p.active
+                            && p.position
+                                .is_some_and(|position| distance(position, at) <= relevant)
+                    });
+                if near {
+                    entity.idle_since = None;
+                } else if now.saturating_duration_since(*entity.idle_since.get_or_insert(now))
+                    >= crate::streets::GRACE
+                {
+                    removed.push((entity.id, Removal::Unseen));
+                }
                 continue;
             }
             let used = !entity.seats.is_empty()
@@ -1119,6 +1262,8 @@ impl Registry {
                 removed.push((entity.id, Removal::Abandoned));
             }
         }
+        hushed.extend(happenings[handed..].iter().cloned());
+        self.index(&hushed);
         for (id, reason) in removed {
             happenings.extend(self.take_out(id, reason));
         }
@@ -1142,7 +1287,7 @@ impl Registry {
                 seat,
             });
         }
-        if let Some((_, seated)) = self.remove(id) {
+        if let Some((entity, seated)) = self.remove(id) {
             for (player, seat) in seated {
                 happenings.push(Happening::Left {
                     player,
@@ -1150,7 +1295,10 @@ impl Registry {
                     seat,
                 });
             }
-            happenings.push(Happening::Removed { entity: id, reason });
+            // The streets' own come and go all the time: the resources are not told.
+            if !entity.ambient() {
+                happenings.push(Happening::Removed { entity: id, reason });
+            }
         } else {
             happenings.clear();
         }

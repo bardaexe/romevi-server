@@ -45,8 +45,9 @@ server, give each its own folder (its own `server.cfg`, `resources` and `db`) an
 endpoint; each signs players
 in through the portal, and a player's profile id is the same on each.
 
-`sv_maxclients` sets the player limit (2 to 8 in this build; the license's plan
-may allow fewer).
+`sv_maxclients` sets the player limit (2 to 128 in this build, 8 when not set; the
+license's plan may allow fewer). What more players cost is measured under
+[Shared streets](#shared-streets); every setting is listed under [Settings](#settings).
 
 ## What the server does and what resources do
 
@@ -90,7 +91,8 @@ spawn points are all resources. It gives them these:
   has as many people and cars in the streets as you set:
   `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
   default, is the game's own density). On your server these replace each player's own
-  density setting. A change reaches every game within a few seconds.
+  density setting. A change reaches every game within a few seconds. The streets are
+  shared: every player sees the same pedestrians and traffic ([Shared streets](#shared-streets)).
 - **Telemetry.** Each player's game records what they do (positions, actions, shots, the
   server's orders) and sends it straight to the ROME VI portal, where it is kept 90 days
   for future anti-cheat work; it never passes through your server and you cannot read it.
@@ -229,7 +231,8 @@ id (`GetPlayerPed(source)` is `source`), so `GetEntityCoords` and `SetEntityCoor
 | `SetPedIntoVehicle(player, vehicle, seat)` | Seats the player there (whoever had the seat is put out); their game does it |
 | `TaskLeaveVehicle(player, vehicle)` | Takes them out; their game does it |
 | `NetworkGetEntityOwner(vehicle)` | The player whose game simulates it, or `-1` |
-| `GetEntityCreator(vehicle)` | The player who brought it in, or the name of the resource that created it |
+| `GetEntityCreator(vehicle)` | The player who brought it in, or the name of the resource that created it (`nil` for one of the [shared streets](#shared-streets)' own) |
+| `GetEntityPopulationType(entity)` | FiveM's numbers: `5` one of the streets' own, `7` made on purpose (by a resource or brought in by a player), `0` no such entity |
 | `SetEntityOrphanMode(vehicle, mode)` | `0`, `1` or `2`, as above |
 
 Every change a resource makes is the server's word: the simulating game takes it up, and
@@ -445,9 +448,78 @@ placeholders: set them for a place in the map.
 and an animation played with its one animation native, whose argument block is mapped from the
 game's code (docs/design/NATIVES-TRACED.md). Relationship groups are applied between
 existing groups only (the game's `ADD_RELATIONSHIP_GROUP` takes its name in a form the framework
-cannot pass). The game side of the door system (adding the door by its hash, model and place,
-and locking it) is being traced with the game's natives; until it is, a game finds the door by
-its model. None of this has been tried in the game.
+cannot pass). This build of the game has no door system of its own (`ADD_DOOR_TO_SYSTEM`): a
+game finds a door by its model and place (`GET_CLOSEST_OBJECT_OF_TYPE`, then
+`_GET_DOOR_FROM_ENTITY`), as `docs/design/NATIVES-TRACED.md` describes. None of this has been
+tried in the game.
+
+### Shared streets
+
+Every player sees the same pedestrians and traffic. They come from the players' own games:
+each game's population makes them, at your `population_crowd` and `population_traffic`, and the
+server shares them, so two players standing together see one crowd, not two.
+
+- **Who populates where.** The map is cut into squares of 128 m (cells). Every cell within
+  160 m of a player has one player whose game populates it: the nearest when it was given, kept
+  while that player is within 240 m (so players walking together do not trade cells at every
+  step). A game deletes what its own population makes in cells another game populates, and shows
+  that game's instead.
+- **What is taken.** A game proposes what its population made in its own cells, within 150 m of
+  its player; the server takes it unless another of its kind is within 2 m (a double), the cell
+  or the game is full, or the server holds 2048 of them already (half the world's entities, so
+  resources keep room). How full: `street_cell_peds` (12) and `street_cell_vehicles` (8) a cell,
+  scaled by `population_crowd` and `population_traffic`; `street_player_peds` (48) and
+  `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0 turns
+  the sharing off: each game's streets are its own again, as before.
+- **Who simulates them.** The game that proposed one, then, by the usual rules, the game that
+  populates the cell it is in. Cars come with their drivers, and the simulating game has a
+  driver drive about.
+- **Gone.** One of them leaves the world 5 seconds after no player in the world is within 250 m
+  (pedestrians) or 300 m (cars), and a dead pedestrian or a wreck after `ped_dead_remove_seconds`.
+- **Players and the streets.** A player who takes a street car's wheel pulls its driver out, and
+  the car becomes theirs, as one they brought in (it counts among their 4).
+- **Resources** hear of the streets' own only when a player deals with one (seats, deaths,
+  wrecks), not of their coming and going: there are many. `GetEntityPopulationType(entity)` is
+  `5` for one of them.
+
+```cfg
+set street_cell_peds 12
+set street_cell_vehicles 8
+set street_player_peds 48
+set street_player_vehicles 32
+```
+
+**What it costs.** Measured on loopback with headless games syncing every 50 ms as the game
+does, each walking, proposing what "its population" made and reporting what it simulates
+(`romevi-server` `streets/load.rs`; release build, one desktop CPU core counted):
+
+| Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | groups of 4, 600 m apart | 160 | 171 µs | 2.7 % | 7.6 KB/s | 10.5 KB/s | 251 | 126 |
+| 32 | groups of 4 | 640 | 165 µs | 10.5 % | 10.0 KB/s | 14.9 KB/s | 1318 | 165 |
+| 64 | groups of 4 | 1280 | 145 µs | 18.5 % | 10.0 KB/s | 14.7 KB/s | 2048 (the cap) | 128 |
+| 128 | groups of 4 | 2560 | 165 µs | 42.1 % | 9.2 KB/s | 13.6 KB/s | 2048 (the cap) | 64 |
+| 8 | all within 100 m | 160 | 122 µs | 2.0 % | 2.2 KB/s | 6.7 KB/s | 82 | 82 |
+| 32 | all within 100 m | 640 | 89 µs | 5.7 % | 1.1 KB/s | 14.5 KB/s | 85 | 85 |
+| 64 | all within 100 m | 1280 | 114 µs | 14.6 % | 0.9 KB/s | 21.5 KB/s | 88 | 87 |
+| 128 | all within 100 m | 2560 | 200 µs | 51.3 % | 0.8 KB/s | 21.4 KB/s | 85 | 85 |
+
+The time is measured inside the server's sync handler and includes waiting for the world's
+lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
+bytes are the syncs and views on the wire (TCP; UDP carries the same bytes in datagrams), not the
+push stream's events. A view is at most about one datagram (1000 bytes) of entities and lists at
+most the 64 nearest players, so what a player receives levels off near 21 KB/s however many are
+near; what a player sends is its own state and up to 16 reports of what its game simulates.
+Limits seen: the streets' 2048 entities fill at 16 separate groups of players (more groups each
+get fewer); a crowd's streets are as full as one game's population, since one game populates the
+cells around it; every sync takes the one world lock, so at 128 players half a core goes to
+syncs and the lock is the next ceiling.
+
+The console's `status` shows what syncs cost on your server.
+
+**Not tried in the game.** How the game is asked for its own pedestrians and cars (it gives no
+list of them: a game looks around its player with `GET_CLOSEST_PED` and `GET_CLOSEST_VEHICLE`),
+whether that finds them all, and how the deletions in other players' cells look.
 
 ## On a Linux machine (systemd)
 
@@ -664,6 +736,38 @@ friends) come from the license heartbeat; nothing else needs setting.
 Resources store data in `db/framework.sqlite` (SQLite), not a MySQL
 server. Scripts are standard Lua 5.4. A FiveM resource does not run as it is:
 [PORTING.md](PORTING.md) shows what each FiveM idea becomes here.
+
+## Settings
+
+Everything is set in server.cfg, a command a line, and nothing else: no environment variables,
+no other files. The console takes the same commands while the server runs, where noted.
+
+| Command | What it sets | Console |
+| --- | --- | --- |
+| `sv_hostname "name"` | The server's name, up to 64 characters | `hostname` |
+| `sv_maxclients n` | Player slots, 2 to 128 (8 when not set); the license's plan may allow fewer | `maxclients` |
+| `endpoint_add_tcp "ip:port"`, `endpoint_add_udp "ip:port"` | Where the server listens | restart |
+| `ensure name`, `start name` | Resources to start, in order | yes |
+| `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |
+| `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
+| `set license_key "romevi_sk_..."` | The key from the portal | restart |
+| `set directory_endpoint "ip:port"` | A server list to advertise to | restart |
+| `set world_weather hash` | The weather at start | restart |
+| `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `voice_radius` |
+| `set verbosity level` | How much the log shows | `verbosity` |
+| `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
+| `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
+| `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
+| `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
+| `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
+| `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8) | `set` |
+| `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
+| `set name "value"` | Any other name is a variable for resources (`GetConvar`) | `set` |
+
+A value out of its range stops the server at start with the line and what the setting takes
+(`hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`); on the console it is refused
+the same way and the old value stays. `unset name` puts one back to its default.
 
 ## The console
 

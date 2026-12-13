@@ -379,6 +379,7 @@ fn dead_peds_lie_there_for_the_owner_s_time_unless_kept() {
     let lifetimes = Lifetimes {
         abandon: None,
         dead: Some(Duration::from_secs(60)),
+        ..Lifetimes::default()
     };
     let near = [here(1, 0.0)];
     let happened = registry.maintain(start, &near, lifetimes);

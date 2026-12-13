@@ -1,0 +1,503 @@
+use super::*;
+use std::time::Instant;
+
+use crate::entities::{Lifetimes, Removal};
+
+const LIMITS: Limits = Limits {
+    cell_peds: 4,
+    cell_vehicles: 2,
+    player_peds: 6,
+    player_vehicles: 3,
+};
+
+fn at(id: u64, x: f32, y: f32) -> Presence {
+    Presence {
+        id: PlayerId::new(id),
+        position: Some([x, y, 0.0]),
+        active: true,
+    }
+}
+
+fn ped(reference: u32, x: f32, y: f32) -> Ambient {
+    Ambient {
+        reference,
+        kind: Kind::Ped.code(),
+        model: 0xBEEF,
+        position: [x, y, 0.0],
+        rotation: [0.0; 3],
+        velocity: [0.0; 3],
+        engine: 200.0,
+        body: 0.0,
+        flags: 0,
+        seat: None,
+    }
+}
+
+fn car(reference: u32, x: f32, y: f32) -> Ambient {
+    Ambient {
+        kind: Kind::Vehicle.code(),
+        model: 0xC0FFEE,
+        engine: 1000.0,
+        body: 1000.0,
+        ..ped(reference, x, y)
+    }
+}
+
+fn lifetimes() -> Lifetimes {
+    Lifetimes {
+        streets: LIMITS,
+        ..Lifetimes::default()
+    }
+}
+
+fn told(happenings: &[Happening]) -> BTreeMap<u64, Vec<(i32, i32)>> {
+    happenings
+        .iter()
+        .filter_map(|h| match h {
+            Happening::Populate { player, cells, .. } => Some((player.get(), cells.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn each_cell_has_one_populator_kept_while_near() {
+    let mut registry = Registry::default();
+    let start = Instant::now();
+    // Two players 100 m apart: the cells between them are given once, each to the nearer.
+    let players = [at(1, 10.0, 10.0), at(2, 110.0, 10.0)];
+    let happened = registry.maintain(start, &players, lifetimes());
+    let cells = told(&happened);
+    assert_eq!(cells.len(), 2, "both games are told");
+    let (one, two) = (&cells[&1], &cells[&2]);
+    assert!(
+        one.iter().all(|c| !two.contains(c)),
+        "no cell is given twice"
+    );
+    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(1)));
+    assert_eq!(registry.streets.populator((-1, 0)), Some(PlayerId::new(1)));
+    assert_eq!(registry.streets.populator((1, 0)), Some(PlayerId::new(2)));
+    // Nothing changed: nobody is told again.
+    let later = start + entities::MAINTAIN_EVERY;
+    assert!(told(&registry.maintain(later, &players, lifetimes())).is_empty());
+    // Player 2 walks into cell (0, 0): player 1, still near it, keeps it.
+    let players = [at(1, 10.0, 10.0), at(2, 60.0, 10.0)];
+    registry.maintain(later + entities::MAINTAIN_EVERY, &players, lifetimes());
+    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(1)));
+    // Player 1 leaves the world: player 2 takes every cell near them, and both are told.
+    let players = [
+        Presence {
+            active: false,
+            ..at(1, 10.0, 10.0)
+        },
+        at(2, 60.0, 10.0),
+    ];
+    let happened = registry.maintain(later + 2 * entities::MAINTAIN_EVERY, &players, lifetimes());
+    let cells = told(&happened);
+    assert_eq!(cells[&1], [], "player 1 populates nothing now");
+    assert!(cells[&2].contains(&(0, 0)));
+    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(2)));
+    // The streets off: nobody populates.
+    let happened = registry.maintain(
+        later + 3 * entities::MAINTAIN_EVERY,
+        &players,
+        Lifetimes::default(),
+    );
+    assert_eq!(told(&happened)[&2], []);
+    assert_eq!(registry.streets.populator((0, 0)), None);
+}
+
+#[test]
+fn proposals_are_held_to_cells_limits_and_doubles() {
+    let mut registry = Registry::default();
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    let players = [at(1, 10.0, 10.0), at(2, 300.0, 10.0)];
+    registry.maintain(Instant::now(), &players, lifetimes());
+    let here = Some([10.0, 10.0, 0.0]);
+    let answers = settle(
+        &mut registry,
+        one,
+        here,
+        &[
+            ped(1, 20.0, 20.0),
+            ped(2, 20.5, 20.0), // the same ped again
+            ped(3, 30.0, 20.0),
+            ped(4, 150.0, 20.0), // player 2's cell
+            ped(5, 10.0, 200.0), // beyond reach
+            Ambient {
+                model: 0,
+                ..ped(6, 40.0, 20.0)
+            },
+            ped(7, 50.0, 20.0),
+            ped(8, 60.0, 20.0),
+            ped(9, 70.0, 20.0), // the cell's fifth
+        ],
+        LIMITS,
+    );
+    let refused: Vec<(u32, Refusal)> = answers
+        .iter()
+        .filter_map(|a| match a {
+            Answer::Refused(reference, code) => Some((*reference, *code)),
+            Answer::Accepted(..) => None,
+        })
+        .collect();
+    assert_eq!(
+        refused,
+        [
+            (2, Refusal::Duplicate),
+            (4, Refusal::NotYours),
+            (5, Refusal::TooFar),
+            (6, Refusal::State),
+            (9, Refusal::Limit),
+        ]
+    );
+    let accepted: Vec<EntityId> = answers
+        .iter()
+        .filter_map(|a| match a {
+            Answer::Accepted(_, id) => Some(*id),
+            Answer::Refused(..) => None,
+        })
+        .collect();
+    assert_eq!(accepted.len(), 4);
+    for id in &accepted {
+        let entity = registry.get(*id).unwrap();
+        assert!(entity.ambient());
+        assert_eq!(entity.simulator, Some(one), "the proposer simulates it");
+    }
+    assert_eq!(registry.simulated_by(one).len(), 4);
+    // Out of the world, nothing is taken.
+    assert_eq!(
+        settle(&mut registry, two, None, &[ped(1, 300.0, 20.0)], LIMITS),
+        [Answer::Refused(1, Refusal::Absent)]
+    );
+    // A game's own limit: player 1 simulates 4 peds; cell (-1, 0) takes 2 more, then no more.
+    let answers = settle(
+        &mut registry,
+        one,
+        here,
+        &[
+            ped(1, -20.0, 20.0),
+            ped(2, -30.0, 20.0),
+            ped(3, -40.0, 20.0),
+        ],
+        LIMITS,
+    );
+    assert_eq!(answers[2], Answer::Refused(3, Refusal::Limit));
+}
+
+#[test]
+fn traffic_comes_with_its_driver_and_a_player_takes_it() {
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    let start = Instant::now();
+    registry.maintain(start, &[at(1, 10.0, 10.0)], lifetimes());
+    let driver = Ambient {
+        seat: Some((1, DRIVER)),
+        ..ped(2, 20.0, 20.0)
+    };
+    // The ped comes first in the proposal; the car is settled first all the same.
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[driver, car(1, 20.0, 20.0)],
+        LIMITS,
+    );
+    let [Answer::Accepted(1, vehicle), Answer::Accepted(2, walker)] = answers[..] else {
+        panic!("{answers:?}");
+    };
+    assert_eq!(
+        registry.seat_of(entities::holder(walker)),
+        Some((vehicle, DRIVER))
+    );
+    // A driver naming a car that was not accepted is refused.
+    let lone = Ambient {
+        seat: Some((9, DRIVER)),
+        ..ped(3, 60.0, 20.0)
+    };
+    assert_eq!(
+        settle(&mut registry, one, Some([10.0, 10.0, 0.0]), &[lone], LIMITS),
+        [Answer::Refused(3, Refusal::Seat)]
+    );
+    // A player takes the wheel: the driver is out, and the car is the player's.
+    let player = PlayerId::new(1);
+    let sat = registry
+        .sit(
+            player,
+            vehicle,
+            DRIVER,
+            Some([20.0, 21.0, 0.0]),
+            false,
+            start,
+        )
+        .unwrap();
+    assert!(sat.happenings.contains(&Happening::Left {
+        player: entities::holder(walker),
+        entity: vehicle,
+        seat: DRIVER
+    }));
+    let taken = registry.get(vehicle).unwrap();
+    assert_eq!(taken.origin, Origin::Player(player));
+    assert!(
+        registry.get(walker).unwrap().ambient(),
+        "the pedestrian stays the streets'"
+    );
+}
+
+#[test]
+fn the_streets_own_go_when_nobody_is_near_quietly() {
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    let start = Instant::now();
+    registry.maintain(start, &[at(1, 10.0, 10.0)], lifetimes());
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[ped(1, 20.0, 20.0)],
+        LIMITS,
+    );
+    let [Answer::Accepted(_, id)] = answers[..] else {
+        panic!("{answers:?}");
+    };
+    // The player walks 400 m away: the ped stays through the grace, then goes, untold.
+    let far = [at(1, 410.0, 10.0)];
+    let step = entities::MAINTAIN_EVERY;
+    registry.maintain(start + step, &far, lifetimes());
+    assert!(registry.get(id).is_some());
+    let happened = registry.maintain(start + step + GRACE, &far, lifetimes());
+    assert!(registry.get(id).is_none());
+    assert!(
+        happened
+            .iter()
+            .all(|h| !matches!(h, Happening::Removed { .. } | Happening::Simulator { .. })),
+        "{happened:?}"
+    );
+    assert!(registry.simulated_by(one).is_empty());
+    let _ = Removal::Unseen;
+}
+
+#[test]
+fn the_cell_s_populator_takes_over_what_it_shows() {
+    let mut registry = Registry::default();
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    let start = Instant::now();
+    let step = entities::MAINTAIN_EVERY;
+    registry.maintain(start, &[at(1, 10.0, 10.0), at(2, 140.0, 10.0)], lifetimes());
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[ped(1, 100.0, 20.0)],
+        LIMITS,
+    );
+    let [Answer::Accepted(_, id)] = answers[..] else {
+        panic!("{answers:?}");
+    };
+    // Player 1 leaves the world: the cell is player 2's, and so is the ped.
+    let players = [
+        Presence {
+            active: false,
+            ..at(1, 10.0, 10.0)
+        },
+        at(2, 140.0, 10.0),
+    ];
+    registry.maintain(start + step, &players, lifetimes());
+    assert_eq!(registry.streets.populator((0, 0)), Some(two));
+    assert_eq!(registry.get(id).unwrap().simulator, Some(two));
+    assert_eq!(registry.simulated_by(two), [id]);
+    assert!(registry.simulated_by(one).is_empty());
+}
+
+/// Two headless games against a real server on loopback TCP, 100 m apart: their areas overlap.
+/// Each is given its own cells, proposes what its population made there, sees the other's
+/// once (never twice), and when one leaves, the other takes its cells and what is in them.
+#[test]
+fn two_games_whose_areas_overlap_share_one_street() {
+    use romevi_session::packet::ToServer;
+    use romevi_session::{Connection, Pushed, Transform, Update};
+    use serde_json::Value;
+    use std::sync::Arc;
+    use std::thread;
+
+    fn next(stream: &romevi_session::Listener, name: &str) -> Value {
+        let until = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < until {
+            if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
+                && let Some(event) = events.into_iter().find(|event| event.name == name)
+            {
+                return event.args[0].clone();
+            }
+        }
+        panic!("no {name} came");
+    }
+    struct Game {
+        connection: Connection,
+        sequence: u32,
+        x: f32,
+    }
+    impl Game {
+        fn sync(&mut self) -> Update {
+            self.sequence += 1;
+            let pose = Transform::new([self.x, 0.0, 0.0], 0.0).unwrap();
+            let mut updates = self
+                .connection
+                .synchronize_with(0, self.sequence, Some(pose), &[])
+                .unwrap();
+            updates.pop().expect("a view over TCP")
+        }
+        /// Sync until the registry has been looked after since now.
+        fn settle(&mut self) -> Update {
+            thread::sleep(entities::MAINTAIN_EVERY + Duration::from_millis(20));
+            self.sync()
+        }
+    }
+    let cells = |event: &Value| -> Vec<(i64, i64)> {
+        event["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| (c[0].as_i64().unwrap(), c[1].as_i64().unwrap()))
+            .collect()
+    };
+    type Pairs = Vec<(u64, u64)>;
+    let answer = |event: &Value| -> (Pairs, Pairs) {
+        let pairs = |key: &str| {
+            event[key]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (p[0].as_u64().unwrap(), p[1].as_u64().unwrap()))
+                .collect()
+        };
+        (pairs("accepted"), pairs("refused"))
+    };
+
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let listener = server.listener.try_clone().unwrap();
+    let serving = Arc::clone(&server.shared);
+    thread::spawn(move || {
+        for socket in listener.incoming().flatten() {
+            let shared = Arc::clone(&serving);
+            thread::spawn(move || {
+                let _ = shared.serve(socket);
+            });
+        }
+    });
+    let address = server.local_addr().unwrap();
+    let join = |name: &str, x: f32| {
+        let mut connection = Connection::join(address, name, "").unwrap();
+        connection.report_loaded(0).unwrap();
+        Game {
+            connection,
+            sequence: 0,
+            x,
+        }
+    };
+    let (mut a, mut b) = (join("alice", 10.0), join("bob", 110.0));
+    let (a_stream, b_stream) = (
+        a.connection.listen().unwrap(),
+        b.connection.listen().unwrap(),
+    );
+    let (a_id, b_id) = (a.connection.player_id, b.connection.player_id);
+    a.sync();
+    b.sync();
+    a.settle();
+    b.settle();
+
+    // Each game is told its own cells, none of them the other's: A, in the world first, has
+    // every cell near it, and keeps them while near (B is not given cell (1, 0), which it
+    // stands in).
+    let (a_told, b_told) = (
+        next(&a_stream, "romevi:streets"),
+        next(&b_stream, "romevi:streets"),
+    );
+    assert_eq!(a_told["on"], true);
+    assert_eq!(a_told["size"].as_f64(), Some(f64::from(CELL)));
+    assert_eq!(a_told["peds"].as_u64(), Some(u64::from(DEFAULT_CELL_PEDS)));
+    let (a_cells, b_cells) = (cells(&a_told), cells(&b_told));
+    assert!(a_cells.contains(&(0, 0)) && a_cells.contains(&(1, 0)));
+    assert!(b_cells.contains(&(2, 0)));
+    assert!(a_cells.iter().all(|cell| !b_cells.contains(cell)));
+
+    // Both games' populations made a pedestrian at x = 40 (cell (0, 0), A's). A's is taken;
+    // B's is refused (not B's cell), and B shows A's instead. A's second one there is a double.
+    let walker = |reference: u32, x: f32| ped(reference, x, 0.0);
+    a.connection
+        .push(&ToServer::Street {
+            entities: vec![walker(1, 40.0), walker(2, 40.5), walker(3, 60.0)],
+        })
+        .unwrap();
+    let (accepted, refused) = answer(&next(&a_stream, "romevi:street"));
+    assert_eq!(accepted.iter().map(|p| p.0).collect::<Vec<_>>(), [1, 3]);
+    assert_eq!(refused, [(2, Refusal::Duplicate as u64)]);
+    b.connection
+        .push(&ToServer::Street {
+            entities: vec![walker(1, 40.0), walker(2, 258.0)],
+        })
+        .unwrap();
+    let (b_accepted, refused) = answer(&next(&b_stream, "romevi:street"));
+    assert_eq!(refused, [(1, Refusal::NotYours as u64)]);
+    assert_eq!(b_accepted.iter().map(|p| p.0).collect::<Vec<_>>(), [2]);
+    let a_ped = EntityId::new(accepted[0].1).unwrap();
+    let b_ped = EntityId::new(b_accepted[0].1).unwrap();
+
+    // Each sees every one near it once, none twice: B all three, A the two in its cells (B's
+    // is past what A's view shows of peds).
+    for (game, shown) in [(&mut a, 2), (&mut b, 3)] {
+        let view = game.sync();
+        let peds: Vec<_> = view
+            .entities
+            .iter()
+            .filter(|e| e.kind == Kind::Ped)
+            .collect();
+        assert_eq!(peds.len(), shown, "{peds:?}");
+        for (i, one) in peds.iter().enumerate() {
+            for other in &peds[i + 1..] {
+                assert!(entities::distance(one.body.position, other.body.position) > DUPLICATE);
+            }
+        }
+        let seen = view.entities.iter().find(|e| e.id == a_ped).unwrap();
+        assert_eq!(seen.simulator, Some(a_id));
+        assert!(seen.street, "a game knows the streets' own");
+        if let Some(seen) = view.entities.iter().find(|e| e.id == b_ped) {
+            assert_eq!(seen.simulator, Some(b_id));
+        }
+    }
+
+    // A leaves the server: B is given A's cells and takes over what is in them.
+    drop(a_stream);
+    drop(a);
+    let mut taken = None;
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        b.settle();
+        if let Some(Pushed::Events(events)) = b_stream.wait(Duration::from_millis(50))
+            && let Some(event) = events.iter().find(|e| e.name == "romevi:streets")
+        {
+            taken = Some(cells(&event.args[0]));
+            break;
+        }
+    }
+    let taken = taken.expect("B is told its new cells");
+    assert!(
+        taken.contains(&(0, 0)) && taken.contains(&(1, 0)),
+        "{taken:?}"
+    );
+    let view = b.settle();
+    let seen = view.entities.iter().find(|e| e.id == a_ped).unwrap();
+    assert_eq!(seen.simulator, Some(b_id), "B simulates A's pedestrian now");
+    // B may populate A's old cell now; the pedestrian there is still the only one.
+    b.connection
+        .push(&ToServer::Street {
+            entities: vec![walker(4, 40.3)],
+        })
+        .unwrap();
+    let (_, refused) = answer(&next(&b_stream, "romevi:street"));
+    assert_eq!(refused, [(4, Refusal::Duplicate as u64)]);
+}
