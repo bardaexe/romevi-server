@@ -1,0 +1,44 @@
+---
+title: Playing ROME VI
+description: What ROME VI is for players, what you need, and how to get from nothing to playing on a server.
+audience: players
+order: 1
+section: Getting started
+---
+
+# Playing ROME VI
+
+ROME VI is a multiplayer mod for GTA VI. You play online on servers run by the community: free
+roam, roleplay, racing, game modes. Each server decides what its world is like.
+
+## What you need
+
+- **Your own copy of GTA VI.** ROME VI ships no game files and downloads none.
+- **A PC running Windows 10 or 11, 64-bit**, or **Linux** (the game runs through Proton or Wine).
+- **A ROME VI account**, made on the portal at [portal.romevi.net](https://portal.romevi.net).
+- **The ROME VI launcher.** It installs ROME VI, keeps it up to date, signs you in and starts
+  the game.
+
+## From nothing to playing
+
+1. Make an account on the portal.
+2. Download and install the launcher: [The launcher](launcher.md).
+3. In the launcher, sign in and point it at your game files.
+4. Install a build, usually **Release**: [Builds and channels](builds-and-channels.md).
+5. Pick a server and press **Join**: [Joining a server](joining.md).
+
+## Online only
+
+ROME VI plays online. There is no story mode in ROME VI: when you join a server, the game's own
+story stops and the server's world takes over. Keep the launcher open while you play: closing
+it leaves the server.
+
+## Your data
+
+While you play on a server, the game records what your player does and sends it to ROME VI, for
+anti-cheat work. It is kept 90 days. [Privacy and telemetry](privacy.md) says exactly what.
+
+## When something goes wrong
+
+See [Troubleshooting](troubleshooting.md). From there you can send a problem report to ROME VI
+support.

@@ -1,0 +1,72 @@
+---
+title: Privacy and telemetry
+description: What ROME VI records while you play, why, where it goes, how long it is kept, and how to delete it.
+audience: players
+order: 7
+section: Your data
+---
+
+# Privacy and telemetry
+
+This page explains, in short, what ROME VI records about you. The full policy is on the portal:
+[portal.romevi.net/privacy](https://portal.romevi.net/privacy).
+
+## Gameplay telemetry
+
+**What is recorded.** While you play on a ROME VI server, the game records what your player
+does:
+
+- your position and heading, ten times a second;
+- your actions: shooting, aiming, melee, reloading, getting in and out of vehicles,
+  interactions;
+- the path of every shot you fire;
+- what your shots and blows hit: what, with which weapon, where on the body, from how far;
+- the damage you give and take, and your deaths;
+- the server's decisions on these.
+
+It is linked to your ROME VI account. Your chat, what you type and your voice are not part of it.
+
+**Why.** To detect and prevent cheating, including building ROME VI's future anti-cheat, which
+needs to know what real play looks like.
+
+**How it travels.** ROME VI's own code in the game sends it straight to ROME VI, about once a
+minute, signed in as you. It does not pass through the server you play on, and **that server's
+owner cannot read it, change it or add to it.**
+
+**On by default.** Telemetry is on unless a server's owner turns it off for their server.
+Nothing is recorded while you play on a server where it is off.
+
+**How long.** It is kept for **90 days** and then deleted automatically.
+
+## The community benchmark
+
+When you finish playing a ROME VI build, the launcher sends that session's numbers to ROME VI's
+community benchmark under your account: frame rate, memory, how it ended, the game settings, and
+your graphics card, processor, memory and system version. Names and folders are removed. The
+portal publishes the results without names.
+
+To stop sending, turn off **Settings › General › Privacy › Share play sessions**. You can remove
+what you already shared from the portal's **Account** page. Custom builds never share.
+
+## Problem reports
+
+The launcher's problem-report button builds the report on your PC and shows it to you first.
+Only when you press **Send** does it go to ROME VI support, as a ticket in your account's name.
+Names and your folders are removed before anything is sent.
+
+## Discord
+
+With **Show what I'm playing on Discord** on, the launcher tells the Discord app on your PC (and
+only it) what you play, and the server may add its own text, pictures and links. Turn it off in
+**Settings › General › Privacy**.
+
+## Deleting your data
+
+On the portal, **Account › Delete account** deletes your account and everything in it: your
+servers, assets, tickets, sessions, benchmark results and gameplay telemetry. It cannot be
+undone. The security log keeps its entries, no longer linked to you, until they expire (400
+days).
+
+## Questions
+
+Open a ticket with ROME VI support from the portal's **Support** page.
