@@ -287,7 +287,12 @@ impl Session {
             joined.ticket.as_deref(),
             joined.lease.as_deref(),
         )
-        .map_err(|error| format!("The server refused to let you in: {error}."))?;
+        .map_err(|error| match error {
+            romevi_session::Error::Io(error) => format!(
+                "Could not reach the server at {address} ({error}). It may be off, or not open to the internet on that port."
+            ),
+            error => format!("The server refused to let you in: {error}."),
+        })?;
         tracing::info!("joined {server} as player {}", connection.player_id);
         self.set_status(Status::Online {
             player: connection.player_id.get(),

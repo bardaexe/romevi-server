@@ -163,6 +163,10 @@ pub enum Request {
     /// Whether the player allows telemetry now (the launcher's Settings › Privacy): answered
     /// `{telemetry: bool}`. An older launcher does not know it and refuses.
     TelemetryConsent,
+    /// The game is not on the server, and closes: why, in words for the player, for the
+    /// launcher to show. The game's last request. An older launcher does not know it and
+    /// refuses; the game closes all the same.
+    Offline { reason: String },
 }
 
 /// The launcher's answer to [`Request::Join`].

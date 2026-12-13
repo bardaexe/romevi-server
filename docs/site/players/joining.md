@@ -50,10 +50,12 @@ Quit the game. You can join another server from the list.
 
 ## When joining fails
 
-The game or the launcher says why:
+The game closes and the launcher says why: you never end up playing alone in a game that is
+not on the server.
 
 | Message | What to do |
 | --- | --- |
+| Could not reach the server at … It may be off, or not open to the internet on that port. | The server is not running, or its owner has not opened it to the internet. Only its owner can fix that |
 | the server is full | Try again later, or another server |
 | incompatible session protocol | Your build and the server's are different versions. Use the build the server asks for, usually Release, and update it |
 | Keep launcher open to play online. | Open the launcher again and join from it |

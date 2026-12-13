@@ -5,9 +5,11 @@ use std::sync::Mutex;
 
 pub const FILE: &str = "framework.log";
 
-/// Start logging to `home/framework.log`, replacing the previous session's log. Logging is best
-/// effort: a folder that cannot be written leaves the framework running without a log.
+/// Start logging to `home/framework.log`, replacing the previous session's log. The folder is
+/// made when it is not there yet (a new package has none). Logging is best effort: a folder
+/// that cannot be written leaves the framework running without a log.
 pub fn init(home: &Path) {
+    let _ = std::fs::create_dir_all(home);
     let Ok(file) = std::fs::File::create(home.join(FILE)) else {
         return;
     };

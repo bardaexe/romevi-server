@@ -54,6 +54,10 @@ again (at most once a second). Nothing on it is asked for, so a server cannot ma
 send anything by pushing.
 
 There is no single player and no in-game server browser: the game only ever starts into a server.
+A game that is not on its server (the join failed, or the server or the launcher was lost for
+good) does not go on alone: at its next frame it tells the launcher why
+(`{"op":"offline","reason":…}`, the game's last request on the pipe), which shows it, and closes
+with exit code 69 (`romevi-client/src/fatal.rs`).
 
 The server owns the session: it orders, the game carries out and answers, and the game never
 asks the server to run anything. A server is not trusted with the player's computer. Both

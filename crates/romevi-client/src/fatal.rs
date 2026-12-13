@@ -49,3 +49,45 @@ pub(crate) fn end(ending: Ending) -> ! {
     );
     std::process::exit(EXIT_CODE)
 }
+
+/// The game's exit code when it closes because it is not on the server (`EX_UNAVAILABLE`).
+pub const OFFLINE_EXIT_CODE: i32 = 69;
+
+/// The longest reason sent to the launcher, in characters: the request must fit the link's
+/// 1024 bytes once encoded.
+const REASON_CHARS: usize = 300;
+
+/// The game is not on the server (it could not join, or it lost the server or the launcher):
+/// it does not go on as a single-player game. The reason goes to `framework.log` and to the
+/// launcher, which shows it; then the game closes. From the game's main thread.
+pub(crate) fn offline(reason: &str) -> ! {
+    tracing::error!("not on the server, the game closes (exit code {OFFLINE_EXIT_CODE}): {reason}");
+    if let Ok(link) = crate::launcher::Link::from_env() {
+        let reason: String = reason.chars().take(REASON_CHARS).collect();
+        // The game's last request: no number can come after it.
+        if let Err(error) = link.request(u64::MAX, &crate::launcher::Request::Offline { reason }) {
+            tracing::warn!("the launcher was not told why: {error:?}");
+        }
+    }
+    std::process::exit(OFFLINE_EXIT_CODE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_longest_reason_fits_the_link() {
+        use base64::Engine;
+        let reason: String = "é".repeat(REASON_CHARS);
+        let request = crate::launcher::Request::Offline { reason };
+        let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(serde_json::to_vec(&request).unwrap());
+        assert!(payload.len() <= 1024, "{}", payload.len());
+        assert!(
+            serde_json::to_string(&request)
+                .unwrap()
+                .starts_with(r#"{"op":"offline","reason":"#)
+        );
+    }
+}

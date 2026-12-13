@@ -30,6 +30,11 @@ static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
 /// runs in.
 pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = SESSION.get_or_init(Session::start);
+    // Not on the server (the join failed, or the server or the launcher was lost): the game
+    // closes rather than going on alone, and the launcher says why.
+    if let crate::session::Status::Offline(reason) = session.status() {
+        crate::fatal::offline(&reason);
+    }
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
