@@ -9,7 +9,9 @@ Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1. Offsets are from t
 (`0x140000000` in the file).
 
 **Status.** All of this was found statically: disassembly and the call graph. None of it has
-run in the game. [What the game must confirm](#what-the-game-must-confirm) lists what is left.
+run in the game under ROME VI. The object creation and the weapon give use the layouts with
+which vicehook made objects and gave weapons in the game. [What the game must
+confirm](#what-the-game-must-confirm) lists what is left.
 
 **Regenerating the table.** `tools/natives/generate.py` rebuilds `natives.tsv` from its
 sources and would drop these fixes. Give the fixes to the sources first, or apply them again
@@ -101,6 +103,58 @@ order:
 | `0x44` | `TASK_FOLLOW_TO_OFFSET_OF_ENTITY` | `0xFC` | `TASK_WANDER_STANDARD` |
 | `0x4E` | `TASK_GO_STRAIGHT_TO_COORD` | | |
 
+### The animation block
+
+`PLAY_ENTITY_SCRIPTED_ANIM` (`+0x44C15B0`) takes the entity (cells 0-1) and, in cell 2, the
+address of a block. Nothing reads its first 8 bytes: in a script it is an object of the script
+heap (the handler marks the GC card of the slot holding the address when it points into the
+heap), and those are its header. The worker `+0x44F2930` reads the block's `+0x34` and `+0x40`
+and hands `block + 8` to the task's constructor `+0x4A4E870`, which allocates a 0x200-byte clip
+request and copies the fields into it and into the task. Offsets below are from the block's
+start (`romevi_game::spawn::anim_field`; subtract 8 for the constructor's).
+
+| Block | Type | What the code does with it | What it is | Sure | ROME VI puts |
+|---|---|---|---|---|---|
+| `+0x00` | 8 bytes | not read | script header | high | 0 |
+| `+0x08` | u32 | gates the next four (none taken when 0); the request's `+0x70`; the task looks it up in the anim-dictionary map `0xAB3CE88` (the map `HAS_ANIM_DICT_LOADED`'s worker `+0x446CCC0` searches) | clip dictionary hash | high | `joaat(dictionary)` |
+| `+0x0C` | u32 | request `+0x74`, beside the dictionary | clip hash | medium-high (the game's clip references are `{dictionary, clip}`) | `joaat(name)` |
+| `+0x10` | f32 | request `+0x78` (default 0) | a phase or offset | low | 0 (the default) |
+| `+0x14` | f32 | request `+0x7C` (default 1.0) | a weight | low | 1.0 (the default) |
+| `+0x18` | f32 | request `+0x94` (default 1.0; `+0x98` defaults to 0.5) | likely the rate | low | 1.0 (the default) |
+| `+0x1C` | u32 | request `+0xC0`, only when not 0 | an option | low | 0 (default kept) |
+| `+0x20` | f32 | request `+0xDC` (default 8.0) and task `+0xA94`; a task method hands it and `+0x24` to `+0xE28390` | blend in | medium | 8.0 (the default) |
+| `+0x24` | f32 | request `+0xFC` (default 8.0) and task `+0xA98` | blend out | medium | 8.0 (the default) |
+| `+0x28` | u32 | request `+0x1A0`, beside `+0x198` (dictionary) and `+0x19C` (the second clip), the order other clip records keep | an option of the second clip | low | 0 |
+| `+0x2C` | 8 bytes | request `+0x1C4` (default 0) | unknown | low | 0 (the default) |
+| `+0x34` | u32 | request `+0x1B4` (bit 0 at `+0x1B8`), task `+0x518`; with bit 0 the worker first calls `+0x4FA1860(ped + 0x9C)` and `+0x58AE6E0` on a ped | `eTaskAnimationPhysicsControlFlags` (32 flags: fits; bit 0 `TAPC_OVERRIDE_PHYSICS`) | medium | from the flags |
+| `+0x38` | u64 | request `+0x1A4`, task `+0x500`; bit 0 to task `+0x9D9` | `eAnimFlags` (bit 0 `TAF_LOOPING`) | medium-high | from the flags |
+| `+0x40` | u64 | request `+0x1AC`, task `+0x510`; with bit 0 the worker gives the task as the ped's secondary one (script task `0x98`, not `0x97`) | `eTaskAnimationAiFlags` (bit 0 `TAAF_SECONDARY`) | high | from the flags |
+| `+0x48` | u64 | request `+0x1BC`, task `+0x508`; bits 0, 15 and 16 set task `+0x798` bits 2, 1 and 0 | `eIkControlFlags` (bit 0 `AIK_DISABLE_LEG_IK`, 15 `AIK_UPPERBODY`, 16 `AIK_UPPERBODY_TAGS`) | medium | 0 |
+| `+0x50` | f32 | request `+0x11C` (default 8.0) and task `+0xAA0` | a third blend (the anim scenes' records have a mover blend-in beside blend in and out) | low | 8.0 (the default) |
+| `+0x54` | u32 | task `+0xAF8`, only when not 0 | an option | low | 0 (default kept) |
+| `+0x58` | Vector3 (16 bytes) | when any of x, y, z is not 0, task `+0xB28` = `0x18`; a transform with `+0x68` | where to play it | medium | 0 (where the entity is) |
+| `+0x68` | Vector3 (16 bytes) | turned into a quaternion (the request's copy multiplies by π/180 first) | its rotation, in degrees | medium | 0 |
+| `+0x78` | u32 | when not 0: request `+0x19C`, with the dictionary at `+0x198` | a second clip of the dictionary | low | 0 |
+| `+0x7C` | 8 bytes | request `+0x188`, only with `+0x78` | taken with the second clip | low | 0 |
+| `+0x88` | byte | task `+0x118` = its opposite (the constructor's default is 0) | unknown; a task method takes another path when `+0x118` is 1 | low | 0 (as a zeroed script struct) |
+
+The flag sets are named by their widths and by the game's reflection data (the `rage::par` dump in
+`C:\Project Americas\native-research\sources`, outside the repository): `CMGMAnimResponse` and
+`CAnimSceneChangeTaskAnimationFlagsEventData` carry the same four sets (`eAnimFlags`,
+`eTaskAnimationAiFlags`, `eTaskAnimationPhysicsControlFlags`, `eIkControlFlags`), and only the
+physics set has 32 values or fewer. Their enum values are bit numbers. `+0xF2130`, which copies the
+64-bit sets, is a plain 8-byte store: they are not pointers.
+
+GTA V's `TASK_PLAY_ANIM` flags (what resources give `TaskPlayAnim`) map to the bits of the same
+name (`AnimFlags::from_gta5`): looping 1, hold last frame 2, not interruptable 8, additive 256,
+extract initial offset 4096, tag sync in, out and continuous 16384, 32768 and 65536, mover
+extraction 524288 to `eAnimFlags`; secondary 32, abort on ped movement 128, exit after
+interrupted 8192, force start 131072, don't exit on death 8388608 to `eTaskAnimationAiFlags`;
+override physics 1024 and ragdoll on collision 4194304 to the physics set. Upper body (16) has
+no flag here (a bone filter would be needed) and is dropped, as are the rest.
+
+An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when secondary.
+
 ## What this build has, native by native
 
 - **Giving a weapon.** No synchronous native gives one weapon. The way to give one is
@@ -110,27 +164,27 @@ order:
   - The weapon key is the 32-bit hash of the upper-case `WEAPONSPEC_…` name (for example,
     `WEAPONSPEC_PISTOL_SERVICE_DEFAULT` is `0x63701876`), not `WEAPON_…`.
   - The call needs the give task type `0x8DD851918FCDCCA4` as the calling program's token, and
-    the task pinned (`+0x381A110`), polled until status 5 and released (`+0x205D410`).
-    `romevi_game::spawn` does exactly this for peds and vehicles.
-  - vicehook's working layout, from the game: request `[4]` = weapon key, `[6]` = 2,
-    `[7]` = `0xFFFFFFFF`, `[9]` = `0xE4DF46D5` (`DEFAULT`); cells: ped (2), request (6),
-    cancel 0, token.
+    the task pinned (`+0x381A110`), polled until status 5 and released (`+0x205D410`), as
+    `romevi_game::spawn` does for peds and vehicles. The task's error at `+0x20` is 0 when the
+    item was given; it holds no entity.
+  - The handler (`+0x4A87F20`) copies the ped (cells 0-1), the request (cells 2-7, 48 bytes),
+    cell 8 as a qword and cell 9 as a dword, and calls `+0x192CE10(&ped, &request, cancel,
+    token)`. The request check `+0x192DA80` reads `+0x10`, `+0x14`, `+0x18` (a jump table of
+    five modes), `+0x1C` (multiplied by the mode's quantity), `+0x20`, `+0x24`, `+0x28` (0, 1 or
+    2, each setting the give's options its own way) and `+0x2C`. Nothing reads `+0x00`-`+0x0F`:
+    a script's struct header.
+  - vicehook's working layout (vicehook 0.6.0 gave weapons in the game with it,
+    `HAS_PED_GOT_WEAPON` true): request dwords `[4]` = weapon key, `[6]` = 2 (the usual
+    quantity), `[7]` = `0xFFFFFFFF`, `[9]` = `0xE4DF46D5` (`joaat("Default")`, the reason);
+    cells: ped (2), request (6), cancel 0, token. `romevi_game::spawn::give_request` lays out
+    exactly this.
   - `SET_CURRENT_PED_WEAPON` only selects a weapon the ped already has.
   - `_GIVE_WEAPON_COLLECTION_TO_PED` is synchronous but gives a loadouts collection.
   - There is no plain `REMOVE_WEAPON_FROM_PED`. `_REMOVE_WEAPON_FROM_PED_BY_GUID` takes the
     weapon's inventory GUID. `_REMOVE_PED_WEAPONS_OF_TYPE` (`+0x4A8C060`) and
     `_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY` (`+0x4A8BE80`) read only the ped and cell 2.
 - **Animations.** There is no `TASK_PLAY_ANIM`. A script plays an animation with
-  `PLAY_ENTITY_SCRIPTED_ANIM(entity, &args)`.
-  - Fields read, from `args + 8`:
-    - dword fields: `+0` (dictionary or clip, must not be 0), `+4`, `+0x14`, `+0x20`, `+0x4C`;
-    - 8-byte fields: `+8`, `+0x24`, `+0x74`;
-    - floats: `+0x10`, `+0x18`, `+0x1C`, `+0x48`;
-    - flags at `+0x2C`, and at `+0x34` and `+0x40` (bit 0) of `args`;
-    - pointers: `+0x30`, `+0x38`, `+0x40` (to `+0xF2130`);
-    - vectors at `+0x50`-`+0x6F`;
-    - a byte at `+0x80`.
-  - The meaning of each field is not mapped yet.
+  `PLAY_ENTITY_SCRIPTED_ANIM(entity, &args)`: [the block it takes](#the-animation-block).
   - The anim-dictionary natives take the dictionary's 32-bit hash. A string given to them is
     hashed by the framework.
 - **Relationship groups.** `SET_RELATIONSHIP_BETWEEN_GROUPS` and
@@ -149,12 +203,17 @@ order:
     handle with `_GET_DOOR_FROM_ENTITY`.
   - Model keys are 64-bit (see `romevi_game::spawn`).
 - **Props.** `CREATE_OBJECT` and `VI_CREATE_OBJECT_ASYNC` give a script task, not an object.
+  The handler `+0x4C129C0` reads cell 0 as a qword, 1-2 as the position, 3, 4, 6 and 7 as
+  BOOLs, 8 as an int, 9 as a qword and 10 as a dword (cell 5 is not read), and calls
+  `+0x4C22070`.
   - The task-type token is the last cell. With a token of 0, `+0x192D3C0` searches the program's
     task types, fails, and calls `+0x12D1D40(0, 0)`, which reads through a null pointer when a
     global count is not zero. The old call site did exactly this: it could crash the game and
     never got an object.
   - The object task type is `0x5A67CA801EB43EC7` (vicehook). vicehook's cells for
-    `VI_CREATE_OBJECT_ASYNC`: `{model, x | y << 32, z, 0, 1, 0, 0, 0, 0, 0, token}`.
+    `VI_CREATE_OBJECT_ASYNC`, with which it made objects in the game:
+    `{model, x | y << 32, z, 0, 1, 0, 0, 0, 0, 0, token}`. `romevi_game::spawn::object_cells`
+    lays out exactly this; the object is at the task's `+0x28`, as a ped or vehicle is.
 - **Armour.** There is no `GET_PED_ARMOUR` by that name. `_GET_PED_TOTAL_ARMOUR`, an alias of
   `GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER` (`+0x4BCDA20` → `+0x5E8F2C0`), reads a float
   through `+0xFE08B0`. Whether that is armour is not proven: `SET_PED_ARMOUR`'s component
@@ -169,7 +228,16 @@ order:
     before the table is not left out.
   - A go-to has ended when the ped is within 1.5 m of the point, or when
     `GET_SCRIPT_TASK_STATUS(ped, 0x51)` is 7.
-  - The weapon and animation comments name the traced natives. A weapon is still only selected.
+  - A copy's weapon (the server's, a `WEAPONSPEC_` key) is given with `Creation::give` and
+    selected with `SET_CURRENT_PED_WEAPON` once the give is done. A give the game refuses is
+    not asked again for that ped; the weapon is selected anyway. A new ped for the copy (after
+    a death) is given it again. One give starts a frame.
+  - An animation task: `DOES_ANIM_DICT_EXIST`, then `REQUEST_ANIM_DICT` until
+    `HAS_ANIM_DICT_LOADED`, then `PLAY_ENTITY_SCRIPTED_ANIM` through `Game::raw` with the
+    framework's own block on the stack (`ScriptedAnim`). It ends when its duration passes (the
+    framework then clears the ped's task, or its secondary task) or, after 500 ms, when
+    `GET_SCRIPT_TASK_STATUS(ped, 0x97 or 0x98)` is 7. A dictionary the game lacks is not
+    waited for.
 - `objects.rs`:
   - A door is found FiveM's way. The shared door's number is first tried as the game's own door
     hash (`_GET_DOOR_FROM_HASH`). Otherwise it is the door's model key, and the door is the
@@ -178,22 +246,21 @@ order:
   - The 64-bit handle goes back whole.
   - A lock not applied because the door is not found yet (not streamed in) is tried again on
     the next frame.
-  - Props no longer call `CREATE_OBJECT`. `create` gives none until `romevi_game::spawn` makes
-    objects.
+  - A prop's copy is made with `Creation::object` once its model is loaded (one a frame), polled
+    each frame, then made a mission entity and put in place. The server's frozen and hidden
+    flags are applied once it exists.
 - `romevi-session` `natives.rs`: the test that counts natives taking a 64-bit number now
   expects 26, not 17. The six door natives and three model-key natives were added.
 
 ## Follow-ups
 
-1. **Objects in `romevi_game::spawn`.** Add `Creation::object`: task type
-   `0x5A67CA801EB43EC7` and `VI_CREATE_OBJECT_ASYNC`'s 11 cells. Then `objects::create` starts
-   one and polls it as `others.rs` does for peds and vehicles.
-2. **Giving a weapon in `romevi_game::spawn`.** Same pattern: `VI_GIVE_ITEM_TO_PED_ASYNC`,
-   10 cells, task type `0x8DD851918FCDCCA4`. Then `peds::apply` gives `detail.weapon` before
-   selecting it.
-3. **Animations.** Map `PLAY_ENTITY_SCRIPTED_ANIM`'s struct, then pass it with `Game::raw`.
-   Its end shows as `GET_SCRIPT_TASK_STATUS(ped, 0x97)`.
-4. **`CreateDoor` on the server.** It takes one number. The client now reads that number as a
+Done since: objects (`Creation::object`), giving a weapon (`Creation::give`) and animations
+(`ScriptedAnim`, above).
+
+1. **Removing a weapon.** `RemoveWeaponFromPed` leaves the weapon with the copies: removing one
+   needs its inventory GUID (`_REMOVE_WEAPON_FROM_PED_BY_GUID`), or
+   `_REMOVE_PED_WEAPONS_OF_TYPE`, whose type values are not mapped.
+2. **`CreateDoor` on the server.** It takes one number. The client now reads that number as a
    model key or a door hash, and HOSTING.md still says `doorHash`. FiveM's
    `AddDoorToSystem(doorHash, model, x, y, z)` keeps the resource's own hash apart from the
    model; the server could take both.
@@ -210,4 +277,14 @@ order:
 - `ADD_RELATIONSHIP_GROUP`: that the group it writes out equals the name's hash, as the server
   assumes (`npcs.rs` uses `joaat(name)`).
 - Armour: that `_GET_PED_TOTAL_ARMOUR` reads armour, and `SET_PED_ARMOUR`'s scale (× 1000).
-- Weapons: everything about the give request beyond vicehook's working layout.
+- Objects: that a prop's copy appears (vicehook's cells, run here from the framework's own
+  script thread: the program it runs must have the object task type, as for stand-ins).
+- Weapons: that a copy gets the weapon and holds it (`HAS_PED_GOT_WEAPON`); that a
+  `WEAPON_…` hash a FiveM resource gives is refused (the task's error), not given as something
+  else; everything about the give request beyond vicehook's working layout.
+- Animations, everything about the block beyond the dictionary and the secondary bit: that the
+  clip plays with `+0x0C` as the clip; that 8.0 blends and the defaults kept for `+0x10`-`+0x18`
+  play it at its own speed; the units of the blends; that `+0x38` bit 0 loops it; whether
+  `+0x88` should be 1; that `GET_SCRIPT_TASK_STATUS` reads 7 once a clip has played out, and
+  works for `0x98`; and what `+0x10`, `+0x14`, `+0x1C`, `+0x28`, `+0x2C`, `+0x54` and `+0x7C`
+  are.
