@@ -21,7 +21,7 @@ Create a server on the portal (Servers > New server) and put its license key in
 `server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
 one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
 `server.cfg` from the folder it runs in, or else from next to the program;
-`--config <file>` names another.
+`romevi-server serve --config <file>` runs another.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
@@ -349,7 +349,8 @@ so is a newer one.
 
 Resources create peds (NPCs) and objects (props, doors, pickups) on the server, and every player
 shares them: they live in the same registry as vehicles, with ids from 1048576, a simulating
-game, generations and removal. There is no shared street population: only what resources make.
+game, generations and removal. The streets' own pedestrians and cars are shared too, but they
+come from the players' games, not from resources ("Shared streets" below).
 
 **Peds.** The game of the nearest player within 150 m simulates a ped and keeps it until that
 player is 80 m away; a ped in a vehicle goes with the vehicle's game. That game moves it, runs
@@ -449,8 +450,9 @@ again unless it ended.
 
 `examples/resources/[examples]/compound` puts three guards on patrol in their own group (they
 hate players), a door locked until the last guard falls, and two pickups nobody can take while
-a guard stands; `/compound` sets it up again. Its coordinates and the door's model are
-placeholders: set them for a place in the map.
+a guard stands; `/compound` sets it up again. Its coordinates and all its models (the guards',
+the gate's and the pickups') are placeholders: set the coordinates for a place in the map and
+each model to a GTA VI model name. Nothing translates GTA V's names.
 
 **What is not done in the game yet.** A ped's weapon is given with the game's own give task
 and an animation played with its one animation native, whose argument block is mapped from the
@@ -669,7 +671,7 @@ files { 'data/items.json' }      -- now sent to players too
 The server says so each time such a resource starts:
 
 ```text
-resource  warn: hud runs 2 client scripts in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them
+resource  warning: hud runs 2 client scripts in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them
 ```
 
 It is a compatibility mode, not the way to build a resource: what runs in a player's game
@@ -732,7 +734,8 @@ allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as con
 commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
 the rest take effect at once, and each line is shown as it runs. Lines only read at
 start (`endpoint_add_tcp`, `set license_key`...) are refused with a note; a file cannot
-leave server.cfg's folder or nest more than 8 deep. CLI options override settings. server.cfg is the only start list; a
+leave server.cfg's folder or nest more than 8 deep. Settings come only from server.cfg and the
+console; the program takes none. server.cfg is the only start list; a
 server with no `ensure` lines starts without resources. The `resources/` folder
 is yours and is not tracked by git.
 
@@ -812,8 +815,8 @@ A value out of its range stops the server at start with the line and what the se
 the same way and the old value stays. `unset name` puts one back to its default.
 
 The program itself takes no settings. `romevi-server` (or `romevi-server serve`) runs
-server.cfg from the folder it runs in, else from next to the program; `--config <file>` runs
-another .cfg file instead (FiveM's `+exec <file>`), and that file's folder holds `resources`
+server.cfg from the folder it runs in, else from next to the program; `romevi-server serve
+--config <file>` runs another .cfg file instead (FiveM's `+exec <file>`), and that file's folder holds `resources`
 and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
 writes starter files, `auth-key` and `profiles` read the account database, `inspect --server
 <ip:port>` lists who is on a server, and `directory --listen <ip:port>` runs a server list on its

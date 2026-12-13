@@ -1,6 +1,6 @@
 # Account moderation
 
-Administrators can run these commands. The server's owner, the portal account that holds the license, is always one; `permissions.cfg` adds others by portal account id (`romevi-server profiles` lists them):
+Administrators can run these commands. The server's owner, the portal account that holds the license, is always one; `permissions.cfg` adds others by portal account id (the console's `players` shows each player's account id while the server runs; `romevi-server profiles` lists the accounts in the database, but only while the server is stopped):
 
 ```
 add_principal identifier.account:<portal account id> group.admin
