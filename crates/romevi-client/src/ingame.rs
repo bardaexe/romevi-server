@@ -262,8 +262,15 @@ pub(crate) fn said(taker: Taker, packets: Vec<ToServer>, pages: Vec<Page>) {
 mod tests {
     use super::*;
 
+    /// The mailbox and the keys are the process's own: tests that read a frame take turns, or
+    /// one test's `frame()` takes the other's key edges.
+    static SERIAL: Mutex<()> = Mutex::new(());
+
     #[test]
     fn keys_have_edges_once_and_nothing_is_held_while_blocked() {
+        let _turn = SERIAL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         input(&[0x45 | (u32::from('e') << 8)], false);
         input(&[0x45, 0x10], false);
         let first = keys();
@@ -280,6 +287,9 @@ mod tests {
 
     #[test]
     fn a_page_call_goes_to_the_code_that_took_it_until_it_lets_go() {
+        let _turn = SERIAL
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         reconnected();
         let call = |name: &str| ToServer::NuiCallback {
             resource: "hud".into(),
