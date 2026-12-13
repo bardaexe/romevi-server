@@ -52,7 +52,8 @@ fields = [
   { name = "weapon", type = "integer", doc = "The weapon's key." },
   { name = "damage", type = "number", doc = "What was taken, in the game's units." },
   { name = "health", type = "number", doc = "Their health now." },
-  { name = "bone", type = "integer", doc = "The bone hit." },
+  { name = "bone", type = "integer", doc = "The tag of the bone hit: the game's hash of the bone's name (`SKEL_Head` is `0x34C53E77`); 0 when the game could not tell, and for explosions and fire." },
+  { name = "part", type = "string?", doc = "The body part that bone belongs to, named by the server from the tag: `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`, `leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` or `rightFoot`; nil when the bone is unknown." },
   { name = "cause", type = "string", optional = true, doc = "`explosion` or `fire`; absent for a hit." },
 ]
 see = ["ref:function/SetWeaponDamage", "ref:function/AddSafeZone"]
@@ -64,6 +65,8 @@ source = "the player who died"
 fields = [
   { name = "killer", type = "integer?", doc = "The last player who hit them in the 10 seconds before; nil when their own world killed them (a fall, drowning)." },
   { name = "weapon", type = "integer?", doc = "The killer's weapon." },
+  { name = "bone", type = "integer", doc = "The tag of the bone the killing blow hit; 0 when no hit killed (a fall, an explosion, fire, health set to 0) or the game could not tell." },
+  { name = "part", type = "string?", doc = "The body part of that bone, named by the server (see `romevi:playerDamaged`); nil when unknown." },
 ]
 
 [[event]]
@@ -195,7 +198,8 @@ fields = [
   { name = "weapon", type = "integer" },
   { name = "damage", type = "number" },
   { name = "health", type = "number" },
-  { name = "bone", type = "integer" },
+  { name = "bone", type = "integer", doc = "The tag of the bone hit: the game's hash of the bone's name (`SKEL_Head` is `0x34C53E77`); 0 when the game could not tell." },
+  { name = "part", type = "string?", doc = "The body part that bone belongs to, named by the server from the tag: `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`, `leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` or `rightFoot`; nil when the bone is unknown." },
 ]
 
 [[event]]
@@ -206,6 +210,8 @@ fields = [
   { name = "ped", type = "integer" },
   { name = "killer", type = "integer?", doc = "A player's id, a ped's, or nil." },
   { name = "weapon", type = "integer?" },
+  { name = "bone", type = "integer", doc = "The tag of the bone the killing blow hit; 0 when no hit killed (a fall, a fight in its own game, health set to 0) or the game could not tell." },
+  { name = "part", type = "string?", doc = "The body part of that bone, named by the server (see `romevi:pedDamaged`); nil when unknown." },
 ]
 see = ["ref:setting/ped_dead_remove_seconds"]
 

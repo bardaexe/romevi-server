@@ -288,8 +288,9 @@ mod tests {
         let damage = Event::new(
             DAMAGE,
             vec![
+                // `SKEL_Head`'s tag in this game.
                 json!({"target": 2, "attacker": 1, "weapon": 7, "damage": 50.0,
-                "health": 150.0, "dead": false, "bone": 31086}),
+                "health": 150.0, "dead": false, "bone": 0x34C5_3E77u32}),
             ],
         )
         .unwrap();
@@ -302,7 +303,7 @@ mod tests {
                 damage: 50.0,
                 health: 150.0,
                 dead: false,
-                bone: 31086,
+                bone: 0x34C5_3E77,
             })
         );
         // A death the player's own world caused names no attacker.

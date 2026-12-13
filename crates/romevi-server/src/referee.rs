@@ -1,11 +1,14 @@
 //! The fight referee's side of the server (`fights` holds the rules): a game's shot is judged
 //! here, the damage and deaths are ordered to the games concerned over their push streams, and
-//! resources are told (`romevi:playerDamaged`, `romevi:playerDied`).
+//! resources are told (`romevi:playerDamaged`, `romevi:playerDied`). The events resources hear
+//! carry the bone hit and the body part the server names from it ([`part`]): the game sends the
+//! bone's tag alone, and a part is never taken from it.
 //!
 //! Orders to games, as events on the push stream:
 //!
 //! - `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}`: the target's
-//!   health is now `health` (the game's units); `dead` when it died. Sent to the target's game,
+//!   health is now `health` (the game's units); `dead` when it died; `bone` the game's tag of the
+//!   bone hit (0: none or unknown). Sent to the target's game,
 //!   the attacker's, and every game that has the target in view. A resource's
 //!   `SetPlayerHealth` is ordered the same way, with no attacker and no damage.
 //! - `romevi:refused` `{target, code}`: to the shooter, a hit the server did not take, and why
@@ -25,6 +28,7 @@
 
 use std::time::Instant;
 
+use romevi_session::bones;
 use romevi_session::entity::EntityId;
 use romevi_session::packet::Hit;
 use romevi_session::resource::Event;
@@ -39,6 +43,12 @@ pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
 pub(crate) const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
 const PLAYER_DIED: &str = "romevi:playerDied";
+
+/// The body part bone `tag` belongs to, as resources hear it: its name, or null for 0 and any tag
+/// that is not one of the ped skeleton's ([`bones::BONES`]).
+pub(crate) fn part(tag: u32) -> serde_json::Value {
+    bones::part_name(tag).map_or(serde_json::Value::Null, serde_json::Value::from)
+}
 
 /// What the server keeps of a player for the ped functions ([`Shared::player_state`]).
 pub(crate) struct PlayerState {
@@ -89,10 +99,25 @@ impl Shared {
         member: &Requester,
         seen: u32,
         weapon: u32,
-        (origin, direction): ([f32; 3], [f32; 3]),
+        ray: ([f32; 3], [f32; 3]),
         hit: Option<Hit>,
         shooter: Option<u32>,
     ) -> Result<(), Error> {
+        let decisions = self.judge_shot(member, seen, weapon, ray, hit, shooter)?;
+        self.send(decisions);
+        Ok(())
+    }
+
+    /// What [`Shared::shot`] decides, not yet sent.
+    fn judge_shot(
+        &self,
+        member: &Requester,
+        seen: u32,
+        weapon: u32,
+        (origin, direction): ([f32; 3], [f32; 3]),
+        hit: Option<Hit>,
+        shooter: Option<u32>,
+    ) -> Result<Decisions, Error> {
         let window = self.rewind_window();
         let (now, clock) = (Instant::now(), self.clock());
         let requires_spawn = self.requires_spawn();
@@ -129,7 +154,7 @@ impl Shared {
                 return Err(Error::Rate);
             }
             let Some(hit) = hit else {
-                return Ok(());
+                return Ok(decisions);
             };
             let shot = Shot {
                 seen,
@@ -233,6 +258,7 @@ impl Shared {
                                 "damage": amount,
                                 "health": health,
                                 "bone": hit.bone,
+                                "part": part(hit.bone),
                             })],
                         ) {
                             decisions.resources.push((target.get(), event));
@@ -244,6 +270,7 @@ impl Shared {
                                 Death {
                                     killer: Some(PlayerId::new(attacker)),
                                     weapon,
+                                    bone: hit.bone,
                                 },
                                 None,
                             );
@@ -252,8 +279,7 @@ impl Shared {
                 },
             }
         }
-        self.send(decisions);
-        Ok(())
+        Ok(decisions)
     }
 
     /// A resource's `SetPlayerHealth`: player `id`'s health is `health` (the game's units, at
@@ -327,6 +353,7 @@ impl Shared {
                     Death {
                         killer: None,
                         weapon: 0,
+                        bone: 0,
                     },
                     None,
                 );
@@ -406,7 +433,7 @@ pub(crate) fn died(
                 "damage": 0.0,
                 "health": 0.0,
                 "dead": true,
-                "bone": 0,
+                "bone": death.bone,
             })],
         )
     {
@@ -417,6 +444,8 @@ pub(crate) fn died(
         vec![json!({
             "killer": death.killer.map(PlayerId::get),
             "weapon": death.weapon,
+            "bone": death.bone,
+            "part": part(death.bone),
         })],
     ) {
         decisions.resources.push((player.get(), event));
@@ -609,5 +638,142 @@ mod tests {
                 break;
             }
         }
+    }
+
+    /// `SKEL_Head`'s tag in this game.
+    const SKEL_HEAD: u32 = 0x34C5_3E77;
+
+    #[test]
+    fn the_server_names_the_part_from_the_tag_alone() {
+        assert_eq!(super::part(SKEL_HEAD), "head");
+        assert_eq!(
+            super::part(romevi_session::natives::joaat("SKEL_L_Calf")),
+            "leftLeg"
+        );
+        // None, the root, and a tag that is no bone of this game's ped skeleton: no part.
+        for unknown in [0, 0x6686_685C, 31086, u32::MAX] {
+            assert_eq!(super::part(unknown), serde_json::Value::Null, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn a_death_carries_the_killing_blow_s_bone_and_part() {
+        let mut decisions = super::Decisions::default();
+        let player = romevi_session::PlayerId::new(3);
+        super::died(
+            &mut decisions,
+            player,
+            crate::fights::Death {
+                killer: Some(romevi_session::PlayerId::new(4)),
+                weapon: PISTOL,
+                bone: SKEL_HEAD,
+            },
+            Some(vec![player]),
+        );
+        let (to, died) = &decisions.resources[0];
+        assert_eq!((*to, died.name.as_str()), (3, super::PLAYER_DIED));
+        assert_eq!(died.args[0]["killer"], 4);
+        assert_eq!(died.args[0]["bone"], SKEL_HEAD);
+        assert_eq!(died.args[0]["part"], "head");
+        assert_eq!(decisions.orders[0].1.args[0]["bone"], SKEL_HEAD);
+        // Nobody's death (a resource set the health to 0): no bone, no part.
+        let mut decisions = super::Decisions::default();
+        super::died(
+            &mut decisions,
+            player,
+            crate::fights::Death {
+                killer: None,
+                weapon: 0,
+                bone: 0,
+            },
+            None,
+        );
+        assert_eq!(decisions.resources[0].1.args[0]["bone"], 0);
+        assert_eq!(
+            decisions.resources[0].1.args[0]["part"],
+            serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death() {
+        let server = Server::bind(ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        let listener = server.listener.try_clone().unwrap();
+        let shared = Arc::clone(&server.shared);
+        thread::spawn(move || {
+            for socket in listener.incoming().flatten() {
+                let shared = Arc::clone(&shared);
+                thread::spawn(move || {
+                    let _ = shared.serve(socket);
+                });
+            }
+        });
+        let address = server.local_addr().unwrap();
+        let mut shooter = Connection::join(address, "shooter", "").unwrap();
+        let mut victim = Connection::join(address, "victim", "").unwrap();
+        for (sequence, (client, x)) in [(&mut shooter, 0.0), (&mut victim, 10.0)]
+            .into_iter()
+            .enumerate()
+        {
+            client.report_loaded(0).unwrap();
+            client
+                .synchronize(0, sequence as u32 + 1, Some(pose(x)))
+                .unwrap();
+        }
+        let member = {
+            let lobby = server.shared.lobby.lock().unwrap();
+            crate::Requester {
+                id: shooter.player_id,
+                connection: lobby.seats[&shooter.player_id].connection,
+            }
+        };
+        let target = victim.player_id.get();
+        let shoot = |bone: u32| {
+            server
+                .shared
+                .judge_shot(
+                    &member,
+                    server.shared.clock(),
+                    PISTOL,
+                    ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+                    Some(Hit {
+                        target,
+                        point: [10.0, 0.0, 1.0],
+                        bone,
+                    }),
+                    None,
+                )
+                .unwrap()
+        };
+        // A bone the game does not have: the tag as sent, no part.
+        let decisions = shoot(31086);
+        let (_, damaged) = &decisions.resources[0];
+        assert_eq!(damaged.name, super::PLAYER_DAMAGED);
+        assert_eq!(damaged.args[0]["bone"], 31086);
+        assert_eq!(damaged.args[0]["part"], serde_json::Value::Null);
+        // The head: named by the server.
+        for _ in 0..2 {
+            let decisions = shoot(SKEL_HEAD);
+            assert_eq!(decisions.resources.len(), 1);
+            assert_eq!(decisions.resources[0].1.args[0]["part"], "head");
+        }
+        // The killing blow, to the left calf: the death carries it.
+        let calf = romevi_session::natives::joaat("SKEL_L_Calf");
+        let decisions = shoot(calf);
+        let named: Vec<&str> = decisions
+            .resources
+            .iter()
+            .map(|(_, event)| event.name.as_str())
+            .collect();
+        assert_eq!(named, [super::PLAYER_DAMAGED, super::PLAYER_DIED]);
+        let died = &decisions.resources[1].1.args[0];
+        assert_eq!(died["killer"], shooter.player_id.get());
+        assert_eq!(died["bone"], calf);
+        assert_eq!(died["part"], "leftLeg");
     }
 }

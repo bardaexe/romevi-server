@@ -252,7 +252,8 @@ unsafe extern "C" fn damage(regs: *mut Regs) {
 }
 
 fn on_damage(image: &Image, info: u64, response: u64) {
-    let Some(damage) = Damage::read(image, image.at(sites::POOLS), info, response) else {
+    let places = (image.at(sites::POOLS), image.at(sites::PHYSICS_LEVEL));
+    let Some(damage) = Damage::read(image, places, info, response) else {
         return;
     };
     let cx = context(image);

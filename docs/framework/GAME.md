@@ -6,7 +6,7 @@ executable's image base. They hold only for the executable whose BLAKE3 is
 
 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`
 
-and whose mapped image is at least `0xABBE8C0` bytes (it maps `0xB06D000`). The framework refuses any other build.
+and whose mapped image is at least `0xABBF400` bytes (it maps `0xB06D000`). The framework refuses any other build.
 
 Checked against that executable on 2026-12-11: all 80 natives identify themselves at their
 offsets, the three hook sites hold the expected bytes, and the replaced call at `+0x29ED097`
@@ -150,3 +150,74 @@ the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`
 animation native, `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)`, is called the same way, with
 the framework's own 0x90-byte block (`spawn::ScriptedAnim`; its fields are in
 [NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)).
+
+## Which bone a hit struck
+
+Found statically on 2026-12-14 (disassembly of the supported executable); **not yet seen in the
+game**. Code: `romevi-game/src/hooks/decode.rs` (`bone_of`), the table in
+`romevi-session/src/bones.rs`.
+
+**Bone tags are `joaat` hashes of the bone names**, 32 bits (not the 16-bit tags of the previous
+game). The game's own defaults show it: the `DamageInfo` constructor's caller defaults the bone
+to `0x8133DE19` = `joaat("SKEL_Pelvis")`, and `GET_PED_LAST_DAMAGE_BONE` (handler `+0x4BDCFE0`,
+worker `+0x4BDD7A0`) writes `0x6686685C` = `joaat("SKEL_ROOT")` before it looks.
+
+**The damage carries a component reference, not a bone.** `DamageInfo+0x68` (8 bytes) is set by
+`+0x16A100(out, entity, boneTag)`: it finds the entity's physics instance (`+0x4E258F0`), the
+tag's bone index (`+0x10A630`), and that bone's component (`+0x540C4C0` → `+0x4EE3C10`), and
+`+0x4E25B10` writes `{u32 instance level handle = [instance+0x10], u16 component, u16 0xFFFF}`.
+None is `0xFFFFFFFF_00000000` (the constructor `+0x1F9DE60` writes that first).
+
+**The game turns it back into a tag with `+0x302820(out, reference)`**, the function
+`GET_PED_LAST_DAMAGE_BONE` uses on the ped's last-damage reference. That reference (`+0x520` of
+the ped's damage record) is copied from `DamageInfo+0x68` (`+0x1A21633` → setter `+0x1A21740`),
+and `+0x1F9DFE0`, beside the damage constructor, also passes a reference through `+0x302820` and
+compares the result to `SKEL_L_Hand`, `SKEL_R_Hand`, `SKEL_R_ForeArm`, `SKEL_L_UpperArm`,
+`SKEL_L_ForeArm`. `+0x302820`:
+
+1. `level = [+0xABBF348]`; entry `= [level+0x28] + (handle & 0xFFFF) * 16`; the u16 at entry `+8`
+   must equal `handle >> 16`; the instance is `[entry]`. A component of `0xFFFE` is a special
+   kind (refused here).
+2. `+0x193D70`: the component counts only when `[instance+0x10] == handle`.
+3. When the instance's kind (`[instance+0x155]`) is 2, 3 or 11 to 16: `type = [instance+0x1A8]`;
+   bone index = i16 at `[type+0x28] + component * 0x50 + 0x48`; tag = u32 at
+   `[type+0x20] + boneIndex * 0x70 + 8`. Other kinds go through `+0x51EE050` (kind 4 only, a
+   descriptor at `[instance+0x160]`), which the framework does not follow: those give no bone.
+
+The hook reads this at `Compute`'s entry with guarded reads, while the damage is under way, so
+the instance is alive. It works for every damage the hook sees, whoever dealt it: the local
+player's, and that of shared peds this game simulates, on players' stand-ins and on shared peds.
+A blocked damage (to a stand-in) still has its reference: it is set before `Compute`.
+
+`+0xABBF348` is past the previous minimum image size, so the minimum is now `0xABBF400`.
+
+**The bone table** (`bones.rs`) lists the tags found as constants in the executable, each named
+by the bone name whose `joaat` is that tag:
+
+- Lists of a ped's bones in `.rdata`: `+0x633B968` (`SKEL_ROOT`, `SKEL_Spine0` to `SKEL_Spine6`,
+  `SKEL_Neck0` to `SKEL_Neck2`, `SKEL_Head`), `+0x6723618` (`SKEL_Spine_Root`, the spine to
+  `SKEL_Spine6`, `SKEL_Neck0` to `SKEL_Neck4`, each arm's upper arm, forearm, hand and clavicle,
+  each leg's thigh, calf, foot and `Toe0`), `+0x65A8B60` and `+0x651F3C0` (the neck to
+  `SKEL_Neck5`, the limbs, pelvis, head), `+0x6DF59F0` (limb chains with `Toe1`, `ToeBase`,
+  `FingerBase`, `Finger01`).
+- Code constants (the tag's bytes in `.text`): every finger bone `SKEL_{L,R}_Finger{0-4}{0-3}`
+  (6 to 19 times each), `SKEL_Jaw` (3), and the roll bones `RB_{L,R}_ArmRoll`,
+  `RB_{L,R}_ForeArmRoll`, `RB_{L,R}_ThighRoll` (twice each, on both sides). For scale, `SKEL_Head`
+  appears 239 times, `SKEL_ROOT` 174.
+
+This skeleton differs from the previous game's: the spine runs `Spine0` to `Spine6` and the neck
+`Neck0` to `Neck5`; the previous game's `SKEL_Neck_1` does not appear at all. The skeleton asset
+itself (in the encrypted RPF9 archives) was not read, so a bone that no code or table names is
+missing: its hit gives `part` nil. `SKEL_ROOT` is left out on purpose (no part). Weaker
+candidates left out: `SKEL_Spine7` (5 code constants), `SKEL_Neck6` (3), `RB_L_ThighTwist`,
+`TW_R_Hip` (1 each, likely chance).
+
+Parts: `SKEL_Head` and `SKEL_Jaw` head; the six neck bones neck; `SKEL_Spine_Root`, the seven
+spine bones and both clavicles torso; `SKEL_Pelvis` pelvis; upper arm, forearm and their roll
+bones the side's arm; hand, `FingerBase` and the fingers the side's hand; thigh, calf and the
+thigh roll the side's leg; foot, `ToeBase`, `Toe0`, `Toe1` the side's foot.
+
+To confirm in the game: shoot a stand-in or shared ped in the head, chest, a hand and a foot,
+and read `bone`/`part` on `romevi:playerDamaged` / `romevi:pedDamaged`. A hit that gives
+`bone` 0 means the reference did not resolve (an instance kind not followed, or a component the
+game left unset); a nonzero tag with `part` nil is a bone missing from the table.

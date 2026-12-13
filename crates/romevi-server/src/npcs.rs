@@ -21,7 +21,8 @@
 //!   maximum health. The server lowers the health it keeps and orders the simulating game, the
 //!   claimant's and every game that has the ped in view (`romevi:damage` with the ped's id as
 //!   `target`). Resources hear `romevi:pedDamaged` `{ped, attacker, weapon, damage, health,
-//!   bone}` and, at zero, `romevi:pedDied` `{ped, killer, weapon}`; a death in the ped's own
+//!   bone, part}` and, at zero, `romevi:pedDied` `{ped, killer, weapon, bone, part}` (the
+//!   killing blow's bone, and the part the server names from it); a death in the ped's own
 //!   game (a fall, a fight between its peds, an explosion) is told the same way, the killer
 //!   being the last to hurt it within the kill credit. An invincible ped refuses every hit
 //!   (code 10).
@@ -162,11 +163,22 @@ fn source(attacker: u64) -> u64 {
     }
 }
 
-/// What a ped's death makes the resources hear.
-pub(crate) fn died_event(ped: EntityId, killer: Option<u64>, weapon: u32) -> Option<(u64, Event)> {
+/// What a ped's death makes the resources hear: `bone`, the killing blow's (0: none or unknown).
+pub(crate) fn died_event(
+    ped: EntityId,
+    killer: Option<u64>,
+    weapon: u32,
+    bone: u32,
+) -> Option<(u64, Event)> {
     Event::new(
         PED_DIED,
-        vec![json!({"ped": ped.get(), "killer": killer, "weapon": weapon})],
+        vec![json!({
+            "ped": ped.get(),
+            "killer": killer,
+            "weapon": weapon,
+            "bone": bone,
+            "part": referee::part(bone),
+        })],
     )
     .ok()
     .map(|event| (killer.map_or(0, source), event))
@@ -218,6 +230,7 @@ pub(crate) fn hurt(
             "damage": amount,
             "health": left,
             "bone": blow.bone,
+            "part": referee::part(blow.bone),
         })],
     ) {
         decisions.resources.push((source(blow.attacker), event));
@@ -225,7 +238,7 @@ pub(crate) fn hurt(
     if killed {
         decisions
             .resources
-            .extend(died_event(id, Some(blow.attacker), blow.weapon));
+            .extend(died_event(id, Some(blow.attacker), blow.weapon, blow.bone));
     }
 }
 
@@ -495,7 +508,7 @@ impl Shared {
         };
         if died {
             let mut decisions = Decisions::default();
-            decisions.resources.extend(died_event(id, None, 0));
+            decisions.resources.extend(died_event(id, None, 0, 0));
             self.send(decisions);
         }
         Ok(())

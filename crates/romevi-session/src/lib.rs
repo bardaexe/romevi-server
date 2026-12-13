@@ -18,6 +18,7 @@ use std::{
 };
 
 pub mod blast;
+pub mod bones;
 pub mod resource;
 
 mod inspect;

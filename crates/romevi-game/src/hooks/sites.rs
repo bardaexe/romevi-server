@@ -115,6 +115,11 @@ pub const ENTITY_FROM_VALUE: u64 = 0x7B_A630;
 /// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
 pub const POOLS: u64 = 0xABB_E7C0;
 
+/// The slot holding the physics level: its instance table, at `+0x28`, has 16-byte entries
+/// `{ instance, generation: u16 @ +8 }`. The game's component-to-bone lookup (`+0x302820`, behind
+/// `GET_PED_LAST_DAMAGE_BONE`) finds a component reference's instance through it.
+pub const PHYSICS_LEVEL: u64 = 0xABB_F348;
+
 /// Fields of the structures the hooks read, as offsets into them.
 pub mod field {
     /// `DamageInfo`.
@@ -125,6 +130,7 @@ pub mod field {
         pub const STATE: u64 = 0x58;
         /// The inflictor as a pool handle.
         pub const INFLICTOR: u64 = 0x60;
+        /// The body part hit, as a component reference ([`super::component`]).
         pub const COMPONENT: u64 = 0x68;
         pub const AMOUNT: u64 = 0x70;
         pub const WEAPON: u64 = 0x7C;
@@ -158,6 +164,28 @@ pub mod field {
         pub const MUZZLE: u64 = 0x70;
         pub const END: u64 = 0x78;
     }
+    /// A component reference (8 bytes, written by `+0x4E25B10`): the physics instance's level
+    /// handle in the low 32 bits (slot in bits 0-15, generation in bits 16-31), the component
+    /// in bits 32-47 (`0xFFFF` none, `0xFFFE` a special kind the bone lookup refuses), `0xFFFF`
+    /// above. None is `0xFFFFFFFF_00000000`.
+    pub mod component {
+        /// The physics level's instance table, and its entries.
+        pub const LEVEL_INSTANCES: u64 = 0x28;
+        pub const ENTRY_STRIDE: u64 = 0x10;
+        pub const ENTRY_GENERATION: u64 = 0x08;
+        /// The instance: its own level handle, its kind, and its type (archetype).
+        pub const INSTANCE_HANDLE: u64 = 0x10;
+        pub const INSTANCE_KIND: u64 = 0x155;
+        pub const INSTANCE_TYPE: u64 = 0x1A8;
+        /// A type's bones (`0x70` each, the tag at `+8`) and its physics children (`0x50` each,
+        /// the child's bone index, an i16, at `+0x48`).
+        pub const TYPE_BONES: u64 = 0x20;
+        pub const TYPE_CHILDREN: u64 = 0x28;
+        pub const BONE_STRIDE: u64 = 0x70;
+        pub const BONE_TAG: u64 = 0x08;
+        pub const CHILD_STRIDE: u64 = 0x50;
+        pub const CHILD_BONE: u64 = 0x48;
+    }
     /// Any entity.
     pub mod entity {
         /// 2 vehicle, 3 ped, 4 object.
@@ -172,7 +200,13 @@ mod tests {
 
     fn offsets() -> Vec<u64> {
         // The pool table has a pointer for each of the 32 entity types.
-        let mut all = vec![DAMAGE, ENTITY_FROM_VALUE, POOLS, POOLS + 31 * 8];
+        let mut all = vec![
+            DAMAGE,
+            ENTITY_FROM_VALUE,
+            POOLS,
+            POOLS + 31 * 8,
+            PHYSICS_LEVEL,
+        ];
         for target in ALL {
             all.push(target.offset);
             all.extend(target.sites);

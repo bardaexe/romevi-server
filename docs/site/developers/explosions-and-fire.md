@@ -45,7 +45,7 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 - Safe zones protect the players in them. With friendly fire off, teammates spare each other,
   but a player's own grenade still hurts them.
 - Damage arrives as [`romevi:playerDamaged`](ref:event/romevi:playerDamaged) with `cause`
-  `'explosion'` or `'fire'`.
+  `'explosion'` or `'fire'`. It names no bone: `bone` is `0` and `part` is `nil`.
 
 The types are numbered as GTA V's `explosionType` was (0 grenade, 1 grenade launcher, 2 sticky
 bomb, 3 molotov, 4 rocket, 5 tank shell, 7 car, 9 petrol pump, 21 tear gas, 23 gas canister).

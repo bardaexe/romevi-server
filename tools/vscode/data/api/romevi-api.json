@@ -9137,7 +9137,13 @@
           "name": "bone",
           "type": "integer",
           "optional": false,
-          "doc": ""
+          "doc": "The tag of the bone hit: the game's hash of the bone's name (`SKEL_Head` is `0x34C53E77`); 0 when the game could not tell."
+        },
+        {
+          "name": "part",
+          "type": "string?",
+          "optional": false,
+          "doc": "The body part that bone belongs to, named by the server from the tag: `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`, `leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` or `rightFoot`; nil when the bone is unknown."
         }
       ],
       "cancellable": false,
@@ -9171,6 +9177,18 @@
           "type": "integer?",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The tag of the bone the killing blow hit; 0 when no hit killed (a fall, a fight in its own game, health set to 0) or the game could not tell."
+        },
+        {
+          "name": "part",
+          "type": "string?",
+          "optional": false,
+          "doc": "The body part of that bone, named by the server (see `romevi:pedDamaged`); nil when unknown."
         }
       ],
       "cancellable": false,
@@ -9377,7 +9395,13 @@
           "name": "bone",
           "type": "integer",
           "optional": false,
-          "doc": "The bone hit."
+          "doc": "The tag of the bone hit: the game's hash of the bone's name (`SKEL_Head` is `0x34C53E77`); 0 when the game could not tell, and for explosions and fire."
+        },
+        {
+          "name": "part",
+          "type": "string?",
+          "optional": false,
+          "doc": "The body part that bone belongs to, named by the server from the tag: `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`, `leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` or `rightFoot`; nil when the bone is unknown."
         },
         {
           "name": "cause",
@@ -9414,6 +9438,18 @@
           "type": "integer?",
           "optional": false,
           "doc": "The killer's weapon."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The tag of the bone the killing blow hit; 0 when no hit killed (a fall, an explosion, fire, health set to 0) or the game could not tell."
+        },
+        {
+          "name": "part",
+          "type": "string?",
+          "optional": false,
+          "doc": "The body part of that bone, named by the server (see `romevi:playerDamaged`); nil when unknown."
         }
       ],
       "cancellable": false,

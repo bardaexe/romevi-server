@@ -73,13 +73,15 @@ these guides yet.
 
 | Event | `source` | Data |
 | --- | --- | --- |
-| [`romevi:playerDamaged`](ref:event/romevi:playerDamaged) | the player hurt | `{attacker, weapon, damage, health, bone, cause}` |
-| [`romevi:playerDied`](ref:event/romevi:playerDied) | the player who died | `{killer, weapon}` |
+| [`romevi:playerDamaged`](ref:event/romevi:playerDamaged) | the player hurt | `{attacker, weapon, damage, health, bone, part, cause}` |
+| [`romevi:playerDied`](ref:event/romevi:playerDied) | the player who died | `{killer, weapon, bone, part}` |
 
 - `attacker` is `nil` when nobody is blamed (an explosion or fire of nobody's).
 - `cause` is `'explosion'` or `'fire'` for those, and absent for a hit.
 - `killer` is the last player who hit them in the 10 seconds before, or `nil` when their own
   world killed them (a fall, drowning).
+- `bone` and `part` say where the hit landed (next section). On a death they are the killing
+  blow's.
 
 ```lua
 AddEventHandler('romevi:playerDied', function(death)
@@ -92,6 +94,60 @@ AddEventHandler('romevi:playerDied', function(death)
     end)
 end)
 ```
+
+## Where a hit landed: `bone` and `part`
+
+Every damage and every death tells you which bone of the victim was hit, and which part of the
+body that bone belongs to.
+
+- **`bone`** is the game's tag for the bone: the hash of the bone's name in GTA VI's ped
+  skeleton, the same number `GetHashKey` gives for that name. `GetHashKey('SKEL_Head')` is
+  `0x34C53E77`. It is `0` when no hit landed (an explosion, fire, a fall, a resource setting the
+  health to 0) or when the game could not tell which bone it was.
+- **`part`** is one of twelve names, so you need no tags at all. It is `nil` when the bone is `0`
+  or not one of the skeleton's.
+
+**The server names the part.** The shooter's game sends only the bone's tag; the server looks
+the tag up in its own table of the skeleton's bones. A game never says which part it hit, so
+it cannot claim a headshot the tag does not give.
+
+| `part` | Bones |
+| --- | --- |
+| `head` | `SKEL_Head`, `SKEL_Jaw` |
+| `neck` | `SKEL_Neck0` to `SKEL_Neck5` |
+| `torso` | `SKEL_Spine_Root`, `SKEL_Spine0` to `SKEL_Spine6`, both clavicles |
+| `pelvis` | `SKEL_Pelvis` |
+| `leftArm`, `rightArm` | the upper arm and forearm of that side, and their roll bones |
+| `leftHand`, `rightHand` | the hand and every finger bone of that side |
+| `leftLeg`, `rightLeg` | the thigh and calf of that side, and the thigh's roll bone |
+| `leftFoot`, `rightFoot` | the foot and toe bones of that side |
+
+`SKEL_ROOT`, the root of the whole skeleton, is no part: a hit the game gives it has `part`
+`nil`.
+
+A headshot bonus: a hit to the head takes the rest of the victim's health.
+
+```lua
+AddEventHandler('romevi:playerDamaged', function(hit)
+    local victim = source
+    if hit.part == 'head' and hit.attacker and hit.health > 0 then
+        SetPlayerHealth(victim, 0)
+    end
+end)
+
+AddEventHandler('romevi:playerDied', function(death)
+    if death.part == 'head' and death.killer then
+        print(('%s: headshot'):format(GetPlayerName(death.killer)))
+    end
+end)
+```
+
+`SetPlayerHealth(victim, 0)` is nobody's kill, so the death it causes has no killer and no
+bone; the second handler hears only deaths a hit dealt. The same two fields are on shared
+peds' damage and deaths: see [Peds and objects](peds-and-objects.md).
+
+The bone is read in the shooter's game, where the hit happens; like the rest of the fight it is
+**not tried in the game yet**.
 
 ## Health the server keeps
 

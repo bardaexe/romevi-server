@@ -9,8 +9,9 @@
 //!   fire here, their health being their simulating game's word, but still hit what they run
 //!   into;
 //! - the local player's shots (`CWeapon::Fire`) and the damage they did to stand-ins (the damage
-//!   funnel) become [`fight::report`]s: the ray, the weapon and the player hit. The amount the
-//!   game computed is never sent; the server decides it;
+//!   funnel) become [`fight::report`]s: the ray, the weapon, the player hit and the bone hit
+//!   (the game's bone tag, from the damage's component reference). The amount the game computed
+//!   is never sent; the server decides it, and names the body part from the bone;
 //! - [`expect`] lets the damage of a server order through (`fight::tick` runs inside
 //!   `hooks::ordered`, and a pass covers damage the game applies a little later);
 //! - explosions, fires and projectile set-ups go to [`crate::blasts`], which claims the ones
@@ -102,6 +103,10 @@ pub(crate) struct Struck {
     pub weapon: u32,
     /// Where the one hit was.
     pub point: [f32; 3],
+    /// The bone hit: the game's bone tag, read from the damage's component reference the way
+    /// the game's own `GET_PED_LAST_DAMAGE_BONE` reads it (`hooks::decode::bone_of`); 0 when
+    /// unknown.
+    pub bone: u32,
 }
 
 /// Once a frame, inside the framework's script scope on the game's main thread. `me` is this
@@ -209,6 +214,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
                         shooter,
                         weapon: damage.weapon,
                         point: pose.position,
+                        bone: damage.bone.unwrap_or(0),
                     });
                 }
             }
@@ -301,8 +307,8 @@ fn to_hit(struck: &Struck) -> Hit {
     Hit {
         target: struck.target,
         point: struck.point,
-        // The game's own reference to the body part is not a bone id the server knows.
-        bone: 0,
+        // The tag alone: the server names the body part from it.
+        bone: struck.bone,
     }
 }
 
@@ -361,12 +367,16 @@ mod tests {
         }
     }
 
+    /// `SKEL_Head`'s tag in this game.
+    const SKEL_HEAD: u32 = 0x34C5_3E77;
+
     fn struck(player: u64, at: [f32; 3]) -> Struck {
         Struck {
             target: player,
             shooter: None,
             weapon: 0xA271_9263,
             point: at,
+            bone: 0,
         }
     }
 
@@ -379,6 +389,7 @@ mod tests {
             shooter: Some((ped, [0.0, 0.0, 0.5])),
             weapon: 0xA271_9263,
             point: [0.0, 10.0, 1.0],
+            bone: SKEL_HEAD,
         };
         let shot = Shot {
             muzzle: Some([0.0, 0.0, 1.0]),
@@ -394,6 +405,7 @@ mod tests {
         assert_eq!(out[0].origin, [0.0, 0.0, 1.0]);
         assert_eq!(out[0].direction, [0.0, 1.0, 0.0]);
         assert_eq!(out[0].hit.map(|h| h.target), Some(2));
+        assert_eq!(out[0].hit.map(|h| h.bone), Some(SKEL_HEAD));
         // The player's own hit, on a shared ped, goes with the player's shot.
         assert_eq!(out[1].shooter, None);
         assert_eq!(out[1].hit.map(|h| h.target), Some(1_048_578));
@@ -417,6 +429,23 @@ mod tests {
             out[1].weapon, 0x1B06_D571,
             "a miss names the weapon in hand"
         );
+    }
+
+    #[test]
+    fn the_bone_hit_goes_with_the_hit_and_unknown_is_zero() {
+        let me = me();
+        let shot = Shot {
+            muzzle: Some([0.0, 0.0, 1.0]),
+            end: Some([0.0, 10.0, 1.0]),
+        };
+        let head = Struck {
+            bone: SKEL_HEAD,
+            ..struck(2, [0.0, 5.0, 1.0])
+        };
+        let out = reports(&[shot], &[head, struck(3, [3.0, 0.0, 0.0])], Some(&me));
+        assert_eq!(out[0].hit.map(|h| (h.target, h.bone)), Some((2, SKEL_HEAD)));
+        // A blow on a part the game did not name: bone 0.
+        assert_eq!(out[1].hit.map(|h| (h.target, h.bone)), Some((3, 0)));
     }
 
     #[test]

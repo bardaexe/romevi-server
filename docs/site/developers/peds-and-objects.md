@@ -179,14 +179,35 @@ vehicle, 3 an object.
 | Event | `source` | Data |
 | --- | --- | --- |
 | [`romevi:entityCreated`](ref:event/romevi:entityCreated) | `0` | `{entity, kind, model, creator}`; `kind` `ped` or `object` |
-| [`romevi:pedDamaged`](ref:event/romevi:pedDamaged) | the player who hit it, or `0` | `{ped, attacker, weapon, damage, health, bone}` |
-| [`romevi:pedDied`](ref:event/romevi:pedDied) | the killer if a player, else `0` | `{ped, killer, weapon}`; `killer` a player, a ped or `nil` |
+| [`romevi:pedDamaged`](ref:event/romevi:pedDamaged) | the player who hit it, or `0` | `{ped, attacker, weapon, damage, health, bone, part}` |
+| [`romevi:pedDied`](ref:event/romevi:pedDied) | the killer if a player, else `0` | `{ped, killer, weapon, bone, part}`; `killer` a player, a ped or `nil` |
 | [`romevi:pedTaskEnded`](ref:event/romevi:pedTaskEnded) | `0` | `{ped, task, number}`; `task` is `goTo`, `enterVehicle`, `leaveVehicle`, `animation`... |
 | [`romevi:pedLeftVehicle`](ref:event/romevi:pedLeftVehicle) | `0` | `{ped, vehicle, seat}` |
 | [`romevi:pickingUp`](ref:event/romevi:pickingUp) | the player | `{pickup, model}`. Cancellable |
 | [`romevi:pickupCollected`](ref:event/romevi:pickupCollected) | the player | `{pickup, model}` |
 | [`romevi:pickupRespawned`](ref:event/romevi:pickupRespawned) | `0` | `{pickup}` |
 | [`romevi:entityRemoved`](ref:event/romevi:entityRemoved) | `0` | `{entity, reason}`; reasons include `resource-stopped`, `dead`, `collected`, `bucket-closed` |
+
+### Where a ped was hit
+
+`bone` is the game's tag for the bone the hit landed on: the hash of the bone's name in GTA VI's
+ped skeleton, as `GetHashKey` gives it (`GetHashKey('SKEL_Head')` is `0x34C53E77`). `part` is
+the body part of that bone, one of `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`,
+`leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` and `rightFoot`, or `nil` when the
+bone is unknown. On `romevi:pedDied` they are the killing blow's; a ped that died in its own
+game (a fall, a fight between peds) or was set to 0 health has `bone` `0` and `part` `nil`.
+
+The server names the part from the tag with its own table of the skeleton's bones; the game that
+reports the hit sends the tag alone. [Fights and damage](fights.md) lists which bones make each
+part.
+
+```lua
+AddEventHandler('romevi:pedDied', function(death)
+    if death.killer and death.part == 'head' then
+        print(('ped %d: a headshot'):format(death.ped))
+    end
+end)
+```
 
 ## Limits
 

@@ -195,7 +195,8 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 entity,
                 killer,
                 weapon,
-            } => crate::npcs::died_event(entity, killer, weapon),
+                // A death in the ped's own game: no blow the server took, so no bone.
+            } => crate::npcs::died_event(entity, killer, weapon, 0),
             Happening::Respawned { entity } => crate::props::respawned(entity),
             // The game's own business: only it is told.
             Happening::Populate {

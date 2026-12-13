@@ -348,6 +348,7 @@ mod tests {
             },
             weapon: 0,
             component: 0,
+            bone: None,
             amount,
             flags: 0,
         }

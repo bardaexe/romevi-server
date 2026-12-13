@@ -18,6 +18,8 @@ use crate::{Server, ServerOptions};
 const PED_MODEL: u64 = 0x0000_0000_1234_5678;
 const PICKUP_MODEL: u64 = 0x0000_0000_0BAD_F00D;
 const PISTOL: u32 = 0x6370_1876;
+/// `SKEL_Head`'s tag in this game.
+const SKEL_HEAD: u32 = 0x34C5_3E77;
 
 fn pose(x: f32) -> Transform {
     Transform::new([x, 0.0, 0.0], 0.0).unwrap()
@@ -204,7 +206,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
                 hit: Some(Hit {
                     target: u64::from(guard.get()),
                     point: [3.5, 0.0, 1.0],
-                    bone: 0,
+                    bone: SKEL_HEAD,
                 }),
                 shooter: None,
             })
@@ -216,6 +218,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
     assert_eq!(damage["attacker"], b_id.get());
     assert_eq!(damage["health"], 150.0);
     assert_eq!(damage["dead"], false);
+    assert_eq!(damage["bone"], SKEL_HEAD, "the bone travels with the order");
     // A report does not raise the health the server keeps (as A sees it: a simulating game is
     // not sent back the state of what it simulates).
     b.sync(&[report(guard, generation, 3.5, 200.0)]);
@@ -303,4 +306,19 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
     assert!(entity(&a.sync(&[]), other).is_some());
     shared.resource_stopped("compound");
     until(&mut a, &[], |view| entity(view, other).is_none());
+}
+
+#[test]
+fn a_ped_s_death_carries_the_killing_blow_s_bone_and_the_part_the_server_names() {
+    let ped = EntityId::new(1_048_577).unwrap();
+    let (source, event) = super::died_event(ped, Some(2), PISTOL, SKEL_HEAD).unwrap();
+    assert_eq!((source, event.name.as_str()), (2, super::PED_DIED));
+    let died = &event.args[0];
+    assert_eq!(died["ped"], 1_048_577);
+    assert_eq!(died["bone"], SKEL_HEAD);
+    assert_eq!(died["part"], "head");
+    // A death with no blow the server took: no bone, no part.
+    let (_, event) = super::died_event(ped, None, 0, 0).unwrap();
+    assert_eq!(event.args[0]["bone"], 0);
+    assert_eq!(event.args[0]["part"], Value::Null);
 }

@@ -42,7 +42,7 @@ here. **Medium** that vehicles and objects use it too; the callers found are mos
 | `+0x20` | victim entity | written by `SetVictim` |
 | `+0x58` | bit 0: cancelled | `Consequences` and `+0x161DAD0` return at once when set |
 | `+0x60` | inflictor, as a pool handle | from the constructor's inflictor argument |
-| `+0x68` | the body part hit (the game's own reference, from `+0x16A100(entity, boneHash)`; default bone `0x8133DE19`) | constructor |
+| `+0x68` | the body part hit: a component reference `{u32 instance handle, u16 component, u16}`, from `+0x16A100(entity, boneHash)` (default bone `0x8133DE19`, `SKEL_Pelvis`); the hook turns it into a bone tag the game's way (`+0x302820`, see `docs/framework/GAME.md`) | constructor |
 | `+0x70` | amount (f32) | passed by pointer to `+0x3BA4E60`, which computes and applies |
 | `+0x7C` | weapon hash | the 24-byte weapon block at `+0x78` |
 
@@ -252,8 +252,9 @@ Where things happen:
 - the local player's shots and the damage they did to stand-ins become `fight::report`s: the
   ray from the muzzle to the end point, or the camera when the shot did not say; the weapon; the
   stand-in's player and position. Damage to a stand-in with no shot that frame (a blow) is
-  reported from the player toward the stand-in. The game's own amount is never sent. The body
-  part is sent as 0: the game's reference is not a bone id the server knows.
+  reported from the player toward the stand-in. The game's own amount is never sent. The bone
+  hit is sent as the game's bone tag (0 when the reference does not resolve); the server names
+  the body part from it.
 
 ## 7. What the game must confirm
 

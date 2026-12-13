@@ -120,6 +120,48 @@ pub fn entity_of(memory: &impl Memory, pools: u64, handle: u32) -> Option<u64> {
         .then_some(base + u64::from(slot) * stride)
 }
 
+/// The bone tag a component reference names (the game's own lookup, `+0x302820`, which
+/// `GET_PED_LAST_DAMAGE_BONE` uses), or `None` when it names nothing this can follow. `level` is
+/// the address of the slot holding the physics level ([`super::sites::PHYSICS_LEVEL`] in the
+/// game).
+///
+/// The game: the instance is the level's entry for the handle's slot, if its generation matches;
+/// an instance of kind 2, 3 or 11 to 16 whose own handle is the reference's maps the component
+/// through its type: the child's bone index, then that bone's tag. (Other kinds take another
+/// path, through a table this does not follow.)
+pub fn bone_of(memory: &impl Memory, level: u64, component: u64) -> Option<u32> {
+    use field::component as f;
+    let handle = component as u32;
+    let child = (component >> 32) as u16;
+    if handle == 0 || child == 0xFFFF || child == 0xFFFE {
+        return None;
+    }
+    let instances = memory.u64(memory.u64(level)? + f::LEVEL_INSTANCES)?;
+    let entry = instances + u64::from(handle & 0xFFFF) * f::ENTRY_STRIDE;
+    let generation = memory.bytes::<2>(entry + f::ENTRY_GENERATION)?;
+    if u16::from_le_bytes(generation) != (handle >> 16) as u16 {
+        return None;
+    }
+    let instance = memory.u64(entry)?;
+    if instance == 0 || memory.u32(instance + f::INSTANCE_HANDLE)? != handle {
+        return None;
+    }
+    let kind = memory.u8(instance + f::INSTANCE_KIND)?;
+    if kind & !1 != 2 && !(11..17).contains(&kind) {
+        return None;
+    }
+    let kind_of = memory.u64(instance + f::INSTANCE_TYPE)?;
+    let children = memory.u64(kind_of + f::TYPE_CHILDREN)?;
+    let bone = memory.bytes::<2>(children + u64::from(child) * f::CHILD_STRIDE + f::CHILD_BONE)?;
+    let bone = i16::from_le_bytes(bone);
+    if bone < 0 {
+        return None;
+    }
+    let bones = memory.u64(kind_of + f::TYPE_BONES)?;
+    let tag = memory.u32(bones + bone as u64 * f::BONE_STRIDE + f::BONE_TAG)?;
+    (tag != 0).then_some(tag)
+}
+
 /// One damage, as `DamageInfo::Compute` received it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Damage {
@@ -131,20 +173,29 @@ pub struct Damage {
     pub inflictor_handle: u32,
     pub inflictor: Entity,
     pub weapon: u32,
-    /// The body part hit, the game's own reference (not a bone hash).
+    /// The body part hit, the game's own component reference.
     pub component: u64,
+    /// The bone tag that reference names ([`bone_of`]), read while the damage is under way.
+    pub bone: Option<u32>,
     pub amount: f32,
     pub flags: u64,
 }
 
 impl Damage {
-    /// `pools`: the pool table's address, to name the inflictor.
-    pub fn read(memory: &impl Memory, pools: u64, info: u64, response: u64) -> Option<Damage> {
+    /// `pools`: the pool table's address, to name the inflictor; `level`: the physics level's
+    /// slot, to name the bone hit.
+    pub fn read(
+        memory: &impl Memory,
+        (pools, level): (u64, u64),
+        info: u64,
+        response: u64,
+    ) -> Option<Damage> {
         use field::damage as f;
         let inflictor_handle = memory.u32(info + f::INFLICTOR)?;
         let inflictor = entity_of(memory, pools, inflictor_handle)
             .map(|a| Entity::read(memory, a))
             .unwrap_or(Entity::NONE);
+        let component = memory.u64(info + f::COMPONENT)?;
         Some(Damage {
             info,
             response,
@@ -152,7 +203,8 @@ impl Damage {
             inflictor_handle,
             inflictor,
             weapon: memory.u32(info + f::WEAPON)?,
-            component: memory.u64(info + f::COMPONENT)?,
+            component,
+            bone: bone_of(memory, level, component),
             amount: memory.f32(info + f::AMOUNT)?,
             flags: memory.u64(info + f::FLAGS)?,
         })
@@ -283,7 +335,7 @@ impl Shot {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::hooks::sites::POOLS;
+    use crate::hooks::sites::{PHYSICS_LEVEL, POOLS};
 
     /// Memory made of byte blocks at chosen addresses.
     #[derive(Default)]
@@ -378,23 +430,112 @@ pub(crate) mod tests {
         m.put(info + 0x68, &0xABCDu64.to_le_bytes());
         m.put(info + 0x70, &25.5f32.to_le_bytes());
         m.put(info + 0x7C, &0x1B06_D571u32.to_le_bytes());
-        let d = Damage::read(&m, POOLS, info, response).unwrap();
+        let d = Damage::read(&m, (POOLS, PHYSICS_LEVEL), info, response).unwrap();
         assert_eq!(d.victim.address, ped(3));
         assert_eq!(d.victim.kind, Some(EntityKind::Ped));
         assert_eq!(d.inflictor.address, ped(1));
         assert_eq!(d.inflictor_handle, shooter);
         assert_eq!(d.weapon, 0x1B06_D571);
         assert_eq!(d.component, 0xABCD);
+        assert_eq!(d.bone, None, "a reference with no instance names no bone");
         assert_eq!(d.amount, 25.5);
         assert_eq!(d.flags, 7);
         // No inflictor.
         m.put(info + 0x60, &0x1_FFFFu32.to_le_bytes());
         assert_eq!(
-            Damage::read(&m, POOLS, info, response).unwrap().inflictor,
+            Damage::read(&m, (POOLS, PHYSICS_LEVEL), info, response)
+                .unwrap()
+                .inflictor,
             Entity::NONE
         );
         // An unreadable info decodes to nothing.
-        assert_eq!(Damage::read(&m, POOLS, 0x9999_0000, response), None);
+        assert_eq!(
+            Damage::read(&m, (POOLS, PHYSICS_LEVEL), 0x9999_0000, response),
+            None
+        );
+        // The body part hit, through the physics level: the head.
+        level(&mut m);
+        m.put(info + 0x68, &HEAD_REFERENCE.to_le_bytes());
+        let d = Damage::read(&m, (POOLS, PHYSICS_LEVEL), info, response).unwrap();
+        assert_eq!(d.bone, Some(SKEL_HEAD));
+    }
+
+    const INSTANCES: u64 = 0x7100;
+    const INSTANCE: u64 = 0x7800;
+    const KIND: u64 = 0x8000;
+    const CHILDREN: u64 = 0xA000;
+    const BONES: u64 = 0x9000;
+    const SKEL_HEAD: u32 = 0x34C5_3E77;
+    /// Slot 5, generation 0x42, child 2: the instance below, whose child 2 is bone 7, the head.
+    const HEAD_REFERENCE: u64 = 0xFFFF_0002_0042_0005;
+
+    /// A physics level with one ped instance (kind 3) in slot 5, generation 0x42, whose type
+    /// binds child 2 to bone 7, tagged `SKEL_Head`.
+    fn level(m: &mut Blocks) {
+        m.block(PHYSICS_LEVEL, 8);
+        m.block(0x7000, 0x30);
+        m.block(INSTANCES, 16 * 8);
+        m.block(INSTANCE, 0x200);
+        m.block(KIND, 0x30);
+        m.block(CHILDREN, 4 * 0x50);
+        m.block(BONES, 8 * 0x70);
+        m.put(PHYSICS_LEVEL, &0x7000u64.to_le_bytes());
+        m.put(0x7000 + 0x28, &INSTANCES.to_le_bytes());
+        m.put(INSTANCES + 5 * 16, &INSTANCE.to_le_bytes());
+        m.put(INSTANCES + 5 * 16 + 8, &0x42u16.to_le_bytes());
+        m.put(INSTANCE + 0x10, &0x0042_0005u32.to_le_bytes());
+        m.put(INSTANCE + 0x155, &[3]);
+        m.put(INSTANCE + 0x1A8, &KIND.to_le_bytes());
+        m.put(KIND + 0x20, &BONES.to_le_bytes());
+        m.put(KIND + 0x28, &CHILDREN.to_le_bytes());
+        for child in 0..4u64 {
+            m.put(CHILDREN + child * 0x50 + 0x48, &(-1i16).to_le_bytes());
+        }
+        m.put(CHILDREN + 2 * 0x50 + 0x48, &7i16.to_le_bytes());
+        m.put(BONES + 7 * 0x70 + 8, &SKEL_HEAD.to_le_bytes());
+    }
+
+    #[test]
+    fn a_component_reference_names_its_bone_the_game_s_way() {
+        let mut m = peds();
+        level(&mut m);
+        assert_eq!(bone_of(&m, PHYSICS_LEVEL, HEAD_REFERENCE), Some(SKEL_HEAD));
+        // The bits above the component do not matter.
+        assert_eq!(
+            bone_of(&m, PHYSICS_LEVEL, HEAD_REFERENCE & 0xFFFF_FFFF_FFFF),
+            Some(SKEL_HEAD)
+        );
+        // None: the record's "nothing", no component, the special kind, a stale generation,
+        // another slot, and a child bound to no bone.
+        for reference in [
+            0xFFFF_FFFF_0000_0000,
+            0xFFFF_FFFF_0042_0005,
+            0xFFFF_FFFE_0042_0005,
+            0xFFFF_0002_0043_0005,
+            0xFFFF_0002_0042_0006,
+            0xFFFF_0001_0042_0005,
+        ] {
+            assert_eq!(
+                bone_of(&m, PHYSICS_LEVEL, reference),
+                None,
+                "{reference:#x}"
+            );
+        }
+        // The kinds the game maps through the type: 2, 3 and 11 to 16; not others.
+        for (kind, named) in [(2, true), (12, true), (16, true), (4, false), (17, false)] {
+            m.put(INSTANCE + 0x155, &[kind]);
+            assert_eq!(
+                bone_of(&m, PHYSICS_LEVEL, HEAD_REFERENCE).is_some(),
+                named,
+                "kind {kind}"
+            );
+        }
+        m.put(INSTANCE + 0x155, &[3]);
+        // An instance that is not the one the handle names.
+        m.put(INSTANCE + 0x10, &0x0041_0005u32.to_le_bytes());
+        assert_eq!(bone_of(&m, PHYSICS_LEVEL, HEAD_REFERENCE), None);
+        // No level at all.
+        assert_eq!(bone_of(&peds(), PHYSICS_LEVEL, HEAD_REFERENCE), None);
     }
 
     #[test]

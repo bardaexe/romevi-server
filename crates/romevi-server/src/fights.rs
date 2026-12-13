@@ -104,6 +104,8 @@ impl History {
 pub(crate) struct Death {
     pub killer: Option<PlayerId>,
     pub weapon: u32,
+    /// The bone the killing blow hit (the game's tag); 0 when none or unknown.
+    pub bone: u32,
 }
 
 /// One player's health and fight as the server keeps them.
@@ -158,6 +160,8 @@ impl Standing {
             return Some(Death {
                 killer: credited.map(|(killer, _, _)| killer),
                 weapon: credited.map_or(0, |(_, weapon, _)| weapon),
+                // The player's own world dealt the last blow (a fall, drowning).
+                bone: 0,
             });
         }
         None
@@ -612,7 +616,8 @@ mod tests {
             died,
             Some(Death {
                 killer: None,
-                weapon: 0
+                weapon: 0,
+                bone: 0,
             })
         );
         assert_eq!(

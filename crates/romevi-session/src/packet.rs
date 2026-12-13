@@ -310,8 +310,9 @@ pub struct Ambient {
 }
 
 /// What a shot hit, as the shooter's game saw it: the player (the server's id) or the shared
-/// ped (its entity id), the point hit in world coordinates, and the bone (the game's bone tag;
-/// 0 when unknown).
+/// ped (its entity id), the point hit in world coordinates, and the bone (the game's bone tag,
+/// the `joaat` of the bone's name, [`crate::bones`]; 0 when unknown). No body part travels: the
+/// server names it from the tag.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Hit {

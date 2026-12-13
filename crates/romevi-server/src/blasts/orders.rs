@@ -573,6 +573,7 @@ impl Shared {
                 "damage": amount,
                 "health": health,
                 "bone": 0,
+                "part": null,
                 "cause": cause,
             }),
         ) {
@@ -585,6 +586,7 @@ impl Shared {
                 Death {
                     killer: attacker,
                     weapon,
+                    bone: 0,
                 },
                 None,
             );
