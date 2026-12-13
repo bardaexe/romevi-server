@@ -105,6 +105,10 @@ against their last place and refuses impossible jumps that it did not order.
 
 No native is needed for any of these.
 
+A player's ROME VI profile (their nickname, picture, email) is theirs to share:
+[`GetPlayerProfile`](ref:function/GetPlayerProfile) asks, and the player decides, field by
+field ([Player profiles](player-profiles.md)).
+
 ## What every game sees of the others
 
 Each game sends its player's state 20 times a second: place, movement, model, vehicle and

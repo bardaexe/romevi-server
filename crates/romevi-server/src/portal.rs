@@ -284,6 +284,16 @@ impl Portal {
             .read_to_vec()?)
     }
 
+    /// This run's instance id, which the portal's lease names.
+    pub(crate) fn instance(&self) -> &str {
+        &self.instance
+    }
+
+    /// A JSON request with the license, and the portal's JSON answer.
+    pub(crate) fn post_json(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
+        self.post(path, body)
+    }
+
     fn post(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
         let bytes =
             serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
@@ -450,6 +460,7 @@ impl Server {
         lease: Lease,
     ) -> std::io::Result<()> {
         let weak = Arc::downgrade(&self.shared);
+        self.ask_profiles_of(Arc::clone(&portal))?;
         thread::Builder::new().name("romevi-portal-lease".into()).spawn(move || {
             let mut lease = lease;
             let mut renewed = Instant::now();
@@ -502,6 +513,25 @@ impl Server {
                 }
             }
         })?;
+        Ok(())
+    }
+}
+
+impl Server {
+    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (crate::profiles), on a
+    /// worker of their own until this server is dropped.
+    pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
+        self.shared.profiles.go_online();
+        let weak = Arc::downgrade(&self.shared);
+        thread::Builder::new()
+            .name("romevi-profiles".into())
+            .spawn(move || {
+                loop {
+                    thread::sleep(Duration::from_millis(200));
+                    let Some(shared) = weak.upgrade() else { break };
+                    shared.profiles.step(&*portal, Instant::now());
+                }
+            })?;
         Ok(())
     }
 }

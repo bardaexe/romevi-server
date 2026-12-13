@@ -18,6 +18,7 @@ mod objects;
 mod others;
 mod pages;
 mod peds;
+mod profile_prompt;
 mod scripts;
 pub mod session;
 pub mod settings;

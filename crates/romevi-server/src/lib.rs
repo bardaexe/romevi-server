@@ -44,6 +44,7 @@ mod launcher;
 mod moderation;
 mod npcs;
 pub mod portal;
+mod profiles;
 mod props;
 mod referee;
 mod streets;
@@ -169,6 +170,9 @@ struct Shared {
     /// The Discord presence resources set, by player, as the launcher reads it in the lease's
     /// answers (romevi-script `presence.rs`). The resource host keeps it current.
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
+    /// Scripts' `GetPlayerProfile` calls, with the portal and waiting for the players
+    /// (profiles.rs).
+    profiles: profiles::Broker,
     /// The files of the running resources' pages (NUI), by hash: what `BLOB` serves.
     blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// What resources set for fights (`fights::Rules`).
@@ -233,6 +237,7 @@ impl Server {
             convars: Default::default(),
             config_directory: std::sync::OnceLock::new(),
             presence: Default::default(),
+            profiles: profiles::Broker::default(),
             blobs: Default::default(),
             rules: Mutex::new(fights::Rules::default()),
             blasts: Mutex::new(blasts::Book::default()),
@@ -463,6 +468,28 @@ impl Shared {
             .unwrap_or_else(|e| e.into_inner())
             .member(&self.principals(id, seat), romevi_script::ace::ADMINS)
     }
+    /// A script's `GetPlayerProfile` call for `player`: their portal account, and whether their
+    /// launcher shows prompts, go with it to the portal (profiles.rs).
+    fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
+        let (account, lease) = self
+            .lobby
+            .lock()
+            .ok()
+            .and_then(|lobby| {
+                let seat = lobby.seats.get(&PlayerId::new(player))?;
+                Some((seat.account.clone(), seat.launcher.clone()))
+            })
+            .unwrap_or_default();
+        let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
+        self.profiles.ask(profiles::Call {
+            player,
+            id,
+            fields,
+            account,
+            prompt,
+        });
+    }
+
     /// The portal accounts of the players connected now, each once.
     fn playing_accounts(&self) -> Vec<String> {
         let Ok(lobby) = self.lobby.lock() else {

@@ -15,6 +15,7 @@ mod nui;
 mod output;
 mod pattern;
 pub mod presence;
+pub mod profiles;
 mod runtime;
 mod sandbox;
 mod scheduler;

@@ -225,6 +225,15 @@ pub enum Outbound {
         resource: String,
         task: u64,
     },
+    /// `GetPlayerProfile`: ask the portal for these fields of the player's profile;
+    /// `Runtime::profile_result` takes the answer for `id`.
+    Profile {
+        player: u64,
+        id: u64,
+        fields: Vec<String>,
+        /// The resource whose script asked.
+        resource: String,
+    },
 }
 
 /// The game a client-side script runs in: how its natives get there.
@@ -257,6 +266,8 @@ pub(crate) struct State {
     pub nui: BTreeMap<String, Function>,
     /// Natives sent to a player's game whose answer a script waits for, by call id.
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
+    /// `GetPlayerProfile` calls waiting for the portal's answer, by call id (profiles.rs).
+    pub profiles: BTreeMap<u64, crate::profiles::Asking>,
     /// The resource's in-game functions and their runs (server), ingame/server.rs.
     pub functions: crate::ingame::server::Functions,
     /// Its HTTP requests (server), http.rs.
@@ -784,6 +795,7 @@ impl Runtime {
             self.record(error);
         }
         self.expire_natives(now);
+        self.expire_profiles(now);
     }
 
     pub fn drain(&mut self) -> Vec<Outbound> {

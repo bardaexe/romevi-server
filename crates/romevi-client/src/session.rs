@@ -300,6 +300,8 @@ impl Session {
 
         // Telemetry, straight to the portal, while the server and the player allow it.
         let telemetry = crate::telemetry::start(link.clone(), counter.clone());
+        // A server's profile prompts, shown here as the launcher shows them.
+        let prompts = crate::profile_prompt::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
         let mut scripts = crate::scripts::Scripts::new();
@@ -307,6 +309,7 @@ impl Session {
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
+        prompts.finish();
         if let Some(lease) = joined.lease {
             let counter = counter.fetch_add(1, Ordering::AcqRel) + 1;
             let _ = link.request(counter, &Request::Leave { lease });

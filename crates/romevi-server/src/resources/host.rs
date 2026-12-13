@@ -1000,6 +1000,16 @@ impl Host {
                             self.send(target, &ToClient::Cancel { resource, task });
                         }
                     }
+                    Outbound::Profile {
+                        player, id, fields, ..
+                    } => match self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+                        Some(shared) => shared.profile_call(player, id, fields),
+                        // No server around these resources: nothing to ask, everything refused.
+                        None => {
+                            self.runtime
+                                .profile_result(player, id, &serde_json::Map::new());
+                        }
+                    },
                 }
             }
         }

@@ -1,0 +1,203 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI profile</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+               font-family: "Segoe UI", system-ui, sans-serif; color: #f2f0f7; }
+  #veil { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none;
+          align-items: center; justify-content: center; background: rgba(6, 5, 10, 0.55); }
+  #veil.open { display: flex; }
+  #card { position: relative; width: 460px; max-width: calc(100% - 48px); box-sizing: border-box;
+          padding: 24px; border-radius: 16px; background: rgba(24, 21, 32, 0.96);
+          border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
+  h1 { margin: 0 32px 6px 0; font-size: 20px; font-weight: 600; }
+  [dir="rtl"] h1 { margin: 0 0 6px 32px; }
+  p { margin: 0; font-size: 14px; line-height: 1.45; color: #c9c5d4; }
+  #asks b { color: #f2f0f7; font-weight: 600; }
+  #close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border: 0;
+           border-radius: 8px; background: transparent; color: #a19cae; font-size: 20px; cursor: pointer; }
+  [dir="rtl"] #close { right: auto; left: 16px; }
+  #close:hover { background: rgba(255, 255, 255, 0.08); color: #f2f0f7; }
+  #fields { margin: 16px 0 0; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; margin: 0 -10px;
+         border-radius: 8px; cursor: pointer; font-size: 14px; }
+  .row:hover { background: rgba(255, 255, 255, 0.06); }
+  .box { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px;
+         border: 2px solid #8d879b; display: flex; align-items: center; justify-content: center;
+         font-size: 12px; font-weight: 700; color: #16131f; }
+  .row.on .box { background: #b9a2ff; border-color: #b9a2ff; }
+  .row.on .box::after { content: "\2713"; }
+  #warning { display: none; margin: 4px 0 0; padding: 10px 12px; border-radius: 8px;
+             background: rgba(255, 176, 32, 0.12); border: 1px solid rgba(255, 176, 32, 0.35);
+             color: #ffd38a; }
+  #warning.open { display: block; }
+  #never { margin-top: 12px; color: #c9c5d4; }
+  #later { margin-top: 10px; font-size: 12px; color: #8d879b; }
+  .buttons { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 20px; }
+  button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
+               background: rgba(255, 255, 255, 0.06); color: #f2f0f7; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.act:hover { background: rgba(255, 255, 255, 0.12); }
+  button.primary { background: #b9a2ff; border-color: #b9a2ff; color: #16131f; }
+  button.primary:hover { background: #c9b7ff; }
+  button.act[disabled] { opacity: 0.45; cursor: default; }
+  #timer { margin-inline-end: auto; font-size: 12px; color: #8d879b; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="veil">
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <button id="close" aria-label="Close">&#215;</button>
+    <h1 id="title"></h1>
+    <p id="asks"></p>
+    <div id="fields"></div>
+    <p id="warning"></p>
+    <div id="never" class="row"><span class="box"></span><span id="never-text"></span></div>
+    <p id="later"></p>
+    <div class="buttons">
+      <button id="share" class="act primary"></button>
+      <button id="refuse" class="act"></button>
+      <span id="timer"></span>
+    </div>
+  </div>
+</div>
+<script>
+// The framework's own page (romevi-client profile_prompt.rs): a server asks for some of the
+// player's ROME VI profile, and the player decides here or in the launcher. The words come from
+// the launcher, in its language; English stands in for any it left out.
+(function () {
+  var resource = window.GetParentResourceName ? GetParentResourceName() : '__romevi-profile';
+  var ENGLISH = {
+    title: 'Share your ROME VI profile?',
+    asks: '{server} asks to see:',
+    avatar: 'Your picture',
+    username: 'Your username',
+    nickname: 'Your nickname',
+    email: 'Your email address',
+    about: 'About you',
+    email_warning: 'Your email address lets the server’s owner contact you outside the game. Share it only with a server you trust.',
+    never_ask: 'Don’t ask again for this server',
+    share: 'Share',
+    refuse: 'Don’t share',
+    later: 'You can change this at any time on the ROME VI portal.',
+    seconds: '{seconds} s left',
+    close: 'Close'
+  };
+  var current = null, chosen = {}, never = false, deadline = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function word(key, values) {
+    var text = (current && current.text && current.text[key]) || ENGLISH[key] || '';
+    for (var name in values || {}) text = text.split('{' + name + '}').join(values[name]);
+    return text;
+  }
+
+  function call(name, body) {
+    return fetch('https://' + resource + '/' + name, { method: 'POST', body: JSON.stringify(body || {}) })
+      .then(function (response) { return response.json(); })
+      .catch(function () { return null; });
+  }
+
+  // "{server} asks to see:" with the server's name in bold, as text (never as markup).
+  function asks() {
+    var line = $('asks'), parts = word('asks').split('{server}');
+    line.textContent = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) {
+        var name = document.createElement('b');
+        name.textContent = current.server;
+        line.appendChild(name);
+      }
+      line.appendChild(document.createTextNode(parts[i]));
+    }
+  }
+
+  function draw() {
+    var fields = $('fields');
+    fields.textContent = '';
+    current.fields.forEach(function (field) {
+      var row = document.createElement('div');
+      row.className = 'row' + (chosen[field] ? ' on' : '');
+      var box = document.createElement('span');
+      box.className = 'box';
+      var label = document.createElement('span');
+      label.textContent = word(field);
+      row.appendChild(box);
+      row.appendChild(label);
+      row.addEventListener('click', function () { chosen[field] = !chosen[field]; draw(); });
+      fields.appendChild(row);
+    });
+    $('warning').className = current.fields.indexOf('email') >= 0 ? 'open' : '';
+    $('never').className = 'row' + (never ? ' on' : '');
+    var any = current.fields.some(function (field) { return chosen[field]; });
+    $('share').disabled = !any;
+  }
+
+  function tick() {
+    if (!current) return;
+    var left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    $('timer').textContent = word('seconds', { seconds: String(left) });
+  }
+
+  function show(prompt) {
+    if (!prompt || !prompt.id || !prompt.fields || !prompt.fields.length) return;
+    if (current && current.id === prompt.id) return;
+    current = prompt;
+    chosen = {};
+    // Every field but the email address starts ticked: that one needs the player's own tick.
+    current.fields.forEach(function (field) { chosen[field] = field !== 'email'; });
+    never = false;
+    deadline = Date.now() + 1000 * (prompt.expires_in || 120);
+    document.documentElement.dir = prompt.rtl ? 'rtl' : 'ltr';
+    $('title').textContent = word('title');
+    asks();
+    $('warning').textContent = word('email_warning');
+    $('never-text').textContent = word('never_ask');
+    $('later').textContent = word('later');
+    $('share').textContent = word('share');
+    $('refuse').textContent = word('refuse');
+    $('close').setAttribute('aria-label', word('close'));
+    draw();
+    tick();
+    $('veil').className = 'open';
+  }
+
+  function hide() {
+    current = null;
+    $('veil').className = '';
+  }
+
+  // Share the ticked fields, refuse them all, or close without an answer (`dismiss`).
+  function answer(share, dismiss) {
+    if (!current) return;
+    var body = {
+      id: current.id,
+      share: share ? current.fields.filter(function (field) { return chosen[field]; }) : [],
+      never_ask: never && !dismiss,
+      dismiss: !!dismiss
+    };
+    hide();
+    call('answer', body);
+  }
+
+  $('never').addEventListener('click', function () { never = !never; draw(); });
+  $('share').addEventListener('click', function () { answer(true, false); });
+  $('refuse').addEventListener('click', function () { answer(false, false); });
+  $('close').addEventListener('click', function () { answer(false, true); });
+  document.addEventListener('keydown', function (event) {
+    if (current && event.key === 'Escape') answer(false, true);
+  });
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.__nui) return;
+    if (data.type === 'show') show(data.prompt);
+    else if (data.type === 'hide') hide();
+  });
+  setInterval(tick, 500);
+  // The prompt shown before this page was ready, if any.
+  call('ready').then(function (reply) { if (reply && reply.prompt) show(reply.prompt); });
+})();
+</script>
+</body>
+</html>

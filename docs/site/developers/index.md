@@ -89,3 +89,4 @@ names or hashes into GTA VI's: look every name up in the reference.
 1. [Your first resource](first-resource.md), step by step.
 2. [The manifest](manifest.md) and [server scripts](server-scripts.md).
 3. If you have FiveM resources: [Porting from FiveM](porting.md).
+4. To greet players by the name they chose: [Player profiles](player-profiles.md).

@@ -85,7 +85,11 @@ impl Pages {
                 }
             }
             for (name, version) in &running {
-                if self.seen.get(name) != Some(version) && !self.asking.contains(name) {
+                // The framework's own page's name is not a resource's to take.
+                if self.seen.get(name) != Some(version)
+                    && !self.asking.contains(name)
+                    && name != crate::profile_prompt::RESOURCE
+                {
                     self.asking.push(name.clone());
                 }
             }
@@ -147,8 +151,10 @@ impl Pages {
             let ToServer::NuiCallback { id, .. } = &callback else {
                 continue;
             };
-            // One that code in this game took is answered here.
-            if crate::ingame::take_callback(&callback) {
+            // One that code in this game took is answered here, as is the profile prompt's.
+            if crate::profile_prompt::take_callback(&callback)
+                || crate::ingame::take_callback(&callback)
+            {
                 continue;
             }
             let id = *id;

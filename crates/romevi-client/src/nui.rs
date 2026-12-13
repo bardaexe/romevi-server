@@ -13,6 +13,9 @@
 //! shows. A host that stops answering, crashes, or has a page whose script never returns is
 //! ended and started again (without that page, until its resource sends it again); five
 //! times in ten minutes and the pages are off for the rest of the game.
+//!
+//! The framework has pages of its own too ([`Builtin`]: the profile prompt,
+//! `crate::profile_prompt`), shown the same way, whose files are in this DLL.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     launch,
@@ -20,7 +23,11 @@ use romevi_nui::{
 };
 use romevi_session::{
     packet::{ToClient, ToServer},
-    resource::{hash, ui_cache::Page},
+    resource::{
+        hash,
+        ui::{UiFile, UiIndex},
+        ui_cache::Page,
+    },
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -106,6 +113,57 @@ impl Shown {
     }
 }
 
+/// A page of the framework's own, not a resource's: its files are in this DLL, and its server
+/// is [`BUILTIN_SERVER`], which no server's cache folder is named (those are `s` and hex).
+pub struct Builtin {
+    /// The name it goes by, as a resource's page would: one no resource takes.
+    pub resource: &'static str,
+    /// Its files, by path; the first is the page shown.
+    pub files: &'static [(&'static str, &'static [u8])],
+}
+
+/// The server the framework's own pages are from.
+const BUILTIN_SERVER: &str = "romevi";
+
+impl Builtin {
+    fn index(&self) -> UiIndex {
+        UiIndex {
+            page: self
+                .files
+                .first()
+                .map(|(path, _)| (*path).to_owned())
+                .unwrap_or_default(),
+            files: self
+                .files
+                .iter()
+                .map(|(path, bytes)| UiFile {
+                    path: (*path).to_owned(),
+                    size: bytes.len(),
+                    hash: hash(bytes),
+                })
+                .collect(),
+            sites: Vec::new(),
+        }
+    }
+
+    fn message(&self) -> ToHost {
+        let index = serde_json::to_value(self.index()).unwrap_or_default();
+        ToHost::Page {
+            resource: self.resource.to_owned(),
+            version: hash(index.to_string().as_bytes()),
+            server: BUILTIN_SERVER.to_owned(),
+            index,
+        }
+    }
+
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        self.files
+            .iter()
+            .find(|(name, _)| *name == path)
+            .map(|(_, bytes)| bytes.to_vec())
+    }
+}
+
 /// Restarts allowed in [`RESTART_WINDOW`] before the pages are off for the game.
 const RESTARTS: usize = 5;
 const RESTART_WINDOW: Duration = Duration::from_secs(600);
@@ -124,6 +182,8 @@ struct Nui {
     polled: Mutex<Polled>,
     /// Pages shown, by resource.
     pages: Mutex<BTreeMap<String, Shown>>,
+    /// The framework's own pages shown, by name.
+    builtins: Mutex<BTreeMap<&'static str, &'static Builtin>>,
     /// The host was started with the network.
     network: AtomicBool,
 }
@@ -226,6 +286,7 @@ fn launch() -> Result<Nui, String> {
         cursor: AtomicBool::new(false),
         polled: Mutex::default(),
         pages: Mutex::default(),
+        builtins: Mutex::default(),
         network: AtomicBool::new(false),
     })
 }
@@ -345,7 +406,7 @@ impl Nui {
             return Ended::Failed(format!("the host's pipe: {error}"));
         }
         let mut output = std::io::BufWriter::new(&host.to_host);
-        let shown: Vec<ToHost> = self
+        let mut shown: Vec<ToHost> = self
             .pages
             .lock()
             .map(|pages| {
@@ -356,6 +417,9 @@ impl Nui {
                     .collect()
             })
             .unwrap_or_default();
+        if let Ok(builtins) = self.builtins.lock() {
+            shown.extend(builtins.values().map(|page| page.message()));
+        }
         for message in shown {
             if ipc::write(&mut output, &message).is_err() {
                 return Ended::Failed("the host stopped".into());
@@ -449,14 +513,27 @@ fn listen(
                 }
             }
             FromHost::Read { id, resource, path } => {
-                // Only a file of a page shown, as its index lists it, checked against its hash.
-                let page = nui.pages.lock().ok().and_then(|pages| {
-                    pages
-                        .get(&resource)
-                        .filter(|shown| !shown.held)
-                        .map(|shown| shown.page.clone())
-                });
-                let bytes = page.and_then(|page| page.read(&path));
+                // Only a file of a page shown, as its index lists it, checked against its hash;
+                // the framework's own pages' from this DLL.
+                let builtin = nui
+                    .builtins
+                    .lock()
+                    .ok()
+                    .and_then(|builtins| builtins.get(resource.as_str()).copied());
+                let bytes = match builtin {
+                    Some(page) => page.read(&path),
+                    None => nui
+                        .pages
+                        .lock()
+                        .ok()
+                        .and_then(|pages| {
+                            pages
+                                .get(&resource)
+                                .filter(|shown| !shown.held)
+                                .map(|shown| shown.page.clone())
+                        })
+                        .and_then(|page| page.read(&path)),
+                };
                 nui.out(Out::File { id, bytes });
             }
             FromHost::Hung { resource } => nui.out(Out::Hung(resource)),
@@ -516,6 +593,42 @@ pub fn unload(resource: &str) {
     let Some(nui) = nui() else { return };
     if let Ok(mut pages) = nui.pages.lock() {
         pages.remove(resource);
+    }
+    if let Ok(mut focus) = nui.focus.lock() {
+        focus.remove(resource);
+    }
+    nui.refocus();
+    nui.send(ToHost::Unload {
+        resource: resource.to_owned(),
+    });
+}
+
+/// Show one of the framework's own pages (starting the host when it is not running). `false`
+/// when pages cannot be shown in this game.
+pub fn show_builtin(page: &'static Builtin) -> bool {
+    if !start() {
+        return false;
+    }
+    let Some(nui) = nui() else { return false };
+    let new = nui
+        .builtins
+        .lock()
+        .is_ok_and(|mut builtins| builtins.insert(page.resource, page).is_none());
+    if new {
+        nui.send(page.message());
+    }
+    true
+}
+
+/// The framework's own page goes, with its focus.
+pub fn remove_builtin(resource: &str) {
+    let Some(nui) = nui() else { return };
+    let removed = nui
+        .builtins
+        .lock()
+        .is_ok_and(|mut builtins| builtins.remove(resource).is_some());
+    if !removed {
+        return;
     }
     if let Ok(mut focus) = nui.focus.lock() {
         focus.remove(resource);
@@ -868,5 +981,34 @@ mod tests {
         assert!(callbacks().is_empty() && pages().is_empty());
         release_focus();
         unload("hud");
+        remove_builtin("__romevi-profile");
+    }
+
+    #[test]
+    fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
+        static PAGE: Builtin = Builtin {
+            resource: "__romevi-test",
+            files: &[("index.html", b"<p>hi</p>"), ("style.css", b"p{}")],
+        };
+        let ToHost::Page {
+            resource,
+            version,
+            server,
+            index,
+        } = PAGE.message()
+        else {
+            panic!("not a page");
+        };
+        assert_eq!(
+            (resource.as_str(), server.as_str()),
+            ("__romevi-test", "romevi")
+        );
+        assert_eq!(version, hash(index.to_string().as_bytes()));
+        // The host reads the index as it reads a resource's.
+        let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
+        assert_eq!(index.page, "index.html");
+        assert_eq!(index.file("style.css").unwrap().hash, hash(b"p{}"));
+        assert_eq!(PAGE.read("index.html").unwrap(), b"<p>hi</p>");
+        assert!(PAGE.read("other.js").is_none());
     }
 }

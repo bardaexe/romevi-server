@@ -1,0 +1,41 @@
+# A player's ROME VI profile, as they choose to share it, from profiles.rs. Checked against the
+# code by crates/romevi-api.
+
+[[function]]
+name = "GetPlayerProfile"
+summary = "Asks for some of a player's ROME VI profile; the player decides what this server gets."
+description = """
+The values come from the ROME VI portal, never from the player's PC. The portal answers from
+the player's own decisions for this server, field by field, and asks the player about a field
+they have not decided yet: a prompt in their game and in their launcher, naming this server as
+the portal lists it. The callback is called once, with `profile` (the fields the player shares,
+with their values) and `refused` (every other field asked for). A field the player shares but
+left empty is `""`. `email` is shared only while it is verified on the portal.
+
+A field the player turned off may be asked again, at most once per field in a play session, and
+never after the player chose "Don't ask again for this server"; other calls are answered at once
+from what they decided. A player who does not answer within two minutes refuses what they had
+not decided, and may be asked again in a later session. Without a ROME VI account, without the
+portal (no license), or with a launcher too old to show the prompt, the answer comes at once
+with the fields not shared refused. An unknown field is an error in your script.
+
+FiveM has no equivalent. Where promises exist, a call without a callback returns one.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+  { name = "fields", type = "string[]|string", doc = "Any of `avatar` (an https address of their picture), `username`, `nickname`, `email`, `about`." },
+  { name = "callback", type = "fun(profile: table<string, string>, refused: string[])", doc = "Called once with the answer; `source` is the player." },
+]
+see = ["ref:function/GetPlayerIdentifiers"]
+examples = [
+  { title = "Greet a player by their ROME VI nickname", lua = '''
+AddEventHandler('playerJoining', function()
+    local player = source
+    GetPlayerProfile(player, { 'nickname', 'avatar' }, function(profile, refused)
+        if profile.nickname then
+            TriggerClientEvent('chat:addMessage', player, { args = { 'Welcome back, ' .. profile.nickname } })
+        end
+    end)
+end)
+''' },
+]

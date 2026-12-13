@@ -13,7 +13,12 @@ struct Lease {
     expires: Instant,
     bound: Option<PlayerId>,
     banned: bool,
+    /// The launcher shows profile prompts: it said `"features": ["profile-ask"]` when it
+    /// opened the lease (profiles.rs). Older launchers do not.
+    prompts: bool,
 }
+/// What a launcher that shows profile prompts says it has, opening its lease.
+pub(crate) const PROFILE_ASK: &str = "profile-ask";
 #[derive(Default)]
 pub(crate) struct Registry(Mutex<BTreeMap<String, Lease>>);
 impl Registry {
@@ -34,6 +39,7 @@ impl Registry {
                 expires: now + LIFE,
                 bound: None,
                 banned: false,
+                prompts: false,
             },
         );
         Ok(token)
@@ -43,6 +49,22 @@ impl Registry {
             leases.get(token).is_some_and(|lease| {
                 !lease.banned && lease.expires > Instant::now() && lease.profile == profile
             })
+        })
+    }
+    /// The lease's launcher shows profile prompts.
+    fn allow_prompts(&self, token: &str) {
+        if let Ok(mut leases) = self.0.lock()
+            && let Some(lease) = leases.get_mut(token)
+        {
+            lease.prompts = true;
+        }
+    }
+    /// Whether the launcher holding the lease `token` shows profile prompts.
+    pub(crate) fn prompts(&self, token: &str) -> bool {
+        self.0.lock().is_ok_and(|leases| {
+            leases
+                .get(token)
+                .is_some_and(|lease| lease.prompts && lease.expires > Instant::now())
         })
     }
     /// The player the lease's game joined as, once it did.
@@ -160,6 +182,15 @@ impl Shared {
                             return Err(Error::Launcher);
                         }
                         let token = self.launchers.issue(profile)?;
+                        let prompts = request
+                            .get("features")
+                            .and_then(Value::as_array)
+                            .is_some_and(|features| {
+                                features.iter().any(|f| f.as_str() == Some(PROFILE_ASK))
+                            });
+                        if prompts {
+                            self.launchers.allow_prompts(&token);
+                        }
                         let reply = serde_json::json!({"lease":token,"ttl_ms":LIFE.as_millis(),"protocol":romevi_session::VERSION.parse::<u32>().unwrap_or(0)});
                         owner = Some(Owner {
                             registry: &self.launchers,
@@ -209,8 +240,18 @@ impl Shared {
         }
     }
     /// What the launcher shows on the player's Discord (its discord.rs): the player count, the
-    /// slots, and the presence the resources set for the lease's player.
+    /// slots, and the presence the resources set for the lease's player. For a launcher that
+    /// shows profile prompts, the portal's requests its player is being asked about now
+    /// (`profile_asks`, ids it reads from the portal); none listed: none open.
     fn lease_news(&self, token: &str, reply: &mut Value) {
+        if let Some(player) = self.launchers.bound(token)
+            && self.launchers.prompts(token)
+        {
+            let asks = self.profiles.asks_for(player.get());
+            if !asks.is_empty() {
+                reply["profile_asks"] = asks.into();
+            }
+        }
         if let Ok(info) = self.public_info() {
             reply["players"] = info.players.into();
             reply["capacity"] = info.capacity.into();
@@ -426,6 +467,152 @@ mod tests {
         let mut reply = serde_json::json!({});
         server.shared.lease_news(&other, &mut reply);
         assert!(reply.get("presence").is_none());
+    }
+    /// A launcher's end of a lease, as the launcher (romevi-client `online.rs`) speaks it: a new
+    /// X25519 key, HKDF-SHA256 (salt: its key, then the server's) to one ChaCha20-Poly1305 key.
+    struct LeaseClient {
+        ours: [u8; 32],
+        cipher: ChaCha20Poly1305,
+        stream: std::io::BufReader<std::net::TcpStream>,
+    }
+    impl LeaseClient {
+        fn connect(address: std::net::SocketAddr, server_key: &str, seed: u8) -> Self {
+            use chacha20poly1305::KeyInit;
+            let secret = x25519_dalek::StaticSecret::from([seed; 32]);
+            let ours = x25519_dalek::PublicKey::from(&secret).to_bytes();
+            let theirs: [u8; 32] = decode(server_key).unwrap().try_into().unwrap();
+            let shared = secret.diffie_hellman(&x25519_dalek::PublicKey::from(theirs));
+            let mut salt = ours.to_vec();
+            salt.extend_from_slice(&theirs);
+            let mut key = [0; 32];
+            hkdf::Hkdf::<sha2::Sha256>::new(Some(&salt), shared.as_bytes())
+                .expand(b"romevi-launcher-presence-1", &mut key)
+                .unwrap();
+            Self {
+                ours,
+                cipher: ChaCha20Poly1305::new(&key.into()),
+                stream: std::io::BufReader::new(std::net::TcpStream::connect(address).unwrap()),
+            }
+        }
+        fn call(&mut self, request: Value) -> Value {
+            use std::io::{BufRead, Write};
+            let nonce = [9u8; 12];
+            let body = self
+                .cipher
+                .encrypt(Nonce::from_slice(&nonce), request.to_string().as_bytes())
+                .unwrap();
+            let frame = format!(
+                "LAUNCHER 1 {} {} {}\n",
+                hex(&self.ours),
+                hex(&nonce),
+                hex(&body)
+            );
+            self.stream.get_mut().write_all(frame.as_bytes()).unwrap();
+            let mut answer = String::new();
+            self.stream.read_line(&mut answer).unwrap();
+            let fields: Vec<&str> = answer.trim_end().split(' ').collect();
+            assert_eq!(fields[0], "LEASE", "{answer}");
+            let clear = self
+                .cipher
+                .decrypt(
+                    Nonce::from_slice(&decode(fields[1]).unwrap()),
+                    decode(fields[2]).unwrap().as_slice(),
+                )
+                .unwrap();
+            serde_json::from_slice(&clear).unwrap()
+        }
+    }
+    #[test]
+    fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
+        use crate::portal::PortalError;
+        use crate::profiles::{Call, POLL_EVERY, Source};
+        /// The portal: every call opens request `aa-<account>`, and every poll says it is done.
+        struct Portal;
+        impl Source for Portal {
+            fn ask(&self, account: &str, _: &[String], prompt: bool) -> Result<Value, PortalError> {
+                assert!(prompt);
+                Ok(serde_json::json!({ "profile": {}, "request":
+                    { "id": format!("aa-{account}"), "fields": ["nickname"], "expires_in": 120 } }))
+            }
+            fn poll(&self, ids: &[String]) -> Result<Value, PortalError> {
+                let done: Vec<Value> = ids
+                    .iter()
+                    .map(|id| serde_json::json!({ "id": id, "status": "done", "profile": {} }))
+                    .collect();
+                Ok(serde_json::json!({ "requests": done }))
+            }
+        }
+        let store = crate::accounts::Store::in_memory();
+        let profile = store.sign_in("player-account", "player_one", 1).unwrap();
+        let expiry = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 60;
+        let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
+        let server = account_server(store);
+        let key = server.shared.accounts.get().unwrap().public_key();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let shared = std::sync::Arc::clone(&server.shared);
+        std::thread::spawn(move || {
+            for socket in listener.incoming() {
+                let (Ok(socket), shared) = (socket, std::sync::Arc::clone(&shared)) else {
+                    return;
+                };
+                std::thread::spawn(move || shared.serve(socket));
+            }
+        });
+
+        // A new launcher says it shows prompts; an older one says nothing of it.
+        let mut new = LeaseClient::connect(address, &key, 1);
+        let opened = new.call(serde_json::json!({ "op": "open", "role": "guest",
+            "ticket": ticket, "features": [PROFILE_ASK] }));
+        let new_token = opened["lease"].as_str().unwrap().to_owned();
+        let mut old = LeaseClient::connect(address, &key, 2);
+        let opened =
+            old.call(serde_json::json!({ "op": "open", "role": "guest", "ticket": ticket }));
+        let old_token = opened["lease"].as_str().unwrap().to_owned();
+        assert!(server.shared.launchers.prompts(&new_token));
+        assert!(!server.shared.launchers.prompts(&old_token));
+        server
+            .shared
+            .launchers
+            .bind(&new_token, PlayerId::new(4))
+            .unwrap();
+        server
+            .shared
+            .launchers
+            .bind(&old_token, PlayerId::new(5))
+            .unwrap();
+
+        // Players 4 and 5 are each being asked.
+        let profiles = &server.shared.profiles;
+        profiles.go_online();
+        for player in [4, 5] {
+            profiles.ask(Call {
+                player,
+                id: player,
+                fields: vec!["nickname".into()],
+                account: Some(format!("{player}")),
+                prompt: true,
+            });
+        }
+        let start = Instant::now();
+        profiles.step(&Portal, start);
+        // Each launcher hears its own player's request, and only one that shows prompts.
+        let ping = new.call(serde_json::json!({ "op": "ping", "sequence": 1 }));
+        assert_eq!(ping["profile_asks"], serde_json::json!(["aa-4"]), "{ping}");
+        let ping = old.call(serde_json::json!({ "op": "ping", "sequence": 1 }));
+        assert!(ping.get("profile_asks").is_none(), "{ping}");
+        // Settled: no longer listed.
+        profiles.step(&Portal, start + POLL_EVERY);
+        assert_eq!(profiles.take_done().len(), 2);
+        let ping = new.call(serde_json::json!({ "op": "ping", "sequence": 2 }));
+        assert!(ping.get("profile_asks").is_none(), "{ping}");
+        assert_eq!(ping["sequence"], 2);
+        new.call(serde_json::json!({ "op": "close" }));
+        old.call(serde_json::json!({ "op": "close" }));
     }
     #[test]
     fn lease_is_bound_to_its_profile() {

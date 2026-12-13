@@ -60,6 +60,7 @@
         - developers/debugging.md
         - developers/discord-presence.md
         - developers/example-game-mode.md
+        - developers/player-profiles.md
 
 - title: Players
   audience: players

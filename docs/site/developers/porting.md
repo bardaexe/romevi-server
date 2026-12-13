@@ -48,6 +48,7 @@ Read [How a ROME VI resource works](index.md) first if you have not.
 | State bags | A table in the server script |
 | Routing buckets (`SetPlayerRoutingBucket`, `SetEntityRoutingBucket`, population, lockdown) | The same calls. A bucket nobody is in closes after `routing_bucket_idle_seconds` and its entities are deleted; time and weather are set per bucket on the server ([Routing buckets](routing-buckets.md#coming-from-fivem)) |
 | A weather or time sync resource (vSync and the like) | Gone: the server sends each game its bucket's time and weather. `SetRoutingBucketTime`, `SetRoutingBucketWeather`, `FreezeRoutingBucketTime` for a bucket other than 0; `world_weather` for bucket 0 |
+| Nothing: FiveM has no profile to ask for | `GetPlayerProfile(player, { 'nickname', 'avatar' }, function(profile, refused) end)`: the player's ROME VI profile, as they choose to share it ([Player profiles](player-profiles.md)) |
 | `data_file`, `stream/`, maps, loading screens | Not there: resources stream no game assets |
 | JavaScript and C# | Lua only |
 

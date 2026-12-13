@@ -8,6 +8,7 @@
 //!   gone, and when the launcher stops answering the game leaves its server.
 //! - Requests, one per new connection: `REQUEST <n> <nonce> <mac("request:n:nonce:payload")>
 //!   <payload>` (base64url JSON), answered `RESPONSE <n> <encoded> <mac("response:n:nonce:encoded")>`.
+//!   A request an older launcher does not know is answered `{"ok": false, ...}` (refused).
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -21,7 +22,8 @@ use sha2::Sha256;
 
 /// What players see when the launcher is not there.
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
-const LINE_LIMIT: usize = 4096 + 256;
+/// The launcher's own frame limit (8 KiB), and room for the line's other fields.
+const LINE_LIMIT: usize = 8192 + 256;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -167,6 +169,20 @@ pub enum Request {
     /// launcher to show. The game's last request. An older launcher does not know it and
     /// refuses; the game closes all the same.
     Offline { reason: String },
+    /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
+    /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:
+    /// answered `{prompt: null}` or `{prompt: {...}}` ([`crate::profile_prompt`]). An older
+    /// launcher does not know it and refuses.
+    ProfilePrompt,
+    /// The player's answer to prompt `id`, given in the game: the fields shared, "Don't ask
+    /// again for this server", or closed without an answer (`dismiss`). The launcher sends it
+    /// to the portal and closes its own prompt.
+    ProfileAnswer {
+        id: String,
+        share: Vec<String>,
+        never_ask: bool,
+        dismiss: bool,
+    },
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -317,6 +333,21 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Request::TelemetryConsent).unwrap(),
             serde_json::json!({"op": "telemetry-consent"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::ProfilePrompt).unwrap(),
+            serde_json::json!({"op": "profile-prompt"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::ProfileAnswer {
+                id: "0193b7d2-aaaa-7000-8000-000000000001".into(),
+                share: vec!["nickname".into()],
+                never_ask: false,
+                dismiss: false,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
+                "share": ["nickname"], "never_ask": false, "dismiss": false})
         );
     }
 }

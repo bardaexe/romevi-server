@@ -152,6 +152,7 @@ pub(crate) fn install(
         crate::blasts::install(resource, context.0)?;
         crate::nui::install(resource, context.0)?;
         crate::natives::install(resource, context.0)?;
+        crate::profiles::install(resource, context.0)?;
     } else {
         commands(resource)?;
         crate::nui::install_local(resource, context.0)?;
