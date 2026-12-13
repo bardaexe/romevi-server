@@ -16,12 +16,16 @@
 //! not hold vehicles back; room a kind leaves goes to the others. What did not fit goes in the
 //! next views. An entity at rest is not sent at all, and the motion of one the viewer simulates
 //! is not sent back to it.
+//!
+//! The world's lock is held only to take what a view may carry ([`candidates`]: the entities in
+//! reach, packed, and the players' poses); the view is chosen and encoded after it is let go,
+//! under the viewer's own lock, so the games' views are made side by side.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::{
     Error, PlayerId, Transform, datagram,
-    entity::{EntityId, Kind},
+    entity::{EntityId, Kind, PackedEntity},
     state::{Baselines, MAX_VIEW, Packed, Seen, Sync, View, entity_entry_size},
 };
 
@@ -55,6 +59,57 @@ pub(crate) const fn budget(kind: Kind) -> usize {
     }
 }
 
+/// An entity a view may carry, as the registry had it under the world's lock.
+pub(crate) struct Candidate {
+    id: EntityId,
+    state: PackedEntity,
+    kind: Kind,
+    /// From the viewer.
+    distance: f32,
+    /// The viewer's game simulates it or the viewer sits in it: in the view wherever it is.
+    mine: bool,
+    simulating: bool,
+    seated: bool,
+}
+
+/// What a view of `me` at `at` may carry of the registry: what `me`'s game simulates and where
+/// `me` sits, then every entity within [`ENTITY_LEAVE_RADIUS`] (the view keeps those within its
+/// radii). Taken under the world's lock; the view is made from it after.
+pub(crate) fn candidates(
+    me: PlayerId,
+    at: Option<Transform>,
+    registry: &Registry,
+) -> Vec<Candidate> {
+    let Some(at) = at.map(Transform::position) else {
+        return Vec::new();
+    };
+    let mine: BTreeSet<EntityId> = registry
+        .simulated_by(me)
+        .into_iter()
+        .chain(registry.seat_of(me).map(|(id, _)| id))
+        .collect();
+    let near = registry
+        .near(at, ENTITY_LEAVE_RADIUS)
+        .filter(|entity| !mine.contains(&entity.id))
+        .filter(|entity| {
+            let distance = between(at, entity.position());
+            distance <= radii(entity.kind).1
+        });
+    mine.iter()
+        .filter_map(|id| registry.get(*id))
+        .chain(near)
+        .map(|entity| Candidate {
+            id: entity.id,
+            state: entity.packed(),
+            kind: entity.kind,
+            distance: between(at, entity.position()),
+            mine: mine.contains(&entity.id),
+            simulating: entity.simulator == Some(me),
+            seated: entity.seats.values().any(|p| *p == me),
+        })
+        .collect()
+}
+
 /// One viewer's side of the deltas.
 #[derive(Default)]
 pub(crate) struct Viewer {
@@ -86,6 +141,7 @@ impl Viewer {
     /// The view to send to `me`: `others` and the `registry`'s entities near `at` (the
     /// viewer's pose; none sees nothing), as a delta against the view the game last confirmed
     /// (`ack`).
+    #[cfg(test)]
     pub(crate) fn view(
         &mut self,
         me: PlayerId,
@@ -94,22 +150,36 @@ impl Viewer {
         header: Header,
         ack: u32,
     ) -> Vec<u8> {
-        let mut listed: Vec<(f32, PlayerId, Option<Packed>)> = Vec::new();
+        let candidates = candidates(me, at, registry);
+        self.view_of(at, (others, &candidates), header, ack)
+    }
+
+    /// [`Viewer::view`] from what [`candidates`] took of the registry: made after the world's
+    /// lock is let go.
+    pub(crate) fn view_of(
+        &mut self,
+        at: Option<Transform>,
+        (others, candidates): (&[(PlayerId, Option<Transform>)], &[Candidate]),
+        header: Header,
+        ack: u32,
+    ) -> Vec<u8> {
+        let mut listed: Vec<(f32, PlayerId, Option<Transform>)> = Vec::new();
         for (id, pose) in others {
-            let near = at.zip(*pose).is_some_and(|(at, pose)| {
-                let distance = distance(at, pose);
-                distance <= ENTER_RADIUS || self.shown.contains(id) && distance <= LEAVE_RADIUS
-            });
-            if near {
-                let distance = at.zip(*pose).map_or(0.0, |(a, b)| distance(a, b));
-                listed.push((distance, *id, pose.map(Packed::pack)));
+            let Some(distance) = at.zip(*pose).map(|(at, pose)| distance(at, pose)) else {
+                continue;
+            };
+            if distance <= ENTER_RADIUS || self.shown.contains(id) && distance <= LEAVE_RADIUS {
+                listed.push((distance, *id, *pose));
             }
         }
         // Nearest first: if a view ever outgrows a datagram, the near players are its first part.
         // A view lists at most `MAX_VIEW` (the wire's limit): the nearest. What it lists is
-        // what the game will know, so the rest are not listed at all.
+        // what the game will know, so the rest are not listed at all (nor packed).
+        if listed.len() > MAX_VIEW {
+            listed.select_nth_unstable_by(MAX_VIEW, |a, b| a.0.total_cmp(&b.0));
+            listed.truncate(MAX_VIEW);
+        }
         listed.sort_by(|a, b| a.0.total_cmp(&b.0));
-        listed.truncate(MAX_VIEW);
         self.shown = listed.iter().map(|(_, id, _)| *id).collect();
         self.number = self.number.wrapping_add(1).max(1);
         let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
@@ -120,13 +190,16 @@ impl Viewer {
             ack: self.acked,
             revision: header.revision,
             epoch: header.epoch,
-            players: listed.into_iter().map(|(_, id, s)| (id, s)).collect(),
+            players: listed
+                .into_iter()
+                .map(|(_, id, pose)| (id, pose.map(Packed::pack)))
+                .collect(),
             entities: Vec::new(),
         };
         let room = datagram::CHUNK
             .saturating_sub(view.encode(base.as_ref()).len())
             .max(MIN_ENTITY_ROOM);
-        view.entities = self.entities(me, at, registry, base.as_ref(), room);
+        view.entities = self.entities(at, candidates, base.as_ref(), room);
         self.sent.keep(view.number, view.seen(base.as_ref()));
         view.encode(base.as_ref())
     }
@@ -135,38 +208,29 @@ impl Viewer {
     /// `room` holds, most pressing first.
     fn entities(
         &mut self,
-        me: PlayerId,
         at: Option<Transform>,
-        registry: &Registry,
+        candidates: &[Candidate],
         base: Option<&Seen>,
         room: usize,
     ) -> Vec<(EntityId, Option<romevi_session::entity::PackedEntity>)> {
         let mut in_range = BTreeSet::new();
         // (urgent, distance, id, state)
         let mut changed = Vec::new();
-        if let Some(at) = at.map(Transform::position) {
-            let mine = registry
-                .simulated_by(me)
-                .into_iter()
-                .chain(registry.seat_of(me).map(|(id, _)| id));
-            let near = registry
-                .near(at, ENTITY_LEAVE_RADIUS)
-                .filter(|entity| {
-                    let distance = between(at, entity.position());
-                    let (enter, leave) = radii(entity.kind);
-                    distance <= enter || self.entities.contains(&entity.id) && distance <= leave
-                })
-                .map(|entity| entity.id);
-            for id in mine.chain(near) {
-                let Some(entity) = registry.get(id) else {
-                    continue;
-                };
+        if at.is_some() {
+            let taken = candidates.iter().filter(|candidate| {
+                let (enter, leave) = radii(candidate.kind);
+                candidate.mine
+                    || candidate.distance <= enter
+                    || self.entities.contains(&candidate.id) && candidate.distance <= leave
+            });
+            for candidate in taken {
+                let id = candidate.id;
                 if !in_range.insert(id) {
                     continue;
                 }
                 let known = base.and_then(|base| base.entities.get(&id));
-                let mut state = entity.packed();
-                let simulating = entity.simulator == Some(me);
+                let mut state = candidate.state.clone();
+                let simulating = candidate.simulating;
                 // Its own game has the motion of what it simulates: unless the generation
                 // changed (the server's state wins), it is not sent back.
                 if simulating
@@ -174,18 +238,13 @@ impl Viewer {
                 {
                     state.body = known.body;
                 }
-                if entity_entry_size(id, Some(&state), known) == 0 {
+                let size = entity_entry_size(id, Some(&state), known);
+                if size == 0 {
                     self.waited.remove(&id);
                     continue;
                 }
-                let urgent = simulating || entity.seats.values().any(|p| *p == me);
-                changed.push((
-                    urgent,
-                    between(at, entity.position()),
-                    id,
-                    state,
-                    entity.kind,
-                ));
+                let urgent = simulating || candidate.seated;
+                changed.push((urgent, candidate.distance, id, state, candidate.kind, size));
             }
         }
         let mut entries: Vec<_> = base
@@ -204,7 +263,7 @@ impl Viewer {
                 .sum::<usize>(),
         );
         let waited = &self.waited;
-        let priority = |(urgent, distance, id, ..): &(bool, f32, EntityId, _, Kind)| {
+        let priority = |(urgent, distance, id, ..): &(bool, f32, EntityId, _, Kind, usize)| {
             let waited = waited.get(id).copied().unwrap_or(0) as f32;
             (!urgent, distance / (1.0 + waited))
         };
@@ -217,9 +276,7 @@ impl Viewer {
         let total = room;
         let mut spent: BTreeMap<Kind, usize> = BTreeMap::new();
         let mut later = Vec::new();
-        for (urgent, _, id, state, kind) in changed {
-            let known = base.and_then(|base| base.entities.get(&id));
-            let size = entity_entry_size(id, Some(&state), known);
+        for (urgent, _, id, state, kind, size) in changed {
             let used = spent.entry(kind).or_default();
             if size <= room && (urgent || *used + size <= total * budget(kind) / 100) {
                 room -= size;
@@ -246,11 +303,6 @@ impl Viewer {
         self.waited.retain(|id, _| in_range.contains(id));
         self.entities = in_range;
         entries
-    }
-
-    /// The seat was taken back: nothing sent before counts.
-    pub(crate) fn restart(&mut self) {
-        *self = Self::default();
     }
 
     /// Who this viewer is sent now.

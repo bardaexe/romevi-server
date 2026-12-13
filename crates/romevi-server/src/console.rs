@@ -828,15 +828,17 @@ fn status(shared: &Shared) {
             String::new()
         }
     ));
-    let [syncs, nanos, received, sent] = shared.load.read();
-    if let (Some(each), Some(into), Some(out)) = (
+    let [syncs, nanos, held, received, sent] = shared.load.read();
+    if let (Some(each), Some(locked), Some(into), Some(out)) = (
         nanos.checked_div(syncs),
+        held.checked_div(syncs),
         received.checked_div(syncs),
         sent.checked_div(syncs),
     ) {
         say(&format!(
-            "  syncs       {syncs} answered · {} µs each · {into} B in, {out} B out each",
-            each / 1000
+            "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each",
+            each / 1000,
+            locked / 1000
         ));
     }
     say(&format!(

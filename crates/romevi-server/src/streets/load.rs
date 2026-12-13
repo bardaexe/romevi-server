@@ -153,6 +153,10 @@ struct Row {
     syncs_per_second: f64,
     micros_per_sync: f64,
     core_share: f64,
+    /// The part of a sync under the world's lock, and the share of the time it is held: one
+    /// sync at a time holds it, so at 100 % syncs queue.
+    locked_per_sync: f64,
+    lock_share: f64,
     in_per_player: f64,
     out_per_player: f64,
     streets: usize,
@@ -266,8 +270,10 @@ fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row
         syncs_per_second: delta(0) / seconds,
         micros_per_sync: delta(1) / delta(0) / 1000.0,
         core_share: delta(1) / 1e9 / seconds,
-        in_per_player: delta(2) / seconds / players as f64,
-        out_per_player: delta(3) / seconds / players as f64,
+        locked_per_sync: delta(2) / delta(0) / 1000.0,
+        lock_share: delta(2) / 1e9 / seconds,
+        in_per_player: delta(3) / seconds / players as f64,
+        out_per_player: delta(4) / seconds / players as f64,
         streets,
         shown: shown as f64 / players as f64,
     }
@@ -278,7 +284,7 @@ fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row
 fn cost_at_8_32_64_and_128_players() {
     crate::log::set_level(crate::log::Level::Warn);
     println!(
-        "players layout   syncs/s  µs/sync  core%  in B/s/player  out B/s/player  street entities  shown/view"
+        "players layout   syncs/s  µs/sync  core%  locked µs  lock%  in B/s/player  out B/s/player  street entities  shown/view"
     );
     for layout in [Layout::Spread, Layout::Crowded] {
         for players in [8, 32, 64, 128] {
@@ -289,12 +295,14 @@ fn cost_at_8_32_64_and_128_players() {
                 Duration::from_secs(10),
             );
             println!(
-                "{:>7} {:<8} {:>7.0} {:>8.1} {:>6.1} {:>14.0} {:>15.0} {:>16} {:>11.1}",
+                "{:>7} {:<8} {:>7.0} {:>8.1} {:>6.1} {:>10.1} {:>6.1} {:>14.0} {:>15.0} {:>16} {:>11.1}",
                 row.players,
                 format!("{:?}", row.layout),
                 row.syncs_per_second,
                 row.micros_per_sync,
                 row.core_share * 100.0,
+                row.locked_per_sync,
+                row.lock_share * 100.0,
                 row.in_per_player,
                 row.out_per_player,
                 row.streets,

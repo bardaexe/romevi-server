@@ -141,7 +141,11 @@ pub(crate) fn watchers(lobby: &Lobby, id: EntityId, other: PlayerId) -> Vec<Play
         lobby
             .seats
             .iter()
-            .filter(|(_, seat)| seat.viewer.entities_in_range().contains(&id))
+            .filter(|(_, seat)| {
+                seat.viewer
+                    .lock()
+                    .is_ok_and(|viewer| viewer.entities_in_range().contains(&id))
+            })
             .map(|(player, _)| *player),
     );
     watchers.sort();

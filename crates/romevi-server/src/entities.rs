@@ -93,6 +93,59 @@ pub(crate) const SPREAD_PER_ROUND: usize = 16;
 /// A player in the world and where they are.
 type Placed = (PlayerId, [f32; 3]);
 
+/// The players in the world placed on the grid for one round of [`Registry::maintain`], so that
+/// finding those near an entity does not walk every player.
+struct Nearby {
+    positions: BTreeMap<PlayerId, [f32; 3]>,
+    by_cell: HashMap<(i32, i32), Vec<Placed>>,
+}
+
+impl Nearby {
+    fn new(players: &[Presence]) -> Self {
+        let positions: BTreeMap<PlayerId, [f32; 3]> = players
+            .iter()
+            .filter(|p| p.active)
+            .filter_map(|p| Some((p.id, p.position?)))
+            .collect();
+        let mut by_cell: HashMap<(i32, i32), Vec<Placed>> = HashMap::new();
+        for (id, at) in &positions {
+            by_cell.entry(cell(*at)).or_default().push((*id, *at));
+        }
+        Self { positions, by_cell }
+    }
+
+    /// How far player `id` is from `at`, if they are in the world.
+    fn distance(&self, id: PlayerId, at: [f32; 3]) -> Option<f32> {
+        self.positions.get(&id).map(|p| distance(*p, at))
+    }
+
+    /// The players in the cells within `radius` of `at`.
+    fn around(&self, at: [f32; 3], radius: f32) -> impl Iterator<Item = &Placed> {
+        let (low, high) = (
+            cell([at[0] - radius, at[1] - radius, 0.0]),
+            cell([at[0] + radius, at[1] + radius, 0.0]),
+        );
+        (low.0..=high.0)
+            .flat_map(move |x| (low.1..=high.1).map(move |y| (x, y)))
+            .filter_map(|key| self.by_cell.get(&key))
+            .flatten()
+    }
+
+    /// The players within `radius` of `at`, with how far each is.
+    fn within(&self, at: [f32; 3], radius: f32) -> Vec<(PlayerId, f32)> {
+        self.around(at, radius)
+            .map(|(id, position)| (*id, distance(*position, at)))
+            .filter(|(_, d)| *d <= radius)
+            .collect()
+    }
+
+    /// Whether a player is within `radius` of `at`.
+    fn any_within(&self, at: [f32; 3], radius: f32) -> bool {
+        self.around(at, radius)
+            .any(|(_, position)| distance(*position, at) <= radius)
+    }
+}
+
 /// What one game simulates, as a round of [`Registry::maintain`] counts it.
 #[derive(Clone, Copy, Debug, Default)]
 struct Load {
@@ -1101,44 +1154,15 @@ impl Registry {
             .is_none_or(|at| now.saturating_duration_since(at) >= MAINTAIN_EVERY)
     }
 
-    /// Who should simulate each entity now (see the module's rules). `players` is everyone on
-    /// the server; `limits` are the streets' (what one game may simulate of them).
+    /// Who should simulate each entity now (see the module's rules). `nearby` places the
+    /// players in the world; `limits` are the streets' (what one game may simulate of them).
     fn choose(
         &self,
-        players: &[Presence],
+        nearby: &Nearby,
         limits: crate::streets::Limits,
     ) -> BTreeMap<EntityId, Option<PlayerId>> {
-        // Where each player in the world is, and who is in each cell, so that finding the players
-        // near an entity does not walk every player.
-        let positions: BTreeMap<PlayerId, [f32; 3]> = players
-            .iter()
-            .filter(|p| p.active)
-            .filter_map(|p| Some((p.id, p.position?)))
-            .collect();
-        let mut by_cell: HashMap<(i32, i32), Vec<Placed>> = HashMap::new();
-        for (id, at) in &positions {
-            by_cell.entry(cell(*at)).or_default().push((*id, *at));
-        }
-        let distance_of = |id: PlayerId, at: [f32; 3]| positions.get(&id).map(|p| distance(*p, at));
-        // The players within `radius` of `at`, with how far each is.
-        let near = |at: [f32; 3], radius: f32| -> Vec<(PlayerId, f32)> {
-            let (low, high) = (
-                cell([at[0] - radius, at[1] - radius, 0.0]),
-                cell([at[0] + radius, at[1] + radius, 0.0]),
-            );
-            let mut found = Vec::new();
-            for x in low.0..=high.0 {
-                for y in low.1..=high.1 {
-                    for (id, position) in by_cell.get(&(x, y)).into_iter().flatten() {
-                        let d = distance(*position, at);
-                        if d <= radius {
-                            found.push((*id, d));
-                        }
-                    }
-                }
-            }
-            found
-        };
+        let distance_of = |id: PlayerId, at: [f32; 3]| nearby.distance(id, at);
+        let near = |at: [f32; 3], radius: f32| nearby.within(at, radius);
         // What each game simulates, kept up to date as this round decides.
         let loads: RefCell<BTreeMap<PlayerId, Load>> = RefCell::new(
             self.simulating
@@ -1321,7 +1345,8 @@ impl Registry {
                 });
             }
         }
-        let chosen = self.choose(players, streets);
+        let nearby = Nearby::new(players);
+        let chosen = self.choose(&nearby, streets);
         let mut removed = Vec::new();
         // Hand-overs of the streets' own are not told to the resources: there are many.
         let mut hushed = Vec::new();
@@ -1379,11 +1404,7 @@ impl Registry {
                 let relevant = crate::streets::relevant(entity.kind);
                 let near = entity.kept()
                     || entity.seats.values().any(|holder| !is_ped(*holder))
-                    || players.iter().any(|p| {
-                        p.active
-                            && p.position
-                                .is_some_and(|position| distance(position, at) <= relevant)
-                    });
+                    || nearby.any_within(at, relevant);
                 if near {
                     entity.idle_since = None;
                 } else if now.saturating_duration_since(*entity.idle_since.get_or_insert(now))
@@ -1393,12 +1414,7 @@ impl Registry {
                 }
                 continue;
             }
-            let used = !entity.seats.is_empty()
-                || players.iter().any(|p| {
-                    p.active
-                        && p.position
-                            .is_some_and(|position| distance(position, at) <= RELEVANT_RADIUS)
-                });
+            let used = !entity.seats.is_empty() || nearby.any_within(at, RELEVANT_RADIUS);
             if used {
                 entity.idle_since = None;
                 continue;

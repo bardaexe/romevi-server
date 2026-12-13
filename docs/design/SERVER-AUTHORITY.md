@@ -470,6 +470,24 @@ resources' thread before they are settled, as a vehicle's proposal does; a refus
 people with it and the other way round, answered `Refusal::Resource` (4), and the game deletes
 what was refused.
 
+**The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
+the view (choosing what it carries and encoding it) took most of the time under the lock, and
+waiting for the lock most of the rest; the simulator rule's search of players near each entity
+and expiring were small. Now: the lock is held only to take what the view may carry
+(`views::candidates`: the entities in reach, packed, and the players' poses); the view is made
+after it is let go, under the viewer's own lock (`Seat::viewer` is an `Arc<Mutex<Viewer>>`, taken
+alone or under the world's, never the other way round). An entity entry's size is counted, not
+written (`entity_entry_size`), and once per entity; only the 64 players a view lists are packed;
+the simulator rule's relevance checks use the round's grid of players (`Nearby`). The load
+measurement now also reports the time under the lock (`Load::held`, and the console's
+`status`). At 128 players, before and after (same desktop, same test): groups of 4, 238 µs a
+sync and 61 % of a core, then 152 µs, 39 % and 56 µs under the lock (held 14 % of the time);
+all within 100 m, 378 µs and 97 %, then 164 µs, 42 % and 31 µs under the lock (8 %). The
+earlier table's lower numbers are from before the crowd's simulation was spread: each game of a
+crowd now reports its share, so the server reads more reports (in, a player: 0.8 then 1.4 KB/s
+in a crowd). Not done: one lock still covers the world; splitting the registry from the players
+was not clearly safe and was left.
+
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.
 Vehicles bring the registry, which phases 3 to 5 reuse.

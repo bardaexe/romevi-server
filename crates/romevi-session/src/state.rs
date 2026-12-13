@@ -588,15 +588,50 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
     Ok(())
 }
 
-/// The bytes `entity`'s entry takes against `base`: 0 when it did not change.
+/// The bytes `entity`'s entry takes against `base`: 0 when it did not change. Counted without
+/// writing the entry (a server sizes every entity near each viewer at every sync); only a
+/// changed detail is written to be measured.
 pub fn entity_entry_size(
     id: EntityId,
     entity: Option<&PackedEntity>,
     base: Option<&PackedEntity>,
 ) -> usize {
-    let mut out = Writer::default();
-    write_entity(&mut out, id, entity, base);
-    out.0.len()
+    let head = varint_len(u64::from(id.get())) + 1;
+    let Some(entity) = entity else {
+        return head;
+    };
+    let mask = entity_changed(entity, base);
+    if mask == 0 {
+        return 0;
+    }
+    let parts = [
+        (entity_part::SPAWN, 1 + 8),
+        (entity_part::POSITION, 12),
+        (entity_part::ROTATION, 6),
+        (entity_part::VELOCITY, 6),
+        (entity_part::STATUS, 6),
+        (
+            entity_part::CONTROL,
+            varint_len(entity.simulator) + varint_len(u64::from(entity.generation)),
+        ),
+    ];
+    let mut size = head
+        + parts
+            .iter()
+            .filter(|(bit, _)| mask & bit != 0)
+            .map(|(_, bytes)| bytes)
+            .sum::<usize>();
+    if mask & entity_part::DETAIL != 0 {
+        let mut out = Writer::default();
+        write_detail(&mut out, entity);
+        size += out.0.len();
+    }
+    size
+}
+
+/// The bytes [`Writer::varint`] writes for `v`.
+fn varint_len(v: u64) -> usize {
+    ((u64::BITS - v.leading_zeros()).max(1) as usize).div_ceil(7)
 }
 
 /// Read an entity's entry against what the game knew of it (`base`); `None` for removed.
@@ -1243,6 +1278,90 @@ mod tests {
         let mut out = Writer::default();
         write_entity(&mut out, id, Some(&twice), None);
         assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    }
+
+    #[test]
+    fn an_entry_s_counted_size_is_what_is_written() {
+        use crate::entity::Task;
+        let written = |id: EntityId, entity: Option<&PackedEntity>, base: Option<&PackedEntity>| {
+            let mut out = Writer::default();
+            write_entity(&mut out, id, entity, base);
+            out.0.len()
+        };
+        let base = car(1.0);
+        let mut changes = vec![
+            car(1.0),
+            car(5.0),
+            PackedEntity {
+                simulator: 300,
+                generation: 70_000,
+                ..car(5.0)
+            },
+            PackedEntity {
+                model: 9,
+                kind: crate::entity::Kind::Ped.code(),
+                ..car(1.0)
+            },
+            PackedEntity {
+                seats: vec![(DRIVER, 1 << 40)],
+                ..car(1.0)
+            },
+            PackedEntity {
+                body: PackedBody::pack(&crate::entity::Body {
+                    velocity: [3.0, 0.0, 0.0],
+                    engine: 10.0,
+                    ..crate::entity::Body::at([1.0, 2.0, 3.0], 10.0)
+                })
+                .unwrap(),
+                ..car(1.0)
+            },
+            ped(Task::Wander),
+            ped(Task::Animation {
+                dictionary: "amb@world".into(),
+                name: "idle".into(),
+                flags: 1,
+                duration: -1,
+            }),
+        ];
+        changes.push(PackedEntity {
+            simulator: 0,
+            ..ped(Task::Stand)
+        });
+        for raw in [u64::from(crate::entity::ENTITY_BASE), u64::from(u32::MAX)] {
+            let id = EntityId::new(raw).unwrap();
+            assert_eq!(entity_entry_size(id, None, None), written(id, None, None));
+            for entity in &changes {
+                for base in [None, Some(&base), Some(&changes[6])] {
+                    assert_eq!(
+                        entity_entry_size(id, Some(entity), base),
+                        written(id, Some(entity), base),
+                        "{entity:?} against {base:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            entity_entry_size(
+                EntityId::new(u64::from(crate::entity::ENTITY_BASE)).unwrap(),
+                Some(&base),
+                Some(&base)
+            ),
+            0
+        );
+        for v in [
+            0,
+            1,
+            127,
+            128,
+            16_383,
+            16_384,
+            u64::from(u32::MAX),
+            u64::MAX,
+        ] {
+            let mut out = Writer::default();
+            out.varint(v);
+            assert_eq!(varint_len(v), out.0.len(), "{v}");
+        }
     }
 
     fn ped(task: crate::entity::Task) -> PackedEntity {

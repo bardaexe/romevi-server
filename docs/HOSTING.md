@@ -522,16 +522,16 @@ set street_player_vehicles 32
 does, each walking, proposing what "its population" made and reporting what it simulates
 (`romevi-server` `streets/load.rs`; release build, one desktop CPU core counted):
 
-| Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | groups of 4, 600 m apart | 160 | 171 µs | 2.7 % | 7.6 KB/s | 10.5 KB/s | 251 | 126 |
-| 32 | groups of 4 | 640 | 165 µs | 10.5 % | 10.0 KB/s | 14.9 KB/s | 1318 | 165 |
-| 64 | groups of 4 | 1280 | 145 µs | 18.5 % | 10.0 KB/s | 14.7 KB/s | 2048 (the cap) | 128 |
-| 128 | groups of 4 | 2560 | 165 µs | 42.1 % | 9.2 KB/s | 13.6 KB/s | 2048 (the cap) | 64 |
-| 8 | all within 100 m | 160 | 122 µs | 2.0 % | 2.2 KB/s | 6.7 KB/s | 82 | 82 |
-| 32 | all within 100 m | 640 | 89 µs | 5.7 % | 1.1 KB/s | 14.5 KB/s | 85 | 85 |
-| 64 | all within 100 m | 1280 | 114 µs | 14.6 % | 0.9 KB/s | 21.5 KB/s | 88 | 87 |
-| 128 | all within 100 m | 2560 | 200 µs | 51.3 % | 0.8 KB/s | 21.4 KB/s | 85 | 85 |
+| Players | Where | Syncs a second | Server time a sync | Of it under the world's lock | Of one core | Lock held | In, a player | Out, a player | Street entities | Entities a view |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | groups of 4, 600 m apart | 160 | 170 µs | 64 µs | 2.7 % | 1.0 % | 11.6 KB/s | 16.3 KB/s | 269 | 135 |
+| 32 | groups of 4 | 640 | 201 µs | 88 µs | 12.8 % | 5.6 % | 11.6 KB/s | 17.5 KB/s | 1340 | 168 |
+| 64 | groups of 4 | 1280 | 178 µs | 81 µs | 22.8 % | 10.4 % | 11.6 KB/s | 17.1 KB/s | 2048 (the cap) | 128 |
+| 128 | groups of 4 | 2560 | 152 µs | 56 µs | 39.0 % | 14.3 % | 10.0 KB/s | 14.4 KB/s | 2048 (the cap) | 64 |
+| 8 | all within 100 m | 160 | 183 µs | 48 µs | 2.9 % | 0.8 % | 10.0 KB/s | 19.8 KB/s | 118 | 116 |
+| 32 | all within 100 m | 640 | 165 µs | 34 µs | 10.6 % | 2.2 % | 3.2 KB/s | 19.9 KB/s | 103 | 101 |
+| 64 | all within 100 m | 1280 | 159 µs | 30 µs | 20.3 % | 3.9 % | 2.8 KB/s | 21.8 KB/s | 108 | 107 |
+| 128 | all within 100 m | 2560 | 164 µs | 31 µs | 41.9 % | 8.0 % | 1.5 KB/s | 21.9 KB/s | 103 | 100 |
 
 The time is measured inside the server's sync handler and includes waiting for the world's
 lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
@@ -541,10 +541,12 @@ most the 64 nearest players, so what a player receives levels off near 21 KB/s h
 near; what a player sends is its own state and up to 16 reports of what its game simulates.
 Limits seen: the streets' 2048 entities fill at 16 separate groups of players (more groups each
 get fewer); a crowd's streets are as full as one game's population, since one game populates the
-cells around it; every sync takes the one world lock, so at 128 players half a core goes to
-syncs and the lock is the next ceiling.
+cells around it. One sync at a time holds the world's lock, so its share of the time ("lock
+held") is the ceiling: at 128 players it is held 8 to 14 % of the time. A view is made after
+the lock is let go, so the rest of a sync runs side by side on the CPU's cores.
 
-The console's `status` shows what syncs cost on your server.
+The console's `status` shows what syncs cost on your server, and how much of it is under the
+world's lock.
 
 **Not tried in the game.** How the game is asked for its own pedestrians and cars (it gives no
 list of them: a game looks around its player with `GET_CLOSEST_PED` and `GET_CLOSEST_VEHICLE`),

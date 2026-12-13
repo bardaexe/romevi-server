@@ -273,7 +273,11 @@ pub(crate) fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) 
         lobby
             .seats
             .iter()
-            .filter(|(_, seat)| seat.viewer.shown().contains(&target))
+            .filter(|(_, seat)| {
+                seat.viewer
+                    .lock()
+                    .is_ok_and(|viewer| viewer.shown().contains(&target))
+            })
             .map(|(id, _)| *id),
     );
     watchers.sort();
