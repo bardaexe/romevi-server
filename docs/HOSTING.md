@@ -577,15 +577,19 @@ What to know:
   | Kind | Plays |
   |---|---|
   | Video | WebM or MKV with VP8, VP9 or AV1, and Opus or Vorbis sound |
+  | Video, by Windows | MP4 with H.264 (8-bit 4:2:0, up to 4096 wide) and AAC sound |
   | Sound | MP3, Ogg (Opus or Vorbis), Opus, FLAC, WAV, AAC (`.m4a`, `.aac`) |
-  | Not played | H.264 video: an MP4's picture stays blank (its AAC sound plays) |
-  | Not right | Mono Opus in Ogg (a mono `.opus` file) plays far too fast: make it stereo (`-ac 2`) or WebM |
 
-  Convert video to WebM, for example
+  H.264 and AAC are decoded by Windows' own decoders (ROME VI ships no patented codec);
+  H.264 on the graphics card when it can. A Windows without them (an N edition without the
+  Media Feature Pack, some Wine and Proton setups) shows no MP4 picture, and
+  `canPlayType('video/mp4; codecs="avc1.64001F"')` answers `""` there. WebM plays
+  everywhere: convert to it, for example
   `ffmpeg -i in.mp4 -c:v libvpx-vp9 -b:v 0 -crf 32 -c:a libopus out.webm`, or offer
-  both with `<source>` elements: `canPlayType` answers truthfully, so the page picks the
-  WebM. A video costs the player CPU time (a 720p VP9 video about a third of one core):
-  keep them short and small.
+  both with `<source>` elements (WebM first, or MP4 first with WebM after it): `canPlayType`
+  answers truthfully, so the page picks one that plays. A video costs the player CPU time,
+  most of it drawing the page (on an 8-thread PC: a 720p video about 40% of one core, 1080p
+  60 to 80%): keep them short and small.
 - `loop`, and `play()` after `ended`, work for every format: the framework does them
   itself, as the engine plays an element only once (and an MP3 with `loop` would end the
   page program).

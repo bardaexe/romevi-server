@@ -165,9 +165,12 @@ program, 4 GiB of memory) and prints what held.
 
 A page's sound and video are decoded in that process too (GStreamer, see the framework
 README), from plugins in the program's own folder only: never a GStreamer installed on the
-player's PC, never `GST_PLUGIN_PATH`. A broken or hostile media file can at worst end that
-process, never the game. The pages' volume is set on the host's own Windows audio session
-from what the game measures; a page cannot raise it.
+player's PC, never `GST_PLUGIN_PATH`. H.264 video is decoded by Windows' own decoder (Media
+Foundation's, `msmpeg2vdec.dll`), loaded into that same process and held by the same
+sandbox; it may decode on the graphics card through Direct3D 11, which an AppContainer is
+allowed (nothing of the sandbox was opened for it). A broken or hostile media file can at
+worst end that process, never the game. The pages' volume is set on the host's own Windows
+audio session from what the game measures; a page cannot raise it.
 
 **Under Wine or Proton** (Linux, Steam Deck) none of Windows's part is enforced: Wine runs
 every program as the Linux user with all of that user's rights and has no AppContainer,

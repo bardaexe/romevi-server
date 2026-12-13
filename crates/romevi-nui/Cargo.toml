@@ -14,7 +14,7 @@ publish.workspace = true
 engine = ["dep:servo", "dep:dpi", "dep:http"]
 # Sound and video in pages: Servo's GStreamer backend. Needs the GStreamer SDK to build, and its
 # libraries and plugins beside the program to run (scripts/Get-GStreamer.ps1 fetches both).
-media = ["engine", "servo/media-gstreamer"]
+media = ["engine", "servo/media-gstreamer", "dep:gst", "dep:gst-video"]
 
 [[bin]]
 name = "romevi-nui"
@@ -29,10 +29,19 @@ hex.workspace = true
 servo = { version = "0.9.0", optional = true }
 dpi = { version = "0.1", optional = true }
 http = { version = "1", optional = true }
+# ROME VI's own GStreamer elements (`media`: H.264 by Windows, Ogg page by page), on the
+# same GStreamer bindings as Servo's.
+gst = { package = "gstreamer", version = "0.25", optional = true }
+gst-video = { package = "gstreamer-video", version = "0.25", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Media_MediaFoundation",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Isolation",
