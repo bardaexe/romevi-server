@@ -439,14 +439,15 @@ impl Server {
 
 impl Shared {
     /// The player's principals: `player.<id>` and their identifiers
-    /// (`identifier.romevi:<profile>`, `identifier.account:<portal account>`).
+    /// (`identifier.account:<portal account>`, `identifier.romevi:<profile>`), in the order
+    /// `GetPlayerIdentifiers` gives them.
     fn principals(&self, id: PlayerId, seat: &Seat) -> Vec<String> {
         let mut list = vec![format!("player.{}", id.get())];
-        if let Some(profile) = seat.profile {
-            list.push(format!("identifier.romevi:{profile}"));
-        }
         if let Some(account) = &seat.account {
             list.push(format!("identifier.account:{account}"));
+        }
+        if let Some(profile) = seat.profile {
+            list.push(format!("identifier.romevi:{profile}"));
         }
         list
     }

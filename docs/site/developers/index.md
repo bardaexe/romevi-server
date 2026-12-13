@@ -62,7 +62,8 @@ With no client script, a player's actions reach the server through:
 
 ## The language
 
-Server scripts are standard **Lua 5.4**, in a sandbox: no files, no `require`, no network.
+Server scripts are standard **Lua 5.4**, in a sandbox: no files, no `require`, and no network
+but [HTTP requests](server-scripts.md#http-requests).
 FiveM's CfxLua extras (backtick hashes, `+=`, `?.`) are not available in ROME VI resources.
 JavaScript and C# resources are not supported.
 

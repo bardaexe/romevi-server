@@ -914,8 +914,8 @@ add_ace resource.ox_lib command.add_principal allow
 add_ace resource.ox_lib command.remove_principal allow
 ```
 
-- **Principals:** `player.<id>` (a player's server id), `identifier.romevi:<profile>` and
-  `identifier.account:<portal account id>` (a player's identifiers, as
+- **Principals:** `player.<id>` (a player's server id), `identifier.account:<portal account id>`
+  and `identifier.romevi:<profile>` (a player's identifiers, as
   `GetPlayerIdentifiers` returns them, with `identifier.` in front), `resource.<name>`
   (a resource), `group.<name>` (any group you make up) and `builtin.everyone`
   (everyone). The server's owner is always in `group.admin`.

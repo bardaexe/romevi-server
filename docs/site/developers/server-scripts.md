@@ -1,6 +1,6 @@
 ---
 title: Server scripts
-description: The Lua environment a server script runs in: threads, timers, players, storage, exports, variables and limits.
+description: The Lua environment a server script runs in: threads, timers, promises, players, storage, HTTP, exports, variables and limits.
 audience: developers
 order: 4
 section: Scripting
@@ -61,6 +61,44 @@ thread inside the handler and wait there.
 `Wait requires nonnegative integer milliseconds`; write `Wait(1500)`, or
 `Wait(math.floor(x))` for a computed delay.
 
+## Promises
+
+A promise is a value that comes later, as in FiveM's Lua: `promise.new()` makes one,
+`p:resolve(value)` or `p:reject(err)` settles it once, and
+[`Citizen.Await(p)`](ref:function/Citizen.Await) waits for it in a thread:
+
+```lua
+local ready = promise.new()
+
+AddEventHandler('onResourceStart', function(name)
+    if name == 'database' then ready:resolve(GetGameTimer()) end
+end)
+
+CreateThread(function()
+    local at = Citizen.Await(ready)   -- waits here; a rejected promise raises its error
+    print(('the database started at %d ms'):format(at))
+end)
+```
+
+| Function | What it does |
+| --- | --- |
+| [`promise.new()`](ref:function/promise.new) | A pending promise |
+| [`p:resolve(value)`](ref:function/Promise:resolve), [`p:reject(err)`](ref:function/Promise:reject) | Settle it; only the first call counts |
+| [`p:next(onResolved, onRejected)`](ref:function/Promise:next) | Call one of them when it settles; a new promise of what that returns |
+| [`promise.all(list)`](ref:function/promise.all) | A promise of every value, in order |
+| [`promise.first(list)`](ref:function/promise.first) | Settles as the first of them does |
+| [`promise.map(list, fn)`](ref:function/promise.map) | `fn` on each item in turn, waiting for each |
+| [`Citizen.Await(p)`](ref:function/Citizen.Await) | Inside a thread: waits, and returns the value or raises the error |
+
+Callbacks given to `p:next` run at once when the promise settles, as on FiveM. `p.state` is 0
+while pending, 3 resolved and 4 rejected; `p.value` holds the value or the error. As FiveM's,
+`promise.all` waits for every promise even when one fails, then rejects with the list.
+
+`Citizen.Await` waits, so only a thread may call it: at a script's top level, in an event
+handler or in a callback it fails with
+`Citizen.Await waits for the promise, so it runs only in a thread: ...`, even for a promise that
+has settled. Start a thread and await there.
+
 ## Limits
 
 The server runs every resource in a sandbox. These hold for each resource:
@@ -73,7 +111,8 @@ The server runs every resource in a sandbox. These hold for each resource:
 - **The standard library** has `table`, `string`, `math`, `utf8` and `coroutine`, and from
   `os` only `time`, `clock`, `date` and `difftime`. There is no `io`, `debug`, `package`,
   `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`. A script reads
-  files only through `LoadResourceFile` and has no network access.
+  files only through `LoadResourceFile`, and reaches the network only through
+  [HTTP requests](#http-requests).
 - **`print`** writes one line to the console, at most 2048 characters.
 
 ## Players
@@ -84,7 +123,9 @@ A player is a number: their server id, the same `source` events give you.
 | --- | --- |
 | [`GetPlayers()`](ref:function/GetPlayers) | Every player's id |
 | [`GetPlayerName(player)`](ref:function/GetPlayerName) | Their name |
-| [`GetPlayerIdentifiers(player)`](ref:function/GetPlayerIdentifiers) | `romevi:<profile>` and `account:<portal account id>` |
+| [`GetPlayerIdentifiers(player)`](ref:function/GetPlayerIdentifiers) | `account:<portal account id>`, then `romevi:<profile>` |
+| [`GetPlayerIdentifier(player, index)`](ref:function/GetPlayerIdentifier) | One of them, from 0: `GetPlayerIdentifier(player, 0)` is the account |
+| [`GetNumPlayerIdentifiers(player)`](ref:function/GetNumPlayerIdentifiers) | How many there are |
 | [`GetEntityCoords(player)`](ref:function/GetEntityCoords) | Where they are, as a `vector3`; the server tracks it, no native needed |
 | [`IsPlayerDead(player)`](ref:function/IsPlayerDead) | Whether they are dead |
 | [`GetPlayerHealth(player)`](ref:function/GetPlayerHealth) | The health the server keeps for them |
@@ -93,15 +134,11 @@ A player is a number: their server id, the same `source` events give you.
 | [`DropPlayer(player, reason)`](ref:function/DropPlayer) | Removes them from the server |
 
 The account id is the stable way to recognise a player across visits: use it as the key in
-your saved data.
+your saved data. It is always the first identifier:
 
 ```lua
 local function accountOf(player)
-    for _, id in ipairs(GetPlayerIdentifiers(player)) do
-        if id:sub(1, 8) == 'account:' then
-            return id:sub(9)
-        end
-    end
+    return GetPlayerIdentifier(player, 0)   -- 'account:3f2a-77', or nil when they are gone
 end
 ```
 
@@ -171,6 +208,60 @@ local items = json.decode(LoadResourceFile(GetCurrentResourceName(), 'data/items
 [`LoadResourceFile`](ref:function/LoadResourceFile) reads a file listed in the manifest's
 `files`, from this resource only. It gives `nil` for anything else. There is no way to write
 files.
+
+## HTTP requests
+
+[`PerformHttpRequest`](ref:function/PerformHttpRequest) calls a web service, FiveM's way: a
+Discord webhook, your own site's API.
+
+```lua
+local WEBHOOK = GetConvar('logs_webhook', '')
+
+PerformHttpRequest(WEBHOOK, function(status, body, headers, errorData)
+    if status < 200 or status >= 300 then
+        print(('webhook failed: %d %s'):format(status, errorData or ''))
+    end
+end, 'POST', json.encode({ content = 'Server started' }), { ['Content-Type'] = 'application/json' })
+```
+
+`PerformHttpRequest(url, callback, method, data, headers, options)`: `method` is `GET` if left
+out, `data` a string (`json.encode` a table first), `headers` a table, and
+`options` `{ followLocation = false }` to get a redirect instead of following it. The callback
+runs later, in a server tick, and gets:
+
+| What happened | `status` | `body` | `headers` | `errorData` |
+| --- | --- | --- | --- | --- |
+| An answer under 400 | Its status | The body, a string | Its headers | nil |
+| An answer of 400 or more | Its status | nil | Its headers | `HTTP 404: <body>` |
+| No answer: no such host, refused, timed out, too large, too many redirects | 0 | nil | `{}` | Why |
+
+Header names come lower case, and `headers['Content-Type']` finds `content-type`. A header
+sent twice is a list.
+
+In a thread, [`PerformHttpRequestAwait`](ref:function/PerformHttpRequestAwait) returns the same
+four values instead:
+
+```lua
+RegisterCommand('weather', function(player)
+    CreateThread(function()
+        local status, body = PerformHttpRequestAwait('https://api.example.com/weather')
+        if status == 200 then print(json.decode(body).summary) end
+    end)
+end, false)
+```
+
+Limits, for each resource:
+
+- `http://` and `https://` only; any address.
+- **30 seconds** a request, from sending to the answer's last byte, redirects included.
+- **16 MiB** an answer.
+- **5 redirects** followed.
+- **32 requests out at once.** More wait their turn, up to 256; past that,
+  `PerformHttpRequest` fails with `too many HTTP requests at once`.
+- A request still out when the resource stops is forgotten: its callback never runs.
+
+Failures are logged at debug level (`verbosity debug script`), naming the method and host, never
+the path or query, where tokens live. See [Security](security.md#outgoing-http-from-server-scripts).
 
 ## Exports
 

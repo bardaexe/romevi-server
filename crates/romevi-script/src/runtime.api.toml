@@ -251,6 +251,147 @@ params = [
 see = ["ref:function/SetTimeout"]
 
 [[function]]
+name = "Citizen.Await"
+sides = ["server", "legacy"]
+summary = "Inside a thread: waits for a promise and returns its value; raises its error when it is rejected."
+description = """
+As on FiveM. It waits a tick at a time, as `Wait(0)` does, so only a thread (`CreateThread`,
+`SetTimeout`) may call it: anywhere else, a handler or a script's top level included, it is an
+error even for a promise that has settled. It returns one value. On the server it also takes an
+in-game function's task, as `task:await()`.
+"""
+params = [
+  { name = "p", type = "Promise|Task", doc = "A promise (`promise.new()`), or an in-game function's task." },
+]
+returns = [{ type = "any" }]
+see = ["ref:function/promise.new", "ref:function/Task:await"]
+examples = [
+  { title = "Wait for a value another part of the script gives", lua = '''
+local ready = promise.new()
+
+AddEventHandler('onResourceStart', function(name)
+    if name == 'database' then ready:resolve(true) end
+end)
+
+CreateThread(function()
+    Citizen.Await(ready)
+    print('the database is up')
+end)
+''' },
+]
+
+[[function]]
+name = "promise"
+sides = ["server", "legacy"]
+kind = "table"
+summary = "Promises, as FiveM's Lua runtime has them: a value that comes later."
+description = """
+A promise is pending until `p:resolve(value)` or `p:reject(err)` settles it, once: a second call
+does nothing. `p.state` is 0 while pending, 3 resolved and 4 rejected; `p.value` is the value or
+the error. Callbacks given to `p:next` run at once when it settles, or at once if it has.
+Resolving with another promise takes on that one's outcome. `Citizen.Await(p)` waits for it in
+a thread.
+"""
+see = ["ref:function/promise.new", "ref:function/Citizen.Await"]
+
+[[function]]
+name = "promise.new"
+sides = ["server", "legacy"]
+summary = "A new pending promise."
+description = "With a function, it is called at once with the promise; an error in it rejects the promise."
+params = [
+  { name = "executor", type = "fun(p: Promise)", optional = true },
+]
+returns = [{ type = "Promise" }]
+
+[[function]]
+name = "promise.all"
+sides = ["server", "legacy"]
+summary = "A promise of the values of several, in order, once all resolve."
+description = """
+As FiveM's: when any rejects, it rejects once all have settled, with the same list holding each
+failed one's error where its value would be. An empty list resolves at once with `{}`. Plain
+values in the list count as resolved.
+"""
+params = [
+  { name = "promises", type = "Promise[]" },
+]
+returns = [{ type = "Promise" }]
+
+[[function]]
+name = "promise.first"
+sides = ["server", "legacy"]
+summary = "A promise that settles as the first of several to settle does."
+description = "An empty list never settles."
+params = [
+  { name = "promises", type = "Promise[]" },
+]
+returns = [{ type = "Promise" }]
+
+[[function]]
+name = "promise.map"
+sides = ["server", "legacy"]
+summary = "Calls a function on each item in turn, waiting for the promise it returns before the next; a promise of the values in order."
+description = "It rejects with the first error, and calls the function on no more items."
+params = [
+  { name = "items", type = "any[]" },
+  { name = "fn", type = "fun(item: any): any", doc = "Returns a promise, or a value." },
+]
+returns = [{ type = "Promise" }]
+
+[[class]]
+name = "Promise"
+sides = ["server"]
+summary = "A value that comes later: what `promise.new` gives."
+description = "Legacy client scripts have the same methods."
+fields = [
+  { name = "state", type = "integer", doc = "0 pending, 3 resolved, 4 rejected." },
+  { name = "value", type = "any", doc = "The value, or the error; nil while pending." },
+]
+
+[[function]]
+name = "Promise:resolve"
+sides = ["server"]
+summary = "Settles a pending promise with a value; does nothing to one that has settled."
+description = "Resolving with another promise settles this one as that one settles."
+params = [
+  { name = "value", type = "any", optional = true },
+]
+returns = [{ type = "Promise" }]
+
+[[function]]
+name = "Promise:reject"
+sides = ["server"]
+summary = "Settles a pending promise as failed, with an error; does nothing to one that has settled."
+params = [
+  { name = "err", type = "any", optional = true },
+]
+returns = [{ type = "Promise" }]
+
+[[function]]
+name = "Promise:next"
+sides = ["server"]
+summary = "Calls one of two functions when the promise settles; a new promise of what it returns."
+description = """
+`onResolved(value)` or `onRejected(err)` runs at once when the promise settles, or at once if it
+has. What it returns resolves the new promise; an error in it rejects it. Without the function
+for what happened, the new promise settles the same way.
+"""
+params = [
+  { name = "onResolved", type = "fun(value: any): any", optional = true },
+  { name = "onRejected", type = "fun(err: any): any", optional = true },
+]
+returns = [{ type = "Promise" }]
+examples = [
+  { title = "Chain two steps", lua = '''
+local p = promise.new()
+p:next(function(n) return n * 2 end)
+ :next(function(n) print('got ' .. n) end, function(err) print('failed: ' .. tostring(err)) end)
+p:resolve(21)   -- prints: got 42
+''' },
+]
+
+[[function]]
 name = "Citizen.Trace"
 sides = ["server", "legacy"]
 summary = "Prints a text, without its last line break: FiveM's way of logging."

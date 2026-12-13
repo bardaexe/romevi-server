@@ -69,6 +69,32 @@ function CancelEvent() end
 ---FiveM's `Citizen` table: the same functions under other names.
 Citizen = {}
 
+---Inside a thread: waits for a promise and returns its value; raises its error when it is rejected.
+---
+---As on FiveM. It waits a tick at a time, as `Wait(0)` does, so only a thread (`CreateThread`,
+---`SetTimeout`) may call it: anywhere else, a handler or a script's top level included, it is an
+---error even for a promise that has settled. It returns one value. On the server it also takes an
+---in-game function's task, as `task:await()`.
+---
+---**Wait for a value another part of the script gives**
+---```lua
+---local ready = promise.new()
+---
+---AddEventHandler('onResourceStart', function(name)
+---    if name == 'database' then ready:resolve(true) end
+---end)
+---
+---CreateThread(function()
+---    Citizen.Await(ready)
+---    print('the database is up')
+---end)
+---```
+---
+---See: ref:function/promise.new, ref:function/Task:await
+---@param p Promise|Task A promise (`promise.new()`), or an in-game function's task.
+---@return any
+function Citizen.Await(p) end
+
 ---The same as `CreateThread`.
 ---
 ---See: ref:function/CreateThread
@@ -344,6 +370,48 @@ function norm(v) end
 ---```
 ---@param ... any What to print.
 function print(...) end
+
+---Promises, as FiveM's Lua runtime has them: a value that comes later.
+---
+---A promise is pending until `p:resolve(value)` or `p:reject(err)` settles it, once: a second call
+---does nothing. `p.state` is 0 while pending, 3 resolved and 4 rejected; `p.value` is the value or
+---the error. Callbacks given to `p:next` run at once when it settles, or at once if it has.
+---Resolving with another promise takes on that one's outcome. `Citizen.Await(p)` waits for it in
+---a thread.
+---
+---See: ref:function/promise.new, ref:function/Citizen.Await
+promise = {}
+
+---A promise of the values of several, in order, once all resolve.
+---
+---As FiveM's: when any rejects, it rejects once all have settled, with the same list holding each
+---failed one's error where its value would be. An empty list resolves at once with `{}`. Plain
+---values in the list count as resolved.
+---@param promises Promise[]
+---@return Promise
+function promise.all(promises) end
+
+---A promise that settles as the first of several to settle does.
+---
+---An empty list never settles.
+---@param promises Promise[]
+---@return Promise
+function promise.first(promises) end
+
+---Calls a function on each item in turn, waiting for the promise it returns before the next; a promise of the values in order.
+---
+---It rejects with the first error, and calls the function on no more items.
+---@param items any[]
+---@param fn fun(item: any): any Returns a promise, or a value.
+---@return Promise
+function promise.map(items, fn) end
+
+---A new pending promise.
+---
+---With a function, it is called at once with the promise; an error in it rejects the promise.
+---@param executor? fun(p: Promise)
+---@return Promise
+function promise.new(executor) end
 
 ---A quaternion, as a vector4 written w first.
 ---@param w number

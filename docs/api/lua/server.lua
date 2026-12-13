@@ -10,6 +10,14 @@
 ---@class InGameFunction
 local InGameFunction_class = {}
 
+---A value that comes later: what `promise.new` gives.
+---
+---Legacy client scripts have the same methods.
+---@class Promise
+---@field state integer 0 pending, 3 resolved, 4 rejected.
+---@field value any The value, or the error; nil while pending.
+local Promise_class = {}
+
 ---One run of an in-game function in one player's game. It always ends: with what the function returned, or failed.
 ---
 ---It fails when the function errors or goes past its limits, the player leaves, the resource stops,
@@ -175,12 +183,31 @@ function CancelEvent() end
 ---FiveM's `Citizen` table: the same functions under other names.
 Citizen = {}
 
----Inside a thread: the same as `task:await()`.
+---Inside a thread: waits for a promise and returns its value; raises its error when it is rejected.
 ---
----See: ref:function/Task:await
----@param task Task
+---As on FiveM. It waits a tick at a time, as `Wait(0)` does, so only a thread (`CreateThread`,
+---`SetTimeout`) may call it: anywhere else, a handler or a script's top level included, it is an
+---error even for a promise that has settled. It returns one value. On the server it also takes an
+---in-game function's task, as `task:await()`.
+---
+---**Wait for a value another part of the script gives**
+---```lua
+---local ready = promise.new()
+---
+---AddEventHandler('onResourceStart', function(name)
+---    if name == 'database' then ready:resolve(true) end
+---end)
+---
+---CreateThread(function()
+---    Citizen.Await(ready)
+---    print('the database is up')
+---end)
+---```
+---
+---See: ref:function/promise.new, ref:function/Task:await
+---@param p Promise|Task A promise (`promise.new()`), or an in-game function's task.
 ---@return any
-function Citizen.Await(task) end
+function Citizen.Await(p) end
 
 ---The same as `CreateThread`.
 ---
@@ -573,6 +600,13 @@ function GetIsVehicleEngineRunning(vehicle) end
 ---@return integer # Its 64-bit model key (`airbus`: `0xEEBAE6AD3830E800`).
 function GetModelKey(name) end
 
+---How many identifiers a player has; 0 when there is no such player.
+---
+---See: ref:function/GetPlayerIdentifier
+---@param player integer The player's server id.
+---@return integer
+function GetNumPlayerIdentifiers(player) end
+
 ---A ped's armour.
 ---@param ped integer The ped's id.
 ---@return number
@@ -606,13 +640,34 @@ function GetPedVehicleSeat(player) end
 ---@return number?
 function GetPlayerHealth(player) end
 
----A player's identifiers: `romevi:<profile>`, then `account:<portal account id>`.
+---One of a player's identifiers, by its index from 0, as on FiveM: index 0 is `account:<portal account id>`.
+---
+---The same list as `GetPlayerIdentifiers`, one at a time: 0 is the portal account, 1 the ROME VI
+---profile. An index past the end, or a player who is not there, gives nil.
+---
+---**Save a player's data under their account**
+---```lua
+---AddEventHandler('romevi:playerSpawned', function()
+---    local account = GetPlayerIdentifier(source, 0)   -- 'account:3f2a-77'
+---    local cash = MySQL.scalar.await('SELECT cash FROM bank_accounts WHERE account = ?', { account })
+---    print(('%s has %d'):format(GetPlayerName(source), cash or 0))
+---end)
+---```
+---
+---See: ref:function/GetPlayerIdentifiers, ref:function/GetNumPlayerIdentifiers
+---@param player integer The player's server id.
+---@param index? integer From 0; 0 if left out.
+---@return string?
+function GetPlayerIdentifier(player, index) end
+
+---A player's identifiers: `account:<portal account id>`, then `romevi:<profile>`.
 ---
 ---Put `identifier.` in front of one to name the player in an ACE
 ---(`add_principal identifier.account:3f2a-77 group.admin`). Save a player's data under the
----account: it stays the same on every server and across name changes.
+---account: it stays the same on every server and across name changes. The account is always
+---first, so `GetPlayerIdentifier(player, 0)` gives it.
 ---
----See: ref:principal/identifier.account:<id>
+---See: ref:function/GetPlayerIdentifier, ref:principal/identifier.account:<id>
 ---@param player integer The player's server id.
 ---@return string[] # Empty when there is no such player.
 function GetPlayerIdentifiers(player) end
@@ -899,6 +954,82 @@ function NativeOut(kind) end
 ---@return integer
 function NetworkGetEntityOwner(entity) end
 
+---Sends an HTTP request and calls `callback(statusCode, body, headers, errorData)` with the answer, as on FiveM.
+---
+---The request goes out at once; the callback runs later, in a server tick, like a timer. Only
+---`http://` and `https://` URLs, to any address.
+---
+---- An answer under 400 (`200`, a `304`, a `302` with `followLocation = false`): its status, its
+---  body as a string, its headers, and nil.
+---- An answer of 400 or more: its status, a nil body, its headers, and
+---  `errorData` `HTTP <status>: <body>`, as FiveM gives it.
+---- No answer (no such host, refused, timed out, too large, too many redirects): status 0, a nil
+---  body, an empty table and the reason.
+---
+---Header names in `headers` are lower case; reading them in any case works
+---(`headers['Content-Type']`). A header sent more than once is a list of its values.
+---
+---Limits: 30 seconds a request, redirects included; a body of up to 16 MiB; 5 redirects; 32
+---requests out at once per resource (more wait their turn, up to 256). A request still out when
+---its resource stops is forgotten: its callback never runs. Failures are logged at debug level
+---(`verbosity debug script`), naming the method, scheme and host only.
+---
+---**Post to a Discord webhook**
+---```lua
+---local WEBHOOK = GetConvar('logs_webhook', '')
+---
+---local function report(text)
+---    PerformHttpRequest(WEBHOOK, function(status, body, headers, errorData)
+---        if status < 200 or status >= 300 then
+---            print(('webhook failed: %d %s'):format(status, errorData or ''))
+---        end
+---    end, 'POST', json.encode({ content = text }), { ['Content-Type'] = 'application/json' })
+---end
+---
+---AddEventHandler('playerJoining', function()
+---    report(GetPlayerName(source) .. ' joined')
+---end)
+---```
+---
+---See: ref:function/PerformHttpRequestAwait
+---@param url string `http://` or `https://`.
+---@param callback fun(statusCode: integer, body: string?, headers: table<string, string|string[]>, errorData: string?)? What gets the answer; nil when none is wanted.
+---@param method? string `GET` if left out.
+---@param data? string The body: a string (`json.encode` a table first).
+---@param headers? table<string, string|number> Header names and values.
+---@param options? { followLocation: boolean? } `followLocation = false`: answer a redirect instead of following it.
+function PerformHttpRequest(url, callback, method, data, headers, options) end
+
+---Inside a thread: sends an HTTP request, waits for the answer and returns `statusCode, body, headers, errorData`.
+---
+---`PerformHttpRequest` with the callback's arguments returned instead. It waits, so only a thread
+---(`CreateThread`, `SetTimeout`) may call it; anywhere else it is an error, and nothing is sent.
+---A failed request is not an error: it returns status 0 or the answer's status, with `errorData`.
+---
+---**Read a JSON API from a command**
+---```lua
+---RegisterCommand('weather', function(player)
+---    CreateThread(function()
+---        local status, body = PerformHttpRequestAwait('https://api.example.com/weather')
+---        if status == 200 then
+---            print('weather: ' .. json.decode(body).summary)
+---        end
+---    end)
+---end, false)
+---```
+---
+---See: ref:function/PerformHttpRequest, ref:function/Citizen.Await
+---@param url string `http://` or `https://`.
+---@param method? string `GET` if left out.
+---@param data? string The body.
+---@param headers? table<string, string|number>
+---@param options? { followLocation: boolean? }
+---@return integer # The status; 0 when no answer came.
+---@return string? # The body, for an answer under 400.
+---@return table<string, string|string[]> # The answer's headers.
+---@return string? # Why it failed: `HTTP 404: ...`, or the reason no answer came.
+function PerformHttpRequestAwait(url, method, data, headers, options) end
+
 ---Loads models, animation dictionaries and collision in a player's game; returns a task that ends when all are loaded.
 ---
 ---It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is its
@@ -916,6 +1047,36 @@ function NetworkGetEntityOwner(entity) end
 ---@param what { models: (integer|string)[]?, animDicts: (integer|string)[]?, collision: vector3?, timeout: integer? }
 ---@return Task|TaskGroup
 function Preload(player, what) end
+
+---Calls one of two functions when the promise settles; a new promise of what it returns.
+---
+---`onResolved(value)` or `onRejected(err)` runs at once when the promise settles, or at once if it
+---has. What it returns resolves the new promise; an error in it rejects it. Without the function
+---for what happened, the new promise settles the same way.
+---
+---**Chain two steps**
+---```lua
+---local p = promise.new()
+---p:next(function(n) return n * 2 end)
+--- :next(function(n) print('got ' .. n) end, function(err) print('failed: ' .. tostring(err)) end)
+---p:resolve(21)   -- prints: got 42
+---```
+---@param onResolved? fun(value: any): any
+---@param onRejected? fun(err: any): any
+---@return Promise
+function Promise_class:next(onResolved, onRejected) end
+
+---Settles a pending promise as failed, with an error; does nothing to one that has settled.
+---@param err? any
+---@return Promise
+function Promise_class:reject(err) end
+
+---Settles a pending promise with a value; does nothing to one that has settled.
+---
+---Resolving with another promise settles this one as that one settles.
+---@param value? any
+---@return Promise
+function Promise_class:resolve(value) end
 
 ---Adds a command the console and players can run.
 ---
@@ -1569,6 +1730,48 @@ function norm(v) end
 ---```
 ---@param ... any What to print.
 function print(...) end
+
+---Promises, as FiveM's Lua runtime has them: a value that comes later.
+---
+---A promise is pending until `p:resolve(value)` or `p:reject(err)` settles it, once: a second call
+---does nothing. `p.state` is 0 while pending, 3 resolved and 4 rejected; `p.value` is the value or
+---the error. Callbacks given to `p:next` run at once when it settles, or at once if it has.
+---Resolving with another promise takes on that one's outcome. `Citizen.Await(p)` waits for it in
+---a thread.
+---
+---See: ref:function/promise.new, ref:function/Citizen.Await
+promise = {}
+
+---A promise of the values of several, in order, once all resolve.
+---
+---As FiveM's: when any rejects, it rejects once all have settled, with the same list holding each
+---failed one's error where its value would be. An empty list resolves at once with `{}`. Plain
+---values in the list count as resolved.
+---@param promises Promise[]
+---@return Promise
+function promise.all(promises) end
+
+---A promise that settles as the first of several to settle does.
+---
+---An empty list never settles.
+---@param promises Promise[]
+---@return Promise
+function promise.first(promises) end
+
+---Calls a function on each item in turn, waiting for the promise it returns before the next; a promise of the values in order.
+---
+---It rejects with the first error, and calls the function on no more items.
+---@param items any[]
+---@param fn fun(item: any): any Returns a promise, or a value.
+---@return Promise
+function promise.map(items, fn) end
+
+---A new pending promise.
+---
+---With a function, it is called at once with the promise; an error in it rejects the promise.
+---@param executor? fun(p: Promise)
+---@return Promise
+function promise.new(executor) end
 
 ---A quaternion, as a vector4 written w first.
 ---@param w number

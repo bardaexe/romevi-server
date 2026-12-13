@@ -23,17 +23,50 @@ returns = [{ type = "string?" }]
 
 [[function]]
 name = "GetPlayerIdentifiers"
-summary = "A player's identifiers: `romevi:<profile>`, then `account:<portal account id>`."
+summary = "A player's identifiers: `account:<portal account id>`, then `romevi:<profile>`."
 description = """
 Put `identifier.` in front of one to name the player in an ACE
 (`add_principal identifier.account:3f2a-77 group.admin`). Save a player's data under the
-account: it stays the same on every server and across name changes.
+account: it stays the same on every server and across name changes. The account is always
+first, so `GetPlayerIdentifier(player, 0)` gives it.
 """
 params = [
   { name = "player", type = "integer", doc = "The player's server id." },
 ]
 returns = [{ type = "string[]", doc = "Empty when there is no such player." }]
-see = ["ref:principal/identifier.account:<id>"]
+see = ["ref:function/GetPlayerIdentifier", "ref:principal/identifier.account:<id>"]
+
+[[function]]
+name = "GetPlayerIdentifier"
+summary = "One of a player's identifiers, by its index from 0, as on FiveM: index 0 is `account:<portal account id>`."
+description = """
+The same list as `GetPlayerIdentifiers`, one at a time: 0 is the portal account, 1 the ROME VI
+profile. An index past the end, or a player who is not there, gives nil.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+  { name = "index", type = "integer", optional = true, doc = "From 0; 0 if left out." },
+]
+returns = [{ type = "string?" }]
+see = ["ref:function/GetPlayerIdentifiers", "ref:function/GetNumPlayerIdentifiers"]
+examples = [
+  { title = "Save a player's data under their account", lua = '''
+AddEventHandler('romevi:playerSpawned', function()
+    local account = GetPlayerIdentifier(source, 0)   -- 'account:3f2a-77'
+    local cash = MySQL.scalar.await('SELECT cash FROM bank_accounts WHERE account = ?', { account })
+    print(('%s has %d'):format(GetPlayerName(source), cash or 0))
+end)
+''' },
+]
+
+[[function]]
+name = "GetNumPlayerIdentifiers"
+summary = "How many identifiers a player has; 0 when there is no such player."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+]
+returns = [{ type = "integer" }]
+see = ["ref:function/GetPlayerIdentifier"]
 
 [[function]]
 name = "GetPlayerPed"

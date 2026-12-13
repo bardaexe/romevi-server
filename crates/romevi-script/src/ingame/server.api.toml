@@ -131,15 +131,6 @@ name = "TaskGroup:cancel"
 summary = "Stops it in every game, and for players who join later."
 
 [[function]]
-name = "Citizen.Await"
-summary = "Inside a thread: the same as `task:await()`."
-params = [
-  { name = "task", type = "Task" },
-]
-returns = [{ type = "any" }]
-see = ["ref:function/Task:await"]
-
-[[function]]
 name = "Preload"
 summary = "Loads models, animation dictionaries and collision in a player's game; returns a task that ends when all are loaded."
 description = """

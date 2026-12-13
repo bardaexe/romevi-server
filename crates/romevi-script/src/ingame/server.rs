@@ -152,7 +152,6 @@ function RegisterKeyMapping(name, description, mapper, default)
     end)
     return group
 end
-Citizen.Await = function(task) return task:await() end
 
 local function settle(id, ok, ...)
     local task = tasks[id]

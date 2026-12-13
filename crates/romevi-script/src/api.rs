@@ -240,6 +240,37 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
             })?,
         )?;
     }
+    // FiveM's: one identifier by its index from 0 (nil past the end), and how many there are.
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "GetPlayerIdentifier",
+        lua.create_function(move |_, (id, index): (u64, Option<i64>)| {
+            let state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            let index = usize::try_from(index.unwrap_or(0)).ok();
+            Ok(state
+                .players
+                .iter()
+                .find(|p| p.id == id)
+                .zip(index)
+                .and_then(|(player, index)| player.identifiers().into_iter().nth(index)))
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "GetNumPlayerIdentifiers",
+        lua.create_function(move |_, id: u64| {
+            let state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            Ok(state
+                .players
+                .iter()
+                .find(|p| p.id == id)
+                .map_or(0, |player| player.identifiers().len()))
+        })?,
+    )?;
     lua.globals()
         .set("GetPlayerPed", lua.create_function(|_, id: u64| Ok(id))?)?;
     let teleports = Arc::clone(&resource.state);

@@ -7,6 +7,7 @@ mod cfxlua;
 mod commands;
 mod exports;
 mod failure;
+mod http;
 pub mod ingame;
 pub mod manifest;
 mod natives;

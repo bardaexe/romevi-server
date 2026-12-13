@@ -114,11 +114,31 @@ notes) must be inserted as text (`element.textContent = text`), never as HTML
 **Keep SQL parameters positional.** Always `?` with a values list, never text pasted into the
 query.
 
-**Use account ids for saved data.** `account:<id>` from `GetPlayerIdentifiers` is tied to the
-player's ROME VI account. A player name can change and is not unique.
+**Use account ids for saved data.** `account:<id>`, `GetPlayerIdentifier(player, 0)`, is tied
+to the player's ROME VI account. A player name can change and is not unique.
 
 **Use the shared world.** Vehicles from `CreateVehicle` are shared and owned by the server. What
 a native creates in one player's game exists there only, and that player controls it.
+
+## Outgoing HTTP from server scripts
+
+Server scripts can call web services with
+[`PerformHttpRequest`](ref:function/PerformHttpRequest). This is your server talking, from your
+machine, not a player's game: in-game functions and legacy client scripts have no network at
+all.
+
+- **Any `http://` or `https://` address**, the server's own network and `localhost` included,
+  because the scripts are yours. A resource you did not write can call anything your server can
+  reach: read a resource before you run it, as you would any program.
+- **Keep secrets out of scripts.** Put webhook URLs and API keys in `server.cfg` variables
+  (`set logs_webhook "https://..."`, read with `GetConvar`), not in files you share.
+- **Answers are input.** A web service's answer can be wrong or hostile: check what you decode
+  before you act on it, as for a page callback.
+- **Limits** keep a script from tying the server up: 30 seconds a request, 16 MiB an answer, 5
+  redirects, 32 requests out at once per resource. The requests run beside the server, and their
+  callbacks run in the resource's own ticks.
+- **Logs** name the method and host of a failed request, at debug level, never the path or
+  query, where tokens usually are.
 
 ## Legacy client scripts
 

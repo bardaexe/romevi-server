@@ -25,10 +25,11 @@ pub struct Global {
 
 /// The handles a server script gets back from `InGameFunction` and its runs, by the names
 /// the reference gives their classes. The probe resource below makes one of each.
-const HANDLES: [(&str, &str); 3] = [
+const HANDLES: [(&str, &str); 4] = [
     ("__probe_handle", "InGameFunction"),
     ("__probe_task", "Task"),
     ("__probe_group", "TaskGroup"),
+    ("__probe_promise", "Promise"),
 ];
 
 /// A server script that makes one of each handle, so their methods can be listed.
@@ -36,6 +37,7 @@ pub const PROBE_SERVER_SCRIPT: &str = r#"
 __probe_handle = InGameFunction(function() end)
 __probe_task = __probe_handle:run(1)
 __probe_group = __probe_handle:run(-1)
+__probe_promise = promise.new()
 "#;
 
 /// The name of the resource the lists are taken from.
@@ -207,6 +209,9 @@ mod tests {
             "InGameFunction:run",
             "Task:await",
             "TaskGroup:cancel",
+            "Promise:next",
+            "PerformHttpRequest",
+            "GetPlayerIdentifier",
         ] {
             assert!(has(&server, name), "{name}");
         }

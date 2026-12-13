@@ -36,6 +36,9 @@ Read [How a ROME VI resource works](index.md) first if you have not.
 | `RequestModel` and a wait loop | `Preload(player, { models = { 'name', ... } }):await()` |
 | `SendNUIMessage`, `SetNuiFocus`, `RegisterNUICallback` | The same three in the **server** script, with the player. The page does not change |
 | oxmysql, mysql-async | Built in: `MySQL.query`, `insert`, `scalar`, `update`, `transaction`. The database is SQLite |
+| `PerformHttpRequest`, `PerformHttpRequestAwait` | The same, on the server: callback `(status, body, headers, errorData)`; limits in [Server scripts](server-scripts.md#http-requests) |
+| `promise.new`, `p:resolve`, `p:next`, `promise.all`, `Citizen.Await` | The same, on the server; `Citizen.Await` only inside a thread |
+| `GetPlayerIdentifier(src, 0)`, `GetNumPlayerIdentifiers` | The same: index 0 is `account:<portal account id>` |
 | KVP, ACEs, `onResourceStart`/`Stop`, `playerJoining`, `playerDropped` | The same |
 | spawnmanager | `SpawnPlayer(player, x, y, z, heading)`, then `romevi:playerSpawned` |
 | `SetEntityCoords(PlayerPedId(), ...)` | `SetEntityCoords(player, x, y, z)` |
@@ -187,8 +190,8 @@ local rows = MySQL.query.await('SELECT * FROM users WHERE identifier = ?', { id 
 
 `MySQL.Async.*`, `MySQL.Sync.*`, `MySQL.single`, `MySQL.prepare` and `exports.oxmysql:...`
 become `MySQL.query`, `insert`, `scalar`, `update` or `transaction`. Rewrite MySQL-only SQL for
-SQLite. FiveM's `license:` identifiers become `account:<id>` (see
-[Server scripts](server-scripts.md#players)).
+SQLite. FiveM's `license:` identifiers become `account:<id>`, which is always
+`GetPlayerIdentifier(source, 0)` (see [Server scripts](server-scripts.md#players)).
 
 ## What has no place yet
 

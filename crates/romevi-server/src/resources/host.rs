@@ -929,6 +929,9 @@ impl Host {
                     Outbound::Log { resource, message } => {
                         info!("script", "{resource} · {message}")
                     }
+                    Outbound::Debug { resource, message } => {
+                        debug!("script", "{resource} · {message}")
+                    }
                     // Only a game's own scripts take its page's callbacks.
                     Outbound::NuiCallback { .. } => {}
                     Outbound::Define {

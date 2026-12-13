@@ -72,16 +72,14 @@ pub struct ScriptPlayer {
 }
 
 impl ScriptPlayer {
-    /// What `GetPlayerIdentifiers` returns: `romevi:<profile>`, then `account:<portal id>`.
+    /// What `GetPlayerIdentifiers` returns: `account:<portal id>`, then `romevi:<profile>`.
+    /// The account comes first, so that `GetPlayerIdentifier(player, 0)` is the one to save
+    /// data under.
     pub fn identifiers(&self) -> Vec<String> {
-        self.identifier
+        self.account
             .iter()
-            .cloned()
-            .chain(
-                self.account
-                    .iter()
-                    .map(|account| format!("account:{account}")),
-            )
+            .map(|account| format!("account:{account}"))
+            .chain(self.identifier.iter().cloned())
             .collect()
     }
 }
@@ -108,6 +106,12 @@ pub enum FightRule {
 #[serde(tag = "direction", rename_all = "snake_case")]
 pub enum Outbound {
     Log {
+        resource: String,
+        message: String,
+    },
+    /// A line for the log at debug level: something that went wrong for a resource without
+    /// being its script's error, such as a failed HTTP request.
+    Debug {
         resource: String,
         message: String,
     },
@@ -255,6 +259,8 @@ pub(crate) struct State {
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
     /// The resource's in-game functions and their runs (server), ingame/server.rs.
     pub functions: crate::ingame::server::Functions,
+    /// Its HTTP requests (server), http.rs.
+    pub http: crate::http::Requests,
 }
 
 impl State {
@@ -324,6 +330,8 @@ pub struct Runtime {
     pub(crate) joined: BTreeSet<u64>,
     /// A handler of the event being handed out called `CancelEvent()`.
     canceled: Arc<std::sync::atomic::AtomicBool>,
+    /// What server scripts' HTTP requests may do (http.rs).
+    pub(crate) http_limits: crate::http::Limits,
 }
 
 impl Runtime {
@@ -344,6 +352,7 @@ impl Runtime {
             dispatched: VecDeque::new(),
             joined: BTreeSet::new(),
             canceled: Arc::default(),
+            http_limits: crate::http::Limits::default(),
         }
     }
 
@@ -440,6 +449,9 @@ impl Runtime {
             )?;
             crate::exports::install(&resource, name, self.exports.clone())?;
             crate::scheduler::install(&resource)?;
+            if self.side == Side::Server {
+                crate::http::install(&resource, self.http_limits)?;
+            }
             install_cancel(&resource.vm.lua, &self.canceled)?;
             if let Some(initialize) = &self.initializer {
                 initialize(name, &resource.vm.lua)?;
@@ -747,6 +759,8 @@ impl Runtime {
 
     pub fn tick(&mut self, now: Duration, budget: Duration) {
         let started = Instant::now();
+        // Answers first: a thread that awaits one goes on in this tick.
+        self.deliver_http();
         let mut errors = Vec::new();
         let names = self.names();
         let mut processed = 0;
@@ -933,6 +947,61 @@ mod lifecycle_tests {
         // A cancellation does not outlive its event.
         runtime.lifecycle(&asking(-1), 2);
         assert!(!runtime.lifecycle_cancellable(&asking(0), 2));
+    }
+
+    #[test]
+    fn identifiers_put_the_portal_account_first() {
+        let mut runtime = Runtime::new(Side::Server);
+        let player = |id, profile: Option<&str>, account: Option<&str>| ScriptPlayer {
+            id,
+            name: "Ana".into(),
+            identifier: profile.map(|p| format!("romevi:{p}")),
+            coords: None,
+            dead: None,
+            admin: false,
+            account: account.map(str::to_owned),
+            health: None,
+        };
+        let both = player(3, Some("77"), Some("3f2a"));
+        assert_eq!(both.identifiers(), ["account:3f2a", "romevi:77"]);
+        assert_eq!(
+            crate::ace::player_principals(&both),
+            [
+                "player.3",
+                "identifier.account:3f2a",
+                "identifier.romevi:77"
+            ]
+        );
+        runtime
+            .start(
+                &bundle(
+                    "probe",
+                    r#"
+            AddEventHandler('check', function()
+            local all = GetPlayerIdentifiers(3)
+            assert(#all == 2 and all[1] == 'account:3f2a' and all[2] == 'romevi:77')
+            assert(GetPlayerIdentifier(3) == 'account:3f2a', 'index 0 when left out')
+            assert(GetPlayerIdentifier(3, nil) == 'account:3f2a')
+            assert(GetPlayerIdentifier(3, 0) == 'account:3f2a')
+            assert(GetPlayerIdentifier(3, 1) == 'romevi:77')
+            assert(GetPlayerIdentifier(3, 2) == nil and GetPlayerIdentifier(3, -1) == nil)
+            assert(GetPlayerIdentifier(9, 0) == nil, 'no such player')
+            assert(GetNumPlayerIdentifiers(3) == 2 and GetNumPlayerIdentifiers(4) == 1)
+            assert(GetNumPlayerIdentifiers(5) == 0 and GetNumPlayerIdentifiers(9) == 0)
+            assert(GetPlayerIdentifier(4, 0) == 'romevi:78')
+            print('checked')
+            end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        runtime.set_players(&[both, player(4, Some("78"), None), player(5, None, None)]);
+        runtime.dispatch(&Event::new("check", vec![]).unwrap(), None);
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+        assert!(
+            matches!(&runtime.drain()[..], [Outbound::Log { message, .. }] if message == "checked")
+        );
     }
 
     #[test]

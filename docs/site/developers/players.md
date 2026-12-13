@@ -53,6 +53,29 @@ end)
 - [`DespawnPlayer(player)`](ref:function/DespawnPlayer) hides the player again.
 - A player who reconnects needs a new spawn.
 
+## Who a player is
+
+A player's server id lasts one visit. To know them again, on any server and after a name
+change, use their portal account: the first of their identifiers.
+
+```lua
+AddEventHandler('romevi:playerSpawned', function()
+    local account = GetPlayerIdentifier(source, 0)   -- 'account:3f2a-77'
+    print(('%s is %s'):format(GetPlayerName(source), account))
+end)
+```
+
+| Index | Identifier |
+| --- | --- |
+| 0 | `account:<portal account id>`: the same on every server |
+| 1 | `romevi:<profile>`: their ROME VI profile on this server |
+
+[`GetPlayerIdentifiers(player)`](ref:function/GetPlayerIdentifiers) gives the list,
+[`GetPlayerIdentifier(player, index)`](ref:function/GetPlayerIdentifier) one of them (nil past
+the end), [`GetNumPlayerIdentifiers(player)`](ref:function/GetNumPlayerIdentifiers) how many.
+With `identifier.` in front, each names the player in an ACE:
+`add_principal identifier.account:3f2a-77 group.admin`.
+
 ## Moving a player
 
 [`SetEntityCoords(player, x, y, z)`](ref:function/SetEntityCoords) teleports a player: the
