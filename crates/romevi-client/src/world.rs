@@ -3,6 +3,11 @@
 //! (`romevi:teleport`). The session thread reads the orders from the server's events; the
 //! game's main thread carries them out with the game's natives; the session thread sends
 //! the answers. No resource script is involved on this side.
+//!
+//! The server's world settings (`romevi:world`, [`romevi_session::shared_world`]) are carried
+//! out here too, every frame: its clock and weather, how full the streets are (the owner's
+//! `population_crowd` and `population_traffic`, which replace the player's own density setting
+//! on a server), and no police (the server keeps no wanted level).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -148,11 +153,12 @@ pub unsafe fn tick(image: &Image) {
         match (done, order) {
             (Ok(()), Order::Spawn { token, .. }) => {
                 tracing::info!("placed at the spawn the server chose");
+                decided(crate::telemetry::decision::RESPAWN);
                 if let Ok(mut done) = DONE.lock() {
                     done.push(token);
                 }
             }
-            (Ok(()), Order::Teleport { .. }) => {}
+            (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
             // Not in the world yet: the same order is tried again next frame.
             (Err(error), order) => {
                 tracing::debug!("an order of the server waits: {error}");
@@ -167,9 +173,125 @@ pub unsafe fn tick(image: &Image) {
     }
 }
 
+/// Telemetry: the server decided `decision` about this player.
+fn decided(decision: u16) {
+    use crate::telemetry::{Entity, Record};
+    let player = crate::features::session().and_then(|session| match session.status() {
+        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+        _ => None,
+    });
+    crate::telemetry::record(Record::Decision {
+        decision,
+        entity: player.map_or(Entity::None, Entity::Player),
+        weapon: 0,
+        value: 0.0,
+        code: 0,
+    });
+}
+
+/// When the world settings in force arrived, for the clock between two of them.
+static RECEIVED: Mutex<Option<(String, u64, std::time::Instant)>> = Mutex::new(None);
+/// When the weather and the police were last set.
+static SET_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+/// How often the weather and the police are set again.
+const SET_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+/// The server's clock runs this many times faster than real time.
+const CLOCK_RATE: u64 = 30;
+
+/// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`.
+pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
+    let advanced = u64::from(seconds)
+        + elapsed.as_secs() * CLOCK_RATE
+        + u64::from(elapsed.subsec_millis()) * CLOCK_RATE / 1000;
+    (advanced % 86_400) as u32
+}
+
+/// Carry the server's world settings out; once a frame. Nothing before the server sent them.
+pub(crate) fn environment(game: &crate::natives::Game) {
+    let Some(world) = romevi_session::shared_world::current() else {
+        if let Ok(mut received) = RECEIVED.lock() {
+            *received = None;
+        }
+        return;
+    };
+    let elapsed = match RECEIVED.lock() {
+        Ok(mut received) => {
+            let fresh = received
+                .as_ref()
+                .is_none_or(|(id, revision, _)| *id != world.id || *revision != world.revision);
+            if fresh {
+                *received = Some((world.id.clone(), world.revision, std::time::Instant::now()));
+            }
+            received
+                .as_ref()
+                .map_or(std::time::Duration::ZERO, |(_, _, at)| at.elapsed())
+        }
+        Err(_) => return,
+    };
+    // The streets, every frame: these natives last one frame.
+    let (crowd, traffic) = world.population();
+    for (native, value) in [
+        ("SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
+        ("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
+        ("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+        ("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+        ("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+    ] {
+        game.run(native, &[json!(value)]);
+    }
+    // The clock: the game's own is held, and set to the server's.
+    let seconds = clock(world.seconds, elapsed);
+    game.run("PAUSE_CLOCK", &[json!(true), json!(false)]);
+    game.run(
+        "SET_CLOCK_TIME",
+        &[
+            json!(seconds / 3600),
+            json!(seconds / 60 % 60),
+            json!(seconds % 60),
+            json!(false),
+        ],
+    );
+    let due = SET_AT.lock().is_ok_and(|mut at| {
+        let due = at.is_none_or(|at| at.elapsed() >= SET_EVERY);
+        if due {
+            *at = Some(std::time::Instant::now());
+        }
+        due
+    });
+    if due {
+        if world.weather != 0 {
+            game.run(
+                "SET_CURR_WEATHER_STATE",
+                &[
+                    json!(world.weather),
+                    json!(world.weather),
+                    json!(0.0),
+                    json!(true),
+                ],
+            );
+        }
+        game.run("SET_MAX_WANTED_LEVEL", &[json!(0)]);
+        if let Some(player) = game.int("PLAYER_ID", &[]) {
+            game.run(
+                "CLEAR_PLAYER_WANTED_LEVEL",
+                &[json!(format!("{:032X}", player as u32))],
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_server_s_clock_runs_on_between_its_readings() {
+        use std::time::Duration;
+        assert_eq!(clock(0, Duration::ZERO), 0);
+        assert_eq!(clock(0, Duration::from_secs(2)), 60);
+        assert_eq!(clock(86_380, Duration::from_millis(500)), 86_380 + 15);
+        assert_eq!(clock(86_399, Duration::from_secs(1)), 29);
+    }
 
     #[test]
     fn the_server_s_events_become_orders_and_anything_else_is_ignored() {

@@ -37,16 +37,17 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-Two connections carry a session (protocol 13, `romevi-session/src/lib.rs`). On the first the
-session thread asks and the server answers: every 50 ms it sends the player's motion (`SYNC`,
-over UDP when the server offers it) and gets the other players back (`STATE`); it also sends
-events, packets and page downloads. On the second, the push stream (`LISTEN`, opened right
-after the join and again after the seat is taken back), the server sends the player what it
-has for it the moment it has it: resource events (`EVENTS`) and packets (`DATA`), and `PING`
-every 2 seconds when there is nothing else. Between two synchronisations the session thread
-waits on that stream instead of sleeping, so an order or a page message is handled as soon as
-it arrives, not at the next poll. On a local server a server event reaches the game in about
-0.3 ms; the frame tick then acts on it at its next frame.
+Two connections carry a session (protocol 14, `romevi-session/src/lib.rs`). On the first the
+session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`,
+over UDP when the server offers it) and gets back the players near them (`VIEW`, see
+[Other players](#other-players)); it also reads the roster (`POLL`), and sends events, packets
+and page downloads. On the second, the push stream (`LISTEN`, opened right after the join and
+again after the seat is taken back), the server sends the player what it has for it the moment
+it has it: resource events (`EVENTS`) and packets (`DATA`), and `PING` every 2 seconds when
+there is nothing else. Between two synchronisations the session thread waits on that stream
+instead of sleeping, so an order or a page message is handled as soon as it arrives, not at the
+next poll. On a local server a server event reaches the game in about 0.3 ms; the frame tick
+then acts on it at its next frame.
 
 The stream ends when the seat is taken back on another connection or freed; the game opens it
 again (at most once a second). Nothing on it is asked for, so a server cannot make the game
@@ -66,6 +67,66 @@ rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
 then does the server show the player. An order that arrives before the player has a ped waits
 for the next frame.
+
+## Other players
+
+Each frame the DLL reads its own player with the game's natives (`romevi-client/src/local.rs`):
+position and heading, velocity, gait (still, walk, run, sprint), what they are doing (jumping,
+falling, swimming, ragdoll, dead, aiming, shooting, in melee, reloading, climbing), their
+character's model, the vehicle and seat they are in (with the vehicle's model, place, rotation
+and velocity), the weapon in hand, health and its maximum, and where they aim (50 m along the
+gameplay camera). Armour is not sent: this build has no native that reads it.
+
+The session thread sends that state every 50 ms and gets back a view: the players within 250 m
+(they stay in it until 275 m), nearest first, each with their state as the server keeps it.
+Both are packed binary (`romevi-session/src/state.rs`): positions as floats, headings in
+65 536ths of a turn, velocities in centimetres a second, and everything else only when it
+changed since a sample the other side confirmed. A player standing still costs two bytes in a
+view. A view carries the server's clock; the game shows the others 100 ms behind it,
+interpolated between views and extrapolated at most 250 ms when one is late
+(`romevi-session/src/remote.rs`).
+
+Each player in the view gets a **stand-in** in this game (`romevi-client/src/others.rs`): a ped
+of their model (the story player's when it does not load), made when they come into range and
+deleted when they leave it. The game has no `CREATE_PED`; stand-ins are made through the async
+creation natives the game's own scripts use (`romevi-game/src/spawn.rs`, the recipe vicehook
+found, see [GAME.md](GAME.md#making-peds-and-vehicles)). A stand-in is the framework's: a
+mission entity that ignores the world's events, keeps its task, does not ragdoll and is
+invincible, so the local game does not hurt it on its own. Within 3 m of where its player is it
+walks or runs there (aiming, when its player aims); farther, it is put there. A player who
+drives gets a local copy of their vehicle that follows them; their passengers sit in it (the
+shared vehicles of phase 2 replace this). `ROMEVI_COOP_GUEST_ACTORS=0` turns stand-ins off.
+
+## The server's world
+
+The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push
+stream opens, every minute and when its owner changes a setting. Every frame the DLL
+(`romevi-client/src/world.rs`):
+
+- holds the game's clock and sets it to the server's (which runs 30 times real time);
+- sets the server's weather, when it has one;
+- sets the pedestrian and vehicle densities to the owner's `population_crowd` and
+  `population_traffic` (0 to 1.5, 1 the game's own; they replace the player's own density
+  setting on a server: the runtime leaves it off when online);
+- turns the police off: no wanted level, the server keeps none.
+
+The natives it uses are the table's (`romevi-session/data/natives.tsv`), each run under the
+fault guard; a native that fails is logged once by name (`... failed in this game`).
+
+## Telemetry
+
+What the player does is recorded and sent straight to the portal, never through the game
+server (`romevi-client/src/telemetry.rs`; the format, endpoint and answers are the portal's
+`docs/telemetry.md`). It is on unless the server's owner sets `telemetry off`, which the server
+tells the game in `romevi:world`; off, nothing is recorded or sent for that server. The DLL
+records the player's position and heading ten times a second, their actions (shooting, aiming,
+melee, reloading, jumping, climbing, ragdoll, weapon changes, entering and leaving vehicles),
+each frame they shoot as a ray along the camera, and the server's orders it carries out
+(spawns, teleports). A background thread makes a batch about every minute, compresses it
+(zstd) and sends it with a telemetry token it asks the launcher for (`{"op":"telemetry"}` on
+the launcher's pipe); it keeps at most 10 unsent batches. A launcher that does not know the
+request yet answers that it did not understand it: the DLL then keeps recording and asks again
+every minute, and nothing is sent.
 
 ## Natives the server runs
 

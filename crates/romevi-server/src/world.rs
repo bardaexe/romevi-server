@@ -77,17 +77,95 @@ impl Service {
         let elapsed = wall.saturating_sub(self.anchor) % 86400;
         u32::try_from((u64::from(self.start) + elapsed * 30) % 86400).unwrap_or(0)
     }
-    /// The world's clock and weather now, as the event `romevi:world` (the push stream sends
-    /// it when it opens and every minute).
-    pub fn event(&self) -> Result<Event, Error> {
+    /// The world's clock and weather now, with the owner's `settings`, as the event
+    /// `romevi:world` (schema 2; the push stream sends it when it opens, every minute and when
+    /// the settings change).
+    pub fn event(&self, settings: Settings) -> Result<Event, Error> {
         let wall = now();
-        let state = serde_json::json!({"schema":1,"id":self.id,"seconds":self.seconds_at(wall),"weather":self.weather,"revision":wall});
+        let state = serde_json::json!({
+            "schema": 2,
+            "id": self.id,
+            "seconds": self.seconds_at(wall),
+            "weather": self.weather,
+            "revision": wall,
+            "crowd": settings.crowd,
+            "traffic": settings.traffic,
+            "telemetry": settings.telemetry,
+        });
         Event::new("romevi:world", vec![state])
+    }
+}
+
+/// What the server's owner sets for every game, from the convars: `population_crowd` and
+/// `population_traffic` (0 to 1.5, 1 the game's own density; they replace the player's own
+/// density setting on this server) and `telemetry` (on unless `0`, `false` or `off`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Settings {
+    pub crowd: f32,
+    pub traffic: f32,
+    pub telemetry: bool,
+}
+
+impl Settings {
+    pub(crate) fn from_convars(convars: &std::collections::BTreeMap<String, String>) -> Self {
+        let population = |name: &str| {
+            convars
+                .get(name)
+                .and_then(|value| value.trim().parse::<f32>().ok())
+                .filter(|value| value.is_finite())
+                .map_or(1.0, |value| {
+                    value.clamp(0.0, romevi_session::shared_world::MAX_POPULATION)
+                })
+        };
+        Self {
+            crowd: population("population_crowd"),
+            traffic: population("population_traffic"),
+            telemetry: !convars.get("telemetry").is_some_and(|value| {
+                matches!(
+                    value.trim().to_ascii_lowercase().as_str(),
+                    "0" | "false" | "off" | "no"
+                )
+            }),
+        }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_owner_s_settings_come_from_convars_within_bounds() {
+        let convars = |pairs: &[(&str, &str)]| {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            Settings::from_convars(&convars(&[])),
+            Settings {
+                crowd: 1.0,
+                traffic: 1.0,
+                telemetry: true
+            }
+        );
+        let set = Settings::from_convars(&convars(&[
+            ("population_crowd", "0.25"),
+            ("population_traffic", "9"),
+            ("telemetry", "off"),
+        ]));
+        assert_eq!((set.crowd, set.traffic, set.telemetry), (0.25, 1.5, false));
+        let odd = Settings::from_convars(&convars(&[
+            ("population_crowd", "lots"),
+            ("population_traffic", "-1"),
+            ("telemetry", "1"),
+        ]));
+        assert_eq!((odd.crowd, odd.traffic, odd.telemetry), (1.0, 0.0, true));
+        let service = Service::open(Path::new(":memory:"), None).unwrap();
+        let event = service.event(set).unwrap();
+        let state = romevi_session::shared_world::Environment::parse(&event.args[0]).unwrap();
+        assert_eq!(state.population(), (0.25, 1.5));
+        assert!(!state.telemetry);
+    }
     #[test]
     fn clock_advances_from_server_anchor_and_wraps_at_midnight() {
         let mut service = Service::open(Path::new(":memory:"), None).unwrap();

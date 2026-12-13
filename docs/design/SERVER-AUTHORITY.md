@@ -1,8 +1,8 @@
 # Server authority: the server manages, the games simulate
 
-Status: decided by the project owner on 2026-12-13. Nothing here is built. This replaces the
-first version of this page (commit 6e13172), which had the server check and model far more
-than it needs to.
+Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14; see
+"Built" under section 7); nothing after it is. This replaces the first version of this page
+(commit 6e13172), which had the server check and model far more than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
 inputs, vehicles, hit registration, explosions, etc... (everything that the game offers that
@@ -290,6 +290,15 @@ Scope and order only. Each phase is playable by itself.
 | 3. Explosions, projectiles, fire | Use grenades, rockets and fire against each other; destroy vehicles | Explosions issued by the server with damage from distance; projectiles by launch and detonation; fire by order | Partly (projectiles) |
 | 4. Resource-created NPCs and objects | Meet NPCs and objects that resources create | Peds with tasks, simulated by the nearest game; objects, doors, pickups | Yes |
 | 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` | Yes, most of all |
+
+**Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/local.rs`),
+binary views with deltas and interest (`romevi-session/src/state.rs`,
+`romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
+interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
+creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), clock, weather,
+population convars and police off (`romevi-client/src/world.rs`), and telemetry to the portal
+(`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
+the game: see `docs/framework/README.md` and GAME.md.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

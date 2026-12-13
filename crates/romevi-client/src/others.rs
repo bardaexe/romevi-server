@@ -1,0 +1,540 @@
+//! The other players in this game: one stand-in ped each, made and removed as the server's views
+//! list them (players near this one), moved toward where their own game put them.
+//!
+//! A stand-in is the framework's: a mission entity that ignores the world's events, keeps its
+//! task, does not ragdoll and cannot be hurt by this game (`SET_ENTITY_INVINCIBLE`). Damage
+//! reaches it only through the server's orders. Positions come interpolated
+//! ([`romevi_session::remote`]); near its target a stand-in walks there with the gait its player
+//! has, far from it (or in a vehicle) it is put there.
+//!
+//! Vehicles (until the shared vehicles of phase 2): a stand-in that drives gets a local copy of its
+//! vehicle, put where the driver's game has it each frame; one that rides along sits in the copy
+//! of a driver within [`PASSENGER_REACH`], or stands at its seat's place when there is none.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use romevi_game::spawn::{Creation, Progress};
+use romevi_session::{DRIVER, Gait, PlayerId, Transform, action};
+use serde_json::{Value, json};
+
+use crate::natives::{Game, entity};
+
+/// The story player's model: the stand-in of a player whose model did not load.
+pub(crate) const FALLBACK_MODEL: u64 = 0x6B13_B6B4_3F95_9856;
+/// Farther than this from where it should be, a stand-in is put there.
+pub(crate) const SNAP_DISTANCE: f32 = 3.0;
+/// How often a walking stand-in is given a new task.
+pub(crate) const TASK_EVERY: Duration = Duration::from_millis(250);
+/// How far ahead (along their velocity) a walking stand-in is sent.
+const LEAD: f32 = 0.25;
+/// A passenger sits in a driver's copy whose vehicle is this near its own seat.
+pub(crate) const PASSENGER_REACH: f32 = 3.0;
+/// Frames a model may take to load before the fallback is used.
+const LOAD_FRAMES: u32 = 300;
+/// Frames before a failed creation is tried again.
+const RETRY_FRAMES: u32 = 300;
+/// Creations started in one frame.
+const STARTS_PER_FRAME: usize = 1;
+
+/// What a stand-in is told this frame.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Move {
+    /// Put there at once.
+    Snap { at: [f32; 3], heading: f32 },
+    /// Walk (run, sprint) there.
+    Walk {
+        to: [f32; 3],
+        speed: f32,
+        heading: f32,
+    },
+    /// Walk there aiming at a point.
+    Aim { to: [f32; 3], at: [f32; 3] },
+    /// Stand and face this way.
+    Face { heading: f32 },
+    /// Keep the task it has.
+    Hold,
+}
+
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
+/// What a stand-in on foot at `current` is told to follow `target`; `since` is how long ago it
+/// was last given a task.
+pub(crate) fn plan(current: [f32; 3], target: &Transform, since: Option<Duration>) -> Move {
+    let at = target.position();
+    let heading = target.heading().to_degrees();
+    if distance(current, at) > SNAP_DISTANCE {
+        return Move::Snap { at, heading };
+    }
+    if since.is_some_and(|since| since < TASK_EVERY) {
+        return Move::Hold;
+    }
+    let motion = target.action();
+    let velocity = motion.velocity;
+    let to = [
+        at[0] + velocity[0] * LEAD,
+        at[1] + velocity[1] * LEAD,
+        at[2] + velocity[2] * LEAD,
+    ];
+    if motion.has(action::AIMING)
+        && let Some(aim) = target.combat().and_then(|combat| combat.aim)
+    {
+        return Move::Aim { to, at: aim };
+    }
+    let speed = match motion.gait {
+        Gait::Still if distance(current, at) < 0.5 => return Move::Face { heading },
+        Gait::Still | Gait::Walk => 1.0,
+        Gait::Run => 2.0,
+        Gait::Sprint => 3.0,
+    };
+    Move::Walk { to, speed, heading }
+}
+
+/// An entity being made, or made.
+enum Body {
+    Loading {
+        model: u64,
+        frames: u32,
+    },
+    Creating(Creation),
+    Live(u128),
+    /// Failed; tried again after these frames.
+    Resting(u32),
+}
+
+impl Body {
+    fn live(&self) -> Option<u128> {
+        match self {
+            Self::Live(guid) => Some(*guid),
+            _ => None,
+        }
+    }
+}
+
+struct StandIn {
+    model: u64,
+    ped: Body,
+    /// The copy of the vehicle this stand-in drives.
+    car: Option<(u64, Body)>,
+    tasked: Option<Instant>,
+    jumping: bool,
+    /// The vehicle and seat it was put in.
+    seated: Option<(u128, i8)>,
+    /// Made the framework's own ([`own`]).
+    owned: bool,
+}
+
+static STAND_INS: Mutex<BTreeMap<PlayerId, StandIn>> = Mutex::new(BTreeMap::new());
+
+fn remove(game: &Game, stand_in: StandIn) {
+    if let Some(guid) = stand_in.ped.live() {
+        game.delete(guid);
+    }
+    if let Some(guid) = stand_in.car.and_then(|(_, car)| car.live()) {
+        game.delete(guid);
+    }
+}
+
+/// Step a body: load its model, create it, see it done. `starts` counts this frame's
+/// creations. `vehicle` makes a vehicle instead of a ped.
+fn step(
+    game: &Game,
+    body: &mut Body,
+    at: [f32; 3],
+    heading: f32,
+    vehicle: bool,
+    starts: &mut usize,
+) {
+    match body {
+        Body::Loading { model, frames } => {
+            let key = json!(*model as i64);
+            game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
+            if game.bool("HAS_MODEL_LOADED", &[key]) {
+                if *starts >= STARTS_PER_FRAME {
+                    return;
+                }
+                *starts += 1;
+                // SAFETY: `Game` is only made inside the script scope on the main thread.
+                let started = unsafe {
+                    if vehicle {
+                        Creation::vehicle(game.image(), *model, at, heading)
+                    } else {
+                        Creation::ped(game.image(), *model, at, heading)
+                    }
+                };
+                *body = match started {
+                    Ok(creation) => Body::Creating(creation),
+                    Err(error) => {
+                        tracing::warn!("a stand-in could not be made: {error}");
+                        Body::Resting(RETRY_FRAMES)
+                    }
+                };
+            } else {
+                *frames += 1;
+                if *frames > LOAD_FRAMES && *model != FALLBACK_MODEL && !vehicle {
+                    tracing::debug!("model {model:016X} did not load; using the story player's");
+                    *body = Body::Loading {
+                        model: FALLBACK_MODEL,
+                        frames: 0,
+                    };
+                } else if *frames > LOAD_FRAMES {
+                    *body = Body::Resting(RETRY_FRAMES);
+                }
+            }
+        }
+        Body::Creating(creation) => {
+            // SAFETY: as above.
+            match unsafe { creation.poll(game.image()) } {
+                Progress::Waiting => {}
+                Progress::Done(guid) => *body = Body::Live(guid),
+                Progress::Failed(error) => {
+                    tracing::warn!("a stand-in could not be made: {error}");
+                    *body = Body::Resting(RETRY_FRAMES);
+                }
+            }
+        }
+        Body::Resting(frames) => {
+            *frames = frames.saturating_sub(1);
+            if *frames == 0 {
+                // The model is asked for again by the caller.
+                *body = Body::Resting(0);
+            }
+        }
+        Body::Live(_) => {}
+    }
+}
+
+/// Make a stand-in the framework's own, out of the game's hands.
+fn own(game: &Game, ped: &Value) {
+    game.run(
+        "SET_ENTITY_AS_MISSION_ENTITY",
+        &[ped.clone(), json!(true), json!(true)],
+    );
+    game.run(
+        "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+        &[ped.clone(), json!(true)],
+    );
+    game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(true)]);
+    game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(false)]);
+    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(true)]);
+}
+
+fn vector(v: [f32; 3]) -> Value {
+    json!({"x": v[0], "y": v[1], "z": v[2]})
+}
+
+fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
+    game.run(
+        "SET_ENTITY_COORDS_NO_OFFSET",
+        &[
+            entity.clone(),
+            vector(at),
+            json!(false),
+            json!(false),
+            json!(false),
+            json!(0.0),
+        ],
+    );
+    game.run("SET_ENTITY_HEADING", &[entity.clone(), json!(heading)]);
+}
+
+/// Once a frame: the stand-ins of `players` (interpolated), and none for anyone else. With
+/// `shown` false (not in the server's world) there are none.
+pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)]) {
+    let Ok(mut stand_ins) = STAND_INS.lock() else {
+        return;
+    };
+    let gone: Vec<PlayerId> = stand_ins
+        .keys()
+        .filter(|id| !shown || !players.iter().any(|(player, _)| player == *id))
+        .copied()
+        .collect();
+    for id in gone {
+        if let Some(stand_in) = stand_ins.remove(&id) {
+            remove(game, stand_in);
+        }
+    }
+    if !shown {
+        return;
+    }
+    let mut starts = 0;
+    // The drivers' copies, for passengers: where each copy should be.
+    let copies: Vec<(u128, [f32; 3])> = players
+        .iter()
+        .filter_map(|(id, pose)| {
+            let ride = pose.ride().filter(|ride| ride.seat == DRIVER)?;
+            let (_, car) = stand_ins.get(id)?.car.as_ref()?;
+            Some((car.live()?, ride.position))
+        })
+        .collect();
+    for (id, pose) in players {
+        let model = if pose.model() == 0 {
+            FALLBACK_MODEL
+        } else {
+            pose.model()
+        };
+        let stand_in = stand_ins.entry(*id).or_insert_with(|| StandIn {
+            model,
+            ped: Body::Loading { model, frames: 0 },
+            car: None,
+            tasked: None,
+            jumping: false,
+            seated: None,
+            owned: false,
+        });
+        let heading = pose.heading().to_degrees();
+        if matches!(stand_in.ped, Body::Resting(0)) {
+            stand_in.ped = Body::Loading {
+                model: stand_in.model,
+                frames: 0,
+            };
+        }
+        step(
+            game,
+            &mut stand_in.ped,
+            pose.position(),
+            heading,
+            false,
+            &mut starts,
+        );
+        let Some(guid) = stand_in.ped.live() else {
+            continue;
+        };
+        let ped = entity(guid);
+        if !stand_in.owned {
+            own(game, &ped);
+            stand_in.owned = true;
+        }
+        follow(game, stand_in, &ped, pose, &copies, &mut starts);
+    }
+}
+
+/// Move one live stand-in after its player.
+fn follow(
+    game: &Game,
+    stand_in: &mut StandIn,
+    ped: &Value,
+    pose: &Transform,
+    copies: &[(u128, [f32; 3])],
+    starts: &mut usize,
+) {
+    match pose.ride() {
+        Some(ride) if ride.seat == DRIVER => {
+            let heading = ride.rotation[2];
+            let (model, car) = stand_in.car.get_or_insert((
+                ride.model,
+                Body::Loading {
+                    model: ride.model,
+                    frames: 0,
+                },
+            ));
+            if *model != ride.model {
+                if let Some(guid) = car.live() {
+                    game.delete(guid);
+                }
+                *model = ride.model;
+                *car = Body::Loading {
+                    model: ride.model,
+                    frames: 0,
+                };
+                stand_in.seated = None;
+            }
+            if matches!(car, Body::Resting(0)) {
+                *car = Body::Loading {
+                    model: *model,
+                    frames: 0,
+                };
+            }
+            step(game, car, ride.position, heading, true, starts);
+            match car.live() {
+                Some(guid) => {
+                    let vehicle = entity(guid);
+                    if stand_in.seated != Some((guid, DRIVER)) {
+                        game.run(
+                            "SET_ENTITY_AS_MISSION_ENTITY",
+                            &[vehicle.clone(), json!(true), json!(true)],
+                        );
+                        game.run(
+                            "SET_PED_INTO_VEHICLE",
+                            &[ped.clone(), vehicle.clone(), json!(DRIVER)],
+                        );
+                        stand_in.seated = Some((guid, DRIVER));
+                    }
+                    put(game, &vehicle, ride.position, heading);
+                    game.run("SET_ENTITY_VELOCITY", &[vehicle, vector(ride.velocity)]);
+                }
+                // Until its copy is made the driver stands where the vehicle is.
+                None => put(game, ped, ride.position, heading),
+            }
+        }
+        Some(ride) => {
+            leave_car(game, stand_in);
+            let copy = copies
+                .iter()
+                .find(|(_, at)| distance(*at, ride.position) <= PASSENGER_REACH)
+                .map(|(guid, _)| *guid);
+            match copy {
+                Some(guid) if stand_in.seated != Some((guid, ride.seat)) => {
+                    game.run(
+                        "SET_PED_INTO_VEHICLE",
+                        &[ped.clone(), entity(guid), json!(ride.seat)],
+                    );
+                    stand_in.seated = Some((guid, ride.seat));
+                }
+                Some(_) => {}
+                None => {
+                    stand_in.seated = None;
+                    put(game, ped, ride.position, ride.rotation[2]);
+                }
+            }
+        }
+        None => {
+            leave_car(game, stand_in);
+            if stand_in.seated.take().is_some() {
+                game.run(
+                    "CLEAR_PED_TASKS_IMMEDIATELY",
+                    &[ped.clone(), json!(false), json!(false)],
+                );
+                stand_in.tasked = None;
+            }
+            let jumping = pose.action().has(action::JUMPING);
+            if jumping && !stand_in.jumping {
+                game.run("TASK_JUMP", &[ped.clone(), json!(false)]);
+            }
+            stand_in.jumping = jumping;
+            let current = game
+                .vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])
+                .unwrap_or([f32::MAX; 3]);
+            let since = stand_in.tasked.map(|at| at.elapsed());
+            match plan(current, pose, since) {
+                Move::Hold => {}
+                Move::Snap { at, heading } => {
+                    put(game, ped, at, heading);
+                    stand_in.tasked = None;
+                }
+                Move::Face { heading } => {
+                    game.run("SET_ENTITY_HEADING", &[ped.clone(), json!(heading)]);
+                    stand_in.tasked = Some(Instant::now());
+                }
+                Move::Walk { to, speed, heading } => {
+                    game.run(
+                        "TASK_GO_STRAIGHT_TO_COORD",
+                        &[
+                            ped.clone(),
+                            json!(to[0]),
+                            json!(to[1]),
+                            json!(to[2]),
+                            json!(speed),
+                            Value::Null,
+                            json!(-1),
+                            Value::Null,
+                            json!(heading),
+                            json!(0.25),
+                            json!(0),
+                        ],
+                    );
+                    stand_in.tasked = Some(Instant::now());
+                }
+                Move::Aim { to, at } => {
+                    game.run(
+                        "TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD",
+                        &[
+                            ped.clone(),
+                            vector(to),
+                            vector(at),
+                            json!(0.25),
+                            json!(0.0),
+                            json!(0),
+                            json!(1),
+                            json!(0),
+                            Value::Null,
+                        ],
+                    );
+                    stand_in.tasked = Some(Instant::now());
+                }
+            }
+        }
+    }
+}
+
+/// A stand-in that no longer drives gives its copy up.
+fn leave_car(game: &Game, stand_in: &mut StandIn) {
+    if let Some((_, car)) = stand_in.car.take()
+        && let Some(guid) = car.live()
+    {
+        game.delete(guid);
+        if stand_in.seated.is_some_and(|(seated, _)| seated == guid) {
+            stand_in.seated = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use romevi_session::{Action, Combat};
+
+    fn at(x: f32, gait: Gait, flags: u16) -> Transform {
+        Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)
+            .unwrap()
+            .with_action(Action {
+                velocity: [4.0, 0.0, 0.0],
+                gait,
+                flags,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn stand_ins_walk_near_their_target_and_jump_to_it_when_far() {
+        let target = at(1.0, Gait::Run, 0);
+        assert_eq!(
+            plan([0.0; 3], &target, None),
+            Move::Walk {
+                to: [2.0, 0.0, 0.0],
+                speed: 2.0,
+                heading: 90.0
+            }
+        );
+        // A task is not given again sooner than every TASK_EVERY.
+        assert_eq!(
+            plan([0.0; 3], &target, Some(Duration::from_millis(100))),
+            Move::Hold
+        );
+        // Far away: put there, whatever the last task.
+        assert_eq!(
+            plan([10.0, 0.0, 0.0], &target, Some(Duration::ZERO)),
+            Move::Snap {
+                at: [1.0, 0.0, 0.0],
+                heading: 90.0
+            }
+        );
+        // Standing on the spot: only turned.
+        assert_eq!(
+            plan([1.1, 0.0, 0.0], &at(1.0, Gait::Still, 0), None),
+            Move::Face { heading: 90.0 }
+        );
+    }
+
+    #[test]
+    fn aiming_players_walk_while_aiming() {
+        let target = at(1.0, Gait::Walk, action::AIMING)
+            .with_combat(Some(Combat {
+                weapon: 1,
+                health: 200,
+                max_health: 200,
+                aim: Some([5.0, 5.0, 0.0]),
+            }))
+            .unwrap();
+        assert_eq!(
+            plan([0.0; 3], &target, None),
+            Move::Aim {
+                to: [2.0, 0.0, 0.0],
+                at: [5.0, 5.0, 0.0]
+            }
+        );
+    }
+}

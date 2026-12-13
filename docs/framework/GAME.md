@@ -100,3 +100,40 @@ does the same:
 
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).
+
+## Making peds and vehicles
+
+The game has no `CREATE_PED`. Its scripts create entities with async natives that return a
+task; the entity is in the task once the game finishes it, some frames later.
+`romevi-game/src/spawn.rs` does it the way vicehook found for this build (MIT, Ethan Aldrich:
+`external/vicehook`, `docs/SPAWNING.md` and `src/spawn.cpp`):
+
+- `VI_CREATE_PED_ASYNC` (`0x84FAC91ED5FE7B56`, `+0x4BC8CF0`), 14 cells: the 64-bit model key,
+  position, heading in degrees, `1, 0, 1`, an unread cell, a per-call number (0), `-15793149`,
+  `1`, two cells `0, 0`, and the calling program's token for the ped task type
+  (`0x50C400F33D4A0D55`).
+- `VI_CREATE_VEHICLE_ASYNC` (`0xE964952958DEF7B3`, `+0x4A80260`), 14 cells: a 96-byte block
+  (model at `+0x00`, `-1` at `+0x1C`, position at `+0x20`, heading at `+0x30`, flags `0x10100`
+  at `+0x38`, `-1.0` at `+0x54`), a cancel token (0), and the token for the vehicle task type
+  (`0xB160382E3F59FF92`).
+- The token: the thread's TLS array (`gs:[0x58]`) holds the game's block in one slot (searched,
+  0 to 127, then kept); its script context is at block `+0x1478`, and the context's method at
+  vtable `+0x20` gives the running program. The program's type ranges are 24-byte entries
+  (count `+0x144`, entries `+0x148`): `{module, _, first token, end}`; a module's type records,
+  136 bytes each with the type hash at `+0x10`, are at `[module + 0x30]`. The token is the
+  matching record's number.
+- The task is held with the engine's strong-handle helpers: pin `+0x381A110 (holder, task)`,
+  release `+0x205D410 (holder)`. The held task is found each frame through block `+0x1470` →
+  slots `[+0x1610]`, stride `[+0x161C]`, slot `(handle >> 4) & 0xFFFFFF`, low 56 bits. Status
+  byte `+0x12`: 3 running, 5 done; error at `+0x20`; the entity's two cells at `+0x28`.
+  A task is released only once done (an early release corrupts the heap); one not done after 300
+  frames stays held.
+
+Every read goes through the runtime's checked read and every call into the engine through the
+fault guard, so a wrong guess fails the creation, not the game. ROME VI has not run this in the
+game yet: the script program the framework's thread runs must have the create task types among
+its records, which vicehook's scripts did. If it does not, stand-ins are not made and the log
+says `this script program has no create task type`.
+
+Stand-ins are deleted with `DELETE_ENTITY`, which takes the entity by address: the DLL passes it
+the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`).

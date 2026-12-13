@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_server::{Server, ServerOptions};
-use romevi_session::{Connection, Motion, Pushed, Transform, resource::Event};
+use romevi_session::{Connection, Pushed, Transform, resource::Event};
 
 /// The game's motion rate (`romevi-client` session.rs).
 const SYNC_EVERY: Duration = Duration::from_millis(50);
@@ -94,10 +94,8 @@ fn main() {
         connection
             .synchronize(
                 epoch,
-                Motion {
-                    sequence,
-                    transform: Some(Transform::new([0.0, 0.0, 0.0], 0.0).unwrap()),
-                },
+                sequence,
+                Some(Transform::new([0.0, 0.0, 0.0], 0.0).unwrap()),
             )
             .unwrap();
         let next = started + SYNC_EVERY;

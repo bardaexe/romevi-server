@@ -68,9 +68,12 @@ reviewed one by one; the two known to crash are refused, and the list of refused
 
 ## What the game sends
 
-Only these, and nothing a server did not set up:
+Only these to the server, and nothing a server did not set up:
 
-- its player's motion, and that it reached free roam;
+- its player's state, every 50 ms: position, heading, velocity, gait and action flags, the
+  character's model, the vehicle and seat they are in (the vehicle's model, place, rotation and
+  velocity), the weapon in hand, health and its maximum, and where they aim; and that it
+  reached free roam;
 - the answer to a native the server ran, once, to the server that asked;
 - that it carried out a spawn the server ordered (the spawn's one-time token);
 - what the player did in a page: a callback the resource registered, at most 60 a second;
@@ -80,6 +83,14 @@ Only these, and nothing a server did not set up:
   word, never as a request to run something;
 - with legacy client scripts: events the resource's server script registered to take from
   games (`RegisterNetEvent`), at most 20 a second, and commands the player runs.
+
+To the portal, not through the server, unless the server's owner turned it off: telemetry, the
+player's position ten times a second, their actions, shots, and the server's orders the game
+carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself;
+it cannot read it, redirect it or add to it.
+
+What the server sends of other players (their state in views) only moves the framework's own
+stand-ins; a server's numbers never reach a native as an address.
 
 The game does not ask for a native, a function or a file to be run. It downloads what the
 server lists (a legacy resource's scripts, a page's files), each checked against its hash

@@ -11,4 +11,5 @@ pub mod image;
 pub mod natives;
 pub mod player;
 pub mod script;
+pub mod spawn;
 pub mod story;

@@ -120,9 +120,7 @@ impl Shared {
             if packet.sequence <= peer.sequence[lane] || now < peer.next[lane] {
                 return Err(Error::Rate);
             }
-            let payload = std::str::from_utf8(packet.payload).map_err(|_| Error::BadFrame)?;
-            let command = payload.split_whitespace().next();
-            if packet.lane != datagram::MOTION || !matches!(command, Some("SYNC" | "POLL")) {
+            if packet.lane != datagram::MOTION {
                 return Err(Error::BadFrame);
             }
             peer.sequence[lane] = packet.sequence;
@@ -135,17 +133,16 @@ impl Shared {
                 key,
                 packet.lane,
                 packet.sequence,
-                payload.to_owned(),
+                packet.payload.to_vec(),
             )
         };
-        let response = self.request_for(&member, &payload)?;
+        let response = self.sync(&member, &payload)?;
         if response.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
         let count =
             u8::try_from(response.len().div_ceil(datagram::CHUNK)).map_err(|_| Error::BadFrame)?;
         response
-            .as_bytes()
             .chunks(datagram::CHUNK)
             .enumerate()
             .map(|(index, payload)| {

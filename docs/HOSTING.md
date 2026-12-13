@@ -79,6 +79,19 @@ spawn points are all resources. It gives them these:
   `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player: the server orders
   their game to, and it does.
+- **Other players.** Each game sends its player's state 20 times a second (place,
+  movement, model, vehicle and seat, weapon, health, aim) and is sent the players within
+  250 m, as compact binary deltas. Each player near you appears in your game as a
+  stand-in that the game cannot hurt or push around on its own.
+- **The world.** Every game follows the server's clock and weather, has no police, and
+  has as many people and cars in the streets as you set:
+  `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
+  default, is the game's own density). On your server these replace each player's own
+  density setting. A change reaches every game within a few seconds.
+- **Telemetry.** Each player's game records what they do (positions, actions, shots, the
+  server's orders) and sends it straight to the ROME VI portal, where it is kept 90 days
+  for future anti-cheat work; it never passes through your server and you cannot read it.
+  `set telemetry off` turns it off on your server.
 - **Pages (NUI).** A resource's HTML page is drawn over each player's game, and its
   server script talks to it: `SendNUIMessage(player, data)`,
   `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.
@@ -95,9 +108,13 @@ spawn points are all resources. It gives them these:
 
 Event names starting `romevi:` belong to the server.
 
-Players cannot hurt each other through the server. Games do not report hits to it
-(protocol 12 removed that), so the server applies no damage between players: what one
-player's game does to another player's character stays in that game.
+Players cannot hurt each other through the server yet: the server applies no damage
+between players, and a stand-in cannot be hurt in the game that shows it.
+
+**Which games and servers talk.** A game and a server talk only when both speak the same
+protocol: this server speaks protocol 14 (players' state as binary views, `romevi:world`
+schema 2). Protocols 12 and 13 were never released; a game of protocol 13 or older is
+refused at the join with `ERROR version`, and so is a newer one.
 
 ## On a Linux machine (systemd)
 
@@ -827,11 +844,11 @@ and the fights between players' worlds (hostiles, hits, whose game runs the
 police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
 
-`endpoint_add_udp` enables authenticated, sequenced movement datagrams on the
-specified UDP port. The client negotiates this lane over TCP; its session
+`endpoint_add_udp` enables authenticated, sequenced datagrams for players' state
+(their games' syncs and the server's views) on the specified UDP port. The client negotiates this lane over TCP; its session
 credential authenticates packets and its TCP peer IP pins the source.
 Reconnect rotates the credential. Individual packets stay under 1200 bytes;
-larger snapshots are bounded fragments, and incomplete/old frames are discarded.
+larger views are bounded fragments, and incomplete/old frames are discarded.
 Sending backs off with delay/loss, and a three-second outage restores the reliable
 fallback. Login, resources, events, pages, character saves and economy remain on
 TCP; what the server sends a player on its own (events, page messages, natives)

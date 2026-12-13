@@ -15,11 +15,70 @@ fn join<'a>(shared: &'a Shared, frame: &str) -> Result<Member<'a>, Error> {
     shared.join(frame).map(|(member, _)| member)
 }
 
-fn sync(epoch: u64, sequence: u32, x: f32) -> String {
-    format!(
-        "SYNC {epoch} {sequence} {:08x} 00000000 00000000 00000000 00000000 00000000 00000000 0 0 - -",
-        x.to_bits()
-    )
+/// A full sync: a pose at `x`, with `combat` when given.
+fn sync_with(epoch: u64, sequence: u32, x: f32, combat: Option<(u16, u16)>) -> Vec<u8> {
+    let (health, flags) = combat.unwrap_or((0, 0));
+    let mut pose = romevi_session::Transform::new([x, 0.0, 0.0], 0.0)
+        .expect("pose")
+        .with_action(romevi_session::Action {
+            flags,
+            ..romevi_session::Action::default()
+        })
+        .expect("action");
+    if combat.is_some() {
+        pose = pose
+            .with_combat(Some(romevi_session::Combat {
+                weapon: 0,
+                health,
+                max_health: 200,
+                aim: None,
+            }))
+            .expect("combat");
+    }
+    romevi_session::state::Sync {
+        epoch,
+        sequence,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose)),
+    }
+    .encode(None)
+}
+
+fn sync(epoch: u64, sequence: u32, x: f32) -> Vec<u8> {
+    sync_with(epoch, sequence, x, None)
+}
+
+/// Send a sync as `member`; the view it is answered with.
+fn send(shared: &Shared, member: &Member<'_>, bytes: &[u8]) -> romevi_session::state::View {
+    let answer = shared
+        .sync(
+            &Requester {
+                id: member.id,
+                connection: member.connection,
+            },
+            bytes,
+        )
+        .expect("sync");
+    // Every view in these tests is read without a baseline: the syncs never confirm one.
+    romevi_session::state::View::decode(&answer, |_| None).expect("view")
+}
+
+/// Where the server keeps each player, in join order.
+fn positions(shared: &Shared) -> Vec<f32> {
+    shared
+        .lobby
+        .lock()
+        .unwrap()
+        .players
+        .values()
+        .map(|player| {
+            player
+                .motion
+                .and_then(|m| m.transform)
+                .map_or(f32::NAN, |pose| pose.position()[0])
+        })
+        .collect()
 }
 
 #[test]
@@ -37,7 +96,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
         "JOIN 10 guest guest -",
         "JOIN 11 guest guest -",
         "JOIN 12 guest guest -",
-        "JOIN 14 guest guest -",
+        "JOIN 13 guest guest -",
+        "JOIN 15 guest guest -",
         "JOIN 3 guest guest -",
     ] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
@@ -178,83 +238,49 @@ fn members_get_checked_motion_and_only_nearby_players() {
             .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
     }
-    lobby
-        .request(&near, &sync(epoch, 1, 0.0))
-        .expect("near pose");
-    lobby
-        .request(&far, &sync(epoch, 1, 500.0))
-        .expect("far pose");
-    lobby
-        .request(&other, &sync(epoch, 1, 50.0))
-        .expect("other pose");
+    send(lobby, &near, &sync(epoch, 1, 0.0));
+    send(lobby, &far, &sync(epoch, 1, 500.0));
+    send(lobby, &other, &sync(epoch, 1, 50.0));
 
-    // When: each asks for the world.
-    let seen = |member: &Member<'_>| {
-        parse_snapshot(&lobby.request(member, "POLL").expect("poll"))
-            .expect("wire")
-            .players
-            .iter()
-            .filter(|player| player.motion.is_some())
-            .map(|player| player.name.clone())
+    // When: each sends its state again and reads its view.
+    let names = |ids: Vec<PlayerId>| {
+        let lobby = lobby.lobby.lock().unwrap();
+        ids.iter()
+            .map(|id| lobby.players[id].name.clone())
             .collect::<Vec<_>>()
     };
+    let seen = |member: &Member<'_>, x: f32| {
+        names(
+            send(lobby, member, &sync(epoch, 2, x))
+                .players
+                .iter()
+                .filter(|(_, pose)| pose.is_some())
+                .map(|(id, _)| *id)
+                .collect(),
+        )
+    };
 
-    // Then: members see themselves and players within the radius;
-    // inspection sees everyone.
-    assert_eq!(seen(&near), ["near", "other"]);
-    assert_eq!(seen(&far), ["far"]);
-    assert_eq!(seen(&other), ["near", "other"]);
+    // Then: members see the players within range, nearest first, and never themselves.
+    assert_eq!(seen(&near, 0.0), ["other"]);
+    assert!(seen(&far, 500.0).is_empty());
+    assert_eq!(seen(&other, 50.0), ["near"]);
 
     // And: an impossible jump is not stored.
-    lobby.request(&near, &sync(epoch, 2, 5000.0)).expect("jump");
-    let positions: Vec<f32> = parse_snapshot(&lobby.state(None).expect("state"))
-        .expect("wire")
-        .players
-        .iter()
-        .map(|player| {
-            player
-                .motion
-                .and_then(|m| m.transform)
-                .expect("pose")
-                .position()[0]
-        })
-        .collect();
-    assert_eq!(positions, [0.0, 500.0, 50.0]);
+    send(lobby, &near, &sync(epoch, 3, 5000.0));
+    assert_eq!(positions(lobby), [0.0, 500.0, 50.0]);
 
     // And: a member that has not loaded the current world sees nobody.
     let late = join(lobby, &format!("JOIN {VERSION} guest late -")).expect("late");
-    assert!(seen(&late).is_empty());
-}
-
-/// A `SYNC` whose pose carries health, wanted level and action flags.
-fn sync_fighting(epoch: u64, sequence: u32, x: f32, health: u16, wanted: u8, flags: u16) -> String {
-    let pose = romevi_session::Transform::new([x, 0.0, 0.0], 0.0)
-        .expect("pose")
-        .with_action(romevi_session::Action {
-            flags,
-            ..romevi_session::Action::default()
-        })
-        .expect("action")
-        .with_combat(Some(romevi_session::Combat {
-            wanted,
-            weapon: 0,
-            health,
-            aim: None,
-        }))
-        .expect("combat");
-    let mut frame = format!("SYNC {epoch}");
-    Motion {
-        sequence,
-        transform: Some(pose),
-    }
-    .write(' ', &mut frame)
-    .expect("ascii");
-    frame
+    assert!(send(lobby, &late, &sync(epoch, 1, 0.0)).players.is_empty());
+    // And: STATE is the roster, without anyone's state.
+    let roster = parse_snapshot(&lobby.state(None).expect("state")).expect("wire");
+    assert_eq!(roster.players.len(), 4);
+    assert!(roster.players.iter().all(|player| player.motion.is_none()));
 }
 
 #[test]
-fn the_server_keeps_health_and_wanted_levels_and_crimes_done_together() {
-    // Given: a and b stand together, unhurt and not wanted; b is aiming.
+fn the_server_keeps_health_and_shows_its_own() {
+    // Given: a and b stand together, unhurt.
     let server = bind(4);
     let lobby = &server.shared;
     let a = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
@@ -267,43 +293,23 @@ fn the_server_keeps_health_and_wanted_levels_and_crimes_done_together() {
             .request(member, &format!("LOADED {epoch} free-roam"))
             .expect("loaded");
     }
-    lobby
-        .request(&a, &sync_fighting(epoch, 1, 0.0, 200, 0, 0))
-        .expect("a");
-    lobby
-        .request(
-            &b,
-            &sync_fighting(epoch, 1, 10.0, 200, 0, romevi_session::action::AIMING),
-        )
-        .expect("b aims");
-    let combat = |member: &Member<'_>, of: PlayerId| {
-        parse_snapshot(&lobby.request(member, "POLL").expect("state"))
-            .expect("wire")
+    send(lobby, &a, &sync_with(epoch, 1, 0.0, Some((200, 0))));
+    send(lobby, &b, &sync_with(epoch, 1, 10.0, Some((200, 0))));
+    let health_of_a = |sequence: u32| {
+        send(lobby, &b, &sync_with(epoch, sequence, 10.0, Some((200, 0))))
             .players
             .iter()
-            .find(|player| player.id == of)
-            .and_then(|player| player.motion?.transform?.combat())
+            .find(|(id, _)| *id == a.id)
+            .and_then(|(_, sample)| sample.as_ref()?.combat)
             .expect("combat")
+            .health
     };
 
     // When: a's own world hurts it, and its game then claims full health at once.
-    lobby
-        .request(&a, &sync_fighting(epoch, 2, 0.0, 120, 0, 0))
-        .expect("a is hurt");
-    lobby
-        .request(&a, &sync_fighting(epoch, 3, 0.0, 200, 0, 0))
-        .expect("a claims full health");
-    // Then: a's health is the server's, risen only as fast as it may.
-    assert!(combat(&a, a.id).health < 200);
-    assert_eq!(combat(&b, a.id).health, combat(&a, a.id).health);
-
-    // When: a's wanted level rises while b, who just aimed, stands near.
-    lobby
-        .request(&a, &sync_fighting(epoch, 4, 0.0, 200, 3, 0))
-        .expect("a's crime");
-    // Then: the crime is b's too, and b's game is told.
-    assert_eq!(combat(&a, a.id).wanted, 3);
-    assert_eq!(combat(&b, b.id).wanted, 3);
+    send(lobby, &a, &sync_with(epoch, 2, 0.0, Some((120, 0))));
+    send(lobby, &a, &sync_with(epoch, 3, 0.0, Some((200, 0))));
+    // Then: b is shown a's health as the server keeps it, risen only as fast as it may.
+    assert!(health_of_a(2) < 200);
 }
 
 #[test]
