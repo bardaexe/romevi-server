@@ -14,8 +14,8 @@
 //! - **Detail.** Weapon, relationship group, maximum health, invincibility and freezing are the
 //!   server's word, applied to every copy.
 //! - **Relationship groups.** The server's table (`romevi:relationships`) is applied with
-//!   `SET_RELATIONSHIP_BETWEEN_GROUPS`; every game puts other players' stand-ins in the game's
-//!   `PLAYER` group.
+//!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
+//!   game puts other players' stand-ins in the game's `PLAYER` group.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex};
@@ -38,9 +38,13 @@ const RELATIONSHIPS: &str = "romevi:relationships";
 const ARRIVED: f32 = 1.5;
 /// A task is not checked for its end before it has run this long.
 const SETTLE: Duration = Duration::from_millis(500);
+/// `TASK_GO_TO_COORD_ANY_MEANS`'s script task, as `GET_SCRIPT_TASK_STATUS` names it.
+const GO_TO_TASK: i32 = 0x51;
+/// `GET_SCRIPT_TASK_STATUS`: the ped is not running that script task.
+const NO_TASK: i64 = 7;
 
-/// The server's relationship table: `(relation, group, other)`.
-type Relations = Vec<(u8, u32, u32)>;
+/// The server's relationship table: its groups' hashes, and `(relation, group, other)`.
+type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
 
 /// This game's copy of a shared ped.
 struct Copy {
@@ -77,7 +81,15 @@ pub(crate) fn read_relations(event: &Event) -> Option<Relations> {
     }
     let body = event.args.first()?;
     let relations = body.get("relations")?.as_array()?;
-    Some(
+    let mut groups: Vec<u32> = body
+        .get("groups")
+        .and_then(Value::as_object)
+        .map(|groups| groups.keys().filter_map(|hash| hash.parse().ok()).collect())
+        .unwrap_or_default();
+    groups.sort_unstable();
+    groups.dedup();
+    Some((
+        groups,
         relations
             .iter()
             .filter_map(|row| {
@@ -90,7 +102,7 @@ pub(crate) fn read_relations(event: &Event) -> Option<Relations> {
                 ))
             })
             .collect(),
-    )
+    ))
 }
 
 /// The session thread's share: the server's relationship table.
@@ -314,8 +326,9 @@ fn start(game: &Game, me: Option<PlayerId>, ped: &Value, task: &Task) -> bool {
                 &[ped, handle(car), json!(0), json!(0), json!(0), json!(0)],
             )
         }
-        // This build's table has no animation task a script can start with a dictionary's
-        // name: the task is told ended at once (`ended`).
+        // This build has no TASK_PLAY_ANIM: its one animation task is
+        // `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a struct not mapped yet
+        // (docs/design/NATIVES-TRACED.md). The task is told ended at once (`ended`).
         Task::Animation { .. } => true,
         Task::Combat { target: id } => {
             let Some(other) = target(game, me, *id) else {
@@ -339,7 +352,10 @@ fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) ->
         Task::GoTo { to, .. } => {
             let to = to.map(f32::from_bits);
             let d: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
+            // Or the game no longer runs it (given up, or taken over).
             d <= ARRIVED
+                || game.int("GET_SCRIPT_TASK_STATUS", &[ped.clone(), json!(GO_TO_TASK)])
+                    == Some(NO_TASK)
         }
         Task::EnterVehicle { vehicle, .. } => crate::vehicles::local(*vehicle).is_some_and(|car| {
             game.bool(
@@ -376,14 +392,18 @@ fn apply(
         );
     }
     if detail.group != 0 && before.is_none_or(|b| b.group != detail.group) {
+        // A group the game does not have yet takes nobody: it is added first (it adds or
+        // finds, so a group already there is kept).
+        game.run("ADD_RELATIONSHIP_GROUP", &[json!(detail.group)]);
         game.run(
             "SET_PED_RELATIONSHIP_GROUP_HASH",
             &[ped.clone(), json!(detail.group)],
         );
     }
     if detail.weapon != 0 && before.is_none_or(|b| b.weapon != detail.weapon) {
-        // Giving a weapon has no traced native in this build: the one the ped holds is
-        // selected if it has it.
+        // This build gives a weapon only by a script task (`VI_GIVE_ITEM_TO_PED_ASYNC`, with a
+        // task-type token, docs/design/NATIVES-TRACED.md), which `romevi_game::spawn` does not
+        // run yet: the one the ped holds is selected if it has it.
         game.run(
             "SET_CURRENT_PED_WEAPON",
             &[
@@ -429,7 +449,11 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
     if peds.relations != peds.applied_relations
         && let Some(relations) = peds.relations.clone()
     {
-        for (relation, group, other) in &relations {
+        let (groups, table) = &relations;
+        for group in groups {
+            game.run("ADD_RELATIONSHIP_GROUP", &[json!(group)]);
+        }
+        for (relation, group, other) in table {
             game.run(
                 "SET_RELATIONSHIP_BETWEEN_GROUPS",
                 &[json!(relation), json!(group), json!(other)],
@@ -636,7 +660,10 @@ mod tests {
             vec![json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], [0, 1, 1], ["x"]]})],
         )
         .unwrap();
-        assert_eq!(read_relations(&event), Some(vec![(5, 1, 2), (0, 1, 1)]));
+        assert_eq!(
+            read_relations(&event),
+            Some((vec![1], vec![(5, 1, 2), (0, 1, 1)]))
+        );
         let other = Event::new("romevi:damage", vec![json!({})]).unwrap();
         assert_eq!(read_relations(&other), None);
     }
