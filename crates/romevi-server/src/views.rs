@@ -74,7 +74,8 @@ pub(crate) struct Candidate {
 
 /// What a view of `me` at `at` may carry of the registry: what `me`'s game simulates and where
 /// `me` sits, then every entity within [`ENTITY_LEAVE_RADIUS`] (the view keeps those within its
-/// radii). Taken under the world's lock; the view is made from it after.
+/// radii); only those of `me`'s routing bucket (`crate::buckets`). Taken under the world's lock;
+/// the view is made from it after.
 pub(crate) fn candidates(
     me: PlayerId,
     at: Option<Transform>,
@@ -83,14 +84,16 @@ pub(crate) fn candidates(
     let Some(at) = at.map(Transform::position) else {
         return Vec::new();
     };
+    let bucket = registry.routing.bucket_of(me);
     let mine: BTreeSet<EntityId> = registry
         .simulated_by(me)
         .into_iter()
         .chain(registry.seat_of(me).map(|(id, _)| id))
+        .filter(|id| registry.get(*id).is_some_and(|e| e.bucket == bucket))
         .collect();
     let near = registry
         .near(at, ENTITY_LEAVE_RADIUS)
-        .filter(|entity| !mine.contains(&entity.id))
+        .filter(|entity| entity.bucket == bucket && !mine.contains(&entity.id))
         .filter(|entity| {
             let distance = between(at, entity.position());
             distance <= radii(entity.kind).1

@@ -38,8 +38,8 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, address, players, resources, voice, uptime, and what synchronisation costs |
-| `players` | Who is on: their ids, names, admins, reconnecting players and portal account ids |
+| `status` | Name, address, players, resources, voice, uptime, what synchronisation costs, and the routing buckets open besides 0 |
+| `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |

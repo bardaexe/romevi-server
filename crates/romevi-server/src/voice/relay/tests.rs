@@ -6,7 +6,35 @@ fn player(id: u64, x: f32, world: u64) -> Presence {
         id,
         position: [x, 0.0, 0.0],
         world,
+        bucket: 0,
     }
+}
+
+#[test]
+fn voices_carry_only_within_a_routing_bucket() {
+    let mut relay = Relay::new(30.0).unwrap();
+    let instanced = Presence {
+        bucket: 7,
+        ..player(3, 5.0, 1)
+    };
+    relay.update(&[player(1, 0.0, 1), player(2, 10.0, 1), instanced]);
+    let now = Instant::now();
+    relay.answer(1, "VOICE 1 AQ==", now).unwrap();
+    assert_eq!(
+        parse_reply(&relay.answer(2, "VOICES", now).unwrap()).unwrap()[0].speaker,
+        1
+    );
+    // Standing between them, in another bucket: they hear nothing, and are not heard.
+    assert_eq!(relay.answer(3, "VOICES", now).unwrap(), "VOICES 0");
+    relay.answer(3, "VOICE 1 AQ==", now).unwrap();
+    assert_eq!(relay.answer(1, "VOICES", now).unwrap(), "VOICES 0");
+    // Back in bucket 0, the next words reach them.
+    relay.update(&[player(1, 0.0, 1), player(2, 10.0, 1), player(3, 5.0, 1)]);
+    relay.answer(1, "VOICE 2 AQ==", now).unwrap();
+    assert_eq!(
+        parse_reply(&relay.answer(3, "VOICES", now).unwrap()).unwrap()[0].speaker,
+        1
+    );
 }
 
 #[test]

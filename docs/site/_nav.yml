@@ -49,6 +49,7 @@
         - developers/peds-and-objects.md
         - developers/explosions-and-fire.md
         - developers/streets.md
+        - developers/routing-buckets.md
     - title: Moving over
       pages:
         - developers/porting.md

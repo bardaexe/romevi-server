@@ -793,14 +793,30 @@ fn help(shared: &Shared, about: Option<&str>) {
 }
 
 fn status(shared: &Shared) {
-    let (players, reconnecting) = {
+    let (players, reconnecting, buckets) = {
         let lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
         let playing = lobby
             .seats
             .values()
             .filter(|s| s.left.is_none() && s.connection != 0)
             .count();
-        (playing, lobby.seats.len() - playing)
+        // The routing buckets other than 0, with how many players each has.
+        let buckets: Vec<(u32, usize)> = lobby
+            .entities
+            .routing
+            .open_buckets()
+            .into_iter()
+            .filter(|b| *b != 0)
+            .map(|b| {
+                let inside = lobby
+                    .players
+                    .keys()
+                    .filter(|id| lobby.entities.routing.bucket_of(**id) == b)
+                    .count();
+                (b, inside)
+            })
+            .collect();
+        (playing, lobby.seats.len() - playing, buckets)
     };
     let catalog = shared
         .console
@@ -836,6 +852,22 @@ fn status(shared: &Shared) {
             "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each",
             each / 1000,
             locked / 1000
+        ));
+    }
+    if !buckets.is_empty() {
+        const SHOWN: usize = 8;
+        let mut listed: Vec<String> = buckets
+            .iter()
+            .take(SHOWN)
+            .map(|(b, inside)| format!("{b} ({inside})"))
+            .collect();
+        if buckets.len() > SHOWN {
+            listed.push(format!("{} more", buckets.len() - SHOWN));
+        }
+        say(&format!(
+            "  buckets     {} open besides 0 · {}",
+            buckets.len(),
+            listed.join(", ")
         ));
     }
     say(&format!(
@@ -939,8 +971,12 @@ fn players(shared: &Shared) {
             .account
             .as_deref()
             .map_or_else(String::new, |a| paint(DIM, &format!("  account {a}")));
+        let bucket = match lobby.entities.routing.bucket_of(*id) {
+            0 => String::new(),
+            b => paint(YELLOW, &format!(" bucket {b}")),
+        };
         say(&format!(
-            "  {:>3}  {name:<20}{admin}{state}{account}",
+            "  {:>3}  {name:<20}{admin}{state}{bucket}{account}",
             id.get()
         ));
     }

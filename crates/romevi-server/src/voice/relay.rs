@@ -18,6 +18,8 @@ pub struct Presence {
     pub id: u64,
     pub position: [f32; 3],
     pub world: u64,
+    /// The routing bucket: voices carry only within one.
+    pub bucket: u32,
 }
 
 #[derive(Default)]
@@ -72,7 +74,7 @@ impl Relay {
             self.roster.insert(player.id, *player);
             if previous
                 .get(&player.id)
-                .is_none_or(|old| old.world != player.world)
+                .is_none_or(|old| old.world != player.world || old.bucket != player.bucket)
             {
                 self.states.remove(&player.id);
             }
@@ -164,6 +166,7 @@ impl Relay {
 
 fn near(a: Presence, b: Presence, radius: f32) -> bool {
     a.world == b.world
+        && a.bucket == b.bucket
         && a.position
             .iter()
             .zip(b.position)

@@ -21,6 +21,9 @@ pub(crate) enum Outgoing {
     Events(Vec<String>),
     /// Packets, one a line, at most `packet::MAX_PACKET` bytes.
     Packets(Vec<u8>),
+    /// The player's world changed (their routing bucket, or its time, weather or population):
+    /// the stream sends `romevi:world` again (`crate::buckets`).
+    World,
 }
 
 /// To a player: the answer to their command, as text.

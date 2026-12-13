@@ -48,6 +48,9 @@ const PROPOSE_AGAIN: Duration = Duration::from_secs(5);
 const OUT_FOR: Duration = Duration::from_millis(500);
 /// Orders kept between frames.
 const KEPT: usize = 64;
+/// A car of the player's own let go of this shortly before the player changed routing bucket
+/// left their view because of the change: it goes.
+const RELEASED_WITHIN: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Order {
@@ -129,6 +132,10 @@ struct Vehicles {
     out: Option<(Instant, bool)>,
     /// The session ended: copies go.
     reset: bool,
+    /// Cars of the player's own let go of when they left the view, and when (the latest few).
+    released: VecDeque<(u128, Instant)>,
+    /// The player changed routing bucket: what this game brought in is the old bucket's.
+    moved: bool,
 }
 
 static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);
@@ -169,6 +176,15 @@ pub(crate) fn clear() {
         vehicles.outgoing.clear();
         vehicles.reports.clear();
         vehicles.reset = true;
+    }
+}
+
+/// The player is in another routing bucket now (`romevi:world` names it): the copies of the
+/// cars they brought in stay in the old bucket's world, so they go when they leave the view,
+/// and those let go of just before go too. Taken up with the next frame.
+pub(crate) fn moved() {
+    if let Ok(mut vehicles) = VEHICLES.lock() {
+        vehicles.moved = true;
     }
 }
 
@@ -372,9 +388,13 @@ pub(crate) fn tick(
         vehicles.reports.clear();
         (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
         vehicles.reset = false;
+        vehicles.released.clear();
         if !shown {
             return;
         }
+    }
+    if std::mem::take(&mut vehicles.moved) {
+        leave_bucket(game, vehicles, Instant::now());
     }
     let ped = reading.map(|reading| reading.ped.clone());
     carry_out(game, vehicles, ped.as_ref(), reading);
@@ -392,6 +412,10 @@ pub(crate) fn tick(
         {
             if copy.adopted {
                 vehicles.kept.insert(guid);
+                if vehicles.released.len() == KEPT {
+                    vehicles.released.pop_front();
+                }
+                vehicles.released.push_back((guid, Instant::now()));
             } else {
                 game.delete(guid);
             }
@@ -499,6 +523,30 @@ pub(crate) fn tick(
     if let (Some(me), Some(reading)) = (me, reading) {
         seat(game, vehicles, me, entities, reading);
     }
+}
+
+/// The player changed routing bucket: every copy is the old bucket's, the cars they brought in
+/// too (gone when they leave the view, not kept), and those let go of within
+/// [`RELEASED_WITHIN`] before `now` left with the change: they go now.
+fn leave_bucket(game: &Game, vehicles: &mut Vehicles, now: Instant) {
+    for guid in left_behind(vehicles, now) {
+        game.delete(guid);
+    }
+}
+
+/// What [`leave_bucket`] deletes, with the copies marked as the old bucket's.
+fn left_behind(vehicles: &mut Vehicles, now: Instant) -> Vec<u128> {
+    for copy in vehicles.copies.values_mut() {
+        copy.adopted = false;
+    }
+    let mut gone = Vec::new();
+    for (guid, at) in std::mem::take(&mut vehicles.released) {
+        if now.saturating_duration_since(at) <= RELEASED_WITHIN {
+            vehicles.kept.remove(&guid);
+            gone.push(guid);
+        }
+    }
+    gone
 }
 
 /// The server's answers and orders.
@@ -790,5 +838,35 @@ mod tests {
             None
         );
         assert_eq!(read(&event("romevi:damage", json!({}))), None);
+    }
+
+    #[test]
+    fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
+        let copy = |adopted| Copy {
+            model: 1,
+            body: Body::Live(0xAB),
+            adopted,
+            simulating: Some(true),
+            generation: 1,
+            wrecked: false,
+        };
+        let then = Instant::now();
+        let now = then + Duration::from_secs(60);
+        let mut vehicles = Vehicles::default();
+        let id = |n: u64| EntityId::new(1_048_576 + n).unwrap();
+        vehicles.copies.insert(id(0), copy(true));
+        vehicles.copies.insert(id(1), copy(false));
+        // Let go of as the change came (its view dropped it first), and long before it.
+        vehicles.kept.extend([0x10, 0x20, 0x30]);
+        vehicles.released.push_back((0x10, then));
+        vehicles
+            .released
+            .push_back((0x20, then + Duration::from_millis(59_900)));
+        let gone = left_behind(&mut vehicles, now);
+        assert_eq!(gone, [0x20]);
+        assert!(vehicles.copies.values().all(|copy| !copy.adopted));
+        assert!(!vehicles.kept.contains(&0x20));
+        assert!(vehicles.kept.contains(&0x10) && vehicles.kept.contains(&0x30));
+        assert!(vehicles.released.is_empty());
     }
 }

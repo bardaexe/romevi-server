@@ -1,6 +1,10 @@
 //! The server's world settings as a game holds them: the clock, the weather, how full the
 //! streets are and whether the game sends telemetry. They arrive as the event `romevi:world`
 //! (schema 2) when the push stream opens, every minute, and when the server's settings change.
+//! On a server with routing buckets (worlds side by side), the clock, weather and population are
+//! the player's bucket's: the event comes again at once when the player changes bucket or a
+//! resource changes theirs, and names the bucket (`bucket`, absent for bucket 0) and whether its
+//! clock stands still (`frozen`, absent when it runs).
 use crate::{Error, resource::Event};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -24,6 +28,16 @@ pub struct Environment {
     pub traffic: f32,
     /// Whether the game sends telemetry to the portal (the server owner may only turn it off).
     pub telemetry: bool,
+    /// The player's routing bucket; 0, the default world, when absent.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub bucket: u32,
+    /// The clock stands still at `seconds` (a resource froze the bucket's time).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub frozen: bool,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 impl Environment {
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
@@ -80,6 +94,12 @@ mod tests {
         let good = serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":0,"revision":1,"crowd":3.0,"traffic":-1.0,"telemetry":true});
         assert_eq!(Environment::parse(&good).unwrap().population(), (1.5, 0.0));
         assert!(Environment::parse(&serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":86400,"weather":0,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true})).is_err());
+        // A routing bucket's: its number, and a clock that stands still.
+        let bucket = serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":7,"revision":1,"crowd":0.0,"traffic":0.0,"telemetry":true,"bucket":3,"frozen":true});
+        let parsed = Environment::parse(&bucket).unwrap();
+        assert_eq!((parsed.bucket, parsed.frozen, parsed.weather), (3, true, 7));
+        assert_eq!(Environment::parse(&good).unwrap().bucket, 0);
+        assert!(!Environment::parse(&good).unwrap().frozen);
         // Schema 1 (protocol 13) had no population or telemetry.
         assert!(Environment::parse(&serde_json::json!({"schema":1,"id":"a".repeat(32),"seconds":0,"weather":0,"revision":1})).is_err());
     }
@@ -99,6 +119,8 @@ mod contention_tests {
             crowd: 1.0,
             traffic: 1.0,
             telemetry: true,
+            bucket: 0,
+            frozen: false,
         };
         let mut update = ENVIRONMENT.lock().unwrap();
         *update = Some(expected.clone());

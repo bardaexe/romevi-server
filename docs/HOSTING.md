@@ -446,7 +446,7 @@ again unless it ended.
 | `romevi:pickingUp` | the player | `{pickup, model}`: cancellable |
 | `romevi:pickupCollected` | the player | `{pickup, model}` |
 | `romevi:pickupRespawned` | `0` | `{pickup}` |
-| `romevi:entityRemoved` | `0` | `{entity, reason}`; also `resource-stopped`, `dead` for a ped dead for `ped_dead_remove_seconds`, and `collected` for a pickup without a respawn |
+| `romevi:entityRemoved` | `0` | `{entity, reason}`; also `resource-stopped`, `dead` for a ped dead for `ped_dead_remove_seconds`, `collected` for a pickup without a respawn, and `bucket-closed` for one of a closed routing bucket |
 | `romevi:entitySimulatorChanged` | the new simulator, or `0` | as for vehicles |
 
 `examples/resources/[examples]/compound` puts three guards on patrol in their own group (they
@@ -561,6 +561,47 @@ world's lock.
 **Not tried in the game.** How the game is asked for its own pedestrians and cars (it gives no
 list of them: a game looks around its player with `GET_CLOSEST_PED` and `GET_CLOSEST_VEHICLE`),
 whether that finds them all, and how the deletions in other players' cells look.
+
+### Routing buckets
+
+Resources keep worlds side by side on one server, as FiveM's routing buckets. Bucket 0 is the
+default world: every player starts there, every entity a resource makes is there, its time and
+weather are the server's (`world_weather`), and it never closes. Any other bucket (1 to
+4294967295) opens when a player or entity is put in it or a resource sets one of its settings,
+starting with bucket 0's time and weather of that moment. In each bucket, separately: the
+players a game is sent, voice, vehicles, peds, objects and pickups (seen, simulated, sat in and
+taken only by its players), the street population, time and weather, and hits, explosions,
+fire and peds' targets. An entity a player's game brings in is in that player's bucket.
+
+A player moved to another bucket leaves their seat, hands what their game simulated to the old
+bucket's games and stops burning; their game is sent the new bucket's `romevi:world` at once
+and drops the old bucket's players and entities. A bucket nobody has been in for
+`routing_bucket_idle_seconds` (300; 0 never) closes as `DeleteRoutingBucket` closes it: its
+players go to bucket 0 and its entities leave the world.
+
+```cfg
+set routing_bucket_idle_seconds 300
+```
+
+| Function | Does |
+|---|---|
+| `SetPlayerRoutingBucket(player, bucket)` / `GetPlayerRoutingBucket(player)` | The player's bucket |
+| `SetEntityRoutingBucket(entity, bucket)` / `GetEntityRoutingBucket(entity)` | A vehicle's, ped's or object's (a player's id: the player's) |
+| `SetRoutingBucketPopulationEnabled(bucket, on)` | Street population on (the default) or off; off, its street entities leave at once and its games' crowd and traffic are 0 |
+| `SetRoutingBucketEntityLockdownMode(bucket, mode)` | `inactive` (the default), `relaxed` (no car a game drives in from traffic), `strict` (nor its street population) |
+| `SetRoutingBucketWeather(bucket, hash)` / `GetRoutingBucketWeather(bucket)` | Its weather (not for bucket 0) |
+| `SetRoutingBucketTime(bucket, hour, minute)` / `GetRoutingBucketTime(bucket)` | Its time of day, which runs on at 30 times real time (not for bucket 0) |
+| `FreezeRoutingBucketTime(bucket, frozen)` | Stops or starts its clock (not for bucket 0) |
+| `DeleteRoutingBucket(bucket)` | Closes it (not bucket 0); `false` when it was not open |
+| `GetRoutingBuckets()` / `GetPlayersInRoutingBucket(bucket)` | The open buckets, 0 first / its players |
+
+| Event | `source` | Data |
+|---|---|---|
+| `routingBucketClosed` | `0` | the bucket's number: deleted, or closed with nobody in it |
+| `romevi:entityRemoved` | `0` | `{entity, reason}`; `bucket-closed` for an entity of a closed bucket |
+
+The console's `status` lists the open buckets with their players, and `players` each player's
+bucket. **Not tried in the game.** How a game looks when its player changes bucket.
 
 ## On a Linux machine (systemd)
 

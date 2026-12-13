@@ -31,6 +31,7 @@ pub(super) fn failure(refusal: Refusal) -> mlua::Error {
         Refusal::State => "not a valid state (model, position or number)",
         Refusal::NotYours => "another game populates that part of the streets",
         Refusal::Duplicate => "the streets have it already",
+        Refusal::Bucket => "they are in different routing buckets",
     })
 }
 
@@ -191,6 +192,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     seats(lua, world)?;
     super::peds::install(name, lua, world)?;
     super::objects::install(name, lua, world)?;
+    super::buckets::install(lua, world)?;
     Ok(())
 }
 

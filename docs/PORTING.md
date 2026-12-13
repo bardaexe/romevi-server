@@ -246,6 +246,18 @@ creates in one player's game (`VI_CREATE_VEHICLE_ASYNC` through `InvokeNative`; 
 world for everyone. Keep in the server script who has what; hand a game only handles that
 game gave you.
 
+### Routing buckets
+
+FiveM's routing bucket calls (`SetPlayerRoutingBucket`, `SetEntityRoutingBucket`, their
+getters, `SetRoutingBucketPopulationEnabled`, `SetRoutingBucketEntityLockdownMode`) take the
+same arguments. Two differences change ports: a bucket nobody is in closes after
+`routing_bucket_idle_seconds` (300 by default) and **its entities are deleted**; and time and
+weather are each bucket's, kept by the server and sent to its games, so a weather sync resource
+becomes `SetRoutingBucketTime`, `SetRoutingBucketWeather` and `FreezeRoutingBucketTime` (bucket
+0 follows `world_weather`). Also there: `DeleteRoutingBucket`, `GetRoutingBuckets`,
+`GetPlayersInRoutingBucket` and the `routingBucketClosed` event
+([Routing buckets](HOSTING.md#routing-buckets)).
+
 ### Data
 
 ```lua

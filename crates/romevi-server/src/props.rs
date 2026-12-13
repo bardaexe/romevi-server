@@ -72,6 +72,8 @@ pub(crate) fn may_take(
         .entities
         .get(entity)
         .filter(|e| e.object().is_some_and(|o| o.role == Role::Pickup))
+        // A pickup of another routing bucket is not in this player's world.
+        .filter(|e| e.bucket == lobby.entities.routing.bucket_of(player))
         .ok_or(Refusal::Unknown)?;
     if pickup
         .object()

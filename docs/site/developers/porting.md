@@ -2,7 +2,7 @@
 title: Porting from FiveM
 description: What each FiveM idea becomes on ROME VI, how to move client logic to the server, compatibility mode, and a checklist.
 audience: developers
-order: 16
+order: 17
 section: Moving over
 ---
 
@@ -46,6 +46,8 @@ Read [How a ROME VI resource works](index.md) first if you have not.
 | `GetHashKey(model)` for `CreateVehicle`, `RequestModel`, `GetEntityModel` comparisons | The model's name itself, or `GetModelKey(name)`: GTA VI's model keys are 64-bit |
 | Entity handles are numbers | Handles are strings from a native, for one player's game. `nil` is no entity |
 | State bags | A table in the server script |
+| Routing buckets (`SetPlayerRoutingBucket`, `SetEntityRoutingBucket`, population, lockdown) | The same calls. A bucket nobody is in closes after `routing_bucket_idle_seconds` and its entities are deleted; time and weather are set per bucket on the server ([Routing buckets](routing-buckets.md#coming-from-fivem)) |
+| A weather or time sync resource (vSync and the like) | Gone: the server sends each game its bucket's time and weather. `SetRoutingBucketTime`, `SetRoutingBucketWeather`, `FreezeRoutingBucketTime` for a bucket other than 0; `world_weather` for bucket 0 |
 | `data_file`, `stream/`, maps, loading screens | Not there: resources stream no game assets |
 | JavaScript and C# | Lua only |
 

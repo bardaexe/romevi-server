@@ -33,6 +33,7 @@ pub mod console;
 mod resources;
 pub use resources::Assets;
 mod blasts;
+mod buckets;
 pub mod config;
 mod datagrams;
 pub mod discovery;
@@ -791,17 +792,24 @@ impl Shared {
             wire.write(&format!("EVENTS {}", relations.token()?))?;
         }
         let mut clock: Option<Instant> = None;
-        let mut sent: Option<world::Settings> = None;
+        let mut sent = None;
+        let mut again = false;
         loop {
-            // The owner's settings are read again at least every ping: a change reaches every
-            // game within one.
+            // The owner's settings and the player's bucket are read again at least every ping:
+            // a change reaches every game within one, and a bucket's at once (`World`).
             let settings = self.world_settings();
-            if clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY) || sent != Some(settings) {
+            let (place, stamp) = self.place_of(id);
+            if again
+                || clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY)
+                || sent != Some((settings, stamp))
+            {
                 if let Some(world) = self.world.get() {
-                    wire.write(&format!("EVENTS {}", world.event(settings)?.token()?))?;
+                    let event = world.event_in(settings, &place)?;
+                    wire.write(&format!("EVENTS {}", event.token()?))?;
                 }
                 clock = Some(Instant::now());
-                sent = Some(settings);
+                sent = Some((settings, stamp));
+                again = false;
             }
             let next = pushed.recv_timeout(push::PING_EVERY);
             match next {
@@ -811,6 +819,7 @@ impl Shared {
                 Ok(resources::Outgoing::Packets(bytes)) => {
                     wire.write_with_bytes(&format!("DATA {}", bytes.len()), &bytes)?
                 }
+                Ok(resources::Outgoing::World) => again = true,
                 Err(RecvTimeoutError::Timeout) => {
                     let held = {
                         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
@@ -1306,10 +1315,13 @@ impl Shared {
         let at = lobby
             .pose(member.id)
             .filter(|_| entered && sync.epoch == world);
+        // Only the players of its routing bucket (`buckets`).
+        let bucket = lobby.entities.routing.bucket_of(member.id);
         let others: Vec<(PlayerId, Option<romevi_session::Transform>)> = lobby
             .players
             .values()
             .filter(|player| player.id != member.id)
+            .filter(|player| lobby.entities.routing.bucket_of(player.id) == bucket)
             .map(|player| {
                 // Health as the server keeps it.
                 let standing = lobby.seats.get(&player.id).map(|seat| &seat.standing);
@@ -1369,6 +1381,7 @@ impl Lobby {
     /// Free a seat.
     fn remove(&mut self, id: PlayerId) {
         self.seats.remove(&id);
+        self.entities.routing.forget(id);
         if self.players.remove(&id).is_none() {
             return;
         }

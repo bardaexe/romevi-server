@@ -60,6 +60,11 @@ set street_player_vehicles 32
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
 
+# Routing buckets (worlds side by side that resources make): how long one no player is in
+# stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
+# resources close them. Bucket 0, where everyone starts, never closes.
+set routing_bucket_idle_seconds 300
+
 # --- Resources --------------------------------------------------------------------------
 
 # How many vehicles, peds and objects one resource may have at once, and how many of them

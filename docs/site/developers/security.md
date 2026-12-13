@@ -2,7 +2,7 @@
 title: Security
 description: What a server may and may not do in players' games, what a player can fake, and how to write resources that cannot be cheated.
 audience: developers
-order: 17
+order: 18
 section: Going further
 ---
 

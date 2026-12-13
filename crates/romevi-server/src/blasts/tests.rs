@@ -974,3 +974,52 @@ fn a_resource_s_blast_rules_go_when_it_stops() {
     rules.stopped("other");
     assert_eq!(rules, Rules::default());
 }
+
+/// A fire burns only the players of its routing bucket.
+#[test]
+fn a_fire_burns_only_within_its_routing_bucket() {
+    let start = Instant::now();
+    let (me, victim) = (PlayerId::new(1), PlayerId::new(2));
+    let mut book = Book::default();
+    book.add_fire_in([10.0, 0.0, 0.0], 5, Some(me), 0, start);
+    let near = Some([11.0, 0.0, 0.0]);
+    assert_eq!(
+        book.exposure_in(victim, 0, near, start),
+        Exposure::default()
+    );
+    assert_eq!(
+        book.exposure_in(victim, 5, near, start).caught,
+        Some((Some(me), 0))
+    );
+    // Moved to another bucket, they stop burning.
+    book.moved(victim);
+    let later = start + Duration::from_millis(500);
+    assert_eq!(
+        book.exposure_in(victim, 0, Some([200.0, 0.0, 0.0]), later),
+        Exposure::default()
+    );
+}
+
+/// An explosion is shown to and hurts only the games of its claimer's routing bucket.
+#[test]
+fn an_explosion_reaches_only_its_routing_bucket() {
+    let server = serve();
+    let (mut thrower, victim) = two_games(&server);
+    let victim_stream = victim.listen().unwrap();
+    let (thrower_id, victim_id) = (thrower.player_id, victim.player_id);
+    assert!(server.shared.set_player_bucket(victim_id, 3));
+    let mut blast = explosion([10.0, 0.0, 0.0]);
+    blast.seen = server.shared.clock();
+    thrower.push(&ToServer::Explosion(blast)).unwrap();
+    assert_eq!(next_order(&victim_stream, Duration::from_millis(500)), None);
+    // In the same bucket, it reaches them.
+    assert!(server.shared.set_player_bucket(thrower_id, 3));
+    let mut blast = explosion([10.0, 0.0, 0.0]);
+    blast.seen = server.shared.clock();
+    thrower.push(&ToServer::Explosion(blast)).unwrap();
+    let (name, _) = order(&victim_stream);
+    assert_eq!(name, EXPLOSION);
+    let (name, damage) = order(&victim_stream);
+    assert_eq!(name, crate::referee::DAMAGE);
+    assert_eq!(damage["target"], victim_id.get());
+}

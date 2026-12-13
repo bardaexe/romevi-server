@@ -27,6 +27,10 @@
 //!   type's damage and radius, and zones where none of them is taken. Phase 1's safe zones
 //!   protect the players in them from all of it, and friendly fire off spares teammates.
 //!
+//! Everything here is within one routing bucket (`crate::buckets`): a claim's, its claimer's; a
+//! resource's explosion or fire, its owner's (bucket 0 without one). Only the games of that
+//! bucket are ordered, hurt or set alight, and a player who changes bucket stops burning.
+//!
 //! Basic sanity only, as for hits: places are finite and near the claimer, a detonation is no
 //! farther from its launch than the projectile could fly, at most [`MAX_CLAIMS_PER_SECOND`]
 //! claims a second (past it, `ERROR rate`).
@@ -312,6 +316,8 @@ pub(crate) struct Flight {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Fire {
     pub at: [f32; 3],
+    /// Its routing bucket.
+    pub bucket: u32,
     pub owner: Option<PlayerId>,
     pub weapon: u32,
     pub until: Instant,
@@ -383,6 +389,13 @@ impl Book {
         self.aflame.retain(|player| present(*player));
         self.hooked.retain(|player| present(*player));
         self.claims.retain(|player, _| present(*player));
+    }
+
+    /// `player` went to another routing bucket: their launches and their burn are the old one's.
+    pub(crate) fn moved(&mut self, player: PlayerId) {
+        self.flights.retain(|_, flight| flight.owner != player);
+        self.burns.remove(&player);
+        self.aflame.remove(&player);
     }
 
     /// What `player`'s game says of its hooks.
@@ -563,10 +576,23 @@ impl Book {
         Ok(())
     }
 
-    /// Keep a fire at `at` for its damage.
+    /// Keep a fire at `at` of bucket 0 for its damage.
+    #[cfg(test)]
     pub(crate) fn add_fire(
         &mut self,
         at: [f32; 3],
+        owner: Option<PlayerId>,
+        weapon: u32,
+        now: Instant,
+    ) {
+        self.add_fire_in(at, 0, owner, weapon, now);
+    }
+
+    /// Keep a fire at `at` of routing bucket `bucket` for its damage.
+    pub(crate) fn add_fire_in(
+        &mut self,
+        at: [f32; 3],
+        bucket: u32,
         owner: Option<PlayerId>,
         weapon: u32,
         now: Instant,
@@ -577,6 +603,7 @@ impl Book {
         }
         self.fires.push_back(Fire {
             at,
+            bucket,
             owner,
             weapon,
             until: now + FIRE_LIFE,
@@ -608,11 +635,24 @@ impl Book {
         true
     }
 
-    /// What fire did to `player` since their last sync. `position`: where they are, none when
-    /// they are not in the world or dead (a dead player stops burning).
+    /// [`Book::exposure_in`] in bucket 0.
+    #[cfg(test)]
     pub(crate) fn exposure(
         &mut self,
         player: PlayerId,
+        position: Option<[f32; 3]>,
+        now: Instant,
+    ) -> Exposure {
+        self.exposure_in(player, 0, position, now)
+    }
+
+    /// What fire did to `player`, in routing bucket `bucket`, since their last sync.
+    /// `position`: where they are, none when they are not in the world or dead (a dead player
+    /// stops burning). Only the bucket's fires set them alight.
+    pub(crate) fn exposure_in(
+        &mut self,
+        player: PlayerId,
+        bucket: u32,
         position: Option<[f32; 3]>,
         now: Instant,
     ) -> Exposure {
@@ -626,7 +666,8 @@ impl Book {
         let burning = self.burns.get(&player).is_some_and(|burn| burn.until > now);
         if !burning
             && let Some(fire) = self.fires.iter().rev().find(|fire| {
-                (position[0] - fire.at[0]).hypot(position[1] - fire.at[1]) <= FIRE_REACH
+                fire.bucket == bucket
+                    && (position[0] - fire.at[0]).hypot(position[1] - fire.at[1]) <= FIRE_REACH
                     && (position[2] - fire.at[2]).abs() <= FIRE_HEIGHT
             })
         {

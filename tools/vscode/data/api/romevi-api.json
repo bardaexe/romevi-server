@@ -21,13 +21,13 @@
     "aces": 31,
     "classes": 7,
     "commands": 36,
-    "convars": 12,
-    "events": 42,
-    "functions": 211,
+    "convars": 13,
+    "events": 43,
+    "functions": 225,
     "manifest": 41,
     "natives": 6829,
     "principals": 7,
-    "settings": 35
+    "settings": 36
   },
   "functions": [
     {
@@ -1233,6 +1233,40 @@
       "defined_in": "crates/romevi-server/src/resources/vehicles.api.toml"
     },
     {
+      "id": "ref:function/DeleteRoutingBucket",
+      "name": "DeleteRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Closes a routing bucket: its players go to bucket 0 and its entities leave the world.",
+      "description": "Its vehicles, peds and objects leave with `romevi:entityRemoved` (reason `bucket-closed`), its\nsettings are forgotten, and resources hear `routingBucketClosed`. Bucket 0 is the default world\nand is never deleted: an error. Buckets nobody is in also close on their own after\n`routing_bucket_idle_seconds`.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "Not 0."
+        }
+      ],
+      "returns": [
+        {
+          "type": "boolean",
+          "doc": "false when it was not open."
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:event/routingBucketClosed",
+        "ref:setting/routing_bucket_idle_seconds"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
       "id": "ref:function/DespawnPlayer",
       "name": "DespawnPlayer",
       "kind": "function",
@@ -1502,6 +1536,39 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-server/src/resources/objects.api.toml"
+    },
+    {
+      "id": "ref:function/FreezeRoutingBucketTime",
+      "name": "FreezeRoutingBucketTime",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Stops a routing bucket's clock where it is, or starts it again.",
+      "description": "Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "Not 0."
+        },
+        {
+          "name": "frozen",
+          "type": "boolean",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
     },
     {
       "id": "ref:function/GetAllObjects",
@@ -1934,6 +2001,37 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-server/src/resources/vehicles.api.toml"
+    },
+    {
+      "id": "ref:function/GetEntityRoutingBucket",
+      "name": "GetEntityRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "The routing bucket a vehicle, ped, object or player is in; 0 when there is none.",
+      "description": "",
+      "params": [
+        {
+          "name": "entity",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The entity's id, or a player's server id."
+        }
+      ],
+      "returns": [
+        {
+          "type": "integer",
+          "doc": ""
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
     },
     {
       "id": "ref:function/GetEntitySpeed",
@@ -2564,6 +2662,37 @@
       "defined_in": "crates/romevi-script/src/api.api.toml"
     },
     {
+      "id": "ref:function/GetPlayerRoutingBucket",
+      "name": "GetPlayerRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "The routing bucket a player is in; 0 for one who is not here.",
+      "description": "",
+      "params": [
+        {
+          "name": "player",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The player's server id."
+        }
+      ],
+      "returns": [
+        {
+          "type": "integer",
+          "doc": ""
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
       "id": "ref:function/GetPlayers",
       "name": "GetPlayers",
       "kind": "function",
@@ -2590,6 +2719,37 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api.api.toml"
+    },
+    {
+      "id": "ref:function/GetPlayersInRoutingBucket",
+      "name": "GetPlayersInRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "The server ids of the players in a routing bucket.",
+      "description": "",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [
+        {
+          "type": "integer[]",
+          "doc": ""
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
     },
     {
       "id": "ref:function/GetRelationshipBetweenGroups",
@@ -2659,6 +2819,97 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-server/src/resources/storage.api.toml"
+    },
+    {
+      "id": "ref:function/GetRoutingBucketTime",
+      "name": "GetRoutingBucketTime",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "A routing bucket's time of day now: the hour and the minute.",
+      "description": "",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [
+        {
+          "type": "integer",
+          "name": "hour",
+          "doc": ""
+        },
+        {
+          "type": "integer",
+          "name": "minute",
+          "doc": ""
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
+      "id": "ref:function/GetRoutingBucketWeather",
+      "name": "GetRoutingBucketWeather",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "A routing bucket's weather hash; bucket 0's is the server's.",
+      "description": "",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [
+        {
+          "type": "integer",
+          "doc": "0 for the game's own weather."
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
+      "id": "ref:function/GetRoutingBuckets",
+      "name": "GetRoutingBuckets",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "The open routing buckets, in order: 0 first, then every other a player or entity is in or a resource set.",
+      "description": "",
+      "params": [],
+      "returns": [
+        {
+          "type": "integer[]",
+          "doc": ""
+        }
+      ],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
     },
     {
       "id": "ref:function/GetSelectedPedWeapon",
@@ -4844,6 +5095,47 @@
       "defined_in": "crates/romevi-server/src/resources/vehicles.api.toml"
     },
     {
+      "id": "ref:function/SetEntityRoutingBucket",
+      "name": "SetEntityRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Puts a vehicle, ped or object in a routing bucket; given a player's id, moves the player.",
+      "description": "Whoever sits in it gets out (a player's game is ordered to), a ped leaves the vehicle it sat in,\nand a game of the new bucket near it takes its simulation up. It is seen, sat in and taken only\nby the players of its bucket. An entity a player's game brings in is in that player's bucket;\none a resource makes (`CreateVehicle`, `CreatePed`, `CreateObject`) is in bucket 0 until moved.\nAn error when there is no such entity or player.",
+      "params": [
+        {
+          "name": "entity",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The entity's id, or a player's server id."
+        },
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "0 to 4294967295."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:function/GetEntityRoutingBucket",
+        "ref:function/SetPlayerRoutingBucket"
+      ],
+      "examples": [
+        {
+          "title": "A car of its own for a player in their bucket",
+          "lua": "RegisterCommand('mycar', function(source)\n    local at = GetEntityCoords(source)\n    local car = CreateVehicle('airbus', at.x + 3.0, at.y, at.z, 0.0)\n    SetEntityRoutingBucket(car, GetPlayerRoutingBucket(source))\n    SetPedIntoVehicle(source, car, -1)\nend, true)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
       "id": "ref:function/SetEntityVelocity",
       "name": "SetEntityVelocity",
       "kind": "function",
@@ -5270,6 +5562,48 @@
       "defined_in": "crates/romevi-script/src/blasts.api.toml"
     },
     {
+      "id": "ref:function/SetPlayerRoutingBucket",
+      "name": "SetPlayerRoutingBucket",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Puts a player in a routing bucket: another world, with its own players, entities, streets, time and weather.",
+      "description": "The bucket opens if it was not (with bucket 0's time and weather of that moment). The player\nleaves the seat they had, the entities their game simulated go to other games of the old\nbucket, and a burn ends. Their game drops what it showed of the old bucket and is sent the new\none's time, weather and population at once; the new bucket's players and entities come into its\nview as they would come into range. Nothing happens when no such player is here or they are in\nthat bucket already.",
+      "params": [
+        {
+          "name": "player",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The player's server id."
+        },
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "0 (the default world) to 4294967295."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:function/GetPlayerRoutingBucket",
+        "ref:function/SetEntityRoutingBucket",
+        "ref:function/DeleteRoutingBucket"
+      ],
+      "examples": [
+        {
+          "title": "A private match: everyone named into one bucket",
+          "lua": "local nextMatch = 100\n\nRegisterCommand('match', function(source, args)\n    local bucket = nextMatch\n    nextMatch = nextMatch + 1\n    SetRoutingBucketPopulationEnabled(bucket, false)\n    SetRoutingBucketEntityLockdownMode(bucket, 'strict')\n    SetPlayerRoutingBucket(source, bucket)\n    for _, id in ipairs(args) do\n        SetPlayerRoutingBucket(tonumber(id), bucket)\n    end\nend, true)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
       "id": "ref:function/SetPlayerTeam",
       "name": "SetPlayerTeam",
       "kind": "function",
@@ -5456,6 +5790,158 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/presence.api.toml"
+    },
+    {
+      "id": "ref:function/SetRoutingBucketEntityLockdownMode",
+      "name": "SetRoutingBucketEntityLockdownMode",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "What the games in a routing bucket may bring into the world: `inactive`, `relaxed` or `strict`.",
+      "description": "`inactive` (the default): cars the players drive in from traffic and their streets' population.\n`relaxed`: their streets' population, no car of their own (a proposal is refused as a resource\nwould refuse it). `strict`: neither; only what resources make. Opens the bucket if it was not.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        },
+        {
+          "name": "mode",
+          "type": "string",
+          "optional": false,
+          "variadic": false,
+          "doc": "`strict`, `relaxed` or `inactive`."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
+      "id": "ref:function/SetRoutingBucketPopulationEnabled",
+      "name": "SetRoutingBucketPopulationEnabled",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Turns a routing bucket's street population (pedestrians and traffic) on or off; on by default.",
+      "description": "Off, the bucket's street pedestrians and cars leave the world at once, its players' games are\ngiven no part of the streets to fill (each deletes its own population), and their crowd and\ntraffic densities are 0. Opens the bucket if it was not.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:setting/population_crowd"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
+      "id": "ref:function/SetRoutingBucketTime",
+      "name": "SetRoutingBucketTime",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Sets a routing bucket's time of day; its clock runs on from there (30 times real time) unless frozen.",
+      "description": "Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "Not 0."
+        },
+        {
+          "name": "hour",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "0 to 23."
+        },
+        {
+          "name": "minute",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "0 to 59."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:function/GetRoutingBucketTime",
+        "ref:function/FreezeRoutingBucketTime"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
+    },
+    {
+      "id": "ref:function/SetRoutingBucketWeather",
+      "name": "SetRoutingBucketWeather",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Sets a routing bucket's weather; its players' games take it up at once.",
+      "description": "Not FiveM's: there, weather is each resource's to set in every game. Here a bucket other than 0\nkeeps its own, which it started with from bucket 0. Bucket 0 follows the server's weather\n(`world_weather`): an error for it. Opens the bucket if it was not.",
+      "params": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "Not 0."
+        },
+        {
+          "name": "weather",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The weather type's hash, as `GetHashKey('CLEAR')` gives it."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:function/GetRoutingBucketWeather",
+        "ref:setting/world_weather"
+      ],
+      "examples": [
+        {
+          "title": "A stormy night in bucket 3",
+          "lua": "SetRoutingBucketWeather(3, GetHashKey('THUNDER'))\nSetRoutingBucketTime(3, 23, 0)\nFreezeRoutingBucketTime(3, true)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-server/src/resources/buckets.api.toml"
     },
     {
       "id": "ref:function/SetStreetModelAllowed",
@@ -8327,7 +8813,7 @@
           "name": "reason",
           "type": "string",
           "optional": false,
-          "doc": "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn) or `unseen` (one of the streets' own nobody was near)."
+          "doc": "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn), `unseen` (one of the streets' own nobody was near) or `bucket-closed` (its routing bucket was deleted, or closed with nobody in it)."
         }
       ],
       "cancellable": false,
@@ -9189,7 +9675,7 @@
       "name": "romevi:world",
       "audience": "game",
       "summary": "The world's clock, weather, density and telemetry, to every game: when its push stream opens, every minute, and when a setting changes.",
-      "description": "",
+      "description": "A game in a routing bucket other than 0 is sent its bucket's clock, weather and population, at once when the player changes bucket or a resource changes the bucket's.",
       "source": "",
       "args": [],
       "fields": [
@@ -9240,13 +9726,51 @@
           "type": "boolean",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "bucket",
+          "type": "integer?",
+          "optional": false,
+          "doc": "The player's routing bucket; absent for 0."
+        },
+        {
+          "name": "frozen",
+          "type": "boolean?",
+          "optional": false,
+          "doc": "The bucket's clock stands still; absent when it runs."
         }
       ],
       "cancellable": false,
       "since": null,
       "see": [
         "ref:setting/population_crowd",
-        "ref:setting/world_weather"
+        "ref:setting/world_weather",
+        "ref:function/SetPlayerRoutingBucket"
+      ],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
+      "id": "ref:event/routingBucketClosed",
+      "name": "routingBucketClosed",
+      "audience": "resources",
+      "summary": "A routing bucket closed: a resource deleted it (`DeleteRoutingBucket`), or nobody was in it for `routing_bucket_idle_seconds`.",
+      "description": "Its players are in bucket 0 now and its entities left the world (`romevi:entityRemoved`, reason `bucket-closed`).",
+      "source": "0",
+      "args": [
+        {
+          "name": "bucket",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The bucket's number."
+        }
+      ],
+      "fields": [],
+      "cancellable": false,
+      "since": null,
+      "see": [
+        "ref:function/DeleteRoutingBucket",
+        "ref:setting/routing_bucket_idle_seconds"
       ],
       "defined_in": "crates/romevi-server/src/events.api.toml"
     }
@@ -10755,6 +11279,30 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/routing_bucket_idle_seconds",
+      "name": "routing_bucket_idle_seconds",
+      "summary": "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `DeleteRoutingBucket` closes it (its entities leave the world). 0: only resources close buckets.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 604800 seconds",
+      "range": {
+        "min": 0.0,
+        "max": 604800.0,
+        "unit": "seconds"
+      },
+      "default": "300",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set routing_bucket_idle_seconds \"300\"",
+      "see": [
+        "ref:function/DeleteRoutingBucket",
+        "ref:event/routingBucketClosed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/script_database",
       "name": "script_database",
       "summary": "No longer a setting: resources' data is in `db/framework.sqlite`.",
@@ -11131,6 +11679,14 @@
       "type": "whole",
       "default": "128",
       "setting": "ref:setting/resource_ped_limit"
+    },
+    {
+      "id": "ref:convar/routing_bucket_idle_seconds",
+      "name": "routing_bucket_idle_seconds",
+      "summary": "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `DeleteRoutingBucket` closes it (its entities leave the world). 0: only resources close buckets.",
+      "type": "whole",
+      "default": "300",
+      "setting": "ref:setting/routing_bucket_idle_seconds"
     },
     {
       "id": "ref:convar/street_cell_peds",

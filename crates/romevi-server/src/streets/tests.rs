@@ -8,6 +8,7 @@ const LIMITS: Limits = Limits {
     cell_vehicles: 2,
     player_peds: 6,
     player_vehicles: 3,
+    closed: false,
 };
 
 fn at(id: u64, x: f32, y: f32) -> Presence {
@@ -74,16 +75,28 @@ fn each_cell_has_one_populator_kept_while_near() {
         one.iter().all(|c| !two.contains(c)),
         "no cell is given twice"
     );
-    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(1)));
-    assert_eq!(registry.streets.populator((-1, 0)), Some(PlayerId::new(1)));
-    assert_eq!(registry.streets.populator((1, 0)), Some(PlayerId::new(2)));
+    assert_eq!(
+        registry.streets.populator(0, (0, 0)),
+        Some(PlayerId::new(1))
+    );
+    assert_eq!(
+        registry.streets.populator(0, (-1, 0)),
+        Some(PlayerId::new(1))
+    );
+    assert_eq!(
+        registry.streets.populator(0, (1, 0)),
+        Some(PlayerId::new(2))
+    );
     // Nothing changed: nobody is told again.
     let later = start + entities::MAINTAIN_EVERY;
     assert!(told(&registry.maintain(later, &players, lifetimes())).is_empty());
     // Player 2 walks into cell (0, 0): player 1, still near it, keeps it.
     let players = [at(1, 10.0, 10.0), at(2, 60.0, 10.0)];
     registry.maintain(later + entities::MAINTAIN_EVERY, &players, lifetimes());
-    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(1)));
+    assert_eq!(
+        registry.streets.populator(0, (0, 0)),
+        Some(PlayerId::new(1))
+    );
     // Player 1 leaves the world: player 2 takes every cell near them, and both are told.
     let players = [
         Presence {
@@ -96,7 +109,10 @@ fn each_cell_has_one_populator_kept_while_near() {
     let cells = told(&happened);
     assert_eq!(cells[&1], [], "player 1 populates nothing now");
     assert!(cells[&2].contains(&(0, 0)));
-    assert_eq!(registry.streets.populator((0, 0)), Some(PlayerId::new(2)));
+    assert_eq!(
+        registry.streets.populator(0, (0, 0)),
+        Some(PlayerId::new(2))
+    );
     // The streets off: nobody populates.
     let happened = registry.maintain(
         later + 3 * entities::MAINTAIN_EVERY,
@@ -104,7 +120,7 @@ fn each_cell_has_one_populator_kept_while_near() {
         Lifetimes::default(),
     );
     assert_eq!(told(&happened)[&2], []);
-    assert_eq!(registry.streets.populator((0, 0)), None);
+    assert_eq!(registry.streets.populator(0, (0, 0)), None);
 }
 
 #[test]
@@ -303,7 +319,7 @@ fn the_cell_s_populator_takes_over_what_it_shows() {
         at(2, 140.0, 10.0),
     ];
     registry.maintain(start + step, &players, lifetimes());
-    assert_eq!(registry.streets.populator((0, 0)), Some(two));
+    assert_eq!(registry.streets.populator(0, (0, 0)), Some(two));
     assert_eq!(registry.get(id).unwrap().simulator, Some(two));
     assert_eq!(registry.simulated_by(two), [id]);
     assert!(registry.simulated_by(one).is_empty());
@@ -320,6 +336,7 @@ fn a_crowd_s_streets_are_spread_over_its_games_and_stay_put() {
         cell_vehicles: 8,
         player_peds: 8,
         player_vehicles: 8,
+        closed: false,
     };
     let lifetimes = Lifetimes {
         streets: limits,
@@ -336,7 +353,7 @@ fn a_crowd_s_streets_are_spread_over_its_games_and_stay_put() {
     registry.maintain(start, &crowd[..1], lifetimes);
     registry.maintain(start + step, &crowd, lifetimes);
     let one = PlayerId::new(1);
-    assert_eq!(registry.streets.populator((0, 0)), Some(one));
+    assert_eq!(registry.streets.populator(0, (0, 0)), Some(one));
     let walkers: Vec<Ambient> = (0..8)
         .map(|i| ped(i, 20.0 + 5.0 * i as f32, 30.0))
         .collect();
@@ -746,4 +763,77 @@ fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
         .unwrap();
     let answer = next(&stream, "romevi:street");
     assert_eq!(answer["accepted"].as_array().unwrap().len(), 2, "{answer}");
+}
+
+/// Each routing bucket has its own cells, its own street entities and its own rules: two players
+/// at one place in two buckets both populate it, a bucket without population has no cells, and
+/// one in `strict` lockdown takes no proposal.
+#[test]
+fn each_routing_bucket_has_its_own_streets() {
+    use crate::buckets::{Lockdown, Sky};
+    let mut registry = Registry::default();
+    let start = Instant::now();
+    let (one, two) = (PlayerId::new(1), PlayerId::new(2));
+    registry.routing.put(two, 5, Sky::NOON, start);
+    let players = [at(1, 10.0, 10.0), at(2, 10.0, 10.0)];
+    let cells = told(&registry.maintain(start, &players, lifetimes()));
+    assert!(cells[&1].contains(&(0, 0)) && cells[&2].contains(&(0, 0)));
+    assert_eq!(registry.streets.populator(0, (0, 0)), Some(one));
+    assert_eq!(registry.streets.populator(5, (0, 0)), Some(two));
+    // The same pedestrian in both: no double, each in its bucket.
+    let here = Some([10.0, 10.0, 0.0]);
+    let accepted = |answers: Vec<Answer>| match answers[..] {
+        [Answer::Accepted(_, id)] => id,
+        _ => panic!("{answers:?}"),
+    };
+    let ours = accepted(settle(
+        &mut registry,
+        one,
+        here,
+        &[ped(1, 20.0, 20.0)],
+        LIMITS,
+    ));
+    let theirs = accepted(settle(
+        &mut registry,
+        two,
+        here,
+        &[ped(1, 20.0, 20.0)],
+        LIMITS,
+    ));
+    assert_eq!(registry.get(ours).unwrap().bucket, 0);
+    assert_eq!(registry.get(theirs).unwrap().bucket, 5);
+    // Strict lockdown: nothing of the game's streets.
+    registry
+        .routing
+        .set_lockdown(5, Lockdown::Strict, Sky::NOON, start);
+    assert_eq!(
+        settle(&mut registry, two, here, &[ped(2, 30.0, 20.0)], LIMITS),
+        [Answer::Refused(2, Refusal::Resource)]
+    );
+    // Population off in bucket 5: its game populates nothing, and is told the streets are shared
+    // and empty; bucket 0 goes on as before.
+    registry.routing.set_population(5, false, Sky::NOON, start);
+    let later = start + entities::MAINTAIN_EVERY;
+    let happened = registry.maintain(later, &players, lifetimes());
+    let closed = happened.iter().find_map(|h| match h {
+        Happening::Populate {
+            player,
+            cells,
+            limits,
+        } if *player == two => Some((cells.clone(), *limits)),
+        _ => None,
+    });
+    assert_eq!(closed, Some((Vec::new(), Limits::CLOSED)));
+    assert!(Limits::CLOSED.on());
+    assert_eq!(registry.streets.populator(5, (0, 0)), None);
+    assert_eq!(registry.streets.populator(0, (0, 0)), Some(one));
+    assert!(
+        !told(&happened).contains_key(&1),
+        "nothing changed for player 1"
+    );
+    // Player 2 back in bucket 0: bucket 5's pedestrian has nobody of its bucket to simulate it.
+    registry.routing.put(two, 0, Sky::NOON, later);
+    registry.maintain(later + entities::MAINTAIN_EVERY, &players, lifetimes());
+    let simulator = registry.get(theirs).map(|e| e.simulator);
+    assert!(matches!(simulator, None | Some(None)), "{simulator:?}");
 }

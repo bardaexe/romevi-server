@@ -466,9 +466,23 @@ fn turn(
     events: &[romevi_session::resource::Event],
     seen: Option<u32>,
 ) -> Result<(), String> {
-    // The server's clock, weather, population and telemetry settings.
+    // The server's clock, weather, population and telemetry settings: those of the player's
+    // routing bucket, which a resource may change.
+    let world = events.iter().any(|event| event.name == "romevi:world");
+    let before = world.then(romevi_session::shared_world::current).flatten();
     if let Err(error) = romevi_session::shared_world::receive(events) {
         tracing::warn!("the server's world settings were not understood: {error}");
+    }
+    if world
+        && let Some(to) = changed_bucket(
+            before.as_ref(),
+            romevi_session::shared_world::current().as_ref(),
+        )
+    {
+        // Another world: what the game brought into the old bucket's stays there.
+        tracing::info!("in routing bucket {to} now");
+        crate::vehicles::moved();
+        crate::streets::moved();
     }
     crate::world::orders(events);
     crate::fight::orders(events);
@@ -517,6 +531,16 @@ fn turn(
     Ok(())
 }
 
+/// The routing bucket the player is in now, when it is not the one before (on the same
+/// server's world).
+fn changed_bucket(
+    before: Option<&romevi_session::shared_world::Environment>,
+    now: Option<&romevi_session::shared_world::Environment>,
+) -> Option<u32> {
+    let (before, now) = (before?, now?);
+    (before.id == now.id && before.bucket != now.bucket).then_some(now.bucket)
+}
+
 /// The server removed the player: taking the seat back would not help.
 fn final_error(error: &romevi_session::Error) -> bool {
     use romevi_session::Error;
@@ -556,6 +580,28 @@ mod tests {
         assert_eq!(resolve("[::1]:4000"), Some("[::1]:4000".parse().unwrap()));
         assert_eq!(resolve("127.0.0.1"), None);
         assert_eq!(resolve("127.0.0.1:0"), None);
+    }
+
+    #[test]
+    fn a_routing_bucket_change_is_noticed() {
+        let world = |bucket: u32| {
+            romevi_session::shared_world::Environment::parse(&serde_json::json!({
+                "schema": 2, "id": "a".repeat(32), "seconds": 10, "weather": 0,
+                "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true,
+                "bucket": bucket
+            }))
+            .unwrap()
+        };
+        assert_eq!(changed_bucket(Some(&world(0)), Some(&world(4))), Some(4));
+        assert_eq!(changed_bucket(Some(&world(4)), Some(&world(0))), Some(0));
+        assert_eq!(changed_bucket(Some(&world(4)), Some(&world(4))), None);
+        // The first reading, and another server's world, are no change of bucket.
+        assert_eq!(changed_bucket(None, Some(&world(4))), None);
+        let other = romevi_session::shared_world::Environment {
+            id: "b".repeat(32),
+            ..world(4)
+        };
+        assert_eq!(changed_bucket(Some(&world(0)), Some(&other)), None);
     }
 
     #[test]

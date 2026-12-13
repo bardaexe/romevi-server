@@ -58,6 +58,8 @@ struct Boom {
     vehicle: Option<u64>,
     /// The server's time distances are judged at.
     seen: u32,
+    /// The routing bucket it went off in.
+    bucket: u32,
 }
 
 /// What a decision needs of the moment.
@@ -106,10 +108,16 @@ impl Shared {
             .filter(|_| lobby.seats.get(&id).is_some_and(|s| !s.standing.dead()))
     }
 
-    /// The games in the world near `at` by `near`, but `except`'s.
+    /// The routing bucket `id` is in; bucket 0 for nobody.
+    fn blast_bucket(lobby: &Lobby, id: Option<PlayerId>) -> u32 {
+        id.map_or(0, |id| lobby.entities.routing.bucket_of(id))
+    }
+
+    /// The games in the world of routing bucket `bucket` near `at` by `near`, but `except`'s.
     fn blast_audience(
         &self,
         lobby: &Lobby,
+        bucket: u32,
         except: Option<PlayerId>,
         near: impl Fn([f32; 3]) -> bool,
     ) -> Vec<PlayerId> {
@@ -118,6 +126,7 @@ impl Shared {
             .keys()
             .copied()
             .filter(|id| Some(*id) != except)
+            .filter(|id| lobby.entities.routing.bucket_of(*id) == bucket)
             .filter(|id| self.blast_place(lobby, *id).is_some_and(&near))
             .collect()
     }
@@ -207,6 +216,7 @@ impl Shared {
                         projectile: flight.map_or(0, |(id, _)| id),
                         vehicle: claim.vehicle,
                         seen: claim.seen,
+                        bucket: Self::blast_bucket(&lobby, Some(member.id)),
                     };
                     self.explode(
                         &mut lobby,
@@ -246,7 +256,8 @@ impl Shared {
                     u64::from(claim.id),
                 ),
                 Ok(id) => {
-                    let audience = self.blast_audience(&lobby, Some(member.id), |place| {
+                    let bucket = Self::blast_bucket(&lobby, Some(member.id));
+                    let audience = self.blast_audience(&lobby, bucket, Some(member.id), |place| {
                         path_distance(place, claim.at, claim.velocity) <= PROJECTILE_RANGE
                     });
                     if let Some(order) = event(
@@ -291,7 +302,11 @@ impl Shared {
                 .player
                 .map(PlayerId::new)
                 .filter(|_| claim.on == Burning::Player);
-            let target_place = target.and_then(|t| self.blast_alive(&lobby, t));
+            // A player of another routing bucket is not there to set alight.
+            let bucket = Self::blast_bucket(&lobby, Some(member.id));
+            let target_place = target
+                .filter(|t| Self::blast_bucket(&lobby, Some(*t)) == bucket)
+                .and_then(|t| self.blast_alive(&lobby, t));
             let judged = book
                 .judge_fire(claim, position, target_place)
                 .and_then(|()| match (claim.on, claim.vehicle) {
@@ -309,12 +324,12 @@ impl Shared {
                         Some(target) => {
                             book.ignite(target, owner, claim.weapon, moment.now);
                         }
-                        None => book.add_fire(claim.at, owner, claim.weapon, moment.now),
+                        None => book.add_fire_in(claim.at, bucket, owner, claim.weapon, moment.now),
                     }
                     self.fire_orders(
                         &lobby,
                         &mut decisions,
-                        claim.at,
+                        (claim.at, bucket),
                         owner,
                         target,
                         claim.vehicle.filter(|_| claim.on == Burning::Vehicle),
@@ -354,7 +369,7 @@ impl Shared {
                             self.fire_orders(
                                 &lobby,
                                 &mut decisions,
-                                place,
+                                (place, Self::blast_bucket(&lobby, Some(member.id))),
                                 None,
                                 Some(member.id),
                                 None,
@@ -386,15 +401,16 @@ impl Shared {
         &self,
         lobby: &Lobby,
         decisions: &mut Decisions,
-        at: [f32; 3],
+        (at, bucket): ([f32; 3], u32),
         owner: Option<PlayerId>,
         player: Option<PlayerId>,
         vehicle: Option<u64>,
         weapon: u32,
         (except, source): (Option<PlayerId>, u64),
     ) {
-        let audience =
-            self.blast_audience(lobby, except, |place| distance(place, at) <= FIRE_RANGE);
+        let audience = self.blast_audience(lobby, bucket, except, |place| {
+            distance(place, at) <= FIRE_RANGE
+        });
         if let Some(order) = event(
             FIRE,
             json!({
@@ -432,7 +448,7 @@ impl Shared {
         except: Option<PlayerId>,
         moment: Moment,
     ) {
-        let audience = self.blast_audience(lobby, except, |place| {
+        let audience = self.blast_audience(lobby, boom.bucket, except, |place| {
             distance(place, boom.at) <= EXPLOSION_RANGE
         });
         if let Some(order) = event(
@@ -465,14 +481,16 @@ impl Shared {
         }
         let kind = book.rules.kind(boom.kind);
         if kind.burns {
-            book.add_fire(boom.at, boom.attacker, boom.weapon, moment.now);
+            book.add_fire_in(boom.at, boom.bucket, boom.attacker, boom.weapon, moment.now);
         }
-        // Each player in the world, where the claimer saw them (within the rewind window).
+        // Each player in the world of its bucket, where the claimer saw them (within the
+        // rewind window).
         let when = fights::rewound(boom.seen, moment.clock, moment.window);
         let victims: Vec<(PlayerId, f32)> = lobby
             .seats
             .iter()
             .filter(|(_, seat)| !seat.standing.dead())
+            .filter(|(id, _)| lobby.entities.routing.bucket_of(**id) == boom.bucket)
             .filter_map(|(id, seat)| {
                 let now = self.blast_place(lobby, *id)?;
                 let then = seat.standing.history.at(when).unwrap_or(now);
@@ -591,15 +609,18 @@ impl Shared {
                     scale,
                     owner,
                 } => {
+                    let attacker = present(&lobby, owner);
                     let boom = Boom {
                         at,
                         kind,
                         scale,
-                        attacker: present(&lobby, owner),
+                        attacker,
                         weapon: 0,
                         projectile: 0,
                         vehicle: None,
                         seen: moment.clock,
+                        // The owner's bucket; bucket 0 without one.
+                        bucket: Self::blast_bucket(&lobby, attacker),
                     };
                     self.explode(&mut lobby, &mut book, &mut decisions, &boom, None, moment);
                 }
@@ -613,7 +634,7 @@ impl Shared {
                                 self.fire_orders(
                                     &lobby,
                                     &mut decisions,
-                                    place,
+                                    (place, Self::blast_bucket(&lobby, Some(target))),
                                     owner,
                                     Some(target),
                                     None,
@@ -623,11 +644,12 @@ impl Shared {
                             }
                         }
                         None => {
-                            book.add_fire(at, owner, 0, moment.now);
+                            let bucket = Self::blast_bucket(&lobby, owner);
+                            book.add_fire_in(at, bucket, owner, 0, moment.now);
                             self.fire_orders(
                                 &lobby,
                                 &mut decisions,
-                                at,
+                                (at, bucket),
                                 owner,
                                 None,
                                 None,
@@ -655,13 +677,14 @@ impl Shared {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let mut book = self.blasts.lock().unwrap_or_else(|e| e.into_inner());
             let place = self.blast_alive(&lobby, player);
-            let exposure = book.exposure(player, place, now);
+            let bucket = Self::blast_bucket(&lobby, Some(player));
+            let exposure = book.exposure_in(player, bucket, place, now);
             if let (Some((owner, weapon)), Some(place)) = (exposure.caught, place) {
                 // Every game near shows them burning, their own too.
                 self.fire_orders(
                     &lobby,
                     &mut decisions,
-                    place,
+                    (place, bucket),
                     owner,
                     Some(player),
                     None,

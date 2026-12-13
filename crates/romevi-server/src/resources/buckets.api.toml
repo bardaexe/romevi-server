@@ -1,0 +1,192 @@
+# Routing buckets: worlds side by side on one server, from buckets.rs. Checked against the code
+# by crates/romevi-api. A player is named by their server id; a player's ped is the player's id.
+
+[[function]]
+name = "SetPlayerRoutingBucket"
+summary = "Puts a player in a routing bucket: another world, with its own players, entities, streets, time and weather."
+description = """
+The bucket opens if it was not (with bucket 0's time and weather of that moment). The player
+leaves the seat they had, the entities their game simulated go to other games of the old
+bucket, and a burn ends. Their game drops what it showed of the old bucket and is sent the new
+one's time, weather and population at once; the new bucket's players and entities come into its
+view as they would come into range. Nothing happens when no such player is here or they are in
+that bucket already.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+  { name = "bucket", type = "integer", doc = "0 (the default world) to 4294967295." },
+]
+see = ["ref:function/GetPlayerRoutingBucket", "ref:function/SetEntityRoutingBucket", "ref:function/DeleteRoutingBucket"]
+examples = [
+  { title = "A private match: everyone named into one bucket", lua = '''
+local nextMatch = 100
+
+RegisterCommand('match', function(source, args)
+    local bucket = nextMatch
+    nextMatch = nextMatch + 1
+    SetRoutingBucketPopulationEnabled(bucket, false)
+    SetRoutingBucketEntityLockdownMode(bucket, 'strict')
+    SetPlayerRoutingBucket(source, bucket)
+    for _, id in ipairs(args) do
+        SetPlayerRoutingBucket(tonumber(id), bucket)
+    end
+end, true)
+''' },
+]
+
+[[function]]
+name = "GetPlayerRoutingBucket"
+summary = "The routing bucket a player is in; 0 for one who is not here."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "SetEntityRoutingBucket"
+summary = "Puts a vehicle, ped or object in a routing bucket; given a player's id, moves the player."
+description = """
+Whoever sits in it gets out (a player's game is ordered to), a ped leaves the vehicle it sat in,
+and a game of the new bucket near it takes its simulation up. It is seen, sat in and taken only
+by the players of its bucket. An entity a player's game brings in is in that player's bucket;
+one a resource makes (`CreateVehicle`, `CreatePed`, `CreateObject`) is in bucket 0 until moved.
+An error when there is no such entity or player.
+"""
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id, or a player's server id." },
+  { name = "bucket", type = "integer", doc = "0 to 4294967295." },
+]
+see = ["ref:function/GetEntityRoutingBucket", "ref:function/SetPlayerRoutingBucket"]
+examples = [
+  { title = "A car of its own for a player in their bucket", lua = '''
+RegisterCommand('mycar', function(source)
+    local at = GetEntityCoords(source)
+    local car = CreateVehicle('airbus', at.x + 3.0, at.y, at.z, 0.0)
+    SetEntityRoutingBucket(car, GetPlayerRoutingBucket(source))
+    SetPedIntoVehicle(source, car, -1)
+end, true)
+''' },
+]
+
+[[function]]
+name = "GetEntityRoutingBucket"
+summary = "The routing bucket a vehicle, ped, object or player is in; 0 when there is none."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id, or a player's server id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "SetRoutingBucketPopulationEnabled"
+summary = "Turns a routing bucket's street population (pedestrians and traffic) on or off; on by default."
+description = """
+Off, the bucket's street pedestrians and cars leave the world at once, its players' games are
+given no part of the streets to fill (each deletes its own population), and their crowd and
+traffic densities are 0. Opens the bucket if it was not.
+"""
+params = [
+  { name = "bucket", type = "integer" },
+  { name = "enabled", type = "boolean" },
+]
+see = ["ref:setting/population_crowd"]
+
+[[function]]
+name = "SetRoutingBucketEntityLockdownMode"
+summary = "What the games in a routing bucket may bring into the world: `inactive`, `relaxed` or `strict`."
+description = """
+`inactive` (the default): cars the players drive in from traffic and their streets' population.
+`relaxed`: their streets' population, no car of their own (a proposal is refused as a resource
+would refuse it). `strict`: neither; only what resources make. Opens the bucket if it was not.
+"""
+params = [
+  { name = "bucket", type = "integer" },
+  { name = "mode", type = "string", doc = "`strict`, `relaxed` or `inactive`." },
+]
+
+[[function]]
+name = "SetRoutingBucketWeather"
+summary = "Sets a routing bucket's weather; its players' games take it up at once."
+description = """
+Not FiveM's: there, weather is each resource's to set in every game. Here a bucket other than 0
+keeps its own, which it started with from bucket 0. Bucket 0 follows the server's weather
+(`world_weather`): an error for it. Opens the bucket if it was not.
+"""
+params = [
+  { name = "bucket", type = "integer", doc = "Not 0." },
+  { name = "weather", type = "integer", doc = "The weather type's hash, as `GetHashKey('CLEAR')` gives it." },
+]
+see = ["ref:function/GetRoutingBucketWeather", "ref:setting/world_weather"]
+examples = [
+  { title = "A stormy night in bucket 3", lua = '''
+SetRoutingBucketWeather(3, GetHashKey('THUNDER'))
+SetRoutingBucketTime(3, 23, 0)
+FreezeRoutingBucketTime(3, true)
+''' },
+]
+
+[[function]]
+name = "GetRoutingBucketWeather"
+summary = "A routing bucket's weather hash; bucket 0's is the server's."
+params = [
+  { name = "bucket", type = "integer" },
+]
+returns = [{ type = "integer", doc = "0 for the game's own weather." }]
+
+[[function]]
+name = "SetRoutingBucketTime"
+summary = "Sets a routing bucket's time of day; its clock runs on from there (30 times real time) unless frozen."
+description = "Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not."
+params = [
+  { name = "bucket", type = "integer", doc = "Not 0." },
+  { name = "hour", type = "integer", doc = "0 to 23." },
+  { name = "minute", type = "integer", doc = "0 to 59." },
+]
+see = ["ref:function/GetRoutingBucketTime", "ref:function/FreezeRoutingBucketTime"]
+
+[[function]]
+name = "GetRoutingBucketTime"
+summary = "A routing bucket's time of day now: the hour and the minute."
+params = [
+  { name = "bucket", type = "integer" },
+]
+returns = [
+  { type = "integer", name = "hour" },
+  { type = "integer", name = "minute" },
+]
+
+[[function]]
+name = "FreezeRoutingBucketTime"
+summary = "Stops a routing bucket's clock where it is, or starts it again."
+description = "Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not."
+params = [
+  { name = "bucket", type = "integer", doc = "Not 0." },
+  { name = "frozen", type = "boolean" },
+]
+
+[[function]]
+name = "DeleteRoutingBucket"
+summary = "Closes a routing bucket: its players go to bucket 0 and its entities leave the world."
+description = """
+Its vehicles, peds and objects leave with `romevi:entityRemoved` (reason `bucket-closed`), its
+settings are forgotten, and resources hear `routingBucketClosed`. Bucket 0 is the default world
+and is never deleted: an error. Buckets nobody is in also close on their own after
+`routing_bucket_idle_seconds`.
+"""
+params = [
+  { name = "bucket", type = "integer", doc = "Not 0." },
+]
+returns = [{ type = "boolean", doc = "false when it was not open." }]
+see = ["ref:event/routingBucketClosed", "ref:setting/routing_bucket_idle_seconds"]
+
+[[function]]
+name = "GetRoutingBuckets"
+summary = "The open routing buckets, in order: 0 first, then every other a player or entity is in or a resource set."
+returns = [{ type = "integer[]" }]
+
+[[function]]
+name = "GetPlayersInRoutingBucket"
+summary = "The server ids of the players in a routing bucket."
+params = [
+  { name = "bucket", type = "integer" },
+]
+returns = [{ type = "integer[]" }]

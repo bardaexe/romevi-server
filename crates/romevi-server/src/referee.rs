@@ -13,6 +13,8 @@
 //!
 //! A target may be a shared ped (its entity id) and a shot a shared ped's, which its simulating
 //! game claims (phase 4, `crate::npcs`): the same rule, with the ped's own history and health.
+//! Shooter and target are in the claiming game's routing bucket (`crate::buckets`), or the shot
+//! is refused as theirs would be.
 
 use std::time::Instant;
 
@@ -125,7 +127,12 @@ impl Shared {
             let verdict = {
                 let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
                 let lobby = &*lobby;
+                // A fight is within one routing bucket: the claiming game's.
+                let bucket = lobby.entities.routing.bucket_of(member.id);
                 let fighter = |id: u64| -> Option<Fighter<'_>> {
+                    if lobby.entities.bucket_of(PlayerId::new(id)) != bucket {
+                        return None;
+                    }
                     match EntityId::new(id) {
                         Some(ped) => crate::npcs::fighter(&lobby.entities, ped),
                         None => {

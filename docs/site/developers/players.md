@@ -116,6 +116,10 @@ runs and aims where they do, about 100 ms behind. A stand-in cannot be hurt or p
 your game on its own; what happens to the player is the server's decision (see
 [Fights](fights.md)).
 
+Only the players of the same [routing bucket](routing-buckets.md) are sent: a player put in
+another bucket ([`SetPlayerRoutingBucket`](ref:function/SetPlayerRoutingBucket)) vanishes from
+the others' games, wherever they stand, and sees that bucket's players instead.
+
 ## What a character looks like
 
 A character's look is the ped model the player's game uses. No model (Jason, Lucia or any

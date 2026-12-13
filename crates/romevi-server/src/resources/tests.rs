@@ -255,7 +255,9 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
             .try_iter()
             .map(|outgoing| match outgoing {
                 super::Outgoing::Events(tokens) => tokens,
-                super::Outgoing::Packets(_) => panic!("no packets were sent"),
+                super::Outgoing::Packets(_) | super::Outgoing::World => {
+                    panic!("only events were sent")
+                }
             })
             .collect::<Vec<_>>()
     };
@@ -1634,6 +1636,70 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert_eq!(runtime.lifecycle_cancellable(&pending.event(), 1), refused);
     }
     assert!(server.shared.delete_entity(car));
+    assert!(server.shared.vehicles().is_empty());
+}
+
+/// The routing bucket calls: a resource's entity moved to a bucket, the bucket's settings, and
+/// deleting it (its entities leave the world); bucket 0 refused where it follows the server.
+#[test]
+fn resources_open_set_and_delete_routing_buckets() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "instances",
+        "server_script 'server.lua'",
+        r#"
+        -- Nobody is here: no player to move, and every bucket is 0's.
+        assert(GetPlayerRoutingBucket(1) == 0)
+        SetPlayerRoutingBucket(1, 3)
+        assert(not pcall(SetPlayerRoutingBucket, 1, -1))
+        assert(not pcall(SetEntityRoutingBucket, 1, 3))
+        local car = CreateVehicle(0x1234, 10.0, 20.0, 1.0)
+        assert(GetEntityRoutingBucket(car) == 0)
+        SetEntityRoutingBucket(car, 7)
+        assert(GetEntityRoutingBucket(car) == 7)
+        local open = GetRoutingBuckets()
+        assert(#open == 2 and open[1] == 0 and open[2] == 7)
+        assert(#GetPlayersInRoutingBucket(7) == 0)
+        SetRoutingBucketPopulationEnabled(7, false)
+        SetRoutingBucketEntityLockdownMode(7, 'strict')
+        SetRoutingBucketEntityLockdownMode(7, 'relaxed')
+        assert(not pcall(SetRoutingBucketEntityLockdownMode, 7, 'locked'))
+        -- Its own time and weather; bucket 0 follows the server's.
+        SetRoutingBucketTime(7, 6, 30)
+        FreezeRoutingBucketTime(7, true)
+        local hour, minute = GetRoutingBucketTime(7)
+        assert(hour == 6 and minute == 30)
+        assert(not pcall(SetRoutingBucketTime, 7, 24, 0))
+        SetRoutingBucketWeather(7, GetHashKey('CLEAR'))
+        assert(GetRoutingBucketWeather(7) == GetHashKey('CLEAR'))
+        assert(GetRoutingBucketWeather(0) == 0)
+        assert(not pcall(SetRoutingBucketTime, 0, 6, 0))
+        assert(not pcall(SetRoutingBucketWeather, 0, 1))
+        assert(not pcall(FreezeRoutingBucketTime, 0, true))
+        -- Deleted: its entities leave the world; bucket 0 is never deleted.
+        assert(DeleteRoutingBucket(7) == true)
+        assert(not DoesEntityExist(car))
+        assert(DeleteRoutingBucket(7) == false)
+        assert(not pcall(DeleteRoutingBucket, 0))
+        assert(#GetRoutingBuckets() == 1)
+        "#,
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["instances".into()]).bundles;
+    runtime.start(&bundles[0].scripts, None).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     assert!(server.shared.vehicles().is_empty());
 }
 

@@ -149,6 +149,7 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "hit_rewind_ms" => crate::fights::DEFAULT_REWIND_MS.to_string(),
         "vehicle_abandon_seconds" => seconds(crate::entities::DEFAULT_ABANDON),
         "ped_dead_remove_seconds" => seconds(crate::entities::DEFAULT_DEAD),
+        "routing_bucket_idle_seconds" => seconds(crate::buckets::DEFAULT_IDLE),
         "resource_entity_limit" => crate::entities::DEFAULT_RESOURCE_LIMIT.to_string(),
         "resource_ped_limit" => crate::entities::DEFAULT_RESOURCE_PEDS.to_string(),
         "street_cell_peds" => crate::streets::DEFAULT_CELL_PEDS.to_string(),

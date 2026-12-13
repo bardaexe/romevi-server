@@ -88,6 +88,11 @@ fn event(name: &str, body: Value) -> Option<Event> {
     Event::new(name, vec![body]).ok()
 }
 
+/// `romevi:seatOrder`: a player's game puts them in `seat` of `entity`, or (none) out of it.
+pub(crate) fn seat_order(entity: EntityId, seat: Option<i8>) -> Option<Event> {
+    event(SEAT_ORDER, json!({"entity": entity.get(), "seat": seat}))
+}
+
 impl Pending {
     pub(crate) fn player(&self) -> PlayerId {
         match self {
@@ -319,6 +324,11 @@ impl Shared {
             } => {
                 if *seat != DRIVER || lobby.entities.seat_of(*player).is_some() {
                     return Err(Refusal::Seat);
+                }
+                // A routing bucket in lockdown takes no vehicle a game brings in.
+                let bucket = lobby.entities.routing.bucket_of(*player);
+                if !lobby.entities.routing.lockdown(bucket).vehicles() {
+                    return Err(Refusal::Resource);
                 }
                 if *model == 0 || !body.valid() {
                     return Err(Refusal::State);

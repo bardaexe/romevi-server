@@ -186,7 +186,7 @@ vehicle, 3 an object.
 | [`romevi:pickingUp`](ref:event/romevi:pickingUp) | the player | `{pickup, model}`. Cancellable |
 | [`romevi:pickupCollected`](ref:event/romevi:pickupCollected) | the player | `{pickup, model}` |
 | [`romevi:pickupRespawned`](ref:event/romevi:pickupRespawned) | `0` | `{pickup}` |
-| [`romevi:entityRemoved`](ref:event/romevi:entityRemoved) | `0` | `{entity, reason}`; reasons include `resource-stopped`, `dead`, `collected` |
+| [`romevi:entityRemoved`](ref:event/romevi:entityRemoved) | `0` | `{entity, reason}`; reasons include `resource-stopped`, `dead`, `collected`, `bucket-closed` |
 
 ## Limits
 

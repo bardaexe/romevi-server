@@ -390,6 +390,18 @@ function CreateVehicle(model, x, y, z, heading) end
 ---@return boolean # false when there was none.
 function DeleteEntity(entity) end
 
+---Closes a routing bucket: its players go to bucket 0 and its entities leave the world.
+---
+---Its vehicles, peds and objects leave with `romevi:entityRemoved` (reason `bucket-closed`), its
+---settings are forgotten, and resources hear `routingBucketClosed`. Bucket 0 is the default world
+---and is never deleted: an error. Buckets nobody is in also close on their own after
+---`routing_bucket_idle_seconds`.
+---
+---See: ref:event/routingBucketClosed, ref:setting/routing_bucket_idle_seconds
+---@param bucket integer Not 0.
+---@return boolean # false when it was not open.
+function DeleteRoutingBucket(bucket) end
+
 ---Takes a player out of the world until a resource spawns them again.
 ---
 ---See: ref:function/SpawnPlayer
@@ -440,6 +452,13 @@ function ExecuteCommand(line, player) end
 ---@param entity integer A ped's or an object's id.
 ---@param on boolean
 function FreezeEntityPosition(entity, on) end
+
+---Stops a routing bucket's clock where it is, or starts it again.
+---
+---Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not.
+---@param bucket integer Not 0.
+---@param frozen boolean
+function FreezeRoutingBucketTime(bucket, frozen) end
 
 ---Every shared object's id.
 ---@return integer[]
@@ -533,6 +552,11 @@ function GetEntityModel(entity) end
 ---@param entity integer The entity's id.
 ---@return integer
 function GetEntityPopulationType(entity) end
+
+---The routing bucket a vehicle, ped, object or player is in; 0 when there is none.
+---@param entity integer The entity's id, or a player's server id.
+---@return integer
+function GetEntityRoutingBucket(entity) end
 
 ---An entity's speed, in metres a second.
 ---@param entity integer The entity's id.
@@ -682,6 +706,11 @@ function GetPlayerName(player) end
 ---@return integer
 function GetPlayerPed(player) end
 
+---The routing bucket a player is in; 0 for one who is not here.
+---@param player integer The player's server id.
+---@return integer
+function GetPlayerRoutingBucket(player) end
+
 ---The server ids of the players in the server's world.
 ---
 ---**Tell everyone something**
@@ -693,6 +722,11 @@ function GetPlayerPed(player) end
 ---@return integer[]
 function GetPlayers() end
 
+---The server ids of the players in a routing bucket.
+---@param bucket integer
+---@return integer[]
+function GetPlayersInRoutingBucket(bucket) end
+
 ---How one group feels about another: 0 to 5, or 255 for none.
 ---@param group integer
 ---@param other integer
@@ -703,6 +737,21 @@ function GetRelationshipBetweenGroups(group, other) end
 ---@param key string
 ---@return string?
 function GetResourceKvp(key) end
+
+---A routing bucket's time of day now: the hour and the minute.
+---@param bucket integer
+---@return integer hour
+---@return integer minute
+function GetRoutingBucketTime(bucket) end
+
+---A routing bucket's weather hash; bucket 0's is the server's.
+---@param bucket integer
+---@return integer # 0 for the game's own weather.
+function GetRoutingBucketWeather(bucket) end
+
+---The open routing buckets, in order: 0 first, then every other a player or entity is in or a resource set.
+---@return integer[]
+function GetRoutingBuckets() end
 
 ---The hash of the weapon a ped holds, or 0.
 ---@param ped integer The ped's id.
@@ -1283,6 +1332,29 @@ function SetEntityInvincible(ped, on) end
 ---@param mode integer 0, 1 or 2.
 function SetEntityOrphanMode(entity, mode) end
 
+---Puts a vehicle, ped or object in a routing bucket; given a player's id, moves the player.
+---
+---Whoever sits in it gets out (a player's game is ordered to), a ped leaves the vehicle it sat in,
+---and a game of the new bucket near it takes its simulation up. It is seen, sat in and taken only
+---by the players of its bucket. An entity a player's game brings in is in that player's bucket;
+---one a resource makes (`CreateVehicle`, `CreatePed`, `CreateObject`) is in bucket 0 until moved.
+---An error when there is no such entity or player.
+---
+---**A car of its own for a player in their bucket**
+---```lua
+---RegisterCommand('mycar', function(source)
+---    local at = GetEntityCoords(source)
+---    local car = CreateVehicle('airbus', at.x + 3.0, at.y, at.z, 0.0)
+---    SetEntityRoutingBucket(car, GetPlayerRoutingBucket(source))
+---    SetPedIntoVehicle(source, car, -1)
+---end, true)
+---```
+---
+---See: ref:function/GetEntityRoutingBucket, ref:function/SetPlayerRoutingBucket
+---@param entity integer The entity's id, or a player's server id.
+---@param bucket integer 0 to 4294967295.
+function SetEntityRoutingBucket(entity, bucket) end
+
 ---Sets an entity's velocity, in metres a second.
 ---@param entity integer The entity's id.
 ---@param x number
@@ -1373,6 +1445,36 @@ function SetPlayerHealth(player, health) end
 ---@param owner? integer The player blamed.
 function SetPlayerOnFire(player, owner) end
 
+---Puts a player in a routing bucket: another world, with its own players, entities, streets, time and weather.
+---
+---The bucket opens if it was not (with bucket 0's time and weather of that moment). The player
+---leaves the seat they had, the entities their game simulated go to other games of the old
+---bucket, and a burn ends. Their game drops what it showed of the old bucket and is sent the new
+---one's time, weather and population at once; the new bucket's players and entities come into its
+---view as they would come into range. Nothing happens when no such player is here or they are in
+---that bucket already.
+---
+---**A private match: everyone named into one bucket**
+---```lua
+---local nextMatch = 100
+---
+---RegisterCommand('match', function(source, args)
+---    local bucket = nextMatch
+---    nextMatch = nextMatch + 1
+---    SetRoutingBucketPopulationEnabled(bucket, false)
+---    SetRoutingBucketEntityLockdownMode(bucket, 'strict')
+---    SetPlayerRoutingBucket(source, bucket)
+---    for _, id in ipairs(args) do
+---        SetPlayerRoutingBucket(tonumber(id), bucket)
+---    end
+---end, true)
+---```
+---
+---See: ref:function/GetPlayerRoutingBucket, ref:function/SetEntityRoutingBucket, ref:function/DeleteRoutingBucket
+---@param player integer The player's server id.
+---@param bucket integer 0 (the default world) to 4294967295.
+function SetPlayerRoutingBucket(player, bucket) end
+
 ---A player's team, for friendly fire.
 ---
 ---See: ref:function/SetFriendlyFire
@@ -1421,6 +1523,54 @@ function SetResourceKvp(key, value) end
 ---@param player integer The player's server id, or -1 for everyone.
 ---@param text string? 2 to 128 characters; nil clears it.
 function SetRichPresence(player, text) end
+
+---What the games in a routing bucket may bring into the world: `inactive`, `relaxed` or `strict`.
+---
+---`inactive` (the default): cars the players drive in from traffic and their streets' population.
+---`relaxed`: their streets' population, no car of their own (a proposal is refused as a resource
+---would refuse it). `strict`: neither; only what resources make. Opens the bucket if it was not.
+---@param bucket integer
+---@param mode string `strict`, `relaxed` or `inactive`.
+function SetRoutingBucketEntityLockdownMode(bucket, mode) end
+
+---Turns a routing bucket's street population (pedestrians and traffic) on or off; on by default.
+---
+---Off, the bucket's street pedestrians and cars leave the world at once, its players' games are
+---given no part of the streets to fill (each deletes its own population), and their crowd and
+---traffic densities are 0. Opens the bucket if it was not.
+---
+---See: ref:setting/population_crowd
+---@param bucket integer
+---@param enabled boolean
+function SetRoutingBucketPopulationEnabled(bucket, enabled) end
+
+---Sets a routing bucket's time of day; its clock runs on from there (30 times real time) unless frozen.
+---
+---Not FiveM's. Bucket 0 follows the server's clock: an error for it. Opens the bucket if it was not.
+---
+---See: ref:function/GetRoutingBucketTime, ref:function/FreezeRoutingBucketTime
+---@param bucket integer Not 0.
+---@param hour integer 0 to 23.
+---@param minute integer 0 to 59.
+function SetRoutingBucketTime(bucket, hour, minute) end
+
+---Sets a routing bucket's weather; its players' games take it up at once.
+---
+---Not FiveM's: there, weather is each resource's to set in every game. Here a bucket other than 0
+---keeps its own, which it started with from bucket 0. Bucket 0 follows the server's weather
+---(`world_weather`): an error for it. Opens the bucket if it was not.
+---
+---**A stormy night in bucket 3**
+---```lua
+---SetRoutingBucketWeather(3, GetHashKey('THUNDER'))
+---SetRoutingBucketTime(3, 23, 0)
+---FreezeRoutingBucketTime(3, true)
+---```
+---
+---See: ref:function/GetRoutingBucketWeather, ref:setting/world_weather
+---@param bucket integer Not 0.
+---@param weather integer The weather type's hash, as `GetHashKey('CLEAR')` gives it.
+function SetRoutingBucketWeather(bucket, weather) end
 
 ---Keeps a model out of the shared streets while this resource runs, or lets it back.
 ---

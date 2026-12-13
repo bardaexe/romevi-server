@@ -114,6 +114,10 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
         Takes::Whole(0, 604_800, " seconds"),
     ),
     (
+        "routing_bucket_idle_seconds",
+        Takes::Whole(0, 604_800, " seconds"),
+    ),
+    (
         "resource_entity_limit",
         Takes::Whole(0, crate::entities::MAX_ENTITIES as u64, ""),
     ),

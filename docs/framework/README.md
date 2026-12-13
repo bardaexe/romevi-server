@@ -375,6 +375,20 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 The natives it uses are the table's (`romevi-session/data/natives.tsv`), each run under the
 fault guard; a native that fails is logged once by name (`... failed in this game`).
 
+**Routing buckets.** A resource may put the player in another routing bucket (a world of its
+own on the same server). `romevi:world` is then the bucket's: it names it (`bucket`, absent for
+0), its clock and weather (`frozen` when its clock stands still: the DLL holds it at `seconds`),
+and densities of 0 when the bucket has no population. The server sends it again at once when the
+player changes bucket or a resource changes the bucket's settings; a new bucket or weather is set
+in the same frame, not at the next second. On a change of bucket (`session.rs` compares the
+`bucket` before and after) the DLL leaves the old bucket's world: the views stop listing its
+players and entities, so their stand-ins and copies go as anything out of range; the cars the
+player brought in, which a copy keeps when they leave the view, are not kept
+(`vehicles::moved`: copies are marked not the player's own, and those let go of in the 2 s
+before the change are deleted); and the streets forget what they kept of the old bucket
+(`streets::moved`: the game's own refused population, the drivers told to drive, the street
+entities dealt with). The server sends the new bucket's cells.
+
 ## Telemetry
 
 What the player does is recorded and sent straight to the portal, never through the game

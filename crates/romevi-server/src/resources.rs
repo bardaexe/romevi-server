@@ -8,6 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+mod buckets;
 mod catalog;
 pub use catalog::Assets;
 pub(crate) use catalog::is_category;
@@ -281,6 +282,8 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
         };
         host.players(players);
         synchronize_connections(&server, &mut host);
+        // Routing buckets nobody was in for the owner's time close (`crate::buckets`).
+        server.close_idle_buckets(Instant::now());
         host.runtime.tick(start.elapsed(), Duration::from_millis(5));
         let requests = receive.recv_timeout(Duration::from_millis(10));
         let mut batch = Vec::new();

@@ -35,6 +35,10 @@
 //! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
 //!   out (the seat is the player's), and the car becomes theirs, as one they brought in
 //!   ([`entities::MAX_PROPOSED`]).
+//! - **Routing buckets** (`crate::buckets`). Each bucket has its own cells, populated by its own
+//!   players, and its own street entities. A bucket whose population a resource turned off has
+//!   none: its games are told the streets are shared with no cells of theirs ([`Limits::CLOSED`]),
+//!   so each deletes its own population. A bucket in `strict` lockdown takes no proposal.
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -89,12 +93,28 @@ pub(crate) struct Limits {
     pub cell_vehicles: u16,
     pub player_peds: u16,
     pub player_vehicles: u16,
+    /// A routing bucket without population: the streets are shared and empty.
+    pub closed: bool,
 }
 
 impl Limits {
+    /// A routing bucket without population: shared, and nobody populates a cell.
+    pub(crate) const CLOSED: Self = Self {
+        cell_peds: 0,
+        cell_vehicles: 0,
+        player_peds: 0,
+        player_vehicles: 0,
+        closed: true,
+    };
+
     /// Whether the streets are shared at all.
     pub(crate) fn on(&self) -> bool {
-        self.cell_peds > 0 || self.cell_vehicles > 0
+        self.closed || self.cell_peds > 0 || self.cell_vehicles > 0
+    }
+
+    /// Whether games populate cells of the streets.
+    fn populates(&self) -> bool {
+        !self.closed && (self.cell_peds > 0 || self.cell_vehicles > 0)
     }
 
     /// A cell's limit and a game's, for `kind`.
@@ -106,10 +126,10 @@ impl Limits {
     }
 }
 
-/// Who populates which cell, and what each game was told.
+/// Who populates which cell of which routing bucket, and what each game was told.
 #[derive(Debug, Default)]
 pub(crate) struct Cells {
-    owners: BTreeMap<(i32, i32), PlayerId>,
+    owners: BTreeMap<(u32, (i32, i32)), PlayerId>,
     told: BTreeMap<PlayerId, (Vec<(i32, i32)>, Limits)>,
 }
 
@@ -132,9 +152,9 @@ fn cells_within(at: [f32; 3], radius: f32) -> impl Iterator<Item = (i32, i32)> {
 }
 
 impl Cells {
-    /// Who populates `cell`.
-    pub(crate) fn populator(&self, cell: (i32, i32)) -> Option<PlayerId> {
-        self.owners.get(&cell).copied()
+    /// Who populates `cell` of routing bucket `bucket`.
+    pub(crate) fn populator(&self, bucket: u32, cell: (i32, i32)) -> Option<PlayerId> {
+        self.owners.get(&(bucket, cell)).copied()
     }
 
     /// The cells `player` populates.
@@ -143,49 +163,68 @@ impl Cells {
         self.owners
             .iter()
             .filter(|(_, owner)| **owner == player)
-            .map(|(cell, _)| *cell)
+            .map(|((_, cell), _)| *cell)
             .collect()
     }
 
-    /// Give out the cells for where the players are now: what each game must be told.
-    pub(crate) fn assign(&mut self, players: &[Presence], limits: Limits) -> Vec<Happening> {
-        let active: Vec<(PlayerId, [f32; 3])> = players
+    /// Give out the cells for where the players are now, each routing bucket's to its own
+    /// players (`limits` in a bucket with population, [`Limits::CLOSED`] in one without): what
+    /// each game must be told.
+    pub(crate) fn assign(
+        &mut self,
+        players: &[Presence],
+        routing: &crate::buckets::Routing,
+        limits: Limits,
+    ) -> Vec<Happening> {
+        let limits_in = |bucket: u32| {
+            if routing.populated(bucket) {
+                limits
+            } else {
+                Limits::CLOSED
+            }
+        };
+        let active: Vec<(PlayerId, u32, [f32; 3])> = players
             .iter()
             .filter(|p| p.active)
-            .filter_map(|p| Some((p.id, p.position?)))
+            .filter_map(|p| Some((p.id, routing.bucket_of(p.id), p.position?)))
             .collect();
-        if limits.on() {
-            self.owners.retain(|cell, owner| {
-                active
+        self.owners.retain(|(bucket, cell), owner| {
+            limits_in(*bucket).populates()
+                && active.iter().any(|(id, theirs, at)| {
+                    id == owner && theirs == bucket && reach(*cell, *at) <= KEEP_RADIUS
+                })
+        });
+        for (_, bucket, at) in &active {
+            if !limits_in(*bucket).populates() {
+                continue;
+            }
+            for cell in cells_within(*at, POPULATE_RADIUS) {
+                if self.owners.contains_key(&(*bucket, cell)) {
+                    continue;
+                }
+                // The nearest player of the bucket (the lower id when as near).
+                if let Some((owner, _, _)) = active
                     .iter()
-                    .any(|(id, at)| id == owner && reach(*cell, *at) <= KEEP_RADIUS)
-            });
-            for (_, at) in &active {
-                for cell in cells_within(*at, POPULATE_RADIUS) {
-                    if self.owners.contains_key(&cell) {
-                        continue;
-                    }
-                    // The nearest player (the lower id when as near).
-                    if let Some((owner, _)) = active.iter().min_by(|a, b| {
-                        reach(cell, a.1)
-                            .total_cmp(&reach(cell, b.1))
+                    .filter(|(_, theirs, _)| theirs == bucket)
+                    .min_by(|a, b| {
+                        reach(cell, a.2)
+                            .total_cmp(&reach(cell, b.2))
                             .then(a.0.cmp(&b.0))
-                    }) {
-                        self.owners.insert(cell, *owner);
-                    }
+                    })
+                {
+                    self.owners.insert((*bucket, cell), *owner);
                 }
             }
-        } else {
-            self.owners.clear();
         }
         let mut cells: BTreeMap<PlayerId, Vec<(i32, i32)>> = BTreeMap::new();
-        for (cell, owner) in &self.owners {
+        for ((_, cell), owner) in &self.owners {
             cells.entry(*owner).or_default().push(*cell);
         }
         self.told
             .retain(|player, _| players.iter().any(|p| p.id == *player));
         let mut happenings = Vec::new();
         for presence in players {
+            let limits = limits_in(routing.bucket_of(presence.id));
             let mine = cells.remove(&presence.id).unwrap_or_default();
             let known = self.told.get(&presence.id);
             if known.is_some_and(|(had, told)| *had == mine && *told == limits) {
@@ -265,6 +304,11 @@ fn settle_one(
     accepted: &BTreeMap<u32, EntityId>,
 ) -> Result<EntityId, Refusal> {
     let at = at.ok_or(Refusal::Absent)?;
+    // The player's routing bucket: its cells, its entities; nothing in `strict` lockdown.
+    let bucket = registry.routing.bucket_of(player);
+    if !registry.routing.lockdown(bucket).streets() {
+        return Err(Refusal::Resource);
+    }
     let kind = Kind::from_code(proposal.kind)
         .filter(|kind| *kind != Kind::Object)
         .ok_or(Refusal::State)?;
@@ -283,7 +327,7 @@ fn settle_one(
         return Err(Refusal::TooFar);
     }
     let cell = entities::cell_of(body.position);
-    if registry.streets.populator(cell) != Some(player) {
+    if registry.streets.populator(bucket, cell) != Some(player) {
         return Err(Refusal::NotYours);
     }
     let seat = match proposal.seat {
@@ -300,6 +344,7 @@ fn settle_one(
     if seat.is_none()
         && registry.near(body.position, DUPLICATE).any(|other| {
             other.kind == kind
+                && other.bucket == bucket
                 && registry.seat_of(entities::holder(other.id)).is_none()
                 && entities::distance(other.position(), body.position) <= DUPLICATE
         })
@@ -309,7 +354,7 @@ fn settle_one(
     let (per_cell, per_player) = limits.of(kind);
     let in_cell = registry
         .in_cell(cell)
-        .filter(|e| e.ambient() && e.kind == kind)
+        .filter(|e| e.ambient() && e.kind == kind && e.bucket == bucket)
         .count();
     let simulated = registry
         .simulated_by(player)
@@ -449,6 +494,7 @@ impl Shared {
             ),
             player_peds: read("street_player_peds", DEFAULT_PLAYER_PEDS),
             player_vehicles: read("street_player_vehicles", DEFAULT_PLAYER_VEHICLES),
+            closed: false,
         }
     }
 

@@ -114,6 +114,7 @@ Each topic has its own page with the events' data. A summary:
 | Every entity | `romevi:entityCreated`, `romevi:entityRemoved`, `romevi:entitySimulatorChanged` |
 | [Explosions and fire](explosions-and-fire.md) | `romevi:explosion`, `romevi:projectile`, `romevi:fire` |
 | [Streets](streets.md) | `romevi:streetEntity` |
+| [Routing buckets](routing-buckets.md) | `routingBucketClosed` |
 
 ## Keys and page callbacks
 

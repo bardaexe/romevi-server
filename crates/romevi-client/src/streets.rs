@@ -18,6 +18,10 @@
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it.
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
 //!   (getting into a street car, hurting a street pedestrian).
+//! - **Routing buckets.** The player put in another bucket (`romevi:world` names it) is in
+//!   another world: what the game kept as its own, the drivers it was told about and the street
+//!   entities dealt with are the old bucket's, and are forgotten ([`moved`]). The server sends
+//!   the new bucket's cells.
 //!
 //! Unverified in the game: the natives' arguments for finding the population
 //! (`GET_CLOSEST_PED`'s flags, `GET_CLOSEST_VEHICLE`'s model key and flags), whether a mission
@@ -188,6 +192,20 @@ pub(crate) fn clear() {
         streets.outgoing.clear();
         streets.reset = true;
     }
+}
+
+/// The player is in another routing bucket now: what this game kept of the old bucket's streets
+/// is forgotten (its own population is proposed in the new one).
+pub(crate) fn moved() {
+    if let Ok(mut streets) = STATE.lock() {
+        forget_bucket(&mut streets);
+    }
+}
+
+fn forget_bucket(streets: &mut Streets) {
+    streets.own.clear();
+    streets.driving.clear();
+    streets.dealt.clear();
 }
 
 fn cell_of(at: [f32; 3], size: f32) -> (i32, i32) {
@@ -617,6 +635,23 @@ fn dealt(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_bucket_forgets_the_old_one_s_streets() {
+        let id = EntityId::new(1_048_576).unwrap();
+        let mut streets = Streets {
+            on: true,
+            size: 128.0,
+            ..Streets::default()
+        };
+        streets.own.insert(7, Instant::now());
+        streets.driving.insert(id, 2);
+        streets.dealt.insert((id, 1));
+        forget_bucket(&mut streets);
+        assert!(streets.own.is_empty() && streets.driving.is_empty() && streets.dealt.is_empty());
+        // The cells stay until the server sends the new bucket's.
+        assert!(streets.on);
+    }
 
     #[test]
     fn the_server_s_word_is_read() {

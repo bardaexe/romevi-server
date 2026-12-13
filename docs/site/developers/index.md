@@ -38,6 +38,9 @@ whatever else the server hands it.
 So your script never asks "which client owns this entity?". It asks the server, which
 always knows.
 
+The server can also keep several worlds side by side: [routing buckets](routing-buckets.md),
+each with its own players, entities, streets, time and weather.
+
 ## Players' games run nothing on their own
 
 What a resource sends to players is its **page** (HTML, CSS, JavaScript, drawn over the game)

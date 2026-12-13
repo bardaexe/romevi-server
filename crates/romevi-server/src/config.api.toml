@@ -312,6 +312,12 @@ summary = "How long a dead ped or a street wreck stays before it leaves the worl
 example = "60"
 
 [[setting]]
+name = "routing_bucket_idle_seconds"
+summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `DeleteRoutingBucket` closes it (its entities leave the world). 0: only resources close buckets."
+example = "300"
+see = ["ref:function/DeleteRoutingBucket", "ref:event/routingBucketClosed"]
+
+[[setting]]
 name = "resource_entity_limit"
 summary = "How many vehicles, peds and objects one resource may have at once."
 example = "1024"

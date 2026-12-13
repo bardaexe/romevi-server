@@ -37,6 +37,11 @@
 //!   [`crate::streets::GRACE`]: they leave the world. A
 //!   player who takes the wheel of one makes it theirs, as a car they brought in.
 //!
+//! - **Routing buckets** (`crate::buckets`): every entity is in one, as every player is. Only the
+//!   players of its bucket simulate it, sit in it, keep it from being abandoned or are near it;
+//!   the streets' cells are each bucket's own. An entity a player's game brings in is in that
+//!   player's bucket, one a resource makes in bucket 0.
+//!
 //! Interest uses a grid of [`CELL`]-metre squares, so finding what is near a player does not
 //! walk every entity.
 
@@ -94,54 +99,59 @@ pub(crate) const SPREAD_PER_ROUND: usize = 16;
 type Placed = (PlayerId, [f32; 3]);
 
 /// The players in the world placed on the grid for one round of [`Registry::maintain`], so that
-/// finding those near an entity does not walk every player.
+/// finding those near an entity does not walk every player. Each routing bucket has its own
+/// grid: a player is near only what is in their bucket.
 struct Nearby {
-    positions: BTreeMap<PlayerId, [f32; 3]>,
-    by_cell: HashMap<(i32, i32), Vec<Placed>>,
+    positions: BTreeMap<PlayerId, (u32, [f32; 3])>,
+    by_cell: HashMap<(u32, i32, i32), Vec<Placed>>,
 }
 
 impl Nearby {
-    fn new(players: &[Presence]) -> Self {
-        let positions: BTreeMap<PlayerId, [f32; 3]> = players
+    fn new(players: &[Presence], routing: &crate::buckets::Routing) -> Self {
+        let positions: BTreeMap<PlayerId, (u32, [f32; 3])> = players
             .iter()
             .filter(|p| p.active)
-            .filter_map(|p| Some((p.id, p.position?)))
+            .filter_map(|p| Some((p.id, (routing.bucket_of(p.id), p.position?))))
             .collect();
-        let mut by_cell: HashMap<(i32, i32), Vec<Placed>> = HashMap::new();
-        for (id, at) in &positions {
-            by_cell.entry(cell(*at)).or_default().push((*id, *at));
+        let mut by_cell: HashMap<(u32, i32, i32), Vec<Placed>> = HashMap::new();
+        for (id, (bucket, at)) in &positions {
+            let (x, y) = cell(*at);
+            by_cell.entry((*bucket, x, y)).or_default().push((*id, *at));
         }
         Self { positions, by_cell }
     }
 
-    /// How far player `id` is from `at`, if they are in the world.
-    fn distance(&self, id: PlayerId, at: [f32; 3]) -> Option<f32> {
-        self.positions.get(&id).map(|p| distance(*p, at))
+    /// How far player `id` is from `at` in `bucket`, if they are in the world and that bucket.
+    fn distance(&self, id: PlayerId, bucket: u32, at: [f32; 3]) -> Option<f32> {
+        self.positions
+            .get(&id)
+            .filter(|(theirs, _)| *theirs == bucket)
+            .map(|(_, p)| distance(*p, at))
     }
 
-    /// The players in the cells within `radius` of `at`.
-    fn around(&self, at: [f32; 3], radius: f32) -> impl Iterator<Item = &Placed> {
+    /// The players of `bucket` in the cells within `radius` of `at`.
+    fn around(&self, bucket: u32, at: [f32; 3], radius: f32) -> impl Iterator<Item = &Placed> {
         let (low, high) = (
             cell([at[0] - radius, at[1] - radius, 0.0]),
             cell([at[0] + radius, at[1] + radius, 0.0]),
         );
         (low.0..=high.0)
-            .flat_map(move |x| (low.1..=high.1).map(move |y| (x, y)))
+            .flat_map(move |x| (low.1..=high.1).map(move |y| (bucket, x, y)))
             .filter_map(|key| self.by_cell.get(&key))
             .flatten()
     }
 
-    /// The players within `radius` of `at`, with how far each is.
-    fn within(&self, at: [f32; 3], radius: f32) -> Vec<(PlayerId, f32)> {
-        self.around(at, radius)
+    /// The players of `bucket` within `radius` of `at`, with how far each is.
+    fn within(&self, bucket: u32, at: [f32; 3], radius: f32) -> Vec<(PlayerId, f32)> {
+        self.around(bucket, at, radius)
             .map(|(id, position)| (*id, distance(*position, at)))
             .filter(|(_, d)| *d <= radius)
             .collect()
     }
 
-    /// Whether a player is within `radius` of `at`.
-    fn any_within(&self, at: [f32; 3], radius: f32) -> bool {
-        self.around(at, radius)
+    /// Whether a player of `bucket` is within `radius` of `at`.
+    fn any_within(&self, bucket: u32, at: [f32; 3], radius: f32) -> bool {
+        self.around(bucket, at, radius)
             .any(|(_, position)| distance(*position, at) <= radius)
     }
 }
@@ -249,6 +259,8 @@ pub(crate) enum Refusal {
     NotYours = 11,
     /// The streets have it already: one of its kind is there.
     Duplicate = 12,
+    /// The player and the entity, or the two entities, are in different routing buckets.
+    Bucket = 13,
 }
 
 /// Why an entity left the world.
@@ -269,6 +281,8 @@ pub(crate) enum Removal {
     Dead,
     /// One of the streets' own had nobody near it.
     Unseen,
+    /// Its routing bucket was closed (`DeleteRoutingBucket`, or nobody was in it).
+    BucketClosed,
 }
 
 impl Removal {
@@ -281,6 +295,7 @@ impl Removal {
             Self::Collected => "collected",
             Self::Dead => "dead",
             Self::Unseen => "unseen",
+            Self::BucketClosed => "bucket-closed",
         }
     }
 }
@@ -311,6 +326,8 @@ pub(crate) struct Entity {
     pub kind: Kind,
     pub model: u64,
     pub origin: Origin,
+    /// The routing bucket it is in (`crate::buckets`).
+    pub bucket: u32,
     pub simulator: Option<PlayerId>,
     pub generation: u32,
     pub body: PackedBody,
@@ -531,6 +548,8 @@ pub(crate) struct Registry {
     simulating: BTreeMap<PlayerId, BTreeSet<EntityId>>,
     /// Who populates which cell of the streets, and what each game was told.
     pub(crate) streets: crate::streets::Cells,
+    /// Which routing bucket each player is in, and the open buckets' settings.
+    pub(crate) routing: crate::buckets::Routing,
     issued: u32,
     maintained: Option<Instant>,
 }
@@ -627,6 +646,11 @@ impl Registry {
         let number = ENTITY_BASE.checked_add(self.issued).ok_or(Refusal::Limit)?;
         let id = EntityId::new(u64::from(number)).ok_or(Refusal::Limit)?;
         self.issued += 1;
+        // A player's game brings it into their bucket; a resource makes it in bucket 0.
+        let bucket = match &origin {
+            Origin::Player(player) | Origin::Street(player) => self.routing.bucket_of(*player),
+            Origin::Resource(_) => 0,
+        };
         let cell = cell(body.position());
         self.grid.entry(cell).or_default().insert(id);
         if let Some(hash) = door {
@@ -639,6 +663,7 @@ impl Registry {
                 kind,
                 model,
                 origin,
+                bucket,
                 simulator: None,
                 generation: 1,
                 body,
@@ -667,6 +692,58 @@ impl Registry {
     /// The door the door system has for `hash`.
     pub(crate) fn door(&self, hash: u32) -> Option<EntityId> {
         self.doors.get(&hash).copied()
+    }
+
+    /// The routing bucket a seat holder is in: a player's, or a ped's (by its entity id).
+    pub(crate) fn bucket_of(&self, holder: PlayerId) -> u32 {
+        match EntityId::new(holder.get()) {
+            Some(ped) => self.entities.get(&ped).map_or(0, |e| e.bucket),
+            None => self.routing.bucket_of(holder),
+        }
+    }
+
+    /// Put entity `id` in routing bucket `bucket`: whoever sits in it, players and peds, gets
+    /// out, a ped leaves its seat, and nobody simulates it until a game of the new bucket takes
+    /// it (a new generation). What that made happen.
+    pub(crate) fn move_entity(
+        &mut self,
+        id: EntityId,
+        bucket: u32,
+    ) -> Result<Vec<Happening>, Refusal> {
+        let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        if entity.bucket == bucket {
+            return Ok(Vec::new());
+        }
+        let seated: Vec<(i8, PlayerId)> = entity.seats.iter().map(|(s, p)| (*s, *p)).collect();
+        let ped = entity.kind == Kind::Ped;
+        let mut happenings = Vec::new();
+        for (seat, holder) in seated {
+            if self.leave(holder).is_some() {
+                happenings.push(Happening::Left {
+                    player: holder,
+                    entity: id,
+                    seat,
+                });
+            }
+        }
+        if ped && let Some((vehicle, seat)) = self.leave(holder(id)) {
+            happenings.push(Happening::Left {
+                player: holder(id),
+                entity: vehicle,
+                seat,
+            });
+        }
+        let ambient = self.entities.get(&id).is_some_and(Entity::ambient);
+        if let Some(handover) = self.hand(id, None)
+            && !ambient
+        {
+            happenings.push(handover);
+        }
+        if let Some(entity) = self.entities.get_mut(&id) {
+            entity.bucket = bucket;
+            entity.idle_since = None;
+        }
+        Ok(happenings)
     }
 
     /// How many entities `player` brought in that are in the world.
@@ -815,6 +892,13 @@ impl Registry {
         if vehicle.kind != Kind::Vehicle {
             return Err(Refusal::Unknown);
         }
+        if self
+            .entities
+            .get(&ped)
+            .is_some_and(|p| p.bucket != vehicle.bucket)
+        {
+            return Err(Refusal::Bucket);
+        }
         let me = holder(ped);
         match vehicle.seats.get(&seat) {
             Some(other) if *other != me => return Err(Refusal::Taken),
@@ -947,7 +1031,10 @@ impl Registry {
             if !(DRIVER..=MAX_SEAT).contains(&seat) {
                 return Err(Refusal::Seat);
             }
-            self.entities.get(&id).ok_or(Refusal::Unknown)?;
+            let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+            if entity.bucket != self.bucket_of(player) {
+                return Err(Refusal::Bucket);
+            }
         } else {
             self.may_sit(player, id, seat, at)?;
         }
@@ -1020,6 +1107,10 @@ impl Registry {
             return Err(Refusal::Seat);
         }
         let entity = self.entities.get(&id).ok_or(Refusal::Unknown)?;
+        // An entity of another routing bucket is not in this player's world.
+        if entity.bucket != self.bucket_of(player) {
+            return Err(Refusal::Unknown);
+        }
         // A pedestrian of the streets gives a player its seat (the player pulls it out).
         let street_ped = |holder: &PlayerId| {
             EntityId::new(holder.get())
@@ -1161,8 +1252,10 @@ impl Registry {
         nearby: &Nearby,
         limits: crate::streets::Limits,
     ) -> BTreeMap<EntityId, Option<PlayerId>> {
-        let distance_of = |id: PlayerId, at: [f32; 3]| nearby.distance(id, at);
-        let near = |at: [f32; 3], radius: f32| nearby.within(at, radius);
+        let distance_of =
+            |id: PlayerId, entity: &Entity| nearby.distance(id, entity.bucket, entity.position());
+        let near =
+            |entity: &Entity, radius: f32| nearby.within(entity.bucket, entity.position(), radius);
         // What each game simulates, kept up to date as this round decides.
         let loads: RefCell<BTreeMap<PlayerId, Load>> = RefCell::new(
             self.simulating
@@ -1195,12 +1288,11 @@ impl Registry {
         // Any entity but the streets' own: its simulator keeps it while within `keep`; then the
         // nearest player within SIMULATE_RADIUS takes it.
         let rule = |entity: &Entity, keep: f32| -> Option<PlayerId> {
-            let at = entity.position();
             entity
                 .simulator
-                .filter(|current| distance_of(*current, at).is_some_and(|d| d <= keep))
+                .filter(|current| distance_of(*current, entity).is_some_and(|d| d <= keep))
                 .or_else(|| {
-                    near(at, SIMULATE_RADIUS)
+                    near(entity, SIMULATE_RADIUS)
                         .into_iter()
                         .min_by(|a, b| a.1.total_cmp(&b.1))
                         .map(|(id, _)| id)
@@ -1212,7 +1304,6 @@ impl Registry {
         // whose simulator is gone goes to the least-loaded game near it (the cell's populator
         // when as loaded, then the nearest).
         let spread = |entity: &Entity, keep: f32, unit: &[Kind]| -> Option<PlayerId> {
-            let at = entity.position();
             let loads = loads.borrow();
             let load = |id: PlayerId| loads.get(&id).copied().unwrap_or_default();
             let room = |id: PlayerId| {
@@ -1223,8 +1314,8 @@ impl Registry {
                         _ => load.vehicles < usize::from(limits.player_vehicles),
                     })
             };
-            let populator = self.streets.populator(entity.cell);
-            let candidates = near(at, SIMULATE_RADIUS);
+            let populator = self.streets.populator(entity.bucket, entity.cell);
+            let candidates = near(entity, SIMULATE_RADIUS);
             let lightest = |except: Option<PlayerId>| {
                 candidates
                     .iter()
@@ -1240,7 +1331,7 @@ impl Registry {
             };
             match entity
                 .simulator
-                .filter(|current| distance_of(*current, at).is_some_and(|d| d <= keep))
+                .filter(|current| distance_of(*current, entity).is_some_and(|d| d <= keep))
             {
                 Some(current) => {
                     if spread_moves.get() < SPREAD_PER_ROUND
@@ -1327,14 +1418,21 @@ impl Registry {
         } = lifetimes.into();
         self.maintained = Some(now);
         // Who populates which cell of the streets: games whose cells changed are told.
-        let mut happenings = self.streets.assign(players, streets);
+        let mut happenings = self.streets.assign(players, &self.routing, streets);
         let active = |id: PlayerId| players.iter().any(|p| p.id == id && p.active);
-        // Seats of players who are not in the world (peds keep theirs while they exist).
+        // Seats of players who are not in the world, or not in the vehicle's routing bucket
+        // (peds keep theirs while they exist).
         let gone: Vec<PlayerId> = self
             .occupants
-            .keys()
-            .copied()
-            .filter(|holder| !is_ped(*holder) && !active(*holder))
+            .iter()
+            .filter(|(holder, occupant)| {
+                !is_ped(**holder)
+                    && (!active(**holder)
+                        || self.entities.get(&occupant.entity).is_some_and(|entity| {
+                            entity.bucket != self.routing.bucket_of(**holder)
+                        }))
+            })
+            .map(|(holder, _)| *holder)
             .collect();
         for player in gone {
             if let Some((entity, seat)) = self.leave(player) {
@@ -1345,7 +1443,7 @@ impl Registry {
                 });
             }
         }
-        let nearby = Nearby::new(players);
+        let nearby = Nearby::new(players, &self.routing);
         let chosen = self.choose(&nearby, streets);
         let mut removed = Vec::new();
         // Hand-overs of the streets' own are not told to the resources: there are many.
@@ -1404,7 +1502,7 @@ impl Registry {
                 let relevant = crate::streets::relevant(entity.kind);
                 let near = entity.kept()
                     || entity.seats.values().any(|holder| !is_ped(*holder))
-                    || nearby.any_within(at, relevant);
+                    || nearby.any_within(entity.bucket, at, relevant);
                 if near {
                     entity.idle_since = None;
                 } else if now.saturating_duration_since(*entity.idle_since.get_or_insert(now))
@@ -1414,7 +1512,8 @@ impl Registry {
                 }
                 continue;
             }
-            let used = !entity.seats.is_empty() || nearby.any_within(at, RELEVANT_RADIUS);
+            let used =
+                !entity.seats.is_empty() || nearby.any_within(entity.bucket, at, RELEVANT_RADIUS);
             if used {
                 entity.idle_since = None;
                 continue;

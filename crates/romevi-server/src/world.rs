@@ -77,21 +77,59 @@ impl Service {
         let elapsed = wall.saturating_sub(self.anchor) % 86400;
         u32::try_from((u64::from(self.start) + elapsed * 30) % 86400).unwrap_or(0)
     }
-    /// The world's clock and weather now, with the owner's `settings`, as the event
-    /// `romevi:world` (schema 2; the push stream sends it when it opens, every minute and when
-    /// the settings change).
+
+    /// The world's clock and weather now: bucket 0's (`crate::buckets`).
+    pub fn sky(&self) -> crate::buckets::Sky {
+        crate::buckets::Sky {
+            seconds: self.seconds_at(now()),
+            weather: self.weather,
+            frozen: false,
+        }
+    }
+
+    /// Bucket 0's `romevi:world` with the owner's `settings`.
+    #[cfg(test)]
     pub fn event(&self, settings: Settings) -> Result<Event, Error> {
+        let place = crate::buckets::Place {
+            bucket: 0,
+            sky: self.sky(),
+            population: true,
+        };
+        self.event_in(settings, &place)
+    }
+
+    /// What a game in `place` (its routing bucket: its clock, weather and population) is sent,
+    /// with the owner's `settings`, as the event `romevi:world` (schema 2; the push stream sends
+    /// it when it opens, every minute, when the settings change and when the bucket or its
+    /// settings do). A bucket other than 0 adds `bucket`, a stopped clock `frozen`; a bucket
+    /// without population has no crowd and no traffic.
+    pub fn event_in(
+        &self,
+        settings: Settings,
+        place: &crate::buckets::Place,
+    ) -> Result<Event, Error> {
         let wall = now();
-        let state = serde_json::json!({
+        let (crowd, traffic) = if place.population {
+            (settings.crowd, settings.traffic)
+        } else {
+            (0.0, 0.0)
+        };
+        let mut state = serde_json::json!({
             "schema": 2,
             "id": self.id,
-            "seconds": self.seconds_at(wall),
-            "weather": self.weather,
+            "seconds": place.sky.seconds,
+            "weather": place.sky.weather,
             "revision": wall,
-            "crowd": settings.crowd,
-            "traffic": settings.traffic,
+            "crowd": crowd,
+            "traffic": traffic,
             "telemetry": settings.telemetry,
         });
+        if place.bucket != 0 {
+            state["bucket"] = place.bucket.into();
+        }
+        if place.sky.frozen {
+            state["frozen"] = true.into();
+        }
         Event::new("romevi:world", vec![state])
     }
 }

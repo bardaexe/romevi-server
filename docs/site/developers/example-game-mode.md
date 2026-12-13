@@ -2,7 +2,7 @@
 title: "A worked example: King of the Hill"
 description: A complete small game mode, built step by step: spawns, scoring, deaths, a scoreboard page, a staff command, safe spawns and Discord presence.
 audience: developers
-order: 21
+order: 22
 section: Going further
 ---
 

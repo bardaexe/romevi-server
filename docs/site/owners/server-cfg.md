@@ -174,6 +174,7 @@ set hit_rewind_ms 250
 | --- | --- | --- | --- |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
+| [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set resource_entity_limit n`](ref:setting/resource_entity_limit) | Vehicles, peds and objects one resource may have at once, 0 to 4096 | 1024 | live |
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 
@@ -185,6 +186,13 @@ set resource_entity_limit 512
 A vehicle is abandoned when nobody sits in it and no player is within 300 m. The server holds
 at most 4096 entities in all, and keeps no vehicle across a restart: saving cars is a
 resource's job.
+
+Resources can put players and entities in **routing buckets**: worlds side by side, each with
+its own players, vehicles, streets, time and weather (see the developer guide's
+[Routing buckets](../developers/routing-buckets.md)). Bucket 0, where everyone starts, never
+closes. Another bucket that no player has been in for `routing_bucket_idle_seconds` closes, and
+its vehicles, peds and objects leave the world; with `0`, a bucket stays until a resource
+deletes it.
 
 ## Telemetry
 

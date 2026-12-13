@@ -204,8 +204,37 @@ fn decided(decision: u16) {
     });
 }
 
-/// When the world settings in force arrived, for the clock between two of them.
-static RECEIVED: Mutex<Option<(String, u64, std::time::Instant)>> = Mutex::new(None);
+/// The world settings in force (the server's world, the reading, its clock, its routing bucket
+/// and its weather) and when they arrived, for the clock between two of them.
+static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
+
+/// What tells one `romevi:world` apart from the one before: within a second, a routing bucket
+/// may change, or its time or weather.
+type Reading = (String, u64, u32, u32, u32, bool);
+
+fn reading(world: &romevi_session::shared_world::Environment) -> Reading {
+    (
+        world.id.clone(),
+        world.revision,
+        world.seconds,
+        world.bucket,
+        world.weather,
+        world.frozen,
+    )
+}
+
+/// The time of day a reading of the world shows `elapsed` after it arrived: it stands still
+/// when the bucket's clock is frozen.
+pub(crate) fn time_of_day(
+    world: &romevi_session::shared_world::Environment,
+    elapsed: std::time::Duration,
+) -> u32 {
+    if world.frozen {
+        world.seconds
+    } else {
+        clock(world.seconds, elapsed)
+    }
+}
 /// When the weather and the police were last set.
 static SET_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 /// How often the weather and the police are set again.
@@ -229,20 +258,29 @@ pub(crate) fn environment(game: &crate::natives::Game) {
         }
         return;
     };
-    let elapsed = match RECEIVED.lock() {
+    let now = reading(&world);
+    let (elapsed, changed) = match RECEIVED.lock() {
         Ok(mut received) => {
-            let fresh = received
-                .as_ref()
-                .is_none_or(|(id, revision, _)| *id != world.id || *revision != world.revision);
+            let before = received.as_ref().map(|(seen, _)| seen.clone());
+            let fresh = before.as_ref() != Some(&now);
             if fresh {
-                *received = Some((world.id.clone(), world.revision, std::time::Instant::now()));
+                *received = Some((now.clone(), std::time::Instant::now()));
             }
-            received
-                .as_ref()
-                .map_or(std::time::Duration::ZERO, |(_, _, at)| at.elapsed())
+            // Another routing bucket or weather: set at once, not at the next second.
+            let changed = before
+                .is_some_and(|(_, _, _, bucket, weather, _)| (bucket, weather) != (now.3, now.4));
+            (
+                received
+                    .as_ref()
+                    .map_or(std::time::Duration::ZERO, |(_, at)| at.elapsed()),
+                changed,
+            )
         }
         Err(_) => return,
     };
+    if changed && let Ok(mut at) = SET_AT.lock() {
+        *at = None;
+    }
     // The streets, every frame: these natives last one frame.
     let (crowd, traffic) = world.population();
     for (native, value) in [
@@ -255,7 +293,7 @@ pub(crate) fn environment(game: &crate::natives::Game) {
         game.run(native, &[json!(value)]);
     }
     // The clock: the game's own is held, and set to the server's.
-    let seconds = clock(world.seconds, elapsed);
+    let seconds = time_of_day(&world, elapsed);
     game.run("PAUSE_CLOCK", &[json!(true), json!(false)]);
     game.run(
         "SET_CLOCK_TIME",
@@ -298,6 +336,26 @@ pub(crate) fn environment(game: &crate::natives::Game) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frozen_bucket_s_clock_stands_still() {
+        use std::time::Duration;
+        let mut world: romevi_session::shared_world::Environment = serde_json::from_value(json!({
+            "schema": 2, "id": "a".repeat(32), "seconds": 3600, "weather": 0,
+            "revision": 1, "crowd": 1.0, "traffic": 1.0, "telemetry": true,
+            "bucket": 4, "frozen": true
+        }))
+        .unwrap();
+        assert_eq!(time_of_day(&world, Duration::from_secs(10)), 3600);
+        world.frozen = false;
+        assert_eq!(time_of_day(&world, Duration::from_secs(10)), 3900);
+        // Another bucket's reading in the same second is told apart.
+        let other = romevi_session::shared_world::Environment {
+            bucket: 5,
+            ..world.clone()
+        };
+        assert_ne!(reading(&world), reading(&other));
+    }
 
     #[test]
     fn the_server_s_clock_runs_on_between_its_readings() {

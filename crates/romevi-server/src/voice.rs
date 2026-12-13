@@ -1,5 +1,6 @@
 //! Optional authenticated voice channel. It attaches to a gameplay seat without
-//! claiming another seat or replacing the gameplay connection.
+//! claiming another seat or replacing the gameplay connection. Players hear only those near
+//! them in their own routing bucket (`crate::buckets`).
 use crate::{Server, Shared, key_matches, token};
 use romevi_session::{Error, PlayerId, VERSION, Wire};
 use std::{sync::Mutex, time::Instant};
@@ -88,6 +89,7 @@ impl Shared {
                             id: player.id.get(),
                             position: pose.position(),
                             world: lobby.world_epoch,
+                            bucket: lobby.entities.routing.bucket_of(player.id),
                         })
                     })
                     .collect::<Vec<_>>()

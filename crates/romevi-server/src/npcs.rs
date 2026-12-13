@@ -426,6 +426,13 @@ impl Shared {
                 {
                     return Err(Refusal::State);
                 }
+                // Whom it fights or follows is in its routing bucket.
+                Task::Combat { target } | Task::Follow { target, .. }
+                    if lobby.entities.bucket_of(PlayerId::new(*target))
+                        != lobby.entities.get(id).map_or(0, |e| e.bucket) =>
+                {
+                    return Err(Refusal::Bucket);
+                }
                 _ => {}
             }
             lobby.entities.set_detail(id, |detail| {

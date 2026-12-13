@@ -174,8 +174,16 @@ summary = "A vehicle, ped or object left the world."
 source = "0"
 fields = [
   { name = "entity", type = "integer" },
-  { name = "reason", type = "string", doc = "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn) or `unseen` (one of the streets' own nobody was near)." },
+  { name = "reason", type = "string", doc = "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn), `unseen` (one of the streets' own nobody was near) or `bucket-closed` (its routing bucket was deleted, or closed with nobody in it)." },
 ]
+
+[[event]]
+name = "routingBucketClosed"
+summary = "A routing bucket closed: a resource deleted it (`DeleteRoutingBucket`), or nobody was in it for `routing_bucket_idle_seconds`."
+description = "Its players are in bucket 0 now and its entities left the world (`romevi:entityRemoved`, reason `bucket-closed`)."
+source = "0"
+args = [{ name = "bucket", type = "integer", doc = "The bucket's number." }]
+see = ["ref:function/DeleteRoutingBucket", "ref:setting/routing_bucket_idle_seconds"]
 
 [[event]]
 name = "romevi:pedDamaged"
@@ -301,6 +309,7 @@ see = ["ref:function/SetFireAllowed"]
 name = "romevi:world"
 audience = "game"
 summary = "The world's clock, weather, density and telemetry, to every game: when its push stream opens, every minute, and when a setting changes."
+description = "A game in a routing bucket other than 0 is sent its bucket's clock, weather and population, at once when the player changes bucket or a resource changes the bucket's."
 fields = [
   { name = "schema", type = "integer", doc = "2." },
   { name = "id", type = "string" },
@@ -310,8 +319,10 @@ fields = [
   { name = "crowd", type = "number", doc = "`population_crowd`." },
   { name = "traffic", type = "number", doc = "`population_traffic`." },
   { name = "telemetry", type = "boolean" },
+  { name = "bucket", type = "integer?", doc = "The player's routing bucket; absent for 0." },
+  { name = "frozen", type = "boolean?", doc = "The bucket's clock stands still; absent when it runs." },
 ]
-see = ["ref:setting/population_crowd", "ref:setting/world_weather"]
+see = ["ref:setting/population_crowd", "ref:setting/world_weather", "ref:function/SetPlayerRoutingBucket"]
 
 [[event]]
 name = "romevi:teleport"
