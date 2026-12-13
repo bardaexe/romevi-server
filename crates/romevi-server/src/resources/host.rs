@@ -71,6 +71,8 @@ pub(super) enum WorldAction {
     Teleport(u64, [f32; 3]),
     /// A rule for the fight referee.
     Fight(romevi_script::FightRule),
+    /// A rule or an order for explosions, projectiles and fire.
+    Blast(romevi_script::Blast),
 }
 
 impl Host {
@@ -537,8 +539,12 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
-                // The fight referee takes shots before the resources see packets.
-                ToServer::Shot { .. } => {}
+                // The fight referee takes shots before the resources see packets, and the
+                // blast referee explosions, projectiles and fire.
+                ToServer::Shot { .. }
+                | ToServer::Explosion(_)
+                | ToServer::Projectile(_)
+                | ToServer::Fire(_) => {}
             }
         }
         Ok(())
@@ -820,6 +826,7 @@ impl Host {
                         drops.push(WorldAction::Despawn(player));
                     }
                     Outbound::Fight(rule) => drops.push(WorldAction::Fight(rule)),
+                    Outbound::Blast(blast) => drops.push(WorldAction::Blast(blast)),
                     Outbound::Server(_) => {}
                     Outbound::NuiMessage {
                         target,

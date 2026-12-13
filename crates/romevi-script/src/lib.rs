@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 pub mod ace;
 mod api;
+mod blasts;
 mod cfxlua;
 mod commands;
 mod exports;
@@ -18,6 +19,7 @@ mod sandbox;
 mod scheduler;
 mod spec;
 pub use api::COMMAND_EVENT;
+pub use blasts::Blast;
 pub use commands::refusal;
 pub use failure::describe as describe_failure;
 pub use mlua;

@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub mod blast;
 pub mod resource;
 
 mod inspect;

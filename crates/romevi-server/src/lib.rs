@@ -32,6 +32,7 @@ pub mod log;
 pub mod console;
 mod resources;
 pub use resources::Assets;
+mod blasts;
 pub mod config;
 mod datagrams;
 pub mod discovery;
@@ -153,6 +154,8 @@ struct Shared {
     blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// What resources set for fights (`fights::Rules`).
     rules: Mutex<fights::Rules>,
+    /// Explosions, projectiles and fire: the resources' rules, launches in flight, fires.
+    blasts: Mutex<blasts::Book>,
     /// Each player's push stream: the connection it was opened on, and where its frames go.
     /// The server's own orders (the fight's) go here; the resources hold their own sender.
     streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -208,6 +211,7 @@ impl Server {
             presence: Default::default(),
             blobs: Default::default(),
             rules: Mutex::new(fights::Rules::default()),
+            blasts: Mutex::new(blasts::Book::default()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
@@ -590,19 +594,30 @@ impl Shared {
                     }
                     let packet = wire.read_bytes(length)?;
                     // A fight's packet is the server's own; the rest are the resources'.
+                    let decoded = romevi_session::packet::ToServer::decode(&packet);
+                    let requester = Requester {
+                        id: member.id,
+                        connection: member.connection,
+                    };
                     if let Ok(romevi_session::packet::ToServer::Shot {
                         seen,
                         weapon,
                         origin,
                         direction,
                         hit,
-                    }) = romevi_session::packet::ToServer::decode(&packet)
+                    }) = decoded
                     {
-                        let requester = Requester {
-                            id: member.id,
-                            connection: member.connection,
-                        };
                         match self.shot(&requester, seen, weapon, (origin, direction), hit) {
+                            Ok(()) => wire.write("OK")?,
+                            Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                        }
+                        continue;
+                    }
+                    // So are explosions, projectiles and fire.
+                    if let Ok(claim) = &decoded
+                        && let Some(judged) = self.blast_claim(&requester, claim)
+                    {
+                        match judged {
                             Ok(()) => wire.write("OK")?,
                             Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
                         }
@@ -1169,6 +1184,8 @@ impl Shared {
         if let Some(death) = died {
             self.reported_death(member.id, death);
         }
+        // Fire near them, and their burn.
+        self.exposure(member.id);
         Ok(view)
     }
 }

@@ -7,7 +7,7 @@
 //! what a page (NUI) is told and what it calls back with, the natives the server runs in a
 //! player's game with their results, and in-game functions: their definitions, the runs the
 //! server starts, and what the runs give back.
-use crate::Error;
+use crate::{Error, blast};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -204,6 +204,15 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hit: Option<Hit>,
     },
+    /// An explosion that went off in this game, not by the server's order ([`blast`]).
+    #[serde(rename = "blast.explosion")]
+    Explosion(blast::Explosion),
+    /// A projectile this game's player launched.
+    #[serde(rename = "blast.projectile")]
+    Projectile(blast::Launch),
+    /// A fire that started in this game, not by the server's order.
+    #[serde(rename = "blast.fire")]
+    Fire(blast::Ignition),
     /// The game is ending itself, and why: its memory for natives ran out while `resource`
     /// ran `native` (both when known). Sent once, if the connection allows, before the game
     /// leaves the server and closes.
