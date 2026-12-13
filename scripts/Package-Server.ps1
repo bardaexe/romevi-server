@@ -29,10 +29,14 @@ Copy-Item -LiteralPath (Join-Path $repo 'tools\convert-fivem.py') -Destination $
 $about=(Get-Content -LiteralPath (Join-Path $repo 'tools\README.md') -Raw)
 $about=$about.Substring(0,$about.IndexOf("`nTests:")).Replace('../docs/HOSTING.md','../README.md')
 Set-Content -LiteralPath (Join-Path $tools 'README.md') -Value $about -NoNewline -Encoding utf8
-# The skill that ports a resource with Claude Code, found when it is run in the server's folder.
-$skill=Join-Path $destination '.claude\skills\port-fivem-resource'
-New-Item -ItemType Directory -Force -Path $skill | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'tools\skills\port-fivem-resource\SKILL.md') -Destination $skill
+# The skills for Claude Code, found when it is run in the server's folder, and the docs MCP
+# server it offers to connect there (.mcp.json).
+foreach ($name in 'port-fivem-resource','romevi-resources') {
+  $skill=Join-Path $destination ".claude\skills\$name"
+  New-Item -ItemType Directory -Force -Path $skill | Out-Null
+  Copy-Item -LiteralPath (Join-Path $repo "tools\skills\$name\SKILL.md") -Destination $skill
+}
+Copy-Item -LiteralPath (Join-Path $repo 'tools\skills\mcp.json') -Destination (Join-Path $destination '.mcp.json')
 # The natives reference README.md links to (natives/README.md).
 Copy-Item -LiteralPath (Join-Path $repo 'docs\natives') -Destination (Join-Path $destination 'natives') -Recurse
 # Only declared source resources ship. No working databases, configs or keys.

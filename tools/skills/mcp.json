@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "romevi": {
+      "type": "http",
+      "url": "https://api.romevi.net/mcp"
+    }
+  }
+}

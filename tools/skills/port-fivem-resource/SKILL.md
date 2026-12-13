@@ -22,6 +22,10 @@ work with it:
   natives under `natives/`);
 - in the romevi-server source: `docs/PORTING.md`, `docs/HOSTING.md`, `docs/natives/`.
 
+The `romevi` docs MCP server (`https://api.romevi.net/mcp`: `get_native`, `search_natives`,
+`get_reference`, `search_docs`, `get_catalog`) answers the same questions from the same source,
+for the current release; use it when it is connected, to check every name you write.
+
 If none of these is there, ask where the ROME VI server folder is. Do not port from
 memory of FiveM.
 

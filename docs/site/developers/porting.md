@@ -267,9 +267,11 @@ what it would write.
 
 ## With an AI agent
 
-The server package ships a skill for Claude Code, `.claude/skills/port-fivem-resource`, that
-follows this guide resource by resource: open the server's folder in Claude Code and ask it to
-port a resource. Whatever does the port, the rules are the same: never
+The server package ships two skills for Claude Code: `.claude/skills/port-fivem-resource`
+follows this guide resource by resource, and `.claude/skills/romevi-resources` writes and fixes
+ROME VI resources and server.cfg. Open the server's folder in Claude Code and ask it to port a
+resource; it offers to connect the ROME VI docs MCP server (`https://api.romevi.net/mcp`), which
+lets any AI tool look up every function, native and setting instead of guessing. Whatever does the port, the rules are the same: never
 invent a native, never pass a handle from one player's game to another's, decide on the server,
 and finish with a list of what moved, what was dropped, what stays legacy, and what needs
 testing in the game.
