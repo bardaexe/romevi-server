@@ -42,7 +42,10 @@ pub fn generate(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     json.push('\n');
     Ok(BTreeMap::from([
         ("romevi-api.json".to_owned(), json),
-        ("romevi-api.schema.json".to_owned(), SCHEMA.to_owned()),
+        (
+            "romevi-api.schema.json".to_owned(),
+            SCHEMA.replace("\r\n", "\n"),
+        ),
         ("lua/server.lua".to_owned(), luals::side(&api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(&api, "ingame")),
         ("lua/legacy.lua".to_owned(), luals::side(&api, "legacy")),

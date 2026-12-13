@@ -38,7 +38,7 @@
         "server"
       ],
       "summary": "Adds the map's door of a model near a point to the door system, unlocked, under a hash the resource picks.",
-      "description": "As FiveM's door system: the resource names the door by its hash from then on, and the server\nkeeps whether it is locked; every game near it applies that. Adding a hash the resource added\nmoves that door; another resource's hash is refused. FiveM's further arguments are ignored.",
+      "description": "As FiveM's door system: the resource names the door by its hash from then on, and the server\r\nkeeps whether it is locked; every game near it applies that. Adding a hash the resource added\r\nmoves that door; another resource's hash is refused. FiveM's further arguments are ignored.",
       "params": [
         {
           "name": "doorHash",
@@ -84,7 +84,7 @@
       "examples": [
         {
           "title": "A door that stays locked",
-          "lua": "local door = GetHashKey('compound-gate')\nAddDoorToSystem(door, model, 452.3, -982.1, 30.7)\nDoorSystemSetDoorState(door, 1)\n"
+          "lua": "local door = GetHashKey('compound-gate')\r\nAddDoorToSystem(door, model, 452.3, -982.1, 30.7)\r\nDoorSystemSetDoorState(door, 1)\r\n"
         }
       ],
       "defined_in": "crates/romevi-server/src/resources/objects.api.toml"
@@ -98,7 +98,7 @@
         "legacy"
       ],
       "summary": "Calls a function each time an event of this name is raised.",
-      "description": "The handler gets the event's arguments; `source` is the player it is about, or 0. A handler\nmay not wait: start a thread with `CreateThread` for that. Events from players' games\n(`TriggerServerEvent`) reach only handlers of names registered with `RegisterNetEvent`. A\nresource has at most 256 handlers.",
+      "description": "The handler gets the event's arguments; `source` is the player it is about, or 0. A handler\r\nmay not wait: start a thread with `CreateThread` for that. Events from players' games\r\n(`TriggerServerEvent`) reach only handlers of names registered with `RegisterNetEvent`. A\r\nresource has at most 256 handlers.",
       "params": [
         {
           "name": "name",
@@ -188,7 +188,7 @@
       "examples": [
         {
           "title": "A rocket in the middle of the arena",
-          "lua": "AddExplosion(100.0, 200.0, 30.0, 4)\n"
+          "lua": "AddExplosion(100.0, 200.0, 30.0, 4)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/blasts.api.toml"
@@ -350,7 +350,7 @@
         "server"
       ],
       "summary": "Runs a native in a player's game and returns what it returned. Inside a thread only: it waits.",
-      "description": "An error when the game could not run it (the player left, the game refused it, or 10 seconds\npassed). The call travels to the player's game, runs on its next frame and the answer travels\nback: do not ask every frame.",
+      "description": "An error when the game could not run it (the player left, the game refused it, or 10 seconds\r\npassed). The call travels to the player's game, runs on its next frame and the answer travels\r\nback: do not ask every frame.",
       "params": [
         {
           "name": "player",
@@ -389,7 +389,7 @@
       "examples": [
         {
           "title": "Where a player's ped is, from their game",
-          "lua": "CreateThread(function()\n    local ped = AwaitNative(player, 'PLAYER_PED_ID')\n    local coords = AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)\n    print(('%.1f %.1f %.1f'):format(coords.x, coords.y, coords.z))\nend)\n"
+          "lua": "CreateThread(function()\r\n    local ped = AwaitNative(player, 'PLAYER_PED_ID')\r\n    local coords = AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)\r\n    print(('%.1f %.1f %.1f'):format(coords.x, coords.y, coords.z))\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/natives.api.toml"
@@ -403,7 +403,7 @@
         "legacy"
       ],
       "summary": "Inside a handler: refuses what the event being handled asks for.",
-      "description": "Only events that ask count it: `romevi:vehicleProposed`, `romevi:enteringVehicle` and\n`romevi:pickingUp`. When any handler cancels, the server refuses, and the player's game is told\nwhy. Elsewhere it changes nothing.",
+      "description": "Only events that ask count it: `romevi:vehicleProposed`, `romevi:enteringVehicle` and\r\n`romevi:pickingUp`. When any handler cancels, the server refuses, and the player's game is told\r\nwhy. Elsewhere it changes nothing.",
       "params": [],
       "returns": [],
       "overloads": [],
@@ -879,7 +879,7 @@
         "server"
       ],
       "summary": "A ped with all its health, shared by every player; returns its id.",
-      "description": "The game of the nearest player within 150 m simulates it and runs its task. A resource has at\nmost `resource_ped_limit` peds (128 by default). `type` and FiveM's further arguments\n(`isNetwork`...) are ignored.",
+      "description": "The game of the nearest player within 150 m simulates it and runs its task. A resource has at\r\nmost `resource_ped_limit` peds (128 by default). `type` and FiveM's further arguments\r\n(`isNetwork`...) are ignored.",
       "params": [
         {
           "name": "type",
@@ -940,7 +940,7 @@
       "examples": [
         {
           "title": "A guard who stands, hostile to players",
-          "lua": "local _, guards = AddRelationshipGroup('GUARDS')\nSetRelationshipBetweenGroups(5, guards, GetHashKey('PLAYER'))\nlocal guard = CreatePed(4, model, 450.0, -980.0, 30.7, 90.0)\nSetPedRelationshipGroupHash(guard, guards)\nGiveWeaponToPed(guard, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))\nTaskStandStill(guard, -1)\n"
+          "lua": "local _, guards = AddRelationshipGroup('GUARDS')\r\nSetRelationshipBetweenGroups(5, guards, GetHashKey('PLAYER'))\r\nlocal guard = CreatePed(4, model, 450.0, -980.0, 30.7, 90.0)\r\nSetPedRelationshipGroupHash(guard, guards)\r\nGiveWeaponToPed(guard, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))\r\nTaskStandStill(guard, -1)\r\n"
         }
       ],
       "defined_in": "crates/romevi-server/src/resources/peds.api.toml"
@@ -1005,7 +1005,7 @@
         "server"
       ],
       "summary": "A pickup: an object a player takes by walking to it. Returns its id.",
-      "description": "The player's game claims it; the server checks they are in the world, alive and within 3 m,\nasks the resources (`romevi:pickingUp`, refused with `CancelEvent()`), and the first player\naccepted has it. What it gives is the resource's to decide (`romevi:pickupCollected`). It is\nhidden for everyone and comes back after its respawn time, or leaves the world without one.",
+      "description": "The player's game claims it; the server checks they are in the world, alive and within 3 m,\r\nasks the resources (`romevi:pickingUp`, refused with `CancelEvent()`), and the first player\r\naccepted has it. What it gives is the resource's to decide (`romevi:pickupCollected`). It is\r\nhidden for everyone and comes back after its respawn time, or leaves the world without one.",
       "params": [
         {
           "name": "model",
@@ -1068,7 +1068,7 @@
         "legacy"
       ],
       "summary": "Runs a function as a thread, starting on the next tick: it may `Wait`.",
-      "description": "A thread runs until its function returns. It must `Wait` regularly: a run of a thread may use at\nmost 100,000 instructions between two waits. A resource has at most 128 threads.",
+      "description": "A thread runs until its function returns. It must `Wait` regularly: a run of a thread may use at\r\nmost 100,000 instructions between two waits. A resource has at most 128 threads.",
       "params": [
         {
           "name": "fn",
@@ -1089,7 +1089,7 @@
       "examples": [
         {
           "title": "Do something every minute",
-          "lua": "CreateThread(function()\n    while true do\n        print(('%d players online'):format(#GetPlayers()))\n        Wait(60000)\n    end\nend)\n"
+          "lua": "CreateThread(function()\r\n    while true do\r\n        print(('%d players online'):format(#GetPlayers()))\r\n        Wait(60000)\r\n    end\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -1102,7 +1102,7 @@
         "server"
       ],
       "summary": "Brings a vehicle into the world at rest; returns its id.",
-      "description": "The vehicle is shared: every game within 250 m shows it, and the game of the player who drives\nit simulates it. An error when the server is full (4096 entities), the resource has reached\n`resource_entity_limit`, or the place is not on the map. The vehicle stays until a resource\ndeletes it or it is abandoned (`vehicle_abandon_seconds`); it leaves when the resource stops,\nunless its orphan mode is 2.",
+      "description": "The vehicle is shared: every game within 250 m shows it, and the game of the player who drives\r\nit simulates it. An error when the server is full (4096 entities), the resource has reached\r\n`resource_entity_limit`, or the place is not on the map. The vehicle stays until a resource\r\ndeletes it or it is abandoned (`vehicle_abandon_seconds`); it leaves when the resource stops,\r\nunless its orphan mode is 2.",
       "params": [
         {
           "name": "model",
@@ -1157,7 +1157,7 @@
       "examples": [
         {
           "title": "A car next to the player who asks",
-          "lua": "RegisterCommand('car', function(source)\n    local at = GetEntityCoords(source)\n    local car = CreateVehicle(model, at.x + 3.0, at.y, at.z, 0.0)\n    SetPedIntoVehicle(source, car, -1)\nend, true)\n"
+          "lua": "RegisterCommand('car', function(source)\r\n    local at = GetEntityCoords(source)\r\n    local car = CreateVehicle(model, at.x + 3.0, at.y, at.z, 0.0)\r\n    SetPedIntoVehicle(source, car, -1)\r\nend, true)\r\n"
         }
       ],
       "defined_in": "crates/romevi-server/src/resources/vehicles.api.toml"
@@ -1404,7 +1404,7 @@
         "server"
       ],
       "summary": "Runs a command line: as this resource, or as a player.",
-      "description": "Without a player it runs as `resource.<name>`: the server's own commands (`stop`, `kick`, `set`,\n`add_ace`...) and restricted commands need `command.<name>` allowed; other resource commands run\nunless denied. A refused one is logged with the line to add. With a player it runs as that\nplayer: their ACEs decide and `source` in the handler is the player. This is how a chat\nresource runs what players type.",
+      "description": "Without a player it runs as `resource.<name>`: the server's own commands (`stop`, `kick`, `set`,\r\n`add_ace`...) and restricted commands need `command.<name>` allowed; other resource commands run\r\nunless denied. A refused one is logged with the line to add. With a player it runs as that\r\nplayer: their ACEs decide and `source` in the handler is the player. This is how a chat\r\nresource runs what players type.",
       "params": [
         {
           "name": "line",
@@ -1544,7 +1544,7 @@
         "legacy"
       ],
       "summary": "Reads a variable set in server.cfg or on the console (`set name \"value\"`).",
-      "description": "Every `set` line that is not one of the server's own settings is a variable for resources, and\nthe shared world's settings (`population_crowd`, `hit_rewind_ms`...) can be read too. In a\nlegacy client script the player's game has no variables: it returns the default.",
+      "description": "Every `set` line that is not one of the server's own settings is a variable for resources, and\r\nthe shared world's settings (`population_crowd`, `hit_rewind_ms`...) can be read too. In a\r\nlegacy client script the player's game has no variables: it returns the default.",
       "params": [
         {
           "name": "name",
@@ -2017,7 +2017,7 @@
         "legacy"
       ],
       "summary": "A clock in milliseconds, for measuring time between two moments.",
-      "description": "On the server it counts from when the resources started; in a player's game, from when that\ngame started running the resource's code. Only differences between two readings mean\nanything.",
+      "description": "On the server it counts from when the resources started; in a player's game, from when that\r\ngame started running the resource's code. Only differences between two readings mean\r\nanything.",
       "params": [],
       "returns": [
         {
@@ -2042,7 +2042,7 @@
         "legacy"
       ],
       "summary": "The game's 32-bit hash of a name (Jenkins one-at-a-time over the lowercased name).",
-      "description": "Weapons are named by their `WEAPONSPEC_` names' hashes, relationship groups and controls by\ntheirs. GTA VI's model keys are 64-bit: a model's hash may not be its key.",
+      "description": "Weapons are named by their `WEAPONSPEC_` names' hashes, relationship groups and controls by\r\ntheirs. GTA VI's model keys are 64-bit: a model's hash may not be its key.",
       "params": [
         {
           "name": "name",
@@ -2308,7 +2308,7 @@
         "server"
       ],
       "summary": "A player's identifiers: `romevi:<profile>`, then `account:<portal account id>`.",
-      "description": "Put `identifier.` in front of one to name the player in an ACE\n(`add_principal identifier.account:3f2a-77 group.admin`). Save a player's data under the\naccount: it stays the same on every server and across name changes.",
+      "description": "Put `identifier.` in front of one to name the player in an ACE\r\n(`add_principal identifier.account:3f2a-77 group.admin`). Save a player's data under the\r\naccount: it stays the same on every server and across name changes.",
       "params": [
         {
           "name": "player",
@@ -2418,7 +2418,7 @@
       "examples": [
         {
           "title": "Tell everyone something",
-          "lua": "for _, player in ipairs(GetPlayers()) do\n    SendNUIMessage(player, { action = 'notice', text = 'Restart in 5 minutes' })\nend\n"
+          "lua": "for _, player in ipairs(GetPlayers()) do\r\n    SendNUIMessage(player, { action = 'notice', text = 'Restart in 5 minutes' })\r\nend\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/api.api.toml"
@@ -2662,7 +2662,7 @@
         "server"
       ],
       "summary": "The weapon a ped holds (one; FiveM's ammunition arguments are ignored).",
-      "description": "The game knows a weapon by its `WEAPONSPEC_` name's hash\n(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.",
+      "description": "The game knows a weapon by its `WEAPONSPEC_` name's hash\r\n(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.",
       "params": [
         {
           "name": "ped",
@@ -2695,7 +2695,7 @@
         "server"
       ],
       "summary": "Defines Lua that runs in players' games when the server says so; returns its handle.",
-      "description": "For what must happen in the player's game, frame by frame: a HUD, a marker, a key. Only while the\nresource loads (at the top of a server script), and only a function written in the resource's\nscripts: its text is what the game gets. One that uses a local variable of the server script is\nrefused when the resource starts, naming the variable: pass values to `run` instead. It runs like\na thread there (loop with `Wait`), with natives, keys, the resource's page, `Report` and\n`OnMessage`, and nothing else: no events, files or network. A resource defines at most 256 (1 MiB\nof text together, 64 KiB each).",
+      "description": "For what must happen in the player's game, frame by frame: a HUD, a marker, a key. Only while the\r\nresource loads (at the top of a server script), and only a function written in the resource's\r\nscripts: its text is what the game gets. One that uses a local variable of the server script is\r\nrefused when the resource starts, naming the variable: pass values to `run` instead. It runs like\r\na thread there (loop with `Wait`), with natives, keys, the resource's page, `Report` and\r\n`OnMessage`, and nothing else: no events, files or network. A resource defines at most 256 (1 MiB\r\nof text together, 64 KiB each).",
       "params": [
         {
           "name": "fn",
@@ -2721,7 +2721,7 @@
       "examples": [
         {
           "title": "A HUD fed by an in-game function",
-          "lua": "local Hud = InGameFunction(function(every)\n    local last\n    while true do\n        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())\n        if health ~= last then\n            last = health\n            SendNUIMessage({ action = 'health', value = health })\n        end\n        Wait(every)\n    end\nend)\n\nAddEventHandler('romevi:playerSpawned', function()\n    Hud:run(source, 250)\nend)\n"
+          "lua": "local Hud = InGameFunction(function(every)\r\n    local last\r\n    while true do\r\n        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())\r\n        if health ~= last then\r\n            last = health\r\n            SendNUIMessage({ action = 'health', value = health })\r\n        end\r\n        Wait(every)\r\n    end\r\nend)\r\n\r\nAddEventHandler('romevi:playerSpawned', function()\r\n    Hud:run(source, 250)\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
@@ -2734,7 +2734,7 @@
         "server"
       ],
       "summary": "Runs the function in a player's game, as a thread there, with these arguments; returns a task.",
-      "description": "With -1 it runs in every player's game, and in the game of each player who joins later; that\nreturns a task group. Arguments go as JSON: tables, strings, numbers, booleans and vectors. A\nresource has at most 64 runs going in one game and 4096 in all.",
+      "description": "With -1 it runs in every player's game, and in the game of each player who joins later; that\r\nreturns a task group. Arguments go as JSON: tables, strings, numbers, booleans and vectors. A\r\nresource has at most 64 runs going in one game and 4096 in all.",
       "params": [
         {
           "name": "player",
@@ -2772,7 +2772,7 @@
         "server"
       ],
       "summary": "Runs a game native in a player's game: natives run in players' games, never on the server.",
-      "description": "Nothing comes back, unless the last argument is a function: it is then called with `true` and\nwhat the native returned, or with `false` and why it could not run (the player left, their game\nrefused or faulted, or 10 seconds passed). The arguments are checked against the natives table\nbefore anything is sent: a mistake is an error in your script naming the parameter. A `Vector3`\nis three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be a name; arguments left\noff the end are zero. Entities are handles (strings) a native gave, meaningful only in the same\nplayer's game; a vehicle may also be named by its server id. The answer comes from the player's\ngame, which the player controls: use natives to show and do, not to decide.",
+      "description": "Nothing comes back, unless the last argument is a function: it is then called with `true` and\r\nwhat the native returned, or with `false` and why it could not run (the player left, their game\r\nrefused or faulted, or 10 seconds passed). The arguments are checked against the natives table\r\nbefore anything is sent: a mistake is an error in your script naming the parameter. A `Vector3`\r\nis three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be a name; arguments left\r\noff the end are zero. Entities are handles (strings) a native gave, meaningful only in the same\r\nplayer's game; a vehicle may also be named by its server id. The answer comes from the player's\r\ngame, which the player controls: use natives to show and do, not to decide.",
       "params": [
         {
           "name": "player",
@@ -2810,7 +2810,7 @@
       "examples": [
         {
           "title": "Heal a player in their game",
-          "lua": "RegisterCommand('heal', function(player)\n    InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)\n        if ok then InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false) end\n    end)\nend, false)\n"
+          "lua": "RegisterCommand('heal', function(player)\r\n    InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)\r\n        if ok then InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false) end\r\n    end)\r\nend, false)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/natives.api.toml"
@@ -3187,7 +3187,7 @@
         "legacy"
       ],
       "summary": "One of this resource's files, as text; nil when it has no such file.",
-      "description": "Only the resource's own files: another resource's name gives nil. On the server that is every\nfile its manifest lists; in a player's game, those the game was sent (a legacy resource's\n`files` and scripts).",
+      "description": "Only the resource's own files: another resource's name gives nil. On the server that is every\r\nfile its manifest lists; in a player's game, those the game was sent (a legacy resource's\r\n`files` and scripts).",
       "params": [
         {
           "name": "resource",
@@ -3217,7 +3217,7 @@
       "examples": [
         {
           "title": "Read a data file listed in `files`",
-          "lua": "local items = json.decode(LoadResourceFile(GetCurrentResourceName(), 'data/items.json'))\n"
+          "lua": "local items = json.decode(LoadResourceFile(GetCurrentResourceName(), 'data/items.json'))\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -3230,7 +3230,7 @@
         "server"
       ],
       "summary": "SQL on the resources' SQLite database (`db/framework.sqlite`), in oxmysql's words.",
-      "description": "Queries take `?` placeholders and a list of values. There is no MySQL server: the statements are\nSQLite's. A statement may run 100 ms and return 4096 rows; blobs, attaching other databases,\npragmas and loading extensions are refused.",
+      "description": "Queries take `?` placeholders and a list of values. There is no MySQL server: the statements are\r\nSQLite's. A statement may run 100 ms and return 4096 rows; blobs, attaching other databases,\r\npragmas and loading extensions are refused.",
       "params": [],
       "returns": [],
       "overloads": [],
@@ -3330,7 +3330,7 @@
       "examples": [
         {
           "title": "Read rows",
-          "lua": "local rows = MySQL.query.await('SELECT name, money FROM characters WHERE account = ?', { account })\nfor _, row in ipairs(rows) do print(row.name, row.money) end\n"
+          "lua": "local rows = MySQL.query.await('SELECT name, money FROM characters WHERE account = ?', { account })\r\nfor _, row in ipairs(rows) do print(row.name, row.money) end\r\n"
         }
       ],
       "defined_in": "crates/romevi-server/src/resources/storage.api.toml"
@@ -3530,7 +3530,7 @@
         "server"
       ],
       "summary": "Loads models, animation dictionaries and collision in a player's game; returns a task that ends when all are loaded.",
-      "description": "It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is the\ngame's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model\nkeys. One of ROME VI's own in-game functions.",
+      "description": "It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is the\r\ngame's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model\r\nkeys. One of ROME VI's own in-game functions.",
       "params": [
         {
           "name": "player",
@@ -3560,7 +3560,7 @@
       "examples": [
         {
           "title": "Load a model before spawning",
-          "lua": "CreateThread(function()\n    Preload(player, { models = { model }, timeout = 5000 }):await()\n    SpawnPlayer(player, x, y, z)\nend)\n"
+          "lua": "CreateThread(function()\r\n    Preload(player, { models = { model }, timeout = 5000 }):await()\r\n    SpawnPlayer(player, x, y, z)\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
@@ -3573,7 +3573,7 @@
         "server"
       ],
       "summary": "Adds a command the console and players can run.",
-      "description": "The handler gets `source` (the player, or 0 for the console), the arguments, the whole line,\nand the `--options` given. `restricted` commands need the ACE `command.<name>` (admins have\nit); others run for anyone unless an ACE denies it. The optional `spec` describes the command:\nthe console completes it, `help` explains it, and wrong input is refused with its usage before\nthe handler runs. A param's `type` is `string` (the default), `number`, `player`, `resource`,\n`boolean` or `text` (the rest of the line, last only); `optional` params come after required\nones; `choices` limits a param to those words. Options are `--name` flags, or `--name value`\nwhen they have a `value`. A resource registers at most 64 commands.",
+      "description": "The handler gets `source` (the player, or 0 for the console), the arguments, the whole line,\r\nand the `--options` given. `restricted` commands need the ACE `command.<name>` (admins have\r\nit); others run for anyone unless an ACE denies it. The optional `spec` describes the command:\r\nthe console completes it, `help` explains it, and wrong input is refused with its usage before\r\nthe handler runs. A param's `type` is `string` (the default), `number`, `player`, `resource`,\r\n`boolean` or `text` (the rest of the line, last only); `optional` params come after required\r\nones; `choices` limits a param to those words. Options are `--name` flags, or `--name value`\r\nwhen they have a `value`. A resource registers at most 64 commands.",
       "params": [
         {
           "name": "name",
@@ -3615,7 +3615,7 @@
       "examples": [
         {
           "title": "An admin command the console completes",
-          "lua": "RegisterCommand('heal', function(source, args, raw, options)\n    local target = tonumber(args[1])\n    SetEntityHealth(target, 200)\n    if not options.silent then print(('healed %d'):format(target)) end\nend, true, {\n    help = 'Heal a player',\n    params = { { name = 'player', type = 'player', help = 'Who to heal' } },\n    options = { { name = 'silent', help = 'Print nothing' } },\n})\n"
+          "lua": "RegisterCommand('heal', function(source, args, raw, options)\r\n    local target = tonumber(args[1])\r\n    SetEntityHealth(target, 200)\r\n    if not options.silent then print(('healed %d'):format(target)) end\r\nend, true, {\r\n    help = 'Heal a player',\r\n    params = { { name = 'player', type = 'player', help = 'Who to heal' } },\r\n    options = { { name = 'silent', help = 'Print nothing' } },\r\n})\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/api.api.toml"
@@ -3628,7 +3628,7 @@
         "server"
       ],
       "summary": "In every game, a press of a key raises the server event `command`, with `source` the player.",
-      "description": "A command starting with `+` raises `+command` on press and `-command` on release. Nothing is\npressed while a page has the keyboard or the game is not in front. One of ROME VI's own in-game\nfunctions: it runs for everyone, now and later.",
+      "description": "A command starting with `+` raises `+command` on press and `-command` on release. Nothing is\r\npressed while a page has the keyboard or the game is not in front. One of ROME VI's own in-game\r\nfunctions: it runs for everyone, now and later.",
       "params": [
         {
           "name": "command",
@@ -3672,7 +3672,7 @@
       "examples": [
         {
           "title": "Talk on the radio while a key is held",
-          "lua": "RegisterKeyMapping('+radio', 'Talk on the radio', 'keyboard', 'CAPITAL')\nAddEventHandler('+radio', function() print(GetPlayerName(source) .. ' keys the radio') end)\nAddEventHandler('-radio', function() print(GetPlayerName(source) .. ' lets go') end)\n"
+          "lua": "RegisterKeyMapping('+radio', 'Talk on the radio', 'keyboard', 'CAPITAL')\r\nAddEventHandler('+radio', function() print(GetPlayerName(source) .. ' keys the radio') end)\r\nAddEventHandler('-radio', function() print(GetPlayerName(source) .. ' lets go') end)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
@@ -3687,7 +3687,7 @@
         "legacy"
       ],
       "summary": "What the page calls with `fetch('https://<resource>/<name>')`: the handler gets the body and a function that answers.",
-      "description": "On the server `source` is the player whose page called; `cb(value)` answers once, from a thread\nlater if need be. A callback nobody registered answers 404, one whose handler fails 500. What a\npage sends is a player's word: check it on the server. In an in-game function or a legacy client\nscript the callback is answered in that game and never reaches the server. A resource registers\nat most 256 callbacks on the server, 64 in a game.",
+      "description": "On the server `source` is the player whose page called; `cb(value)` answers once, from a thread\r\nlater if need be. A callback nobody registered answers 404, one whose handler fails 500. What a\r\npage sends is a player's word: check it on the server. In an in-game function or a legacy client\r\nscript the callback is answered in that game and never reaches the server. A resource registers\r\nat most 256 callbacks on the server, 64 in a game.",
       "params": [
         {
           "name": "name",
@@ -3714,7 +3714,7 @@
       "examples": [
         {
           "title": "Answer the page and close it",
-          "lua": "RegisterNUICallback('close', function(_, cb)\n    SetNuiFocus(source, false, false)\n    cb('ok')\nend)\n"
+          "lua": "RegisterNUICallback('close', function(_, cb)\r\n    SetNuiFocus(source, false, false)\r\n    cb('ok')\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/nui.api.toml"
@@ -3728,7 +3728,7 @@
         "legacy"
       ],
       "summary": "Lets an event of this name come over the network, and optionally handles it.",
-      "description": "On the server: players' games (legacy client scripts) may raise it with `TriggerServerEvent`.\nIn a legacy client script: the server may raise it with `TriggerClientEvent`. What a player's\ngame sends is that player's word: check it before acting on it. A resource registers at most\n256 names.",
+      "description": "On the server: players' games (legacy client scripts) may raise it with `TriggerServerEvent`.\r\nIn a legacy client script: the server may raise it with `TriggerClientEvent`. What a player's\r\ngame sends is that player's word: check it before acting on it. A resource registers at most\r\n256 names.",
       "params": [
         {
           "name": "name",
@@ -3943,7 +3943,7 @@
         "server"
       ],
       "summary": "Hands `data` to the resource's page in a player's game, as a `message` event.",
-      "description": "A page hears messages once it has loaded: have it call a `ready` callback and send from there.\nAt most 256 KiB as JSON; a game that stops taking them loses the oldest.",
+      "description": "A page hears messages once it has loaded: have it call a `ready` callback and send from there.\r\nAt most 256 KiB as JSON; a game that stops taking them loses the oldest.",
       "params": [
         {
           "name": "player",
@@ -3971,7 +3971,7 @@
       "examples": [
         {
           "title": "Open a menu for a player",
-          "lua": "SendNUIMessage(player, { action = 'open', items = { 'water', 'bread' } })\nSetNuiFocus(player, true, true)\n"
+          "lua": "SendNUIMessage(player, { action = 'open', items = { 'water', 'bread' } })\r\nSetNuiFocus(player, true, true)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/nui.api.toml"
@@ -3984,7 +3984,7 @@
         "server"
       ],
       "summary": "Your own Discord application: its name shows as \"Playing ...\", and the images name its assets.",
-      "description": "For one player or everyone (-1), now and later. A player's own values win over everyone's;\nbetween resources, the later name in alphabetical order wins a field both set. `nil` or `\"\"`\nclears it. Upload your images under Rich Presence › Art Assets of the application.",
+      "description": "For one player or everyone (-1), now and later. A player's own values win over everyone's;\r\nbetween resources, the later name in alphabetical order wins a field both set. `nil` or `\"\"`\r\nclears it. Upload your images under Rich Presence › Art Assets of the application.",
       "params": [
         {
           "name": "player",
@@ -4231,7 +4231,7 @@
         "server"
       ],
       "summary": "Moves a player, vehicle, ped or object there.",
-      "description": "A player is moved by their game, which the server orders to (`romevi:teleport`); a vehicle is\nput there in every game, its driver's included. Coordinates are checked: within the map.",
+      "description": "A player is moved by their game, which the server orders to (`romevi:teleport`); a vehicle is\r\nput there in every game, its driver's included. Coordinates are checked: within the map.",
       "params": [
         {
           "name": "entity",
@@ -4377,7 +4377,7 @@
         "server"
       ],
       "summary": "When a vehicle, ped or object leaves the world on its own.",
-      "description": "0 (the default): when abandoned, and when its resource stops. 1: also when the player who\nbrought it in leaves the server. 2: never, until a resource deletes it, even when its resource\nstops.",
+      "description": "0 (the default): when abandoned, and when its resource stops. 1: also when the player who\r\nbrought it in leaves the server. 2: never, until a resource deletes it, even when its resource\r\nstops.",
       "params": [
         {
           "name": "entity",
@@ -4457,7 +4457,7 @@
         "server"
       ],
       "summary": "Whether players' games may report explosions of a type; `'all'` for every type.",
-      "description": "A refused report is shown only in the game that made it and hurts no one. Types are numbered as\nthe previous game's `explosionType` (0 grenade, 1 grenade launcher, 2 sticky bomb, 3 molotov, 4\nrocket, 5 tank shell, 7 car, 9 petrol pump, 21 tear gas, 23 gas canister...): this build's own list\nhas not been checked yet. `'all'` also forgets each type's own setting.",
+      "description": "A refused report is shown only in the game that made it and hurts no one. Types are numbered as\r\nthe previous game's `explosionType` (0 grenade, 1 grenade launcher, 2 sticky bomb, 3 molotov, 4\r\nrocket, 5 tank shell, 7 car, 9 petrol pump, 21 tear gas, 23 gas canister...): this build's own list\r\nhas not been checked yet. `'all'` also forgets each type's own setting.",
       "params": [
         {
           "name": "type",
@@ -4492,7 +4492,7 @@
         "server"
       ],
       "summary": "An explosion type's damage at its centre, and how far it reaches.",
-      "description": "Damage is full within an inner radius and falls to nothing at the outer one. The table: a grenade\n100 within 2 m and nothing past 8, a rocket 100 within 3 m and nothing past 10, a car 80 within\n2.5 m and nothing past 9, a molotov 15 within 1 m and nothing past 4; a type the table does not\nknow 50 within 2 m and nothing past 8.",
+      "description": "Damage is full within an inner radius and falls to nothing at the outer one. The table: a grenade\r\n100 within 2 m and nothing past 8, a rocket 100 within 3 m and nothing past 10, a car 80 within\r\n2.5 m and nothing past 9, a molotov 15 within 1 m and nothing past 4; a type the table does not\r\nknow 50 within 2 m and nothing past 8.",
       "params": [
         {
           "name": "type",
@@ -4586,7 +4586,7 @@
         "server"
       ],
       "summary": "Gives the resource's page a player's keyboard, and with a cursor their mouse; or takes them back.",
-      "description": "While the page has the keyboard the game gets none. A page keeps the focus until the server takes\nit back: always give players a way out (a Close button, Escape) that calls the server.",
+      "description": "While the page has the keyboard the game gets none. A page keeps the focus until the server takes\r\nit back: always give players a way out (a Close button, Escape) that calls the server.",
       "params": [
         {
           "name": "player",
@@ -4937,7 +4937,7 @@
       "examples": [
         {
           "title": "Keep a table across restarts",
-          "lua": "SetResourceKvp('parked', json.encode(cars))\nlocal saved = json.decode(GetResourceKvp('parked') or '[]')\n"
+          "lua": "SetResourceKvp('parked', json.encode(cars))\r\nlocal saved = json.decode(GetResourceKvp('parked') or '[]')\r\n"
         }
       ],
       "defined_in": "crates/romevi-server/src/resources/storage.api.toml"
@@ -4975,7 +4975,7 @@
       "examples": [
         {
           "title": "A job on the player's profile",
-          "lua": "AddEventHandler('job:changed', function(player, job)\n    SetRichPresence(player, 'On duty: ' .. job)\nend)\n"
+          "lua": "AddEventHandler('job:changed', function(player, job)\r\n    SetRichPresence(player, 'On duty: ' .. job)\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/presence.api.toml"
@@ -5154,7 +5154,7 @@
         "server"
       ],
       "summary": "A weapon's damage, in points of a 100-point health bar (scaled to the victim's maximum).",
-      "description": "The server's weapon table gives each hit its damage: unarmed 8, melee 20, pistol 25, revolver\n45, SMG 18, shotgun 60, assault rifle 25, tactical rifle 30, sniper 90, machine gun 22, launcher\n100, thrown 50, special 30, and 20 for a weapon it does not know. `nil` goes back to the table.",
+      "description": "The server's weapon table gives each hit its damage: unarmed 8, melee 20, pistol 25, revolver\r\n45, SMG 18, shotgun 60, assault rifle 25, tactical rifle 30, sniper 90, machine gun 22, launcher\r\n100, thrown 50, special 30, and 20 for a weapon it does not know. `nil` goes back to the table.",
       "params": [
         {
           "name": "weapon",
@@ -5190,7 +5190,7 @@
         "server"
       ],
       "summary": "Puts a player in the world at a place, facing a heading: players are hidden until a resource does.",
-      "description": "The server orders the player's game to put them there; the game does, and confirms with the\nspawn's one-time token. Only then is the player shown to others, and resources hear\n`romevi:playerSpawned`. Call it again to respawn a dead player.",
+      "description": "The server orders the player's game to put them there; the game does, and confirms with the\r\nspawn's one-time token. Only then is the player shown to others, and resources hear\r\n`romevi:playerSpawned`. Call it again to respawn a dead player.",
       "params": [
         {
           "name": "player",
@@ -5240,7 +5240,7 @@
       "examples": [
         {
           "title": "Spawn each player when they join",
-          "lua": "AddEventHandler('playerJoining', function()\n    SpawnPlayer(source, -1037.7, -2738.1, 20.2, math.rad(330))\nend)\n"
+          "lua": "AddEventHandler('playerJoining', function()\r\n    SpawnPlayer(source, -1037.7, -2738.1, 20.2, math.rad(330))\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/api.api.toml"
@@ -5913,7 +5913,7 @@
         "server"
       ],
       "summary": "The ped plays one of the game's animations.",
-      "description": "By the game's dictionary and clip names. `flags` are the game's animation flags; the blend\narguments are ignored (the game's own are used). Resources hear `romevi:pedTaskEnded` with\ntask `animation` when it ends.",
+      "description": "By the game's dictionary and clip names. `flags` are the game's animation flags; the blend\r\narguments are ignored (the game's own are used). Resources hear `romevi:pedTaskEnded` with\r\ntask `animation` when it ends.",
       "params": [
         {
           "name": "ped",
@@ -6055,7 +6055,7 @@
         "legacy"
       ],
       "summary": "From the server: raises an event in a player's game, for its legacy client scripts.",
-      "description": "Only resources running legacy client scripts hear it there, and only for names they registered\nwith `RegisterNetEvent`. ROME VI resources talk to players' games through natives, pages and\nin-game functions instead. In a legacy client script it is an error.",
+      "description": "Only resources running legacy client scripts hear it there, and only for names they registered\r\nwith `RegisterNetEvent`. ROME VI resources talk to players' games through natives, pages and\r\nin-game functions instead. In a legacy client script it is an error.",
       "params": [
         {
           "name": "name",
@@ -6121,7 +6121,7 @@
       "examples": [
         {
           "title": "Tell other resources a player bought something",
-          "lua": "TriggerEvent('shop:bought', source, 'water', 2)\n\n-- In another resource:\nAddEventHandler('shop:bought', function(player, item, count)\n    print(('%s bought %d %s'):format(GetPlayerName(player), count, item))\nend)\n"
+          "lua": "TriggerEvent('shop:bought', source, 'water', 2)\r\n\r\n-- In another resource:\r\nAddEventHandler('shop:bought', function(player, item, count)\r\n    print(('%s bought %d %s'):format(GetPlayerName(player), count, item))\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -6135,7 +6135,7 @@
         "legacy"
       ],
       "summary": "From a legacy client script: raises an event on the server, as this player.",
-      "description": "The server's handlers see `source` as the player. Only events the server registered with\n`RegisterNetEvent` are handled. On the server it is an error.",
+      "description": "The server's handlers see `source` as the player. Only events the server registered with\r\n`RegisterNetEvent` are handled. On the server it is an error.",
       "params": [
         {
           "name": "name",
@@ -6170,7 +6170,7 @@
         "legacy"
       ],
       "summary": "Inside a thread: pauses it for this many milliseconds; `Wait(0)` until the next tick or frame.",
-      "description": "Only threads may wait: a function made with `CreateThread`, an in-game function, or a thread a\nhandler started. Calling it in a handler is an error.",
+      "description": "Only threads may wait: a function made with `CreateThread`, an in-game function, or a thread a\r\nhandler started. Calling it in a handler is an error.",
       "params": [
         {
           "name": "ms",
@@ -6249,7 +6249,7 @@
         "legacy"
       ],
       "summary": "Shares functions between resources: `exports('name', fn)` offers one, `exports.other:name(...)` calls another resource's.",
-      "description": "A resource's exports are there while it runs; calling one of a resource that stopped is an\nerror (`export resource stopped`). Arguments and results cross between the two resources'\nLua states: tables are copied, functions can be called back. A resource offers at most 128.\nDepend on the resource in the manifest (`dependency 'other'`) so that it starts first.",
+      "description": "A resource's exports are there while it runs; calling one of a resource that stopped is an\r\nerror (`export resource stopped`). Arguments and results cross between the two resources'\r\nLua states: tables are copied, functions can be called back. A resource offers at most 128.\r\nDepend on the resource in the manifest (`dependency 'other'`) so that it starts first.",
       "params": [
         {
           "name": "name",
@@ -6274,7 +6274,7 @@
       "examples": [
         {
           "title": "Offer a function and call it from another resource",
-          "lua": "-- In resource `bank`:\nexports('balance', function(player) return 100 end)\n\n-- In another resource, whose manifest says dependency 'bank':\nlocal money = exports.bank:balance(source)\n"
+          "lua": "-- In resource `bank`:\r\nexports('balance', function(player) return 100 end)\r\n\r\n-- In another resource, whose manifest says dependency 'bank':\r\nlocal money = exports.bank:balance(source)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -6408,7 +6408,7 @@
         "legacy"
       ],
       "summary": "Writes its arguments, separated by spaces, as one line of the log.",
-      "description": "On the server the line goes to the console under the resource's name (topic `script`). In a\nplayer's game, from an in-game function or a legacy client script, it goes to that player's\n`framework.log`. A line is cut at 2048 bytes; tables and functions print as `<table>` and\n`<function>`.",
+      "description": "On the server the line goes to the console under the resource's name (topic `script`). In a\r\nplayer's game, from an in-game function or a legacy client script, it goes to that player's\r\n`framework.log`. A line is cut at 2048 bytes; tables and functions print as `<table>` and\r\n`<function>`.",
       "params": [
         {
           "name": "...",
@@ -6426,7 +6426,7 @@
       "examples": [
         {
           "title": "Log who joined",
-          "lua": "AddEventHandler('playerJoining', function()\n    print(('%s joined as player %d'):format(GetPlayerName(source), source))\nend)\n"
+          "lua": "AddEventHandler('playerJoining', function()\r\n    print(('%s joined as player %d'):format(GetPlayerName(source), source))\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -6493,7 +6493,7 @@
         "server"
       ],
       "summary": "Runs another script of this resource once and returns what it returned.",
-      "description": "Only scripts the manifest lists (`server_scripts`, `shared_scripts`, a legacy resource's\n`client_scripts`). `require('lib.util')` and `require('lib/util.lua')` are the same file.",
+      "description": "Only scripts the manifest lists (`server_scripts`, `shared_scripts`, a legacy resource's\r\n`client_scripts`). `require('lib.util')` and `require('lib/util.lua')` are the same file.",
       "params": [
         {
           "name": "name",
@@ -6525,7 +6525,7 @@
         "legacy"
       ],
       "summary": "Inside an event handler, a command or a page callback: the player it came from; 0 otherwise.",
-      "description": "`source` is set while a handler runs and is 0 again after it. It is the player who raised a\nnet event, ran a command or called a page callback, or the player an event of the server is\nabout (`romevi:playerSpawned`, `romevi:enteredVehicle`...). It is 0 for the console and for the\nserver's own events. Read it at the top of the handler: in a thread the handler starts, keep\nit in a local.",
+      "description": "`source` is set while a handler runs and is 0 again after it. It is the player who raised a\r\nnet event, ran a command or called a page callback, or the player an event of the server is\r\nabout (`romevi:playerSpawned`, `romevi:enteredVehicle`...). It is 0 for the console and for the\r\nserver's own events. Read it at the top of the handler: in a thread the handler starts, keep\r\nit in a local.",
       "params": [],
       "returns": [],
       "overloads": [],
@@ -6762,7 +6762,7 @@
         "legacy"
       ],
       "summary": "A vector of three numbers: a place or a velocity. `#(a - b)` is the distance between two places.",
-      "description": "`+ - * /` work between vectors and with numbers, `==` compares by value, `.xy` gives a\n`vector2`. Natives and `GetEntityCoords` return places as vector3. Events and JSON carry them\nas `{x, y, z}`.",
+      "description": "`+ - * /` work between vectors and with numbers, `==` compares by value, `.xy` gives a\r\n`vector2`. Natives and `GetEntityCoords` return places as vector3. Events and JSON carry them\r\nas `{x, y, z}`.",
       "params": [
         {
           "name": "x",
@@ -6799,7 +6799,7 @@
       "examples": [
         {
           "title": "How far apart two players are",
-          "lua": "local distance = #(GetEntityCoords(a) - GetEntityCoords(b))\n"
+          "lua": "local distance = #(GetEntityCoords(a) - GetEntityCoords(b))\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
@@ -7018,7 +7018,7 @@
       "examples": [
         {
           "title": "Show what the server sends",
-          "lua": "OnMessage(function(data)\n    SendNUIMessage({ action = 'note', text = data.text })\nend)\n"
+          "lua": "OnMessage(function(data)\r\n    SendNUIMessage({ action = 'note', text = data.text })\r\nend)\r\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/ingame/game.api.toml"
@@ -7031,7 +7031,7 @@
         "ingame"
       ],
       "summary": "Sends `data` to the task's `onReport` on the server: the player's word, for the server to weigh.",
-      "description": "At most 16 KiB of JSON; at most 30 reports a second in a game, all functions together: past that\nit returns `false` and the report is dropped. Only inside a run (or a page callback it\nregistered, while it runs).",
+      "description": "At most 16 KiB of JSON; at most 30 reports a second in a game, all functions together: past that\r\nit returns `false` and the report is dropped. Only inside a run (or a page callback it\r\nregistered, while it runs).",
       "params": [
         {
           "name": "data",
@@ -7154,7 +7154,7 @@
         "server"
       ],
       "summary": "What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`.",
-      "description": "Calling it directly is an error. Inside another in-game function of the same resource it is\ncalled by the global name that holds it on the server.",
+      "description": "Calling it directly is an error. Inside another in-game function of the same resource it is\r\ncalled by the global name that holds it on the server.",
       "fields": [],
       "methods": [
         "ref:function/InGameFunction:run"
@@ -7168,7 +7168,7 @@
         "server"
       ],
       "summary": "One run of an in-game function in one player's game. It always ends: with what the function returned, or failed.",
-      "description": "It fails when the function errors or goes past its limits, the player leaves, the resource stops,\nor it is cancelled. Every failure that is not a leave, a stop or a cancel is on the console.",
+      "description": "It fails when the function errors or goes past its limits, the player leaves, the resource stops,\r\nor it is cancelled. Every failure that is not a leave, a stop or a cancel is on the console.",
       "fields": [
         {
           "name": "player",
@@ -7412,7 +7412,7 @@
       "name": "playerJoining",
       "audience": "resources",
       "summary": "A player is in the server's world: their game reached free roam. Spawn them from here.",
-      "description": "They are hidden until a resource spawns them (`SpawnPlayer`). A player whose game reconnects is\ndropped (`reconnected`) and joins again.",
+      "description": "They are hidden until a resource spawns them (`SpawnPlayer`). A player whose game reconnects is\r\ndropped (`reconnected`) and joins again.",
       "source": "the player",
       "args": [],
       "fields": [],
@@ -8832,7 +8832,7 @@
       ],
       "group": "Server",
       "summary": "Reads another .cfg file under the configuration folder, line by line, as if it were here.",
-      "description": "At start, cycles, a file outside server.cfg's folder and unknown lines stop the server with the\nfile and line number. On the console (and from a resource allowed `command.exec`) it runs a file\nline by line as console commands; lines read only at start are refused with a note, and files\nnest at most 8 deep.",
+      "description": "At start, cycles, a file outside server.cfg's folder and unknown lines stop the server with the\r\nfile and line number. On the console (and from a resource allowed `command.exec`) it runs a file\r\nline by line as console commands; lines read only at start are refused with a note, and files\r\nnest at most 8 deep.",
       "usage": "exec <file>",
       "params": [
         {
@@ -9268,7 +9268,7 @@
       ],
       "group": "Settings",
       "summary": "Sets one of the server's own settings, or a variable resources read with `GetConvar`.",
-      "description": "Any name that is not one of the server's settings is a variable: up to 64 letters, digits, `_`\n`-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them. A variable whose\nname contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.",
+      "description": "Any name that is not one of the server's settings is a variable: up to 64 letters, digits, `_`\r\n`-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them. A variable whose\r\nname contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.",
       "usage": "set [variable] [value...]",
       "params": [
         {
@@ -10595,7 +10595,7 @@
       ],
       "status": "read",
       "summary": "Data the scripts read with `LoadResourceFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind.",
-      "description": "With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. Server scripts\nand the manifest are never sent, whatever a pattern matches. With `legacy_client_scripts`, the\nfiles are sent to players too.",
+      "description": "With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and\r\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. Server scripts\r\nand the manifest are never sent, whatever a pattern matches. With `legacy_client_scripts`, the\r\nfiles are sent to players too.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
       "see": [
@@ -10645,7 +10645,7 @@
       "aliases": [],
       "status": "read",
       "summary": "`'yes'` lets the resource run FiveM-style client scripts in players' games while it is ported: a compatibility mode.",
-      "description": "What runs in a player's game can be read and changed by that player: nothing there can be\ntrusted. The server warns each time such a resource starts. CfxLua syntax (`` `hash` ``, `+=`,\n`?.`) is then accepted in all its scripts.",
+      "description": "What runs in a player's game can be read and changed by that player: nothing there can be\r\ntrusted. The server warns each time such a resource starts. CfxLua syntax (`` `hash` ``, `+=`,\r\n`?.`) is then accepted in all its scripts.",
       "takes": "yes/no",
       "example": "legacy_client_scripts 'yes'",
       "see": [
@@ -10829,7 +10829,7 @@
       ],
       "status": "read",
       "summary": "The resource's server scripts, run in this order when it starts.",
-      "description": "Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (`@ox_lib/init.lua`: depend on it and use its exports).",
+      "description": "Paths are written out in full from the resource's folder: no wildcards and no other resource's\r\nfiles (`@ox_lib/init.lua`: depend on it and use its exports).",
       "takes": "list",
       "example": "server_scripts { 'server/main.lua', 'server/db.lua' }",
       "see": [],
@@ -10885,7 +10885,7 @@
       ],
       "status": "read",
       "summary": "The sites on the web the page may reach; none by default.",
-      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
+      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\r\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\r\nplayer's own network. A request anywhere else fails as if the site were down.",
       "takes": "list",
       "example": "ui_sites { 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com' }",
       "see": [],
@@ -11197,8 +11197,8 @@
     "source": "crates/romevi-session/data/natives.tsv",
     "count": 6829,
     "callable": 6816,
-    "fully_documented_rule": "The name is `traced` or `corroborated`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 795,
+    "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
+    "fully_documented": 820,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -23439,7 +23439,7 @@
         "aliases": [],
         "pascal_name": "GetClockDayOfMonth",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23454,7 +23454,7 @@
         "aliases": [],
         "pascal_name": "GetClockDayOfWeek",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23469,7 +23469,7 @@
         "aliases": [],
         "pascal_name": "GetClockHours",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23484,7 +23484,7 @@
         "aliases": [],
         "pascal_name": "GetClockMinutes",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23499,7 +23499,7 @@
         "aliases": [],
         "pascal_name": "GetClockMonth",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23514,7 +23514,7 @@
         "aliases": [],
         "pascal_name": "GetClockSeconds",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -23529,7 +23529,7 @@
         "aliases": [],
         "pascal_name": "GetClockYear",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/CLOCK.md",
         "examples": []
       },
@@ -27920,7 +27920,7 @@
         "aliases": [],
         "pascal_name": "GetEntityCoords",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -27985,7 +27985,7 @@
         "examples": [
           {
             "title": "Show the player's health on the page, from an in-game function",
-            "lua": "local Health = InGameFunction(function()\n    while true do\n        SendNUIMessage({ action = 'health', value = GET_ENTITY_HEALTH(PLAYER_PED_ID()) })\n        Wait(500)\n    end\nend)\n\nAddEventHandler('romevi:playerSpawned', function()\n    Health:run(source)\nend)\n"
+            "lua": "local Health = InGameFunction(function()\r\n    while true do\r\n        SendNUIMessage({ action = 'health', value = GET_ENTITY_HEALTH(PLAYER_PED_ID()) })\r\n        Wait(500)\r\n    end\r\nend)\r\n\r\nAddEventHandler('romevi:playerSpawned', function()\r\n    Health:run(source)\r\nend)\r\n"
           }
         ]
       },
@@ -28349,7 +28349,7 @@
         "aliases": [],
         "pascal_name": "GetEntityUprightValue",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -28473,7 +28473,7 @@
         "aliases": [],
         "pascal_name": "GetOffsetFromEntityGivenWorldCoords",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -28497,7 +28497,7 @@
         "aliases": [],
         "pascal_name": "GetOffsetFromEntityInWorldCoords",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -30134,7 +30134,7 @@
         "examples": [
           {
             "title": "Turn a player to face north",
-            "lua": "InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)\n    if ok then\n        InvokeNative(player, 'SET_ENTITY_HEADING', ped, 0.0)\n    end\nend)\n"
+            "lua": "InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)\r\n    if ok then\r\n        InvokeNative(player, 'SET_ENTITY_HEADING', ped, 0.0)\r\n    end\r\nend)\r\n"
           }
         ]
       },
@@ -30175,7 +30175,7 @@
         "examples": [
           {
             "title": "Heal a player, from a server script",
-            "lua": "RegisterCommand('heal', function(player)\n    CreateThread(function()\n        local ped = AwaitNative(player, 'PLAYER_PED_ID')\n        InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false)\n    end)\nend, false)\n"
+            "lua": "RegisterCommand('heal', function(player)\r\n    CreateThread(function()\r\n        local ped = AwaitNative(player, 'PLAYER_PED_ID')\r\n        InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false)\r\n    end)\r\nend, false)\r\n"
           }
         ]
       },
@@ -30223,7 +30223,7 @@
         "aliases": [],
         "pascal_name": "SetEntityInvincible",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -42145,7 +42145,7 @@
         ],
         "pascal_name": "GetAspectRatio",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -59413,7 +59413,7 @@
         "aliases": [],
         "pascal_name": "GetFrameTime",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -59428,7 +59428,7 @@
         "aliases": [],
         "pascal_name": "GetGameTimer",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -83282,7 +83282,7 @@
         "aliases": [],
         "pascal_name": "DisableControlAction",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PAD.md",
         "examples": []
       },
@@ -83310,7 +83310,7 @@
         "aliases": [],
         "pascal_name": "EnableControlAction",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PAD.md",
         "examples": []
       },
@@ -83426,7 +83426,7 @@
         "aliases": [],
         "pascal_name": "IsControlJustPressed",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PAD.md",
         "examples": []
       },
@@ -83474,7 +83474,7 @@
         "aliases": [],
         "pascal_name": "IsControlPressed",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PAD.md",
         "examples": []
       },
@@ -96808,7 +96808,7 @@
         "aliases": [],
         "pascal_name": "GetNumFreeSlotsInPedPool",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -110121,7 +110121,7 @@
         "aliases": [],
         "pascal_name": "ClearPlayerWantedLevel",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -110268,7 +110268,7 @@
         "aliases": [],
         "pascal_name": "GetPlayersLastVehicle",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -110399,7 +110399,7 @@
         "aliases": [],
         "pascal_name": "GetPlayerWantedLevel",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -110927,7 +110927,7 @@
         "aliases": [],
         "pascal_name": "PlayerPedId",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -111258,7 +111258,7 @@
         "aliases": [],
         "pascal_name": "SetMaxWantedLevel",
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },

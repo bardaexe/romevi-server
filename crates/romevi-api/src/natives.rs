@@ -3,7 +3,7 @@ use crate::model::{Native, NativeParam, Natives, RefusedName};
 use romevi_session::natives;
 use std::path::Path;
 
-pub const FULLY_DOCUMENTED_RULE: &str = "The name is `traced` or `corroborated`, the native runs \
+pub const FULLY_DOCUMENTED_RULE: &str = "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs \
 (named, not refused), and every parameter and the result have a known type (no `Any`) and a real \
 name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).";
 
@@ -42,8 +42,10 @@ fn unknown(kind: &str) -> bool {
 }
 
 pub fn fully_documented(native: &natives::Native) -> bool {
-    matches!(native.confidence, "traced" | "corroborated")
-        && native.refusal().is_none()
+    matches!(
+        native.confidence,
+        "traced" | "corroborated" | "verified-high" | "verified-medium"
+    ) && native.refusal().is_none()
         && !unknown(native.returns)
         && native
             .parameters
