@@ -35,19 +35,22 @@ is, who sits in which seat, and which player's game simulates it.
    at most 4096 entities in all.
 
 ```lua
-local ADDER = 0x0   -- placeholder: GTA VI's 64-bit model key for the car
+local CAR = 'banshee'   -- GTA VI's model name; GetModelKey('banshee') is its key
 
 RegisterCommand('car', function(player)
     local at = GetEntityCoords(player)
     if not at then return end
-    local ok, vehicle = pcall(CreateVehicle, ADDER, at.x + 3.0, at.y, at.z, 0.0)
+    local ok, vehicle = pcall(CreateVehicle, CAR, at.x + 3.0, at.y, at.z, 0.0)
     if not ok then return print('no car: ' .. vehicle) end
     SetPedIntoVehicle(player, vehicle, -1)
 end, true)
 ```
 
-`model` is the game's **64-bit model key**: the number [`romevi:entityCreated`](ref:event/romevi:entityCreated)
-reports for cars players bring in, and what `GetEntityModel` gives. `CreateVehicle` raises an
+`model` is the model's **name** (`'banshee'`) or its **64-bit model key**: the number
+[`GetModelKey(name)`](ref:function/GetModelKey) gives, [`romevi:entityCreated`](ref:event/romevi:entityCreated)
+reports for cars players bring in, and `GetEntityModel` gives. A key is a Lua integer with all 64
+bits, often negative: compare keys with `==`. `GetHashKey('banshee')` is **not** a model key: it
+is the name's 32-bit hash, and a car of it is no car the game has. `CreateVehicle` raises an
 error when the server is full or the state is not valid, so wrap it in `pcall` where that can
 happen.
 
@@ -71,7 +74,7 @@ unlocked, the player within 10 m, and no resource may refuse it. Seat `-1` is th
 | --- | --- |
 | [`DeleteEntity(vehicle)`](ref:function/DeleteEntity) | Takes it out of the world; whoever sat in it is out. `false` if there was none |
 | [`DoesEntityExist(id)`](ref:function/DoesEntityExist), [`GetAllVehicles()`](ref:function/GetAllVehicles), [`GetEntityType(id)`](ref:function/GetEntityType) | Whether it exists; every vehicle's id; `2` a vehicle, `1` a player, `0` nothing |
-| [`GetEntityModel(vehicle)`](ref:function/GetEntityModel) | Its model key |
+| [`GetEntityModel(vehicle)`](ref:function/GetEntityModel) | Its 64-bit model key: `GetEntityModel(car) == GetModelKey('banshee')` |
 | [`GetEntityCoords`](ref:function/GetEntityCoords), [`SetEntityCoords(id, x, y, z)`](ref:function/SetEntityCoords) | Where it is; moving it puts it there in every game, its driver's included |
 | [`GetEntityHeading`](ref:function/GetEntityHeading), [`SetEntityHeading(vehicle, degrees)`](ref:function/SetEntityHeading) | Its heading, in **degrees** |
 | [`GetEntityVelocity`](ref:function/GetEntityVelocity), [`SetEntityVelocity(vehicle, x, y, z)`](ref:function/SetEntityVelocity), [`GetEntitySpeed`](ref:function/GetEntitySpeed) | Velocity in metres a second |

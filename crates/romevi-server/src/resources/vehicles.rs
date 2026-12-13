@@ -47,6 +47,27 @@ pub(super) fn entity(id: u64) -> Option<EntityId> {
         .flatten()
 }
 
+/// A model as a script gives it to `call`: the game's 64-bit model key (a Lua integer, all its
+/// bits, as `GetModelKey` and `GetEntityModel` give it) or the model's name, turned into its key
+/// (`romevi_session::natives::model_key`). A 32-bit name hash (`GetHashKey`) is not a model key.
+pub(super) fn model(call: &str, value: &Value) -> mlua::Result<u64> {
+    let key = match value {
+        Value::Integer(key) => Some(*key as u64),
+        // Whole numbers a float holds exactly; a key past 2^53 must be an integer.
+        Value::Number(key) if key.fract() == 0.0 && key.abs() < 9.0e15 => Some(*key as i64 as u64),
+        Value::String(name) => {
+            let name = name.to_str()?;
+            (!name.is_empty()).then(|| romevi_session::natives::model_key(&name))
+        }
+        _ => None,
+    };
+    key.filter(|key| *key != 0).ok_or_else(|| {
+        mlua::Error::runtime(format!(
+            "{call}: a model's name or its 64-bit key (GetModelKey(name))"
+        ))
+    })
+}
+
 pub(super) fn vector3(lua: &Lua, [x, y, z]: [f32; 3]) -> mlua::Result<Value> {
     let vector3: Function = lua.globals().get("vector3")?;
     vector3.call((x, y, z))
@@ -61,10 +82,11 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     globals.set(
         "CreateVehicle",
         lua.create_function(
-            move |_, (model, x, y, z, heading): (i64, f32, f32, f32, Option<f32>)| {
+            move |_, (model, x, y, z, heading): (Value, f32, f32, f32, Option<f32>)| {
+                let model = self::model("CreateVehicle", &model)?;
                 let body = Body::at([x, y, z], heading.unwrap_or(0.0));
                 let id = server(&w)?
-                    .create_vehicle(&resource, model as u64, &body)
+                    .create_vehicle(&resource, model, &body)
                     .map_err(failure)?;
                 Ok(id.get())
             },
@@ -158,13 +180,9 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     let (w, resource) = (world.clone(), name.to_owned());
     globals.set(
         "SetStreetModelAllowed",
-        lua.create_function(move |_, (model, allowed): (i64, bool)| {
-            if model == 0 {
-                return Err(mlua::Error::runtime(
-                    "SetStreetModelAllowed(model, allowed): a model key",
-                ));
-            }
-            server(&w)?.set_street_model_allowed(&resource, Some(model as u64), allowed);
+        lua.create_function(move |_, (model, allowed): (Value, bool)| {
+            let model = self::model("SetStreetModelAllowed(model, allowed)", &model)?;
+            server(&w)?.set_street_model_allowed(&resource, Some(model), allowed);
             Ok(())
         })?,
     )?;

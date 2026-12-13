@@ -411,7 +411,7 @@ fn the_built_in_preload_and_controls_call_their_natives() {
     let mut world = World::new(
         r#"
         CreateThread(function()
-            Loaded = Preload(1, { models = { 123 } }):await()
+            Loaded = Preload(1, { models = { 123, 'airbus' } }):await()
             local controls = DisableControls(1, { 'INPUT_ATTACK' })
             Wait(40)
             controls:cancel()
@@ -422,6 +422,9 @@ fn the_built_in_preload_and_controls_call_their_natives() {
     assert!(world.global::<bool>("Loaded"));
     let calls = world.natives.calls.lock().unwrap().clone();
     assert!(calls.contains(&("REQUEST_MODEL".to_owned(), vec![json!(123), json!(false)])));
+    // A name is the model's 64-bit key, not its 32-bit hash.
+    let airbus = json!(0xEEBA_E6AD_3830_E800u64 as i64);
+    assert!(calls.contains(&("REQUEST_MODEL".to_owned(), vec![airbus, json!(false)])));
     let disabled = calls
         .iter()
         .filter(|(name, _)| name == "DISABLE_CONTROL_ACTION")

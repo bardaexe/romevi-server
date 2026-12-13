@@ -10,19 +10,19 @@ most `resource_ped_limit` peds (128 by default). `type` and FiveM's further argu
 """
 params = [
   { name = "type", type = "integer", doc = "Ignored: FiveM's ped type." },
-  { name = "model", type = "integer", doc = "The game's model key." },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
   { name = "heading", type = "number", optional = true, doc = "In degrees; 0 if left out." },
 ]
 returns = [{ type = "integer", doc = "The ped's id." }]
-see = ["ref:setting/resource_ped_limit", "ref:event/romevi:pedDied"]
+see = ["ref:function/GetModelKey", "ref:setting/resource_ped_limit", "ref:event/romevi:pedDied"]
 examples = [
   { title = "A guard who stands, hostile to players", lua = '''
 local _, guards = AddRelationshipGroup('GUARDS')
 SetRelationshipBetweenGroups(5, guards, GetHashKey('PLAYER'))
-local guard = CreatePed(4, model, 450.0, -980.0, 30.7, 90.0)
+local guard = CreatePed(4, 's_m_x_mc_tacticalheavy_00', 450.0, -980.0, 30.7, 90.0)
 SetPedRelationshipGroupHash(guard, guards)
 GiveWeaponToPed(guard, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
 TaskStandStill(guard, -1)
@@ -35,7 +35,7 @@ summary = "A ped seated in a shared vehicle; returns its id."
 params = [
   { name = "vehicle", type = "integer", doc = "The vehicle's id." },
   { name = "type", type = "integer", doc = "Ignored." },
-  { name = "model", type = "integer", doc = "The game's model key." },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash." },
   { name = "seat", type = "integer", optional = true, doc = "-1 the driver's (if left out), 0 and up the passengers'." },
 ]
 returns = [{ type = "integer" }]

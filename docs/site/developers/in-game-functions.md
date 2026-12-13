@@ -149,7 +149,7 @@ The everyone-task has `send`, `cancel` and `onReport`.
 | `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, fn)` | The resource's own page in that game, directly, without the server. A callback registered here is answered here |
 | `OnMessage(fn)` | What `task:send(data)` sends |
 | `Report(data)` | Sends `data` to the task's `onReport` |
-| `GetGameTimer()`, `GetHashKey`, `json`, vectors, `print` | As in scripts. `print` writes to the player's `framework.log` |
+| `GetGameTimer()`, `GetHashKey`, `GetModelKey`, `json`, vectors, `print` | As in scripts. `print` writes to the player's `framework.log` |
 | The resource's other in-game functions | By the global name that holds them on the server |
 
 That is all. There are no events, no files, no network and nothing of another resource. What
@@ -231,10 +231,10 @@ CreateThread(function()
 end)
 ```
 
-`Preload` takes models as the game's model keys. A model given as a name is hashed with
-`GetHashKey`, which may not match GTA VI's 64-bit model keys, so prefer the key the game
-itself gives you (for instance what [`romevi:entityCreated`](ref:event/romevi:entityCreated)
-reports).
+`Preload` takes a model by its name (`'airbus'`) or by its 64-bit model key
+([`GetModelKey(name)`](ref:function/GetModelKey), what
+[`romevi:entityCreated`](ref:event/romevi:entityCreated) reports). Never `GetHashKey` of a
+model's name: that is a 32-bit name hash, and no model has it as its key.
 
 ## A complete example
 

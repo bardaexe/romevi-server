@@ -12,19 +12,19 @@ deletes it or it is abandoned (`vehicle_abandon_seconds`); it leaves when the re
 unless its orphan mode is 2.
 """
 params = [
-  { name = "model", type = "integer", doc = "The game's 64-bit model key: what `romevi:entityCreated` reports for cars players bring in." },
+  { name = "model", type = "integer|string", doc = "The model's name (`'airbus'`) or its 64-bit key (`GetModelKey(name)`, what `GetEntityModel` and `romevi:entityCreated` give). Not `GetHashKey`: that is a 32-bit name hash, never a model key." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
   { name = "heading", type = "number", optional = true, doc = "In degrees; 0 if left out." },
 ]
 returns = [{ type = "integer", doc = "The vehicle's id." }]
-see = ["ref:event/romevi:entityCreated", "ref:function/SetEntityOrphanMode", "ref:setting/vehicle_abandon_seconds"]
+see = ["ref:function/GetModelKey", "ref:event/romevi:entityCreated", "ref:function/SetEntityOrphanMode", "ref:setting/vehicle_abandon_seconds"]
 examples = [
   { title = "A car next to the player who asks", lua = '''
 RegisterCommand('car', function(source)
     local at = GetEntityCoords(source)
-    local car = CreateVehicle(model, at.x + 3.0, at.y, at.z, 0.0)
+    local car = CreateVehicle('airbus', at.x + 3.0, at.y, at.z, 0.0)
     SetPedIntoVehicle(source, car, -1)
 end, true)
 ''' },
@@ -62,11 +62,24 @@ returns = [{ type = "integer" }]
 
 [[function]]
 name = "GetEntityModel"
-summary = "An entity's model key; 0 for a player or no such entity."
+summary = "An entity's 64-bit model key; 0 for a player or no such entity."
+description = """
+The same key `GetModelKey(name)` gives, the `model` of `romevi:entityCreated` and
+`romevi:streetEntity`, and `GET_ENTITY_MODEL` in a player's game: a Lua integer, all 64 bits
+(often negative). Compare it with `GetModelKey('name')`, never with `GetHashKey`.
+"""
 params = [
   { name = "entity", type = "integer", doc = "The entity's id." },
 ]
 returns = [{ type = "integer" }]
+see = ["ref:function/GetModelKey"]
+examples = [
+  { title = "Is it that model?", lua = '''
+if GetEntityModel(vehicle) == GetModelKey('airbus') then
+    print('an airbus')
+end
+''' },
+]
 
 [[function]]
 name = "GetEntityHeading"
@@ -282,7 +295,7 @@ Checked at once: a game's proposal of a pedestrian or car with this model is ref
 with its people. Every resource's refusals count; a resource's go when it stops.
 """
 params = [
-  { name = "model", type = "integer", doc = "The game's model key (not 0)." },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key (`GetModelKey(name)`); either names the same model." },
   { name = "allowed", type = "boolean", doc = "`false` keeps it out." },
 ]
-see = ["ref:event/romevi:streetEntity"]
+see = ["ref:event/romevi:streetEntity", "ref:function/GetModelKey"]

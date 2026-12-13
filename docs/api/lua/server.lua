@@ -78,7 +78,7 @@ local vector4 = {}
 ---DoorSystemSetDoorState(door, 1)
 ---```
 ---@param doorHash integer Any number the resource picks, often `GetHashKey('my-door')`.
----@param model integer The door's model key.
+---@param model integer|string The door's model: its name or its 64-bit key (`GetModelKey(name)`).
 ---@param x number
 ---@param y number
 ---@param z number
@@ -235,7 +235,15 @@ function ClearRelationshipBetweenGroups(relation, group, other) end
 ---A physical prop, shared by every player; returns its id.
 ---
 ---The nearest game simulates it, unless it is frozen (`FreezeEntityPosition`).
----@param model integer The game's model key.
+---
+---**A barrier, by its model's name**
+---```lua
+---local barrier = CreateObject('prop_am_barrier_rope_01c', 452.3, -982.1, 30.7)
+---FreezeEntityPosition(barrier, true)
+---```
+---
+---See: ref:function/GetModelKey
+---@param model integer|string The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash.
 ---@param x number
 ---@param y number
 ---@param z number
@@ -243,7 +251,7 @@ function ClearRelationshipBetweenGroups(relation, group, other) end
 function CreateObject(model, x, y, z) end
 
 ---The same as `CreateObject`.
----@param model integer
+---@param model integer|string The model's name or its 64-bit key.
 ---@param x number
 ---@param y number
 ---@param z number
@@ -260,15 +268,15 @@ function CreateObjectNoOffset(model, x, y, z) end
 ---```lua
 ---local _, guards = AddRelationshipGroup('GUARDS')
 ---SetRelationshipBetweenGroups(5, guards, GetHashKey('PLAYER'))
----local guard = CreatePed(4, model, 450.0, -980.0, 30.7, 90.0)
+---local guard = CreatePed(4, 's_m_x_mc_tacticalheavy_00', 450.0, -980.0, 30.7, 90.0)
 ---SetPedRelationshipGroupHash(guard, guards)
 ---GiveWeaponToPed(guard, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
 ---TaskStandStill(guard, -1)
 ---```
 ---
----See: ref:setting/resource_ped_limit, ref:event/romevi:pedDied
+---See: ref:function/GetModelKey, ref:setting/resource_ped_limit, ref:event/romevi:pedDied
 ---@param type integer Ignored: FiveM's ped type.
----@param model integer The game's model key.
+---@param model integer|string The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash.
 ---@param x number
 ---@param y number
 ---@param z number
@@ -279,7 +287,7 @@ function CreatePed(type, model, x, y, z, heading) end
 ---A ped seated in a shared vehicle; returns its id.
 ---@param vehicle integer The vehicle's id.
 ---@param type integer Ignored.
----@param model integer The game's model key.
+---@param model integer|string The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash.
 ---@param seat? integer -1 the driver's (if left out), 0 and up the passengers'.
 ---@return integer
 function CreatePedInsideVehicle(vehicle, type, model, seat) end
@@ -292,7 +300,7 @@ function CreatePedInsideVehicle(vehicle, type, model, seat) end
 ---hidden for everyone and comes back after its respawn time, or leaves the world without one.
 ---
 ---See: ref:event/romevi:pickingUp, ref:event/romevi:pickupCollected
----@param model integer The game's model key.
+---@param model integer|string The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash.
 ---@param x number
 ---@param y number
 ---@param z number
@@ -331,13 +339,13 @@ function CreateThread(fn) end
 ---```lua
 ---RegisterCommand('car', function(source)
 ---    local at = GetEntityCoords(source)
----    local car = CreateVehicle(model, at.x + 3.0, at.y, at.z, 0.0)
+---    local car = CreateVehicle('airbus', at.x + 3.0, at.y, at.z, 0.0)
 ---    SetPedIntoVehicle(source, car, -1)
 ---end, true)
 ---```
 ---
----See: ref:event/romevi:entityCreated, ref:function/SetEntityOrphanMode, ref:setting/vehicle_abandon_seconds
----@param model integer The game's 64-bit model key: what `romevi:entityCreated` reports for cars players bring in.
+---See: ref:function/GetModelKey, ref:event/romevi:entityCreated, ref:function/SetEntityOrphanMode, ref:setting/vehicle_abandon_seconds
+---@param model integer|string The model's name (`'airbus'`) or its 64-bit key (`GetModelKey(name)`, what `GetEntityModel` and `romevi:entityCreated` give). Not `GetHashKey`: that is a 32-bit name hash, never a model key.
 ---@param x number
 ---@param y number
 ---@param z number
@@ -473,7 +481,20 @@ function GetEntityInvincible(ped) end
 ---@return number
 function GetEntityMaxHealth(ped) end
 
----An entity's model key; 0 for a player or no such entity.
+---An entity's 64-bit model key; 0 for a player or no such entity.
+---
+---The same key `GetModelKey(name)` gives, the `model` of `romevi:entityCreated` and
+---`romevi:streetEntity`, and `GET_ENTITY_MODEL` in a player's game: a Lua integer, all 64 bits
+---(often negative). Compare it with `GetModelKey('name')`, never with `GetHashKey`.
+---
+---**Is it that model?**
+---```lua
+---if GetEntityModel(vehicle) == GetModelKey('airbus') then
+---    print('an airbus')
+---end
+---```
+---
+---See: ref:function/GetModelKey
 ---@param entity integer The entity's id.
 ---@return integer
 function GetEntityModel(entity) end
@@ -513,7 +534,10 @@ function GetGameTimer() end
 ---The game's 32-bit hash of a name (Jenkins one-at-a-time over the lowercased name).
 ---
 ---Weapons are named by their `WEAPONSPEC_` names' hashes, relationship groups and controls by
----theirs. GTA VI's model keys are 64-bit: a model's hash may not be its key.
+---theirs, as in FiveM. It is not a model key: vehicles, peds and objects are named by 64-bit keys
+---(`GetModelKey`), and a model native given a 32-bit hash finds no such model.
+---
+---See: ref:function/GetModelKey
 ---@param name string
 ---@return integer
 function GetHashKey(name) end
@@ -522,6 +546,29 @@ function GetHashKey(name) end
 ---@param vehicle integer The vehicle's id.
 ---@return boolean
 function GetIsVehicleEngineRunning(vehicle) end
+
+---The game's 64-bit key of a vehicle, ped or object model, from its name.
+---
+---What model natives take (`REQUEST_MODEL`, `IS_MODEL_VALID`, `HAS_MODEL_LOADED`, ...), what
+---`CreateVehicle`, `CreatePed` and `CreateObject` take, and what `GetEntityModel`,
+---`GET_ENTITY_MODEL` and the `model` of events give: MurmurHash3 (x64, 128-bit, seed 0) of the
+---lowercased name, its first 64 bits. A Lua integer with all 64 bits, often negative: compare it
+---with `==`, never through a float. Those functions also take the name itself, so this is for
+---comparing and storing keys. Not `GetHashKey`, which gives a name's 32-bit hash.
+---
+---**Is the car a player brought in an airbus?**
+---```lua
+---AddEventHandler('romevi:entityCreated', function(created)
+---    if created.kind == 'vehicle' and created.model == GetModelKey('airbus') then
+---        print(('player %d brought in an airbus'):format(source))
+---    end
+---end)
+---```
+---
+---See: ref:function/GetHashKey, ref:function/GetEntityModel, ref:function/CreateVehicle
+---@param name string The model's name, in any case (`'airbus'`).
+---@return integer # Its 64-bit model key (`airbus`: `0xEEBAE6AD3830E800`).
+function GetModelKey(name) end
 
 ---A ped's armour.
 ---@param ped integer The ped's id.
@@ -848,14 +895,14 @@ function NetworkGetEntityOwner(entity) end
 
 ---Loads models, animation dictionaries and collision in a player's game; returns a task that ends when all are loaded.
 ---
----It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is the
----game's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model
----keys. One of ROME VI's own in-game functions.
+---It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is its
+---name or its 64-bit model key (`GetModelKey`); an animation dictionary its name or its hash. One of
+---ROME VI's own in-game functions.
 ---
 ---**Load a model before spawning**
 ---```lua
 ---CreateThread(function()
----    Preload(player, { models = { model }, timeout = 5000 }):await()
+---    Preload(player, { models = { 'airbus' }, timeout = 5000 }):await()
 ---    SpawnPlayer(player, x, y, z)
 ---end)
 ---```
@@ -1213,8 +1260,8 @@ function SetRichPresence(player, text) end
 ---Checked at once: a game's proposal of a pedestrian or car with this model is refused, a car
 ---with its people. Every resource's refusals count; a resource's go when it stops.
 ---
----See: ref:event/romevi:streetEntity
----@param model integer The game's model key (not 0).
+---See: ref:event/romevi:streetEntity, ref:function/GetModelKey
+---@param model integer|string The model's name or its 64-bit key (`GetModelKey(name)`); either names the same model.
 ---@param allowed boolean `false` keeps it out.
 function SetStreetModelAllowed(model, allowed) end
 

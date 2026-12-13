@@ -63,14 +63,15 @@ fn creation(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
             move |_,
                   (_kind, model, x, y, z, heading): (
                 Option<i64>,
-                i64,
+                Value,
                 f32,
                 f32,
                 f32,
                 Option<f32>,
             )| {
+                let model = super::vehicles::model("CreatePed", &model)?;
                 let id = server(&w)?
-                    .create_ped(&resource, model as u64, [x, y, z], heading.unwrap_or(0.0))
+                    .create_ped(&resource, model, [x, y, z], heading.unwrap_or(0.0))
                     .map_err(failure)?;
                 Ok(id.get())
             },
@@ -81,7 +82,8 @@ fn creation(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
     globals.set(
         "CreatePedInsideVehicle",
         lua.create_function(
-            move |_, (vehicle, _kind, model, seat): (u64, Option<i64>, i64, Option<i8>)| {
+            move |_, (vehicle, _kind, model, seat): (u64, Option<i64>, Value, Option<i8>)| {
+                let model = super::vehicles::model("CreatePedInsideVehicle", &model)?;
                 let vehicle = entity(vehicle).ok_or_else(|| failure(Refusal::Unknown))?;
                 let shared = server(&w)?;
                 let at = shared
@@ -89,7 +91,7 @@ fn creation(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
                     .flatten()
                     .ok_or_else(|| failure(Refusal::Unknown))?;
                 let id = shared
-                    .create_ped(&resource, model as u64, at, 0.0)
+                    .create_ped(&resource, model, at, 0.0)
                     .map_err(failure)?;
                 if let Err(refusal) = shared.put_ped_in_vehicle(id, vehicle, seat.unwrap_or(DRIVER))
                 {

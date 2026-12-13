@@ -213,7 +213,8 @@ Prefix your variables with the resource's name to keep clear of the server's own
 | --- | --- |
 | `vector2`, `vector3`, `vector4` (and `vec2`, `vec3`, `vec4`, `vec`, `quat`, `norm`) | Vectors with `+ - * /`, `==`, `.x .y .z .w`, `.xy`, `.xyz`, and `#v` for the length: `#(a - b)` is a distance |
 | `json.encode`, `json.decode` | JSON |
-| [`GetHashKey(name)`](ref:function/GetHashKey) | The game's hash of a name |
+| [`GetHashKey(name)`](ref:function/GetHashKey) | The game's 32-bit hash of a name: weapons, relationship groups, controls |
+| [`GetModelKey(name)`](ref:function/GetModelKey) | The game's 64-bit key of a vehicle, ped or object model: what model natives and `GetEntityModel` use |
 | [`GetCurrentResourceName()`](ref:function/GetCurrentResourceName) | This resource's name |
 
 ## Next

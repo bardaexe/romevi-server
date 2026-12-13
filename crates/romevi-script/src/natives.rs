@@ -9,7 +9,9 @@
 //!   `CreateThread` only, because it waits. An error if the game could not run it.
 //! - `NativeOut(kind)`: an argument for a parameter the native writes into; what it wrote
 //!   comes back after the native's own result.
-//! - `GetHashKey(name)`: the game's hash of a name.
+//! - `GetHashKey(name)`: the game's 32-bit hash of a name (weapons, groups, controls).
+//! - `GetModelKey(name)`: the game's 64-bit key of a vehicle, ped or object model, which model
+//!   natives take (they take the name itself too).
 //!
 //! `native` is any name the table knows, in any spelling (`SET_ENTITY_HEALTH`,
 //! `SetEntityHealth`), or its hash as a string (`'0x6C660BB25792A0F9'`). The arguments are
@@ -259,12 +261,23 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
     )
 }
 
-/// `GetHashKey`, on both sides.
+/// `GetHashKey` and `GetModelKey`, on both sides and in in-game functions.
 pub(crate) fn install_hash(resource: &Resource) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     lua.globals().set(
         "GetHashKey",
         lua.create_function(|_, name: mlua::String| Ok(natives::joaat(&name.to_str()?)))?,
+    )?;
+    // A Lua integer holds all 64 bits (as `i64`): never a float, which would lose the low ones.
+    lua.globals().set(
+        "GetModelKey",
+        lua.create_function(|_, name: mlua::String| {
+            let name = name.to_str()?;
+            if name.is_empty() {
+                return Err(mlua::Error::runtime("GetModelKey(name): a model's name"));
+            }
+            Ok(natives::model_key(&name) as i64)
+        })?,
     )
 }
 
@@ -435,6 +448,26 @@ mod tests {
     }
 
     #[test]
+    fn a_model_is_sent_as_its_64_bit_key_given_its_name_or_key() {
+        let mut runtime = started(
+            r#"
+            InvokeNative(3, 'REQUEST_MODEL', 'airbus')
+            InvokeNative(3, 'IS_MODEL_VALID', GetModelKey('airbus'))
+            InvokeNative(3, 'HAS_MODEL_LOADED', 0xEEBAE6AD3830E800)
+            "#,
+        );
+        let out = runtime.drain();
+        assert_eq!(out.len(), 3, "{out:?}");
+        let key = json!(0xEEBA_E6AD_3830_E800u64 as i64);
+        for sent in &out {
+            let Outbound::Native { args, .. } = sent else {
+                panic!("{sent:?}");
+            };
+            assert_eq!(args[0], key, "{sent:?}");
+        }
+    }
+
+    #[test]
     fn mistakes_are_refused_where_the_script_can_read_them() {
         for (script, expected) in [
             ("InvokeNative(1, 'MAKE_IT_RAIN_MONEY')", "not a native"),
@@ -583,6 +616,11 @@ mod tests {
         let mut runtime = started(
             r#"
             assert(GetHashKey('adder') == 0xB779A091)
+            -- A model key is a Lua integer, all 64 bits of it (the literal wraps to the same).
+            local key = GetModelKey('airbus')
+            assert(math.type(key) == 'integer' and key == 0xEEBAE6AD3830E800 and key < 0)
+            assert(GetModelKey('AIRBUS') == key and key ~= GetHashKey('airbus'))
+            assert(not pcall(GetModelKey, ''))
             assert(NativeOut('vector3').out == 'vector3' and NativeOut().out == 'int' and NativeOut(4).out == 4)
             "#,
         );

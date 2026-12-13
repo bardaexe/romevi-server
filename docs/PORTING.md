@@ -67,7 +67,7 @@ read with `LoadResourceFile` (`.lua`, `.json`, `.txt`).
 | `RegisterKeyMapping(command, description, mapper, key)` | The same words in the **server** script: the key raises the server event `command` with `source` the player (`+command`/`-command` for press and release) |
 | A loop every frame in the client script (`while true do Wait(0) ... end`): reading keys, drawing, checking distances | An [in-game function](#every-frame-in-the-game-an-in-game-function): `local F = InGameFunction(function(...) ... end)` in the server script, `F:run(player, ...)` (or `-1` for everyone) |
 | `DisableControlAction` every frame | `DisableControls(player, controls)` on the server, or `DISABLE_CONTROL_ACTION` inside an in-game function |
-| `RequestModel`, then `while not HasModelLoaded(...) do Wait(0) end` | `Preload(player, { models = {...} }):await()` on the server |
+| `RequestModel`, then `while not HasModelLoaded(...) do Wait(0) end` | `Preload(player, { models = {...} }):await()` on the server, each model by its name or its 64-bit key |
 | NUI: `SendNUIMessage(data)`, `SetNuiFocus(a, b)`, `RegisterNUICallback` in the client script | The same three in the **server** script, with the player: `SendNUIMessage(player, data)`, `SetNuiFocus(player, a, b)`, `RegisterNUICallback(name, function(data, cb) end)` where `source` is the player. The page itself does not change |
 | `oxmysql` / `mysql-async` | Built in: `MySQL.query`, `insert`, `scalar`, `update`, `transaction`, each with `.await`. The database is SQLite: check the SQL |
 | `SetResourceKvp` / `GetResourceKvp` | The same, on the server |
@@ -77,7 +77,8 @@ read with `LoadResourceFile` (`.lua`, `.json`, `.txt`).
 | Spawning the player (spawnmanager) | `SpawnPlayer(player, x, y, z, heading)`; `romevi:playerSpawned` follows |
 | `SetEntityCoords(PlayerPedId(), x, y, z)` to teleport | `SetEntityCoords(player, x, y, z)` |
 | `vector3(x, y, z)`, `#(a - b)` | The same |
-| `` `adder` ``, `GetHashKey('adder')`, `joaat` | `GetHashKey('adder')`. A `Hash` argument of a native also takes the name: `'adder'` |
+| `` `adder` ``, `GetHashKey('adder')`, `joaat` | `GetHashKey('adder')`: the name's 32-bit hash, as in FiveM. A `Hash` argument of a native also takes the name: `'adder'`. **Not for models**: see the next row |
+| `GetHashKey(model)` or `` `model` `` given to `CreateVehicle`, `CreatePed`, `CreateObject`, `RequestModel`, `IsModelValid`, or compared with `GetEntityModel` | The model's name itself (`CreateVehicle('airbus', ...)`, `REQUEST_MODEL('airbus')`) or `GetModelKey('airbus')`. GTA VI's model natives take a 64-bit model key; `GetHashKey` gives a 32-bit name hash, which is simply the wrong key (nothing maps one to the other: the game finds no such model, and a legacy client script that passes one gets no model) |
 | CfxLua syntax: `a += 1`, `a?.b` | Standard Lua 5.4: `a = a + 1`, `a and a.b` |
 | Entity handles are numbers | Handles are strings a native gave you; `nil` is no entity. They mean nothing in another player's game |
 | State bags, `Entity(e).state`, `Player(id).state` | A table in the server script. Tell the games what they need to show |

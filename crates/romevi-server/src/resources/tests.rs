@@ -1597,6 +1597,17 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(GetPedInVehicleSeat(car, -1) == 0)
         -- Nobody is in the world to seat.
         assert(not pcall(SetPedIntoVehicle, 1, car, -1))
+        -- A model by its name is its 64-bit key; a 32-bit name hash is no model key.
+        local airbus = CreateVehicle('airbus', 30.0, 20.0, 1.0)
+        assert(GetEntityModel(airbus) == GetModelKey('airbus'))
+        assert(GetEntityModel(airbus) == 0xEEBAE6AD3830E800)
+        assert(GetEntityModel(CreateVehicle(GetModelKey('airbus'), 40.0, 20.0, 1.0)) == GetModelKey('airbus'))
+        assert(GetEntityModel(CreateVehicle(GetHashKey('airbus'), 50.0, 20.0, 1.0)) ~= GetModelKey('airbus'))
+        assert(not pcall(CreateVehicle, '', 0.0, 0.0, 0.0))
+        assert(not pcall(CreateVehicle, {}, 0.0, 0.0, 0.0))
+        for _, other in ipairs(GetAllVehicles()) do
+            if other ~= car then DeleteEntity(other) end
+        end
         local all = GetAllVehicles()
         assert(#all == 1 and all[1] == car)
         WreckVehicle(car)
@@ -1646,6 +1657,10 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         SetStreetModelAllowed(0x2222, false)
         SetStreetModelAllowed(0x2222, true)
         assert(not pcall(SetStreetModelAllowed, 0, false))
+        -- By name or by key, the same model.
+        SetStreetModelAllowed('airbus', false)
+        SetStreetModelAllowed('bogan', false)
+        SetStreetModelAllowed(GetModelKey('bogan'), true)
         AddEventHandler('romevi:streetEntity', function(entity)
             assert(entity.kind == 'ped' or entity.kind == 'vehicle')
             assert(#entity.position == 3)
@@ -1664,6 +1679,9 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     assert!(host.runtime.listens(crate::streets::STREET_ENTITY));
     assert!(server.shared.street_model_refused(0x1111));
     assert!(!server.shared.street_model_refused(0x2222));
+    let key = romevi_session::natives::model_key;
+    assert!(server.shared.street_model_refused(key("airbus")));
+    assert!(!server.shared.street_model_refused(key("bogan")));
     let ambient = |reference: u32, model: u64, x: f32| romevi_session::packet::Ambient {
         reference,
         kind: romevi_session::entity::Kind::Ped.code(),
@@ -1843,8 +1861,9 @@ fn resources_create_and_command_peds_and_objects() {
         local car = CreateVehicle(0x99, 10.0, 25.0, 1.0)
         TaskEnterVehicle(guard, car, 10000, -1)
         assert(GetPedInVehicleSeat(car, -1) == guard)
-        local driver = CreatePedInsideVehicle(car, 4, 0x1234, 0)
+        local driver = CreatePedInsideVehicle(car, 4, 's_m_x_aa_airlineattendant_00', 0)
         assert(GetPedInVehicleSeat(car, 0) == driver)
+        assert(GetEntityModel(driver) == GetModelKey('s_m_x_aa_airlineattendant_00'))
         -- Two peds is this resource's limit.
         assert(not pcall(CreatePed, 4, 0x1234, 0.0, 0.0, 0.0, 0.0))
         TaskLeaveVehicle(guard, car, 0)
@@ -1854,8 +1873,9 @@ fn resources_create_and_command_peds_and_objects() {
         SetEntityHealth(driver, 0)
         assert(IsPedDeadOrDying(driver) and IsEntityDead(driver))
 
-        local crate = CreateObject(0x55, 1.0, 2.0, 3.0, true, true, false)
+        local crate = CreateObject('prop_am_barrier_rope_01c', 1.0, 2.0, 3.0, true, true, false)
         assert(GetEntityType(crate) == 3 and not IsEntityPositionFrozen(crate))
+        assert(GetEntityModel(crate) == 0x0CEE2D4BBA4C2556)
         FreezeEntityPosition(crate, true)
         assert(IsEntityPositionFrozen(crate))
         local door = GetHashKey('compound_gate')

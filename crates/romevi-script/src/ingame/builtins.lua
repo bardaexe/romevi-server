@@ -7,15 +7,21 @@ local function key_of(value)
     return value
 end
 
+-- A model's 64-bit key (GetModelKey), not its 32-bit name hash.
+local function model_of(value)
+    if type(value) == 'string' then return GetModelKey(value) end
+    return value
+end
+
 -- Preload(player, { models = {...}, animDicts = {...}, collision = vector3(...), timeout = ms }):
--- request each, and finish when all of them are loaded. A model is the game's model key (a
--- number) or a name, hashed with GetHashKey; an animation dictionary is a name or its hash.
+-- request each, and finish when all of them are loaded. A model is the game's 64-bit model key
+-- or its name (GetModelKey); an animation dictionary is a name or its hash.
 functions['romevi:preload'] = function(what)
     what = what or {}
     local started, timeout = GetGameTimer(), what.timeout or 10000
     local models, dictionaries = {}, {}
     for i, model in ipairs(what.models or {}) do
-        models[i] = key_of(model)
+        models[i] = model_of(model)
         if not IS_MODEL_VALID(models[i]) then
             error(('model %s is not a model of this game'):format(tostring(model)), 0)
         end

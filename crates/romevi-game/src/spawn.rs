@@ -353,6 +353,13 @@ pub fn give_cells(ped: u128, item: u32, token: u32) -> [u64; 10] {
 impl Creation {
     /// Start creating a ped of `model` at `position`, facing `heading` (degrees).
     ///
+    /// `model` here and in [`Creation::vehicle`] and [`Creation::object`] is the game's 64-bit
+    /// model key, as `GET_ENTITY_MODEL` gives it and `romevi_session::natives::model_key` makes
+    /// it from the model's name; never the name's 32-bit hash (joaat), which the game does not
+    /// take for a model. The callers pass keys only: the server's registry holds keys, whether
+    /// a script gave a name or a key, and a player's own entities are read with
+    /// `GET_ENTITY_MODEL`.
+    ///
     /// # Safety
     /// On the game's script thread, inside the framework's script scope (from `Owner::tick`).
     pub unsafe fn ped(

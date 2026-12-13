@@ -48,6 +48,13 @@ memory of FiveM.
    game's own: a ported resource must use GTA VI's. Nothing translates GTA V's
    (`WEAPON_PISTOL`, `adder`, `TASK_PLAY_ANIM`'s flags); replace each with GTA VI's, and
    when you do not know GTA VI's, say so and leave a clear TODO, never GTA V's.
+   A model (vehicle, ped, object) is named by its name or its 64-bit key: give the name
+   itself to `CreateVehicle`, `CreatePed`, `CreateObject`, `Preload` and model natives
+   (`REQUEST_MODEL('name')`), or `GetModelKey('name')`, and compare
+   `GetEntityModel(e) == GetModelKey('name')`. `GetHashKey` (and backtick hashes) give a
+   32-bit name hash, as in FiveM: right for weapons (`WEAPONSPEC_` names), relationship
+   groups and controls, but never a model key. Replace every `GetHashKey(model)` that
+   reaches a model; do not try to convert a 32-bit hash into a key.
 6. The port is done when the manifest has no `client_scripts` and no
    `legacy_client_scripts`, or when what is left is on the guide's "What has no place
    yet" list and you have said so.

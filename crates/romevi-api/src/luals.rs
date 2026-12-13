@@ -247,12 +247,13 @@ fn native(out: &mut String, native: &Native) {
         while names.contains(&name) {
             name.push('_');
         }
-        let _ = writeln!(
-            out,
-            "---@param {name} {} {}",
-            lua_type(&param.kind),
-            param.kind
-        );
+        // A model key may be given as the model's name (`Parameter::takes_model`).
+        let kind = if param.kind == "Hash64" && param.name == "modelKey" {
+            "integer|string"
+        } else {
+            lua_type(&param.kind)
+        };
+        let _ = writeln!(out, "---@param {name} {kind} {}", param.kind);
         names.push(name);
     }
     if native.returns != "void" {
