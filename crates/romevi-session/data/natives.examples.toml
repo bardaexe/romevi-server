@@ -242,7 +242,7 @@ title = "Get radio station name, from a server script"
 lua = '''
 RegisterCommand('getradiostationname', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'GET_RADIO_STATION_NAME', 'RADIO_STATION')
+        local result = AwaitNative(player, 'GET_RADIO_STATION_NAME', 0 --[[ RADIO_STATION ]])
         print(result)
     end)
 end, false)
@@ -288,7 +288,7 @@ title = "Is scripted conversation loaded, from a server script"
 lua = '''
 RegisterCommand('isscriptedconversationloaded', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'IS_SCRIPTED_CONVERSATION_LOADED', 'CONVO_ROOT')
+        local result = AwaitNative(player, 'IS_SCRIPTED_CONVERSATION_LOADED', 0 --[[ CONVO_ROOT ]])
         print(result)
     end)
 end, false)
@@ -360,7 +360,7 @@ end, false)
 title = "Unlock mission news story, from a server script"
 lua = '''
 RegisterCommand('unlockmissionnewsstory', function(player)
-    InvokeNative(player, 'UNLOCK_MISSION_NEWS_STORY', 'NEWS_STORY')
+    InvokeNative(player, 'UNLOCK_MISSION_NEWS_STORY', 0 --[[ NEWS_STORY ]])
 end, false)
 '''
 
@@ -803,7 +803,7 @@ end
 title = "Shake gameplay cam, from a server script"
 lua = '''
 RegisterCommand('shakegameplaycam', function(player)
-    InvokeNative(player, 'SHAKE_GAMEPLAY_CAM', 'SHAKE_NAME', 1.0)
+    InvokeNative(player, 'SHAKE_GAMEPLAY_CAM', 0.0 --[[ SHAKE_NAME ]], 1.0)
 end, false)
 '''
 
@@ -964,7 +964,7 @@ lua = '''
 RegisterCommand('decorexiston', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'DECOR_EXIST_ON', ped, 'PROPERTY_NAME')
+        local result = AwaitNative(player, 'DECOR_EXIST_ON', ped, 0 --[[ PROPERTY_NAME ]])
         print(result)
     end)
 end, false)
@@ -976,7 +976,7 @@ lua = '''
 RegisterCommand('decorgetbool', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'DECOR_GET_BOOL', ped, 'PROPERTY_NAME')
+        local result = AwaitNative(player, 'DECOR_GET_BOOL', ped, 0 --[[ PROPERTY_NAME ]])
         print(result)
     end)
 end, false)
@@ -988,7 +988,7 @@ lua = '''
 RegisterCommand('decorgetint', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'DECOR_GET_INT', ped, 'PROPERTY_NAME')
+        local result = AwaitNative(player, 'DECOR_GET_INT', ped, 0 --[[ PROPERTY_NAME ]])
         print(result)
     end)
 end, false)
@@ -999,7 +999,7 @@ title = "Decor is registered as type, from a server script"
 lua = '''
 RegisterCommand('decorisregisteredastype', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'DECOR_IS_REGISTERED_AS_TYPE', 'PROPERTY_NAME', 0)
+        local result = AwaitNative(player, 'DECOR_IS_REGISTERED_AS_TYPE', 0 --[[ PROPERTY_NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -1009,7 +1009,7 @@ end, false)
 title = "Decor register, from a server script"
 lua = '''
 RegisterCommand('decorregister', function(player)
-    InvokeNative(player, 'DECOR_REGISTER', 'PROPERTY_NAME', 0)
+    InvokeNative(player, 'DECOR_REGISTER', 0 --[[ PROPERTY_NAME ]], 0)
 end, false)
 '''
 
@@ -1019,7 +1019,7 @@ lua = '''
 RegisterCommand('decorremove', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'DECOR_REMOVE', ped, 'PROPERTY_NAME')
+        local result = AwaitNative(player, 'DECOR_REMOVE', ped, 0 --[[ PROPERTY_NAME ]])
         print(result)
     end)
 end, false)
@@ -1136,7 +1136,7 @@ lua = '''
 RegisterCommand('getentityanimcurrenttime', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'GET_ENTITY_ANIM_CURRENT_TIME', ped, 'ANIM_DICT', 'ANIM_NAME')
+        local result = AwaitNative(player, 'GET_ENTITY_ANIM_CURRENT_TIME', ped, 0 --[[ ANIM_DICT ]], 0 --[[ ANIM_NAME ]])
         print(result)
     end)
 end, false)
@@ -1160,7 +1160,7 @@ lua = '''
 RegisterCommand('getentityboneindexbyname', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'GET_ENTITY_BONE_INDEX_BY_NAME', ped, 'BONE_NAME')
+        local result = AwaitNative(player, 'GET_ENTITY_BONE_INDEX_BY_NAME', ped, 0 --[[ BONE_NAME ]])
         print(result)
     end)
 end, false)
@@ -1616,7 +1616,7 @@ lua = '''
 RegisterCommand('isentityplayinganim', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'IS_ENTITY_PLAYING_ANIM', ped, 'ANIM_DICT', 'ANIM_NAME', 0)
+        local result = AwaitNative(player, 'IS_ENTITY_PLAYING_ANIM', ped, 0 --[[ ANIM_DICT ]], 0 --[[ ANIM_NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -2304,7 +2304,7 @@ end, false)
 title = "Reset particle fx override, from a server script"
 lua = '''
 RegisterCommand('resetparticlefxoverride', function(player)
-    InvokeNative(player, 'RESET_PARTICLE_FX_OVERRIDE', 'NAME')
+    InvokeNative(player, 'RESET_PARTICLE_FX_OVERRIDE', 0 --[[ NAME ]])
 end, false)
 '''
 
@@ -2371,7 +2371,7 @@ end, false)
 title = "Set particle fx override, from a server script"
 lua = '''
 RegisterCommand('setparticlefxoverride', function(player)
-    InvokeNative(player, 'SET_PARTICLE_FX_OVERRIDE', 'OLD_ASSET', 'NEW_ASSET')
+    InvokeNative(player, 'SET_PARTICLE_FX_OVERRIDE', 0 --[[ OLD_ASSET ]], 0 --[[ NEW_ASSET ]])
 end, false)
 '''
 
@@ -2411,7 +2411,7 @@ end, false)
 title = "Set transition timecycle modifier, from a server script"
 lua = '''
 RegisterCommand('settransitiontimecyclemodifier', function(player)
-    InvokeNative(player, 'SET_TRANSITION_TIMECYCLE_MODIFIER', 'MODIFIER_NAME', 1.0)
+    InvokeNative(player, 'SET_TRANSITION_TIMECYCLE_MODIFIER', 0.0 --[[ MODIFIER_NAME ]], 1.0)
 end, false)
 '''
 
@@ -2419,7 +2419,7 @@ end, false)
 title = "Use particle fx asset, from a server script"
 lua = '''
 RegisterCommand('useparticlefxasset', function(player)
-    InvokeNative(player, 'USE_PARTICLE_FX_ASSET', 'NAME')
+    InvokeNative(player, 'USE_PARTICLE_FX_ASSET', 0 --[[ NAME ]])
 end, false)
 '''
 
@@ -2543,7 +2543,7 @@ end, false)
 title = "Trigger sonar blip, from a server script"
 lua = '''
 RegisterCommand('triggersonarblip', function(player)
-    InvokeNative(player, 'TRIGGER_SONAR_BLIP', 'TYPE_NAME', 215.0, -810.0, 30.7)
+    InvokeNative(player, 'TRIGGER_SONAR_BLIP', 0.0 --[[ TYPE_NAME ]], 215.0, -810.0, 30.7)
 end, false)
 '''
 
@@ -2684,7 +2684,7 @@ lua = '''
 -- interior: handle an earlier native gave this player
 local function IsInteriorEntitySetActive(player, interior)
     CreateThread(function()
-        local result = AwaitNative(player, 'IS_INTERIOR_ENTITY_SET_ACTIVE', interior, 'ENTITY_SET_NAME')
+        local result = AwaitNative(player, 'IS_INTERIOR_ENTITY_SET_ACTIVE', interior, 0 --[[ ENTITY_SET_NAME ]])
         print(result)
     end)
 end
@@ -3106,7 +3106,7 @@ title = "Is projectile type within distance, from a server script"
 lua = '''
 RegisterCommand('isprojectiletypewithindistance', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'IS_PROJECTILE_TYPE_WITHIN_DISTANCE', { x = 215.0, y = -810.0, z = 30.7 }, 'PROJECTILE_HASH', 5.0, true)
+        local result = AwaitNative(player, 'IS_PROJECTILE_TYPE_WITHIN_DISTANCE', { x = 215.0, y = -810.0, z = 30.7 }, 0.0 --[[ PROJECTILE_HASH ]], 5.0, true)
         print(result)
     end)
 end, false)
@@ -3124,7 +3124,7 @@ end, false)
 title = "Set curr weather state, from a server script"
 lua = '''
 RegisterCommand('setcurrweatherstate', function(player)
-    InvokeNative(player, 'SET_CURR_WEATHER_STATE', 'WEATHER_TYPE1', 'WEATHER_TYPE2', 1.0, true)
+    InvokeNative(player, 'SET_CURR_WEATHER_STATE', 'WEATHER_TYPE1', 0.0 --[[ WEATHER_TYPE2 ]], 1.0, true)
 end, false)
 '''
 
@@ -3262,7 +3262,7 @@ end, false)
 title = "Network handle from member id, from a server script"
 lua = '''
 RegisterCommand('networkhandlefrommemberid', function(player)
-    InvokeNative(player, 'NETWORK_HANDLE_FROM_MEMBER_ID', 'TEXT', 13)
+    InvokeNative(player, 'NETWORK_HANDLE_FROM_MEMBER_ID', 0 --[[ TEXT ]], 13)
 end, false)
 '''
 
@@ -3270,7 +3270,7 @@ end, false)
 title = "Network handle from user id, from a server script"
 lua = '''
 RegisterCommand('networkhandlefromuserid', function(player)
-    InvokeNative(player, 'NETWORK_HANDLE_FROM_USER_ID', 'TEXT', 13)
+    InvokeNative(player, 'NETWORK_HANDLE_FROM_USER_ID', 0 --[[ TEXT ]], 13)
 end, false)
 '''
 
@@ -3499,7 +3499,7 @@ end, false)
 title = "Set door lock state, from a server script"
 lua = '''
 RegisterCommand('setdoorlockstate', function(player)
-    InvokeNative(player, '_SET_DOOR_LOCK_STATE', 'DOOR', 1)
+    InvokeNative(player, '_SET_DOOR_LOCK_STATE', 0 --[[ DOOR ]], 1)
 end, false)
 '''
 
@@ -3888,7 +3888,7 @@ lua = '''
 RegisterCommand('applypeddamagepack', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        InvokeNative(player, 'APPLY_PED_DAMAGE_PACK', ped, 'DAMAGE_PACK_HASH', 1.0, 1.0)
+        InvokeNative(player, 'APPLY_PED_DAMAGE_PACK', ped, 0.0 --[[ DAMAGE_PACK_HASH ]], 1.0, 1.0)
     end)
 end, false)
 '''
@@ -4047,7 +4047,7 @@ lua = '''
 RegisterCommand('forcepedmotionstate', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'FORCE_PED_MOTION_STATE', ped, 'MOTION_STATE_HASH', true, 1, true)
+        local result = AwaitNative(player, 'FORCE_PED_MOTION_STATE', ped, false --[[ MOTION_STATE_HASH ]], true, 1, true)
         print(result)
     end)
 end, false)
@@ -4130,7 +4130,7 @@ lua = '''
 RegisterCommand('getpedblackboardscriptbool', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_BOOL', ped, 'VARIABLE_NAME')
+        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_BOOL', ped, 0 --[[ VARIABLE_NAME ]])
         print(result)
     end)
 end, false)
@@ -4142,7 +4142,7 @@ lua = '''
 RegisterCommand('getpedblackboardscriptfloat', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_FLOAT', ped, 'VARIABLE_NAME')
+        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_FLOAT', ped, 0 --[[ VARIABLE_NAME ]])
         print(result)
     end)
 end, false)
@@ -4154,7 +4154,7 @@ lua = '''
 RegisterCommand('getpedblackboardscriptint', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_INT', ped, 'VARIABLE_NAME')
+        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_INT', ped, 0 --[[ VARIABLE_NAME ]])
         print(result)
     end)
 end, false)
@@ -4941,7 +4941,7 @@ lua = '''
 RegisterCommand('playfacialanim', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        InvokeNative(player, 'PLAY_FACIAL_ANIM', ped, 'ANIM_NAME', 'ANIM_DICT')
+        InvokeNative(player, 'PLAY_FACIAL_ANIM', ped, 0 --[[ ANIM_NAME ]], 0 --[[ ANIM_DICT ]])
     end)
 end, false)
 '''
@@ -5989,7 +5989,7 @@ title = "Get ped model name in population set, from a server script"
 lua = '''
 RegisterCommand('getpedmodelnameinpopulationset', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'GET_PED_MODEL_NAME_IN_POPULATION_SET', 'POPULATION_SET_NAME', 0)
+        local result = AwaitNative(player, 'GET_PED_MODEL_NAME_IN_POPULATION_SET', 0 --[[ POPULATION_SET_NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -6167,7 +6167,7 @@ title = "Has clip set loaded, from a server script"
 lua = '''
 RegisterCommand('hasclipsetloaded', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'HAS_CLIP_SET_LOADED', 'CLIP_SET')
+        local result = AwaitNative(player, 'HAS_CLIP_SET_LOADED', 0 --[[ CLIP_SET ]])
         print(result)
     end)
 end, false)
@@ -6207,7 +6207,7 @@ end, false)
 title = "Remove clip set, from a server script"
 lua = '''
 RegisterCommand('removeclipset', function(player)
-    InvokeNative(player, 'REMOVE_CLIP_SET', 'CLIP_SET')
+    InvokeNative(player, 'REMOVE_CLIP_SET', 0 --[[ CLIP_SET ]])
 end, false)
 '''
 
@@ -6239,7 +6239,7 @@ end, false)
 title = "Request clip set, from a server script"
 lua = '''
 RegisterCommand('requestclipset', function(player)
-    InvokeNative(player, 'REQUEST_CLIP_SET', 'CLIP_SET')
+    InvokeNative(player, 'REQUEST_CLIP_SET', 0 --[[ CLIP_SET ]])
 end, false)
 '''
 
@@ -6382,7 +6382,7 @@ title = "Get is waypoint recording loaded, from a server script"
 lua = '''
 RegisterCommand('getiswaypointrecordingloaded', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'GET_IS_WAYPOINT_RECORDING_LOADED', 'NAME')
+        local result = AwaitNative(player, 'GET_IS_WAYPOINT_RECORDING_LOADED', 0 --[[ NAME ]])
         print(result)
     end)
 end, false)
@@ -6515,7 +6515,7 @@ title = "Get waypoint distance along route, from a server script"
 lua = '''
 RegisterCommand('getwaypointdistancealongroute', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'GET_WAYPOINT_DISTANCE_ALONG_ROUTE', 'NAME', 0)
+        local result = AwaitNative(player, 'GET_WAYPOINT_DISTANCE_ALONG_ROUTE', 0 --[[ NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -6717,7 +6717,7 @@ end
 title = "Remove waypoint recording, from a server script"
 lua = '''
 RegisterCommand('removewaypointrecording', function(player)
-    InvokeNative(player, 'REMOVE_WAYPOINT_RECORDING', 'NAME')
+    InvokeNative(player, 'REMOVE_WAYPOINT_RECORDING', 0 --[[ NAME ]])
 end, false)
 '''
 
@@ -6725,7 +6725,7 @@ end, false)
 title = "Request waypoint recording, from a server script"
 lua = '''
 RegisterCommand('requestwaypointrecording', function(player)
-    InvokeNative(player, 'REQUEST_WAYPOINT_RECORDING', 'NAME')
+    InvokeNative(player, 'REQUEST_WAYPOINT_RECORDING', 0 --[[ NAME ]])
 end, false)
 '''
 
@@ -6866,7 +6866,7 @@ RegisterCommand('taskboatmission', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_BOAT_MISSION', ped, vehicle, vehicle, ped, { x = 215.0, y = -810.0, z = 30.7 }, 0, 30.0, 'DRIVING_STYLE', 2.0, 1)
+        InvokeNative(player, 'TASK_BOAT_MISSION', ped, vehicle, vehicle, ped, { x = 215.0, y = -810.0, z = 30.7 }, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 1)
     end)
 end, false)
 '''
@@ -6877,7 +6877,7 @@ lua = '''
 RegisterCommand('taskcarriable', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        InvokeNative(player, 'TASK_CARRIABLE', ped, 'CARRY_CONFIG', ped, 'CARRIABLE_SLOT', 0)
+        InvokeNative(player, 'TASK_CARRIABLE', ped, 'CARRY_CONFIG', ped, 0 --[[ CARRIABLE_SLOT ]], 0)
     end)
 end, false)
 '''
@@ -6967,7 +6967,7 @@ lua = '''
 RegisterCommand('taskforcemotionstate', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        InvokeNative(player, 'TASK_FORCE_MOTION_STATE', ped, 'STATE', true)
+        InvokeNative(player, 'TASK_FORCE_MOTION_STATE', ped, false --[[ STATE ]], true)
     end)
 end, false)
 '''
@@ -6990,7 +6990,7 @@ RegisterCommand('taskgotocoordanymeansextraparams', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS', ped, { x = 215.0, y = -810.0, z = 30.7 }, 2.0, vehicle, true, 'DRIVING_FLAGS', 1.0, 1.0, 1.0, 1, 1.0)
+        InvokeNative(player, 'TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS', ped, { x = 215.0, y = -810.0, z = 30.7 }, 2.0, vehicle, true, 0.0 --[[ DRIVING_FLAGS ]], 1.0, 1.0, 1.0, 1, 1.0)
     end)
 end, false)
 '''
@@ -7265,7 +7265,7 @@ RegisterCommand('taskvehicledrivetocoord', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_DRIVE_TO_COORD', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 786603, 'VEHICLE_MODEL', 1, 1.0, 1.0)
+        InvokeNative(player, 'TASK_VEHICLE_DRIVE_TO_COORD', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 786603, 0 --[[ VEHICLE_MODEL ]], 1, 1.0, 1.0)
     end)
 end, false)
 '''
@@ -7277,7 +7277,7 @@ RegisterCommand('taskvehicleescort', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_ESCORT', ped, vehicle, vehicle, 786603, 5.0, 'MIN_HEIGHT_ABOVE_TERRAIN', 20.0)
+        InvokeNative(player, 'TASK_VEHICLE_ESCORT', ped, vehicle, vehicle, 786603, 5.0, 0.0 --[[ MIN_HEIGHT_ABOVE_TERRAIN ]], 20.0)
     end)
 end, false)
 '''
@@ -7289,7 +7289,7 @@ RegisterCommand('taskvehiclegotonavmesh', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_GOTO_NAVMESH', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 'BEHAVIOR_FLAG', 1.0)
+        InvokeNative(player, 'TASK_VEHICLE_GOTO_NAVMESH', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 0.0 --[[ BEHAVIOR_FLAG ]], 1.0)
     end)
 end, false)
 '''
@@ -7301,7 +7301,7 @@ RegisterCommand('taskvehiclemission', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_MISSION', ped, vehicle, vehicle, 0, 20.0, 'DRIVING_STYLE', 2.0, 10.0, true)
+        InvokeNative(player, 'TASK_VEHICLE_MISSION', ped, vehicle, vehicle, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
     end)
 end, false)
 '''
@@ -7313,7 +7313,7 @@ RegisterCommand('taskvehiclemissioncoorstarget', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_MISSION_COORS_TARGET', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 0, 20.0, 'DRIVING_STYLE', 2.0, 10.0, true)
+        InvokeNative(player, 'TASK_VEHICLE_MISSION_COORS_TARGET', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
     end)
 end, false)
 '''
@@ -7325,7 +7325,7 @@ RegisterCommand('taskvehiclemissionpedtarget', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
         local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
-        InvokeNative(player, 'TASK_VEHICLE_MISSION_PED_TARGET', ped, vehicle, ped, 0, 30.0, 'DRIVING_STYLE', 5.0, 10.0, true)
+        InvokeNative(player, 'TASK_VEHICLE_MISSION_PED_TARGET', ped, vehicle, ped, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 5.0, 10.0, true)
     end)
 end, false)
 '''
@@ -7532,7 +7532,7 @@ title = "Waypoint recording get coord, from a server script"
 lua = '''
 RegisterCommand('waypointrecordinggetcoord', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_COORD', 'NAME', 0, NativeOut('vector3'))
+        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_COORD', 0 --[[ NAME ]], 0, NativeOut('vector3'))
         print(result)
     end)
 end, false)
@@ -7543,7 +7543,7 @@ title = "Waypoint recording get num points, from a server script"
 lua = '''
 RegisterCommand('waypointrecordinggetnumpoints', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_NUM_POINTS', 'NAME', NativeOut('int'))
+        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_NUM_POINTS', 0 --[[ NAME ]], NativeOut('int'))
         print(result)
     end)
 end, false)
@@ -7554,7 +7554,7 @@ title = "Waypoint recording get speed at point, from a server script"
 lua = '''
 RegisterCommand('waypointrecordinggetspeedatpoint', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_SPEED_AT_POINT', 'NAME', 0)
+        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_SPEED_AT_POINT', 0 --[[ NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -7595,7 +7595,7 @@ title = "Get closest vehicle, from a server script"
 lua = '''
 RegisterCommand('getclosestvehicle', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'GET_CLOSEST_VEHICLE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0, 'MODEL_NAME', 0)
+        local result = AwaitNative(player, 'GET_CLOSEST_VEHICLE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0, 0 --[[ MODEL_NAME ]], 0)
         print(result)
     end)
 end, false)
@@ -7771,7 +7771,7 @@ title = "Has vehicle asset loaded, from a server script"
 lua = '''
 RegisterCommand('hasvehicleassetloaded', function(player)
     CreateThread(function()
-        local result = AwaitNative(player, 'HAS_VEHICLE_ASSET_LOADED', 'VEHICLE_ASSET')
+        local result = AwaitNative(player, 'HAS_VEHICLE_ASSET_LOADED', 0 --[[ VEHICLE_ASSET ]])
         print(result)
     end)
 end, false)
@@ -7918,7 +7918,7 @@ end, false)
 title = "Remove vehicle asset, from a server script"
 lua = '''
 RegisterCommand('removevehicleasset', function(player)
-    InvokeNative(player, 'REMOVE_VEHICLE_ASSET', 'VEHICLE_ASSET')
+    InvokeNative(player, 'REMOVE_VEHICLE_ASSET', 0 --[[ VEHICLE_ASSET ]])
 end, false)
 '''
 
@@ -7938,7 +7938,7 @@ end, false)
 title = "Request vehicle asset, from a server script"
 lua = '''
 RegisterCommand('requestvehicleasset', function(player)
-    InvokeNative(player, 'REQUEST_VEHICLE_ASSET', 'VEHICLE_HASH', 'VEHICLE_ASSET')
+    InvokeNative(player, 'REQUEST_VEHICLE_ASSET', 0 --[[ VEHICLE_HASH ]], 0 --[[ VEHICLE_ASSET ]])
 end, false)
 '''
 
@@ -9068,7 +9068,7 @@ lua = '''
 RegisterCommand('setammoinclip', function(player)
     CreateThread(function()
         local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local result = AwaitNative(player, 'SET_AMMO_IN_CLIP', ped, 'WEAPON_NAME', 1)
+        local result = AwaitNative(player, 'SET_AMMO_IN_CLIP', ped, 0 --[[ WEAPON_NAME ]], 1)
         print(result)
     end)
 end, false)
