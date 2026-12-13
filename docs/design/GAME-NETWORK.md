@@ -237,7 +237,7 @@ drop the OneSync-style idea. From the game, use what exists:
 | The per-update hook and direct reads (GAME.md) | Sampling what the local game simulates each frame |
 | Population density getters (`hooks.rs`, `Population`) | Empty or reduced streets (P0) without script work |
 | `_NETWORK_SPAWN_CONFIG_*`, `_NETWORK_SPAWN_SEARCH_*` (real code, `+0x4C1D100` and neighbours) | Finding safe spawn points for server-ordered respawns |
-| `NETWORK_RESURRECT_LOCAL_PLAYER` (`+0x4C1DAD0`), `NETWORK_SET_LOCAL_PLAYER_INVINCIBLE_TIME` | Respawn and spawn protection on the server's order |
+| `NETWORK_RESURRECT_LOCAL_PLAYER` (handler `+0x4C15360`, worker `+0x4C1DAD0`), `NETWORK_SET_LOCAL_PLAYER_INVINCIBLE_TIME` | Respawn and spawn protection on the server's order |
 | `_SET_ENTITY_GHOSTED` (real, `+0x3C13AC0`) | Candidate for the no-contact option (question 13), to be tried |
 | Script event natives | Observing local damage to build hit claims |
 | Engine functions for damage, explosions, projectiles and fire (to be located) | Making stand-ins harmless, capturing and refusing local effects: the server's gate in place of the network events the game lacks |
@@ -300,7 +300,7 @@ ships none.
 | `+0x4C1DD70` | `IsPlayerIndexValid` | `return player < 32` |
 | `+0x4C1DF30` | `GetPlayerIndexFromPed` | Ped `+0x9C` mapped by `+0x4E52850`, minus one: a playable-character index |
 | `+0x18343E0` | `GetLocalPlayerObject` | What `PLAYER_ID` (`+0x22D3120`) returns: a pointer |
-| `+0x4C1DAD0` | `ResurrectLocalPlayer` | Real code behind `NETWORK_RESURRECT_LOCAL_PLAYER` |
+| `+0x4C1DAD0` | `ResurrectLocalPlayer` | Real code behind `NETWORK_RESURRECT_LOCAL_PLAYER`; its only caller is the handler `+0x4C15360` (the address `natives.tsv` gives and the framework calls) |
 | `+0x4C1D100` | `SpawnSearchStart` | Real code behind `_NETWORK_SPAWN_SEARCH_START` |
 | `+0x3C13AC0` | `native__SET_ENTITY_GHOSTED` | Real: calls `+0x5DAA970` |
 | `+0x5F2EF0` | `GetGameTimeForNetwork` | `GET_NETWORK_TIME`'s helper `+0x21469C0` jumps here: the game clock, no network time sync |

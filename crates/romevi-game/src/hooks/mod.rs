@@ -188,6 +188,11 @@ pub fn next_frame() -> u64 {
     frame
 }
 
+/// The frame count [`next_frame`] keeps.
+pub fn frame() -> u64 {
+    FRAME.load(Ordering::Acquire)
+}
+
 /// The events recorded since the last call, oldest first, and how many were dropped because the
 /// queue was full.
 pub fn drain() -> (Vec<Event>, u64) {
@@ -393,6 +398,43 @@ unsafe extern "C" fn shot(regs: *mut Regs) {
             record(Event::Shot(s));
         }
     });
+}
+
+// --- entities -------------------------------------------------------------------------------
+
+#[repr(C)]
+struct Lookup {
+    function: u64,
+    value: [u64; 2],
+    result: u64,
+}
+
+unsafe extern "C" fn lookup(argument: *mut std::ffi::c_void) {
+    // SAFETY: `argument` is a `Lookup` on `entity_address`'s stack, its function the game's.
+    unsafe {
+        let call = &mut *argument.cast::<Lookup>();
+        let function: unsafe extern "C" fn(*const u64) -> u64 =
+            std::mem::transmute(call.function as usize);
+        call.result = function(call.value.as_ptr());
+    }
+}
+
+/// The address of the entity a script entity value names (the 16 bytes natives take, low half
+/// first), through the game's own lookup; `None` when it names nothing. Compare it with what the
+/// hooks report, and give it to [`Policy::add_stand_in`].
+///
+/// # Safety
+/// On the game's main thread, from the frame tick (the lookup takes the game's entity lock).
+pub unsafe fn entity_address(image: &Image, value: u128) -> Option<u64> {
+    let mut call = Lookup {
+        function: image.at(sites::ENTITY_FROM_VALUE),
+        value: [value as u64, (value >> 64) as u64],
+        result: 0,
+    };
+    // SAFETY: the caller's promise; `call` lives on this frame through the call, and a fault in
+    // the game's lookup ends it through the guard.
+    unsafe { crate::guard::call(lookup, (&raw mut call).cast()) }.ok()?;
+    (call.result >= 0x1_0000 && call.result < 0x8000_0000_0000).then_some(call.result)
 }
 
 // --- helpers --------------------------------------------------------------------------------

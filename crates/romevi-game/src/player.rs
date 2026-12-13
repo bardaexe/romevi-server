@@ -37,6 +37,18 @@ pub fn local(image: &Image) -> Option<Pose> {
     decode(&block)
 }
 
+/// The pose of any live ped, by its address (the pose block is the same as the player's).
+pub fn pose_of(image: &Image, ped: u64) -> Option<Pose> {
+    if !plausible(ped) {
+        return None;
+    }
+    let mut block = [0u8; POSE_LEN];
+    if !image.read_into(ped + POSE, &mut block) || block[0] != POSE_KIND_LIVE {
+        return None;
+    }
+    decode(&block)
+}
+
 /// Decode a pose block: forward vector at 32/36, position at 64/68/72 with 32-metre sectors at 76/78.
 pub fn decode(block: &[u8; POSE_LEN]) -> Option<Pose> {
     let f32_at = |at: usize| f32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));

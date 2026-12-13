@@ -108,6 +108,10 @@ pub const ALL: [Target; 8] = [
     SHOT,
 ];
 
+/// `EntityFromScriptValue(&value) -> entity`: the 16-byte entity value natives take and give, to
+/// the entity's address (0: none). `GET_ENTITY_HEALTH` resolves its argument with it.
+pub const ENTITY_FROM_VALUE: u64 = 0x7B_A630;
+
 /// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
 pub const POOLS: u64 = 0xABB_E7C0;
 
@@ -168,7 +172,7 @@ mod tests {
 
     fn offsets() -> Vec<u64> {
         // The pool table has a pointer for each of the 32 entity types.
-        let mut all = vec![DAMAGE, POOLS, POOLS + 31 * 8];
+        let mut all = vec![DAMAGE, ENTITY_FROM_VALUE, POOLS, POOLS + 31 * 8];
         for target in ALL {
             all.push(target.offset);
             all.extend(target.sites);

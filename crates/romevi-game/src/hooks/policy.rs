@@ -116,6 +116,10 @@ impl Policy {
         self.stand_ins.remove(&entity);
         self.passes.retain(|p| p.victim != entity);
     }
+    /// Make exactly these entities the stand-ins (waiting passes stay until they run out).
+    pub fn set_stand_ins(&mut self, entities: impl IntoIterator<Item = u64>) {
+        self.stand_ins = entities.into_iter().filter(|&e| e != 0).collect();
+    }
     pub fn clear_stand_ins(&mut self) {
         self.stand_ins.clear();
         self.passes.clear();
@@ -318,6 +322,14 @@ mod tests {
         );
         p.add_stand_in(0);
         assert!(!p.is_stand_in(0));
+        assert!(p.pass(STRANGER, 1, 99));
+        p.set_stand_ins([STAND_IN, 0]);
+        assert!(p.is_stand_in(STAND_IN) && !p.is_stand_in(0));
+        assert_eq!(
+            p.passes.len(),
+            1,
+            "setting the stand-ins keeps waiting passes"
+        );
     }
 
     #[test]

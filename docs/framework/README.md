@@ -9,7 +9,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | Crate | Builds | What it does |
 | --- | --- | --- |
 | `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions) and legacy client Lua, draws the in-game UI. |
-| `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player. |
+| `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime (C ABI 2, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function, and when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
@@ -104,9 +104,9 @@ The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL
 
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
   point it hit, as the game saw it); the session thread sends it (`PUSH`, `fight.shot`) with the
-  server's time of what the game was showing (`Session::shown_at`, from the views). Nothing calls
-  it yet: what feeds it is the engine's damage and projectile functions, hooked (branch
-  `game-hooks`, not merged). The game never names an amount.
+  server's time of what the game was showing (`Session::shown_at`, from the views). The game
+  hooks feed it (`romevi-client/src/hits.rs`, below) when `ROMEVI_GAME_HOOKS` is `1`. The game
+  never names an amount.
 - **Orders.** `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
   the push stream to the target's game, the attacker's and every game that has the target in
   view. For its own player the DLL sets the ped's health (`SET_ENTITY_HEALTH`, 0 kills); a
@@ -115,6 +115,32 @@ The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL
   `{target, code}` tells the shooter a hit was not taken.
 - **Respawn** is the server's spawn order (`romevi:spawn`): `RESURRECT_PED` first, then the
   place and heading.
+
+### Game hooks
+
+`romevi-game/src/hooks/` patches the game where it damages, explodes, burns and shoots; the
+addresses and the evidence are in [GAME-HOOKS.md](../design/GAME-HOOKS.md). Nothing is patched
+unless the launcher sets `ROMEVI_GAME_HOOKS=1` (default `0`).
+
+| Hook | Where | Can |
+| --- | --- | --- |
+| Damage | the entry of `DamageInfo::Compute` (`+0x172B5C0`), which every damage passes | observe, block, change the amount |
+| Explosions | the 21 calls to `AddExplosion`, 4 direct calls to `CreateExplosion` | observe, block, change the damage scale |
+| Fires | the 26 calls to the four fire creators | observe, block |
+| Projectiles, shots | projectile set-up (3 calls), `CWeapon::Fire` (18 calls) | observe |
+
+What a hook does follows the framework's `Policy` (`hooks::with_policy`). The default allows
+everything and records nothing. Stand-ins take no damage in this game, and deal none, unless
+ordered. The server's orders go through `hooks::ordered` and per-victim passes.
+
+`hits.rs` is the fight's use of the hooks:
+
+- each frame it makes the stand-ins the policy's stand-ins;
+- it turns the local player's shots, and the damage they did to stand-ins, into
+  `fight::report`s;
+- each `romevi:damage` order gets a pass, so the damage it causes is let through.
+
+All of it was found statically. GAME-HOOKS.md section 7 lists what the game must still confirm.
 
 Telemetry records the shots and hits the game reports, the damage it takes and gives, its
 deaths, and the server's decisions (damage, death, refused hits).
