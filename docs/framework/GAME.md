@@ -91,8 +91,9 @@ does the same:
    at `+0x4501320` (39), `+0x3CD2F10` (91), `+0x3CCE040` (79), `+0x3CD48C0` (78), `+0x4503310` (80)
    and `+0x445FE00` (90).
 2. **Settled** once ready for 2 seconds without a break; from then on it stays settled.
-3. **Sweep**, every frame once settled, inside the framework's scope: read the thread list (count
-   at `+0x9DF7260`, pointers at `+0x9DF7258`) and end (native 95, the thread id) every thread with
+3. **Sweep**, every frame once settled, inside the framework's scope: read the game's script threads (its id -> thread table:
+   size at `+0x98C1840`, `{u32 id, u32, u64 thread}` entries at `+0x98C1848`; a thread's vtable is
+   `+0x6308290` or `+0x655EFE0`) and end (native 95, the thread id) every thread with
    an id, other than the framework's, whose state is 1 or 2. After each, check the framework's
    thread is still state 1, priority 100, with a context.
 4. **Isolated** after two sweeps in a row end nothing; a sweep that ends something makes it not

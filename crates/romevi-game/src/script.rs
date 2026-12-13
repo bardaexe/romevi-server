@@ -14,12 +14,17 @@ const GAME_READY: u64 = 0x98C_1938;
 /// script start is safe with.
 const SCRIPT_FACTORY_SLOT: u64 = 0x6C3_2278;
 const SCRIPT_FACTORY: u64 = 0x29D_E990;
-/// The game's script threads: a count (at most [`MAX_THREADS`]) and an array of pointers.
-const THREAD_COUNT: u64 = 0x9DF_7260;
-const THREAD_LIST: u64 = 0x9DF_7258;
-const MAX_THREADS: u32 = 0x200;
+/// The game's script threads, as its own id -> thread lookup ([`LOOKUP_THREAD`]) finds them: an
+/// open-addressed table of `{u32 id, u32, u64 thread}` entries (id 0: empty), its size a power
+/// of two. Read in the running game; the thread count and array once used here
+/// (`+0x9DF7260`, `+0x9DF7258`) were not the list.
+const THREAD_TABLE_SIZE: u64 = 0x98C_1840;
+const THREAD_TABLE: u64 = 0x98C_1848;
+const MAX_TABLE: u32 = 0x1000;
 /// Every script thread starts with this vtable.
-const THREAD_VTABLE: u64 = 0x630_8C90;
+const THREAD_VTABLE: u64 = 0x630_8290;
+/// The other kind of script thread the game runs (most of the 30 running in the prologue).
+const THREAD_VTABLE_2: u64 = 0x655_EFE0;
 /// Game functions: thread id -> thread, current thread id, enter and leave a thread's scope.
 const LOOKUP_THREAD: u64 = 0x4F6_1F30;
 const CURRENT_THREAD_ID: u64 = 0x4F6_1F00;
@@ -91,7 +96,8 @@ pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
     }
     let u32_at = |at: usize| u32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));
     let u64_at = |at: usize| u64::from_le_bytes(block[at..at + 8].try_into().expect("8 bytes"));
-    if u64_at(0) != image_base + THREAD_VTABLE {
+    let vtable = u64_at(0);
+    if vtable != image_base + THREAD_VTABLE && vtable != image_base + THREAD_VTABLE_2 {
         return None;
     }
     Some(Thread {
@@ -117,22 +123,64 @@ pub fn thread_at(image: &Image, address: u64) -> Option<Thread> {
         .flatten()
 }
 
-/// Every script thread the game is running.
+/// Every script thread the game is running: the entries of its thread table.
 pub fn threads(image: &Image) -> Vec<Thread> {
-    let (Some(count), Some(list)) = (
-        image.read_u32(image.at(THREAD_COUNT)),
-        image.read_u64(image.at(THREAD_LIST)),
+    let (Some(size), Some(table)) = (
+        image.read_u32(image.at(THREAD_TABLE_SIZE)),
+        image.read_u64(image.at(THREAD_TABLE)),
     ) else {
         return Vec::new();
     };
-    if count > MAX_THREADS {
+    if size == 0 || size > MAX_TABLE || !size.is_power_of_two() {
         return Vec::new();
     }
-    (0..u64::from(count))
-        .filter_map(|i| image.read_u64(list + i * 8))
-        .filter_map(|address| thread_at(image, address))
+    let mut entries = vec![0u8; size as usize * 16];
+    if !image.read_into(table, &mut entries) {
+        return Vec::new();
+    }
+    entries
+        .chunks_exact(16)
+        .filter_map(|entry| {
+            let id = u32::from_le_bytes(entry[..4].try_into().expect("4 bytes"));
+            let address = u64::from_le_bytes(entry[8..16].try_into().expect("8 bytes"));
+            (id != 0).then(|| thread_at(image, address)).flatten()
+        })
         .filter(|thread| thread.id != 0)
         .collect()
+}
+
+/// What the thread table holds as read, for the log when [`threads`] finds none.
+pub fn list_report(image: &Image) -> String {
+    let size = image.read_u32(image.at(THREAD_TABLE_SIZE));
+    let table = image.read_u64(image.at(THREAD_TABLE));
+    let mut report = format!(
+        "table size at +{THREAD_TABLE_SIZE:#x}: {size:?}; entries at +{THREAD_TABLE:#x}: \
+         {table:#x?}; vtables expected +{THREAD_VTABLE:#x}, +{THREAD_VTABLE_2:#x}"
+    );
+    let (Some(size), Some(table)) = (size, table) else {
+        return report;
+    };
+    let mut shown = 0;
+    for i in 0..u64::from(size.min(MAX_TABLE)) {
+        if shown == 6 {
+            break;
+        }
+        let id = image.read_u32(table + i * 16);
+        if id.is_none_or(|id| id == 0) {
+            continue;
+        }
+        shown += 1;
+        let thread = image.read_u64(table + i * 16 + 8);
+        let first = thread.and_then(|address| image.read_u64(address));
+        let relative = first
+            .filter(|word| *word >= image.base && *word < image.base + image.size)
+            .map(|word| format!("+{:#x}", word - image.base));
+        report.push_str(&format!(
+            "; id {id:?} at {thread:#x?} -> {}",
+            relative.unwrap_or_else(|| format!("{first:#x?}"))
+        ));
+    }
+    report
 }
 
 /// The running game script the framework starts its copy from.
@@ -321,6 +369,13 @@ mod tests {
                 context: 0xAAAA_0000
             }
         );
+    }
+
+    #[test]
+    fn decodes_the_other_kind_of_script_thread() {
+        let mut b = block(0x1_4000_0000);
+        b[..8].copy_from_slice(&(0x1_4000_0000 + THREAD_VTABLE_2).to_le_bytes());
+        assert_eq!(decode(0x1_4000_0000, 0x5000_0000, &b).unwrap().id, 42);
     }
 
     #[test]

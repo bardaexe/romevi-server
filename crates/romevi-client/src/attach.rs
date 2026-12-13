@@ -184,6 +184,12 @@ impl Tick {
             running.join(" "),
             script::HOST_SCRIPT_HASH,
         );
+        if running.is_empty() {
+            tracing::info!(
+                "framework script thread: the game's thread list as read: {}",
+                script::list_report(image)
+            );
+        }
     }
 }
 
