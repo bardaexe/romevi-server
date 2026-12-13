@@ -188,8 +188,9 @@ Only these to the server, and nothing a server did not set up:
 
 To the portal, not through the server, unless the server's owner turned it off: telemetry, the
 player's position ten times a second, their actions, shots, and the server's orders the game
-carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself;
-it cannot read it, redirect it or add to it.
+carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself,
+and the player for themselves in the launcher (it needs both); a server cannot read it, redirect
+it or add to it.
 
 What the server sends of other players and shared vehicles, peds and objects (their state in
 views) only moves

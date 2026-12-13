@@ -157,8 +157,12 @@ pub enum Request {
     /// Give the lease back.
     Leave { lease: String },
     /// A telemetry token for this player on this server, from the portal (romevi-portal
-    /// `docs/telemetry.md`): answered `{token, expires_in, url}`.
+    /// `docs/telemetry.md`): answered `{token, expires_in, url}`. A launcher whose player turned
+    /// telemetry off answers `telemetry_disabled` without asking the portal.
     Telemetry,
+    /// Whether the player allows telemetry now (the launcher's Settings › Privacy): answered
+    /// `{telemetry: bool}`. An older launcher does not know it and refuses.
+    TelemetryConsent,
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -302,5 +306,13 @@ mod tests {
         })
         .unwrap();
         assert_eq!(leave, serde_json::json!({"op": "leave", "lease": "l1.x"}));
+        assert_eq!(
+            serde_json::to_value(Request::Telemetry).unwrap(),
+            serde_json::json!({"op": "telemetry"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::TelemetryConsent).unwrap(),
+            serde_json::json!({"op": "telemetry-consent"})
+        );
     }
 }

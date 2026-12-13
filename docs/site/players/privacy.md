@@ -33,8 +33,16 @@ needs to know what real play looks like.
 minute, signed in as you. It does not pass through the server you play on, and **that server's
 owner cannot read it, change it or add to it.**
 
-**On by default.** Telemetry is on unless a server's owner turns it off for their server.
-Nothing is recorded while you play on a server where it is off.
+**On by default, and you can turn it off.** Telemetry needs two yeses: yours and the server's.
+It is on unless you turn it off, or the server's owner turns it off for their server.
+
+- **You:** turn off **Settings › General › Privacy › Send gameplay telemetry** in the launcher.
+  Then nothing of yours is recorded or sent, on any server. The change applies at once, even
+  while you play: the game stops recording within a few seconds and throws away what it had not
+  sent yet.
+- **The server's owner:** a server can turn it off for everyone who plays there.
+
+Turning it off never stops you from joining: you can play on every server with it off.
 
 **How long.** It is kept for **90 days** and then deleted automatically.
 

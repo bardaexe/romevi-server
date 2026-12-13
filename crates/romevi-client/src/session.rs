@@ -293,7 +293,7 @@ impl Session {
             player: connection.player_id.get(),
         });
 
-        // Telemetry, straight to the portal, while the server allows it.
+        // Telemetry, straight to the portal, while the server and the player allow it.
         let telemetry = crate::telemetry::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());

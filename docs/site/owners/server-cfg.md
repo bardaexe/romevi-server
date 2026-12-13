@@ -198,7 +198,12 @@ set telemetry off
 
 With telemetry on, each player's game records what the player does and sends it straight to
 the portal, never through your server. You cannot read it, redirect it or add to it. With it
-off, nothing is recorded for your server. See the player's view in
+off, nothing is recorded for your server.
+
+Each player decides too: a player can turn it off in their launcher (**Settings › Privacy ›
+Send gameplay telemetry**), and then nothing of theirs is recorded on any server. Telemetry
+happens only when your server **and** the player allow it. A player who turned it off joins
+like anyone else; there is no setting to require telemetry. See the player's view in
 [Privacy and telemetry](../players/privacy.md).
 
 ## Logging

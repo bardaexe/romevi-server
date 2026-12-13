@@ -521,7 +521,9 @@ How it travels:
   Servers are untrusted (`docs/framework/SECURITY.md`, rule 2): data a server relayed could
   be forged to get a player banned.
 - **The server owner can only turn it off**, with a convar (proposed `telemetry`, on by
-  default). An owner cannot read it, redirect it or add to it.
+  default). An owner cannot read it, redirect it or add to it. **The player can turn it off
+  too**, in the launcher's Settings › Privacy (on by default); it needs both, and a player who
+  turned it off still joins every server.
 - **The portal stores it in object storage, not Postgres**, keeps it **90 days**, and deletes
   a player's telemetry with their account. **The privacy policy must say all of this** before
   it is switched on.

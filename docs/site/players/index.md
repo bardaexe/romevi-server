@@ -36,7 +36,9 @@ it leaves the server.
 ## Your data
 
 While you play on a server, the game records what your player does and sends it to ROME VI, for
-anti-cheat work. It is kept 90 days. [Privacy and telemetry](privacy.md) says exactly what.
+anti-cheat work. It is kept 90 days. You can turn it off in the launcher's
+[Settings](settings.md#general) and still join every server. [Privacy and telemetry](privacy.md)
+says exactly what.
 
 ## When something goes wrong
 

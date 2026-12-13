@@ -96,7 +96,8 @@ spawn points are all resources. It gives them these:
 - **Telemetry.** Each player's game records what they do (positions, actions, shots, the
   server's orders) and sends it straight to the ROME VI portal, where it is kept 90 days
   for future anti-cheat work; it never passes through your server and you cannot read it.
-  `set telemetry off` turns it off on your server.
+  `set telemetry off` turns it off on your server, and each player can turn it off for
+  themselves in their launcher; it needs both.
 - **Pages (NUI).** A resource's HTML page is drawn over each player's game, and its
   server script talks to it: `SendNUIMessage(player, data)`,
   `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.

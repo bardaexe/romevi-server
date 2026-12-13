@@ -55,6 +55,11 @@ set telemetry off
 The setting is read by each game as it joins (see [`telemetry`](ref:setting/telemetry)). Off, the
 game records nothing and sends nothing for that session.
 
+The server does not decide alone: each player can turn telemetry off in their launcher
+(**Settings › Privacy › Send gameplay telemetry**), for every server. A game records only when
+the server **and** its player allow it. A player who turned it off joins and plays like any
+other; nothing tells your server or your resources, and nothing should depend on it.
+
 ## For your own debugging
 
 Telemetry is not a debugging tool: you cannot see it. To watch what happens on your server, use

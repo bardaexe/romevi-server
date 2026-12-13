@@ -292,7 +292,7 @@ example = "0.5"
 
 [[setting]]
 name = "telemetry"
-summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it)."
+summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
 example = "off"
 
 [[setting]]

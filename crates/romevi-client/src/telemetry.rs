@@ -2,8 +2,11 @@
 //! never through the game server (`romevi-portal` `docs/telemetry.md` is the contract: the batch
 //! format, the endpoint and the answers).
 //!
-//! On by default; a server's owner turns it off for their server (`telemetry`, which the server
-//! tells the game in `romevi:world`). Off, nothing is recorded or sent for that server.
+//! On by default, and only with both sides' agreement: a server's owner turns it off for their
+//! server (`telemetry`, which the server tells the game in `romevi:world`), and the player turns
+//! it off for themselves in the launcher (Settings › Privacy, which the launcher passes as
+//! `ROMEVI_TELEMETRY=0` and answers live on its pipe, `{"op":"telemetry-consent"}`). Either off:
+//! nothing is recorded, no token is asked for and nothing is sent.
 //!
 //! The frame records ([`frame`], and the fight's records through [`record`]); a background thread
 //! ([`start`]) makes a batch about every minute (sooner at [`BATCH_RECORDS`]), compresses it and
@@ -41,6 +44,35 @@ const BACKOFF: [Duration; 3] = [
 /// A token is asked for again this long before it ends.
 const RENEW_BEFORE: Duration = Duration::from_secs(300);
 const CONTENT_TYPE: &str = "application/vnd.romevi.telemetry+zstd";
+/// The launcher's variable with the player's choice when the game started: `0` when they turned
+/// telemetry off in Settings › Privacy. Missing (an older launcher, which has no such setting):
+/// allowed.
+pub(crate) const PLAYER_VARIABLE: &str = "ROMEVI_TELEMETRY";
+/// How often the launcher is asked whether the player still allows it (they may turn it off
+/// while they play). Before a batch leaves, it is asked again.
+const CONSENT_EVERY: Duration = Duration::from_secs(5);
+
+/// Whether the player allows telemetry: their launcher's choice when the session started, then
+/// its answers to `telemetry-consent`.
+static PLAYER: AtomicBool = AtomicBool::new(true);
+
+/// The player's choice from [`PLAYER_VARIABLE`]: only an explicit `0` (or `off`, `false`)
+/// declines.
+fn player_allows(value: Option<&str>) -> bool {
+    value.is_none_or(|v| !matches!(v.trim(), "0" | "off" | "false"))
+}
+
+/// The launcher's answer to `telemetry-consent`: `{"telemetry": bool}`.
+fn consent_answer(value: &serde_json::Value) -> Option<bool> {
+    value.get("telemetry")?.as_bool()
+}
+
+/// Whether telemetry is off for now: the portal or the launcher said so for the session
+/// (`disabled`), the player declined, or the server said it is off (`server`: what it said, if
+/// it said anything yet).
+fn off(disabled: bool, player: bool, server: Option<bool>) -> bool {
+    disabled || !player || server == Some(false)
+}
 
 /// `entity_kind` of a record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -416,9 +448,11 @@ static RECORDER: Mutex<Recorder> = Mutex::new(Recorder {
     seat: 0,
 });
 
-/// Whether the server allows telemetry (it said so; unknown counts as not yet).
+/// Whether telemetry may be recorded: the player allows it and the server said it does
+/// (unknown counts as not yet).
 fn allowed() -> bool {
-    romevi_session::shared_world::current().is_some_and(|world| world.telemetry)
+    PLAYER.load(Ordering::Acquire)
+        && romevi_session::shared_world::current().is_some_and(|world| world.telemetry)
 }
 
 fn push(recorder: &mut Recorder, record: Record) {
@@ -612,6 +646,8 @@ struct Sender {
     asked: Option<Instant>,
     /// The portal or the launcher said telemetry is off: nothing more this session.
     disabled: bool,
+    /// When the launcher was last asked whether the player allows telemetry.
+    consented: Option<Instant>,
     queue: VecDeque<(Vec<u8>, usize)>,
     retry_at: Option<Instant>,
     agent: ureq::Agent,
@@ -628,6 +664,30 @@ enum Sent {
 }
 
 impl Sender {
+    /// Whether the player allows telemetry, asking the launcher when its last answer is older
+    /// than `age`. A launcher that does not know the request (older) or does not answer leaves
+    /// the last answer, or the choice the game started with, as it is.
+    fn consent(&mut self, age: Duration) -> bool {
+        if self.consented.is_none_or(|at| at.elapsed() >= age) {
+            self.consented = Some(Instant::now());
+            let counter = self.counter.fetch_add(1, Ordering::AcqRel) + 1;
+            if let Some(on) = self
+                .link
+                .request(counter, &Request::TelemetryConsent)
+                .ok()
+                .as_ref()
+                .and_then(consent_answer)
+                && PLAYER.swap(on, Ordering::AcqRel) != on
+            {
+                tracing::info!(
+                    "telemetry: the player turned it {} in the launcher",
+                    if on { "on" } else { "off" }
+                );
+            }
+        }
+        PLAYER.load(Ordering::Acquire)
+    }
+
     fn token(&mut self) -> Option<&(Token, Instant, [u8; 16])> {
         let fresh = self.token.as_ref().is_some_and(|(token, at, _)| {
             at.elapsed() + RENEW_BEFORE < Duration::from_secs(token.expires_in)
@@ -703,6 +763,12 @@ impl Sender {
 pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     let stop = Arc::new(AtomicBool::new(false));
     let joined = Instant::now();
+    // The player's choice in the launcher, before the first frame records anything.
+    let player = player_allows(std::env::var(PLAYER_VARIABLE).ok().as_deref());
+    PLAYER.store(player, Ordering::Release);
+    if !player {
+        tracing::info!("telemetry: off, the player turned it off in the launcher");
+    }
     if let Ok(mut recorder) = RECORDER.lock() {
         *recorder = Recorder {
             since: Some(joined),
@@ -766,6 +832,7 @@ fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBoo
         token: None,
         asked: None,
         disabled: false,
+        consented: None,
         queue: VecDeque::new(),
         retry_at: None,
         agent,
@@ -774,10 +841,16 @@ fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBoo
     let mut batched = Instant::now();
     loop {
         let stopping = stop.load(Ordering::Relaxed);
-        if sender.disabled || (!allowed() && romevi_session::shared_world::current().is_some()) {
-            // Off for this session: nothing is kept.
+        let player = sender.consent(CONSENT_EVERY);
+        let server = romevi_session::shared_world::current().map(|world| world.telemetry);
+        if off(sender.disabled, player, server) {
+            // Off for now: nothing is kept, and no token is asked for (nor kept, when the player
+            // declined).
             take_records();
             sender.queue.clear();
+            if !player {
+                sender.token = None;
+            }
             if stopping {
                 return;
             }
@@ -803,6 +876,12 @@ fn run(link: Link, counter: Arc<AtomicU64>, mut header: Header, stop: &AtomicBoo
         if sender.retry_at.is_none_or(|at| Instant::now() >= at) {
             sender.retry_at = None;
             if let Some(server) = sender.token().map(|(_, _, server)| *server) {
+                // The player may have turned it off a moment ago: asked again before anything
+                // leaves.
+                if !sender.queue.is_empty() && !sender.consent(Duration::ZERO) {
+                    sender.queue.clear();
+                    take_records();
+                }
                 while let Some((mut bytes, tries)) = sender.queue.pop_front() {
                     bytes[8..24].copy_from_slice(&server);
                     let Ok(body) = zstd::bulk::compress(&bytes, 3) else {
@@ -940,6 +1019,34 @@ mod tests {
             }]
         );
         assert!(actions(action::AIMING, action::AIMING, 7).is_empty());
+    }
+
+    #[test]
+    fn the_player_and_the_server_must_both_allow_it() {
+        // The launcher's variable: only an explicit no declines; none is an older launcher.
+        assert!(player_allows(None));
+        assert!(player_allows(Some("1")));
+        for no in ["0", "off", "false", " 0 "] {
+            assert!(!player_allows(Some(no)), "{no}");
+        }
+        // The launcher's live answer.
+        assert_eq!(
+            consent_answer(&serde_json::json!({"telemetry": false})),
+            Some(false)
+        );
+        assert_eq!(
+            consent_answer(&serde_json::json!({"telemetry": true})),
+            Some(true)
+        );
+        assert_eq!(consent_answer(&serde_json::Value::Null), None);
+        // On only when nobody said no; the server not heard from yet is not a no (recording
+        // waits for it in `allowed`).
+        assert!(!off(false, true, Some(true)));
+        assert!(!off(false, true, None));
+        assert!(off(false, false, Some(true)));
+        assert!(off(false, false, None));
+        assert!(off(false, true, Some(false)));
+        assert!(off(true, true, Some(true)));
     }
 
     #[test]

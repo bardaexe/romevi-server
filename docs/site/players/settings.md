@@ -19,6 +19,11 @@ Open **SETTINGS** in the top bar. The sections are on the left.
     pictures of the launcher.
   - **Share play sessions** sends each session's numbers to the community benchmark (see
     [Privacy](privacy.md#the-community-benchmark)).
+  - **Send gameplay telemetry**: while you play on a server, the game records what your player
+    does and sends it to ROME VI to detect cheating (see
+    [Privacy](privacy.md#gameplay-telemetry)). On by default. Off, nothing is recorded or sent
+    on any server, and you can still join every server. It applies at once, even while you
+    play. A server's owner can also turn it off for their server.
   - **Show what I'm playing on Discord**: your Discord profile shows the server you play on, how
     many play there and for how long. A server may add its own text, pictures and links. On by
     default.

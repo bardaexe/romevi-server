@@ -10433,7 +10433,7 @@
     {
       "id": "ref:setting/telemetry",
       "name": "telemetry",
-      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it).",
+      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
       "description": "",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
@@ -10640,7 +10640,7 @@
     {
       "id": "ref:convar/telemetry",
       "name": "telemetry",
-      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it).",
+      "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/telemetry"

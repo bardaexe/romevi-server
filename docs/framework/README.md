@@ -375,8 +375,18 @@ fault guard; a native that fails is logged once by name (`... failed in this gam
 
 What the player does is recorded and sent straight to the portal, never through the game
 server (`romevi-client/src/telemetry.rs`; the format, endpoint and answers are the portal's
-`docs/telemetry.md`). It is on unless the server's owner sets `telemetry off`, which the server
-tells the game in `romevi:world`; off, nothing is recorded or sent for that server. The DLL
+`docs/telemetry.md`). It needs both sides: it is on unless the server's owner sets `telemetry
+off`, which the server tells the game in `romevi:world`, or the player turns it off in the
+launcher (Settings › Privacy). The launcher passes the player's choice as `ROMEVI_TELEMETRY` (`0`
+declined, `1` allowed; missing, from an older launcher, counts as allowed), and answers it live
+on the pipe (`{"op":"telemetry-consent"}` → `{"telemetry": bool}`), which the telemetry thread
+asks every 5 seconds and again before each batch leaves; an older launcher that does not know
+the request leaves the choice the game started with. Either side off: nothing is recorded, the
+records and batches held are dropped, no token is asked for (a held one is forgotten) and
+nothing is sent; when the player turns it back on, recording starts again in the same session.
+While the player has it off the launcher also refuses `{"op":"telemetry"}` with
+`telemetry_disabled` without asking the portal, so a game that ignored the choice gets no
+token. The server is not told the player's choice: it never claims telemetry per player. The DLL
 records the player's position and heading ten times a second, their actions (shooting, aiming,
 melee, reloading, jumping, climbing, ragdoll, weapon changes, entering and leaving vehicles),
 each frame they shoot as a ray along the camera, and the server's orders it carries out
