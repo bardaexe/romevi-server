@@ -136,8 +136,12 @@ pub enum Outbound {
         player: u64,
     },
     /// A rule for fights between players (`SetWeaponDamage`, `SetFriendlyFire`,
-    /// `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`).
-    Fight(FightRule),
+    /// `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`), and the resource that set it: its
+    /// rules go when it stops.
+    Fight {
+        resource: String,
+        rule: FightRule,
+    },
     /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow;
     /// with a `player`, run as that player (what they typed in the resource's page).
     Command {
@@ -169,7 +173,10 @@ pub enum Outbound {
         resource: String,
     },
     /// A rule or an order for explosions, projectiles and fire (`crate::blasts`).
-    Blast(crate::blasts::Blast),
+    Blast {
+        resource: String,
+        blast: crate::blasts::Blast,
+    },
     /// What a `RegisterNUICallback` handler answered the page with.
     NuiReply {
         player: u64,
@@ -633,7 +640,7 @@ impl Runtime {
                     errors.push(format!("{name}: {error}"));
                 }
                 if let Err(error) = result {
-                    errors.push(format!("{name}/{}: {error}", event.name));
+                    errors.push(crate::failure::in_handler(name, &event.name, &error));
                 }
             }
         }
@@ -727,7 +734,11 @@ impl Runtime {
             if !answered.swap(true, std::sync::atomic::Ordering::AcqRel) {
                 answer(500, serde_json::json!({"error": "the callback failed"}));
             }
-            errors.push(format!("{resource}/nui callback {name}: {error}"));
+            errors.push(crate::failure::in_handler(
+                resource,
+                &format!("nui callback {name}"),
+                &error,
+            ));
         }
         for error in errors {
             self.record(error);
@@ -748,7 +759,7 @@ impl Runtime {
                 continue;
             };
             for error in crate::scheduler::tick(resource, (now, started + budget)) {
-                errors.push(format!("{name}: {error}"));
+                errors.push(crate::failure::in_handler(name, "thread", &error));
             }
             processed += 1;
         }

@@ -142,6 +142,11 @@ What resources set, from a server script:
 | `AddSafeZone(name, x, y, z, radius)` | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
 | `RemoveSafeZone(name)` | Removes it |
 | `GetPlayerHealth(player)` | The health the server keeps, in the game's units |
+| `SetPlayerHealth(player, health)` | Sets it (the game's units, at most the player's maximum), at once and past the regeneration limit; ordered to the games as damage is. At 0 the player dies (nobody's kill, `romevi:playerDied` follows); a dead player is refused (`SpawnPlayer` brings them back). There is no armour for players yet |
+
+A rule belongs to the resource that set it last, and goes back to the default when that resource
+stops (a weapon's damage to the table, friendly fire on, its teams and zones removed); rules its
+`onResourceStop` handler sets are not taken.
 
 And what they hear, with `source` the player hurt:
 
@@ -311,6 +316,9 @@ What resources set and do, from a server script:
 | `AddExplosion(x, y, z, type[, scale[, owner]])` | An explosion of the server's (scale 0 to 4, 1 by default), shown in every game in range and hurting as any other; `owner` is the player blamed |
 | `StartFire(x, y, z[, owner])` | A fire on the ground |
 | `SetPlayerOnFire(player[, owner])` | Sets a player alight |
+
+As for fights, a rule belongs to the resource that set it last and goes back to the default when
+that resource stops; an explosion or fire it ordered stays.
 
 A report that is refused is shown only in the game that made it, and hurts no player. What
 resources hear, with `source` the player whose game reported it (0 for the server's own):

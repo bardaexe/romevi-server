@@ -709,7 +709,7 @@ impl Runtime {
             .map(|mut state| std::mem::take(&mut state.functions.raised))
             .unwrap_or_default();
         if let Err(error) = result {
-            self.record(format!("{name}/onReport: {error}"));
+            self.record(crate::failure::in_handler(&name, "onReport", &error));
         }
         for (name, player) in raised {
             // Raised here on the server, never sent: `+name` is a fine name for it.
@@ -803,7 +803,7 @@ impl Runtime {
             Ok(())
         })();
         if let Err(error) = result {
-            self.record(format!("{name}/onDone: {error}"));
+            self.record(crate::failure::in_handler(name, "onDone", &error));
         }
     }
 }

@@ -149,7 +149,7 @@ pub(crate) fn install(
         crate::api::players(resource, context.0)?;
         crate::api::permissions(resource, context.0, aces)?;
         crate::presence::install(resource)?;
-        crate::blasts::install(resource)?;
+        crate::blasts::install(resource, context.0)?;
         crate::nui::install(resource, context.0)?;
         crate::natives::install(resource, context.0)?;
     } else {
@@ -317,17 +317,21 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
         })?,
     )?;
     // Fight rules: the server's referee takes them in order.
-    let fight = |state: &Arc<std::sync::Mutex<State>>, rule: FightRule| {
+    // Each with the resource's name: its rules go when it stops.
+    let fight = |(state, owner): &(Arc<std::sync::Mutex<State>>, String), rule: FightRule| {
         let mut state = state
             .lock()
             .map_err(|error| mlua::Error::runtime(error.to_string()))?;
         if state.outgoing.len() >= 256 {
             return Err(mlua::Error::runtime("outgoing limit"));
         }
-        state.outgoing.push_back(Outbound::Fight(rule));
+        state.outgoing.push_back(Outbound::Fight {
+            resource: owner.clone(),
+            rule,
+        });
         Ok(())
     };
-    let state = Arc::clone(&resource.state);
+    let state = (Arc::clone(&resource.state), name.clone());
     lua.globals().set(
         "SetWeaponDamage",
         lua.create_function(move |_, (weapon, damage): (Value, Option<f32>)| {
@@ -350,14 +354,14 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
             fight(&state, FightRule::WeaponDamage { weapon, damage })
         })?,
     )?;
-    let state = Arc::clone(&resource.state);
+    let state = (Arc::clone(&resource.state), name.clone());
     lua.globals().set(
         "SetFriendlyFire",
         lua.create_function(move |_, enabled: bool| {
             fight(&state, FightRule::FriendlyFire { enabled })
         })?,
     )?;
-    let state = Arc::clone(&resource.state);
+    let state = (Arc::clone(&resource.state), name.clone());
     lua.globals().set(
         "SetPlayerTeam",
         lua.create_function(move |_, (player, team): (u64, Option<String>)| {
@@ -372,7 +376,7 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
             fight(&state, FightRule::Team { player, team })
         })?,
     )?;
-    let state = Arc::clone(&resource.state);
+    let state = (Arc::clone(&resource.state), name.clone());
     lua.globals().set(
         "AddSafeZone",
         lua.create_function(move |_, (name, x, y, z, radius): (String, f32, f32, f32, f32)| {
@@ -391,7 +395,7 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
             fight(&state, FightRule::SafeZone { name, center, radius: Some(radius) })
         })?,
     )?;
-    let state = Arc::clone(&resource.state);
+    let state = (Arc::clone(&resource.state), name.clone());
     lua.globals().set(
         "RemoveSafeZone",
         lua.create_function(move |_, name: String| {

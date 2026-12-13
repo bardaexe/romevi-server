@@ -120,6 +120,20 @@ pub(crate) struct Zone {
     pub radius: f32,
 }
 
+/// What a blast rule is about, for its owner.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Owned {
+    /// Every explosion type's setting.
+    Explosions,
+    Explosion(u32),
+    Damage(u32),
+    /// Every projectile's setting.
+    Projectiles,
+    Projectile(u32),
+    Fire,
+    Zone(String),
+}
+
 /// What resources set for explosions, projectiles and fire.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Rules {
@@ -132,6 +146,8 @@ pub(crate) struct Rules {
     pub projectiles: BTreeMap<u32, bool>,
     pub fire_allowed: bool,
     pub zones: BTreeMap<String, Zone>,
+    /// The resource that set each; its rules go when it stops.
+    owners: crate::fights::Owners<Owned>,
 }
 
 impl Default for Rules {
@@ -144,22 +160,27 @@ impl Default for Rules {
             projectiles: BTreeMap::new(),
             fire_allowed: true,
             zones: BTreeMap::new(),
+            owners: crate::fights::Owners::default(),
         }
     }
 }
 
 impl Rules {
-    /// Take a resource's rule. Orders ([`Blast::Explode`], [`Blast::Ignite`]) are not rules and
-    /// change nothing here.
-    pub(crate) fn change(&mut self, blast: &Blast) {
+    /// Take resource `owner`'s rule. Orders ([`Blast::Explode`], [`Blast::Ignite`]) are not
+    /// rules and change nothing here.
+    pub(crate) fn change(&mut self, owner: &str, blast: &Blast) {
         match blast {
             Blast::ExplosionAllowed { kind, allowed } => match kind {
                 Some(kind) => {
                     self.explosions.insert(*kind, *allowed);
+                    self.owners.mark(Owned::Explosion(*kind), owner, true);
                 }
                 None => {
                     self.explosions.clear();
+                    self.owners
+                        .retain(|key| !matches!(key, Owned::Explosion(_)));
                     self.explosions_allowed = *allowed;
+                    self.owners.mark(Owned::Explosions, owner, !*allowed);
                 }
             },
             Blast::ExplosionDamage {
@@ -173,21 +194,30 @@ impl Rules {
                         *kind,
                         (damage.clamp(0.0, 1000.0), radius.map(|r| r.min(100.0))),
                     );
+                    self.owners.mark(Owned::Damage(*kind), owner, true);
                 }
                 _ => {
                     self.damage.remove(kind);
+                    self.owners.mark(Owned::Damage(*kind), owner, false);
                 }
             },
             Blast::ProjectileAllowed { weapon, allowed } => match weapon {
                 Some(weapon) => {
                     self.projectiles.insert(*weapon, *allowed);
+                    self.owners.mark(Owned::Projectile(*weapon), owner, true);
                 }
                 None => {
                     self.projectiles.clear();
+                    self.owners
+                        .retain(|key| !matches!(key, Owned::Projectile(_)));
                     self.projectiles_allowed = *allowed;
+                    self.owners.mark(Owned::Projectiles, owner, !*allowed);
                 }
             },
-            Blast::FireAllowed { allowed } => self.fire_allowed = *allowed,
+            Blast::FireAllowed { allowed } => {
+                self.fire_allowed = *allowed;
+                self.owners.mark(Owned::Fire, owner, !*allowed);
+            }
             Blast::Zone {
                 name,
                 center,
@@ -201,12 +231,37 @@ impl Rules {
                             radius: *radius,
                         },
                     );
+                    self.owners.mark(Owned::Zone(name.clone()), owner, true);
                 }
                 _ => {
                     self.zones.remove(name);
+                    self.owners.mark(Owned::Zone(name.clone()), owner, false);
                 }
             },
             Blast::Explode { .. } | Blast::Ignite { .. } => {}
+        }
+    }
+
+    /// Resource `owner` stopped: the rules it set go back to the defaults.
+    pub(crate) fn stopped(&mut self, owner: &str) {
+        for key in self.owners.take(owner) {
+            match key {
+                Owned::Explosions => self.explosions_allowed = true,
+                Owned::Explosion(kind) => {
+                    self.explosions.remove(&kind);
+                }
+                Owned::Damage(kind) => {
+                    self.damage.remove(&kind);
+                }
+                Owned::Projectiles => self.projectiles_allowed = true,
+                Owned::Projectile(weapon) => {
+                    self.projectiles.remove(&weapon);
+                }
+                Owned::Fire => self.fire_allowed = true,
+                Owned::Zone(name) => {
+                    self.zones.remove(&name);
+                }
+            }
         }
     }
 

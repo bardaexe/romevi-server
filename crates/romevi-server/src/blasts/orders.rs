@@ -574,7 +574,7 @@ impl Shared {
     }
 
     /// A resource's rule or order (`romevi_script::Blast`).
-    pub(crate) fn blast_order(&self, blast: Blast) {
+    pub(crate) fn blast_order(&self, resource: &str, blast: Blast) {
         let moment = self.moment();
         let mut decisions = Decisions::default();
         {
@@ -637,7 +637,7 @@ impl Shared {
                         }
                     }
                 }
-                rule => book.rules.change(&rule),
+                rule => book.rules.change(resource, &rule),
             }
         }
         self.send(decisions);

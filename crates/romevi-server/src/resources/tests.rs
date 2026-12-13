@@ -1117,6 +1117,54 @@ fn the_hud_demo_example_runs_in_a_game() {
 }
 
 #[test]
+fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
+    use romevi_script::Blast;
+    let fixture = Fixture::new();
+    fixture.resource(
+        "arena",
+        "server_script 'server.lua'",
+        "
+        AddSafeZone('spawn', 1.0, 2.0, 3.0, 25.0)
+        SetFireAllowed(false)
+        AddEventHandler('onResourceStop', function(name)
+            if name == GetCurrentResourceName() then
+                AddSafeZone('late', 1.0, 2.0, 3.0, 25.0)
+                SetFireAllowed(false)
+                AddExplosion(1.0, 2.0, 3.0, 2, 1.0)
+            end
+        end)",
+    );
+    let mut host = fixture.host(&["arena"]);
+    let owners = |actions: Vec<super::host::WorldAction>| -> Vec<(String, &'static str)> {
+        actions
+            .into_iter()
+            .filter_map(|action| match action {
+                super::host::WorldAction::Fight(owner, _) => Some((owner, "fight")),
+                super::host::WorldAction::Blast(owner, blast) => Some((
+                    owner,
+                    match blast {
+                        Blast::Explode { .. } => "explode",
+                        _ => "blast rule",
+                    },
+                )),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(
+        owners(host.outgoing()),
+        [
+            ("arena".to_owned(), "fight"),
+            ("arena".to_owned(), "blast rule")
+        ]
+    );
+    host.console("stop arena").unwrap();
+    // Its rules went with it (`Shared::resource_stopped`); what its stop handler set is not
+    // taken, but an order is.
+    assert_eq!(owners(host.outgoing()), [("arena".to_owned(), "explode")]);
+}
+
+#[test]
 fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
     let fixture = Fixture::new();
     fixture.resource(
@@ -1144,7 +1192,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         .outgoing()
         .into_iter()
         .filter_map(|action| match action {
-            super::host::WorldAction::Fight(rule) => Some(rule),
+            super::host::WorldAction::Fight(_, rule) => Some(rule),
             _ => None,
         })
         .collect();
@@ -1263,7 +1311,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
         .outgoing()
         .into_iter()
         .filter_map(|action| match action {
-            super::host::WorldAction::Blast(blast) => Some(blast),
+            super::host::WorldAction::Blast(_, blast) => Some(blast),
             _ => None,
         })
         .collect();
@@ -1404,7 +1452,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
     let blasts: Vec<&Blast> = actions
         .iter()
         .filter_map(|action| match action {
-            super::host::WorldAction::Blast(blast) => Some(blast),
+            super::host::WorldAction::Blast(_, blast) => Some(blast),
             _ => None,
         })
         .collect();
@@ -1433,7 +1481,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
     let rules: Vec<&romevi_script::FightRule> = actions
         .iter()
         .filter_map(|action| match action {
-            super::host::WorldAction::Fight(rule) => Some(rule),
+            super::host::WorldAction::Fight(_, rule) => Some(rule),
             _ => None,
         })
         .collect();
@@ -1492,7 +1540,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
         .outgoing()
         .into_iter()
         .filter_map(|action| match action {
-            super::host::WorldAction::Blast(blast @ Blast::Explode { .. }) => Some(blast),
+            super::host::WorldAction::Blast(_, blast @ Blast::Explode { .. }) => Some(blast),
             _ => None,
         })
         .collect();

@@ -481,13 +481,13 @@ fn apply(server: &Shared, host: &mut host::Host) {
                     player.motion = None;
                 }
             }
-            host::WorldAction::Fight(rule) => {
+            host::WorldAction::Fight(resource, rule) => {
                 if let Ok(mut rules) = server.rules.lock() {
-                    rules.change(rule);
+                    rules.change(&resource, rule);
                 }
             }
             // Decided once the lobby is free (the blast referee takes it itself).
-            host::WorldAction::Blast(blast) => blasts.push(blast),
+            host::WorldAction::Blast(resource, blast) => blasts.push((resource, blast)),
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
                 let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
@@ -509,8 +509,8 @@ fn apply(server: &Shared, host: &mut host::Host) {
         }
     }
     drop(lobby);
-    for blast in blasts {
-        server.blast_order(blast);
+    for (resource, blast) in blasts {
+        server.blast_order(&resource, blast);
     }
     for command in moderation {
         let source = command.source;

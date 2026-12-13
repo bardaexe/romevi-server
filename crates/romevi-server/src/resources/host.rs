@@ -69,10 +69,10 @@ pub(super) enum WorldAction {
     /// Hide the player until a resource spawns them (again).
     Despawn(u64),
     Teleport(u64, [f32; 3]),
-    /// A rule for the fight referee.
-    Fight(romevi_script::FightRule),
-    /// A rule or an order for explosions, projectiles and fire.
-    Blast(romevi_script::Blast),
+    /// A rule for the fight referee, and the resource that set it.
+    Fight(String, romevi_script::FightRule),
+    /// A rule or an order for explosions, projectiles and fire, and the resource that gave it.
+    Blast(String, romevi_script::Blast),
 }
 
 impl Host {
@@ -835,8 +835,23 @@ impl Host {
                         self.entries.remove(player);
                         drops.push(WorldAction::Despawn(player));
                     }
-                    Outbound::Fight(rule) => drops.push(WorldAction::Fight(rule)),
-                    Outbound::Blast(blast) => drops.push(WorldAction::Blast(blast)),
+                    // A rule from a resource that stopped (its `onResourceStop`) is not taken:
+                    // its rules went with it.
+                    Outbound::Fight { resource, rule } => {
+                        if self.running(&resource) {
+                            drops.push(WorldAction::Fight(resource, rule));
+                        }
+                    }
+                    Outbound::Blast { resource, blast } => {
+                        let order = matches!(
+                            blast,
+                            romevi_script::Blast::Explode { .. }
+                                | romevi_script::Blast::Ignite { .. }
+                        );
+                        if order || self.running(&resource) {
+                            drops.push(WorldAction::Blast(resource, blast));
+                        }
+                    }
                     Outbound::Server(_) => {}
                     Outbound::NuiMessage {
                         target,

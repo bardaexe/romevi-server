@@ -68,22 +68,31 @@ fn an_explosion_is_judged_near_its_claimer_by_the_resources_rules() {
         Err(Refusal::Place)
     );
     // Types forbidden one by one, or all with exceptions.
-    book.rules.change(&Blast::ExplosionAllowed {
-        kind: Some(ROCKET),
-        allowed: false,
-    });
+    book.rules.change(
+        "test",
+        &Blast::ExplosionAllowed {
+            kind: Some(ROCKET),
+            allowed: false,
+        },
+    );
     assert_eq!(
         book.judge_explosion(&explosion([1.0; 3]), me, here, now),
         Err(Refusal::Forbidden)
     );
-    book.rules.change(&Blast::ExplosionAllowed {
-        kind: None,
-        allowed: false,
-    });
-    book.rules.change(&Blast::ExplosionAllowed {
-        kind: Some(ROCKET),
-        allowed: true,
-    });
+    book.rules.change(
+        "test",
+        &Blast::ExplosionAllowed {
+            kind: None,
+            allowed: false,
+        },
+    );
+    book.rules.change(
+        "test",
+        &Blast::ExplosionAllowed {
+            kind: Some(ROCKET),
+            allowed: true,
+        },
+    );
     assert_eq!(
         book.judge_explosion(&explosion([1.0; 3]), me, here, now),
         Ok(None)
@@ -95,11 +104,14 @@ fn an_explosion_is_judged_near_its_claimer_by_the_resources_rules() {
         Err(Refusal::Forbidden)
     );
     // Zones: on the ground, at any height.
-    book.rules.change(&Blast::Zone {
-        name: "spawn".into(),
-        center: [0.0, 0.0, 500.0],
-        radius: Some(10.0),
-    });
+    book.rules.change(
+        "test",
+        &Blast::Zone {
+            name: "spawn".into(),
+            center: [0.0, 0.0, 500.0],
+            radius: Some(10.0),
+        },
+    );
     assert_eq!(
         book.judge_explosion(&explosion([3.0, 4.0, 0.0]), me, here, now),
         Err(Refusal::Zone)
@@ -108,11 +120,14 @@ fn an_explosion_is_judged_near_its_claimer_by_the_resources_rules() {
         book.judge_explosion(&explosion([30.0, 4.0, 0.0]), me, here, now),
         Ok(None)
     );
-    book.rules.change(&Blast::Zone {
-        name: "spawn".into(),
-        center: [0.0; 3],
-        radius: None,
-    });
+    book.rules.change(
+        "test",
+        &Blast::Zone {
+            name: "spawn".into(),
+            center: [0.0; 3],
+            radius: None,
+        },
+    );
     assert_eq!(
         book.judge_explosion(&explosion([3.0, 4.0, 0.0]), me, here, now),
         Ok(None)
@@ -178,18 +193,24 @@ fn a_launch_leaves_from_a_living_claimer_at_a_possible_speed() {
     let mut fast = launch(1);
     fast.velocity = [900.0, 0.0, 0.0];
     assert_eq!(book.judge_launch(&fast, me, here, now), Err(Refusal::Place));
-    book.rules.change(&Blast::ProjectileAllowed {
-        weapon: Some(LAUNCHER),
-        allowed: false,
-    });
+    book.rules.change(
+        "test",
+        &Blast::ProjectileAllowed {
+            weapon: Some(LAUNCHER),
+            allowed: false,
+        },
+    );
     assert_eq!(
         book.judge_launch(&launch(1), me, here, now),
         Err(Refusal::Forbidden)
     );
-    book.rules.change(&Blast::ProjectileAllowed {
-        weapon: None,
-        allowed: true,
-    });
+    book.rules.change(
+        "test",
+        &Blast::ProjectileAllowed {
+            weapon: None,
+            allowed: true,
+        },
+    );
     // At most so many in flight: the oldest goes.
     for id in 0..40 {
         book.judge_launch(&launch(id), me, here, now).unwrap();
@@ -232,12 +253,14 @@ fn fires_are_judged_and_burn_whoever_comes_near() {
         book.judge_fire(&on_player, here, None),
         Err(Refusal::Target)
     );
-    book.rules.change(&Blast::FireAllowed { allowed: false });
+    book.rules
+        .change("test", &Blast::FireAllowed { allowed: false });
     assert_eq!(
         book.judge_fire(&ground, here, None),
         Err(Refusal::Forbidden)
     );
-    book.rules.change(&Blast::FireAllowed { allowed: true });
+    book.rules
+        .change("test", &Blast::FireAllowed { allowed: true });
 
     // A fire is kept; a player far from it is untouched.
     assert!(book.quiet());
@@ -370,27 +393,36 @@ fn a_projectile_is_shown_to_the_games_near_its_path() {
 #[test]
 fn resources_set_damage_and_radius_per_type() {
     let mut rules = Rules::default();
-    rules.change(&Blast::ExplosionDamage {
-        kind: ROCKET,
-        damage: Some(40.0),
-        radius: Some(20.0),
-    });
+    rules.change(
+        "test",
+        &Blast::ExplosionDamage {
+            kind: ROCKET,
+            damage: Some(40.0),
+            radius: Some(20.0),
+        },
+    );
     assert_eq!(rules.kind(ROCKET).points(0.0, 1.0), 40.0);
     assert_eq!(rules.kind(ROCKET).radius, 20.0);
-    rules.change(&Blast::ExplosionDamage {
-        kind: ROCKET,
-        damage: None,
-        radius: None,
-    });
+    rules.change(
+        "test",
+        &Blast::ExplosionDamage {
+            kind: ROCKET,
+            damage: None,
+            radius: None,
+        },
+    );
     assert_eq!(rules.kind(ROCKET), kinds::of(ROCKET));
     // Orders are not rules.
     let before = rules.clone();
-    rules.change(&Blast::Explode {
-        at: [0.0; 3],
-        kind: ROCKET,
-        scale: 1.0,
-        owner: None,
-    });
+    rules.change(
+        "test",
+        &Blast::Explode {
+            at: [0.0; 3],
+            kind: ROCKET,
+            scale: 1.0,
+            owner: None,
+        },
+    );
     assert_eq!(rules, before);
 }
 
@@ -632,12 +664,15 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     let (thrower_stream, victim_stream) = (thrower.listen().unwrap(), victim.listen().unwrap());
     // The server's own explosion beside the victim, blamed on nobody: every game in range
     // shows it, the claimer's too (there is none).
-    server.shared.blast_order(Blast::Explode {
-        at: [10.0, 0.0, 0.0],
-        kind: 7,
-        scale: 0.5,
-        owner: None,
-    });
+    server.shared.blast_order(
+        "test",
+        Blast::Explode {
+            at: [10.0, 0.0, 0.0],
+            kind: 7,
+            scale: 0.5,
+            owner: None,
+        },
+    );
     for stream in [&thrower_stream, &victim_stream] {
         let (name, shown) = order(stream);
         assert_eq!(name, EXPLOSION);
@@ -650,10 +685,13 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     assert_eq!(damage["health"], 120.0);
     assert_eq!(damage["attacker"], 0);
     // Rockets forbidden: the thrower's claim is refused and no one else hears of it.
-    server.shared.blast_order(Blast::ExplosionAllowed {
-        kind: Some(ROCKET),
-        allowed: false,
-    });
+    server.shared.blast_order(
+        "test",
+        Blast::ExplosionAllowed {
+            kind: Some(ROCKET),
+            allowed: false,
+        },
+    );
     let mut thrower = thrower;
     let mut rocket = explosion([10.0, 0.0, 0.0]);
     rocket.seen = server.shared.clock();
@@ -748,11 +786,14 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     // A game without hooks hurts its player with its own fire: the server's fire is shown
     // there, and burns them in no order of the server's.
     victim.push(&ToServer::Hooks { on: false }).unwrap();
-    server.shared.blast_order(Blast::Ignite {
-        at: [10.0, 0.0, 0.0],
-        owner: None,
-        player: Some(victim_id),
-    });
+    server.shared.blast_order(
+        "test",
+        Blast::Ignite {
+            at: [10.0, 0.0, 0.0],
+            owner: None,
+            player: Some(victim_id),
+        },
+    );
     let (name, shown) = order(&victim_stream);
     assert_eq!(name, FIRE);
     assert_eq!(shown["player"], victim_id);
@@ -770,7 +811,7 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     // Fire forbidden: a game's word that its player burns is refused like a fire.
     server
         .shared
-        .blast_order(Blast::FireAllowed { allowed: false });
+        .blast_order("test", Blast::FireAllowed { allowed: false });
     let mut thrower = thrower;
     thrower.push(&ToServer::Burning { burning: true }).unwrap();
     let refused = orders_within(&thrower_stream, Duration::from_millis(300))
@@ -871,4 +912,65 @@ fn only_the_game_that_simulates_a_vehicle_may_blow_it_up_and_it_is_a_wreck() {
         &mut decisions,
     );
     assert_eq!(decisions.resources[0].1.name, "romevi:vehicleDestroyed");
+}
+
+#[test]
+fn a_resource_s_blast_rules_go_when_it_stops() {
+    let mut rules = Rules::default();
+    let zone = |name: &str, radius| Blast::Zone {
+        name: name.into(),
+        center: [0.0; 3],
+        radius,
+    };
+    rules.change(
+        "arena",
+        &Blast::ExplosionAllowed {
+            kind: None,
+            allowed: false,
+        },
+    );
+    rules.change(
+        "arena",
+        &Blast::ExplosionAllowed {
+            kind: Some(2),
+            allowed: true,
+        },
+    );
+    rules.change(
+        "arena",
+        &Blast::ExplosionDamage {
+            kind: 7,
+            damage: Some(10.0),
+            radius: None,
+        },
+    );
+    rules.change(
+        "arena",
+        &Blast::ProjectileAllowed {
+            weapon: Some(9),
+            allowed: false,
+        },
+    );
+    rules.change("arena", &Blast::FireAllowed { allowed: false });
+    rules.change("arena", &zone("pit", Some(30.0)));
+    rules.change("other", &zone("market", Some(20.0)));
+    // A rule another resource set again is that one's.
+    rules.change(
+        "other",
+        &Blast::ProjectileAllowed {
+            weapon: None,
+            allowed: false,
+        },
+    );
+    rules.stopped("arena");
+    assert!(rules.explosion_allowed(2) && rules.explosion_allowed(3));
+    assert!(rules.damage.is_empty());
+    assert!(rules.fire_allowed);
+    assert!(
+        !rules.projectile_allowed(9),
+        "the other's rule for every projectile"
+    );
+    assert_eq!(rules.zones.keys().collect::<Vec<_>>(), ["market"]);
+    rules.stopped("other");
+    assert_eq!(rules, Rules::default());
 }

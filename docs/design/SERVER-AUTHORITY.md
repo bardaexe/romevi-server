@@ -488,6 +488,12 @@ crowd now reports its share, so the server reads more reports (in, a player: 0.8
 in a crowd). Not done: one lock still covers the world; splitting the registry from the players
 was not clearly safe and was left.
 
+**A resource's rules go with it.** The fight rules (weapon damage, friendly fire, teams, safe
+zones) and the blast rules (explosion types, their damage, projectiles, fire, no-blast zones)
+each remember the resource that set them last (`fights::Owners`); when it stops, they go back
+to the defaults (`Shared::resource_stopped`). Rules its `onResourceStop` handler sets are not
+taken; an explosion or fire it orders is.
+
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.
 Vehicles bring the registry, which phases 3 to 5 reuse.
