@@ -674,6 +674,11 @@ fn prepare_media() {
         std::env::set_var("GST_REGISTRY_FORK", "no");
         std::env::set_var("GST_REGISTRY_1_0", registry);
     }
+    // H.264 video, by Windows' own decoder, if this Windows has one; registered before the
+    // engine asks what it can play.
+    romevi_nui::h264::register();
+    // Ogg sound at the right speed (see romevi_nui::ogg).
+    romevi_nui::ogg::register();
 }
 
 fn main() {
@@ -824,6 +829,12 @@ fn main() {
         let notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
         host.outbox
             .extend(notes.into_iter().map(|text| FromHost::Log { text }));
+        #[cfg(feature = "media")]
+        host.outbox.extend(
+            romevi_nui::h264::notes()
+                .into_iter()
+                .map(|text| FromHost::Log { text }),
+        );
         for message in std::mem::take(&mut host.outbox) {
             if ipc::write(&mut output, &message).is_err() {
                 break 'run;

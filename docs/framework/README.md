@@ -260,9 +260,29 @@ package has the program in `framework/nui/` with the GStreamer libraries beside 
 in `plugins/` and their licences in `licenses/gstreamer/` (`scripts/Get-GStreamer.ps1` fetches
 GStreamer's own packages, checks them against pinned SHA-256 hashes and gathers these). The
 program takes plugins from that folder only. They decode the open formats (VP8, VP9 and AV1
-video; Opus, Vorbis, MP3, FLAC and WAV sound); AAC sound is decoded by Windows' own Media
-Foundation decoder, and no patented codec is shipped (no FFmpeg, no openh264). H.264 video is
-not played (see `docs/HOSTING.md`).
+video; Opus, Vorbis, MP3, FLAC and WAV sound); AAC sound and H.264 video are decoded by
+Windows' own Media Foundation decoders, and no patented codec is shipped (no FFmpeg, no
+openh264).
+
+H.264 has no Windows decoder among GStreamer's plugins (its Media Foundation plugin decodes
+AAC and MP3 only; its Direct3D decoders carry their own H.264 decoding and need a graphics card
+that does it), so `romevi_nui::h264` is one: `romevih264dec`, a small GStreamer element around
+Windows' H.264 decoder transform (`CLSID_MSH264DecoderMFT`), built into the program and
+registered in its own process before the engine starts (no plugin file). It gives the decoder
+a Direct3D 11 device, so it decodes on the graphics card when it can (DXVA) and on the
+processor otherwise, and copies the NV12 pictures out. It is registered only if Windows has
+the decoder: `mfplat.dll` is loaded by name, never linked, so the program still starts on a
+Windows N edition without the Media Feature Pack, where an MP4's picture stays blank and
+`canPlayType` says so. `framework.log` says which it is (`H.264 video: Windows' decoder, on the
+graphics card`). `ROMEVI_NUI_H264=software` keeps it off the graphics card, `=off` turns it off
+(for testing, or a driver that decodes badly).
+
+`romevi_nui::ogg` works around a GStreamer bug that played some Ogg sounds far too fast or cut
+them short: the engine's media source makes `oggdemux` work in push mode, where it reads the
+end of a file for its duration and seeks back, and a page it took in after that check is
+never cleared, so the stream starts at the file's last timestamp (GStreamer 1.26.11 and 1.28).
+`romevioggdemux`, registered above `oggdemux` in the same way, is GStreamer's own `oggdemux`
+fed one whole Ogg page per buffer, so nothing follows the page that ends the check.
 
 The pages' sound follows the game's (`romevi_nui::audio`): every 200 ms the DLL reads the
 game's Windows audio session (volume, mute, and whether it is sounding) and whether the game's
