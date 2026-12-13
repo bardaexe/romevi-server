@@ -456,7 +456,7 @@ fn begin(
 }
 
 /// Names a game knows besides natives and the resource's own: Lua's and the in-game API's.
-const IN_GAME: [&str; 41] = [
+const IN_GAME: [&str; 42] = [
     "assert",
     "error",
     "ipairs",
@@ -495,6 +495,7 @@ const IN_GAME: [&str; 41] = [
     "RegisterNUICallback",
     "GetGameTimer",
     "GetHashKey",
+    "GetModelKey",
     "GetCurrentResourceName",
     "vector3",
     "vector2",

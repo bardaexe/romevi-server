@@ -10,7 +10,7 @@
 use std::sync::Weak;
 use std::time::Duration;
 
-use romevi_script::mlua::{self, Lua};
+use romevi_script::mlua::{self, Lua, Value};
 use romevi_session::entity::{Kind, ObjectDetail, Role, object_flag, ped_flag};
 
 use crate::Shared;
@@ -25,10 +25,11 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
         let w = world.clone();
         globals.set(
             call,
-            lua.create_function(move |_, (model, x, y, z): (i64, f32, f32, f32)| {
+            lua.create_function(move |_, (model, x, y, z): (Value, f32, f32, f32)| {
+                let model = super::vehicles::model(call, &model)?;
                 let detail = ObjectDetail::new(Role::Prop, 0);
                 let id = server(&w)?
-                    .create_object(&resource, model as u64, ([x, y, z], 0.0), detail, None)
+                    .create_object(&resource, model, ([x, y, z], 0.0), detail, None)
                     .map_err(failure)?;
                 Ok(id.get())
             })?,
@@ -41,9 +42,10 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     globals.set(
         "AddDoorToSystem",
         lua.create_function(
-            move |_, (hash, model, x, y, z): (i64, i64, f32, f32, f32)| {
+            move |_, (hash, model, x, y, z): (i64, Value, f32, f32, f32)| {
+                let model = super::vehicles::model("AddDoorToSystem", &model)?;
                 server(&w)?
-                    .add_door(&resource, hash as u32, model as u64, [x, y, z])
+                    .add_door(&resource, hash as u32, model, [x, y, z])
                     .map_err(failure)?;
                 Ok(())
             },
@@ -66,7 +68,8 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     globals.set(
         "CreatePickup",
         lua.create_function(
-            move |_, (model, x, y, z, respawn): (i64, f32, f32, f32, Option<f64>)| {
+            move |_, (model, x, y, z, respawn): (Value, f32, f32, f32, Option<f64>)| {
+                let model = super::vehicles::model("CreatePickup", &model)?;
                 let respawn = match respawn {
                     None => None,
                     Some(seconds) if seconds.is_finite() && seconds > 0.0 => {
@@ -77,7 +80,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
                 };
                 let detail = ObjectDetail::new(Role::Pickup, object_flag::FROZEN);
                 let id = server(&w)?
-                    .create_object(&resource, model as u64, ([x, y, z], 0.0), detail, respawn)
+                    .create_object(&resource, model, ([x, y, z], 0.0), detail, respawn)
                     .map_err(failure)?;
                 Ok(id.get())
             },

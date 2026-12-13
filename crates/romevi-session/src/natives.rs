@@ -14,7 +14,7 @@
 //! | `BOOL` | `true` or `false` |
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
-//! | `Hash64` (model keys) | an integer, all 64 bits |
+//! | `Hash64` (model keys, door handles, IPL keys) | an integer, all 64 bits (for a model key a script may give the model's name: it is turned into its key, [`model_key`]) |
 //! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id ([`crate::entity::EntityId`]), which the game turns into its own entity for it ([`resolve_entities`]) |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
@@ -107,6 +107,15 @@ pub struct Parameter {
     /// The type as the table writes it (`Ped`, `Any*`, …).
     pub written: &'static str,
     pub kind: Kind,
+}
+
+impl Parameter {
+    /// A `Hash64` parameter that takes a model key (`modelKey`), which a script may also give
+    /// as the model's name ([`model_key`]). The other `Hash64` parameters (a door's handle, an
+    /// IPL's key) take a number only.
+    pub fn takes_model(&self) -> bool {
+        self.kind == Kind::Hash64 && self.name == "modelKey"
+    }
 }
 
 /// One native of the supported game build.
@@ -308,6 +317,77 @@ pub fn joaat(text: &str) -> u32 {
     hash.wrapping_add(hash << 15)
 }
 
+/// The game's 64-bit model key of a vehicle, ped or object name: what model natives
+/// (`REQUEST_MODEL`, `IS_MODEL_VALID`, `GET_ENTITY_MODEL`, ...) take and give. It is
+/// MurmurHash3_x64_128 of the lowercased name, seed 0, its first 64-bit half (`airbus`:
+/// `0xEEBAE6AD3830E800`). Not [`joaat`]: the game keeps that 32-bit name hash too, but model
+/// natives never take it.
+pub fn model_key(name: &str) -> u64 {
+    const C1: u64 = 0x87C3_7B91_1142_53D5;
+    const C2: u64 = 0x4CF5_AD43_2745_937F;
+    fn mix1(k: u64) -> u64 {
+        k.wrapping_mul(C1).rotate_left(31).wrapping_mul(C2)
+    }
+    fn mix2(k: u64) -> u64 {
+        k.wrapping_mul(C2).rotate_left(33).wrapping_mul(C1)
+    }
+    fn fmix(mut k: u64) -> u64 {
+        k ^= k >> 33;
+        k = k.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+        k ^= k >> 33;
+        k = k.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+        k ^ (k >> 33)
+    }
+    /// Up to eight bytes, little-endian.
+    fn word(bytes: &[u8]) -> u64 {
+        bytes
+            .iter()
+            .rev()
+            .fold(0, |word, byte| (word << 8) | u64::from(*byte))
+    }
+    let bytes: Vec<u8> = name.bytes().map(|b| b.to_ascii_lowercase()).collect();
+    let (mut h1, mut h2) = (0u64, 0u64);
+    let (blocks, tail) = bytes.as_chunks::<16>();
+    for block in blocks {
+        h1 ^= mix1(word(&block[..8]));
+        h1 = h1
+            .rotate_left(27)
+            .wrapping_add(h2)
+            .wrapping_mul(5)
+            .wrapping_add(0x52DC_E729);
+        h2 ^= mix2(word(&block[8..]));
+        h2 = h2
+            .rotate_left(31)
+            .wrapping_add(h1)
+            .wrapping_mul(5)
+            .wrapping_add(0x3849_5AB5);
+    }
+    if tail.len() > 8 {
+        h2 ^= mix2(word(&tail[8..]));
+    }
+    if !tail.is_empty() {
+        h1 ^= mix1(word(&tail[..tail.len().min(8)]));
+    }
+    let length = bytes.len() as u64;
+    h1 ^= length;
+    h2 ^= length;
+    h1 = h1.wrapping_add(h2);
+    h2 = h2.wrapping_add(h1);
+    h1 = fmix(h1);
+    h2 = fmix(h2);
+    h1.wrapping_add(h2)
+}
+
+/// What a script gave for a model: a key (a whole number, all 64 bits) or a name, turned into
+/// its key ([`model_key`]). `None` for anything else, and for an empty or overlong name.
+pub fn model(value: &Value) -> Option<u64> {
+    match value {
+        Value::String(name) if !name.is_empty() && name.len() <= MAX_TEXT => Some(model_key(name)),
+        Value::Number(_) => whole(value),
+        _ => None,
+    }
+}
+
 /// The longest string a native is handed.
 pub const MAX_TEXT: usize = 4096;
 /// Result cells a call has room for.
@@ -427,7 +507,8 @@ fn mistake(native: &Native, index: usize, expected: &str) -> String {
 
 /// Check what a script gave for `native` and put it in the wire's form, one value a parameter.
 ///
-/// A script may write a `Vector3` as three numbers in a row and a `Hash` as its name.
+/// A script may write a `Vector3` as three numbers in a row, a `Hash` as its name and a model
+/// key (a `Hash64 modelKey`) as the model's name.
 /// Arguments left off the end are zero: `0`, `false`, no entity, the origin, an empty string,
 /// and for a pointer parameter a buffer the game makes.
 pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
@@ -472,11 +553,21 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
                     whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as u32
                 ),
             },
-            Kind::Hash64 => json!(whole(&value).ok_or_else(|| mistake(
-                native,
-                index,
-                "a model key (a number)"
-            ))? as i64),
+            // A model's name is turned into its key here; a number is the key itself.
+            Kind::Hash64 if parameter.takes_model() => json!(model(&value).ok_or_else(|| {
+                mistake(native, index, "a model key (a number) or a model name")
+            })? as i64),
+            Kind::Hash64 => json!(
+                match value {
+                    Value::Number(_) => whole(&value),
+                    _ => None,
+                }
+                .ok_or_else(|| mistake(
+                    native,
+                    index,
+                    "a 64-bit key (a number)"
+                ))? as i64
+            ),
             Kind::Bool => match &value {
                 Value::Bool(_) => value,
                 Value::Null => json!(false),
@@ -794,10 +885,14 @@ pub fn marshal<'a>(
                 Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
                 _ => return Err(wrong()),
             },
-            Kind::Hash64 => match value {
-                Value::Number(_) => call.push(whole(value).ok_or_else(wrong)?),
-                _ => return Err(wrong()),
-            },
+            Kind::Hash64 => call.push(
+                match value {
+                    Value::String(_) if parameter.takes_model() => model(value),
+                    Value::Number(_) => whole(value),
+                    _ => None,
+                }
+                .ok_or_else(wrong)?,
+            ),
             Kind::Bool => call.push(u64::from(value.as_bool().ok_or_else(wrong)?)),
             Kind::Float => call.push(float(value.as_f64().ok_or_else(wrong)? as f32)),
             Kind::Hash => call.push(
@@ -1127,7 +1222,28 @@ mod tests {
         assert_eq!(call.cells(), [key, 0]);
         assert_eq!(call.numbers().count(), 0);
         drop(call);
-        assert!(prepare(model, &[json!("adder")]).is_err());
+        // A model's name is its key, in both paths.
+        let airbus = model_key("airbus");
+        assert_eq!(airbus, 0xEEBA_E6AD_3830_E800);
+        let wire = prepare(model, &[json!("airbus")]).unwrap();
+        assert_eq!(wire, [json!(airbus as i64), json!(false)]);
+        let call = marshal(model, &[json!("AIRBUS"), json!(false)], &mut scratch).unwrap();
+        assert_eq!(call.cells(), [airbus, 0]);
+        assert_eq!(call.numbers().count(), 0);
+        drop(call);
+        for nothing in [json!(""), json!(true), json!({"x": 1}), json!(1.5)] {
+            assert!(
+                prepare(model, std::slice::from_ref(&nothing)).is_err(),
+                "{nothing}"
+            );
+            assert!(marshal(model, &[nothing, json!(false)], &mut scratch).is_err());
+        }
+        // A door's handle is never a name.
+        let door = table.find("IS_DOOR_CLOSED").unwrap();
+        assert!(!door.parameters[0].takes_model());
+        assert!(prepare(door, &[json!("DOOR")]).is_err());
+        assert!(marshal(door, &[json!("DOOR")], &mut scratch).is_err());
+        assert_eq!(prepare(door, &[json!(key)]).unwrap(), [json!(key as i64)]);
         let keyed = table
             .all()
             .iter()
@@ -1402,5 +1518,296 @@ mod tests {
             largest.0 > SCRATCH_BYTES / 2,
             "{largest:?}: the scratch is not oversized"
         );
+    }
+
+    /// Names, keys and name hashes the game itself holds (taken from its vehicle, ped and
+    /// archetype records): a model's key is not its [`joaat`].
+    const MODELS: [(&str, u64, u32); 65] = [
+        // Vehicles
+        ("airbus", 0xEEBA_E6AD_3830_E800, 0x4C80_EB0E),
+        ("apc", 0x3E44_C05A_19E2_EBBD, 0x2189_D250),
+        ("bfinjection4", 0xE154_8070_616D_0EAA, 0x4454_6439),
+        ("bogan", 0xF2AE_22B4_FF88_4488, 0xFF2C_D77B),
+        ("caddy", 0x7859_CDC2_6928_CE2D, 0x4462_3884),
+        ("coach", 0x49BC_B0CD_2D5C_EE43, 0x8471_8D34),
+        ("crusher", 0x4750_05FA_8339_4E3E, 0x2089_8AFF),
+        ("dominatorclassic", 0x5C47_1045_99AA_0B25, 0xE223_4987),
+        ("emperor", 0x8DB3_B5E2_06EA_CA67, 0xD727_8283),
+        ("freightgrain", 0x6478_4D26_585B_4C19, 0x264D_9262),
+        ("greta", 0x1A57_DBC3_7E9F_7092, 0xEDB3_AEBD),
+        ("inflatabletowring", 0xB65A_13C5_89DA_A389, 0xC2CF_E624),
+        ("lazer", 0x6C00_88BE_0B14_40A1, 0xB39B_0AE6),
+        ("mb210", 0x449A_8943_A9DA_8B26, 0x9C46_D824),
+        ("neon", 0xE37C_F089_BDAF_E9F0, 0x91CA_96EE),
+        ("phoenix", 0x7D40_9A35_DAD5_745B, 0x831A_21D5),
+        ("reclaimer", 0x2C53_994D_504C_B073, 0x39DD_8BB8),
+        ("sanchez", 0x10D3_23D5_55AC_74DB, 0x2EF8_9E46),
+        ("sfb1000", 0x074C_429D_DE95_0BC5, 0x4E4E_FE36),
+        ("squalo", 0x1894_B0C6_83E7_E218, 0x17DF_5EC2),
+        ("tailgater2", 0x973E_6181_F0D8_79DD, 0xB5D3_06A4),
+        ("TRAILERBAGGAGE2", 0x5206_C866_C9A1_2887, 0x64C2_DCAF),
+        ("trailerlivestock", 0x590D_9A86_2B15_0F3B, 0xEA79_4BA2),
+        ("trotter", 0x2559_BA9E_0E35_B891, 0x1159_8105),
+        ("WALTON", 0xB74B_3DC9_EF39_491E, 0x62D8_48C4),
+        // Peds
+        (
+            "cra_frog_bullamerican_m_00",
+            0xE5AC_21F0_19D0_FEAB,
+            0xC2D5_B90A,
+        ),
+        (
+            "crm_dog_retrieverlabrador_m_00",
+            0x9067_2F82_474E_460F,
+            0x94E8_522F,
+        ),
+        ("ie_stick_m_00", 0x16B4_9839_3AD7_410C, 0x64F1_8951),
+        (
+            "s_m_x_mc_tacticalheavy_00",
+            0xE3DC_5029_4544_F3DB,
+            0x584D_ABFD,
+        ),
+        (
+            "a_f_x_aa_newager_mixed_mixed_mid_00",
+            0xDCF9_93D2_B91E_E19D,
+            0x6E3D_29C9,
+        ),
+        ("cmp_junky_f_01", 0xA650_39ED_20DA_1F1F, 0x57D2_3706),
+        ("csc_stu_stn06_f_00", 0x3B76_3EDC_1C2F_DA03, 0xEF2C_A305),
+        ("m_air_hack_f_00", 0x6639_0F62_45F3_279D, 0x3666_25E7),
+        (
+            "s_f_x_aa_hankswafflesstaff_00",
+            0xB761_C4BF_CFC3_0751,
+            0xDF76_1497,
+        ),
+        (
+            "s_f_y_aa_waitingstaffformal_00",
+            0xD1C2_D92A_76D4_C40C,
+            0xBF51_E8E4,
+        ),
+        (
+            "a_m_x_aa_localgeneral_swim_mixed_mid_00",
+            0xE5C4_6BAB_542B_B8BD,
+            0x372A_61A9,
+        ),
+        (
+            "a_m_y_kl_genpop_casual_mixed_mid_00",
+            0xE4E4_0736_E366_D491,
+            0x0361_9F78,
+        ),
+        ("cs_delights_bouncer", 0x96D9_2D9F_2D39_D637, 0x0DE7_4E83),
+        ("cs_porn_actor", 0x9578_0EFD_73F0_E882, 0x489C_CD58),
+        ("cti_pil_rd_sh_m_00", 0x8884_36B5_32DF_3DAB, 0x3D54_DCDD),
+        ("ie_bshu_m_00", 0xBE0E_030E_C852_0E5B, 0x73D6_9D87),
+        ("ie_vrpo_m_00", 0x0369_3786_7063_7E5E, 0x98AC_DD8E),
+        (
+            "s_m_x_aa_airlineattendant_00",
+            0x12B5_F77F_AD7B_C664,
+            0x83A0_E2B6,
+        ),
+        (
+            "s_m_x_aa_privatesecurityhigh_00",
+            0x416B_E529_F932_4D33,
+            0x5145_207D,
+        ),
+        ("sws_misdr_m_00", 0x5107_33E7_2A25_6429, 0xE4B0_A179),
+        // Objects
+        ("s01_w16_055_hd", 0x0000_08B3_B209_0196, 0xC481_99AA),
+        (
+            "prop_am_barrier_rope_01c",
+            0x0CEE_2D4B_BA4C_2556,
+            0x28B6_633F,
+        ),
+        ("dn05_sho1b_screens", 0x19BE_7AE9_4498_7818, 0x8D2F_6390),
+        ("s03_w17_010_lod", 0x265C_F8EC_BDFF_72AF, 0x043E_EC97),
+        (
+            "fh_lkv_06_manualterraincol_01",
+            0x3309_7EE6_2381_232C,
+            0xFB4C_0A5E,
+        ),
+        ("s08_w07_005_slod", 0x4023_09DF_9064_CDFC, 0x8F51_5D6A),
+        (
+            "fh_shl_02_am_e_water_scum_algae_gen_b_lod_cln",
+            0x4D0A_8AFF_89B2_A62C,
+            0xF2AC_C665,
+        ),
+        ("n03_w08_059_hd", 0x59DE_77E5_BBD6_EE6B, 0x326F_11BB),
+        (
+            "nb_tpk_04_pv_office_02_dtl",
+            0x668A_CA70_7796_B286,
+            0x4A7E_15BA,
+        ),
+        ("lo_dhl_01_bbd_03b", 0x7344_D142_F684_623A, 0xC9D0_1AF1),
+        (
+            "lo_int1_01_warehouse_02_lod",
+            0x802A_A938_0A3A_5710,
+            0x163F_1561,
+        ),
+        ("lo_dhl_road_2_15_lod", 0x8D09_FC41_A7E0_A419, 0x477D_30F8),
+        ("s10_w06_021_hd", 0x99E0_089B_0E62_684F, 0xAE6D_37A5),
+        ("tw7_29_building_04", 0xA693_6355_AF17_2048, 0xA777_AD7C),
+        ("n09_w11_045_hd", 0xB366_7CBC_C881_190F, 0x5E20_45B8),
+        ("n11_e01_064_lod", 0xC03A_4E9A_5877_1512, 0x4444_33C1),
+        ("ss_16_fastfood", 0xCD25_A06B_D3BD_AF2F, 0x5C67_AFD4),
+        ("s08_w10_002_hd", 0xD9D7_E4F8_BD63_8915, 0x8C61_F355),
+        ("n10_w11_019_hd", 0xE697_3712_8585_3A07, 0x54F7_7426),
+        ("cretacean_batchlod", 0xF362_7F29_570F_5FF6, 0x4749_804E),
+    ];
+
+    #[test]
+    fn model_keys_are_the_games_own() {
+        for (name, key, hash) in MODELS {
+            assert_eq!(model_key(name), key, "{name}");
+            assert_eq!(model_key(&name.to_uppercase()), key, "{name}, upper case");
+            assert_eq!(joaat(name), hash, "{name}");
+            assert_ne!(u64::from(hash), key, "{name}");
+            assert_eq!(model(&json!(name)), Some(key));
+            assert_eq!(model(&json!(key)), Some(key));
+            assert_eq!(model(&json!(key as i64)), Some(key));
+        }
+        // Every tail length, and more than one block.
+        let lengths: std::collections::BTreeSet<usize> =
+            MODELS.iter().map(|(name, ..)| name.len() % 16).collect();
+        assert!(lengths.len() >= 12, "{lengths:?}");
+        assert!(MODELS.iter().any(|(name, ..)| name.len() > 32));
+    }
+
+    #[test]
+    fn only_model_keys_take_names() {
+        let table = table();
+        let mut models = 0;
+        for native in table.all() {
+            for parameter in &native.parameters {
+                if parameter.kind != Kind::Hash64 {
+                    continue;
+                }
+                assert!(
+                    matches!(parameter.name, "modelKey" | "door" | "iplKey"),
+                    "{}: `{}` is a 64-bit key of another kind: say whether it takes a name",
+                    native.name,
+                    parameter.name
+                );
+                models += usize::from(parameter.takes_model());
+            }
+        }
+        assert_eq!(models, 17);
+    }
+
+    /// The arguments of a call in an example, from just after its `(`: each a literal as JSON,
+    /// or `None` for an expression (a variable, a call).
+    fn example_arguments(text: &str) -> Vec<Option<Value>> {
+        let mut parts = vec![String::new()];
+        let (mut depth, mut quote) = (0, None);
+        let mut chars = text.chars().peekable();
+        while let Some(c) = chars.next() {
+            match (quote, c) {
+                (Some(q), c) if c == q => quote = None,
+                (Some(_), _) => {}
+                (None, '\'' | '"') => quote = Some(c),
+                (None, '-') if chars.peek() == Some(&'-') => {
+                    // A comment: `--[[ ... ]]`.
+                    let rest: String = chars.by_ref().take_while(|c| *c != ']').collect();
+                    assert!(rest.starts_with("-[["), "{text}");
+                    chars.next();
+                    continue;
+                }
+                (None, '(' | '{') => depth += 1,
+                (None, ')') if depth == 0 => break,
+                (None, ')' | '}') => depth -= 1,
+                (None, ',') if depth == 0 => {
+                    parts.push(String::new());
+                    continue;
+                }
+                _ => {}
+            }
+            parts.last_mut().unwrap().push(c);
+        }
+        parts
+            .iter()
+            .map(|part| part.trim())
+            .filter(|part| !part.is_empty())
+            .map(|part| {
+                if let Some(text) = part.strip_prefix('\'').and_then(|p| p.strip_suffix('\'')) {
+                    return Some(json!(text));
+                }
+                match part {
+                    "true" => return Some(json!(true)),
+                    "false" => return Some(json!(false)),
+                    "nil" => return Some(Value::Null),
+                    _ => {}
+                }
+                if let Some(fields) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
+                    let mut vector = serde_json::Map::new();
+                    for field in fields.split(',') {
+                        let (name, value) = field.split_once('=')?;
+                        vector.insert(name.trim().into(), json!(value.trim().parse::<f64>().ok()?));
+                    }
+                    return Some(Value::Object(vector));
+                }
+                if let Some(hex) = part.strip_prefix("0x") {
+                    return u64::from_str_radix(hex, 16).ok().map(|n| json!(n));
+                }
+                part.parse::<i64>()
+                    .map(|n| json!(n))
+                    .ok()
+                    .or_else(|| part.parse::<f64>().ok().map(|n| json!(n)))
+            })
+            .collect()
+    }
+
+    /// Every call an example makes of a native with a 64-bit key, `InvokeNative(player, 'X',
+    /// ...)`, `AwaitNative(player, 'X', ...)` or `X(...)`, passes the argument check, with
+    /// what it gives literally (an expression stands for a value the parameter takes).
+    #[test]
+    fn examples_of_natives_with_64_bit_keys_pass_the_argument_check() {
+        let examples = include_str!("../data/natives.examples.toml");
+        let mut checked = 0;
+        for native in table().all() {
+            if !native.parameters.iter().any(|p| p.kind == Kind::Hash64) {
+                continue;
+            }
+            let quoted = format!("'{}'", native.name);
+            let global = format!("{}(", native.name);
+            let mut calls = Vec::new();
+            for (at, _) in examples.match_indices(&quoted) {
+                let before = examples[..at].trim_end();
+                if before.ends_with("Native(player,") {
+                    let after = examples[at + quoted.len()..].trim_start();
+                    calls.push(after.strip_prefix(',').unwrap_or(after));
+                }
+            }
+            for (at, _) in examples.match_indices(&global) {
+                let before = examples[..at].chars().next_back();
+                if !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '\'') {
+                    calls.push(&examples[at + global.len()..]);
+                }
+            }
+            for call in calls {
+                let given = example_arguments(call);
+                let mut args = Vec::new();
+                let mut given = given.into_iter().peekable();
+                for parameter in &native.parameters {
+                    let Some(value) = given.next() else { break };
+                    if parameter.kind == Kind::Vector && matches!(value, Some(Value::Number(_))) {
+                        args.push(value.unwrap());
+                        args.extend(given.next().flatten());
+                        args.extend(given.next().flatten());
+                        continue;
+                    }
+                    args.push(value.unwrap_or_else(|| match parameter.kind {
+                        Kind::Bool => json!(false),
+                        Kind::Float => json!(0.0),
+                        Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+                        Kind::Text => json!(""),
+                        Kind::Guid | Kind::Pointer(_) => Value::Null,
+                        _ => json!(1),
+                    }));
+                }
+                let line = call.lines().next().unwrap_or_default();
+                prepare(native, &args)
+                    .unwrap_or_else(|why| panic!("{}({line}: {why}", native.name));
+                checked += 1;
+            }
+        }
+        assert!(checked >= 8, "{checked} calls");
     }
 }
