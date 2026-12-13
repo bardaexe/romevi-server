@@ -1,0 +1,32 @@
+{
+  "ROME VI server.cfg": {
+    "prefix": ["romevi-server-cfg", "server.cfg"],
+    "description": "A server.cfg to start from: name, endpoints, slots, permissions, resources and the license key.",
+    "body": [
+      "sv_hostname \"${1:My ROME VI server}\"",
+      "",
+      "endpoint_add_tcp \"${2:0.0.0.0}:${3:46060}\"",
+      "endpoint_add_udp \"$2:$3\"",
+      "",
+      "sv_maxclients ${4:32}",
+      "exec permissions.cfg",
+      "set voice_radius ${5:30}",
+      "",
+      "# Resources start in this order: a [category] starts every resource in it.",
+      "ensure ${6:[local]}",
+      "",
+      "# The key from the portal (romevi_sk_...). Keep this file private.",
+      "set license_key \"$0\""
+    ]
+  },
+  "ROME VI admin": {
+    "prefix": ["romevi-admin", "add_principal"],
+    "description": "Make a portal account an admin.",
+    "body": ["add_principal identifier.account:${1:portal account id} group.admin"]
+  },
+  "ROME VI allow": {
+    "prefix": ["romevi-ace", "add_ace"],
+    "description": "Allow a group a command.",
+    "body": ["add_ace group.${1:mod} command.${2:kick} ${3|allow,deny|}"]
+  }
+}

@@ -1,0 +1,185 @@
+{
+  "name": "romevi",
+  "displayName": "ROME VI",
+  "description": "ROME VI resource development: Lua IntelliSense per script kind (through LuaLS), manifest.lua and server.cfg checks, natives, snippets.",
+  "version": "0.1.0",
+  "publisher": "romevi",
+  "license": "GPL-3.0-or-later",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bardaexe/romevi-server.git",
+    "directory": "tools/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Snippets"
+  ],
+  "keywords": [
+    "romevi",
+    "rome vi",
+    "gta vi",
+    "lua",
+    "fivem",
+    "server.cfg"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/manifest.lua",
+    "workspaceContains:**/server.cfg",
+    "onLanguage:lua"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "romevi-cfg",
+        "aliases": [
+          "ROME VI server.cfg",
+          "romevi-cfg"
+        ],
+        "filenames": [
+          "server.cfg",
+          "server.cfg.example",
+          "permissions.cfg",
+          "permissions.cfg.example"
+        ],
+        "configuration": "./language-configuration/cfg.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "romevi-cfg",
+        "scopeName": "source.romevi-cfg",
+        "path": "./syntaxes/romevi-cfg.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "lua",
+        "path": "./snippets/lua.json"
+      },
+      {
+        "language": "romevi-cfg",
+        "path": "./snippets/cfg.json"
+      },
+      {
+        "language": "html",
+        "path": "./snippets/html.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "romevi.newResource",
+        "title": "New Resource",
+        "category": "ROME VI"
+      },
+      {
+        "command": "romevi.openDocs",
+        "title": "Open Docs for Symbol",
+        "category": "ROME VI"
+      },
+      {
+        "command": "romevi.regenerateDefinitions",
+        "title": "Regenerate Definitions",
+        "category": "ROME VI"
+      },
+      {
+        "command": "romevi.useBundledDefinitions",
+        "title": "Use Bundled Definitions",
+        "category": "ROME VI"
+      },
+      {
+        "command": "romevi.setUpLua",
+        "title": "Set Up Lua IntelliSense",
+        "category": "ROME VI"
+      },
+      {
+        "command": "romevi.removeLuaSetup",
+        "title": "Remove Lua IntelliSense Setup from Workspace",
+        "category": "ROME VI"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "romevi.newResource",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "romevi.openDocs",
+          "when": "editorLangId == lua || editorLangId == romevi-cfg",
+          "group": "navigation@90"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ROME VI",
+      "properties": {
+        "romevi.docs.nativeUrl": {
+          "type": "string",
+          "default": "https://portal.romevi.net/docs/natives/{name}",
+          "markdownDescription": "The page of a native's documentation; `{name}` is the native's name (`GET_ENTITY_HEALTH`)."
+        },
+        "romevi.docs.referenceUrl": {
+          "type": "string",
+          "default": "https://portal.romevi.net/docs/reference/{kind}/{name}",
+          "markdownDescription": "The page of a reference entry; `{kind}` is `function`, `event`, `command`, `setting`, `manifest`... and `{name}` its name."
+        },
+        "romevi.serverCheckout": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "A romevi-server checkout for **ROME VI: Regenerate Definitions** (`cargo run -p romevi-api` there). Empty: a workspace folder that is one, or ask."
+        },
+        "romevi.lua.setup": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Offer to set up LuaLS for ROME VI in a workspace with resources.",
+            "Set it up without asking.",
+            "Leave LuaLS's settings alone (the command still does it)."
+          ],
+          "default": "ask",
+          "description": "Whether to point LuaLS (the Lua extension) at the ROME VI definitions in workspaces with resources."
+        },
+        "romevi.lua.diagnostics": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Report what LuaLS cannot: server functions used in in-game functions or legacy client scripts, natives called directly from server scripts, unknown native names in `InvokeNative`."
+        },
+        "romevi.cfg.detect": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Open every `.cfg` file of a server's folder (one with `server.cfg` or `resources`) as server.cfg."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sync": "node scripts/sync-data.mjs",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "npm run typecheck && node scripts/build.mjs --tests && node --test \"out/test/unit/*.test.js\"",
+    "test:host": "node scripts/build.mjs --tests && node out/test/host/run.js",
+    "vscode:prepublish": "npm run sync && node scripts/build.mjs --production",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

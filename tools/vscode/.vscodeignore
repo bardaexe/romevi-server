@@ -1,0 +1,12 @@
+**
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!images/icon.png
+!dist/extension.js
+!data/api/**
+!luals/plugin.lua
+!syntaxes/**
+!snippets/**
+!language-configuration/**

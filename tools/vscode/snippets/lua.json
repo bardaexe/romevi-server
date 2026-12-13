@@ -1,0 +1,102 @@
+{
+  "ROME VI manifest": {
+    "prefix": ["romevi-manifest", "manifest"],
+    "description": "A new resource's manifest.lua: a server script (and the FiveM keys ROME VI reads and ignores).",
+    "body": [
+      "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: ${2:what it does, in a line}.",
+      "fx_version 'cerulean'",
+      "game 'gta6'",
+      "",
+      "description '${3:$2}'",
+      "",
+      "server_script '${4:server.lua}'",
+      "$0"
+    ]
+  },
+  "ROME VI server script": {
+    "prefix": ["romevi-server", "server-script"],
+    "description": "A new resource's server.lua: greets players as they join.",
+    "body": [
+      "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: the server script. It runs on the server; players' games do what it tells them.",
+      "",
+      "print('$1 is running')",
+      "",
+      "AddEventHandler('playerJoining', function()",
+      "    local player = source",
+      "    print(('%s joined'):format(GetPlayerName(player)))",
+      "    $0",
+      "end)"
+    ]
+  },
+  "ROME VI page in the manifest": {
+    "prefix": ["romevi-page", "ui_page"],
+    "description": "A page (NUI) over each player's game: ui_page and its files.",
+    "body": [
+      "ui_page '${1:ui/index.html}'",
+      "files {",
+      "    '$1',",
+      "    '${2:ui/style.css}',",
+      "    '${3:ui/app.js}',",
+      "}",
+      "$0"
+    ]
+  },
+  "ROME VI event handler": {
+    "prefix": ["romevi-event", "AddEventHandler"],
+    "description": "A handler for one of the server's events; `source` is the player it is about.",
+    "body": [
+      "AddEventHandler('${1|playerJoining,playerDropped,romevi:playerSpawned,romevi:playerDied,romevi:playerDamaged,romevi:enteredVehicle,romevi:leftVehicle,onResourceStart,onResourceStop|}', function(${2:data})",
+      "    local player = source",
+      "    $0",
+      "end)"
+    ]
+  },
+  "ROME VI command": {
+    "prefix": ["romevi-command", "RegisterCommand"],
+    "description": "A command for players and the console; `player` is 0 on the console.",
+    "body": [
+      "RegisterCommand('${1:name}', function(player, args, raw)",
+      "    if player == 0 then",
+      "        print('$1: run it in the game')",
+      "        return",
+      "    end",
+      "    $0",
+      "end, ${2|false,true|})"
+    ]
+  },
+  "ROME VI in-game function": {
+    "prefix": ["romevi-ingame", "InGameFunction"],
+    "description": "A function that runs in a player's game, started from the server; its task reports back.",
+    "body": [
+      "-- Runs in the player's game: natives by name, Wait, the page, Report to the server.",
+      "local ${1:Watch} = InGameFunction(function(${2:every})",
+      "    while true do",
+      "        local ped = PLAYER_PED_ID()",
+      "        Report({ health = GET_ENTITY_HEALTH(ped) })",
+      "        Wait($2)",
+      "    end",
+      "end)",
+      "",
+      "AddEventHandler('romevi:playerSpawned', function()",
+      "    local task = $1:run(source, ${3:1000})",
+      "    task:onReport(function(data)",
+      "        $0",
+      "    end)",
+      "    task:onDone(function(ok, why)",
+      "        if not ok then print('$1 stopped: ' .. tostring(why)) end",
+      "    end)",
+      "end)"
+    ]
+  },
+  "ROME VI native call": {
+    "prefix": ["romevi-native", "AwaitNative"],
+    "description": "Run a native in a player's game from the server and wait for its answer (inside a thread).",
+    "body": [
+      "CreateThread(function()",
+      "    local ped = AwaitNative(${1:player}, 'PLAYER_PED_ID')",
+      "    local ${2:result} = AwaitNative($1, '${3:GET_ENTITY_HEALTH}', ped)",
+      "    $0",
+      "end)"
+    ]
+  }
+}
