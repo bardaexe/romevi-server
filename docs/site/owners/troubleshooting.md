@@ -125,8 +125,19 @@ process. Each server needs its own folder.
 1. The console shows no portal error, and the server is Online on its portal page.
 2. **Show in the server list** is on for the server on the portal. An unlisted server has no
    public page and is not in the list.
-3. The list shows the server at the public address it reaches the portal from. That address
-   must be reachable from the internet.
+3. The portal must reach the server from the internet. Your server's page on the portal says
+   **Not reachable** and why when it cannot:
+   - `timed out` or `refused`: open TCP and UDP port 46060 (or yours) in the system firewall,
+     your router (port forwarding) and your provider's firewall, and listen on every address:
+     `endpoint_add_tcp "0.0.0.0:46060"` (not `127.0.0.1`).
+   - `private address`: the server reached the portal from a private network address (a LAN,
+     a VPN, or carrier-grade NAT, `100.64.x.x`). Players cannot reach such an address; host on
+     a connection with a public address.
+   - `not a ROME VI server`: another program answers on that port.
+
+   A VPN on the server's PC usually blocks incoming players: turn it off, or forward the port
+   through the VPN. The portal checks again about once a minute. To play on your own server
+   meanwhile, use **On this PC** in the launcher's server list.
 
 **Players see it but cannot connect.**
 

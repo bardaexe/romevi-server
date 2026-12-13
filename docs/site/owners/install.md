@@ -148,6 +148,17 @@ The list shows your server at the public address it connects to the portal from,
 TCP port. If you host at home behind a router, that is your router's public address, so the
 port forwarding from step 4 must be in place.
 
+The portal also checks that players can reach it: right after the server starts, and about
+once a minute after, it connects to your server's public address on its TCP port and asks for
+its public facts. Only a server that answers is in the launcher's **Server list** and on the
+portal's public list; it leaves the list about three minutes after the portal last reached it.
+If it cannot reach your server, your server's page under **Servers** says **Not reachable** and
+why (`timed out`, `refused`, `private address`, ...). Fix the ports (step 4), and the server is
+listed within a minute.
+
+To play on a server on your own PC without opening ports, the launcher's **Server list** shows
+it under **On this PC** (port 46060) while it runs; Join connects to `127.0.0.1`.
+
 **What players see is set on the portal, not in server.cfg.** Open your server on the portal
 to set its name in the list, description, tags, country, extra details (such as a Discord
 invite), logo and banner. `sv_hostname` only names the server for you, on the console.
