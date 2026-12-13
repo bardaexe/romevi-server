@@ -7,13 +7,21 @@
 //! Nothing the server sends is taken on trust: the native must be in this build's table
 //! (`romevi_session::natives`), not refused there, its handler must identify itself in the
 //! running game, and every argument must be of the kind its parameter takes. No argument is
-//! ever an address: a pointer parameter gets a string or a buffer made here.
+//! ever an address the server chose: a pointer parameter gets a string or a buffer made here,
+//! in the call's own memory, and a number for a one-cell `int`, `Any` or handle is 32 bits
+//! that may not point into memory in use (`romevi_game::memory`).
+//!
+//! Every call, the server's, the Lua scripts' and the framework's own, is laid out in one
+//! fixed arena on the game's main thread ([`Scratch`] over a `romevi_game::memory::Arena`),
+//! emptied after each. If it ever runs out anyway, the game ends ([`crate::fatal`]) rather
+//! than drop calls.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use romevi_game::image::Image;
-use romevi_session::natives::{self, RESULT_CELLS};
+use romevi_session::natives::{self, Call, Failure, SCRATCH_BYTES, Scratch};
 use romevi_session::packet::ToServer;
 use serde_json::Value;
 
@@ -24,10 +32,16 @@ const PER_FRAME: usize = 256;
 /// Answers kept for the session thread.
 const ANSWERS: usize = 4096;
 
+/// Who asked, when a server does not say (one from before resources were named).
+const SERVER: &str = "a resource of the server";
+/// The framework's own calls.
+pub(crate) const FRAMEWORK: &str = "ROME VI";
+
 struct Request {
     id: u64,
     name: String,
     args: Vec<Value>,
+    resource: Option<String>,
 }
 
 static QUEUE: Mutex<VecDeque<Request>> = Mutex::new(VecDeque::new());
@@ -52,15 +66,20 @@ fn answer(id: u64, outcome: Result<Vec<Value>, String>) {
     }
 }
 
-/// From the session thread: the server asks for a native.
-pub fn request(id: u64, name: String, args: Vec<Value>) {
+/// From the session thread: the server asks for a native, for one of its resources.
+pub fn request(id: u64, name: String, args: Vec<Value>, resource: Option<String>) {
     let Ok(mut queue) = QUEUE.lock() else { return };
     if queue.len() >= QUEUED {
         drop(queue);
         answer(id, Err("the game has too many natives to run".into()));
         return;
     }
-    queue.push_back(Request { id, name, args });
+    queue.push_back(Request {
+        id,
+        name,
+        args,
+        resource,
+    });
 }
 
 /// For the session thread: what the natives run since the last call gave.
@@ -90,12 +109,133 @@ pub fn clear() {
     }
 }
 
-/// Lay a request out for its handler: everything that can be refused without the game.
-fn prepare(request: &Request) -> Result<(&'static natives::Native, natives::Call), String> {
-    let native = natives::table()
-        .find(&request.name)
-        .ok_or_else(|| "this game build has no such native".to_owned())?;
-    Ok((native, natives::marshal(native, &request.args)?))
+/// The memory natives are called with: the arena, and the scratch laid over it. The scratch
+/// goes first, so it is dropped before the memory under it.
+struct Memory {
+    scratch: Scratch,
+    _arena: romevi_game::memory::Arena,
+}
+
+thread_local! {
+    /// Made on the first call; natives run on the game's main thread only.
+    static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
+}
+
+/// Why a call did not give results.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Failed {
+    /// The call is refused, or the native faulted: the reason, naming the native.
+    Refused(String),
+    /// The game's memory for natives is gone: going on would mean dropping calls.
+    Fatal(crate::fatal::Ending),
+}
+
+fn ending(resource: &str, native: &natives::Native, why: impl std::fmt::Display) -> Failed {
+    Failed::Fatal(crate::fatal::Ending {
+        reason: format!(
+            "ROME VI ran out of memory for natives while {resource} ran {}: {why}",
+            native.name
+        ),
+        resource: resource.to_owned(),
+        native: native.name.to_owned(),
+    })
+}
+
+/// Lay `args` out for `native` in `scratch`, check the numbers a script gave, and hand the
+/// call to `run` (the game, or a test's stand-in). The scratch is empty again afterwards,
+/// whatever happened.
+pub(crate) fn execute_in(
+    scratch: &mut Scratch,
+    resource: &str,
+    native: &natives::Native,
+    args: &[Value],
+    run: impl FnOnce(&mut Call) -> Result<(), String>,
+) -> Result<Vec<Value>, Failed> {
+    let mut call = match natives::marshal(native, args, scratch) {
+        Ok(call) => call,
+        Err(Failure::Refused(why)) => return Err(Failed::Refused(why)),
+        Err(Failure::Exhausted(exhausted)) => return Err(ending(resource, native, exhausted)),
+    };
+    // A script's number is never an address: below 4 GiB nothing is mapped that the
+    // framework did not hold empty, and a number pointing into what was there before is
+    // refused here.
+    for (index, number) in call.numbers() {
+        if let Err(in_use) = romevi_game::memory::check(number) {
+            let parameter = &native.parameters[index];
+            return Err(Failed::Refused(format!(
+                "{}: argument {} (`{} {}`) from {resource} is refused: {in_use}, and a number \
+                 given to a native may not be an address",
+                native.name,
+                index + 1,
+                parameter.written,
+                parameter.name
+            )));
+        }
+    }
+    run(&mut call).map_err(Failed::Refused)?;
+    Ok(call.results())
+}
+
+/// Run `native` for `resource` now: checked, laid out in the call memory, called in the game.
+/// If the memory for natives runs out, the game ends here ([`crate::fatal::end`]).
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+pub(crate) unsafe fn execute(
+    image: &Image,
+    resource: &str,
+    native: &natives::Native,
+    args: &[Value],
+) -> Result<Vec<Value>, String> {
+    let outcome = MEMORY.with(|memory| {
+        let Ok(mut memory) = memory.try_borrow_mut() else {
+            return Err(Failed::Refused(format!(
+                "{}: a native cannot run inside another",
+                native.name
+            )));
+        };
+        if memory.is_none() {
+            let arena = romevi_game::memory::Arena::new(SCRATCH_BYTES)
+                .map_err(|error| ending(resource, native, error))?;
+            // SAFETY: the arena is page-aligned, readable and writable for its size, and
+            // used by nothing else; the scratch is dropped before it (`Memory`).
+            let scratch = unsafe { Scratch::over(arena.base(), arena.size()) };
+            tracing::info!(
+                "native calls are laid out in {} bytes at {:p}, before a guard page",
+                arena.size(),
+                arena.base()
+            );
+            *memory = Some(Memory {
+                scratch,
+                _arena: arena,
+            });
+        }
+        let Some(memory) = memory.as_mut() else {
+            return Err(Failed::Refused("no memory for natives".into()));
+        };
+        execute_in(&mut memory.scratch, resource, native, args, |call| {
+            let (cells, count, results) = call.buffers();
+            // SAFETY: the caller's promise for the thread and scope. The cells are laid out
+            // by `marshal` for this native's parameters, its pointers point into the call's
+            // scratch, and the call lives until after the results are read.
+            unsafe {
+                romevi_game::natives::invoke(
+                    image,
+                    native.hash,
+                    native.offset,
+                    cells,
+                    count,
+                    results,
+                )
+            }
+            .map_err(|refused| faulted(native, refused))
+        })
+    });
+    match outcome {
+        Ok(results) => Ok(results),
+        Err(Failed::Refused(why)) => Err(why),
+        Err(Failed::Fatal(ending)) => crate::fatal::end(ending),
+    }
 }
 
 /// Run one native now, checked like the ones the server sends.
@@ -108,14 +248,9 @@ pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Ve
         .ok_or_else(|| "this game build has no such native".to_owned())?;
     // The framework's own calls are written as a script writes them: arguments left off
     // the end are zero.
-    let call = natives::marshal(native, &natives::prepare(native, args)?)?;
-    // SAFETY: the caller's promise for the thread and scope. The cells are laid out by
-    // `marshal` for this native's parameters; its pointers point into `call`, which lives
-    // until after the results are read.
-    let cells: [u64; RESULT_CELLS] =
-        unsafe { romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells) }
-            .map_err(|refused| faulted(native, refused))?;
-    Ok(call.results(&cells))
+    let wire = natives::prepare(native, args)?;
+    // SAFETY: the caller's promise.
+    unsafe { execute(image, FRAMEWORK, native, &wire) }
 }
 
 /// Why the game did not run `native`, for the server; a fault is logged here too.
@@ -127,6 +262,13 @@ pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::R
         );
     }
     format!("{}: {refused}", native.name)
+}
+
+/// Find what a request names: everything that can be refused before the call is laid out.
+fn find(request: &Request) -> Result<&'static natives::Native, String> {
+    natives::table()
+        .find(&request.name)
+        .ok_or_else(|| "this game build has no such native".to_owned())
 }
 
 /// Run the queued natives. Once per frame, from the features' tick.
@@ -142,15 +284,10 @@ pub unsafe fn tick(image: &Image) {
         Err(_) => return,
     };
     for request in batch {
-        let outcome = prepare(&request).and_then(|(native, call)| {
-            // SAFETY: the caller's promise for the thread and scope. The cells are laid out
-            // by `marshal` for this native's parameters; its pointers point into `call`,
-            // which lives until after the results are read.
-            let cells: [u64; RESULT_CELLS] = unsafe {
-                romevi_game::natives::invoke(image, native.hash, native.offset, &call.cells)
-            }
-            .map_err(|refused| faulted(native, refused))?;
-            Ok(call.results(&cells))
+        let resource = request.resource.as_deref().unwrap_or(SERVER);
+        let outcome = find(&request).and_then(|native| {
+            // SAFETY: the caller's promise for the thread and scope.
+            unsafe { execute(image, resource, native, &request.args) }
         });
         answer(request.id, outcome);
     }
@@ -244,11 +381,12 @@ impl<'a> Game<'a> {
         &self,
         name: &'static str,
         cells: &[u64],
-    ) -> Option<[u64; RESULT_CELLS]> {
+    ) -> Option<[u64; romevi_game::natives::RESULT_CELLS]> {
         let native = natives::table().find(name)?;
         // SAFETY: `new`'s promise for the thread and scope; the caller's for the cells.
-        match unsafe { romevi_game::natives::invoke(self.image, native.hash, native.offset, cells) }
-        {
+        match unsafe {
+            romevi_game::natives::invoke_cells(self.image, native.hash, native.offset, cells)
+        } {
             Ok(cells) => Some(cells),
             Err(refused) => {
                 failed(name, &faulted(native, refused));
@@ -259,9 +397,12 @@ impl<'a> Game<'a> {
 
     /// Delete an entity the framework made (`DELETE_ENTITY`, which takes it by address).
     pub(crate) fn delete(&self, entity: u128) {
-        let mut cell = [entity];
-        // SAFETY: the one pointer is to `cell`, sixteen bytes that live through the call.
-        unsafe { self.raw("DELETE_ENTITY", &[cell.as_mut_ptr() as u64]) };
+        #[repr(C, align(16))]
+        struct Cell(u128);
+        let mut cell = Cell(entity);
+        // SAFETY: the one pointer is to `cell`, sixteen aligned bytes of the framework's own
+        // (not a script's number) that live through the call.
+        unsafe { self.raw("DELETE_ENTITY", &[(&raw mut cell) as u64]) };
     }
 }
 
@@ -282,26 +423,50 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn what_the_server_asks_is_checked_before_the_game_is_touched() {
-        let request = |name: &str, args: Vec<Value>| Request {
+    /// What `request` comes to, laid out in `scratch` and handed to a stand-in for the game
+    /// that notes the cells it was given.
+    fn laid_out(
+        scratch: &mut Scratch,
+        request: &Request,
+    ) -> Result<(&'static natives::Native, Vec<u64>), Failed> {
+        let native = find(request).map_err(Failed::Refused)?;
+        let mut cells = Vec::new();
+        let resource = request.resource.as_deref().unwrap_or(SERVER);
+        execute_in(scratch, resource, native, &request.args, |call| {
+            cells = call.cells().to_vec();
+            Ok(())
+        })?;
+        Ok((native, cells))
+    }
+
+    fn request(name: &str, args: Vec<Value>) -> Request {
+        Request {
             id: 1,
             name: name.into(),
             args,
-        };
+            resource: Some("hud".into()),
+        }
+    }
+
+    #[test]
+    fn what_the_server_asks_is_checked_before_the_game_is_touched() {
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         // By hash, as the server sends it; by name too.
-        let (native, call) = prepare(&request(
-            "0xBA3B9AE430D463F9",
-            vec![json!("000000000000000A000000000000000B"), json!(90.0)],
-        ))
+        let (native, cells) = laid_out(
+            &mut scratch,
+            &request(
+                "0xBA3B9AE430D463F9",
+                vec![json!("000000000000000A000000000000000B"), json!(90.0)],
+            ),
+        )
         .unwrap();
         assert_eq!(native.name, "SET_ENTITY_HEADING");
-        assert_eq!(call.cells, [0xB, 0xA, u64::from(90.0f32.to_bits())]);
+        assert_eq!(cells, [0xB, 0xA, u64::from(90.0f32.to_bits())]);
         assert!(
-            prepare(&request(
-                "SET_ENTITY_HEADING",
-                vec![json!(null), json!(1.0)]
-            ))
+            laid_out(
+                &mut scratch,
+                &request("SET_ENTITY_HEADING", vec![json!(null), json!(1.0)])
+            )
             .is_ok()
         );
 
@@ -321,9 +486,118 @@ mod tests {
                 "argument 1",
             ),
         ] {
-            let error = prepare(&request(name, args)).err().expect(name);
-            assert!(error.contains(why), "{name}: {error}");
+            match laid_out(&mut scratch, &request(name, args)) {
+                Err(Failed::Refused(error)) => assert!(error.contains(why), "{name}: {error}"),
+                other => panic!("{name}: {other:?}"),
+            }
         }
+        assert_eq!(scratch.used(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_number_pointing_into_memory_in_use_is_refused_naming_the_resource_and_native() {
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
+        // Windows maps its shared user data at 0x7FFE0000; the bits above 32 are cut first.
+        let shared = 0x7FFE_0010u64;
+        for number in [shared, shared | 0x7FF6_0000_0000_0000] {
+            let asked = request(
+                "SET_ENTITY_HEALTH",
+                vec![
+                    json!(null),
+                    json!(number),
+                    json!(null),
+                    json!(false),
+                    json!(false),
+                ],
+            );
+            match laid_out(&mut scratch, &asked) {
+                Err(Failed::Refused(error)) => {
+                    assert!(
+                        error.starts_with(
+                            "SET_ENTITY_HEALTH: argument 2 (`int healthAmount`) from hud"
+                        ) && error.contains("0x7ffe0010 points into memory in use"),
+                        "{error}"
+                    );
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        // `Any` too; a string there is ROME VI's own pointer and goes through.
+        let any = natives::table()
+            .find("_CREATE_BLACKBOARD_FLOAT_LISTENER")
+            .unwrap();
+        let asked = request(any.name, vec![json!("a key"), json!(shared)]);
+        assert!(matches!(
+            laid_out(&mut scratch, &asked),
+            Err(Failed::Refused(error)) if error.contains("argument 2 (`Any any1`) from hud")
+        ));
+        let asked = request(any.name, vec![json!("a key"), json!(250)]);
+        assert!(laid_out(&mut scratch, &asked).is_ok());
+        assert_eq!(scratch.used(), 0);
+    }
+
+    #[test]
+    fn running_out_of_native_memory_ends_the_game_and_names_who_asked() {
+        // A scratch far too small, as a bug in ROME VI would leave it.
+        let mut scratch = Scratch::heap(64);
+        let asked = request("PRINTSTRING", vec![json!("hello")]);
+        match laid_out(&mut scratch, &asked) {
+            Err(Failed::Fatal(ending)) => {
+                assert_eq!(
+                    (ending.resource.as_str(), ending.native.as_str()),
+                    ("hud", "PRINTSTRING")
+                );
+                assert!(
+                    ending.reason.starts_with(
+                        "ROME VI ran out of memory for natives while hud ran PRINTSTRING"
+                    ),
+                    "{}",
+                    ending.reason
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(scratch.used(), 0);
+    }
+
+    #[test]
+    fn calls_on_the_game_s_own_arena_leave_it_as_they_found_it() {
+        // The arena the game uses, before its guard page, laid over by the scratch.
+        let arena = romevi_game::memory::Arena::new(SCRATCH_BYTES).unwrap();
+        // SAFETY: the arena is page-aligned, writable for its size and used by nothing else;
+        // the scratch is dropped first.
+        let mut scratch = unsafe { Scratch::over(arena.base(), arena.size()) };
+        let text = "x".repeat(natives::MAX_TEXT);
+        let calls = [
+            request("PRINTSTRING", vec![json!(text)]),
+            request(
+                "GET_MODEL_DIMENSIONS",
+                vec![json!(7), json!({"out": "vector3"}), json!({"out": 32})],
+            ),
+            request(
+                "SET_ENTITY_HEALTH",
+                vec![
+                    json!(null),
+                    json!(-1),
+                    json!(null),
+                    json!(false),
+                    json!(false),
+                ],
+            ),
+        ];
+        let mut peak = 0;
+        for round in 0..100_000 {
+            let (_, cells) = laid_out(&mut scratch, &calls[round % calls.len()]).unwrap();
+            assert!(!cells.is_empty());
+            assert_eq!(scratch.used(), 0);
+            if round == calls.len() {
+                peak = scratch.peak();
+            }
+        }
+        assert_eq!(scratch.peak(), peak);
+        assert!(peak <= arena.size());
+        drop(scratch);
     }
 
     #[test]

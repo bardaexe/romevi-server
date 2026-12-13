@@ -879,6 +879,14 @@ fn the_nui_demo_example_starts_and_talks_to_its_page() {
             ..
         }
     )));
+    // A game that ends itself says so once; the server takes it as the player's word, to log.
+    let ended = ToServer::Ended {
+        reason: "ROME VI ran out of memory for natives".into(),
+        resource: Some("nui-demo".into()),
+        native: Some("PLAYER_PED_ID".into()),
+    };
+    host.push(1, &ended.encode().unwrap()).unwrap();
+    assert!(heard(&mut host).is_empty());
 }
 
 /// ROME VI resources run on the server. A FiveM resource's client scripts are refused with the
@@ -1004,6 +1012,7 @@ fn the_hud_demo_example_runs_in_a_game() {
     impl Game for Natives {
         fn invoke(
             &self,
+            _: &str,
             hash: u64,
             _: Vec<serde_json::Value>,
         ) -> Result<Vec<serde_json::Value>, String> {

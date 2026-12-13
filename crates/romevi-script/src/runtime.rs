@@ -141,6 +141,8 @@ pub enum Outbound {
         id: u64,
         hash: u64,
         args: Vec<serde_json::Value>,
+        /// The resource whose script asked.
+        resource: String,
     },
     /// What a `RegisterNUICallback` handler answered the page with.
     NuiReply {
@@ -191,9 +193,10 @@ pub enum Outbound {
 /// The game a client-side script runs in: how its natives get there.
 pub trait Game: Send + Sync {
     /// Run the native registered as `hash` with arguments in the wire's form
-    /// (`romevi_session::natives::prepare`); what it returned.
+    /// (`romevi_session::natives::prepare`), for a script of `resource`; what it returned.
     fn invoke(
         &self,
+        resource: &str,
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String>;

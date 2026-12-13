@@ -649,6 +649,11 @@ end, false)
   an error in your script naming the parameter. Numbers, `true`/`false`, strings. A `Vector3`
   is three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be its name
   (`'adder'`); arguments left off the end are zero.
+- **Numbers are 32 bits.** For an `int`, an `Any` or a handle (`Blip`, `Cam`, …) the game
+  takes the low 32 bits of the number and drops the rest (`-1` is still `-1`). A model key
+  (`Hash64`: `REQUEST_MODEL`, `HAS_MODEL_LOADED` and the other 15) keeps all 64 bits, as
+  `GET_ENTITY_MODEL` gives it. A number that the player's game finds pointing into memory in
+  use is refused with an error naming the native, the parameter and your resource.
 - **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game: a native
   gives you a handle (a string of 32 hex digits) that you hand to the next native, in the
   same player's game. No entity is `nil`. A handle means nothing in another player's game.
@@ -656,7 +661,8 @@ end, false)
   that returns nothing gives nothing.
 - **Pointers.** Where a native takes a pointer, give a string, or `NativeOut(kind)` for one
   it fills (left off the end, the game makes room by itself). A script never passes an
-  address, so it cannot aim a native at memory of its choosing.
+  address, so it cannot aim a native at memory of its choosing: a number cannot be one
+  either, since the game keeps the memory a 32-bit number could reach empty.
 - **It is not instant.** The call travels to the player's game, runs on its next frame and
   the answer travels back: up to about half a second, and 10 seconds at most before
   `AwaitNative` gives up (the player left, or their game is still loading). Do not ask every
@@ -672,6 +678,10 @@ end, false)
   everything: a native that never returns, overflows the stack or damages the game's
   memory without faulting is not caught, and one stopped half-way may leave the game in
   a state it does not recover from. The two natives known to always crash are refused.
+  The memory a call is given in the game is fixed and emptied after every call, so a long
+  session does not wear it down; were it ever to run out (a bug in ROME VI), the player's
+  game closes rather than drop calls, and the console logs which resource and native it was
+  running.
   Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
   after that.
 

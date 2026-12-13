@@ -332,12 +332,11 @@ impl Creation {
         let token = cached_token(image, program, task_type).ok_or(Failed::NoTaskType)?;
         // SAFETY: the caller's promise for the thread and scope; the cells are the native's
         // fourteen, none of them an address.
-        let results = unsafe { crate::natives::invoke(image, id, offset, &cells(token)) }.map_err(
-            |refused| match refused {
+        let results = unsafe { crate::natives::invoke_cells(image, id, offset, &cells(token)) }
+            .map_err(|refused| match refused {
                 crate::natives::Refused::Absent => Failed::Absent,
                 crate::natives::Refused::Faulted(_) => Failed::Faulted,
-            },
-        )?;
+            })?;
         let task = results[0];
         if image.read::<0x40>(task).is_none() {
             return Err(Failed::NoTask);

@@ -569,13 +569,21 @@ impl Sender {
             let counter = self.counter.fetch_add(1, Ordering::AcqRel) + 1;
             match self.link.request(counter, &Request::Telemetry) {
                 Ok(value) => match serde_json::from_value::<Token>(value) {
-                    Ok(token) => match token_server(&token.token) {
+                    // The launcher's token is always for the server the game was started
+                    // with: `ROMEVI_SERVER_WORLD` names it; the token's own claim otherwise.
+                    Ok(token) => match std::env::var("ROMEVI_SERVER_WORLD")
+                        .ok()
+                        .and_then(|id| parse_uuid(&id))
+                        .or_else(|| token_server(&token.token))
+                    {
                         Some(server) => self.token = Some((token, Instant::now(), server)),
                         None => tracing::warn!("telemetry: the token names no server"),
                     },
                     Err(_) => tracing::warn!("telemetry: the launcher's token was not understood"),
                 },
                 Err(launcher::Error::Disabled) => self.disabled = true,
+                // Anything else (signed out, a launcher that does not know the request): the
+                // next try is in a minute.
                 Err(error) => tracing::debug!("telemetry: no token yet ({error})"),
             }
         }
