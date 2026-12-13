@@ -62,7 +62,13 @@ in your script that names the parameter.
 
 - Numbers, `true`/`false` and strings.
 - A `Vector3` is three numbers in a row, or a table with `x`, `y`, `z`.
-- A `Hash` may be given as its name: `'adder'`.
+- A `Hash` (32 bits) may be given as its name: `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'` is hashed
+  as [`GetHashKey`](ref:function/GetHashKey) hashes it.
+- A model key (a `Hash64 modelKey`: `REQUEST_MODEL`, `IS_MODEL_VALID`, `HAS_MODEL_LOADED`,
+  `CREATE_OBJECT`...) may be given as the model's name: `'airbus'` is turned into its 64-bit key,
+  as [`GetModelKey`](ref:function/GetModelKey) turns it. `GetHashKey('airbus')` is **not** a
+  model key: a model native given it finds no such model. The other `Hash64` parameters (a
+  door's handle, an IPL's key) take a number only.
 - Arguments left off the end are zero.
 
 ## Results
@@ -103,7 +109,9 @@ errors you may see:
 - **Numbers are 32 bits.** For an `int`, an `Any` or a handle (`Blip`, `Cam`, …) the game
   keeps the low 32 bits and drops the rest (`-1` is still `-1`).
 - **Model keys keep 64 bits.** A `Hash64` parameter (`REQUEST_MODEL`, `HAS_MODEL_LOADED` and
-  the other model natives) takes the whole key, as `GET_ENTITY_MODEL` gives it.
+  the other model natives) takes the whole key, as `GET_ENTITY_MODEL` and `GetModelKey(name)`
+  give it: a Lua integer, often negative. Keep it an integer: through a float it loses its low
+  bits and names another model, or none.
 - **A number that points into memory in use is refused**, with an error naming the native, the
   parameter and your resource. The game keeps the memory a 32-bit number could reach empty,
   so a number cannot be aimed at memory.

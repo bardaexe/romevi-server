@@ -143,9 +143,9 @@ see = ["ref:function/Task:await"]
 name = "Preload"
 summary = "Loads models, animation dictionaries and collision in a player's game; returns a task that ends when all are loaded."
 description = """
-It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is the
-game's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model
-keys. One of ROME VI's own in-game functions.
+It fails after `timeout` milliseconds (10000 by default), naming what did not load. A model is its
+name or its 64-bit model key (`GetModelKey`); an animation dictionary its name or its hash. One of
+ROME VI's own in-game functions.
 """
 params = [
   { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
@@ -155,7 +155,7 @@ returns = [{ type = "Task|TaskGroup" }]
 examples = [
   { title = "Load a model before spawning", lua = '''
 CreateThread(function()
-    Preload(player, { models = { model }, timeout = 5000 }):await()
+    Preload(player, { models = { 'airbus' }, timeout = 5000 }):await()
     SpawnPlayer(player, x, y, z)
 end)
 ''' },

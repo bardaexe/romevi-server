@@ -72,12 +72,41 @@ sides = ["server", "ingame", "legacy"]
 summary = "The game's 32-bit hash of a name (Jenkins one-at-a-time over the lowercased name)."
 description = """
 Weapons are named by their `WEAPONSPEC_` names' hashes, relationship groups and controls by
-theirs. GTA VI's model keys are 64-bit: a model's hash may not be its key.
+theirs, as in FiveM. It is not a model key: vehicles, peds and objects are named by 64-bit keys
+(`GetModelKey`), and a model native given a 32-bit hash finds no such model.
 """
 params = [
   { name = "name", type = "string" },
 ]
 returns = [{ type = "integer" }]
+see = ["ref:function/GetModelKey"]
+
+[[function]]
+name = "GetModelKey"
+sides = ["server", "ingame", "legacy"]
+summary = "The game's 64-bit key of a vehicle, ped or object model, from its name."
+description = """
+What model natives take (`REQUEST_MODEL`, `IS_MODEL_VALID`, `HAS_MODEL_LOADED`, ...), what
+`CreateVehicle`, `CreatePed` and `CreateObject` take, and what `GetEntityModel`,
+`GET_ENTITY_MODEL` and the `model` of events give: MurmurHash3 (x64, 128-bit, seed 0) of the
+lowercased name, its first 64 bits. A Lua integer with all 64 bits, often negative: compare it
+with `==`, never through a float. Those functions also take the name itself, so this is for
+comparing and storing keys. Not `GetHashKey`, which gives a name's 32-bit hash.
+"""
+params = [
+  { name = "name", type = "string", doc = "The model's name, in any case (`'airbus'`)." },
+]
+returns = [{ type = "integer", doc = "Its 64-bit model key (`airbus`: `0xEEBAE6AD3830E800`)." }]
+see = ["ref:function/GetHashKey", "ref:function/GetEntityModel", "ref:function/CreateVehicle"]
+examples = [
+  { title = "Is the car a player brought in an airbus?", lua = '''
+AddEventHandler('romevi:entityCreated', function(created)
+    if created.kind == 'vehicle' and created.model == GetModelKey('airbus') then
+        print(('player %d brought in an airbus'):format(source))
+    end
+end)
+''' },
+]
 
 [[function]]
 name = "Citizen.InvokeNative"

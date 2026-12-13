@@ -17,7 +17,7 @@ None of this has been tried in the game yet.
 ## Peds
 
 ```lua
-local GUARD_MODEL = 0x0    -- placeholder: GTA VI's model key for the guard
+local GUARD_MODEL = 's_m_x_aa_securityguard_00'    -- GTA VI's model name
 local PISTOL = GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 
 local function spawnGuard(x, y, z)
@@ -31,7 +31,9 @@ end
 ```
 
 - [`CreatePed(type, model, x, y, z, heading)`](ref:function/CreatePed) makes a ped with all its
-  health and gives its id. `type` and the arguments after `heading` are ignored.
+  health and gives its id. `type` and the arguments after `heading` are ignored. `model` is the
+  model's name or its 64-bit key ([`GetModelKey(name)`](ref:function/GetModelKey)), never
+  `GetHashKey` of it: that is a 32-bit name hash, which names no model.
   [`CreatePedInsideVehicle(vehicle, type, model, seat)`](ref:function/CreatePedInsideVehicle)
   seats one in a shared vehicle.
 - The game of the nearest player within 150 m simulates a ped, and keeps it until that player
@@ -111,7 +113,7 @@ then names it by that hash:
 
 ```lua
 local GATE = GetHashKey('compound_gate')    -- any hash the resource picks
-local GATE_MODEL = 0x0                       -- placeholder: the map door's model key
+local GATE_MODEL = 'prop_am_gate_compound_02b_l'   -- the map door's model name, or its key
 
 AddDoorToSystem(GATE, GATE_MODEL, -975.0, -2690.0, 20.0)
 DoorSystemSetDoorState(GATE, 1)              -- 1 locked, 0 unlocked
@@ -133,7 +135,7 @@ has no door system of its own: each game finds the door by its model and place.
 A pickup is an object a player takes by walking to it.
 
 ```lua
-local MEDKIT_MODEL = 0x0    -- placeholder: GTA VI's model key
+local MEDKIT_MODEL = 'prop_am_com_bag_firstaid_01a'    -- GTA VI's model name
 local medkit = CreatePickup(MEDKIT_MODEL, -982.0, -2705.0, 20.0, 30)   -- back after 30 s
 
 AddEventHandler('romevi:pickingUp', function(pickup)
@@ -192,4 +194,4 @@ When a resource stops, everything it made leaves the world, except what it set t
 `resources/[examples]/compound` in the server package: three guards on patrol who hate players,
 a door locked until the last guard falls, and two pickups nobody can take while a guard stands.
 Its coordinates and models are placeholders: set them for a place in GTA VI's map, with GTA VI's
-model keys.
+model names (or their 64-bit keys, `GetModelKey(name)`).

@@ -217,12 +217,12 @@ id (`GetPlayerPed(source)` is `source`), so `GetEntityCoords` and `SetEntityCoor
 
 | Function | Does |
 |---|---|
-| `CreateVehicle(model, x, y, z, heading)` | Brings a vehicle into the world at rest; returns its id. `model` is the game's 64-bit model key (what `romevi:entityCreated` reports for cars players bring in); an error when the server is full or the state is not one |
+| `CreateVehicle(model, x, y, z, heading)` | Brings a vehicle into the world at rest; returns its id. `model` is the model's name (`'airbus'`) or its 64-bit model key (`GetModelKey(name)`, what `romevi:entityCreated` reports for cars players bring in), never `GetHashKey` of the name; an error when the server is full or the state is not one |
 | `DeleteEntity(vehicle)` | Takes it out of the world; whoever sat in it is out. `false` if there was none |
 | `DoesEntityExist(id)` | Whether the vehicle (or player) exists |
 | `GetAllVehicles()` | Every vehicle's id |
 | `GetEntityType(id)` | `2` a vehicle, `1` a player, `0` nothing |
-| `GetEntityModel(vehicle)` | Its model key |
+| `GetEntityModel(vehicle)` | Its 64-bit model key (`== GetModelKey('airbus')`), as every event's `model` gives it |
 | `GetEntityCoords(id)`, `SetEntityCoords(id, x, y, z)` | Where it is, as a `vector3`; moving a vehicle puts it there in every game, its driver's included |
 | `GetEntityHeading`, `SetEntityHeading(vehicle, degrees)` | Its heading |
 | `GetEntityVelocity`, `SetEntityVelocity(vehicle, x, y, z)`, `GetEntitySpeed` | Its velocity in metres a second |
@@ -397,7 +397,7 @@ set ped_dead_remove_seconds 60
 
 | Function | Does |
 |---|---|
-| `CreatePed(type, model, x, y, z, heading)` | A ped with all its health; its id (`type`, `isNetwork` and the rest are ignored) |
+| `CreatePed(type, model, x, y, z, heading)` | A ped with all its health; its id (`type`, `isNetwork` and the rest are ignored). `model` here and in `CreatePedInsideVehicle`, `CreateObject`, `AddDoorToSystem` and `CreatePickup` is the model's name or its 64-bit key (`GetModelKey(name)`), never `GetHashKey` of the name |
 | `CreatePedInsideVehicle(vehicle, type, model, seat)` | A ped seated in a shared vehicle |
 | `GetAllPeds()` / `GetAllObjects()` | The ids of every shared ped / object |
 | `GetEntityType(entity)` | 1 a ped, 2 a vehicle, 3 an object |
@@ -495,8 +495,8 @@ server shares them, so two players standing together see one crowd, not two.
 - **Resources** hear of the streets' own only when a player deals with one (seats, deaths,
   wrecks), not of their coming and going: there are many. `GetEntityPopulationType(entity)` is
   `5` for one of them.
-- **Keeping models out.** `SetStreetModelAllowed(model, false)` keeps a model (the game's
-  64-bit model key) out of the streets, `SetStreetModelAllowed(model, true)` lets it back; the
+- **Keeping models out.** `SetStreetModelAllowed(model, false)` keeps a model (its name, or
+  the game's 64-bit model key) out of the streets, `SetStreetModelAllowed(model, true)` lets it back; the
   refusal lasts while the resource runs (any resource refusing a model keeps it out). For a finer rule, handle
   `romevi:streetEntity` and call `CancelEvent()`: it is raised for each pedestrian and car a
   game proposes (`source` is that player), unless its model is refused already, with
@@ -507,10 +507,9 @@ server shares them, so two players standing together see one crowd, not two.
   nobody sees it.
 
 ```lua
--- A model the server's owner does not want in the streets: the game's 64-bit model key, as
--- romevi:entityCreated and GetEntityModel report it.
-local unwanted = 0x1234ABCD5678EF00
-SetStreetModelAllowed(unwanted, false)
+-- A model the server's owner does not want in the streets: its name, or its 64-bit model key
+-- (GetModelKey('bus2')), as romevi:entityCreated and GetEntityModel report it.
+SetStreetModelAllowed('bus2', false)
 
 -- No traffic on the airfield.
 AddEventHandler('romevi:streetEntity', function(entity)
@@ -685,7 +684,7 @@ ROME VI is built around. What a legacy client script finds in the game:
 | Threads | `CreateThread`, `Wait`, `SetTimeout` and the same under `Citizen.` (`Citizen.CreateThread`, `Citizen.Wait`, `Citizen.SetTimeout`, `Citizen.Trace`) |
 | Events | `RegisterNetEvent`, `AddEventHandler`, `TriggerEvent`, `TriggerServerEvent`; the server's `TriggerClientEvent(name, player, ...)` reaches them |
 | Page | `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, function(data, cb) ... end)`: the resource's page in that game, as on FiveM. A callback a legacy script registers is answered in the game and never reaches the server |
-| Other | `GetHashKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName`, `ExecuteCommand('/name args')` to run a command as the player |
+| Other | `GetHashKey`, `GetModelKey`, `json`, `exports`, `LoadResourceFile` for the resource's own files, `print`, `GetCurrentResourceName`, `ExecuteCommand('/name args')` to run a command as the player |
 | CfxLua syntax | In every script of a legacy resource, server scripts included: `` `adder` `` (a hash), `a += b` and the other compound assignments, `a?.b` and `a?[k]`. Rewritten into standard Lua 5.4 before the script is compiled; line numbers stay the same |
 
 What it does not find: FiveM's other functions that are not game natives
@@ -1124,7 +1123,8 @@ it:
 | `InvokeNative(player, native, ..., function(ok, ...) end)` | Runs it and calls the function with what it returned (`ok` true), or with why it could not run (`ok` false, then the reason) |
 | `AwaitNative(player, native, ...)` | Runs it and returns what it returned. Inside `CreateThread` only (it waits); an error when the game could not run it |
 | `NativeOut(kind)` | An argument for a parameter the native writes into (`'int'`, `'float'`, `'bool'`, `'vector3'`, `'entity'`, or a number of cells); what it wrote comes back after the native's own result |
-| `GetHashKey(name)` | The game's hash of a name (`GetHashKey('adder')`) |
+| `GetHashKey(name)` | The game's 32-bit hash of a name (`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`): weapons, relationship groups, controls. Not a model key |
+| `GetModelKey(name)` | The game's 64-bit key of a vehicle, ped or object model (`GetModelKey('airbus')` is `0xEEBAE6AD3830E800`): what model natives, `CreateVehicle` and the like take and `GetEntityModel` gives. A Lua integer with all 64 bits |
 
 ```lua
 RegisterCommand('heal', function(player)
@@ -1148,11 +1148,14 @@ end, false)
 - **Arguments** are checked against the reference before anything is sent, and a mistake is
   an error in your script naming the parameter. Numbers, `true`/`false`, strings. A `Vector3`
   is three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be its name
-  (`'adder'`); arguments left off the end are zero.
+  (`'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`, hashed as `GetHashKey` hashes it); a model key
+  (`Hash64 modelKey`) may be the model's name (`'airbus'`, turned into its key as
+  `GetModelKey` turns it; `GetHashKey` of a model's name is not its key); arguments left off
+  the end are zero.
 - **Numbers are 32 bits.** For an `int`, an `Any` or a handle (`Blip`, `Cam`, …) the game
   takes the low 32 bits of the number and drops the rest (`-1` is still `-1`). A model key
   (`Hash64`: `REQUEST_MODEL`, `HAS_MODEL_LOADED` and the other 15) keeps all 64 bits, as
-  `GET_ENTITY_MODEL` gives it. A number that the player's game finds pointing into memory in
+  `GET_ENTITY_MODEL` and `GetModelKey` give it: a Lua integer, often negative. A number that the player's game finds pointing into memory in
   use is refused with an error naming the native, the parameter and your resource.
 - **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game: a native
   gives you a handle (a string of 32 hex digits) that you hand to the next native, in the
@@ -1236,7 +1239,7 @@ end)
 | `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)` | The resource's own page in that game, without going through the server. A callback registered here is answered here |
 | `OnMessage(function(data) end)` | What `task:send(data)` sends |
 | `Report(data)` | Sends `data` to the task's `onReport`. At most 16 KiB; at most 30 reports a second in a game, all functions together; past that it returns `false` and the report is dropped |
-| `GetGameTimer()`, `GetHashKey`, `json`, vectors, `print` (to the player's `framework.log`) | As in scripts |
+| `GetGameTimer()`, `GetHashKey`, `GetModelKey`, `json`, vectors, `print` (to the player's `framework.log`) | As in scripts |
 | Other in-game functions of the resource | By the global name that holds them on the server (`Helper = InGameFunction(...)`, then `Helper(x)` inside another one) |
 
 That is all a function has in the game: no events, no files, no network, nothing of
@@ -1267,7 +1270,7 @@ ROME VI's own in-game functions, for what most resources need:
 
 | Function | Does |
 |---|---|
-| `Preload(player, { models = {...}, animDicts = {...}, collision = vector3(...), timeout = 10000 })` | Requests each and returns a task that ends when all are loaded (or fails after `timeout` ms naming what did not load). A model is the game's model key; a name is hashed with `GetHashKey`, which may not match GTA VI's 64-bit model keys |
+| `Preload(player, { models = {...}, animDicts = {...}, collision = vector3(...), timeout = 10000 })` | Requests each and returns a task that ends when all are loaded (or fails after `timeout` ms naming what did not load). A model is its name or its 64-bit model key (`GetModelKey`) |
 | `RegisterKeyMapping(command, description, 'keyboard' or 'mouse_button', key)` | In every game, a press of `key` raises the server event `command` with `source` the player. A `command` starting with `+` raises `+command` on press and `-command` on release |
 | `DisableControls(player, controls, pad)` | Disables the game's controls (their hashes, or names hashed with `GetHashKey`) every frame until the task is cancelled; `-1` for everyone |
 

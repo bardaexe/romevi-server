@@ -75,7 +75,8 @@ which takes nothing from the server on trust (`marshal`). The upper half of the 
 Two kinds keep all their bits, because the table, checked for this, says they are not
 addresses: model keys (`Hash64`, 17 natives such as `REQUEST_MODEL`) are 64 bits and entity
 references (`Entity`, `Ped`, `Vehicle`, `Object`, `Pickup`) 128 bits in two cells. `Hash` is a
-32-bit hash anyway. Strings and the buffers natives write into are ROME VI's own pointers,
+32-bit hash anyway. A name given for a `Hash` or a model key is hashed into that number on both
+sides (`joaat`, `model_key`): it never reaches the native as a pointer. Strings and the buffers natives write into are ROME VI's own pointers,
 made for the call; they are not script numbers.
 
 **Below 4 GiB nothing is there to reach.** When the framework attaches, before the game's

@@ -316,7 +316,8 @@ pub fn load(root: &Path) -> anyhow::Result<Vec<Loaded>> {
     paths
         .into_iter()
         .map(|path| {
-            let text = std::fs::read_to_string(&path)?;
+            // Git may check text out with CRLF line ends: the reference is the same either way.
+            let text = std::fs::read_to_string(&path)?.replace("\r\n", "\n");
             let doc = toml::from_str(&text)
                 .map_err(|error| anyhow::anyhow!("{}: {error}", relative(root, &path)))?;
             Ok(Loaded {
@@ -334,7 +335,8 @@ pub fn load_examples(root: &Path) -> anyhow::Result<Vec<LoadedExamples>> {
     paths
         .into_iter()
         .map(|path| {
-            let text = std::fs::read_to_string(&path)?;
+            // Git may check text out with CRLF line ends: the reference is the same either way.
+            let text = std::fs::read_to_string(&path)?.replace("\r\n", "\n");
             let table: toml::Table = toml::from_str(&text)
                 .map_err(|error| anyhow::anyhow!("{}: {error}", relative(root, &path)))?;
             let mut examples = Vec::new();

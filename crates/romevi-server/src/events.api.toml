@@ -84,7 +84,7 @@ description = "A player brings in at most 4 at a time; the player's game is told
 source = "the player"
 cancellable = true
 fields = [
-  { name = "model", type = "integer", doc = "The car's model key." },
+  { name = "model", type = "integer", doc = "The car's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
   { name = "position", type = "number[]", doc = "`{x, y, z}`." },
   { name = "heading", type = "number" },
 ]
@@ -101,7 +101,7 @@ game deletes what was refused.
 source = "the player"
 cancellable = true
 fields = [
-  { name = "model", type = "integer", doc = "The model key." },
+  { name = "model", type = "integer", doc = "Its 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
   { name = "kind", type = "string", doc = "`vehicle` or `ped`." },
   { name = "position", type = "number[]", doc = "`{x, y, z}`." },
 ]
@@ -126,7 +126,7 @@ source = "the player who brought it in, or 0"
 fields = [
   { name = "entity", type = "integer", doc = "Its id." },
   { name = "kind", type = "string", doc = "`vehicle`, `ped` or `object`." },
-  { name = "model", type = "integer", doc = "Its model key." },
+  { name = "model", type = "integer", doc = "Its 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
   { name = "creator", type = "integer|string", doc = "The player, or the resource's name." },
 ]
 
@@ -229,7 +229,7 @@ source = "the player"
 cancellable = true
 fields = [
   { name = "pickup", type = "integer" },
-  { name = "model", type = "integer" },
+  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
 ]
 see = ["ref:function/CreatePickup", "ref:function/CancelEvent"]
 
@@ -239,7 +239,7 @@ summary = "A player took a pickup: what it gives is the resource's to decide."
 source = "the player"
 fields = [
   { name = "pickup", type = "integer" },
-  { name = "model", type = "integer" },
+  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
 ]
 
 [[event]]

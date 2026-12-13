@@ -6,18 +6,25 @@ name = "CreateObject"
 summary = "A physical prop, shared by every player; returns its id."
 description = "The nearest game simulates it, unless it is frozen (`FreezeEntityPosition`)."
 params = [
-  { name = "model", type = "integer", doc = "The game's model key." },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
 ]
 returns = [{ type = "integer" }]
+see = ["ref:function/GetModelKey"]
+examples = [
+  { title = "A barrier, by its model's name", lua = '''
+local barrier = CreateObject('prop_am_barrier_rope_01c', 452.3, -982.1, 30.7)
+FreezeEntityPosition(barrier, true)
+''' },
+]
 
 [[function]]
 name = "CreateObjectNoOffset"
 summary = "The same as `CreateObject`."
 params = [
-  { name = "model", type = "integer" },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
@@ -55,7 +62,7 @@ moves that door; another resource's hash is refused. FiveM's further arguments a
 """
 params = [
   { name = "doorHash", type = "integer", doc = "Any number the resource picks, often `GetHashKey('my-door')`." },
-  { name = "model", type = "integer", doc = "The door's model key." },
+  { name = "model", type = "integer|string", doc = "The door's model: its name or its 64-bit key (`GetModelKey(name)`)." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
@@ -109,7 +116,7 @@ accepted has it. What it gives is the resource's to decide (`romevi:pickupCollec
 hidden for everyone and comes back after its respawn time, or leaves the world without one.
 """
 params = [
-  { name = "model", type = "integer", doc = "The game's model key." },
+  { name = "model", type = "integer|string", doc = "The model's name or its 64-bit key (`GetModelKey(name)`); not `GetHashKey`, a 32-bit name hash." },
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },

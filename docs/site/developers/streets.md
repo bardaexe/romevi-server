@@ -39,10 +39,13 @@ is `5` for one of them.
 the streets, or lets it back:
 
 ```lua
--- GTA VI's 64-bit model key, as romevi:entityCreated and GetEntityModel report it.
-local UNWANTED = 0x0    -- placeholder
+-- A GTA VI model name, or its 64-bit key (GetModelKey(name)), as romevi:entityCreated,
+-- romevi:streetEntity and GetEntityModel report it.
+SetStreetModelAllowed('bus2', false)
 
-SetStreetModelAllowed(UNWANTED, false)
+AddEventHandler('romevi:streetEntity', function(entity)
+    if entity.model == GetModelKey('airbus') then CancelEvent() end
+end)
 ```
 
 - The refusal lasts while the resource runs. Any resource refusing a model keeps it out.

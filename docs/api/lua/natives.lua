@@ -7357,7 +7357,7 @@ DoesPlayerVehHaveRadio = DOES_PLAYER_VEH_HAVE_RADIO
 ---RegisterCommand('enablestallwarningsounds', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'ENABLE_STALL_WARNING_SOUNDS', vehicle, true)
 ---    end)
 ---end, false)
@@ -7715,7 +7715,7 @@ SetEntityForNullConvPed = SET_ENTITY_FOR_NULL_CONV_PED
 ---RegisterCommand('sethornenabled', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_HORN_ENABLED', vehicle, true)
 ---    end)
 ---end, false)
@@ -7785,7 +7785,7 @@ SetSirenBypassMpDriverCheck = SET_SIREN_BYPASS_MP_DRIVER_CHECK
 ---RegisterCommand('setsirenwithnodriver', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_SIREN_WITH_NO_DRIVER', vehicle, true)
 ---    end)
 ---end, false)
@@ -10339,12 +10339,13 @@ HasContentLoaded = _HAS_CONTENT_LOADED
 ---
 ---**Has door been registered, from a server script**
 ---```lua
----RegisterCommand('hasdoorbeenregistered', function(player)
+----- door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
+---local function HasDoorBeenRegistered(player, door)
 ---    CreateThread(function()
----        local result = AwaitNative(player, '_HAS_DOOR_BEEN_REGISTERED', 'DOOR')
+---        local result = AwaitNative(player, '_HAS_DOOR_BEEN_REGISTERED', door)
 ---        print(result)
 ---    end)
----end, false)
+---end
 ---```
 ---@param door integer Hash64
 ---@return boolean # BOOL
@@ -12567,6 +12568,18 @@ function GET_ENTITY_MAX_HEALTH(entity, p1) end
 GetEntityMaxHealth = GET_ENTITY_MAX_HEALTH
 
 ---GET_ENTITY_MODEL `0x6DEF2C9A2589560C` (ENTITY). Name known: xbox-abi-reviewed. [Reference](docs/natives/ENTITY.md)
+---
+---**Check which car a player drives, from a server script**
+---```lua
+---RegisterCommand('inairbus', function(player)
+---    CreateThread(function()
+---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
+---        local car = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
+---        local model = AwaitNative(player, 'GET_ENTITY_MODEL', car)
+---        print(model == GetModelKey('airbus'))
+---    end)
+---end, false)
+---```
 ---@param entity romevi.Entity Entity
 ---@return integer # Hash64
 function GET_ENTITY_MODEL(entity) end
@@ -22763,7 +22776,7 @@ function GET_LINE_PLANE_INTERSECTION(vec0, vec1, vec2, vec3, p12) end
 GetLinePlaneIntersection = GET_LINE_PLANE_INTERSECTION
 
 ---GET_MODEL_DIMENSIONS `0x2FAB58182347222A` (MISC). Name known: xbox-abi-reviewed. [Reference](docs/natives/MISC.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param minimum any Vector3*
 ---@param maximum any Vector3*
 function GET_MODEL_DIMENSIONS(modelKey, minimum, maximum) end
@@ -28408,7 +28421,7 @@ function BLOCK_PICKUP_FROM_PLAYER_COLLECTION(p0, p1) end
 BlockPickupFromPlayerCollection = BLOCK_PICKUP_FROM_PLAYER_COLLECTION
 
 ---CREATE_OBJECT `0x62D7F2A8EC299D67` (OBJECT). Name known: traced. [Reference](docs/natives/OBJECT.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param coords vector3 Vector3
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
@@ -28523,7 +28536,7 @@ FixObjectFragment = FIX_OBJECT_FRAGMENT
 ---GET_CLOSEST_OBJECT_OF_TYPE `0xB6C9BC961EBC05DD` (OBJECT). Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---@param coords vector3 Vector3
 ---@param radius number float
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param isMission boolean BOOL
 ---@param p5 boolean BOOL
 ---@param p6 boolean BOOL
@@ -28598,12 +28611,13 @@ IsCommerceDataValid = IS_COMMERCE_DATA_VALID
 ---
 ---**Is door closed, from a server script**
 ---```lua
----RegisterCommand('isdoorclosed', function(player)
+----- door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
+---local function IsDoorClosed(player, door)
 ---    CreateThread(function()
----        local result = AwaitNative(player, 'IS_DOOR_CLOSED', 'DOOR')
+---        local result = AwaitNative(player, 'IS_DOOR_CLOSED', door)
 ---        print(result)
 ---    end)
----end, false)
+---end
 ---```
 ---@param door integer Hash64
 ---@return boolean # BOOL
@@ -28816,7 +28830,7 @@ function SET_PICKUP_NOT_LOOTABLE(p0, p1) end
 SetPickupNotLootable = SET_PICKUP_NOT_LOOTABLE
 
 ---VI_CREATE_OBJECT_ASYNC `0xB5D931480F975EE7` (OBJECT). Name known: traced. [Reference](docs/natives/OBJECT.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param coords vector3 Vector3
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
@@ -29123,12 +29137,13 @@ GetDoorIsFlagSet = _GET_DOOR_IS_FLAG_SET
 ---
 ---**Get door open ratio, from a server script**
 ---```lua
----RegisterCommand('getdooropenratio', function(player)
+----- door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
+---local function GetDoorOpenRatio(player, door)
 ---    CreateThread(function()
----        local result = AwaitNative(player, '_GET_DOOR_OPEN_RATIO', 'DOOR')
+---        local result = AwaitNative(player, '_GET_DOOR_OPEN_RATIO', door)
 ---        print(result)
 ---    end)
----end, false)
+---end
 ---```
 ---@param door integer Hash64
 ---@return number # float
@@ -29305,12 +29320,13 @@ IsDynamicObject = _IS_DYNAMIC_OBJECT
 ---
 ---**Is locked door, from a server script**
 ---```lua
----RegisterCommand('islockeddoor', function(player)
+----- door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
+---local function IsLockedDoor(player, door)
 ---    CreateThread(function()
----        local result = AwaitNative(player, '_IS_LOCKED_DOOR', 'DOOR')
+---        local result = AwaitNative(player, '_IS_LOCKED_DOOR', door)
 ---        print(result)
 ---    end)
----end, false)
+---end
 ---```
 ---@param door integer Hash64
 ---@return boolean # BOOL
@@ -29522,9 +29538,10 @@ SetDoorFlagEnabled = _SET_DOOR_FLAG_ENABLED
 ---
 ---**Set door lock state, from a server script**
 ---```lua
----RegisterCommand('setdoorlockstate', function(player)
----    InvokeNative(player, '_SET_DOOR_LOCK_STATE', 0 --[[ DOOR ]], 1)
----end, false)
+----- door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
+---local function SetDoorLockState(player, door)
+---    InvokeNative(player, '_SET_DOOR_LOCK_STATE', door, 1)
+---end
 ---```
 ---@param door integer Hash64
 ---@param lockState integer int
@@ -30650,7 +30667,7 @@ IsNavmeshLoadedInArea = IS_NAVMESH_LOADED_IN_AREA
 ---RegisterCommand('ispointonroad', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_POINT_ON_ROAD', { x = 215.0, y = -810.0, z = 30.7 }, vehicle)
 ---        print(result)
 ---    end)
@@ -32824,7 +32841,7 @@ IsPedSittingInAnyVehicle = IS_PED_SITTING_IN_ANY_VEHICLE
 ---RegisterCommand('ispedsittinginvehicle', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_PED_SITTING_IN_VEHICLE', ped, vehicle)
 ---        print(result)
 ---    end)
@@ -33810,7 +33827,7 @@ SetPedGroupMemberPassengerIndex = SET_PED_GROUP_MEMBER_PASSENGER_INDEX
 ---RegisterCommand('setpedintovehicle', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_PED_INTO_VEHICLE', ped, vehicle, 0)
 ---    end)
 ---end, false)
@@ -39717,7 +39734,7 @@ SetPlayerInvincible = SET_PLAYER_INVINCIBLE
 
 ---SET_PLAYER_MODEL `0x895CEAF912BFC7FF` (PLAYER). Name known: xbox-abi-reviewed. [Reference](docs/natives/PLAYER.md)
 ---@param playerIndex integer int
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param p2 boolean BOOL
 function SET_PLAYER_MODEL(playerIndex, modelKey, p2) end
 SetPlayerModel = SET_PLAYER_MODEL
@@ -46345,7 +46362,7 @@ HasCollisionForModelLoaded = HAS_COLLISION_FOR_MODEL_LOADED
 _HAS_FORCED_EVENT_PED = HAS_COLLISION_FOR_MODEL_LOADED
 
 ---HAS_MODEL_LOADED `0x622A2E49ED7C4747` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function HAS_MODEL_LOADED(modelKey) end
 HasModelLoaded = HAS_MODEL_LOADED
@@ -46395,25 +46412,25 @@ function IS_LOAD_SCENE_LOADED() end
 IsLoadSceneLoaded = IS_LOAD_SCENE_LOADED
 
 ---IS_MODEL_A_PED `0x292E82253C0F6216` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_MODEL_A_PED(modelKey) end
 IsModelAPed = IS_MODEL_A_PED
 
 ---IS_MODEL_A_VEHICLE `0xD21824F5CAB09D98` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_MODEL_A_VEHICLE(modelKey) end
 IsModelAVehicle = IS_MODEL_A_VEHICLE
 
 ---IS_MODEL_IN_CDIMAGE `0x8E930071290C4928` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_MODEL_IN_CDIMAGE(modelKey) end
 IsModelInCdimage = IS_MODEL_IN_CDIMAGE
 
 ---IS_MODEL_VALID `0xF848F103C6D37271` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_MODEL_VALID(modelKey) end
 IsModelValid = IS_MODEL_VALID
@@ -46585,7 +46602,21 @@ function REQUEST_IPL_HASH(iplKey) end
 RequestIplHash = REQUEST_IPL_HASH
 
 ---REQUEST_MODEL `0x9DB903CF05D701C5` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---
+---**Load a model by its name, from an in-game function**
+---```lua
+---local LoadModel = InGameFunction(function(name)
+---    if not IS_MODEL_VALID(name) then return false end
+---    REQUEST_MODEL(name, false)
+---    while not HAS_MODEL_LOADED(name) do Wait(0) end
+---    return true
+---end)
+---
+---RegisterCommand('loadairbus', function(player)
+---    LoadModel:run(player, 'airbus')
+---end, false)
+---```
+---@param modelKey integer|string Hash64
 ---@param unusedTrailingFlag boolean BOOL
 function REQUEST_MODEL(modelKey, unusedTrailingFlag) end
 RequestModel = REQUEST_MODEL
@@ -46654,7 +46685,7 @@ function SET_HD_AREA(coords, radius) end
 SetHdArea = SET_HD_AREA
 
 ---SET_MODEL_AS_NO_LONGER_NEEDED `0xD742B065B5269106` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 function SET_MODEL_AS_NO_LONGER_NEEDED(modelKey) end
 SetModelAsNoLongerNeeded = SET_MODEL_AS_NO_LONGER_NEEDED
 
@@ -46896,7 +46927,7 @@ function _IS_MEMBER_OF_ROBBERY_SITE(ped0, i1, b2) end
 IsMemberOfRobberySite = _IS_MEMBER_OF_ROBBERY_SITE
 
 ---_IS_MODEL_AN_OBJECT `0xF3059961D8B11E46` (STREAMING). Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function _IS_MODEL_AN_OBJECT(modelKey) end
 IsModelAnObject = _IS_MODEL_AN_OBJECT
@@ -47368,7 +47399,7 @@ FindScenarioOfTypeHash = FIND_SCENARIO_OF_TYPE_HASH
 ---RegisterCommand('getactivevehiclemissiontype', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_ACTIVE_VEHICLE_MISSION_TYPE', vehicle)
 ---        print(result)
 ---    end)
@@ -47604,7 +47635,7 @@ GetSequenceProgress = GET_SEQUENCE_PROGRESS
 ---RegisterCommand('getvehiclewaypointprogress', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_WAYPOINT_PROGRESS', vehicle)
 ---        print(result)
 ---    end)
@@ -47622,7 +47653,7 @@ GetVehicleWaypointProgress = GET_VEHICLE_WAYPOINT_PROGRESS
 ---RegisterCommand('getvehiclewaypointtargetpoint', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_WAYPOINT_TARGET_POINT', vehicle)
 ---        print(result)
 ---    end)
@@ -48069,7 +48100,7 @@ SetFleeingVehiclesUseSwitchedOffNodes = SET_FLEEING_VEHICLES_USE_SWITCHED_OFF_NO
 ---RegisterCommand('setmountedweapontarget', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_MOUNTED_WEAPON_TARGET', ped, ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 })
 ---    end)
 ---end, false)
@@ -48264,7 +48295,7 @@ TaskBark = TASK_BARK
 ---RegisterCommand('taskboatmission', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_BOAT_MISSION', ped, vehicle, vehicle, ped, { x = 215.0, y = -810.0, z = 30.7 }, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 1)
 ---    end)
 ---end, false)
@@ -48432,7 +48463,7 @@ TaskCower = TASK_COWER
 ---RegisterCommand('taskdriveby', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_DRIVE_BY', ped, ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 1.0, 1, true, 'FIRING_PATTERN')
 ---    end)
 ---end, false)
@@ -48468,7 +48499,7 @@ TaskEnterAnimScene = TASK_ENTER_ANIM_SCENE
 ---RegisterCommand('taskentervehicle', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_ENTER_VEHICLE', ped, vehicle, 5000, 0, 10.0, 0)
 ---    end)
 ---end, false)
@@ -48782,7 +48813,7 @@ TaskGoToCoordAnyMeans = TASK_GO_TO_COORD_ANY_MEANS
 ---RegisterCommand('taskgotocoordanymeansextraparams', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS', ped, { x = 215.0, y = -810.0, z = 30.7 }, 2.0, vehicle, true, 0.0 --[[ DRIVING_FLAGS ]], 1.0, 1.0, 1.0, 1, 1.0)
 ---    end)
 ---end, false)
@@ -49105,7 +49136,7 @@ TaskMelee = TASK_MELEE
 ---RegisterCommand('taskopenvehicledoor', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_OPEN_VEHICLE_DOOR', ped, vehicle, 1, 0, 10.0)
 ---    end)
 ---end, false)
@@ -49392,7 +49423,7 @@ _TASK_USE_WEAPON = TASK_SHOOT_WITH_WEAPON
 ---RegisterCommand('taskshuffletonextvehicleseat', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT', ped, vehicle, 1)
 ---    end)
 ---end, false)
@@ -49609,7 +49640,7 @@ TaskVehicleDriveStraightToPoint = TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT
 ---RegisterCommand('taskvehicledrivetocoord', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_DRIVE_TO_COORD', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 786603, 0 --[[ VEHICLE_MODEL ]], 1, 1.0, 1.0)
 ---    end)
 ---end, false)
@@ -49656,7 +49687,7 @@ TaskVehicleDriveWander = TASK_VEHICLE_DRIVE_WANDER
 ---RegisterCommand('taskvehicleescort', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_ESCORT', ped, vehicle, vehicle, 786603, 5.0, 0.0 --[[ MIN_HEIGHT_ABOVE_TERRAIN ]], 20.0)
 ---    end)
 ---end, false)
@@ -49714,7 +49745,7 @@ TaskVehicleFollowWaypointRecording = TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING
 ---RegisterCommand('taskvehiclegotonavmesh', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_GOTO_NAVMESH', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 0.0 --[[ BEHAVIOR_FLAG ]], 1.0)
 ---    end)
 ---end, false)
@@ -49735,7 +49766,7 @@ TaskVehicleGotoNavmesh = TASK_VEHICLE_GOTO_NAVMESH
 ---RegisterCommand('taskvehiclemission', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_MISSION', ped, vehicle, vehicle, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
 ---    end)
 ---end, false)
@@ -49759,7 +49790,7 @@ TaskVehicleMission = TASK_VEHICLE_MISSION
 ---RegisterCommand('taskvehiclemissioncoorstarget', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_MISSION_COORS_TARGET', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
 ---    end)
 ---end, false)
@@ -49783,7 +49814,7 @@ TaskVehicleMissionCoorsTarget = TASK_VEHICLE_MISSION_COORS_TARGET
 ---RegisterCommand('taskvehiclemissionpedtarget', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_MISSION_PED_TARGET', ped, vehicle, ped, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 5.0, 10.0, true)
 ---    end)
 ---end, false)
@@ -49807,7 +49838,7 @@ TaskVehicleMissionPedTarget = TASK_VEHICLE_MISSION_PED_TARGET
 ---RegisterCommand('taskvehiclepark', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_PARK', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 90.0, 0, 5.0, true)
 ---    end)
 ---end, false)
@@ -49863,7 +49894,7 @@ TaskVehicleShootAtPed = TASK_VEHICLE_SHOOT_AT_PED
 ---RegisterCommand('taskvehicletempaction', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_VEHICLE_TEMP_ACTION', ped, vehicle, 1, 1000)
 ---    end)
 ---end, false)
@@ -49948,7 +49979,7 @@ TaskWanderSwim = TASK_WANDER_SWIM
 ---RegisterCommand('taskwarppedintovehicle', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'TASK_WARP_PED_INTO_VEHICLE', ped, vehicle, 0)
 ---    end)
 ---end, false)
@@ -50015,7 +50046,7 @@ UseWaypointRecordingAsAssistedMovementRoute = USE_WAYPOINT_RECORDING_AS_ASSISTED
 ---RegisterCommand('vehiclewaypointplaybackgetispaused', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED', vehicle)
 ---        print(result)
 ---    end)
@@ -50033,7 +50064,7 @@ VehicleWaypointPlaybackGetIsPaused = VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED
 ---RegisterCommand('vehiclewaypointplaybackoverridespeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED', vehicle, 10.0)
 ---    end)
 ---end, false)
@@ -50050,7 +50081,7 @@ VehicleWaypointPlaybackOverrideSpeed = VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED
 ---RegisterCommand('vehiclewaypointplaybackpause', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_PAUSE', vehicle)
 ---    end)
 ---end, false)
@@ -50066,7 +50097,7 @@ VehicleWaypointPlaybackPause = VEHICLE_WAYPOINT_PLAYBACK_PAUSE
 ---RegisterCommand('vehiclewaypointplaybackresume', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_RESUME', vehicle)
 ---    end)
 ---end, false)
@@ -50082,7 +50113,7 @@ VehicleWaypointPlaybackResume = VEHICLE_WAYPOINT_PLAYBACK_RESUME
 ---RegisterCommand('vehiclewaypointplaybackusedefaultspeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED', vehicle)
 ---    end)
 ---end, false)
@@ -53121,7 +53152,7 @@ GetDisplayNameFromVehicleModel = GET_DISPLAY_NAME_FROM_VEHICLE_MODEL
 ---RegisterCommand('getdriverofvehicle', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_DRIVER_OF_VEHICLE', vehicle)
 ---        print(result)
 ---    end)
@@ -53187,7 +53218,7 @@ GetLandingGearState = GET_LANDING_GEAR_STATE
 ---RegisterCommand('getlastpedinvehicleseat', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_LAST_PED_IN_VEHICLE_SEAT', vehicle, 0)
 ---        print(result)
 ---    end)
@@ -53225,7 +53256,7 @@ GetNumberOfVehicleDoors = GET_NUMBER_OF_VEHICLE_DOORS
 ---RegisterCommand('getpedinvehicleseat', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_PED_IN_VEHICLE_SEAT', vehicle, 0)
 ---        print(result)
 ---    end)
@@ -53273,7 +53304,7 @@ GetRandomVehicleInSphere = GET_RANDOM_VEHICLE_IN_SPHERE
 ---RegisterCommand('gettraincarriage', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_TRAIN_CARRIAGE', vehicle, 1)
 ---        print(result)
 ---    end)
@@ -53306,7 +53337,7 @@ GetVehicleAttachedToCargobob = GET_VEHICLE_ATTACHED_TO_CARGOBOB
 ---RegisterCommand('getvehiclebodyhealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_BODY_HEALTH', vehicle)
 ---        print(result)
 ---    end)
@@ -53363,7 +53394,7 @@ GetVehicleDoorAngleRatio = GET_VEHICLE_DOOR_ANGLE_RATIO
 ---RegisterCommand('getvehicledoorlockstatus', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_DOOR_LOCK_STATUS', vehicle)
 ---        print(result)
 ---    end)
@@ -53381,7 +53412,7 @@ GetVehicleDoorLockStatus = GET_VEHICLE_DOOR_LOCK_STATUS
 ---RegisterCommand('getvehicleenginehealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_ENGINE_HEALTH', vehicle)
 ---        print(result)
 ---    end)
@@ -53405,7 +53436,7 @@ GetVehicleEnveffScale = GET_VEHICLE_ENVEFF_SCALE
 ---RegisterCommand('getvehicleestimatedmaxspeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_ESTIMATED_MAX_SPEED', vehicle)
 ---        print(result)
 ---    end)
@@ -53443,7 +53474,7 @@ GetVehicleLayoutHash = GET_VEHICLE_LAYOUT_HASH
 ---RegisterCommand('getvehiclemaxnumberofpassengers', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS', vehicle)
 ---        print(result)
 ---    end)
@@ -53483,7 +53514,7 @@ GetVehicleModelValue = GET_VEHICLE_MODEL_VALUE
 ---RegisterCommand('getvehiclenumberofpassengers', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_NUMBER_OF_PASSENGERS', vehicle)
 ---        print(result)
 ---    end)
@@ -53514,7 +53545,7 @@ GetVehicleNumOfBrokenOffParts = GET_VEHICLE_NUM_OF_BROKEN_OFF_PARTS
 ---RegisterCommand('getvehiclepetroltankhealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'GET_VEHICLE_PETROL_TANK_HEALTH', vehicle)
 ---        print(result)
 ---    end)
@@ -53625,7 +53656,7 @@ _IS_ENTITY_ATTACHED_TO_VEHICLE = IS_ENTITY_ATTACHED_TO_HANDLER_FRAME
 ---RegisterCommand('isentrypointforseatclear', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_ENTRY_POINT_FOR_SEAT_CLEAR', ped, vehicle, 0, true, true)
 ---        print(result)
 ---    end)
@@ -53675,7 +53706,7 @@ function IS_THIS_MODEL_A_BIKE(any0) end
 IsThisModelABike = IS_THIS_MODEL_A_BIKE
 
 ---IS_THIS_MODEL_A_BOAT `0xA48BC4EA86630383` (VEHICLE). Name known: xbox-abi-reviewed. [Reference](docs/natives/VEHICLE.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_THIS_MODEL_A_BOAT(modelKey) end
 IsThisModelABoat = IS_THIS_MODEL_A_BOAT
@@ -53706,7 +53737,7 @@ function IS_THIS_MODEL_A_QUADBIKE(any0) end
 IsThisModelAQuadbike = IS_THIS_MODEL_A_QUADBIKE
 
 ---IS_THIS_MODEL_A_TRAIN `0x3E120E8B03F73707` (VEHICLE). Name known: xbox-abi-reviewed. [Reference](docs/natives/VEHICLE.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@return boolean # BOOL
 function IS_THIS_MODEL_A_TRAIN(modelKey) end
 IsThisModelATrain = IS_THIS_MODEL_A_TRAIN
@@ -53758,7 +53789,7 @@ IsVehicleDoorDamaged = IS_VEHICLE_DOOR_DAMAGED
 ---RegisterCommand('isvehicledoorfullyopen', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_DOOR_FULLY_OPEN', vehicle, 0)
 ---        print(result)
 ---    end)
@@ -53798,7 +53829,7 @@ IsVehicleHighDetail = IS_VEHICLE_HIGH_DETAIL
 ---RegisterCommand('isvehicleinburnout', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_IN_BURNOUT', vehicle)
 ---        print(result)
 ---    end)
@@ -53816,7 +53847,7 @@ IsVehicleInBurnout = IS_VEHICLE_IN_BURNOUT
 ---RegisterCommand('isvehiclemodel', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_MODEL', vehicle, 'MODEL')
 ---        print(result)
 ---    end)
@@ -53835,7 +53866,7 @@ IsVehicleModel = IS_VEHICLE_MODEL
 ---RegisterCommand('isvehicleonallwheels', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_ON_ALL_WHEELS', vehicle)
 ---        print(result)
 ---    end)
@@ -53865,7 +53896,7 @@ IsVehicleSearchlightOn = IS_VEHICLE_SEARCHLIGHT_ON
 ---RegisterCommand('isvehicleseatfree', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_SEAT_FREE', vehicle, 0)
 ---        print(result)
 ---    end)
@@ -53909,7 +53940,7 @@ IsVehicleStolen = IS_VEHICLE_STOLEN
 ---RegisterCommand('isvehiclestopped', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_STOPPED', vehicle)
 ---        print(result)
 ---    end)
@@ -53939,7 +53970,7 @@ IsVehicleStuckOnRoof = IS_VEHICLE_STUCK_ON_ROOF
 ---RegisterCommand('isvehiclestucktimerup', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_STUCK_TIMER_UP', vehicle, 1, 1000)
 ---        print(result)
 ---    end)
@@ -53981,7 +54012,7 @@ IsVehicleWheelDestroyed = IS_VEHICLE_WHEEL_DESTROYED
 ---RegisterCommand('isvehiclewindowintact', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local result = AwaitNative(player, 'IS_VEHICLE_WINDOW_INTACT', vehicle, 0)
 ---        print(result)
 ---    end)
@@ -54011,7 +54042,7 @@ LowerForkliftForks = LOWER_FORKLIFT_FORKS
 ---RegisterCommand('modifyvehicletopspeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'MODIFY_VEHICLE_TOP_SPEED', vehicle, 1.0)
 ---    end)
 ---end, false)
@@ -54067,7 +54098,7 @@ RemoveVehicleUpsidedownCheck = REMOVE_VEHICLE_UPSIDEDOWN_CHECK
 ---RegisterCommand('removevehiclewindow', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'REMOVE_VEHICLE_WINDOW', vehicle, 0)
 ---    end)
 ---end, false)
@@ -54097,7 +54128,7 @@ RequestVehicleAsset = REQUEST_VEHICLE_ASSET
 ---RegisterCommand('requestvehiclehighdetailmodel', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'REQUEST_VEHICLE_HIGH_DETAIL_MODEL', vehicle)
 ---    end)
 ---end, false)
@@ -54113,7 +54144,7 @@ RequestVehicleHighDetailModel = REQUEST_VEHICLE_HIGH_DETAIL_MODEL
 ---RegisterCommand('resetvehiclestucktimer', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'RESET_VEHICLE_STUCK_TIMER', vehicle, 1)
 ---    end)
 ---end, false)
@@ -54167,7 +54198,7 @@ SetAircraftPilotSkillNoiseScalar = SET_AIRCRAFT_PILOT_SKILL_NOISE_SCALAR
 ---RegisterCommand('setallowvehicleexplodesoncontact', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT', vehicle, true)
 ---    end)
 ---end, false)
@@ -54221,7 +54252,7 @@ SetBikeOnStand = SET_BIKE_ON_STAND
 ---RegisterCommand('setboatanchor', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_BOAT_ANCHOR', vehicle, true)
 ---    end)
 ---end, false)
@@ -54250,7 +54281,7 @@ SetBoatIgnoreLandProbes = SET_BOAT_IGNORE_LAND_PROBES
 ---RegisterCommand('setboatlowlodanchordistance', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_BOAT_LOW_LOD_ANCHOR_DISTANCE', vehicle, 1.0)
 ---    end)
 ---end, false)
@@ -54274,7 +54305,7 @@ SetBoatRemainsAnchoredWhilePlayerIsDriver = SET_BOAT_REMAINS_ANCHORED_WHILE_PLAY
 ---RegisterCommand('setboatsinkswhenwrecked', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_BOAT_SINKS_WHEN_WRECKED', vehicle, true)
 ---    end)
 ---end, false)
@@ -54334,7 +54365,7 @@ SetDisableRandomTrainsThisFrame = SET_DISABLE_RANDOM_TRAINS_THIS_FRAME
 ---RegisterCommand('setdisablesuperdummy', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_DISABLE_SUPERDUMMY', vehicle, true)
 ---    end)
 ---end, false)
@@ -54351,7 +54382,7 @@ SetDisableSuperdummy = SET_DISABLE_SUPERDUMMY
 ---RegisterCommand('setdisablevehicleenginefires', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_DISABLE_VEHICLE_ENGINE_FIRES', vehicle, true)
 ---    end)
 ---end, false)
@@ -54368,7 +54399,7 @@ SetDisableVehicleEngineFires = SET_DISABLE_VEHICLE_ENGINE_FIRES
 ---RegisterCommand('setdisablevehiclepetroltankdamage', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE', vehicle, true)
 ---    end)
 ---end, false)
@@ -54385,7 +54416,7 @@ SetDisableVehiclePetrolTankDamage = SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE
 ---RegisterCommand('setdisablevehiclepetroltankfires', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_DISABLE_VEHICLE_PETROL_TANK_FIRES', vehicle, true)
 ---    end)
 ---end, false)
@@ -54408,7 +54439,7 @@ SetDontAllowPlayerToEnterVehicleIfLockedForPlayer = SET_DONT_ALLOW_PLAYER_TO_ENT
 ---RegisterCommand('setdoorallowedtobebrokenoff', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF', vehicle, 0, true)
 ---    end)
 ---end, false)
@@ -54444,7 +54475,7 @@ SetForceHdVehicle = SET_FORCE_HD_VEHICLE
 ---RegisterCommand('setforcevehicleenginedamagebybullet', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET', vehicle, true)
 ---    end)
 ---end, false)
@@ -54592,7 +54623,7 @@ SetTrailerLegsRaised = SET_TRAILER_LEGS_RAISED
 ---RegisterCommand('settraincruisespeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_TRAIN_CRUISE_SPEED', vehicle, 10.0)
 ---    end)
 ---end, false)
@@ -54609,7 +54640,7 @@ SetTrainCruiseSpeed = SET_TRAIN_CRUISE_SPEED
 ---RegisterCommand('settrainspeed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_TRAIN_SPEED', vehicle, 10.0)
 ---    end)
 ---end, false)
@@ -54626,7 +54657,7 @@ SetTrainSpeed = SET_TRAIN_SPEED
 ---RegisterCommand('settrainstopsforstations', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_TRAIN_STOPS_FOR_STATIONS', vehicle, true)
 ---    end)
 ---end, false)
@@ -54678,7 +54709,7 @@ _SET_VEHICLE_AI_FORCE_FRAG_SMASHING = SET_VEHICLE_ACT_AS_IF_HIGH_SPEED_FOR_FRAG_
 ---RegisterCommand('setvehicleaicanuseexclusiveseats', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS', vehicle, true)
 ---    end)
 ---end, false)
@@ -54701,7 +54732,7 @@ SetVehicleAlarm = SET_VEHICLE_ALARM
 ---RegisterCommand('setvehicleallowhomingmisslelockon', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON', vehicle, true)
 ---    end)
 ---end, false)
@@ -54738,7 +54769,7 @@ SetVehicleAutomaticallyAttaches = SET_VEHICLE_AUTOMATICALLY_ATTACHES
 ---RegisterCommand('setvehiclebodyhealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_BODY_HEALTH', vehicle, 1.0)
 ---    end)
 ---end, false)
@@ -54774,7 +54805,7 @@ _SET_VEHICLE_CAN_BE_COMMANDEERED = SET_VEHICLE_BURNOUT
 ---RegisterCommand('setvehiclecanbetargetted', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_CAN_BE_TARGETTED', vehicle, true)
 ---    end)
 ---end, false)
@@ -54797,7 +54828,7 @@ SetVehicleCanBeUsedByFleeingPeds = SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS
 ---RegisterCommand('setvehiclecanbevisiblydamaged', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED', vehicle, true)
 ---    end)
 ---end, false)
@@ -54814,7 +54845,7 @@ SetVehicleCanBeVisiblyDamaged = SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED
 ---RegisterCommand('setvehiclecanbreak', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_CAN_BREAK', vehicle, true)
 ---    end)
 ---end, false)
@@ -54889,7 +54920,7 @@ SetVehicleDensityMultiplierThisFrame = SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME
 ---RegisterCommand('setvehicledirtlevel', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DIRT_LEVEL', vehicle, 1.0)
 ---    end)
 ---end, false)
@@ -54918,7 +54949,7 @@ SetVehicleDisableTowing = SET_VEHICLE_DISABLE_TOWING
 ---RegisterCommand('setvehicledoorslocked', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOORS_LOCKED', vehicle, 1)
 ---    end)
 ---end, false)
@@ -54935,7 +54966,7 @@ SetVehicleDoorsLocked = SET_VEHICLE_DOORS_LOCKED
 ---RegisterCommand('setvehicledoorslockedforallplayers', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS', vehicle, true)
 ---    end)
 ---end, false)
@@ -54960,7 +54991,7 @@ SetVehicleDoorsLockedForPlayer = SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER
 ---RegisterCommand('setvehicledoorsshut', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOORS_SHUT', vehicle, true)
 ---    end)
 ---end, false)
@@ -54977,7 +55008,7 @@ SetVehicleDoorsShut = SET_VEHICLE_DOORS_SHUT
 ---RegisterCommand('setvehicledoorbroken', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOOR_BROKEN', vehicle, 0, true)
 ---    end)
 ---end, false)
@@ -54995,7 +55026,7 @@ SetVehicleDoorBroken = SET_VEHICLE_DOOR_BROKEN
 ---RegisterCommand('setvehicledoorcontrol', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOOR_CONTROL', vehicle, 0, 10, 45.0)
 ---    end)
 ---end, false)
@@ -55023,7 +55054,7 @@ SetVehicleDoorLatched = SET_VEHICLE_DOOR_LATCHED
 ---RegisterCommand('setvehicledooropen', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOOR_OPEN', vehicle, 0, true, true)
 ---    end)
 ---end, false)
@@ -55049,7 +55080,7 @@ SetVehicleDoorOpenForPathfinder = SET_VEHICLE_DOOR_OPEN_FOR_PATHFINDER
 ---RegisterCommand('setvehicledoorshut', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_DOOR_SHUT', vehicle, 0, true)
 ---    end)
 ---end, false)
@@ -55067,7 +55098,7 @@ SetVehicleDoorShut = SET_VEHICLE_DOOR_SHUT
 ---RegisterCommand('setvehicleenginecandegrade', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_ENGINE_CAN_DEGRADE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55084,7 +55115,7 @@ SetVehicleEngineCanDegrade = SET_VEHICLE_ENGINE_CAN_DEGRADE
 ---RegisterCommand('setvehicleenginehealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_ENGINE_HEALTH', vehicle, 100.0)
 ---    end)
 ---end, false)
@@ -55101,7 +55132,7 @@ SetVehicleEngineHealth = SET_VEHICLE_ENGINE_HEALTH
 ---RegisterCommand('setvehicleengineon', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_ENGINE_ON', vehicle, true, true, true)
 ---    end)
 ---end, false)
@@ -55119,7 +55150,7 @@ SetVehicleEngineOn = SET_VEHICLE_ENGINE_ON
 ---```lua
 ---RegisterCommand('setvehicleexclusivedriver', function(player)
 ---    CreateThread(function()
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
 ---        InvokeNative(player, 'SET_VEHICLE_EXCLUSIVE_DRIVER', vehicle, ped, 0)
 ---    end)
@@ -55138,7 +55169,7 @@ SetVehicleExclusiveDriver = SET_VEHICLE_EXCLUSIVE_DRIVER
 ---RegisterCommand('setvehicleexplodesonhighexplosiondamage', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55161,7 +55192,7 @@ SetVehicleExtendedRemovalRange = SET_VEHICLE_EXTENDED_REMOVAL_RANGE
 ---RegisterCommand('setvehiclefixed', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_FIXED', vehicle)
 ---    end)
 ---end, false)
@@ -55202,7 +55233,7 @@ SetVehicleGravity = SET_VEHICLE_GRAVITY
 ---RegisterCommand('setvehiclehandbrake', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_HANDBRAKE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55219,7 +55250,7 @@ SetVehicleHandbrake = SET_VEHICLE_HANDBRAKE
 ---RegisterCommand('setvehiclehasbeenownedbyplayer', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER', vehicle, true)
 ---    end)
 ---end, false)
@@ -55242,7 +55273,7 @@ SetVehicleHasMutedSirens = SET_VEHICLE_HAS_MUTED_SIRENS
 ---RegisterCommand('setvehiclehasstrongaxles', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_HAS_STRONG_AXLES', vehicle, true)
 ---    end)
 ---end, false)
@@ -55259,7 +55290,7 @@ SetVehicleHasStrongAxles = SET_VEHICLE_HAS_STRONG_AXLES
 ---RegisterCommand('setvehiclehasunbreakablelights', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS', vehicle, true)
 ---    end)
 ---end, false)
@@ -55295,7 +55326,7 @@ SetVehicleIndicatorLights = SET_VEHICLE_INDICATOR_LIGHTS
 ---RegisterCommand('setvehicleindividualdoorslocked', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED', vehicle, 0, 1)
 ---    end)
 ---end, false)
@@ -55313,7 +55344,7 @@ SetVehicleIndividualDoorsLocked = SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED
 ---RegisterCommand('setvehicleinfluenceswantedlevel', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_INFLUENCES_WANTED_LEVEL', vehicle, true)
 ---    end)
 ---end, false)
@@ -55336,7 +55367,7 @@ SetVehicleInteriorlight = SET_VEHICLE_INTERIORLIGHT
 ---RegisterCommand('setvehicleisconsideredbyplayer', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_IS_CONSIDERED_BY_PLAYER', vehicle, true)
 ---    end)
 ---end, false)
@@ -55359,7 +55390,7 @@ SetVehicleIsRacing = SET_VEHICLE_IS_RACING
 ---RegisterCommand('setvehicleisstolen', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_IS_STOLEN', vehicle, true)
 ---    end)
 ---end, false)
@@ -55382,7 +55413,7 @@ SetVehicleIsWanted = SET_VEHICLE_IS_WANTED
 ---RegisterCommand('setvehiclekeepengineonwhenabandoned', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED', vehicle, true)
 ---    end)
 ---end, false)
@@ -55399,7 +55430,7 @@ SetVehicleKeepEngineOnWhenAbandoned = SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED
 ---RegisterCommand('setvehiclelights', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_LIGHTS', vehicle, 1)
 ---    end)
 ---end, false)
@@ -55423,7 +55454,7 @@ _SET_VEHICLE_LIGHTS_FORCED_OFF = SET_VEHICLE_LIGHT_MULTIPLIER
 ---RegisterCommand('setvehiclelimitspeedwhenplayerinactive', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55440,7 +55471,7 @@ SetVehicleLimitSpeedWhenPlayerInactive = SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INA
 ---RegisterCommand('setvehiclelodmultiplier', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_LOD_MULTIPLIER', vehicle, 1.5)
 ---    end)
 ---end, false)
@@ -55510,7 +55541,7 @@ SetVehicleOutOfControl = SET_VEHICLE_OUT_OF_CONTROL
 ---RegisterCommand('setvehiclepetroltankhealth', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_PETROL_TANK_HEALTH', vehicle, 100.0)
 ---    end)
 ---end, false)
@@ -55568,7 +55599,7 @@ SetVehicleSiren = SET_VEHICLE_SIREN
 ---RegisterCommand('setvehiclestaysfrozenwhencleanedup', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP', vehicle, true)
 ---    end)
 ---end, false)
@@ -55585,7 +55616,7 @@ SetVehicleStaysFrozenWhenCleanedUp = SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP
 ---RegisterCommand('setvehiclesteerbias', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_STEER_BIAS', vehicle, 1.0)
 ---    end)
 ---end, false)
@@ -55602,7 +55633,7 @@ SetVehicleSteerBias = SET_VEHICLE_STEER_BIAS
 ---RegisterCommand('setvehiclestopinstantlywhenplayerinactive', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55619,7 +55650,7 @@ SetVehicleStopInstantlyWhenPlayerInactive = SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAY
 ---RegisterCommand('setvehiclestrong', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_STRONG', vehicle, true)
 ---    end)
 ---end, false)
@@ -55655,7 +55686,7 @@ SetVehicleTurretSpeedThisFrame = SET_VEHICLE_TURRET_SPEED_THIS_FRAME
 ---RegisterCommand('setvehicletyrescanburst', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_TYRES_CAN_BURST', vehicle, true)
 ---    end)
 ---end, false)
@@ -55686,7 +55717,7 @@ SetVehicleTyreFixed = SET_VEHICLE_TYRE_FIXED
 ---RegisterCommand('setvehicleundriveable', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_UNDRIVEABLE', vehicle, true)
 ---    end)
 ---end, false)
@@ -55703,7 +55734,7 @@ SetVehicleUndriveable = SET_VEHICLE_UNDRIVEABLE
 ---RegisterCommand('setvehiclewheelscanbreak', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_WHEELS_CAN_BREAK', vehicle, true)
 ---    end)
 ---end, false)
@@ -55720,7 +55751,7 @@ SetVehicleWheelsCanBreak = SET_VEHICLE_WHEELS_CAN_BREAK
 ---RegisterCommand('setvehiclewheelscanbreakoffwhenblowup', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP', vehicle, true)
 ---    end)
 ---end, false)
@@ -55774,7 +55805,7 @@ StartVehicleAlarm = START_VEHICLE_ALARM
 ---RegisterCommand('stopbringingvehicletohalt', function(player)
 ---    CreateThread(function()
 ---        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_IN', ped, false)
+---        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
 ---        InvokeNative(player, 'STOP_BRINGING_VEHICLE_TO_HALT', vehicle)
 ---    end)
 ---end, false)
@@ -57208,7 +57239,7 @@ function _IS_VEHICLE_PICK_UP_ROPE_READY(vehicle0) end
 IsVehiclePickUpRopeReady = _IS_VEHICLE_PICK_UP_ROPE_READY
 
 ---_IS_VEHICLE_PRESET_ITEM_FOR_KEY `0x68495DFA15517D68` (VEHICLE). Name known: vise:proposed. [Reference](docs/natives/VEHICLE.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param variantKey integer|string Hash32
 ---@return boolean # BOOL
 function _IS_VEHICLE_PRESET_ITEM_FOR_KEY(modelKey, variantKey) end
@@ -57221,7 +57252,7 @@ function _IS_VEHICLE_READY_FOR_USE(entity0) end
 IsVehicleReadyForUse = _IS_VEHICLE_READY_FOR_USE
 
 ---_IS_VEHICLE_RECORD_ITEM_FOR_KEY `0xD6AEBF3B054E328C` (VEHICLE). Name known: vise:proposed. [Reference](docs/natives/VEHICLE.md)
----@param modelKey integer Hash64
+---@param modelKey integer|string Hash64
 ---@param variantKey integer|string Hash32
 ---@return boolean # BOOL
 function _IS_VEHICLE_RECORD_ITEM_FOR_KEY(modelKey, variantKey) end

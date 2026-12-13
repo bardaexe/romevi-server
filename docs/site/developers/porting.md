@@ -33,13 +33,14 @@ Read [How a ROME VI resource works](index.md) first if you have not.
 | `RegisterKeyMapping` | The same words in the **server** script; the key raises a server event |
 | A `while true do Wait(0)` loop: keys, drawing, distances | An in-game function, or a slow loop on the server when it knows enough |
 | `DisableControlAction` every frame | `DisableControls(player, controls)` |
-| `RequestModel` and a wait loop | `Preload(player, { models = { ... } }):await()` |
+| `RequestModel` and a wait loop | `Preload(player, { models = { 'name', ... } }):await()` |
 | `SendNUIMessage`, `SetNuiFocus`, `RegisterNUICallback` | The same three in the **server** script, with the player. The page does not change |
 | oxmysql, mysql-async | Built in: `MySQL.query`, `insert`, `scalar`, `update`, `transaction`. The database is SQLite |
 | KVP, ACEs, `onResourceStart`/`Stop`, `playerJoining`, `playerDropped` | The same |
 | spawnmanager | `SpawnPlayer(player, x, y, z, heading)`, then `romevi:playerSpawned` |
 | `SetEntityCoords(PlayerPedId(), ...)` | `SetEntityCoords(player, x, y, z)` |
-| CfxLua: `` `adder` ``, `a += 1`, `a?.b` | Lua 5.4: `GetHashKey('adder')`, `a = a + 1`, `a and a.b` |
+| CfxLua: `` `adder` ``, `a += 1`, `a?.b` | Lua 5.4: `GetHashKey('adder')`, `a = a + 1`, `a and a.b` (a 32-bit hash: for a model, see below) |
+| `GetHashKey(model)` for `CreateVehicle`, `RequestModel`, `GetEntityModel` comparisons | The model's name itself, or `GetModelKey(name)`: GTA VI's model keys are 64-bit |
 | Entity handles are numbers | Handles are strings from a native, for one player's game. `nil` is no entity |
 | State bags | A table in the server script |
 | `data_file`, `stream/`, maps, loading screens | Not there: resources stream no game assets |
@@ -53,6 +54,14 @@ ROME VI translates none of GTA V's:
 - GTA V's `adder`, `WEAPON_PISTOL`, `prop_*` model names and `mp_*` animation dictionaries do
   not exist in GTA VI. Weapons are `WEAPONSPEC_` names
   (`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`); models are GTA VI's 64-bit keys.
+- **A model is its name or its 64-bit key, never `GetHashKey`.** `GetHashKey` (and CfxLua's
+  `` `name` ``) give the name's 32-bit hash, as in FiveM: right for weapons, relationship groups
+  and controls. Model natives (`REQUEST_MODEL`, `IS_MODEL_VALID`, `HAS_MODEL_LOADED`,
+  `GET_ENTITY_MODEL`...) and `CreateVehicle`, `CreatePed`, `CreateObject` take GTA VI's 64-bit
+  model key: give the name itself (`CreateVehicle('airbus', ...)`) or
+  [`GetModelKey('airbus')`](ref:function/GetModelKey). A 32-bit hash where a model key goes is
+  simply the wrong key: nothing maps one to the other, and the game finds no such model. Compare
+  `GetEntityModel(car) == GetModelKey('airbus')`, not `== GetHashKey('airbus')`.
 - Many natives share a name with GTA V's, and some of those take other arguments. GTA V's
   `CREATE_VEHICLE` does not exist in GTA VI. Look each native up in the reference.
 - `TaskPlayAnim` flags are GTA VI's own `eAnimFlags`. GTA V's values are passed as they are,
