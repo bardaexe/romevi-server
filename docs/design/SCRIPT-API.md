@@ -586,15 +586,15 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:explosion` | resources | `World.OnExplosion(fn(explosion))` | `explosion = { type, position, scale, owner, weapon, projectile, vehicle, reporter }`. |
 | `romevi:fire` | resources | `World.OnFire(fn(fire))` | `fire = { position, owner, player, vehicle, weapon, reporter }`. |
 | `romevi:leftVehicle` | resources | `Vehicle.OnLeft(fn(vehicle, player, seat))` |  |
-| `romevi:pedDamaged` | resources | `Ped.OnDamaged(fn(ped, hit))` | `hit = { attacker, weapon, damage, health, bone }`. |
-| `romevi:pedDied` | resources | `Ped.OnDied(fn(ped, death))` | `death = { killer, weapon }`; `killer` is a `Player`, a `Ped` or nil. |
+| `romevi:pedDamaged` | resources | `Ped.OnDamaged(fn(ped, hit))` | `hit = { attacker, weapon, damage, health, bone, part }`. |
+| `romevi:pedDied` | resources | `Ped.OnDied(fn(ped, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player`, a `Ped` or nil. |
 | `romevi:pedLeftVehicle` | resources | `Vehicle.OnPedLeft(fn(vehicle, ped, seat))` |  |
 | `romevi:pedTaskEnded` | resources | `Ped.OnTaskEnded(fn(ped, task, number))` |  |
 | `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
 | `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
 | `romevi:pickupRespawned` | resources | `Pickup.OnRespawned(fn(pickup))` |  |
-| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))` | `hit = { attacker, weapon, damage, health, bone, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
-| `romevi:playerDied` | resources | `Player.OnDied(fn(player, death))` | `death = { killer, weapon }`; `killer` is a `Player` or nil. |
+| `romevi:playerDamaged` | resources | `Player.OnDamaged(fn(player, hit))` | `hit = { attacker, weapon, damage, health, bone, part, cause }`; `attacker` is a `Player`, a `Ped` or nil. |
+| `romevi:playerDied` | resources | `Player.OnDied(fn(player, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player` or nil. |
 | `romevi:playerSpawned` | resources | `Player.OnSpawned(fn(player))` | The token is not handed over. |
 | `romevi:projectile` | resources | `World.OnProjectile(fn(player, projectile))` | `projectile = { id, weapon, position, velocity }`. |
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
@@ -752,8 +752,9 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
 | `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
-| `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
-| `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon }`: `killer` a `Player`, a `Ped` or nil. |
+| `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, part, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
+| `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
+<!-- bone: the game's bone tag (a joaat hash of the bone's name), 0 unknown. part: 'head', 'neck', 'torso', 'pelvis', 'leftArm', 'rightArm', 'leftHand', 'rightHand', 'leftLeg', 'rightLeg', 'leftFoot', 'rightFoot', or nil; the server names it from the tag. A death's bone and part are the killing blow's. -->
 
 #### 3.1.1 Profiles
 
@@ -890,8 +891,8 @@ who simulates the ped carries it out. Each returns `true`, or `false, reason` (`
 
 | Hook | Handler | When |
 | --- | --- | --- |
-| `Ped.OnDamaged(fn)` | `fn(ped, hit)` | The server lowered its health. `hit = { attacker, weapon, damage, health, bone }`. |
-| `Ped.OnDied(fn)` | `fn(ped, death)` | It died. `death = { killer, weapon }`. |
+| `Ped.OnDamaged(fn)` | `fn(ped, hit)` | The server lowered its health. `hit = { attacker, weapon, damage, health, bone, part }`. |
+| `Ped.OnDied(fn)` | `fn(ped, death)` | It died. `death = { killer, weapon, bone, part }`. |
 | `Ped.OnTaskEnded(fn)` | `fn(ped, task, number)` | Its task ended: the task's name and its number, as `ped:GetTask()` gives them. |
 
 ### 3.5 `Object`
