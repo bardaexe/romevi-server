@@ -380,6 +380,7 @@ impl Session {
                     pages.reconnected();
                     crate::world::clear();
                     crate::fight::clear();
+                    crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     scripts.reconnected();
                     self.set_status(Status::Online {
@@ -436,8 +437,11 @@ fn turn(
     }
     crate::world::orders(events);
     crate::fight::orders(events);
-    // This player's shots, with the server's time of what the game shows.
-    let shots = crate::fight::reports(seen.unwrap_or(0));
+    crate::blasts::orders(events);
+    // This player's shots, and what exploded, was launched or caught fire here, with the
+    // server's time of what the game shows.
+    let mut shots = crate::fight::reports(seen.unwrap_or(0));
+    shots.extend(crate::blasts::claims(seen.unwrap_or(0)));
     if !shots.is_empty() {
         match connection.push_all(&shots) {
             Ok(_) => {}

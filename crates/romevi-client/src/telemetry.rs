@@ -83,6 +83,13 @@ pub(crate) mod act {
     pub const JUMP: u16 = 10;
     pub const CLIMB: u16 = 11;
     pub const RAGDOLL: u16 = 14;
+    /// The player launched a projectile (`arg`: its speed, metres a second).
+    pub const LAUNCH: u16 = 15;
+    /// An explosion went off in this game and was claimed (`arg`: its type).
+    pub const EXPLOSION: u16 = 16;
+    /// A fire started in this game and was claimed (`arg`: 0 the ground, 1 the player, 2 a
+    /// shared vehicle, 3 anything else).
+    pub const FIRE: u16 = 17;
 }
 
 /// Decision codes (`docs/telemetry.md`).
@@ -92,6 +99,18 @@ pub(crate) mod decision {
     pub const RESPAWN: u16 = 3;
     pub const HIT_REFUSED: u16 = 4;
     pub const POSITION_SET: u16 = 7;
+    /// An explosion shown by order (`entity`: who is blamed; `value`: its scale; `code`: its
+    /// type).
+    pub const EXPLOSION: u16 = 11;
+    /// A copy of another player's projectile flown by order (`value`: its speed).
+    pub const PROJECTILE: u16 = 12;
+    /// A fire started by order (`entity`: the player burning, or who lit it; `code`: 0 the
+    /// ground, 1 a player, 2 a shared vehicle).
+    pub const FIRE: u16 = 13;
+    /// Claims the server refused (`code`: its reason).
+    pub const EXPLOSION_REFUSED: u16 = 14;
+    pub const PROJECTILE_REFUSED: u16 = 15;
+    pub const FIRE_REFUSED: u16 = 16;
 }
 
 /// One record, without its time.

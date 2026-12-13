@@ -49,6 +49,20 @@ pub fn pose_of(image: &Image, ped: u64) -> Option<Pose> {
     decode(&block)
 }
 
+/// Where any entity is (a vehicle, an object, a projectile), by its address: the same block as a
+/// ped's, whatever its kind. Checked statically for peds only; for the others it is the hooks'
+/// best guess until the game confirms it (`docs/design/GAME-HOOKS.md` section 7).
+pub fn position_of(image: &Image, entity: u64) -> Option<[f32; 3]> {
+    if !plausible(entity) {
+        return None;
+    }
+    let mut block = [0u8; POSE_LEN];
+    if !image.read_into(entity + POSE, &mut block) || !(2..=5).contains(&block[0]) {
+        return None;
+    }
+    decode(&block).map(|pose| pose.position)
+}
+
 /// Decode a pose block: forward vector at 32/36, position at 64/68/72 with 32-metre sectors at 76/78.
 pub fn decode(block: &[u8; POSE_LEN]) -> Option<Pose> {
     let f32_at = |at: usize| f32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));

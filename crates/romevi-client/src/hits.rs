@@ -9,9 +9,13 @@
 //!   funnel) become [`fight::report`]s: the ray, the weapon and the player hit. The amount the
 //!   game computed is never sent; the server decides it;
 //! - [`expect`] lets the damage of a server order through (`fight::tick` runs inside
-//!   `hooks::ordered`, and a pass covers damage the game applies a little later).
+//!   `hooks::ordered`, and a pass covers damage the game applies a little later);
+//! - explosions, fires and projectile set-ups go to [`crate::blasts`], which claims the ones
+//!   that started here; the local player's explosion and fire damage is withheld, the server's
+//!   to decide (phase 3).
 //!
-//! Damage the local player takes from their own surroundings stays the game's.
+//! Damage the local player takes from their own surroundings (a fall, drowning) stays the
+//! game's.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -31,6 +35,15 @@ const PASS_FRAMES: u64 = 30;
 const PASS_DAMAGES: u32 = 4;
 /// Shots or hits kept from one frame; more are dropped.
 const PER_FRAME: usize = 32;
+/// Names the game may give the weapon of explosion and fire damage (the previous game's, and
+/// this build's naming of them). Which it uses is to be confirmed in the game; until then the
+/// policy also withholds by timing (`Policy::blast_near`).
+const BLAST_WEAPONS: [&str; 4] = [
+    "WEAPON_EXPLOSION",
+    "WEAPON_FIRE",
+    "WEAPONSPEC_EXPLOSION",
+    "WEAPONSPEC_FIRE",
+];
 
 /// The stand-ins as last seen: address to player.
 static STAND_INS: Mutex<BTreeMap<u64, PlayerId>> = Mutex::new(BTreeMap::new());
@@ -43,12 +56,13 @@ pub(crate) fn install(image: &Image) {
                 tracing::warn!("game hook refused: {name} at +{site:#x}");
             }
             hooks::with_policy(|policy| {
-                policy.observe = Observe {
-                    damage: true,
-                    shot: true,
-                    ..Observe::default()
-                };
+                policy.observe = Observe::ALL;
                 policy.harmless_stand_ins = true;
+                policy.withhold_blasts = true;
+                policy.blast_weapons = BLAST_WEAPONS
+                    .iter()
+                    .map(|name| romevi_session::natives::joaat(name))
+                    .collect();
             });
             hooks::enable(true);
             tracing::info!(
@@ -77,11 +91,12 @@ pub(crate) struct Struck {
     pub point: [f32; 3],
 }
 
-/// Once a frame, inside the framework's script scope on the game's main thread.
+/// Once a frame, inside the framework's script scope on the game's main thread. `me` is this
+/// player's server id.
 ///
 /// # Safety
 /// As `romevi_game::hooks::entity_address`.
-pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>) {
+pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<PlayerId>) {
     if !hooks::installed() {
         return;
     }
@@ -102,6 +117,7 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>) {
     }
     let mut shots = Vec::new();
     let mut struck = Vec::new();
+    let mut blasts = Vec::new();
     for event in events {
         match event {
             Event::Shot(shot) if local != 0 && shot.shooter == local => {
@@ -127,9 +143,19 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>) {
                     });
                 }
             }
+            Event::Explosion { .. } | Event::Fire { .. } | Event::Projectile(_) => {
+                blasts.push(event);
+            }
             _ => {}
         }
     }
+    // A launch that could not be measured leaves from the player along the camera.
+    let fallback = reading.and_then(|me| {
+        let (_, direction) = me.camera?;
+        let [x, y, z] = me.position;
+        Some(([x, y, z + 1.0], direction))
+    });
+    crate::blasts::observe(image, &blasts, local, me, fallback);
     if let Ok(mut stand_ins) = STAND_INS.lock() {
         *stand_ins = known;
     }

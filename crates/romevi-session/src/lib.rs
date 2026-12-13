@@ -81,7 +81,9 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// only. A player's state gained its model, its health's maximum and more action flags, and lost
 /// the wanted level. `romevi:world` (schema 2) also carries the server's population and
 /// telemetry settings. Fights: a game reports its shots (`fight.shot`), the server orders
-/// damage and deaths (`romevi:damage`, `romevi:refused`). Protocols 12 and 13 never shipped: a game and a server talk only when
+/// damage and deaths (`romevi:damage`, `romevi:refused`). Explosions, projectiles and fire: a
+/// game claims them ([`blast`]: `blast.explosion`, `blast.projectile`, `blast.fire`), the server
+/// orders them (`romevi:explosion`, `romevi:projectile`, `romevi:fire`, `romevi:blastRefused`). Protocols 12 and 13 never shipped: a game and a server talk only when
 /// both are 14.
 pub const VERSION: &str = "14";
 pub mod datagram;

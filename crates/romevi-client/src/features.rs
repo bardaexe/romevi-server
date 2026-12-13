@@ -52,9 +52,12 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         _ => None,
     };
     // SAFETY: as above.
-    unsafe { crate::hits::tick(image, reading.as_ref()) };
-    // The orders' damage goes through the game hooks' policy.
-    romevi_game::hooks::ordered(|| crate::fight::tick(&game, me));
+    unsafe { crate::hits::tick(image, reading.as_ref(), me) };
+    // The orders' damage, explosions and fires go through the game hooks' policy.
+    romevi_game::hooks::ordered(|| {
+        crate::fight::tick(&game, me);
+        crate::blasts::tick(&game, me);
+    });
     crate::telemetry::frame(session, reading.as_ref());
 }
 

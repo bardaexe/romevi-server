@@ -1,8 +1,8 @@
 # Server authority: the server manages, the games simulate
 
-Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), and phase
-1's server side with the game's orders; the game's hit reports wait for the engine hooks (see
-"Built" under section 7). Nothing after phase 1 is built. This replaces the first version of this page
+Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), phase 1
+with the engine hooks feeding the game's hit reports, and phase 3 (explosions, projectiles,
+fire) on the server and in the game, untried in the game (see "Built" under section 7). This replaces the first version of this page
 (commit 6e13172), which had the server check and model far more than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
@@ -309,6 +309,22 @@ damage and death as orders on the push streams, and the events `romevi:playerDam
 `romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/fight.rs`). Waiting: the game's hit reports, which
 the engine hooks feed (branch `game-hooks`).
+
+Phase 3, within protocol 14: a game claims what exploded, was launched or caught fire in it
+(`blast.explosion`, `blast.projectile`, `blast.fire`; `romevi-session/src/blast.rs`); the
+server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
+`SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`), orders
+the other games in range to show it (`romevi:explosion` within 400 m, `romevi:projectile` near
+the path, `romevi:fire` within 250 m), and computes the damage from distance with its table by
+explosion type (`romevi-server/src/blasts/kinds.rs`), judged at the claimer's time within the
+rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
+phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
+`romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the
+game (`romevi-client/src/blasts.rs`): claims from the hooks, copies of projectiles from the
+thrower's stand-in, the orders carried out, and the local player's explosion and fire damage
+withheld for the server's. Vehicles: a claim may name a shared vehicle by id, and
+`Shared::vehicle_claim` in `blasts/orders.rs` is where the registry (phase 2) decides it; until
+then any id is passed on.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.
