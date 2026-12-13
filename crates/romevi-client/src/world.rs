@@ -37,6 +37,10 @@ enum Order {
 
 static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 static DONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// When an order that waits was last logged, so a wait shows in the log every few seconds,
+/// not every frame.
+static WAIT_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+const WAIT_LOG_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn read(event: &Event) -> Option<Order> {
     let number = |value: &Value| value.as_f64().filter(|n| n.is_finite());
@@ -67,6 +71,10 @@ pub fn orders(events: &[Event]) {
         return;
     };
     for order in events.iter().filter_map(read) {
+        match &order {
+            Order::Spawn { .. } => tracing::info!("the server orders a spawn"),
+            Order::Teleport { .. } => tracing::info!("the server orders a teleport"),
+        }
         if orders.len() == KEPT {
             orders.pop_front();
         }
@@ -163,7 +171,12 @@ pub unsafe fn tick(image: &Image) {
             (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
             // Not in the world yet: the same order is tried again next frame.
             (Err(error), order) => {
-                tracing::debug!("an order of the server waits: {error}");
+                if let Ok(mut logged) = WAIT_LOGGED.lock()
+                    && logged.is_none_or(|at| at.elapsed() >= WAIT_LOG_EVERY)
+                {
+                    *logged = Some(std::time::Instant::now());
+                    tracing::info!("an order of the server waits: {error}");
+                }
                 if let Ok(mut orders) = ORDERS.lock()
                     && orders.len() < KEPT
                 {
