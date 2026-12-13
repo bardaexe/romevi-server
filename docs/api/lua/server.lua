@@ -1143,6 +1143,17 @@ function SetPedMaxHealth(ped, max) end
 ---@param group integer The group's hash.
 function SetPedRelationshipGroupHash(ped, group) end
 
+---Sets a player's health: the server's word, ordered to the games as damage is.
+---
+---In the game's units, at most the player's maximum, at once and past the regeneration limit. At 0
+---the player dies (nobody's kill; `romevi:playerDied` follows). An error for a player not here or
+---dead: `SpawnPlayer` brings them back. Players have no armour the server keeps yet.
+---
+---See: ref:function/GetPlayerHealth, ref:event/romevi:playerDied
+---@param player integer The player's server id.
+---@param health number
+function SetPlayerHealth(player, health) end
+
 ---Sets a player alight: they burn for 6 s, 12 points a second.
 ---@param player integer The player's server id.
 ---@param owner? integer The player blamed.
@@ -1196,6 +1207,16 @@ function SetResourceKvp(key, value) end
 ---@param player integer The player's server id, or -1 for everyone.
 ---@param text string? 2 to 128 characters; nil clears it.
 function SetRichPresence(player, text) end
+
+---Keeps a model out of the shared streets while this resource runs, or lets it back.
+---
+---Checked at once: a game's proposal of a pedestrian or car with this model is refused, a car
+---with its people. Every resource's refusals count; a resource's go when it stops.
+---
+---See: ref:event/romevi:streetEntity
+---@param model integer The game's model key (not 0).
+---@param allowed boolean `false` keeps it out.
+function SetStreetModelAllowed(model, allowed) end
 
 ---Calls a function once, after a delay.
 ---@param ms integer The delay in milliseconds.

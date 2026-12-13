@@ -21,7 +21,7 @@ Create a server on the portal (Servers > New server) and put its license key in
 `server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
 one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
 `server.cfg` from the folder it runs in, or else from next to the program;
-`--config <file>` names another.
+`romevi-server serve --config <file>` runs another.
 
 The example binds loopback until the owner changes `endpoint_add_tcp` and
 `endpoint_add_udp`. Open both configured ports on the host and provider firewall.
@@ -142,6 +142,11 @@ What resources set, from a server script:
 | `AddSafeZone(name, x, y, z, radius)` | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
 | `RemoveSafeZone(name)` | Removes it |
 | `GetPlayerHealth(player)` | The health the server keeps, in the game's units |
+| `SetPlayerHealth(player, health)` | Sets it (the game's units, at most the player's maximum), at once and past the regeneration limit; ordered to the games as damage is. At 0 the player dies (nobody's kill, `romevi:playerDied` follows); a dead player is refused (`SpawnPlayer` brings them back). There is no armour for players yet |
+
+A rule belongs to the resource that set it last, and goes back to the default when that resource
+stops (a weapon's damage to the table, friendly fire on, its teams and zones removed); rules its
+`onResourceStop` handler sets are not taken.
 
 And what they hear, with `source` the player hurt:
 
@@ -312,6 +317,9 @@ What resources set and do, from a server script:
 | `StartFire(x, y, z[, owner])` | A fire on the ground |
 | `SetPlayerOnFire(player[, owner])` | Sets a player alight |
 
+As for fights, a rule belongs to the resource that set it last and goes back to the default when
+that resource stops; an explosion or fire it ordered stays.
+
 A report that is refused is shown only in the game that made it, and hurts no player. What
 resources hear, with `source` the player whose game reported it (0 for the server's own):
 
@@ -341,7 +349,8 @@ so is a newer one.
 
 Resources create peds (NPCs) and objects (props, doors, pickups) on the server, and every player
 shares them: they live in the same registry as vehicles, with ids from 1048576, a simulating
-game, generations and removal. There is no shared street population: only what resources make.
+game, generations and removal. The streets' own pedestrians and cars are shared too, but they
+come from the players' games, not from resources ("Shared streets" below).
 
 **Peds.** The game of the nearest player within 150 m simulates a ped and keeps it until that
 player is 80 m away; a ped in a vehicle goes with the vehicle's game. That game moves it, runs
@@ -409,7 +418,7 @@ set ped_dead_remove_seconds 60
 | `TaskEnterVehicle(ped, vehicle, timeout, seat)` | The seat is its at once (refused when taken); it gets in |
 | `TaskLeaveVehicle(ped, vehicle, flags)` | It gives the seat up and gets out (a player's id: as for vehicles) |
 | `SetPedIntoVehicle(ped, vehicle, seat)` | Seated at once (a player's id: as for vehicles) |
-| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation of the game's: dictionary and clip names, GTA V's flags (looping 1, hold the last frame 2, secondary 32 and others of the same name; upper body 16 is not available), and a duration in ms (-1: the clip's own length). The blends are the game's own |
+| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation of the game's: dictionary and clip names, the game's own animation flags (`eAnimFlags`: looping 1, hold the last frame 2, not interruptable 4, additive 8; GTA V's values are not translated), and a duration in ms (-1: the clip's own length). The blends are the game's own |
 | `TaskCombatPed(ped, target)` | It fights a player (by id) or a ped |
 | `GetPedTask(ped)` | Its task's name, number, and whether it ended |
 | `CreateObject(model, x, y, z)` / `CreateObjectNoOffset(...)` | A physical prop |
@@ -441,8 +450,9 @@ again unless it ended.
 
 `examples/resources/[examples]/compound` puts three guards on patrol in their own group (they
 hate players), a door locked until the last guard falls, and two pickups nobody can take while
-a guard stands; `/compound` sets it up again. Its coordinates and the door's model are
-placeholders: set them for a place in the map.
+a guard stands; `/compound` sets it up again. Its coordinates and all its models (the guards',
+the gate's and the pickups') are placeholders: set the coordinates for a place in the map and
+each model to a GTA VI model name. Nothing translates GTA V's names.
 
 **What is not done in the game yet.** A ped's weapon is given with the game's own give task
 and an animation played with its one animation native, whose argument block is mapped from the
@@ -471,9 +481,13 @@ server shares them, so two players standing together see one crowd, not two.
   scaled by `population_crowd` and `population_traffic`; `street_player_peds` (48) and
   `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0 turns
   the sharing off: each game's streets are its own again, as before.
-- **Who simulates them.** The game that proposed one, then, by the usual rules, the game that
-  populates the cell it is in. Cars come with their drivers, and the simulating game has a
-  driver drive about.
+- **Who simulates them.** The game that proposed one at first. Where players stand together,
+  the server spreads them over the crowd's games: one goes to a game within 150 m that
+  simulates at least 4 fewer entities, still under its `street_player_*` limits, 16 at most
+  every 100 ms, so each game of a crowd simulates about as many as the others and nothing flips
+  back and forth. One whose game went away (or more than 80 m from a pedestrian, 200 m from a
+  car) goes to the least-loaded game near it, the cell's populator first when as loaded. Cars
+  come with their drivers, and the simulating game has a driver drive about.
 - **Gone.** One of them leaves the world 5 seconds after no player in the world is within 250 m
   (pedestrians) or 300 m (cars), and a dead pedestrian or a wreck after `ped_dead_remove_seconds`.
 - **Players and the streets.** A player who takes a street car's wheel pulls its driver out, and
@@ -481,6 +495,31 @@ server shares them, so two players standing together see one crowd, not two.
 - **Resources** hear of the streets' own only when a player deals with one (seats, deaths,
   wrecks), not of their coming and going: there are many. `GetEntityPopulationType(entity)` is
   `5` for one of them.
+- **Keeping models out.** `SetStreetModelAllowed(model, false)` keeps a model (the game's
+  64-bit model key) out of the streets, `SetStreetModelAllowed(model, true)` lets it back; the
+  refusal lasts while the resource runs (any resource refusing a model keeps it out). For a finer rule, handle
+  `romevi:streetEntity` and call `CancelEvent()`: it is raised for each pedestrian and car a
+  game proposes (`source` is that player), unless its model is refused already, with
+  `{model, kind = 'ped' | 'vehicle', position = {x, y, z}}`. It runs on the resources' thread
+  for every proposal, so keep the handler short, and leave it out when the model list is
+  enough: with no handler the event is not raised. A refused car takes its people with it, and
+  a refused driver or passenger its car. The proposing game deletes what was refused, so
+  nobody sees it.
+
+```lua
+-- A model the server's owner does not want in the streets: the game's 64-bit model key, as
+-- romevi:entityCreated and GetEntityModel report it.
+local unwanted = 0x1234ABCD5678EF00
+SetStreetModelAllowed(unwanted, false)
+
+-- No traffic on the airfield.
+AddEventHandler('romevi:streetEntity', function(entity)
+  local x, y = entity.position[1], entity.position[2]
+  if entity.kind == 'vehicle' and x > 1000.0 and x < 1600.0 and y > -3300.0 and y < -2900.0 then
+    CancelEvent()
+  end
+end)
+```
 
 ```cfg
 set street_cell_peds 12
@@ -493,16 +532,16 @@ set street_player_vehicles 32
 does, each walking, proposing what "its population" made and reporting what it simulates
 (`romevi-server` `streets/load.rs`; release build, one desktop CPU core counted):
 
-| Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | groups of 4, 600 m apart | 160 | 171 µs | 2.7 % | 7.6 KB/s | 10.5 KB/s | 251 | 126 |
-| 32 | groups of 4 | 640 | 165 µs | 10.5 % | 10.0 KB/s | 14.9 KB/s | 1318 | 165 |
-| 64 | groups of 4 | 1280 | 145 µs | 18.5 % | 10.0 KB/s | 14.7 KB/s | 2048 (the cap) | 128 |
-| 128 | groups of 4 | 2560 | 165 µs | 42.1 % | 9.2 KB/s | 13.6 KB/s | 2048 (the cap) | 64 |
-| 8 | all within 100 m | 160 | 122 µs | 2.0 % | 2.2 KB/s | 6.7 KB/s | 82 | 82 |
-| 32 | all within 100 m | 640 | 89 µs | 5.7 % | 1.1 KB/s | 14.5 KB/s | 85 | 85 |
-| 64 | all within 100 m | 1280 | 114 µs | 14.6 % | 0.9 KB/s | 21.5 KB/s | 88 | 87 |
-| 128 | all within 100 m | 2560 | 200 µs | 51.3 % | 0.8 KB/s | 21.4 KB/s | 85 | 85 |
+| Players | Where | Syncs a second | Server time a sync | Of it under the world's lock | Of one core | Lock held | In, a player | Out, a player | Street entities | Entities a view |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | groups of 4, 600 m apart | 160 | 170 µs | 64 µs | 2.7 % | 1.0 % | 11.6 KB/s | 16.3 KB/s | 269 | 135 |
+| 32 | groups of 4 | 640 | 201 µs | 88 µs | 12.8 % | 5.6 % | 11.6 KB/s | 17.5 KB/s | 1340 | 168 |
+| 64 | groups of 4 | 1280 | 178 µs | 81 µs | 22.8 % | 10.4 % | 11.6 KB/s | 17.1 KB/s | 2048 (the cap) | 128 |
+| 128 | groups of 4 | 2560 | 152 µs | 56 µs | 39.0 % | 14.3 % | 10.0 KB/s | 14.4 KB/s | 2048 (the cap) | 64 |
+| 8 | all within 100 m | 160 | 183 µs | 48 µs | 2.9 % | 0.8 % | 10.0 KB/s | 19.8 KB/s | 118 | 116 |
+| 32 | all within 100 m | 640 | 165 µs | 34 µs | 10.6 % | 2.2 % | 3.2 KB/s | 19.9 KB/s | 103 | 101 |
+| 64 | all within 100 m | 1280 | 159 µs | 30 µs | 20.3 % | 3.9 % | 2.8 KB/s | 21.8 KB/s | 108 | 107 |
+| 128 | all within 100 m | 2560 | 164 µs | 31 µs | 41.9 % | 8.0 % | 1.5 KB/s | 21.9 KB/s | 103 | 100 |
 
 The time is measured inside the server's sync handler and includes waiting for the world's
 lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
@@ -512,10 +551,12 @@ most the 64 nearest players, so what a player receives levels off near 21 KB/s h
 near; what a player sends is its own state and up to 16 reports of what its game simulates.
 Limits seen: the streets' 2048 entities fill at 16 separate groups of players (more groups each
 get fewer); a crowd's streets are as full as one game's population, since one game populates the
-cells around it; every sync takes the one world lock, so at 128 players half a core goes to
-syncs and the lock is the next ceiling.
+cells around it. One sync at a time holds the world's lock, so its share of the time ("lock
+held") is the ceiling: at 128 players it is held 8 to 14 % of the time. A view is made after
+the lock is let go, so the rest of a sync runs side by side on the CPU's cores.
 
-The console's `status` shows what syncs cost on your server.
+The console's `status` shows what syncs cost on your server, and how much of it is under the
+world's lock.
 
 **Not tried in the game.** How the game is asked for its own pedestrians and cars (it gives no
 list of them: a game looks around its player with `GET_CLOSEST_PED` and `GET_CLOSEST_VEHICLE`),
@@ -630,7 +671,7 @@ files { 'data/items.json' }      -- now sent to players too
 The server says so each time such a resource starts:
 
 ```text
-resource  warn: hud runs 2 client scripts in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them
+resource  warning: hud runs 2 client scripts in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them
 ```
 
 It is a compatibility mode, not the way to build a resource: what runs in a player's game
@@ -693,7 +734,8 @@ allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as con
 commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
 the rest take effect at once, and each line is shown as it runs. Lines only read at
 start (`endpoint_add_tcp`, `set license_key`...) are refused with a note; a file cannot
-leave server.cfg's folder or nest more than 8 deep. CLI options override settings. server.cfg is the only start list; a
+leave server.cfg's folder or nest more than 8 deep. Settings come only from server.cfg and the
+console; the program takes none. server.cfg is the only start list; a
 server with no `ensure` lines starts without resources. The `resources/` folder
 is yours and is not tracked by git.
 
@@ -754,6 +796,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set directory_endpoint "ip:port"` | A server list to advertise to | restart |
 | `set world_weather hash` | The weather at start | restart |
 | `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `voice_radius` |
+| `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
@@ -763,11 +806,27 @@ no other files. The console takes the same commands while the server runs, where
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8) | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
+| `set master_directory on\|off` | The central host only: run the server list on this server too (off) | restart |
+| `set launcher_files "folder"`, `set game_files "folder"` | The central host only: the release files it serves, folders beside server.cfg ([Discovery](#discovery-and-launcher-downloads)) | restart |
 | `set name "value"` | Any other name is a variable for resources (`GetConvar`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
 (`hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`); on the console it is refused
 the same way and the old value stays. `unset name` puts one back to its default.
+
+The program itself takes no settings. `romevi-server` (or `romevi-server serve`) runs
+server.cfg from the folder it runs in, else from next to the program; `romevi-server serve
+--config <file>` runs another .cfg file instead (FiveM's `+exec <file>`), and that file's folder holds `resources`
+and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
+writes starter files, `auth-key` and `profiles` read the account database, `inspect --server
+<ip:port>` lists who is on a server, and `directory --listen <ip:port>` runs a server list on its
+own (a separate service with no server.cfg). Earlier builds also took `--listen`,
+`--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory`,
+`--blocked-names`, `--master-directory`, `--launcher-files` and `--game-files`: they are gone,
+and each is the server.cfg command above (`endpoint_add_tcp`, `endpoint_add_udp`,
+`sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
+`set directory_endpoint`, `add_blocked_name`, `set master_directory`, `set launcher_files`,
+`set game_files`).
 
 ## The console
 
@@ -1290,7 +1349,7 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 Back up the `db` folder while the server is stopped (or use an SQLite-aware
 backup). The world stores its own identity and clock/weather configuration.
 
-The shared world's population (`--world-population`, `set world_population`)
+The shared world's population (`set world_population`)
 and the fights between players' worlds (hostiles, hits, whose game runs the
 police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
@@ -1321,11 +1380,11 @@ being repaired.
 Set `directory_endpoint` to advertise an account-backed
 server. The directory verifies the public game endpoint before listing it and
 removes expired registrations. A central account server can enable the embedded
-directory with `--master-directory`. Every server signs players in with
+directory with `set master_directory on`. Every server signs players in with
 their portal account; characters and each server's economy remain separate.
 
-On the central host, pass both `--launcher-files` and `--game-files` to enable
-read-only release downloads on the game TCP port. The launcher checks signed
+On the central host, set both `launcher_files` and `game_files` (folders beside
+server.cfg) to enable read-only release downloads on the game TCP port. The launcher checks signed
 `/Launcher/latest.json` and `/GameFile/latest.json` manifests and verifies artifact
 hashes. Upload versioned artifacts first and their signed manifests last.
 Keep the publishing private key off the host and outside source repositories.

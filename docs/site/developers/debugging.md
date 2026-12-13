@@ -19,12 +19,13 @@ The console prints each line with the time, a topic and the message:
 ```text
 12:04:31  resource  shops started
 12:04:40  script    shops · loaded 42 items
-12:05:02  script    error: shops/playerJoining: runtime error: shops/server.lua:88: attempt to compare nil with number
+12:05:02  script    error: shops/playerJoining: server.lua line 88: attempt to compare nil with number
 ```
 
 - `print` in a script writes a `script` line, `<resource> · <text>`.
 - An error in a handler names the resource and the event (`shops/playerJoining`), then the
-  file and the line. An error at start reads `server.lua line 88: ...` on a `resource` line.
+  file and the line as an error at start does: `server.lua line 88: ...` (at start, on a
+  `resource` line). A thread's error names `thread`, a page's callback `nui callback <name>`.
 - A resource that cannot start says why and the others start anyway. `resources` on the
   console lists every resource with its state or its reason.
 

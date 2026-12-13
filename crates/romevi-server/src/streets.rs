@@ -16,8 +16,9 @@
 //!   cells others populate: there, it shows the others' copies. The server answers
 //!   `romevi:street` `{accepted: [[reference, entity], ...], refused: [[reference, code],
 //!   ...]}`, and an accepted one is an entity like any other ([`Origin::Street`]), simulated by
-//!   the game that proposed it until the registry's rules hand it over (the cell's populator
-//!   first).
+//!   the game that proposed it until the registry's rules hand it over: where games stand
+//!   together, to the least loaded of them ([`entities::SPREAD_MARGIN`]), so that one game does
+//!   not simulate a whole crowd's streets.
 //! - **Acceptance.** A proposal is refused ([`Refusal`] codes) unless: the game's player is in
 //!   the world and within [`REACH`] of it ([`Refusal::TooFar`]); the cell is the game's
 //!   ([`Refusal::NotYours`]); its state is one ([`Refusal::State`]); no entity of its kind is
@@ -34,7 +35,7 @@
 //! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
 //!   out (the seat is the player's), and the car becomes theirs, as one they brought in
 //!   ([`entities::MAX_PROPOSED`]).
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
@@ -67,6 +68,8 @@ pub(crate) const DEFAULT_PLAYER_PEDS: u16 = 48;
 pub(crate) const DEFAULT_PLAYER_VEHICLES: u16 = 32;
 
 const STREETS: &str = "romevi:streets";
+/// Put to the resources for each proposal, cancellable: `{model, kind, position}`.
+pub(crate) const STREET_ENTITY: &str = "romevi:streetEntity";
 const ANSWER: &str = "romevi:street";
 
 /// Within this of a player, one of the streets' own is still needed: a little past where the
@@ -342,7 +345,91 @@ fn settle_one(
     Ok(id)
 }
 
+/// A game's proposals, while the resources are asked about them.
+#[derive(Debug)]
+pub(crate) struct Asked {
+    pub player: PlayerId,
+    pub connection: u64,
+    pub proposals: Vec<Ambient>,
+}
+
+/// The references among `proposals` that go with `refused` ones: a car refused takes its
+/// people with it, and a person refused in a car takes the car (and so its other people).
+fn with_their_cars(proposals: &[Ambient], refused: &mut BTreeSet<u32>) {
+    let cars: BTreeSet<u32> = proposals
+        .iter()
+        .filter_map(|p| p.seat.map(|(car, _)| (p.reference, car)))
+        .filter(|(person, _)| refused.contains(person))
+        .map(|(_, car)| car)
+        .collect();
+    refused.extend(cars);
+    let people: Vec<u32> = proposals
+        .iter()
+        .filter(|p| p.seat.is_some_and(|(car, _)| refused.contains(&car)))
+        .map(|p| p.reference)
+        .collect();
+    refused.extend(people);
+}
+
 impl Shared {
+    /// `SetStreetModelAllowed(model, allowed)` from `resource`: a model it keeps out of the
+    /// streets, or lets back. `None`: every model it refused (it stopped).
+    pub(crate) fn set_street_model_allowed(
+        &self,
+        resource: &str,
+        model: Option<u64>,
+        allowed: bool,
+    ) {
+        let mut models = self.street_models.lock().unwrap_or_else(|e| e.into_inner());
+        match (model, allowed) {
+            (Some(model), false) => {
+                models.entry(model).or_default().insert(resource.to_owned());
+            }
+            (Some(model), true) => {
+                if let Some(refusers) = models.get_mut(&model) {
+                    refusers.remove(resource);
+                    if refusers.is_empty() {
+                        models.remove(&model);
+                    }
+                }
+            }
+            (None, _) => models.retain(|_, refusers| {
+                refusers.remove(resource);
+                !refusers.is_empty()
+            }),
+        }
+    }
+
+    /// Whether a resource keeps `model` out of the streets.
+    pub(crate) fn street_model_refused(&self, model: u64) -> bool {
+        self.street_models
+            .lock()
+            .is_ok_and(|models| models.contains_key(&model))
+    }
+
+    /// `romevi:streetEntity` for each of `asked`'s proposals a resource has not refused by
+    /// model already.
+    pub(crate) fn street_events(&self, asked: &Asked) -> Vec<(u32, Event)> {
+        asked
+            .proposals
+            .iter()
+            .filter(|p| !self.street_model_refused(p.model))
+            .filter_map(|p| {
+                let kind = Kind::from_code(p.kind)?;
+                let event = Event::new(
+                    STREET_ENTITY,
+                    vec![json!({
+                        "model": p.model as i64,
+                        "kind": kind.name(),
+                        "position": p.position,
+                    })],
+                )
+                .ok()?;
+                Some((p.reference, event))
+            })
+            .collect()
+    }
+
     /// How full the streets may be: the owner's limits, scaled by the population they set.
     pub(crate) fn street_limits(&self) -> Limits {
         let world = self.world_settings();
@@ -365,8 +452,8 @@ impl Shared {
         }
     }
 
-    /// `street.propose` from `member`'s game: settled at once (the resources are not asked),
-    /// answered `romevi:street`.
+    /// `street.propose` from `member`'s game: put to the resources (`romevi:streetEntity`, each
+    /// cancellable), then settled and answered `romevi:street`.
     pub(crate) fn propose_street(
         &self,
         member: &Requester,
@@ -375,16 +462,69 @@ impl Shared {
         if proposals.is_empty() || proposals.len() > MAX_STREET_PROPOSALS {
             return Err(Error::BadFrame);
         }
+        let asked = Asked {
+            player: member.id,
+            connection: member.connection,
+            proposals: proposals.to_vec(),
+        };
+        match self.resources.get() {
+            Some(service) => {
+                if let Err(asked) = service.street(asked) {
+                    let busy = asked
+                        .proposals
+                        .iter()
+                        .map(|p| Answer::Refused(p.reference, Refusal::Busy))
+                        .collect();
+                    self.answer_street(asked.player, busy);
+                }
+            }
+            None => self.settle_street(asked, &BTreeSet::new()),
+        }
+        Ok(())
+    }
+
+    /// Settle `asked` once the resources answered: `cancelled` are the references a
+    /// `romevi:streetEntity` handler cancelled. A model a resource refused with
+    /// `SetStreetModelAllowed` is refused too, and a car goes with its people.
+    pub(crate) fn settle_street(&self, asked: Asked, cancelled: &BTreeSet<u32>) {
         let limits = self.street_limits();
-        let answers = {
+        let mut refused: BTreeSet<u32> = cancelled.clone();
+        refused.extend(
+            asked
+                .proposals
+                .iter()
+                .filter(|p| self.street_model_refused(p.model))
+                .map(|p| p.reference),
+        );
+        with_their_cars(&asked.proposals, &mut refused);
+        let kept: Vec<Ambient> = asked
+            .proposals
+            .iter()
+            .filter(|p| !refused.contains(&p.reference))
+            .copied()
+            .collect();
+        let mut answers = Vec::new();
+        if !kept.is_empty() {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             let at = self
-                .member_at(&lobby, member.id, member.connection)
+                .member_at(&lobby, asked.player, asked.connection)
                 .ok()
                 .flatten()
                 .filter(|_| limits.on());
-            settle(&mut lobby.entities, member.id, at, proposals, limits)
-        };
+            answers = settle(&mut lobby.entities, asked.player, at, &kept, limits);
+        }
+        answers.extend(
+            asked
+                .proposals
+                .iter()
+                .filter(|p| refused.contains(&p.reference))
+                .map(|p| Answer::Refused(p.reference, Refusal::Resource)),
+        );
+        self.answer_street(asked.player, answers);
+    }
+
+    /// `romevi:street` to `player`'s game.
+    fn answer_street(&self, player: PlayerId, answers: Vec<Answer>) {
         let (mut accepted, mut refused) = (Vec::new(), Vec::new());
         for answer in answers {
             match answer {
@@ -397,10 +537,9 @@ impl Shared {
             ANSWER,
             vec![json!({"accepted": accepted, "refused": refused})],
         ) {
-            decisions.order([member.id], &event);
+            decisions.order([player], &event);
         }
         self.send(decisions);
-        Ok(())
     }
 }
 

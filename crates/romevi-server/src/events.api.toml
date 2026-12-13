@@ -91,6 +91,23 @@ fields = [
 see = ["ref:function/CancelEvent", "ref:event/romevi:entityCreated"]
 
 [[event]]
+name = "romevi:streetEntity"
+summary = "A player's game proposes one of the streets' own pedestrians or cars. `CancelEvent()` keeps it out."
+description = """
+Raised only when a resource handles it, for each proposal whose model no resource keeps out with
+`SetStreetModelAllowed`. A car refused takes its people with it, and the other way round; the
+game deletes what was refused.
+"""
+source = "the player"
+cancellable = true
+fields = [
+  { name = "model", type = "integer", doc = "The model key." },
+  { name = "kind", type = "string", doc = "`vehicle` or `ped`." },
+  { name = "position", type = "number[]", doc = "`{x, y, z}`." },
+]
+see = ["ref:function/CancelEvent", "ref:function/SetStreetModelAllowed"]
+
+[[event]]
 name = "romevi:enteringVehicle"
 summary = "A player asks for a seat in a shared vehicle. `CancelEvent()` refuses it."
 description = "Asked after the server's own checks: the seat is free, the doors unlocked, the player within 10 m."

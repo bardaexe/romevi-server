@@ -88,5 +88,5 @@ The program has a few commands of its own, run from a terminal in the server's f
 | --- | --- |
 | `romevi-server init [--directory <folder>]` | Writes `server.cfg` and `permissions.cfg` if they are missing |
 | `romevi-server auth-key` | Prints the server's sign-in public key |
-| `romevi-server profiles` | Lists the player profiles in the account database |
+| `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
 | `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot |

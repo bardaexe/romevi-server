@@ -124,16 +124,10 @@ for index, at in ipairs(SPAWNS) do
     AddSafeZone(name, at.x, at.y, at.z, SPAWN_ZONE_RADIUS)
     AddNoBlastZone(name, at.x, at.y, at.z, SPAWN_ZONE_RADIUS)
 end
-
--- Fight rules belong to the server and outlive the resource: take them back on stop.
-AddEventHandler('onResourceStop', function(name)
-    if name ~= GetCurrentResourceName() then return end
-    for index in ipairs(SPAWNS) do
-        RemoveSafeZone('koth-spawn-' .. index)
-        RemoveNoBlastZone('koth-spawn-' .. index)
-    end
-end)
 ```
+
+The zones, like every fight and blast rule, belong to the resource that set them: they go when
+it stops, with nothing to undo in `onResourceStop`.
 
 Nobody in a safe zone is hurt by a player or hurts one, and no explosion, launch or fire is
 taken in a no-blast zone.

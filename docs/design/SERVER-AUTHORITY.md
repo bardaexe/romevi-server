@@ -449,9 +449,50 @@ while the server remembered all it listed, so past 64 near players the deltas br
 dropped the connection), now a view lists the 64 nearest.
 
 Not done: interest between players is still pair by pair (at 128 players it is 16 thousand
-distances a round, cheap beside the views); a crowd's streets are simulated by the one game that
-populates them (its reports take turns, 16 a sync); the game side is untried, in particular how
-a game finds its own population.
+distances a round, cheap beside the views); the game side is untried, in particular how a game
+finds its own population.
+
+Phase 5 follow-ups. **A crowd's streets are spread over its games** (`Registry::choose`): one
+of the streets' own goes from its game to a game within `SIMULATE_RADIUS` that simulates at
+least `SPREAD_MARGIN` (4) fewer entities and is under its `street_player_*` limit for the kind
+(a car with its driver counts both), at most `SPREAD_PER_ROUND` (16) such hand-overs a round.
+The margin is the hysteresis: a hand-over narrows the gap by one or two, so it never reverses
+the next round. One whose simulator is gone or out of reach goes to the least-loaded game near
+it (the cell's populator when as loaded, then the nearest); when every game near is at its
+limit, to the nearest as before. Each game of a crowd now reports its share, not one game all
+of them 16 a sync. Only populating stays with one game a cell. Finding the players near an
+entity uses a grid of the players for the round instead of walking them all. **Resources can keep street
+entities out** (section 3.5's "resources can refuse", for the streets): `SetStreetModelAllowed(model,
+allowed)` keeps a model out while the resource runs, checked at once; and `romevi:streetEntity`
+`{model, kind, position}`, cancellable, is raised for each proposal whose model is not refused,
+only when a resource handles it (`Runtime::listens`). The proposals then go through the
+resources' thread before they are settled, as a vehicle's proposal does; a refused car takes its
+people with it and the other way round, answered `Refusal::Resource` (4), and the game deletes
+what was refused.
+
+**The world's lock, measured and shortened.** Timing the steps of a sync at 128 players showed
+the view (choosing what it carries and encoding it) took most of the time under the lock, and
+waiting for the lock most of the rest; the simulator rule's search of players near each entity
+and expiring were small. Now: the lock is held only to take what the view may carry
+(`views::candidates`: the entities in reach, packed, and the players' poses); the view is made
+after it is let go, under the viewer's own lock (`Seat::viewer` is an `Arc<Mutex<Viewer>>`, taken
+alone or under the world's, never the other way round). An entity entry's size is counted, not
+written (`entity_entry_size`), and once per entity; only the 64 players a view lists are packed;
+the simulator rule's relevance checks use the round's grid of players (`Nearby`). The load
+measurement now also reports the time under the lock (`Load::held`, and the console's
+`status`). At 128 players, before and after (same desktop, same test): groups of 4, 238 µs a
+sync and 61 % of a core, then 152 µs, 39 % and 56 µs under the lock (held 14 % of the time);
+all within 100 m, 378 µs and 97 %, then 164 µs, 42 % and 31 µs under the lock (8 %). The
+earlier table's lower numbers are from before the crowd's simulation was spread: each game of a
+crowd now reports its share, so the server reads more reports (in, a player: 0.8 then 1.4 KB/s
+in a crowd). Not done: one lock still covers the world; splitting the registry from the players
+was not clearly safe and was left.
+
+**A resource's rules go with it.** The fight rules (weapon damage, friendly fire, teams, safe
+zones) and the blast rules (explosion types, their damage, projectiles, fire, no-blast zones)
+each remember the resource that set them last (`fights::Owners`); when it stops, they go back
+to the defaults (`Shared::resource_stopped`). Rules its `onResourceStop` handler sets are not
+taken; an explosion or fire it orders is.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

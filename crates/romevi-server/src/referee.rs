@@ -6,7 +6,8 @@
 //!
 //! - `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}`: the target's
 //!   health is now `health` (the game's units); `dead` when it died. Sent to the target's game,
-//!   the attacker's, and every game that has the target in view.
+//!   the attacker's, and every game that has the target in view. A resource's
+//!   `SetPlayerHealth` is ordered the same way, with no attacker and no damage.
 //! - `romevi:refused` `{target, code}`: to the shooter, a hit the server did not take, and why
 //!   (`fights::Refusal`).
 //!
@@ -233,6 +234,53 @@ impl Shared {
         Ok(())
     }
 
+    /// A resource's `SetPlayerHealth`: player `id`'s health is `health` (the game's units, at
+    /// most their maximum), ordered to the games that see them as damage is; at 0 they die,
+    /// nobody's kill, and resources hear of it. Refused for a player not here or dead.
+    pub(crate) fn set_player_health(&self, id: PlayerId, health: f32) -> Result<(), &'static str> {
+        let mut decisions = Decisions::default();
+        {
+            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let seat = lobby
+                .seats
+                .get_mut(&id)
+                .filter(|seat| seat.left.is_none())
+                .ok_or("no such player")?;
+            let (health, killed) = seat
+                .standing
+                .set(health, Instant::now())
+                .ok_or("dead (SpawnPlayer brings them back), or not a number")?;
+            let watchers = watchers(&lobby, id, id);
+            if let Ok(event) = Event::new(
+                DAMAGE,
+                vec![json!({
+                    "target": id.get(),
+                    "attacker": 0,
+                    "weapon": 0,
+                    "damage": 0.0,
+                    "health": health,
+                    "dead": killed,
+                    "bone": 0,
+                })],
+            ) {
+                decisions.order(watchers, &event);
+            }
+            if killed {
+                died(
+                    &mut decisions,
+                    id,
+                    Death {
+                        killer: None,
+                        weapon: 0,
+                    },
+                    None,
+                );
+            }
+        }
+        self.send(decisions);
+        Ok(())
+    }
+
     /// A death the player's own game reported (its world killed them): ordered to the games
     /// that see them, and told to resources.
     pub(crate) fn reported_death(&self, player: PlayerId, death: Death) {
@@ -273,7 +321,11 @@ pub(crate) fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) 
         lobby
             .seats
             .iter()
-            .filter(|(_, seat)| seat.viewer.shown().contains(&target))
+            .filter(|(_, seat)| {
+                seat.viewer
+                    .lock()
+                    .is_ok_and(|viewer| viewer.shown().contains(&target))
+            })
             .map(|(id, _)| *id),
     );
     watchers.sort();
@@ -356,6 +408,72 @@ mod tests {
             }
         }
         panic!("no order came");
+    }
+
+    #[test]
+    fn a_resource_sets_a_player_s_health_and_the_games_are_ordered_it() {
+        let server = Server::bind(ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        let listener = server.listener.try_clone().unwrap();
+        let shared = Arc::clone(&server.shared);
+        thread::spawn(move || {
+            for socket in listener.incoming().flatten() {
+                let shared = Arc::clone(&shared);
+                thread::spawn(move || {
+                    let _ = shared.serve(socket);
+                });
+            }
+        });
+        let mut game = Connection::join(server.local_addr().unwrap(), "player", "").unwrap();
+        game.report_loaded(0).unwrap();
+        game.synchronize(0, 1, Some(pose(0.0))).unwrap();
+        let stream = game.listen().unwrap();
+        let id = game.player_id;
+        assert!(
+            server
+                .shared
+                .set_player_health(romevi_session::PlayerId::new(999), 50.0)
+                .is_err()
+        );
+        // Down to 60, then up to all of it (200, the most) at once: a resource's word is not
+        // held to the regeneration limit, and the game's reports sent before it had the order
+        // do not undo it.
+        for (set, health) in [(60.0, 60.0), (5000.0, 200.0)] {
+            server.shared.set_player_health(id, set).unwrap();
+            let (name, order) = order(&stream);
+            assert_eq!(name, super::DAMAGE);
+            assert_eq!(
+                (order["health"].as_f64(), order["dead"].as_bool()),
+                (Some(health), Some(false))
+            );
+            assert_eq!(order["attacker"], 0);
+            game.synchronize(
+                0,
+                2,
+                Some(
+                    pose(0.0)
+                        .with_combat(Some(Combat {
+                            weapon: PISTOL,
+                            health: 100,
+                            max_health: 200,
+                            aim: None,
+                        }))
+                        .unwrap(),
+                ),
+            )
+            .unwrap();
+            let lobby = server.shared.lobby.lock().unwrap();
+            assert_eq!(f64::from(lobby.seats[&id].standing.health().0), health);
+        }
+        // At 0 they die, and the dead are not set.
+        server.shared.set_player_health(id, 0.0).unwrap();
+        let (_, order) = order(&stream);
+        assert_eq!(order["dead"], true);
+        assert!(server.shared.set_player_health(id, 100.0).is_err());
     }
 
     #[test]

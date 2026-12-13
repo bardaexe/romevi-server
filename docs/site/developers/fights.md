@@ -48,6 +48,7 @@ Each hit takes points off a 100-point health bar, scaled to the victim's own max
 | [`AddSafeZone(name, x, y, z, radius)`](ref:function/AddSafeZone) | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
 | [`RemoveSafeZone(name)`](ref:function/RemoveSafeZone) | Removes it |
 | [`GetPlayerHealth(player)`](ref:function/GetPlayerHealth) | The health the server keeps, in the game's units |
+| [`SetPlayerHealth(player, health)`](ref:function/SetPlayerHealth) | Sets it, at once (the game's units, at most the player's maximum). `0` kills (nobody's kill); a dead player is refused: spawn them instead |
 
 ```lua
 -- Two teams, no friendly fire, a safe spawn, and a stronger revolver.
@@ -60,9 +61,9 @@ AddEventHandler('playerJoining', function()
 end)
 ```
 
-These rules belong to the server, not to the resource that set them: they stay when it stops.
-Undo them in `onResourceStop` if they should go with it (see the
-[example game mode](example-game-mode.md)).
+A rule belongs to the resource that set it last, and goes back to the default when that resource
+stops: the weapon's damage to the table, friendly fire on, its teams and safe zones removed.
+Rules set in its own `onResourceStop` handler are not taken.
 
 The game knows a weapon by the hash of its `WEAPONSPEC_` name, not by GTA V's `WEAPON_` names:
 `GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`. The list of GTA VI's weapon names is not in

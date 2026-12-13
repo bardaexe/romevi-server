@@ -102,8 +102,10 @@ struct Seat {
     /// (joining or taking the seat back); it is removed after `FREE_ROAM_WITHIN`.
     waiting: Instant,
     motion: MotionCheck,
-    /// What this player's game was sent of the others, for deltas and interest.
-    viewer: views::Viewer,
+    /// What this player's game was sent of the others, for deltas and interest. Its own lock,
+    /// so a view is made after the world's is let go: taken alone or under the world's, never
+    /// the other way round. A seat taken back gets a new one.
+    viewer: Arc<Mutex<views::Viewer>>,
     /// The player's health as the server keeps it.
     standing: Standing,
     /// When the server last decoded a sync of this player's game.
@@ -151,7 +153,7 @@ struct Shared {
     key: String,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
-    /// Profiles and launcher sign-in (`--accounts`); none without it.
+    /// Profiles and launcher sign-in (`db/profiles.redb`); none until it is set.
     accounts: std::sync::OnceLock<auth::Auth>,
     resources: std::sync::OnceLock<resources::Service>,
     voice: std::sync::OnceLock<Mutex<voice::Relay>>,
@@ -175,6 +177,9 @@ struct Shared {
     blasts: Mutex<blasts::Book>,
     /// The relationship groups resources set between peds (`npcs::Relations`).
     relations: Mutex<npcs::Relations>,
+    /// Models resources keep out of the shared streets (`SetStreetModelAllowed`), each with the
+    /// resources that refused it.
+    street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream: the connection it was opened on, and where its frames go.
     /// The server's own orders (the fight's) go here; the resources hold their own sender.
     streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -233,6 +238,7 @@ impl Server {
             rules: Mutex::new(fights::Rules::default()),
             blasts: Mutex::new(blasts::Book::default()),
             relations: Mutex::new(npcs::Relations::default()),
+            street_models: Mutex::new(BTreeMap::new()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
@@ -322,11 +328,13 @@ struct Member<'a> {
     connection: u64,
 }
 /// What the games' syncs have cost the server since it started: how many, the time spent
-/// answering them, and their bytes each way.
+/// answering them, the part of it under the world's lock (which one sync at a time holds), and
+/// their bytes each way.
 #[derive(Default)]
 pub(crate) struct Load {
     syncs: AtomicU64,
     nanos: AtomicU64,
+    held: AtomicU64,
     received: AtomicU64,
     sent: AtomicU64,
 }
@@ -340,9 +348,23 @@ impl Load {
         self.sent.fetch_add(sent as u64, Ordering::Relaxed);
     }
 
-    /// Syncs, nanoseconds answering them, bytes received, bytes sent.
-    pub(crate) fn read(&self) -> [u64; 4] {
-        [&self.syncs, &self.nanos, &self.received, &self.sent].map(|n| n.load(Ordering::Relaxed))
+    /// A sync held the world's lock from `since` until now.
+    fn held(&self, since: Instant) {
+        let nanos = u64::try_from(since.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        self.held.fetch_add(nanos, Ordering::Relaxed);
+    }
+
+    /// Syncs, nanoseconds answering them, nanoseconds of it under the world's lock, bytes
+    /// received, bytes sent.
+    pub(crate) fn read(&self) -> [u64; 5] {
+        [
+            &self.syncs,
+            &self.nanos,
+            &self.held,
+            &self.received,
+            &self.sent,
+        ]
+        .map(|n| n.load(Ordering::Relaxed))
     }
 }
 
@@ -966,7 +988,7 @@ impl Shared {
                 loaded: None,
                 waiting: Instant::now(),
                 motion: MotionCheck::default(),
-                viewer: views::Viewer::default(),
+                viewer: Arc::default(),
                 standing: Standing::default(),
                 heard: None,
                 profile,
@@ -1042,7 +1064,8 @@ impl Shared {
         seat.loaded = None;
         seat.waiting = Instant::now();
         seat.motion.restart();
-        seat.viewer.restart();
+        // A new viewer: a view of the old connection still being made goes to the old one.
+        seat.viewer = Arc::default();
         seat.heard = None;
         if let Some(player) = lobby.players.get_mut(&id) {
             player.motion = None;
@@ -1212,16 +1235,20 @@ impl Shared {
             }
         }
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
         self.expire_lobby(&mut lobby);
         let world = lobby.world_epoch;
-        let now = Instant::now();
         let requires_spawn = self.requires_spawn();
         let seat = lobby
             .seats
             .get_mut(&member.id)
             .filter(|seat| seat.connection == member.connection && seat.left.is_none())
             .ok_or(Error::Key)?;
-        let sync = seat.viewer.read(bytes)?;
+        let sync = seat
+            .viewer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .read(bytes)?;
         seat.heard = Some(now);
         let entered = seat.loaded == Some(world) && (!requires_spawn || seat.spawned);
         let transform = match sync.sample {
@@ -1317,14 +1344,18 @@ impl Shared {
             revision: lobby.revision,
             epoch: world,
         };
-        let Lobby {
-            seats, entities, ..
-        } = &mut *lobby;
-        let seat = seats.get_mut(&member.id).ok_or(Error::Key)?;
-        let view = seat
-            .viewer
-            .view(member.id, at, (&others, entities), header, sync.ack);
+        // What the view may carry is taken now; the view itself is made after the world's lock
+        // is let go, under the viewer's own.
+        let candidates = views::candidates(member.id, at, &lobby.entities);
+        let viewer = Arc::clone(&lobby.seats.get(&member.id).ok_or(Error::Key)?.viewer);
         drop(lobby);
+        self.load.held(now);
+        let view = viewer.lock().unwrap_or_else(|e| e.into_inner()).view_of(
+            at,
+            (&others, &candidates),
+            header,
+            sync.ack,
+        );
         if !happenings.is_empty() {
             let mut decisions = referee::Decisions::default();
             driving::told(happenings, &mut decisions);

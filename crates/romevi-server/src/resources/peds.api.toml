@@ -62,6 +62,20 @@ params = [
 ]
 
 [[function]]
+name = "SetPlayerHealth"
+summary = "Sets a player's health: the server's word, ordered to the games as damage is."
+description = """
+In the game's units, at most the player's maximum, at once and past the regeneration limit. At 0
+the player dies (nobody's kill; `romevi:playerDied` follows). An error for a player not here or
+dead: `SpawnPlayer` brings them back. Players have no armour the server keeps yet.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+  { name = "health", type = "number" },
+]
+see = ["ref:function/GetPlayerHealth", "ref:event/romevi:playerDied"]
+
+[[function]]
 name = "GetEntityMaxHealth"
 summary = "A ped's maximum health (200 by default)."
 params = [

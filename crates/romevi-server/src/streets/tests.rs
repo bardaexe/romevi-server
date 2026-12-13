@@ -309,49 +309,191 @@ fn the_cell_s_populator_takes_over_what_it_shows() {
     assert!(registry.simulated_by(one).is_empty());
 }
 
+/// Four players standing together: the one that populates their cells proposes the crowd's
+/// pedestrians, and the registry spreads them over the four games, a few a round, each within
+/// its limit, and then leaves them where they are.
+#[test]
+fn a_crowd_s_streets_are_spread_over_its_games_and_stay_put() {
+    let mut registry = Registry::default();
+    let limits = Limits {
+        cell_peds: 32,
+        cell_vehicles: 8,
+        player_peds: 8,
+        player_vehicles: 8,
+    };
+    let lifetimes = Lifetimes {
+        streets: limits,
+        ..Lifetimes::default()
+    };
+    let start = Instant::now();
+    let step = entities::MAINTAIN_EVERY;
+    let crowd = [
+        at(1, 10.0, 10.0),
+        at(2, 12.0, 10.0),
+        at(3, 10.0, 14.0),
+        at(4, 15.0, 12.0),
+    ];
+    registry.maintain(start, &crowd[..1], lifetimes);
+    registry.maintain(start + step, &crowd, lifetimes);
+    let one = PlayerId::new(1);
+    assert_eq!(registry.streets.populator((0, 0)), Some(one));
+    let walkers: Vec<Ambient> = (0..8)
+        .map(|i| ped(i, 20.0 + 5.0 * i as f32, 30.0))
+        .collect();
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &walkers,
+        limits,
+    );
+    assert!(answers.iter().all(|a| matches!(a, Answer::Accepted(..))));
+    assert_eq!(
+        registry.simulated_by(one).len(),
+        8,
+        "the proposer has them all"
+    );
+    let simulators = |registry: &Registry| -> Vec<usize> {
+        (1..=4)
+            .map(|id| registry.simulated_by(PlayerId::new(id)).len())
+            .collect()
+    };
+    // Spread round by round, until each game simulates about as many as the others.
+    let mut round = start + 2 * step;
+    for _ in 0..8 {
+        registry.maintain(round, &crowd, lifetimes);
+        round += step;
+    }
+    let loads = simulators(&registry);
+    assert_eq!(loads.iter().sum::<usize>(), 8, "{loads:?}");
+    let (most, least) = (*loads.iter().max().unwrap(), *loads.iter().min().unwrap());
+    assert!(most - least < entities::SPREAD_MARGIN, "{loads:?}");
+    assert!(most < 8, "{loads:?}");
+    // From then on nothing changes hands while nobody moves.
+    let before: Vec<(EntityId, Option<PlayerId>, u32)> = registry
+        .all()
+        .map(|e| (e.id, e.simulator, e.generation))
+        .collect();
+    for _ in 0..20 {
+        registry.maintain(round, &crowd, lifetimes);
+        round += step;
+    }
+    let after: Vec<(EntityId, Option<PlayerId>, u32)> = registry
+        .all()
+        .map(|e| (e.id, e.simulator, e.generation))
+        .collect();
+    assert_eq!(before, after, "no flipping");
+    // A game's limit holds: player 1 proposes 8 more; spread, nobody simulates more than 8.
+    let more: Vec<Ambient> = (8..16)
+        .map(|i| ped(i, 20.0 + 5.0 * (i - 8) as f32, 60.0))
+        .collect();
+    let answers = settle(&mut registry, one, Some([10.0, 10.0, 0.0]), &more, limits);
+    let taken = answers
+        .iter()
+        .filter(|a| matches!(a, Answer::Accepted(..)))
+        .count();
+    for _ in 0..20 {
+        registry.maintain(round, &crowd, lifetimes);
+        round += step;
+    }
+    let loads = simulators(&registry);
+    assert_eq!(loads.iter().sum::<usize>(), 8 + taken, "{loads:?}");
+    assert!(loads.iter().all(|n| *n <= 8), "{loads:?}");
+    // A game that walks away gives its share up, to the least loaded of the others.
+    let two = PlayerId::new(2);
+    let mine = registry.simulated_by(two);
+    assert!(!mine.is_empty());
+    let mut moved = crowd;
+    moved[1] = at(2, 600.0, 10.0);
+    registry.maintain(round, &moved, lifetimes);
+    assert!(registry.simulated_by(two).is_empty());
+    for id in mine {
+        let simulator = registry.get(id).unwrap().simulator;
+        assert!(simulator.is_some_and(|s| s != two), "{simulator:?}");
+    }
+}
+
 /// Two headless games against a real server on loopback TCP, 100 m apart: their areas overlap.
 /// Each is given its own cells, proposes what its population made there, sees the other's
 /// once (never twice), and when one leaves, the other takes its cells and what is in them.
+/// The first event `name` on `stream`, within 5 s.
+fn next(stream: &romevi_session::Listener, name: &str) -> serde_json::Value {
+    use romevi_session::Pushed;
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = events.into_iter().find(|event| event.name == name)
+        {
+            return event.args[0].clone();
+        }
+    }
+    panic!("no {name} came");
+}
+
+/// A headless game on loopback TCP, standing at `x` on the x axis.
+struct Game {
+    connection: romevi_session::Connection,
+    sequence: u32,
+    x: f32,
+}
+
+impl Game {
+    fn join(address: std::net::SocketAddr, name: &str, x: f32) -> Self {
+        let mut connection = romevi_session::Connection::join(address, name, "").unwrap();
+        connection.report_loaded(0).unwrap();
+        Self {
+            connection,
+            sequence: 0,
+            x,
+        }
+    }
+
+    fn sync(&mut self) -> romevi_session::Update {
+        self.sequence += 1;
+        let pose = romevi_session::Transform::new([self.x, 0.0, 0.0], 0.0).unwrap();
+        let mut updates = self
+            .connection
+            .synchronize_with(0, self.sequence, Some(pose), &[])
+            .unwrap();
+        updates.pop().expect("a view over TCP")
+    }
+
+    /// Sync until the registry has been looked after since now.
+    fn settle(&mut self) -> romevi_session::Update {
+        std::thread::sleep(entities::MAINTAIN_EVERY + Duration::from_millis(20));
+        self.sync()
+    }
+}
+
+/// A server on loopback for `capacity` players, serving each connection on its own thread.
+fn serve(capacity: usize) -> (crate::Server, std::net::SocketAddr) {
+    use std::sync::Arc;
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity,
+        key: String::new(),
+    })
+    .unwrap();
+    let listener = server.listener.try_clone().unwrap();
+    let serving = Arc::clone(&server.shared);
+    std::thread::spawn(move || {
+        for socket in listener.incoming().flatten() {
+            let shared = Arc::clone(&serving);
+            std::thread::spawn(move || {
+                let _ = shared.serve(socket);
+            });
+        }
+    });
+    let address = server.local_addr().unwrap();
+    (server, address)
+}
+
 #[test]
 fn two_games_whose_areas_overlap_share_one_street() {
+    use romevi_session::Pushed;
     use romevi_session::packet::ToServer;
-    use romevi_session::{Connection, Pushed, Transform, Update};
     use serde_json::Value;
-    use std::sync::Arc;
-    use std::thread;
 
-    fn next(stream: &romevi_session::Listener, name: &str) -> Value {
-        let until = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < until {
-            if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
-                && let Some(event) = events.into_iter().find(|event| event.name == name)
-            {
-                return event.args[0].clone();
-            }
-        }
-        panic!("no {name} came");
-    }
-    struct Game {
-        connection: Connection,
-        sequence: u32,
-        x: f32,
-    }
-    impl Game {
-        fn sync(&mut self) -> Update {
-            self.sequence += 1;
-            let pose = Transform::new([self.x, 0.0, 0.0], 0.0).unwrap();
-            let mut updates = self
-                .connection
-                .synchronize_with(0, self.sequence, Some(pose), &[])
-                .unwrap();
-            updates.pop().expect("a view over TCP")
-        }
-        /// Sync until the registry has been looked after since now.
-        fn settle(&mut self) -> Update {
-            thread::sleep(entities::MAINTAIN_EVERY + Duration::from_millis(20));
-            self.sync()
-        }
-    }
     let cells = |event: &Value| -> Vec<(i64, i64)> {
         event["cells"]
             .as_array()
@@ -373,33 +515,11 @@ fn two_games_whose_areas_overlap_share_one_street() {
         (pairs("accepted"), pairs("refused"))
     };
 
-    let server = crate::Server::bind(crate::ServerOptions {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        capacity: 4,
-        key: String::new(),
-    })
-    .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let serving = Arc::clone(&server.shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
-    let address = server.local_addr().unwrap();
-    let join = |name: &str, x: f32| {
-        let mut connection = Connection::join(address, name, "").unwrap();
-        connection.report_loaded(0).unwrap();
-        Game {
-            connection,
-            sequence: 0,
-            x,
-        }
-    };
-    let (mut a, mut b) = (join("alice", 10.0), join("bob", 110.0));
+    let (_server, address) = serve(4);
+    let (mut a, mut b) = (
+        Game::join(address, "alice", 10.0),
+        Game::join(address, "bob", 110.0),
+    );
     let (a_stream, b_stream) = (
         a.connection.listen().unwrap(),
         b.connection.listen().unwrap(),
@@ -500,4 +620,130 @@ fn two_games_whose_areas_overlap_share_one_street() {
         .unwrap();
     let (_, refused) = answer(&next(&b_stream, "romevi:street"));
     assert_eq!(refused, [(4, Refusal::Duplicate as u64)]);
+}
+
+/// Three headless games standing together on loopback TCP. The first in the world populates
+/// their cells and proposes the crowd's pedestrians; the server spreads their simulation over
+/// the three games, each game's view says which game simulates each, and every game sees each
+/// pedestrian once.
+#[test]
+fn a_crowd_of_games_shares_the_simulation_of_its_street() {
+    use romevi_session::packet::ToServer;
+
+    let (_server, address) = serve(4);
+    let mut a = Game::join(address, "alice", 10.0);
+    let a_stream = a.connection.listen().unwrap();
+    a.sync();
+    a.settle();
+    let told = next(&a_stream, "romevi:streets");
+    assert!(
+        told["cells"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c[0] == 0 && c[1] == 0)
+    );
+    let (mut b, mut c) = (
+        Game::join(address, "bob", 12.0),
+        Game::join(address, "carol", 14.0),
+    );
+    b.sync();
+    c.sync();
+    let ids = [
+        a.connection.player_id,
+        b.connection.player_id,
+        c.connection.player_id,
+    ];
+    // A's population made nine pedestrians around the crowd, in cell (0, 0).
+    a.connection
+        .push(&ToServer::Street {
+            entities: (0..9)
+                .map(|i| ped(i, 20.0 + 10.0 * i as f32, 30.0))
+                .collect(),
+        })
+        .unwrap();
+    let answer = next(&a_stream, "romevi:street");
+    assert_eq!(answer["accepted"].as_array().unwrap().len(), 9, "{answer}");
+    // A few rounds: the three games share them.
+    for _ in 0..6 {
+        a.settle();
+        b.sync();
+        c.sync();
+    }
+    for game in [&mut a, &mut b, &mut c] {
+        let view = game.sync();
+        let peds: Vec<_> = view
+            .entities
+            .iter()
+            .filter(|e| e.kind == Kind::Ped)
+            .collect();
+        assert_eq!(peds.len(), 9, "each game sees every one, once");
+        let mut by: BTreeMap<PlayerId, usize> = BTreeMap::new();
+        for ped in &peds {
+            assert!(ped.street);
+            *by.entry(ped.simulator.expect("simulated")).or_default() += 1;
+        }
+        assert_eq!(by.len(), 3, "spread over the three games: {by:?}");
+        for id in ids {
+            let n = by.get(&id).copied().unwrap_or(0);
+            assert!((1..entities::SPREAD_MARGIN + 3).contains(&n), "{by:?}");
+        }
+    }
+}
+
+/// A model a resource keeps out of the streets is refused (`Refusal::Resource`), and a car goes
+/// with its driver either way; a model let back in is taken.
+#[test]
+fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
+    use romevi_session::packet::ToServer;
+
+    let (server, address) = serve(4);
+    let mut a = Game::join(address, "alice", 10.0);
+    let stream = a.connection.listen().unwrap();
+    a.sync();
+    a.settle();
+    next(&stream, "romevi:streets");
+    server
+        .shared
+        .set_street_model_allowed("tidy", Some(0xBEEF), false);
+    let driver = Ambient {
+        seat: Some((1, DRIVER)),
+        ..ped(2, 30.0, 30.0)
+    };
+    let walker = Ambient {
+        model: 0xFEED,
+        ..ped(3, 60.0, 30.0)
+    };
+    a.connection
+        .push(&ToServer::Street {
+            entities: vec![car(1, 30.0, 30.0), driver, walker],
+        })
+        .unwrap();
+    let answer = next(&stream, "romevi:street");
+    let refused: Vec<(u64, u64)> = answer["refused"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p[0].as_u64().unwrap(), p[1].as_u64().unwrap()))
+        .collect();
+    let code = Refusal::Resource as u64;
+    assert_eq!(refused, [(1, code), (2, code)], "{answer}");
+    assert_eq!(answer["accepted"].as_array().unwrap().len(), 1, "{answer}");
+    // Let back in: taken.
+    server
+        .shared
+        .set_street_model_allowed("tidy", Some(0xBEEF), true);
+    a.connection
+        .push(&ToServer::Street {
+            entities: vec![
+                car(4, 90.0, 30.0),
+                Ambient {
+                    seat: Some((4, DRIVER)),
+                    ..ped(5, 90.0, 30.0)
+                },
+            ],
+        })
+        .unwrap();
+    let answer = next(&stream, "romevi:street");
+    assert_eq!(answer["accepted"].as_array().unwrap().len(), 2, "{answer}");
 }

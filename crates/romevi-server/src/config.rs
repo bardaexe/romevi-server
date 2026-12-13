@@ -30,6 +30,14 @@ pub struct Settings {
     pub world_database: PathBuf,
     pub world_weather: Option<u32>,
     pub voice_radius: Option<f32>,
+    /// More words player names may not contain (`add_blocked_name`), beside the defaults.
+    pub blocked_names: Vec<String>,
+    /// The central host only: run the server list here too (`set master_directory on`).
+    pub master_directory: bool,
+    /// The central host only: the launcher's and the game's release files it serves
+    /// (`set launcher_files`, `set game_files`), folders beside server.cfg.
+    pub launcher_files: Option<PathBuf>,
+    pub game_files: Option<PathBuf>,
     /// From the portal (Servers → your server); never logged.
     pub license_key: Option<String>,
     /// Who may do what: `add_ace`, `remove_ace`, `add_principal` and `remove_principal`
@@ -73,6 +81,8 @@ impl Settings {
         let root = path.parent().context("server.cfg directory")?;
         let mut settings = Self::default();
         settings.file(root, &path, &mut Vec::new())?;
+        settings.launcher_files = settings.launcher_files.map(|folder| root.join(folder));
+        settings.game_files = settings.game_files.map(|folder| root.join(folder));
         settings.config_directory = root.to_path_buf();
         settings.resources = root.join("resources");
         let db = root.join("db");
@@ -194,11 +204,39 @@ impl Settings {
                 }
                 self.udp = Some(value.parse().context("invalid UDP endpoint")?);
             }
+            "add_blocked_name" => {
+                let [word] = tail else {
+                    bail!("add_blocked_name takes one word");
+                };
+                let word = word.trim();
+                if word.is_empty()
+                    || word.chars().count() > crate::names::MAX_LEN
+                    || word.chars().any(|c| c.is_control() || c.is_whitespace())
+                {
+                    bail!(
+                        "add_blocked_name takes one word of up to {} characters",
+                        crate::names::MAX_LEN
+                    );
+                }
+                if self.blocked_names.len() >= 4096 {
+                    bail!("at most 4096 blocked names");
+                }
+                self.blocked_names.push(word.to_owned());
+            }
             _ => bail!("unsupported directive; see server.cfg.example"),
         }
         Ok(())
     }
 }
+/// A server page setting from an older server.cfg: the page is set in the portal now (Manage
+/// servers), so the line is skipped with a note instead of stopping the server.
+fn moved_to_portal(what: &str) {
+    warn!(
+        "setting",
+        "server.cfg: {what} is ignored; set the server's page in the portal under Manage servers"
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,13 +309,10 @@ mod tests {
             )
             .unwrap();
         assert_eq!(settings.udp, Some("0.0.0.0:46060".parse().unwrap()));
-        // Portal, port forwarding and central-host download settings are not server.cfg settings.
+        // Portal, port forwarding, folders and databases are not server.cfg settings.
         for key in [
             "portal_url",
             "public_game_port",
-            "launcher_files",
-            "game_files",
-            "master_directory",
             "resources_path",
             "require_launcher",
             "accounts_database",
@@ -300,6 +335,47 @@ mod tests {
             )
             .unwrap();
         assert!(settings.license_key.is_none());
+        // What the command line once set: each a server.cfg command now.
+        for line in [
+            ["set", "master_directory", "on"],
+            ["set", "launcher_files", "releases/launcher"],
+            ["set", "game_files", "releases/game"],
+        ] {
+            let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
+            settings.directive(root, &line, &mut stack).unwrap();
+        }
+        assert!(settings.master_directory);
+        assert_eq!(
+            settings.launcher_files.as_deref(),
+            Some(Path::new("releases/launcher"))
+        );
+        for bad in [
+            ["set", "master_directory", "maybe"],
+            ["set", "game_files", "../elsewhere"],
+            ["set", "game_files", "/elsewhere"],
+            ["set", "launcher_files", ""],
+        ] {
+            let line: Vec<String> = bad.iter().map(|w| w.to_string()).collect();
+            assert!(
+                settings.directive(root, &line, &mut stack).is_err(),
+                "{bad:?}"
+            );
+        }
+        for word in ["badword", "other"] {
+            settings
+                .directive(root, &["add_blocked_name".into(), word.into()], &mut stack)
+                .unwrap();
+        }
+        assert_eq!(settings.blocked_names, ["badword", "other"]);
+        assert!(
+            settings
+                .directive(
+                    root,
+                    &["add_blocked_name".into(), "two words".into()],
+                    &mut stack
+                )
+                .is_err()
+        );
         // The server's page is set in the portal: older page lines are skipped, not fatal.
         for line in [
             ["set", "sv_description", "Cruise Leonida."],
@@ -429,13 +505,4 @@ mod tests {
         assert!(Settings::load(&root.join("server.cfg")).is_err());
         std::fs::remove_dir_all(root).unwrap();
     }
-}
-
-/// A server page setting from an older server.cfg: the page is set in the portal now (Manage
-/// servers), so the line is skipped with a note instead of stopping the server.
-fn moved_to_portal(what: &str) {
-    warn!(
-        "setting",
-        "server.cfg: {what} is ignored; set the server's page in the portal under Manage servers"
-    );
 }

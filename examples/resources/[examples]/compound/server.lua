@@ -1,18 +1,20 @@
 -- The compound: where it is, its door and what lies inside. The coordinates are placeholders
--- for a spot of the owner's choosing.
+-- for a spot of the owner's choosing, and so are the models: the names in capitals below are
+-- not real models. Set each to a GTA VI model name (models are the game's own; ROME VI
+-- translates none, and GTA V's names are not this game's).
 local CENTRE = vector3(-980.0, -2700.0, 20.0)
-local GUARD_MODEL = GetHashKey('g_m_m_armgoon_01')
-local GUARD_WEAPON = GetHashKey('WEAPON_PISTOL')
+local GUARD_MODEL = GetHashKey('SET_A_GTA_VI_GUARD_PED_MODEL')
+local GUARD_WEAPON = GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 -- The compound's door in the door system: a hash of the resource's choosing, and the map's door
--- it names (its model, near where it is). The model is a placeholder too.
+-- it names (its model, near where it is).
 local DOOR = {
     hash = GetHashKey('compound_gate'),
-    model = GetHashKey('prop_gate_compound_01'),
+    model = GetHashKey('SET_A_GTA_VI_GATE_MODEL'),
     at = vector3(-975.0, -2700.0, 20.0),
 }
 local PICKUPS = {
-    { model = GetHashKey('prop_ld_health_pack'), at = vector3(-985.0, -2702.0, 20.0), respawn = 60 },
-    { model = GetHashKey('prop_box_ammo03a'), at = vector3(-985.0, -2698.0, 20.0), respawn = 120 },
+    { model = GetHashKey('SET_A_GTA_VI_HEALTH_PICKUP_MODEL'), at = vector3(-985.0, -2702.0, 20.0), respawn = 60 },
+    { model = GetHashKey('SET_A_GTA_VI_AMMO_PICKUP_MODEL'), at = vector3(-985.0, -2698.0, 20.0), respawn = 120 },
 }
 -- Each guard walks between two points.
 local PATROLS = {

@@ -76,14 +76,20 @@ const MAP: f32 = 30_000.0;
 /// The highest explosion type a resource names.
 const MAX_KIND: i64 = 1023;
 
-fn send(state: &Arc<Mutex<State>>, blast: Blast) -> mlua::Result<()> {
+/// A resource's state and its name: who set a rule.
+type Sender = (Arc<Mutex<State>>, String);
+
+fn send((state, resource): &Sender, blast: Blast) -> mlua::Result<()> {
     let mut state = state
         .lock()
         .map_err(|error| mlua::Error::runtime(error.to_string()))?;
     if state.outgoing.len() >= 256 {
         return Err(mlua::Error::runtime("outgoing limit"));
     }
-    state.outgoing.push_back(Outbound::Blast(blast));
+    state.outgoing.push_back(Outbound::Blast {
+        resource: resource.clone(),
+        blast,
+    });
     Ok(())
 }
 
@@ -132,11 +138,11 @@ fn player(id: Option<i64>, usage: &str) -> mlua::Result<Option<u64>> {
 }
 
 /// The functions of the table above, in a server resource.
-pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
+pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let globals = lua.globals();
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "SetExplosionAllowed",
         lua.create_function(move |_, (kind, allowed): (Value, bool)| {
@@ -148,7 +154,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         })?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "SetExplosionDamage",
         lua.create_function(
@@ -172,7 +178,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         )?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "SetProjectileAllowed",
         lua.create_function(move |_, (weapon, allowed): (Value, bool)| {
@@ -184,13 +190,13 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         })?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "SetFireAllowed",
         lua.create_function(move |_, allowed: bool| send(&state, Blast::FireAllowed { allowed }))?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "AddNoBlastZone",
         lua.create_function(
@@ -219,7 +225,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         )?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "RemoveNoBlastZone",
         lua.create_function(move |_, name: String| {
@@ -234,7 +240,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         })?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "AddExplosion",
         lua.create_function(
@@ -268,7 +274,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         )?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "StartFire",
         lua.create_function(move |_, (x, y, z, owner): (f32, f32, f32, Option<i64>)| {
@@ -287,7 +293,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
         })?,
     )?;
 
-    let state = Arc::clone(&resource.state);
+    let state: Sender = (Arc::clone(&resource.state), name.to_owned());
     globals.set(
         "SetPlayerOnFire",
         lua.create_function(move |_, (target, owner): (i64, Option<i64>)| {

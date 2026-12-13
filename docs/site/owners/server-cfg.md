@@ -141,18 +141,20 @@ world's 4096, so resources keep room.
 
 The shared streets have **not been tried in the game yet**.
 
-What it costs, measured on loopback with simulated players (one desktop CPU core):
+What it costs, measured on loopback with simulated players (one desktop CPU core counted; the
+work is spread over the CPU's cores):
 
 | Players | Spread | Of one core | Sent to each player |
 | --- | --- | --- | --- |
-| 8 | groups of 4, far apart | 2.7 % | 10.5 KB/s |
-| 32 | groups of 4 | 10.5 % | 14.9 KB/s |
-| 64 | groups of 4 | 18.5 % | 14.7 KB/s |
-| 128 | groups of 4 | 42.1 % | 13.6 KB/s |
-| 128 | all within 100 m | 51.3 % | 21.4 KB/s |
+| 8 | groups of 4, far apart | 2.7 % | 16.3 KB/s |
+| 32 | groups of 4 | 12.8 % | 17.5 KB/s |
+| 64 | groups of 4 | 22.8 % | 17.1 KB/s |
+| 128 | groups of 4 | 39.0 % | 14.4 KB/s |
+| 128 | all within 100 m | 41.9 % | 21.9 KB/s |
 
-What one player receives levels off near 21 KB/s however many are near. The console's
-`status` shows what synchronisation costs on your own server.
+What one player receives levels off near 22 KB/s however many are near. The console's
+`status` shows what synchronisation costs on your own server, and how much of it holds the
+world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % of the time).
 
 ## Fights
 

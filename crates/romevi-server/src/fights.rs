@@ -3,7 +3,8 @@
 //!
 //! - **Health.** The server keeps every player's health. A game may report less (its own world
 //!   hurt the player: a fall, drowning), but more only as fast as [`REGEN_PER_SECOND`], or all of
-//!   it after a respawn. Others are shown the server's value, not the game's own.
+//!   it after a respawn. Others are shown the server's value, not the game's own. A resource
+//!   sets it with `SetPlayerHealth` ([`Standing::set`]), ordered to the games as damage is.
 //! - **Hits.** The shooter's game reports each shot (`fight.shot`) with what it hit. The server
 //!   judges the hit against where the target was when the shooter saw it ([`History`]), looking
 //!   back at most the hit-rewind window (`hit_rewind_ms`, [`DEFAULT_REWIND_MS`]): a shooter on a
@@ -29,6 +30,9 @@ use romevi_session::{Combat, PlayerId, Transform, action};
 
 /// How fast health may rise without a respawn, in the game's units a second.
 pub(crate) const REGEN_PER_SECOND: f32 = 5.0;
+/// After a resource sets a player's health, how long their game has to take it up: until then
+/// its reports of life (sent before it had the order) do not change it.
+pub(crate) const SET_GRACE: Duration = Duration::from_secs(2);
 /// The hit-rewind window when `hit_rewind_ms` is not set, and the most it may be.
 pub(crate) const DEFAULT_REWIND_MS: u32 = 200;
 pub(crate) const MAX_REWIND_MS: u32 = 1000;
@@ -115,6 +119,8 @@ pub(crate) struct Standing {
     last_hurt: Option<(PlayerId, u32, Instant)>,
     /// Shots in the current second: when it started, and how many.
     shots: Option<(Instant, u32)>,
+    /// When a resource last set the health ([`SET_GRACE`]).
+    set_at: Option<Instant>,
 }
 
 impl Standing {
@@ -135,8 +141,13 @@ impl Standing {
             return None;
         }
         let reported = if dead { 0.0 } else { f32::from(combat.health) };
+        let settling = !dead
+            && self
+                .set_at
+                .is_some_and(|at| now.saturating_duration_since(at) < SET_GRACE);
         self.health = Some(match self.health {
             None => reported,
+            Some(kept) if settling => kept,
             Some(kept) => reported.min(kept + REGEN_PER_SECOND * elapsed),
         });
         if dead && !self.dead {
@@ -202,6 +213,25 @@ impl Standing {
         (left, killed)
     }
 
+    /// A resource sets the health (the game's units, at most the maximum): the health now, and
+    /// whether this killed (nobody's kill). The dead are not brought back: `SpawnPlayer` does.
+    pub(crate) fn set(&mut self, health: f32, now: Instant) -> Option<(f32, bool)> {
+        if self.dead || !health.is_finite() {
+            return None;
+        }
+        let (_, max) = self.health();
+        let health = health.clamp(0.0, max);
+        self.health = Some(health);
+        self.set_at = Some(now);
+        let killed = health <= 0.0;
+        if killed {
+            self.dead = true;
+            self.declared = true;
+            self.last_hurt = None;
+        }
+        Some((health, killed))
+    }
+
     /// A shot from this player: false past [`MAX_SHOTS_PER_SECOND`].
     pub(crate) fn shoot(&mut self, now: Instant) -> bool {
         match &mut self.shots {
@@ -235,6 +265,57 @@ pub(crate) struct Zone {
     pub radius: f32,
 }
 
+/// Who set each of a set of rules (by `K`, what the rule is about): a resource's rules go when
+/// it stops. A rule set back to the default has no owner; a rule another resource changes is
+/// that one's.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Owners<K>(BTreeMap<K, String>);
+
+impl<K> Default for Owners<K> {
+    fn default() -> Self {
+        Self(BTreeMap::new())
+    }
+}
+
+impl<K: Ord + Clone> Owners<K> {
+    /// `owner` set the rule about `key`, or (`set` false) put it back to the default.
+    pub(crate) fn mark(&mut self, key: K, owner: &str, set: bool) {
+        if set {
+            self.0.insert(key, owner.to_owned());
+        } else {
+            self.0.remove(&key);
+        }
+    }
+
+    /// Forget the owners of the rules `keep` refuses.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&K) -> bool) {
+        self.0.retain(|key, _| keep(key));
+    }
+
+    /// The rules `owner` set, forgotten.
+    pub(crate) fn take(&mut self, owner: &str) -> Vec<K> {
+        let keys: Vec<K> = self
+            .0
+            .iter()
+            .filter(|(_, by)| *by == owner)
+            .map(|(key, _)| key.clone())
+            .collect();
+        for key in &keys {
+            self.0.remove(key);
+        }
+        keys
+    }
+}
+
+/// What a fight rule is about, for its owner.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Owned {
+    Damage(u32),
+    FriendlyFire,
+    Team(PlayerId),
+    Zone(String),
+}
+
 /// What resources set for fights.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Rules {
@@ -244,6 +325,8 @@ pub(crate) struct Rules {
     pub friendly_fire: bool,
     pub teams: BTreeMap<PlayerId, String>,
     pub zones: BTreeMap<String, Zone>,
+    /// The resource that set each.
+    owners: Owners<Owned>,
 }
 
 impl Default for Rules {
@@ -253,32 +336,43 @@ impl Default for Rules {
             friendly_fire: true,
             teams: BTreeMap::new(),
             zones: BTreeMap::new(),
+            owners: Owners::default(),
         }
     }
 }
 
 /// A rule change from a resource (`romevi_script::FightRule`).
 impl Rules {
-    pub(crate) fn change(&mut self, rule: romevi_script::FightRule) {
+    /// Take `owner`'s rule.
+    pub(crate) fn change(&mut self, owner: &str, rule: romevi_script::FightRule) {
         use romevi_script::FightRule;
         match rule {
             FightRule::WeaponDamage { weapon, damage } => match damage {
                 Some(damage) if damage.is_finite() => {
                     self.damage.insert(weapon, damage.clamp(0.0, 1000.0));
+                    self.owners.mark(Owned::Damage(weapon), owner, true);
                 }
                 _ => {
                     self.damage.remove(&weapon);
+                    self.owners.mark(Owned::Damage(weapon), owner, false);
                 }
             },
-            FightRule::FriendlyFire { enabled } => self.friendly_fire = enabled,
-            FightRule::Team { player, team } => match team {
-                Some(team) => {
-                    self.teams.insert(PlayerId::new(player), team);
+            FightRule::FriendlyFire { enabled } => {
+                self.friendly_fire = enabled;
+                self.owners.mark(Owned::FriendlyFire, owner, !enabled);
+            }
+            FightRule::Team { player, team } => {
+                let player = PlayerId::new(player);
+                self.owners.mark(Owned::Team(player), owner, team.is_some());
+                match team {
+                    Some(team) => {
+                        self.teams.insert(player, team);
+                    }
+                    None => {
+                        self.teams.remove(&player);
+                    }
                 }
-                None => {
-                    self.teams.remove(&PlayerId::new(player));
-                }
-            },
+            }
             FightRule::SafeZone {
                 name,
                 center,
@@ -289,12 +383,32 @@ impl Rules {
                         && radius > 0.0
                         && center.iter().all(|c| c.is_finite()) =>
                 {
+                    self.owners.mark(Owned::Zone(name.clone()), owner, true);
                     self.zones.insert(name, Zone { center, radius });
                 }
                 _ => {
+                    self.owners.mark(Owned::Zone(name.clone()), owner, false);
                     self.zones.remove(&name);
                 }
             },
+        }
+    }
+
+    /// Resource `owner` stopped: the rules it set go back to the defaults.
+    pub(crate) fn stopped(&mut self, owner: &str) {
+        for key in self.owners.take(owner) {
+            match key {
+                Owned::Damage(weapon) => {
+                    self.damage.remove(&weapon);
+                }
+                Owned::FriendlyFire => self.friendly_fire = true,
+                Owned::Team(player) => {
+                    self.teams.remove(&player);
+                }
+                Owned::Zone(name) => {
+                    self.zones.remove(&name);
+                }
+            }
         }
     }
 
@@ -668,50 +782,116 @@ mod tests {
         let target = Fighter::player(PlayerId::new(2), &far, Some([5.0, 0.0, 0.0]));
         let hit = shot(0, [5.0, 0.0, 1.0]);
         let mut rules = Rules::default();
-        rules.change(FightRule::WeaponDamage {
-            weapon: PISTOL,
-            damage: Some(40.0),
-        });
+        rules.change(
+            "test",
+            FightRule::WeaponDamage {
+                weapon: PISTOL,
+                damage: Some(40.0),
+            },
+        );
         assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(40.0));
-        rules.change(FightRule::WeaponDamage {
-            weapon: PISTOL,
-            damage: None,
-        });
+        rules.change(
+            "test",
+            FightRule::WeaponDamage {
+                weapon: PISTOL,
+                damage: None,
+            },
+        );
         assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
         // Teammates hurt each other until friendly fire is off.
         for player in [1, 2] {
-            rules.change(FightRule::Team {
-                player,
-                team: Some("blue".into()),
-            });
+            rules.change(
+                "test",
+                FightRule::Team {
+                    player,
+                    team: Some("blue".into()),
+                },
+            );
         }
         assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
-        rules.change(FightRule::FriendlyFire { enabled: false });
+        rules.change("test", FightRule::FriendlyFire { enabled: false });
         assert_eq!(
             judge(&hit, 0, 200, &shooter, &target, &rules),
             Err(Refusal::FriendlyFire)
         );
-        rules.change(FightRule::Team {
-            player: 2,
-            team: Some("red".into()),
-        });
+        rules.change(
+            "test",
+            FightRule::Team {
+                player: 2,
+                team: Some("red".into()),
+            },
+        );
         assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
         // No one is hurt in a safe zone, nor from one.
-        rules.change(FightRule::SafeZone {
-            name: "spawn".into(),
-            center: [5.0, 1.0, 100.0],
-            radius: Some(2.0),
-        });
+        rules.change(
+            "test",
+            FightRule::SafeZone {
+                name: "spawn".into(),
+                center: [5.0, 1.0, 100.0],
+                radius: Some(2.0),
+            },
+        );
         assert_eq!(
             judge(&hit, 0, 200, &shooter, &target, &rules),
             Err(Refusal::SafeZone)
         );
-        rules.change(FightRule::SafeZone {
-            name: "spawn".into(),
-            center: [0.0; 3],
-            radius: None,
-        });
+        rules.change(
+            "test",
+            FightRule::SafeZone {
+                name: "spawn".into(),
+                center: [0.0; 3],
+                radius: None,
+            },
+        );
         assert_eq!(judge(&hit, 0, 200, &shooter, &target, &rules), Ok(25.0));
+    }
+
+    #[test]
+    fn a_resource_s_fight_rules_go_when_it_stops() {
+        use romevi_script::FightRule;
+        let zone = |name: &str, radius| FightRule::SafeZone {
+            name: name.into(),
+            center: [0.0; 3],
+            radius,
+        };
+        let mut rules = Rules::default();
+        rules.change(
+            "arena",
+            FightRule::WeaponDamage {
+                weapon: PISTOL,
+                damage: Some(40.0),
+            },
+        );
+        rules.change("arena", FightRule::FriendlyFire { enabled: false });
+        rules.change(
+            "arena",
+            FightRule::Team {
+                player: 1,
+                team: Some("blue".into()),
+            },
+        );
+        rules.change("arena", zone("spawn", Some(10.0)));
+        rules.change("arena", zone("gone", Some(10.0)));
+        rules.change("arena", zone("gone", None));
+        rules.change("lobby", zone("lobby", Some(10.0)));
+        // The other resource's team for player 1 is now its own.
+        rules.change(
+            "lobby",
+            FightRule::Team {
+                player: 1,
+                team: Some("red".into()),
+            },
+        );
+        rules.stopped("arena");
+        assert_eq!(rules.damage(PISTOL), 25.0);
+        assert!(rules.friendly_fire);
+        assert_eq!(
+            rules.teams.get(&PlayerId::new(1)).map(String::as_str),
+            Some("red")
+        );
+        assert_eq!(rules.zones.keys().collect::<Vec<_>>(), ["lobby"]);
+        rules.stopped("lobby");
+        assert_eq!(rules, Rules::default());
     }
 
     #[test]

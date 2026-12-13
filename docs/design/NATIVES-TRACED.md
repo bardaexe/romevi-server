@@ -145,13 +145,13 @@ The flag sets are named by their widths and by the game's reflection data (the `
 physics set has 32 values or fewer. Their enum values are bit numbers. `+0xF2130`, which copies the
 64-bit sets, is a plain 8-byte store: they are not pointers.
 
-GTA V's `TASK_PLAY_ANIM` flags (what resources give `TaskPlayAnim`) map to the bits of the same
-name (`AnimFlags::from_gta5`): looping 1, hold last frame 2, not interruptable 8, additive 256,
-extract initial offset 4096, tag sync in, out and continuous 16384, 32768 and 65536, mover
-extraction 524288 to `eAnimFlags`; secondary 32, abort on ped movement 128, exit after
-interrupted 8192, force start 131072, don't exit on death 8388608 to `eTaskAnimationAiFlags`;
-override physics 1024 and ragdoll on collision 4194304 to the physics set. Upper body (16) has
-no flag here (a bone filter would be needed) and is dropped, as are the rest.
+The flags a resource gives `TaskPlayAnim` are this game's `eAnimFlags` as they are
+(`AnimFlags::anim`): looping 1, hold last frame 2, not interruptable 4, additive 8, extract
+initial offset 16, tag sync in, out and continuous 32, 64 and 128, mover extraction 256
+(`romevi_game::spawn::anim_flags`). Nothing translates GTA V's `TASK_PLAY_ANIM` flags: names,
+hashes and flags of game things are the game's own. The AI, IK and physics sets are 0 (a
+secondary animation, `eTaskAnimationAiFlags` bit 0, cannot be asked for through the one flags
+number the task carries).
 
 An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when secondary.
 

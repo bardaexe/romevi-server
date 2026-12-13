@@ -39,9 +39,15 @@ pub fn describe(resource: &str, error: &Error) -> String {
     first.to_owned()
 }
 
+/// A handler's or a callback's `error`: where it ran (`resource/place`), then the file and line
+/// as [`describe`] gives them, as for a failed start.
+pub(crate) fn in_handler(resource: &str, place: &str, error: &Error) -> String {
+    format!("{resource}/{place}: {}", describe(resource, error))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::describe;
+    use super::{describe, in_handler};
 
     #[test]
     fn failures_name_the_file_and_line() {
@@ -63,5 +69,19 @@ mod tests {
                 .contains("CreateThread")
         );
         assert_eq!(describe("chat", &mlua::Error::runtime("plain")), "plain");
+    }
+
+    #[test]
+    fn a_handler_s_failure_names_where_it_ran_then_the_file_and_line() {
+        let runtime = mlua::Error::CallbackError {
+            traceback: String::new(),
+            cause: std::sync::Arc::new(mlua::Error::runtime(
+                "chat/server.lua:3: attempt to index a nil value",
+            )),
+        };
+        assert_eq!(
+            in_handler("chat", "chatMessage", &runtime),
+            "chat/chatMessage: server.lua line 3: attempt to index a nil value"
+        );
     }
 }

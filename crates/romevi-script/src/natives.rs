@@ -363,7 +363,11 @@ impl Runtime {
         })();
         let reset = lua.globals().set("source", 0);
         if let Err(error) = result.and(reset) {
-            self.record(format!("{name}/native {}: {error}", waiting.native));
+            self.record(crate::failure::in_handler(
+                name,
+                &format!("native {}", waiting.native),
+                &error,
+            ));
         }
     }
 }

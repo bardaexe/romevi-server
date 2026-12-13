@@ -84,6 +84,7 @@ read with `LoadResourceFile` (`.lua`, `.json`, `.txt`).
 | `data_file`, `stream/`, `this_is_a_map`, `loadscreen` | Not there: ROME VI streams no game assets from resources |
 | JavaScript and C# scripts | Lua only |
 | GTA V natives, models, coordinates, animations | GTA VI's. Many natives share a name with GTA V's, some take other arguments; models and places differ. Look each one up |
+| GTA V names and hashes: models (`adder`), weapons (`WEAPON_PISTOL`), animations and their flags, ped and object models | GTA VI's own, written by the resource. Models, weapons (`WEAPONSPEC_...` names), animations and every other game name, hash or flag belong to the game: ROME VI translates none of GTA V's, so a ported resource must use GTA VI's |
 
 ## Moving client logic to the server
 

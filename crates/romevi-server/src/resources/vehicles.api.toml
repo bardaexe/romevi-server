@@ -273,3 +273,16 @@ params = [
   { name = "entity", type = "integer", doc = "The entity's id." },
   { name = "mode", type = "integer", doc = "0, 1 or 2." },
 ]
+
+[[function]]
+name = "SetStreetModelAllowed"
+summary = "Keeps a model out of the shared streets while this resource runs, or lets it back."
+description = """
+Checked at once: a game's proposal of a pedestrian or car with this model is refused, a car
+with its people. Every resource's refusals count; a resource's go when it stops.
+"""
+params = [
+  { name = "model", type = "integer", doc = "The game's model key (not 0)." },
+  { name = "allowed", type = "boolean", doc = "`false` keeps it out." },
+]
+see = ["ref:event/romevi:streetEntity"]

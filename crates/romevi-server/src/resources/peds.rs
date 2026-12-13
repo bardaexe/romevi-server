@@ -142,6 +142,16 @@ fn health(lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
             server(&w)?.set_ped_health(id, health).map_err(failure)
         })?,
     )?;
+    // A player's health: the server's word, ordered to the games (`crate::referee`).
+    let w = world.clone();
+    globals.set(
+        "SetPlayerHealth",
+        lua.create_function(move |_, (player, health): (u64, f32)| {
+            server(&w)?
+                .set_player_health(romevi_session::PlayerId::new(player), health)
+                .map_err(|why| mlua::Error::runtime(format!("SetPlayerHealth: {why}")))
+        })?,
+    )?;
     let w = world.clone();
     globals.set(
         "SetPedMaxHealth",

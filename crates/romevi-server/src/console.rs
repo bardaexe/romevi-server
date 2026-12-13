@@ -82,12 +82,15 @@ fn spec(help: &str, params: Vec<CommandParam>) -> CommandSpec {
 }
 
 /// Settings server.cfg holds that only change with a restart.
-pub(crate) const RESTART_SETTINGS: [&str; 5] = [
+pub(crate) const RESTART_SETTINGS: [&str; 8] = [
     "license_key",
     "endpoint_add_tcp",
     "endpoint_add_udp",
     "directory_endpoint",
     "world_weather",
+    "master_directory",
+    "launcher_files",
+    "game_files",
 ];
 
 pub(crate) fn builtins() -> &'static [Builtin] {
@@ -825,15 +828,17 @@ fn status(shared: &Shared) {
             String::new()
         }
     ));
-    let [syncs, nanos, received, sent] = shared.load.read();
-    if let (Some(each), Some(into), Some(out)) = (
+    let [syncs, nanos, held, received, sent] = shared.load.read();
+    if let (Some(each), Some(locked), Some(into), Some(out)) = (
         nanos.checked_div(syncs),
+        held.checked_div(syncs),
         received.checked_div(syncs),
         sent.checked_div(syncs),
     ) {
         say(&format!(
-            "  syncs       {syncs} answered · {} µs each · {into} B in, {out} B out each",
-            each / 1000
+            "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each",
+            each / 1000,
+            locked / 1000
         ));
     }
     say(&format!(
@@ -1016,7 +1021,8 @@ fn admin(shared: &Shared, action: &str, account: &str) {
 }
 
 /// server.cfg lines that only mean something when the server starts.
-pub(crate) const START_ONLY: [&str; 2] = ["endpoint_add_tcp", "endpoint_add_udp"];
+pub(crate) const START_ONLY: [&str; 3] =
+    ["endpoint_add_tcp", "endpoint_add_udp", "add_blocked_name"];
 
 thread_local! {
     /// How deep `exec` runs files that `exec` others: a file cannot run itself forever.

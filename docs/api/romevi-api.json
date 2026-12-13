@@ -20,10 +20,10 @@
   "counts": {
     "aces": 31,
     "classes": 6,
-    "commands": 35,
+    "commands": 36,
     "convars": 12,
-    "events": 41,
-    "functions": 196,
+    "events": 42,
+    "functions": 198,
     "manifest": 41,
     "natives": 6829,
     "principals": 7,
@@ -4760,6 +4760,42 @@
       "defined_in": "crates/romevi-server/src/resources/peds.api.toml"
     },
     {
+      "id": "ref:function/SetPlayerHealth",
+      "name": "SetPlayerHealth",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Sets a player's health: the server's word, ordered to the games as damage is.",
+      "description": "In the game's units, at most the player's maximum, at once and past the regeneration limit. At 0\r\nthe player dies (nobody's kill; `romevi:playerDied` follows). An error for a player not here or\r\ndead: `SpawnPlayer` brings them back. Players have no armour the server keeps yet.",
+      "params": [
+        {
+          "name": "player",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The player's server id."
+        },
+        {
+          "name": "health",
+          "type": "number",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:function/GetPlayerHealth",
+        "ref:event/romevi:playerDied"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/peds.api.toml"
+    },
+    {
       "id": "ref:function/SetPlayerOnFire",
       "name": "SetPlayerOnFire",
       "kind": "function",
@@ -4979,6 +5015,41 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/presence.api.toml"
+    },
+    {
+      "id": "ref:function/SetStreetModelAllowed",
+      "name": "SetStreetModelAllowed",
+      "kind": "function",
+      "sides": [
+        "server"
+      ],
+      "summary": "Keeps a model out of the shared streets while this resource runs, or lets it back.",
+      "description": "Checked at once: a game's proposal of a pedestrian or car with this model is refused, a car\r\nwith its people. Every resource's refusals count; a resource's go when it stops.",
+      "params": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The game's model key (not 0)."
+        },
+        {
+          "name": "allowed",
+          "type": "boolean",
+          "optional": false,
+          "variadic": false,
+          "doc": "`false` keeps it out."
+        }
+      ],
+      "returns": [],
+      "overloads": [],
+      "type": null,
+      "since": null,
+      "see": [
+        "ref:event/romevi:streetEntity"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-server/src/resources/vehicles.api.toml"
     },
     {
       "id": "ref:function/SetTimeout",
@@ -8354,6 +8425,42 @@
       "defined_in": "crates/romevi-server/src/events.api.toml"
     },
     {
+      "id": "ref:event/romevi:streetEntity",
+      "name": "romevi:streetEntity",
+      "audience": "resources",
+      "summary": "A player's game proposes one of the streets' own pedestrians or cars. `CancelEvent()` keeps it out.",
+      "description": "Raised only when a resource handles it, for each proposal whose model no resource keeps out with\r\n`SetStreetModelAllowed`. A car refused takes its people with it, and the other way round; the\r\ngame deletes what was refused.",
+      "source": "the player",
+      "args": [],
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "The model key."
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "optional": false,
+          "doc": "`vehicle` or `ped`."
+        },
+        {
+          "name": "position",
+          "type": "number[]",
+          "optional": false,
+          "doc": "`{x, y, z}`."
+        }
+      ],
+      "cancellable": true,
+      "since": null,
+      "see": [
+        "ref:function/CancelEvent",
+        "ref:function/SetStreetModelAllowed"
+      ],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
       "id": "ref:event/romevi:streets",
       "name": "romevi:streets",
       "audience": "internal",
@@ -8558,6 +8665,36 @@
         "ref:ace/command",
         "ref:function/IsPlayerAceAllowed"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/add_blocked_name",
+      "name": "add_blocked_name",
+      "aliases": [],
+      "contexts": [
+        "server.cfg"
+      ],
+      "group": null,
+      "summary": "A word no player's name may contain, besides the server's short default list.",
+      "description": "Matched without regard to case, also written with digits for letters (`4` for `a`) or split by\r\n`-` or `_`. Read when the server starts.",
+      "usage": "add_blocked_name <word>",
+      "params": [
+        {
+          "name": "word",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "Up to 20 characters, no spaces."
+        }
+      ],
+      "options": [],
+      "ace": null,
+      "status": "active",
+      "default": null,
+      "live": false,
+      "console": null,
+      "example": "add_blocked_name admin",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -9699,17 +9836,17 @@
     {
       "id": "ref:setting/game_files",
       "name": "game_files",
-      "summary": "No longer a setting: the server stops at start if server.cfg has it.",
-      "description": "",
+      "summary": "A folder of game downloads this server hands out, for a central host.",
+      "description": "Relative to server.cfg's folder. Changing it needs a restart.",
       "type": "text",
-      "takes": "text",
+      "takes": "a folder under server.cfg's folder, quoted",
       "range": null,
       "default": null,
       "live": false,
       "console": null,
       "convar": false,
-      "status": "refused",
-      "example": "set game_files \"files\"",
+      "status": "active",
+      "example": "set game_files \"\"files/game\"\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -9754,17 +9891,17 @@
     {
       "id": "ref:setting/launcher_files",
       "name": "launcher_files",
-      "summary": "No longer a setting: the server stops at start if server.cfg has it.",
-      "description": "",
+      "summary": "A folder of launcher downloads this server hands out, for a central host.",
+      "description": "Relative to server.cfg's folder. Changing it needs a restart.",
       "type": "text",
-      "takes": "text",
+      "takes": "a folder under server.cfg's folder, quoted",
       "range": null,
       "default": null,
       "live": false,
       "console": null,
       "convar": false,
-      "status": "refused",
-      "example": "set launcher_files \"files\"",
+      "status": "active",
+      "example": "set launcher_files \"\"files/launcher\"\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -9788,17 +9925,17 @@
     {
       "id": "ref:setting/master_directory",
       "name": "master_directory",
-      "summary": "No longer a setting: use `directory_endpoint`.",
-      "description": "",
+      "summary": "Whether this server also runs a server list for others (a central host).",
+      "description": "Off by default. Changing it needs a restart.",
       "type": "text",
-      "takes": "text",
+      "takes": "`on` or `off`",
       "range": null,
       "default": null,
       "live": false,
       "console": null,
       "convar": false,
-      "status": "refused",
-      "example": "set master_directory \"203.0.113.10:30110\"",
+      "status": "active",
+      "example": "set master_directory \"on\"",
       "see": [
         "ref:setting/directory_endpoint"
       ],

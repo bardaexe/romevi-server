@@ -94,6 +94,16 @@ console = "hostname"
 example = 'sv_hostname "My ROME VI server"'
 
 [[directive]]
+name = "add_blocked_name"
+summary = "A word no player's name may contain, besides the server's short default list."
+description = """
+Matched without regard to case, also written with digits for letters (`4` for `a`) or split by
+`-` or `_`. Read when the server starts.
+"""
+args = [{ name = "word", type = "string", doc = "Up to 20 characters, no spaces." }]
+example = "add_blocked_name admin"
+
+[[directive]]
 name = "sv_maxclients"
 summary = "Player slots; the license's plan may allow fewer."
 args = [{ name = "slots", type = "integer", doc = "2 to 128." }]
@@ -210,21 +220,24 @@ see = ["ref:command/endpoint_add_tcp"]
 
 [[setting]]
 name = "launcher_files"
-status = "refused"
-summary = "No longer a setting: the server stops at start if server.cfg has it."
-example = "files"
+summary = "A folder of launcher downloads this server hands out, for a central host."
+description = "Relative to server.cfg's folder. Changing it needs a restart."
+takes = "a folder under server.cfg's folder, quoted"
+example = '"files/launcher"'
 
 [[setting]]
 name = "game_files"
-status = "refused"
-summary = "No longer a setting: the server stops at start if server.cfg has it."
-example = "files"
+summary = "A folder of game downloads this server hands out, for a central host."
+description = "Relative to server.cfg's folder. Changing it needs a restart."
+takes = "a folder under server.cfg's folder, quoted"
+example = '"files/game"'
 
 [[setting]]
 name = "master_directory"
-status = "refused"
-summary = "No longer a setting: use `directory_endpoint`."
-example = "203.0.113.10:30110"
+summary = "Whether this server also runs a server list for others (a central host)."
+description = "Off by default. Changing it needs a restart."
+takes = "`on` or `off`"
+example = "on"
 see = ["ref:setting/directory_endpoint"]
 
 [[setting]]

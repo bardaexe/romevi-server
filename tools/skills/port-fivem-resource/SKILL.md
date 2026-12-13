@@ -44,6 +44,10 @@ memory of FiveM.
 5. Look every native up before using it: `grep -ri "<NAME>" natives/` (or
    `docs/natives/`). GTA VI's natives are not GTA V's. If it is not there, it does not
    exist: say so, do not guess a name or a hash.
+   Models, weapons, animations (and their flags) and every other game name or hash are the
+   game's own: a ported resource must use GTA VI's. Nothing translates GTA V's
+   (`WEAPON_PISTOL`, `adder`, `TASK_PLAY_ANIM`'s flags); replace each with GTA VI's, and
+   when you do not know GTA VI's, say so and leave a clear TODO, never GTA V's.
 6. The port is done when the manifest has no `client_scripts` and no
    `legacy_client_scripts`, or when what is left is on the guide's "What has no place
    yet" list and you have said so.
