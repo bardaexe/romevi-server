@@ -136,6 +136,19 @@ pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
     STAND_INS.lock().ok()?.get(&player)?.ped.live()
 }
 
+/// Every stand-in that is made, with its player.
+pub(crate) fn live() -> Vec<(PlayerId, u128)> {
+    STAND_INS.lock().map_or_else(
+        |_| Vec::new(),
+        |stand_ins| {
+            stand_ins
+                .iter()
+                .filter_map(|(player, stand_in)| Some((*player, stand_in.ped.live()?)))
+                .collect()
+        },
+    )
+}
+
 /// The server says `player` died: their stand-in dies in this game (`killer`: the killer's
 /// stand-in, or null).
 pub(crate) fn kill(game: &Game, player: PlayerId, killer: &Value) {

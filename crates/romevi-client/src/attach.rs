@@ -129,6 +129,10 @@ fn attach(host: &HostV1) -> Result<(), String> {
         failed: false,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
+    // The game hooks only when the switch says so; without them the game runs unpatched.
+    if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
+        crate::hits::install(image);
+    }
     tracing::info!(
         "ROME VI attached: game {:#x} ({} bytes)",
         image.base,

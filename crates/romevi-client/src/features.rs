@@ -46,12 +46,15 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The other players near this one, as stand-ins.
     let shown = guests() && session.in_world();
     crate::others::tick(&game, shown, &session.others());
-    // The server's fight orders: health, deaths.
+    // The local player's shots and hits, and the server's fight orders: health, deaths.
     let me = match session.status() {
         crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
         _ => None,
     };
-    crate::fight::tick(&game, me);
+    // SAFETY: as above.
+    unsafe { crate::hits::tick(image, reading.as_ref()) };
+    // The orders' damage goes through the game hooks' policy.
+    romevi_game::hooks::ordered(|| crate::fight::tick(&game, me));
     crate::telemetry::frame(session, reading.as_ref());
 }
 
