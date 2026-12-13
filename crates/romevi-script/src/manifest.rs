@@ -96,24 +96,78 @@ const QUIET: [&str; 14] = [
 ];
 
 /// FiveM manifest keys that mean something ROME VI does not do: ignored, with why.
+const UNSUPPORTED: [(&[&str], &str); 6] = [
+    (
+        &[
+            "loadscreen",
+            "loadscreen_manual_shutdown",
+            "loadscreen_cursor",
+        ],
+        "ROME VI has no loading-screen pages; show a page with `ui_page` once the player is in",
+    ),
+    (
+        &[
+            "data_file",
+            "this_is_a_map",
+            "replace_level_meta",
+            "before_level_meta",
+            "after_level_meta",
+        ],
+        "ROME VI does not stream game data files or maps",
+    ),
+    (
+        &["export", "exports", "server_export", "server_exports"],
+        "exports are registered from scripts with `exports('name', function)`",
+    ),
+    (
+        &["provide", "provides"],
+        "a resource cannot stand in for another; depend on the real name",
+    ),
+    (
+        &["escrow_ignore", "dependency_escrow"],
+        "escrow (encrypted) resources cannot run here",
+    ),
+    (
+        &[
+            "server_only",
+            "clr_disable_task_scheduler",
+            "disable_lazy_natives",
+        ],
+        "it has no meaning in ROME VI",
+    ),
+];
+
 fn unsupported(key: &str) -> Option<&'static str> {
-    Some(match key {
-        "loadscreen" | "loadscreen_manual_shutdown" | "loadscreen_cursor" => {
-            "ROME VI has no loading-screen pages; show a page with `ui_page` once the player \
-             is in"
-        }
-        "data_file" | "this_is_a_map" | "replace_level_meta" | "before_level_meta"
-        | "after_level_meta" => "ROME VI does not stream game data files or maps",
-        "export" | "exports" | "server_export" | "server_exports" => {
-            "exports are registered from scripts with `exports('name', function)`"
-        }
-        "provide" | "provides" => "a resource cannot stand in for another; depend on the real name",
-        "escrow_ignore" | "dependency_escrow" => "escrow (encrypted) resources cannot run here",
-        "server_only" | "clr_disable_task_scheduler" | "disable_lazy_natives" => {
-            "it has no meaning in ROME VI"
-        }
-        _ => return None,
-    })
+    UNSUPPORTED
+        .iter()
+        .find(|(keys, _)| keys.contains(&key))
+        .map(|(_, why)| *why)
+}
+
+/// The keys a manifest reads, the FiveM keys it skips without a word, and those it skips with
+/// a note (the key and why).
+pub type Keys = (
+    Vec<String>,
+    Vec<&'static str>,
+    Vec<(&'static str, &'static str)>,
+);
+
+/// What a manifest does with each key, for the API reference (`crates/romevi-api`).
+#[doc(hidden)]
+pub fn keys() -> mlua::Result<Keys> {
+    let vm = Sandbox::new()?;
+    let before = crate::surface::list(&vm.lua)?;
+    Manifest::install(&vm, &Arc::new(Mutex::new(Reading::default())))?;
+    let read = crate::surface::list(&vm.lua)?
+        .into_iter()
+        .filter(|global| global.kind == "function" && !before.contains(global))
+        .map(|global| global.name)
+        .collect();
+    let skipped = UNSUPPORTED
+        .iter()
+        .flat_map(|(keys, why)| keys.iter().map(move |key| (*key, *why)))
+        .collect();
+    Ok((read, QUIET.to_vec(), skipped))
 }
 
 /// The manifest key that lets a resource ship client scripts.
@@ -267,11 +321,10 @@ impl Manifest {
         })
     }
 
-    fn read(bytes: &[u8]) -> Result<Self, Read> {
-        let vm = Sandbox::new()?;
-        let reading = Arc::new(Mutex::new(Reading::default()));
+    /// The keys a manifest reads: a function of the manifest's Lua for each.
+    fn install(vm: &Sandbox, reading: &Arc<Mutex<Reading>>) -> mlua::Result<()> {
         for (name, singular) in LISTS {
-            let reading = Arc::clone(&reading);
+            let reading = Arc::clone(reading);
             let function = vm.lua.create_function(move |lua, values: mlua::Value| {
                 let at = line(lua);
                 let mut reading = reading
@@ -376,7 +429,7 @@ impl Manifest {
             vm.lua.globals().set(name, function.clone())?;
             vm.lua.globals().set(singular, function)?;
         }
-        let legacy = Arc::clone(&reading);
+        let legacy = Arc::clone(reading);
         vm.lua.globals().set(
             LEGACY,
             vm.lua.create_function(move |lua, value: mlua::Value| {
@@ -408,7 +461,7 @@ impl Manifest {
                 }
             })?,
         )?;
-        let page = Arc::clone(&reading);
+        let page = Arc::clone(reading);
         vm.lua.globals().set(
             "ui_page",
             vm.lua.create_function(move |lua, value: mlua::Value| {
@@ -452,7 +505,7 @@ impl Manifest {
             })?,
         )?;
         for name in ["ui_sites", "ui_site"] {
-            let sites = Arc::clone(&reading);
+            let sites = Arc::clone(reading);
             vm.lua.globals().set(
                 name,
                 vm.lua.create_function(move |lua, value: mlua::Value| {
@@ -513,6 +566,13 @@ impl Manifest {
                 })?,
             )?;
         }
+        Ok(())
+    }
+
+    fn read(bytes: &[u8]) -> Result<Self, Read> {
+        let vm = Sandbox::new()?;
+        let reading = Arc::new(Mutex::new(Reading::default()));
+        Self::install(&vm, &reading)?;
         // Anything else a manifest says (fx_version, author, data_file 'X' 'y', ...)
         // is not ours to read: every unknown name is a call that does nothing and can be
         // chained. Those that mean something here, or look like a typo, get a note.

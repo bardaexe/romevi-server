@@ -56,6 +56,9 @@ pub(super) enum Action {
 }
 
 /// A recognized command is consumed even when its arguments are invalid.
+/// The server's own commands a player may run (`ExecuteCommand(line, player)`), with the ACE.
+pub(crate) const PLAYER_COMMANDS: [&str; 3] = ["kick", "ban", "unban"];
+
 pub(super) fn parse(
     line: &str,
     source: u64,
@@ -63,7 +66,7 @@ pub(super) fn parse(
 ) -> Option<Result<Command, &'static str>> {
     let mut fields = line.trim_start_matches('/').split_whitespace();
     let name = fields.next()?;
-    if !["kick", "ban", "unban"]
+    if !PLAYER_COMMANDS
         .iter()
         .any(|known| name.eq_ignore_ascii_case(known))
     {

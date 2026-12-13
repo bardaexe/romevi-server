@@ -46,6 +46,8 @@ pub mod portal;
 mod props;
 mod referee;
 mod streets;
+#[doc(hidden)]
+pub mod surface;
 mod updates;
 mod views;
 mod voice;
