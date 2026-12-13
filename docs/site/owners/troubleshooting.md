@@ -1,0 +1,201 @@
+---
+title: Troubleshooting
+description: The server's real error messages, what they mean and what to do.
+audience: owners
+order: 9
+section: Running a server
+---
+
+# Troubleshooting
+
+The server says what is wrong in plain words, usually with the file and line. Find the
+message below. Messages are shown as the server prints them.
+
+## The server does not start
+
+### No license key
+
+```text
+server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key "romevi_sk_..."`
+```
+
+Every server needs a key. Make one on the portal under **Servers**, then add
+`set license_key "romevi_sk_..."` to `server.cfg`. See [Install](install.md#3-get-a-license-key).
+
+```text
+license_key must be the key from the portal (romevi_sk_...)
+```
+
+The value is not a ROME VI license key. Copy it again from the portal, in quotes.
+
+### The portal refuses the key
+
+```text
+the portal refused: <the portal's reason> (<code>)
+```
+
+The portal does not accept this key: it was rotated, the server was deleted, or the account
+is disabled. Open the server on the portal. If you rotated the key, put the new one in
+`server.cfg`.
+
+```text
+the portal is unreachable: <why>
+```
+
+The server could not reach `https://portal.romevi.net`: no internet, a firewall blocking
+outgoing HTTPS, or a portal outage. The server tries a few times before it gives up. Check
+that the machine can open the portal in a browser or with `curl`.
+
+### The license key is in use
+
+```text
+this license key is in use. If that was this server's last run and it did not close cleanly, its lease ends within 90 seconds; waiting...
+```
+
+One key runs one server at a time. If the last run crashed, wait: the old lease ends within
+90 seconds and the server carries on by itself. If another server really runs on this key
+(a second machine, an old copy), stop it or give this one its own key.
+
+```text
+another server is running on this license key; stopping
+```
+
+Another server took the key while this one ran, so this one stopped. Two servers are using
+the same key: give each its own.
+
+### A server.cfg mistake
+
+```text
+unsupported directive; see server.cfg.example
+```
+
+A line in `server.cfg` (or a file it `exec`s) is not a command the server knows. The error
+names the file and line. Check its spelling against [server.cfg](server-cfg.md).
+
+```text
+portal_url is no longer a server.cfg setting; see server.cfg.example
+```
+
+The line was a setting in older builds. Remove it. See
+[Lines that are gone](server-cfg.md#lines-that-are-gone).
+
+```text
+hit_rewind_ms must be a whole number, 0 to 1000 milliseconds
+population_crowd must be 0 to 1.5
+telemetry must be on or off
+voice radius must be 1 to 100 metres
+```
+
+A value is out of its range. The message says what the setting takes.
+
+```text
+multiple TCP endpoints are not supported
+```
+
+`server.cfg` has two `endpoint_add_tcp` lines (or two `endpoint_add_udp`). Keep one of each.
+
+```text
+config include escapes its directory, cycles or exceeds depth 8
+```
+
+An `exec` names a file outside server.cfg's folder, two files `exec` each other, or the files
+nest more than 8 deep.
+
+### The port is taken
+
+The server cannot listen on its port because another program already does, often a server
+you forgot to stop. The message is the system's own:
+
+- Windows: `Only one usage of each socket address (protocol/network address/port) is normally permitted. (os error 10048)`
+- Linux: `Address already in use (os error 98)`
+
+Stop the other program, or choose another port in `endpoint_add_tcp` and `endpoint_add_udp`.
+
+### The account database is already open
+
+Only one process may open `db/profiles.redb` at a time. A second copy of the server in the
+same folder, or `romevi-server auth-key` or `profiles` while the server runs, fails to open
+it (the database library's message says the database is already open). Stop the other
+process. Each server needs its own folder.
+
+## The server runs, but nobody can join
+
+**It is not in the server list.** Check, in order:
+
+1. The console shows no portal error, and the server is Online on its portal page.
+2. **Show in the server list** is on for the server on the portal. An unlisted server has no
+   public page and is not in the list.
+3. The list shows the server at the public address it reaches the portal from. That address
+   must be reachable from the internet.
+
+**Players see it but cannot connect.**
+
+1. `endpoint_add_tcp` listens on `0.0.0.0`, not `127.0.0.1`.
+2. The TCP port is open in the system firewall, the router (port forwarding) and the
+   provider's firewall.
+3. Open the UDP port too. Without UDP, play still works over TCP but is less smooth.
+
+**Players are refused when they join.** What the player sees tells you why:
+
+| The player sees | Why |
+| --- | --- |
+| `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. Update the server; see [Updating](updating.md) |
+| `This account is banned from this server.` | You banned them |
+| `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
+| `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
+| `Your game did not leave the story for free roam. Restart it from the launcher.` | Their game did not reach free roam within 5 minutes of joining, so the server removed it. Restarting the game usually fixes it |
+| `invalid player name (1–20 letters, digits, hyphens or underscores)` | The name they play under breaks the rule |
+| `that name is not allowed` | The name contains a word blocked by `add_blocked_name` or the built-in list |
+
+## A resource does not start
+
+The console says why, with the file and the line:
+
+```text
+resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `server_scripts` names money.lua, which does not exist in resources/[core]/money
+```
+
+`resources` on the console lists every resource with its reason. Some common ones:
+
+| Message | What to do |
+| --- | --- |
+| `manifest.lua line 4: \`client_scripts\` lists \`client/main.lua\`, but ROME VI resources have no client scripts: ...` | A FiveM resource. Port it, or add `legacy_client_scripts 'yes'` to its manifest for now. See [Porting](../developers/porting.md) |
+| `<name> is already running` | Use `ensure` or `restart` instead of `start` |
+| `<name> is not running (\`resources\` lists what runs)` | It was never started, or it failed: see `resources` |
+| `<other> depends on <name>; stop it first` | Stop the dependant first, or restart the whole category |
+| `<name> depends on \`<missing>\`, which is not running; start it first` | Start the dependency first, or list it earlier in `server.cfg` |
+| `a script ran too long without returning (100,000 Lua instructions); move long work into CreateThread and Wait between steps` | A script does too much work at once. Tell its author |
+| `it used more than 16 MiB of memory; keep less in Lua tables` | A script keeps too much. Tell its author |
+| `a script called Wait outside CreateThread; only threads can wait` | A script bug. Tell its author |
+
+Two folders with one name anywhere in `resources` are refused, naming both. Rename one.
+
+## A resource stops working while the server runs
+
+Errors that happen later (in an event, a command, a page callback) are logged under the
+`script` topic with the resource's name:
+
+```text
+12:31:07  script    error: shops/romevi:playerDied: shops/server.lua:88: attempt to compare nil with number
+```
+
+Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
+event` to see every event the resources handle.
+
+## A resource cannot run a command
+
+```text
+command   warning: admin-menu ran ExecuteCommand("kick 3"), refused: it is not allowed command.kick; server.cfg needs `add_ace resource.admin-menu command.kick allow`
+```
+
+Add the line it gives you to `permissions.cfg`. See
+[Permissions](permissions.md#6-let-a-resource-stop-and-start-other-resources).
+
+## Still stuck
+
+- Run `status` and `resources` on the console and keep their output.
+- Raise the log with `verbosity debug` and reproduce the problem.
+- Ask ROME VI support on the portal (**Support**), with those lines. Remove your license key
+  from anything you paste: the server never prints it, but `server.cfg` contains it.

@@ -1,0 +1,216 @@
+---
+title: Install and run a server
+description: Download the server, get a license key, open your ports and start it on Windows or Linux.
+audience: owners
+order: 2
+section: Getting started
+---
+
+# Install and run a server
+
+This page takes you from nothing to a server in the launcher's server list. It covers
+Windows and Linux. The steps are the same on both; only the commands differ.
+
+## 1. Download the server
+
+1. Sign in to the portal at `https://portal.romevi.net`.
+2. Open **Downloads** (under Play in the portal's sidebar).
+3. Under **Dedicated server**, download the build for your system: Windows or Linux. Server
+   builds are numbered: Build 1, Build 2, and so on.
+4. Unpack it into a folder of its own, for example `C:\romevi-server` or
+   `/home/romevi/server`.
+
+The folder then holds:
+
+| File or folder | What it is |
+| --- | --- |
+| `romevi-server.exe` (Windows) or `romevi-server` (Linux) | The server program |
+| `server.cfg.example`, `permissions.cfg.example` | Starter configuration |
+| `README.md` | The full hosting reference |
+| `docs/PORTING.md` | How to port a FiveM resource |
+| `natives/` | The list of the game's natives |
+| `tools/convert-fivem.py` | Writes a `manifest.lua` from a FiveM `fxmanifest.lua` |
+| `resources/[examples]/` | Example resources, not started unless you ask for them |
+
+On Linux, make the program executable:
+
+```sh
+chmod +x romevi-server
+```
+
+## 2. Write the starter files
+
+Run `init` once in the server's folder. It writes `server.cfg` and `permissions.cfg` from
+the examples. It never overwrites files that are already there.
+
+```powershell
+# Windows (PowerShell, in the server's folder)
+.\romevi-server.exe init
+```
+
+```sh
+# Linux
+./romevi-server init --directory .
+```
+
+You now have this `server.cfg`:
+
+```cfg
+sv_hostname "My ROME VI server"
+
+endpoint_add_tcp "127.0.0.1:46060"
+endpoint_add_udp "127.0.0.1:46060"
+
+sv_maxclients 8
+exec permissions.cfg
+set voice_radius 30
+set license_key ""
+```
+
+## 3. Get a license key
+
+Every server needs a license key from the portal. One key runs one server at a time.
+
+1. On the portal, open **Servers** (under Manage). Your email must be confirmed first.
+2. Press **New server** and give it a name. Leave **Show in the server list** on if you want
+   players to find it.
+3. The portal shows the license key **once**. Copy it now.
+4. Put it in `server.cfg`:
+
+```cfg
+set license_key "romevi_sk_..."
+```
+
+Keep this key secret. Anyone who has it can run a server under your name. If it leaks, open
+the server on the portal and press **Rotate key**: the old key stops working at once, and a
+server still running on it drops off the list until you restart it with the new key.
+
+## 4. Open your ports
+
+The example listens on `127.0.0.1`, which only your own PC can reach. To let players in,
+listen on every address:
+
+```cfg
+endpoint_add_tcp "0.0.0.0:46060"
+endpoint_add_udp "0.0.0.0:46060"
+```
+
+Then open **both** ports, TCP 46060 and UDP 46060, in every firewall on the way: the
+system's own firewall, your router (port forwarding, if you host at home) and your hosting
+provider's firewall.
+
+- TCP carries sign-in, resources, pages, events and the reliable fallback for movement.
+- UDP carries players' movement and the shared world's updates, which are much smoother
+  over UDP. If UDP is blocked the server still works over TCP.
+
+The port is yours to choose. The two endpoints may use the same number, as above.
+
+## 5. Start the server
+
+On Windows, double-click `romevi-server.exe`, or run it from PowerShell:
+
+```powershell
+.\romevi-server.exe
+```
+
+On Linux:
+
+```sh
+./romevi-server
+```
+
+The program reads `server.cfg` from the folder it runs in, or else from the folder the
+program is in. To run another file, name it:
+
+```sh
+./romevi-server serve --config test.cfg
+```
+
+That file's folder then holds `resources` and `db`. Every setting is a line in the .cfg
+file; the program takes no other options. `--help` lists the program's commands, and
+`--version` prints its version.
+
+The server's window becomes its **console**. You see a `romevi ›` prompt, with the log above
+it: the portal link, resources starting, players joining. Type `help` to see every command,
+or `status` for a summary. See [The console](console.md).
+
+## 6. Check the listing
+
+When the server starts, it opens a **lease** on your license key with the portal and renews
+it every 30 seconds with its player count. While it holds the lease, the server appears:
+
+- on the portal, as Online, on your server's own page under **Servers**;
+- in the launcher's **Server list**, and on the portal's public server list, if it is listed.
+
+The list shows your server at the public address it connects to the portal from, on its
+TCP port. If you host at home behind a router, that is your router's public address, so the
+port forwarding from step 4 must be in place.
+
+**What players see is set on the portal, not in server.cfg.** Open your server on the portal
+to set its name in the list, description, tags, country, extra details (such as a Discord
+invite), logo and banner. `sv_hostname` only names the server for you, on the console.
+
+The number of player slots is capped by your portal plan. If `sv_maxclients` asks for more
+than the plan allows, the plan wins.
+
+## 7. Stop the server
+
+Type `quit` on the console, press **Ctrl+C** twice or **Ctrl+D**, or close the window. The
+server stops its resources and releases its lease, so the portal shows it offline at once.
+
+If the server crashed without releasing the lease, the next start on the same key waits up to
+90 seconds for the old lease to end. See [Troubleshooting](troubleshooting.md#the-license-key-is-in-use).
+
+## Run it as a service on Linux
+
+On a Linux machine, let systemd start the server at boot and restart it after a crash. Run
+it as its own user, from its own folder. Save this as `/etc/systemd/system/romevi.service`:
+
+```ini
+[Unit]
+Description=ROME VI server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=romevi
+WorkingDirectory=/home/romevi/server
+ExecStart=/home/romevi/server/romevi-server
+Restart=on-failure
+RestartSec=5
+# The server stops its resources and releases its license lease on SIGINT or SIGTERM.
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now romevi
+journalctl -u romevi -f      # follow the log
+```
+
+Without a terminal, the console reads one command per line from standard input, and prints
+the log without colours.
+
+## More than one server
+
+Only one process may open a server's account database at a time. To run several servers on
+one machine, give each its own folder (its own `server.cfg`, `resources` and `db`), its own
+ports and its own license key. A player's ROME VI identity is the same on every server; their
+characters and money are not.
+
+## Back up
+
+Back up the `db` folder while the server is stopped. Its SQLite files can also be copied with
+an SQLite-aware backup tool while it runs. Your `resources` folder, `server.cfg` and
+`permissions.cfg` are yours too: keep copies.
+
+## Next
+
+- [server.cfg, command by command](server-cfg.md)
+- [Resources](resources.md)
