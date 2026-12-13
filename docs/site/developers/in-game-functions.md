@@ -143,7 +143,7 @@ The everyone-task has `send`, `cancel` and `onReport`.
 
 | Inside the function | What it does |
 | --- | --- |
-| [`Wait(ms)`](ref:ingame/Wait) | Waits. `Wait(0)` is the next frame |
+| [`Wait(ms)`](ref:function/Wait) | Waits. `Wait(0)` is the next frame |
 | Natives | Every named native of the game, under its name in either spelling (`GET_ENTITY_HEALTH` or `GetEntityHealth`), run at once in that game |
 | [`IsKeyDown(key)`](ref:ingame/IsKeyDown), [`IsKeyJustPressed(key)`](ref:ingame/IsKeyJustPressed), [`IsKeyJustReleased(key)`](ref:ingame/IsKeyJustReleased) | The keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or a Windows virtual key number. Nothing is down while a page has the keyboard or the game is not in front |
 | `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, fn)` | The resource's own page in that game, directly, without the server. A callback registered here is answered here |
