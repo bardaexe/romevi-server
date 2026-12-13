@@ -754,6 +754,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set directory_endpoint "ip:port"` | A server list to advertise to | restart |
 | `set world_weather hash` | The weather at start | restart |
 | `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `voice_radius` |
+| `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
@@ -763,11 +764,27 @@ no other files. The console takes the same commands while the server runs, where
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8) | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
+| `set master_directory on\|off` | The central host only: run the server list on this server too (off) | restart |
+| `set launcher_files "folder"`, `set game_files "folder"` | The central host only: the release files it serves, folders beside server.cfg ([Discovery](#discovery-and-launcher-downloads)) | restart |
 | `set name "value"` | Any other name is a variable for resources (`GetConvar`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
 (`hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`); on the console it is refused
 the same way and the old value stays. `unset name` puts one back to its default.
+
+The program itself takes no settings. `romevi-server` (or `romevi-server serve`) runs
+server.cfg from the folder it runs in, else from next to the program; `--config <file>` runs
+another .cfg file instead (FiveM's `+exec <file>`), and that file's folder holds `resources`
+and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
+writes starter files, `auth-key` and `profiles` read the account database, `inspect --server
+<ip:port>` lists who is on a server, and `directory --listen <ip:port>` runs a server list on its
+own (a separate service with no server.cfg). Earlier builds also took `--listen`,
+`--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory`,
+`--blocked-names`, `--master-directory`, `--launcher-files` and `--game-files`: they are gone,
+and each is the server.cfg command above (`endpoint_add_tcp`, `endpoint_add_udp`,
+`sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
+`set directory_endpoint`, `add_blocked_name`, `set master_directory`, `set launcher_files`,
+`set game_files`).
 
 ## The console
 
@@ -1290,7 +1307,7 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 Back up the `db` folder while the server is stopped (or use an SQLite-aware
 backup). The world stores its own identity and clock/weather configuration.
 
-The shared world's population (`--world-population`, `set world_population`)
+The shared world's population (`set world_population`)
 and the fights between players' worlds (hostiles, hits, whose game runs the
 police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
@@ -1321,11 +1338,11 @@ being repaired.
 Set `directory_endpoint` to advertise an account-backed
 server. The directory verifies the public game endpoint before listing it and
 removes expired registrations. A central account server can enable the embedded
-directory with `--master-directory`. Every server signs players in with
+directory with `set master_directory on`. Every server signs players in with
 their portal account; characters and each server's economy remain separate.
 
-On the central host, pass both `--launcher-files` and `--game-files` to enable
-read-only release downloads on the game TCP port. The launcher checks signed
+On the central host, set both `launcher_files` and `game_files` (folders beside
+server.cfg) to enable read-only release downloads on the game TCP port. The launcher checks signed
 `/Launcher/latest.json` and `/GameFile/latest.json` manifests and verifies artifact
 hashes. Upload versioned artifacts first and their signed manifests last.
 Keep the publishing private key off the host and outside source repositories.

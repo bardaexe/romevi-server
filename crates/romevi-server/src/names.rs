@@ -5,8 +5,8 @@
 //! format checks, `romevi_session::validate_name`). Names are unique without
 //! regard to case. A name is refused when it contains a blocked word, also
 //! when written with digits for letters (`4` for `a`) or split by `-`/`_`.
-//! The list here is a small default; `--blocked-names <file>` adds more, one
-//! word per line.
+//! The list here is a small default; server.cfg's `add_blocked_name <word>` lines add
+//! more.
 
 use std::fmt;
 

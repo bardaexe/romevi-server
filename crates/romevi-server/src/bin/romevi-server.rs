@@ -8,7 +8,8 @@ use romevi_session::{DEFAULT_ADDRESS, MODE};
 #[derive(Debug, Parser)]
 #[command(
     name = "romevi-server",
-    about = "Dedicated server for ROME VI multiplayer sessions"
+    about = "Dedicated server for ROME VI multiplayer sessions",
+    version
 )]
 struct Cli {
     #[command(subcommand)]
@@ -52,40 +53,14 @@ enum Command {
     },
 }
 
+/// What `serve` takes: only which file to run. Every setting is a server.cfg command
+/// (docs/HOSTING.md, Settings), never a flag.
 #[derive(Debug, Default, clap::Args)]
 struct ServeOptions {
-    #[arg(long)]
-    launcher_files: Option<PathBuf>,
-    #[arg(long)]
-    game_files: Option<PathBuf>,
-    #[arg(long)]
-    master_directory: bool,
-    /// Directory to advertise this server to; omitted servers remain private.
-    #[arg(long)]
-    directory: Option<SocketAddr>,
-    #[arg(long)]
-    name: Option<String>,
-    #[arg(long)]
-    udp_listen: Option<SocketAddr>,
-    /// FiveM-style settings and ordered ensure/start resource directives.
-    /// Defaults to server.cfg in the current folder, then next to the program.
+    /// The .cfg file to run instead of server.cfg in the current folder, then next to the
+    /// program (FiveM's `+exec <file>`). Its folder holds `resources` and `db`.
     #[arg(long)]
     config: Option<PathBuf>,
-    #[arg(long)]
-    world_weather: Option<u32>,
-
-    #[arg(long)]
-    listen: Option<SocketAddr>,
-    /// Player slots, as `sv_maxclients` (2 to the protocol's ceiling, default 8); the
-    /// license's plan may allow fewer.
-    #[arg(long)]
-    capacity: Option<usize>,
-    /// More blocked words for player names, one per line.
-    #[arg(long)]
-    blocked_names: Option<PathBuf>,
-    /// Enable authenticated proximity voice (metres), off unless supplied.
-    #[arg(long)]
-    voice_radius: Option<f32>,
 }
 
 fn main() -> Result<()> {
@@ -108,11 +83,11 @@ fn main() -> Result<()> {
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Inspect { server, name }) => inspect(server, &name),
         Some(Command::AuthKey { accounts }) => {
-            println!("{}", open_accounts(&accounts, None, None)?.public_key());
+            println!("{}", open_accounts(&accounts, &[], None)?.public_key());
             Ok(())
         }
         Some(Command::Profiles { accounts }) => {
-            let accounts = open_accounts(&accounts, None, None)?;
+            let accounts = open_accounts(&accounts, &[], None)?;
             for p in accounts.store().profiles()? {
                 println!(
                     "{}  {:<20}  account: {}  last seen {}",
@@ -126,20 +101,7 @@ fn main() -> Result<()> {
 }
 
 fn serve(options: ServeOptions) -> Result<()> {
-    let ServeOptions {
-        launcher_files,
-        game_files,
-        master_directory,
-        directory,
-        name,
-        udp_listen,
-        config,
-        world_weather,
-        listen,
-        capacity,
-        blocked_names,
-        voice_radius,
-    } = options;
+    let ServeOptions { config } = options;
     let mut settings = match config.or_else(find_config) {
         Some(path) => {
             info!("server", "reading {}", path.display());
@@ -153,10 +115,8 @@ fn serve(options: ServeOptions) -> Result<()> {
     let portal_url = romevi_server::auth::portal::DEFAULT_PORTAL;
     let key=settings.license_key.take().context("server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key \"romevi_sk_...\"`")?;
     let license = Arc::new(portal::Portal::new(portal_url, &key)?);
-    let listen = listen
-        .or(settings.listen)
-        .unwrap_or(DEFAULT_ADDRESS.parse()?);
-    let udp_listen = udp_listen.or(settings.udp);
+    let listen = settings.listen.unwrap_or(DEFAULT_ADDRESS.parse()?);
+    let udp_listen = settings.udp;
     let romevi_server::config::Settings {
         accounts,
         script_database,
@@ -171,14 +131,12 @@ fn serve(options: ServeOptions) -> Result<()> {
     if let Some(folder) = accounts.parent() {
         std::fs::create_dir_all(folder).with_context(|| format!("making {}", folder.display()))?;
     }
-    let world_weather = world_weather.or(settings.world_weather);
-    let voice_radius = voice_radius.or(settings.voice_radius);
-    let directory = directory.or(settings.directory);
+    let world_weather = settings.world_weather;
+    let voice_radius = settings.voice_radius;
+    let directory = settings.directory;
     let public_game_port = listen.port();
-    let name = name.or(settings.hostname);
-    let mut capacity = capacity
-        .or(settings.capacity)
-        .unwrap_or(romevi_session::MAX_PLAYERS);
+    let name = settings.hostname.take();
+    let mut capacity = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
     // The license lease comes first: a key runs one server at a time.
     let report = portal::Report {
         hostname: name
@@ -216,10 +174,10 @@ fn serve(options: ServeOptions) -> Result<()> {
     })
     .with_context(|| format!("starting the dedicated server at {listen}"))?;
     server.set_name(name.as_deref().unwrap_or("ROME VI dedicated server"))?;
-    if master_directory {
+    if settings.master_directory {
         server.enable_directory()?;
     }
-    match (launcher_files, game_files) {
+    match (settings.launcher_files.take(), settings.game_files.take()) {
         (Some(launcher), Some(game)) => server.set_downloads(&launcher, &game)?,
         (None, None) => {}
         _ => anyhow::bail!("launcher_files and game_files must be configured together"),
@@ -263,7 +221,7 @@ fn serve(options: ServeOptions) -> Result<()> {
             "player state over UDP on {address}; the connection itself stays on TCP"
         );
     }
-    let profiles = open_accounts(&accounts, blocked_names.as_deref(), Some(portal_url))?;
+    let profiles = open_accounts(&accounts, &settings.blocked_names, Some(portal_url))?;
     romevi_server::debug!(
         "player",
         "profiles in {} · sign-in key {} · accounts from {}",
@@ -367,19 +325,14 @@ fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
     Ok(())
 }
 
-/// The profile store with sign-in; `portal` fetches the portal's keys (None for commands that
-/// only read the store).
+/// The profile store with sign-in; `blocked` are server.cfg's `add_blocked_name` words;
+/// `portal` fetches the portal's keys (None for commands that only read the store).
 fn open_accounts(
     path: &std::path::Path,
-    blocked: Option<&std::path::Path>,
+    blocked: &[String],
     portal: Option<&str>,
 ) -> Result<romevi_server::auth::Auth> {
-    let mut rules = romevi_server::names::Rules::default();
-    if let Some(file) = blocked {
-        let text =
-            std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
-        rules = rules.with_words(&text);
-    }
+    let rules = romevi_server::names::Rules::default().with_words(&blocked.join("\n"));
     let store = romevi_server::accounts::Store::open(path, rules)?;
     let keys = match portal {
         Some(url) => romevi_server::auth::PortalKeys::online(url, &store),

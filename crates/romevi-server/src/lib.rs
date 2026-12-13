@@ -149,7 +149,7 @@ struct Shared {
     key: String,
     open_sockets: AtomicUsize,
     lobby: Mutex<Lobby>,
-    /// Profiles and launcher sign-in (`--accounts`); none without it.
+    /// Profiles and launcher sign-in (`db/profiles.redb`); none until it is set.
     accounts: std::sync::OnceLock<auth::Auth>,
     resources: std::sync::OnceLock<resources::Service>,
     voice: std::sync::OnceLock<Mutex<voice::Relay>>,
