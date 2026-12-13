@@ -461,7 +461,14 @@ the next round. One whose simulator is gone or out of reach goes to the least-lo
 it (the cell's populator when as loaded, then the nearest); when every game near is at its
 limit, to the nearest as before. Each game of a crowd now reports its share, not one game all
 of them 16 a sync. Only populating stays with one game a cell. Finding the players near an
-entity uses a grid of the players for the round instead of walking them all.
+entity uses a grid of the players for the round instead of walking them all. **Resources can keep street
+entities out** (section 3.5's "resources can refuse", for the streets): `SetStreetModelAllowed(model,
+allowed)` keeps a model out while the resource runs, checked at once; and `romevi:streetEntity`
+`{model, kind, position}`, cancellable, is raised for each proposal whose model is not refused,
+only when a resource handles it (`Runtime::listens`). The proposals then go through the
+resources' thread before they are settled, as a vehicle's proposal does; a refused car takes its
+people with it and the other way round, answered `Refusal::Resource` (4), and the game deletes
+what was refused.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

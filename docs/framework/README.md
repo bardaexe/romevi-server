@@ -233,8 +233,8 @@ fills the streets, and the server shares it: two players together see one crowd.
   game's cell is deleted (its copy stands for it). `romevi:street` `{accepted: [[reference,
   entity]], refused: [[reference, code]]}` answers: an accepted one becomes the copy of the
   shared entity once the views list it (`vehicles::adopt`, `peds::adopt`, before the frame's
-  copies are made); one refused as a double (12), as another game's (11) or over the limits (5)
-  is deleted; one refused otherwise stays the game's own and is not proposed for 30 s.
+  copies are made); one refused as a double (12), as another game's (11), over the limits (5)
+  or by a resource (4) is deleted; one refused otherwise stays the game's own and is not proposed for 30 s.
 - **Spread.** Where players stand together, the server hands street entities from the game
   that proposed them to the others of the crowd, to even out what each simulates; a game takes
   one up as it takes any hand-over (a new generation naming it the simulator).

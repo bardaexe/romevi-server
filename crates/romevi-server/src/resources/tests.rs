@@ -1578,6 +1578,84 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.vehicles().is_empty());
 }
 
+/// Resources keep models out of the shared streets: by model (`SetStreetModelAllowed`), and by
+/// cancelling `romevi:streetEntity`, which names the model, the kind and the place. A model
+/// refused by model is not put to the handlers; a stopped resource's refusals go with it.
+#[test]
+fn resources_refuse_street_entities_by_model_and_by_event() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "tidy",
+        "server_script 'server.lua'",
+        r#"
+        SetStreetModelAllowed(0x1111, false)
+        SetStreetModelAllowed(0x2222, false)
+        SetStreetModelAllowed(0x2222, true)
+        assert(not pcall(SetStreetModelAllowed, 0, false))
+        AddEventHandler('romevi:streetEntity', function(entity)
+            assert(entity.kind == 'ped' or entity.kind == 'vehicle')
+            assert(#entity.position == 3)
+            if entity.model == 0x3333 and entity.position[1] > 100.0 then CancelEvent() end
+        end)
+        "#,
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["tidy".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert!(host.runtime.listens(crate::streets::STREET_ENTITY));
+    assert!(server.shared.street_model_refused(0x1111));
+    assert!(!server.shared.street_model_refused(0x2222));
+    let ambient = |reference: u32, model: u64, x: f32| romevi_session::packet::Ambient {
+        reference,
+        kind: romevi_session::entity::Kind::Ped.code(),
+        model,
+        position: [x, 0.0, 0.0],
+        rotation: [0.0; 3],
+        velocity: [0.0; 3],
+        engine: 200.0,
+        body: 0.0,
+        flags: 0,
+        seat: None,
+    };
+    let asked = crate::streets::Asked {
+        player: romevi_session::PlayerId::new(1),
+        connection: 1,
+        proposals: vec![
+            ambient(1, 0x1111, 0.0),
+            ambient(2, 0x2222, 0.0),
+            ambient(3, 0x3333, 50.0),
+            ambient(4, 0x3333, 150.0),
+        ],
+    };
+    let events = server.shared.street_events(&asked);
+    assert_eq!(
+        events.iter().map(|(r, _)| *r).collect::<Vec<_>>(),
+        [2, 3, 4],
+        "a model refused already is not asked about"
+    );
+    let cancelled: Vec<u32> = events
+        .iter()
+        .filter(|(_, event)| host.runtime.lifecycle_cancellable(event, 1))
+        .map(|(r, _)| *r)
+        .collect();
+    assert_eq!(cancelled, [4]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    host.stop_all();
+    assert!(!server.shared.street_model_refused(0x1111));
+    assert!(!host.runtime.listens(crate::streets::STREET_ENTITY));
+}
+
 /// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
 /// parked come back, and it refuses what its rules refuse.
 #[test]

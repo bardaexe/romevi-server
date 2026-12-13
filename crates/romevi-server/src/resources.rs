@@ -33,6 +33,9 @@ enum Request {
     Events(Vec<(u64, romevi_session::resource::Event)>),
     /// A decision resources may refuse (`CancelEvent`): asked here, then settled.
     Decide(crate::driving::Pending),
+    /// What a game's population made, for the shared streets: each put to the resources
+    /// (`romevi:streetEntity`, when one listens), then settled.
+    Street(crate::streets::Asked),
     /// Stop every resource, then answer: the server is closing.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -93,6 +96,18 @@ impl Service {
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Decide(pending))
                 | mpsc::TrySendError::Disconnected(Request::Decide(pending)) => pending,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// Ask the resources about a game's street proposals; they are settled once the resources
+    /// answered. The proposals are handed back when the resources' queue is full.
+    pub(crate) fn street(&self, asked: crate::streets::Asked) -> Result<(), crate::streets::Asked> {
+        self.0
+            .try_send(Request::Street(asked))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Street(asked))
+                | mpsc::TrySendError::Disconnected(Request::Street(asked)) => asked,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
@@ -291,6 +306,20 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         .runtime
                         .lifecycle_cancellable(&pending.event(), pending.player().get());
                     server.settle(pending, refused);
+                }
+                Request::Street(asked) => {
+                    let mut refused = std::collections::BTreeSet::new();
+                    if host.runtime.listens(crate::streets::STREET_ENTITY) {
+                        for (reference, event) in server.street_events(&asked) {
+                            if host
+                                .runtime
+                                .lifecycle_cancellable(&event, asked.player.get())
+                            {
+                                refused.insert(reference);
+                            }
+                        }
+                    }
+                    server.settle_street(asked, &refused);
                 }
                 Request::Push(id, connection, packet, reply) => {
                     let response = if seated(&server, id, connection) {

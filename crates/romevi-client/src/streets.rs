@@ -11,8 +11,9 @@
 //!   deleted, since the other game's copy stands for it there.
 //! - **Answers.** `romevi:street`: an accepted one becomes the copy of the shared entity once
 //!   the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
-//!   copy. One refused as a double, as not this game's or over the limits is deleted; one
-//!   refused for another reason stays this game's own, and is not proposed again.
+//!   copy. One refused as a double, as not this game's, over the limits or by a resource
+//!   (`SetStreetModelAllowed`, `romevi:streetEntity`) is deleted; one refused for another
+//!   reason stays this game's own, and is not proposed again.
 //! - **Traffic.** A street car's driver this game simulates is told to drive about
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it.
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
@@ -379,9 +380,10 @@ fn answered(
         let Some(own) = streets.proposed.remove(reference) else {
             continue;
         };
-        // A double, another game's cell, or the street full: the shared ones stand for it.
-        // Otherwise it stays this game's own.
-        if matches!(code, 5 | 11 | 12) {
+        // A double, another game's cell, the street full, or a resource's refusal: the shared
+        // ones stand for it, or the server's owner does not want it. Otherwise it stays this
+        // game's own.
+        if matches!(code, 4 | 5 | 11 | 12) {
             game.delete(own.guid);
         } else {
             streets.own.insert(own.guid, now);

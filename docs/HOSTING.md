@@ -485,6 +485,31 @@ server shares them, so two players standing together see one crowd, not two.
 - **Resources** hear of the streets' own only when a player deals with one (seats, deaths,
   wrecks), not of their coming and going: there are many. `GetEntityPopulationType(entity)` is
   `5` for one of them.
+- **Keeping models out.** `SetStreetModelAllowed(model, false)` keeps a model (the game's
+  64-bit model key) out of the streets, `SetStreetModelAllowed(model, true)` lets it back; the
+  refusal lasts while the resource runs (any resource refusing a model keeps it out). For a finer rule, handle
+  `romevi:streetEntity` and call `CancelEvent()`: it is raised for each pedestrian and car a
+  game proposes (`source` is that player), unless its model is refused already, with
+  `{model, kind = 'ped' | 'vehicle', position = {x, y, z}}`. It runs on the resources' thread
+  for every proposal, so keep the handler short, and leave it out when the model list is
+  enough: with no handler the event is not raised. A refused car takes its people with it, and
+  a refused driver or passenger its car. The proposing game deletes what was refused, so
+  nobody sees it.
+
+```lua
+-- A model the server's owner does not want in the streets: the game's 64-bit model key, as
+-- romevi:entityCreated and GetEntityModel report it.
+local unwanted = 0x1234ABCD5678EF00
+SetStreetModelAllowed(unwanted, false)
+
+-- No traffic on the airfield.
+AddEventHandler('romevi:streetEntity', function(entity)
+  local x, y = entity.position[1], entity.position[2]
+  if entity.kind == 'vehicle' and x > 1000.0 and x < 1600.0 and y > -3300.0 and y < -2900.0 then
+    CancelEvent()
+  end
+end)
+```
 
 ```cfg
 set street_cell_peds 12

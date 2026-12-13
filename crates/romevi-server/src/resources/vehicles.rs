@@ -154,6 +154,20 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
             },
         )?,
     )?;
+    // The shared streets: a model this resource keeps out of them, or lets back.
+    let (w, resource) = (world.clone(), name.to_owned());
+    globals.set(
+        "SetStreetModelAllowed",
+        lua.create_function(move |_, (model, allowed): (i64, bool)| {
+            if model == 0 {
+                return Err(mlua::Error::runtime(
+                    "SetStreetModelAllowed(model, allowed): a model key",
+                ));
+            }
+            server(&w)?.set_street_model_allowed(&resource, Some(model as u64), allowed);
+            Ok(())
+        })?,
+    )?;
     getters(lua, world)?;
     setters(lua, world)?;
     seats(lua, world)?;

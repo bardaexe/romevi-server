@@ -578,6 +578,17 @@ impl Runtime {
 
     /// Hand a server event to the resources' handlers as [`Runtime::lifecycle`] does, where a
     /// handler may refuse what it announces with `CancelEvent()`; whether one did.
+    /// Whether any running resource handles event `name`: a cancellable event nobody listens
+    /// to need not be raised.
+    pub fn listens(&self, name: &str) -> bool {
+        self.resources.values().any(|resource| {
+            resource
+                .state
+                .lock()
+                .is_ok_and(|state| state.handlers.get(name).is_some_and(|h| !h.is_empty()))
+        })
+    }
+
     pub fn lifecycle_cancellable(&mut self, event: &Event, source: u64) -> bool {
         use std::sync::atomic::Ordering;
         self.canceled.store(false, Ordering::Release);

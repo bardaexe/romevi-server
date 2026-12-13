@@ -321,6 +321,8 @@ impl Shared {
     /// Resource `name` stopped: what it made (vehicles, peds, objects) leaves the world, but what
     /// it keeps by its orphan mode (2, `SetEntityOrphanMode`).
     pub(crate) fn resource_stopped(&self, name: &str) {
+        // The models it kept out of the streets may come back.
+        self.set_street_model_allowed(name, None, true);
         let mut happenings = Vec::new();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());

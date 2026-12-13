@@ -690,3 +690,60 @@ fn a_crowd_of_games_shares_the_simulation_of_its_street() {
         }
     }
 }
+
+/// A model a resource keeps out of the streets is refused (`Refusal::Resource`), and a car goes
+/// with its driver either way; a model let back in is taken.
+#[test]
+fn a_model_kept_out_of_the_streets_is_refused_with_its_car() {
+    use romevi_session::packet::ToServer;
+
+    let (server, address) = serve(4);
+    let mut a = Game::join(address, "alice", 10.0);
+    let stream = a.connection.listen().unwrap();
+    a.sync();
+    a.settle();
+    next(&stream, "romevi:streets");
+    server
+        .shared
+        .set_street_model_allowed("tidy", Some(0xBEEF), false);
+    let driver = Ambient {
+        seat: Some((1, DRIVER)),
+        ..ped(2, 30.0, 30.0)
+    };
+    let walker = Ambient {
+        model: 0xFEED,
+        ..ped(3, 60.0, 30.0)
+    };
+    a.connection
+        .push(&ToServer::Street {
+            entities: vec![car(1, 30.0, 30.0), driver, walker],
+        })
+        .unwrap();
+    let answer = next(&stream, "romevi:street");
+    let refused: Vec<(u64, u64)> = answer["refused"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| (p[0].as_u64().unwrap(), p[1].as_u64().unwrap()))
+        .collect();
+    let code = Refusal::Resource as u64;
+    assert_eq!(refused, [(1, code), (2, code)], "{answer}");
+    assert_eq!(answer["accepted"].as_array().unwrap().len(), 1, "{answer}");
+    // Let back in: taken.
+    server
+        .shared
+        .set_street_model_allowed("tidy", Some(0xBEEF), true);
+    a.connection
+        .push(&ToServer::Street {
+            entities: vec![
+                car(4, 90.0, 30.0),
+                Ambient {
+                    seat: Some((4, DRIVER)),
+                    ..ped(5, 90.0, 30.0)
+                },
+            ],
+        })
+        .unwrap();
+    let answer = next(&stream, "romevi:street");
+    assert_eq!(answer["accepted"].as_array().unwrap().len(), 2, "{answer}");
+}

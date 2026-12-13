@@ -173,6 +173,9 @@ struct Shared {
     blasts: Mutex<blasts::Book>,
     /// The relationship groups resources set between peds (`npcs::Relations`).
     relations: Mutex<npcs::Relations>,
+    /// Models resources keep out of the shared streets (`SetStreetModelAllowed`), each with the
+    /// resources that refused it.
+    street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream: the connection it was opened on, and where its frames go.
     /// The server's own orders (the fight's) go here; the resources hold their own sender.
     streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -231,6 +234,7 @@ impl Server {
             rules: Mutex::new(fights::Rules::default()),
             blasts: Mutex::new(blasts::Book::default()),
             relations: Mutex::new(npcs::Relations::default()),
+            street_models: Mutex::new(BTreeMap::new()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
