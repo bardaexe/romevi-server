@@ -1,0 +1,17 @@
+[[class]]
+name = "Permission"
+kind = "group"
+summary = "Asks the server's ACE lists."
+description = """
+The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
+For this resource, `Resource.IsAllowed`.
+"""
+
+[[class.function]]
+name = "IsAllowed"
+summary = "Whether a principal is allowed an object."
+params = [
+  { name = "principal", type = "string", doc = "`group.mod`, `identifier.account:3f2a-77`, `resource.bank`." },
+  { name = "object", type = "string", doc = "What is asked for: `command.kick`." },
+]
+returns = [{ type = "boolean" }]

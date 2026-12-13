@@ -54,9 +54,10 @@ impl Facts {
             .and_then(|rest| rest.split_whitespace().next())
             .unwrap_or_default()
             .to_owned();
+        let (server, classes) = server::script_surface()?;
         Ok(Self {
-            records: BTreeMap::from([("server", Vec::new()), ("ingame", Vec::new())]),
-            server: server::script_globals()?,
+            records: BTreeMap::from([("server", classes), ("ingame", Vec::new())]),
+            server,
             ingame: lua(surface::in_game())?,
             legacy: lua(surface::legacy_client())?,
             base_server: lua(surface::baseline_server())?,

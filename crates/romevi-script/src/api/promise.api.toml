@@ -1,0 +1,66 @@
+[[class]]
+name = "Promise"
+kind = "class"
+summary = "A value that arrives later."
+description = """
+A promise settles once: only the first `Resolve` or `Reject` counts. Resolving with another
+promise follows it. `promise:Then` does not wait; `promise:Await()` waits in a thread.
+"""
+
+[[class.function]]
+name = "New"
+summary = "A new pending promise."
+params = [{ name = "executor", type = "fun(resolve: fun(...: any), reject: fun(reason: any))", optional = true, doc = "Called at once; an error in it rejects." }]
+returns = [{ type = "Promise" }]
+
+[[class.function]]
+name = "All"
+summary = "Resolves with the list of every result, in order; rejects with the first failure."
+params = [{ name = "promises", type = "any[]", doc = "Promises, or values taken as they are." }]
+returns = [{ type = "Promise" }]
+
+[[class.function]]
+name = "First"
+summary = "Settles as the first of them to settle does."
+params = [{ name = "promises", type = "any[]" }]
+returns = [{ type = "Promise" }]
+
+[[class.function]]
+name = "Map"
+summary = "`Promise.All` of `fn(item)` for each item."
+params = [
+  { name = "items", type = "any[]" },
+  { name = "fn", type = "fun(item: any): any" },
+]
+returns = [{ type = "Promise" }]
+
+[[class.method]]
+name = "Resolve"
+summary = "Settles it with values."
+params = [{ name = "...", type = "any", variadic = true }]
+
+[[class.method]]
+name = "Reject"
+summary = "Settles it as failed."
+params = [{ name = "reason", type = "any" }]
+
+[[class.method]]
+name = "Then"
+summary = "Calls one of the two when it settles; returns a promise of what that returns."
+description = "The functions run when it settles, in the code that settled it: they should not wait."
+params = [
+  { name = "onResolved", type = "fun(...: any): any", optional = true },
+  { name = "onRejected", type = "fun(reason: any): any", optional = true },
+]
+returns = [{ type = "Promise" }]
+
+[[class.method]]
+name = "Await"
+summary = "Waits in this thread until it settles; returns its values, or raises its reason."
+waits = true
+returns = [{ type = "any", doc = "Its values." }]
+
+[[class.method]]
+name = "GetState"
+summary = "Whether it is still pending, resolved or rejected."
+returns = [{ type = "'pending'|'resolved'|'rejected'" }]

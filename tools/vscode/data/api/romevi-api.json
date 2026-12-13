@@ -27,25 +27,2365 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 0,
+    "classes": 14,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 0,
+    "members": 63,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
     "principals": 7,
-    "reasons": 0,
+    "reasons": 9,
     "settings": 36,
-    "shapes": 0
+    "shapes": 3
   },
-  "classes": [],
-  "shapes": [],
-  "reasons": [],
+  "classes": [
+    {
+      "id": "ref:class/Command",
+      "name": "Command",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Commands the console and players run.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Command.Register",
+          "name": "Register",
+          "sides": [
+            "server"
+          ],
+          "summary": "Adds a command the console and players can run.",
+          "description": "One word, up to 64 bytes; at most 64 per resource. The handler runs as a thread: `player` is the\nplayer who ran it, or nil for the console and for resources; `args` the words after the name;\n`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage\nbefore the handler runs.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "handler",
+              "type": "fun(player: any, args: string[], raw: string, options: table<string, string|boolean>)",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "CommandOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/command.api.toml"
+        },
+        {
+          "id": "ref:function/Command.Run",
+          "name": "Run",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs a command line as this resource (`resource.<name>`).",
+          "description": "The server runs it after this tick, if this resource is allowed the command.",
+          "params": [
+            {
+              "name": "line",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One line of up to 1023 characters."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True: it will run."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/command.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:class/Event",
+      "name": "Event",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own events, between resources on the server.",
+      "description": "Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). An event is delivered\nat the next server tick to every resource that hears it, this one included, in the order they\nstarted. Values cross as for exports.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Event.On",
+          "name": "On",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hears an event.",
+          "description": "The handler runs as a thread, and may wait.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "fn",
+              "type": "fun(...: any)",
+              "optional": false,
+              "variadic": false,
+              "doc": "Gets what was emitted."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Handler",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/event.api.toml"
+        },
+        {
+          "id": "ref:function/Event.Emit",
+          "name": "Emit",
+          "sides": [
+            "server"
+          ],
+          "summary": "Raises an event for every resource that hears it, this one included.",
+          "description": "At most 256 events wait for the next tick.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": true,
+              "doc": "What the handlers get."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/event.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/event.api.toml"
+    },
+    {
+      "id": "ref:class/Handler",
+      "name": "Handler",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": false,
+      "summary": "What registering a hook or an event handler returns.",
+      "description": "A resource's handlers go when it stops. A resource has at most 256.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Handler:Remove",
+          "name": "Remove",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the handler off.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it already was."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/handler.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/handler.api.toml"
+    },
+    {
+      "id": "ref:class/Hash",
+      "name": "Hash",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The game's numbers for names.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Hash.Of",
+          "name": "Of",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game's 32-bit hash of a name: weapons, relationship groups, controls, weather.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/hash.api.toml"
+        },
+        {
+          "id": "ref:function/Hash.Model",
+          "name": "Model",
+          "sides": [
+            "server"
+          ],
+          "summary": "A model's 64-bit key: vehicles, peds, objects.",
+          "description": "Not the same number as `Hash.Of`.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/hash.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/hash.api.toml"
+    },
+    {
+      "id": "ref:class/Json",
+      "name": "Json",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Values as JSON text, and back.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Json.Encode",
+          "name": "Encode",
+          "sides": [
+            "server"
+          ],
+          "summary": "A value as JSON.",
+          "description": "A vector becomes an object of its fields: `{ \"x\": 1.0, \"y\": 2.0, \"z\": 3.0 }`. An API object, a\nfunction or a table that contains itself raises.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/json.api.toml"
+        },
+        {
+          "id": "ref:function/Json.Decode",
+          "name": "Decode",
+          "sides": [
+            "server"
+          ],
+          "summary": "The value of JSON text.",
+          "description": "JSON's `null` is nil. Text that is not JSON raises.",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/json.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/json.api.toml"
+    },
+    {
+      "id": "ref:class/Permission",
+      "name": "Permission",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Asks the server's ACE lists.",
+      "description": "The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.\nFor this resource, `Resource.IsAllowed`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Permission.IsAllowed",
+          "name": "IsAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a principal is allowed an object.",
+          "description": "",
+          "params": [
+            {
+              "name": "principal",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "`group.mod`, `identifier.account:3f2a-77`, `resource.bank`."
+            },
+            {
+              "name": "object",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What is asked for: `command.kick`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/permission.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/permission.api.toml"
+    },
+    {
+      "id": "ref:class/Promise",
+      "name": "Promise",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A value that arrives later.",
+      "description": "A promise settles once: only the first `Resolve` or `Reject` counts. Resolving with another\npromise follows it. `promise:Then` does not wait; `promise:Await()` waits in a thread.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Promise.New",
+          "name": "New",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new pending promise.",
+          "description": "",
+          "params": [
+            {
+              "name": "executor",
+              "type": "fun(resolve: fun(...: any), reject: fun(reason: any))",
+              "optional": true,
+              "variadic": false,
+              "doc": "Called at once; an error in it rejects."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:function/Promise.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Resolves with the list of every result, in order; rejects with the first failure.",
+          "description": "",
+          "params": [
+            {
+              "name": "promises",
+              "type": "any[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "Promises, or values taken as they are."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:function/Promise.First",
+          "name": "First",
+          "sides": [
+            "server"
+          ],
+          "summary": "Settles as the first of them to settle does.",
+          "description": "",
+          "params": [
+            {
+              "name": "promises",
+              "type": "any[]",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:function/Promise.Map",
+          "name": "Map",
+          "sides": [
+            "server"
+          ],
+          "summary": "`Promise.All` of `fn(item)` for each item.",
+          "description": "",
+          "params": [
+            {
+              "name": "items",
+              "type": "any[]",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "fn",
+              "type": "fun(item: any): any",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Promise:Resolve",
+          "name": "Resolve",
+          "sides": [
+            "server"
+          ],
+          "summary": "Settles it with values.",
+          "description": "",
+          "params": [
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": true,
+              "doc": ""
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:method/Promise:Reject",
+          "name": "Reject",
+          "sides": [
+            "server"
+          ],
+          "summary": "Settles it as failed.",
+          "description": "",
+          "params": [
+            {
+              "name": "reason",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:method/Promise:Then",
+          "name": "Then",
+          "sides": [
+            "server"
+          ],
+          "summary": "Calls one of the two when it settles; returns a promise of what that returns.",
+          "description": "The functions run when it settles, in the code that settled it: they should not wait.",
+          "params": [
+            {
+              "name": "onResolved",
+              "type": "fun(...: any): any",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "onRejected",
+              "type": "fun(reason: any): any",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:method/Promise:Await",
+          "name": "Await",
+          "sides": [
+            "server"
+          ],
+          "summary": "Waits in this thread until it settles; returns its values, or raises its reason.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Its values."
+            }
+          ],
+          "reasons": [],
+          "waits": true,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
+          "id": "ref:method/Promise:GetState",
+          "name": "GetState",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is still pending, resolved or rejected.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "'pending'|'resolved'|'rejected'",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+    },
+    {
+      "id": "ref:class/Resource",
+      "name": "Resource",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "This resource, and its dealings with the others.",
+      "description": "Exports are called with a dot, with no `self` and no resource name. Arguments and results cross\nbetween the two resources: numbers, strings, booleans, vectors and tables are copied, functions\ncan be called back, and promises arrive as promises of the other side. An export runs in the\ncaller's thread, so it may wait, and the caller waits with it. Name the resources you import\nunder `dependencies` in the manifest so they start first.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Resource.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's name.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Resource.LoadFile",
+          "name": "LoadFile",
+          "sides": [
+            "server"
+          ],
+          "summary": "The text of one of this resource's own files.",
+          "description": "",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "From the resource's folder: `data/items.json`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when there is none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
+          "id": "ref:function/Resource.Export",
+          "name": "Export",
+          "sides": [
+            "server"
+          ],
+          "summary": "Offers a function to other resources.",
+          "description": "At most 128.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "fn",
+              "type": "function",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
+          "id": "ref:function/Resource.Import",
+          "name": "Import",
+          "sides": [
+            "server"
+          ],
+          "summary": "Another resource's exports, as a table of functions.",
+          "description": "Raises when the resource is not running; calling an export of a resource that has stopped since\nraises too. The table is live: an export added later is there.",
+          "params": [
+            {
+              "name": "resource",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "table<string, function>",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
+          "id": "ref:function/Resource.IsAllowed",
+          "name": "IsAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether this resource (`resource.<name>`) is allowed an ACE object.",
+          "description": "",
+          "params": [
+            {
+              "name": "object",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Resource.OnStarted",
+          "name": "OnStarted",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A resource started, this one included.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        },
+        {
+          "id": "ref:hook/Resource.OnStopping",
+          "name": "OnStopping",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A resource is stopping, this one included.",
+          "description": "The handler cannot wait.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/resource.api.toml"
+    },
+    {
+      "id": "ref:class/Server",
+      "name": "Server",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The server's settings, and its tick.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Server.GetSetting",
+          "name": "GetSetting",
+          "sides": [
+            "server"
+          ],
+          "summary": "A `set` variable of `server.cfg`.",
+          "description": "The result has the default's type: a number default gives a number, a boolean a boolean\n(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is\nnot set or does not read as that type.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "default",
+              "type": "string|number|boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "string|number|boolean|nil",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/server.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Server.OnTick",
+          "name": "OnTick",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "elapsedMs",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Milliseconds since the tick before."
+            }
+          ],
+          "asks": false,
+          "summary": "Every server tick.",
+          "description": "The server's own pace, at most 100 a second; not a clock. A handler that is still waiting when\nthe next tick comes is not started again until it ends.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/server.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/server.api.toml"
+    },
+    {
+      "id": "ref:class/Thread",
+      "name": "Thread",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own threads, and waiting in them.",
+      "description": "Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the\ntop level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all\nof them. A thread may run 100,000 instructions between two waits; a loop that never waits is\nstopped with an error that says so.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Thread.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs a function as a new thread, from the next server tick.",
+          "description": "A resource has at most 128 threads; handlers that are waiting and timers count.",
+          "params": [
+            {
+              "name": "fn",
+              "type": "function",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the thread runs."
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": true,
+              "doc": "Passed to `fn`."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/thread.api.toml"
+        },
+        {
+          "id": "ref:function/Thread.Wait",
+          "name": "Wait",
+          "sides": [
+            "server"
+          ],
+          "summary": "Pauses this thread.",
+          "description": "",
+          "params": [
+            {
+              "name": "ms",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Milliseconds; 0 or nothing waits for the next tick."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": true,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/thread.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/thread.api.toml"
+    },
+    {
+      "id": "ref:class/Timer",
+      "name": "Timer",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Calls a function after a delay, or every so often.",
+      "description": "The function runs as a thread. A timer counts as one of the resource's threads, of which it has\nat most 128.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Timer.After",
+          "name": "After",
+          "sides": [
+            "server"
+          ],
+          "summary": "Calls a function once, after a delay.",
+          "description": "",
+          "params": [
+            {
+              "name": "ms",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Milliseconds, 0 or more."
+            },
+            {
+              "name": "fn",
+              "type": "function",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it calls."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Timer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        },
+        {
+          "id": "ref:function/Timer.Every",
+          "name": "Every",
+          "sides": [
+            "server"
+          ],
+          "summary": "Calls a function every so often, until cancelled.",
+          "description": "A call that is still waiting when the next is due is not started again until it ends. A call\nthat is late does not make the next ones come sooner.",
+          "params": [
+            {
+              "name": "ms",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Milliseconds between calls, 0 or more."
+            },
+            {
+              "name": "fn",
+              "type": "function",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it calls."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Timer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        },
+        {
+          "id": "ref:function/Timer.Now",
+          "name": "Now",
+          "sides": [
+            "server"
+          ],
+          "summary": "Milliseconds since the server started.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Timer:Cancel",
+          "name": "Cancel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops it.",
+          "description": "A call that is already running goes on to its end.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had already ended."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        },
+        {
+          "id": "ref:method/Timer:IsActive",
+          "name": "IsActive",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it will still call.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+    },
+    {
+      "id": "ref:class/Vector2",
+      "name": "Vector2",
+      "kind": "value",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "2 numbers: x, y.",
+      "description": "A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never\nchanges. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives\n`Vector2(1.0, 1.0)`.",
+      "call": {
+        "id": "ref:class/Vector2",
+        "name": "Vector2",
+        "sides": [
+          "server"
+        ],
+        "summary": "A vector of these numbers.",
+        "description": "",
+        "params": [
+          {
+            "name": "x",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "y",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          }
+        ],
+        "returns": [
+          {
+            "type": "Vector2",
+            "doc": ""
+          }
+        ],
+        "reasons": [],
+        "waits": false,
+        "since": null,
+        "see": [],
+        "examples": [],
+        "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+      },
+      "operators": [
+        {
+          "op": "add",
+          "with": "Vector2",
+          "returns": "Vector2"
+        },
+        {
+          "op": "sub",
+          "with": "Vector2",
+          "returns": "Vector2"
+        },
+        {
+          "op": "mul",
+          "with": "number",
+          "returns": "Vector2"
+        },
+        {
+          "op": "div",
+          "with": "number",
+          "returns": "Vector2"
+        },
+        {
+          "op": "unm",
+          "with": null,
+          "returns": "Vector2"
+        }
+      ],
+      "properties": [
+        {
+          "id": "ref:property/Vector2.x",
+          "name": "x",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its x.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector2.y",
+          "name": "y",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its y.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Vector2:Length",
+          "name": "Length",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its length.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector2:Normalized",
+          "name": "Normalized",
+          "sides": [
+            "server"
+          ],
+          "summary": "The same direction, length 1.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector2",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector2:Distance",
+          "name": "Distance",
+          "sides": [
+            "server"
+          ],
+          "summary": "The distance between two points.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector2",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector2:Dot",
+          "name": "Dot",
+          "sides": [
+            "server"
+          ],
+          "summary": "The dot product.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector2",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector2:Unpack",
+          "name": "Unpack",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its numbers, as separate values.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+    },
+    {
+      "id": "ref:class/Vector3",
+      "name": "Vector3",
+      "kind": "value",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "3 numbers: x, y, z.",
+      "description": "A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never\nchanges. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives\n`Vector3(1.0, 1.0, 1.0)`.",
+      "call": {
+        "id": "ref:class/Vector3",
+        "name": "Vector3",
+        "sides": [
+          "server"
+        ],
+        "summary": "A vector of these numbers.",
+        "description": "",
+        "params": [
+          {
+            "name": "x",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "y",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "z",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          }
+        ],
+        "returns": [
+          {
+            "type": "Vector3",
+            "doc": ""
+          }
+        ],
+        "reasons": [],
+        "waits": false,
+        "since": null,
+        "see": [],
+        "examples": [],
+        "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+      },
+      "operators": [
+        {
+          "op": "add",
+          "with": "Vector3",
+          "returns": "Vector3"
+        },
+        {
+          "op": "sub",
+          "with": "Vector3",
+          "returns": "Vector3"
+        },
+        {
+          "op": "mul",
+          "with": "number",
+          "returns": "Vector3"
+        },
+        {
+          "op": "div",
+          "with": "number",
+          "returns": "Vector3"
+        },
+        {
+          "op": "unm",
+          "with": null,
+          "returns": "Vector3"
+        }
+      ],
+      "properties": [
+        {
+          "id": "ref:property/Vector3.x",
+          "name": "x",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its x.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector3.y",
+          "name": "y",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its y.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector3.z",
+          "name": "z",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its z.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Vector3:Length",
+          "name": "Length",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its length.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:Normalized",
+          "name": "Normalized",
+          "sides": [
+            "server"
+          ],
+          "summary": "The same direction, length 1.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:Distance",
+          "name": "Distance",
+          "sides": [
+            "server"
+          ],
+          "summary": "The distance between two points.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:Dot",
+          "name": "Dot",
+          "sides": [
+            "server"
+          ],
+          "summary": "The dot product.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:Cross",
+          "name": "Cross",
+          "sides": [
+            "server"
+          ],
+          "summary": "The cross product.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vector3",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:ToVector2",
+          "name": "ToVector2",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its first two numbers.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector2",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector3:Unpack",
+          "name": "Unpack",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its numbers, as separate values.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+    },
+    {
+      "id": "ref:class/Vector4",
+      "name": "Vector4",
+      "kind": "value",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "4 numbers: x, y, z, w.",
+      "description": "A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never\nchanges. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives\n`Vector4(1.0, 1.0, 1.0, 1.0)`. `w` is a heading, in degrees, where one follows a position.",
+      "call": {
+        "id": "ref:class/Vector4",
+        "name": "Vector4",
+        "sides": [
+          "server"
+        ],
+        "summary": "A vector of these numbers.",
+        "description": "",
+        "params": [
+          {
+            "name": "x",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "y",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "z",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          },
+          {
+            "name": "w",
+            "type": "number",
+            "optional": false,
+            "variadic": false,
+            "doc": ""
+          }
+        ],
+        "returns": [
+          {
+            "type": "Vector4",
+            "doc": ""
+          }
+        ],
+        "reasons": [],
+        "waits": false,
+        "since": null,
+        "see": [],
+        "examples": [],
+        "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+      },
+      "operators": [
+        {
+          "op": "add",
+          "with": "Vector4",
+          "returns": "Vector4"
+        },
+        {
+          "op": "sub",
+          "with": "Vector4",
+          "returns": "Vector4"
+        },
+        {
+          "op": "mul",
+          "with": "number",
+          "returns": "Vector4"
+        },
+        {
+          "op": "div",
+          "with": "number",
+          "returns": "Vector4"
+        },
+        {
+          "op": "unm",
+          "with": null,
+          "returns": "Vector4"
+        }
+      ],
+      "properties": [
+        {
+          "id": "ref:property/Vector4.x",
+          "name": "x",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its x.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector4.y",
+          "name": "y",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its y.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector4.z",
+          "name": "z",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its z.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:property/Vector4.w",
+          "name": "w",
+          "type": "number",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its w.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Vector4:Length",
+          "name": "Length",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its length.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:Normalized",
+          "name": "Normalized",
+          "sides": [
+            "server"
+          ],
+          "summary": "The same direction, length 1.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector4",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:Distance",
+          "name": "Distance",
+          "sides": [
+            "server"
+          ],
+          "summary": "The distance between two points.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector4",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:Dot",
+          "name": "Dot",
+          "sides": [
+            "server"
+          ],
+          "summary": "The dot product.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "Vector4",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:ToVector2",
+          "name": "ToVector2",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its first two numbers.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector2",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:ToVector3",
+          "name": "ToVector3",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its first three numbers.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        },
+        {
+          "id": "ref:method/Vector4:Unpack",
+          "name": "Unpack",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its numbers, as separate values.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            },
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+    }
+  ],
+  "shapes": [
+    {
+      "id": "ref:shape/CommandFlag",
+      "name": "CommandFlag",
+      "summary": "One `--option` of a command.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": true,
+          "doc": "What follows it (`--reason <text>`); none for a plain flag."
+        },
+        {
+          "name": "help",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/CommandOptions",
+      "name": "CommandOptions",
+      "summary": "What `Command.Register` takes about a command.",
+      "description": "",
+      "fields": [
+        {
+          "name": "restricted",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Only for those allowed `command.<name>` (admins are). False if left out."
+        },
+        {
+          "name": "help",
+          "type": "string",
+          "optional": true,
+          "doc": "What it does, for `help` and the console."
+        },
+        {
+          "name": "params",
+          "type": "CommandParam[]",
+          "optional": true,
+          "doc": "Its arguments, in order."
+        },
+        {
+          "name": "options",
+          "type": "CommandFlag[]",
+          "optional": true,
+          "doc": "Its `--options`."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/CommandParam",
+      "name": "CommandParam",
+      "summary": "One argument of a command.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "type",
+          "type": "'string'|'number'|'player'|'resource'|'boolean'|'text'",
+          "optional": true,
+          "doc": "`'string'` if left out; `'text'` is the rest of the line, last only; a `'player'` arrives as the player."
+        },
+        {
+          "name": "optional",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "doc": "The only words it takes."
+        },
+        {
+          "name": "help",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    }
+  ],
+  "reasons": [
+    {
+      "id": "ref:reason/bucket",
+      "name": "bucket",
+      "summary": "The two are in different routing buckets.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/dead",
+      "name": "dead",
+      "summary": "The player or ped is dead.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/gone",
+      "name": "gone",
+      "summary": "The object no longer exists: the player left, or the entity was deleted.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/locked",
+      "name": "locked",
+      "summary": "It is locked.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/not-spawned",
+      "name": "not-spawned",
+      "summary": "The player is not in the world yet, or no longer.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/not-yours",
+      "name": "not-yours",
+      "summary": "Another resource made it, and only that one may change it.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/refused",
+      "name": "refused",
+      "summary": "A handler of a hook that asks refused it.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/taken",
+      "name": "taken",
+      "summary": "Someone or something already has it: a seat, a name.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/too-far",
+      "name": "too-far",
+      "summary": "It is too far away.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    }
+  ],
   "globals": [],
   "page": [],
   "functions": [

@@ -1,0 +1,60 @@
+[[class]]
+name = "Resource"
+kind = "group"
+summary = "This resource, and its dealings with the others."
+description = """
+Exports are called with a dot, with no `self` and no resource name. Arguments and results cross
+between the two resources: numbers, strings, booleans, vectors and tables are copied, functions
+can be called back, and promises arrive as promises of the other side. An export runs in the
+caller's thread, so it may wait, and the caller waits with it. Name the resources you import
+under `dependencies` in the manifest so they start first.
+"""
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "This resource's name."
+
+[[class.function]]
+name = "LoadFile"
+summary = "The text of one of this resource's own files."
+params = [{ name = "path", type = "string", doc = "From the resource's folder: `data/items.json`." }]
+returns = [{ type = "string?", doc = "Nil when there is none." }]
+
+[[class.function]]
+name = "Export"
+summary = "Offers a function to other resources."
+description = "At most 128."
+params = [
+  { name = "name", type = "string" },
+  { name = "fn", type = "function" },
+]
+
+[[class.function]]
+name = "Import"
+summary = "Another resource's exports, as a table of functions."
+description = """
+Raises when the resource is not running; calling an export of a resource that has stopped since
+raises too. The table is live: an export added later is there.
+"""
+params = [{ name = "resource", type = "string" }]
+returns = [{ type = "table<string, function>" }]
+
+[[class.function]]
+name = "IsAllowed"
+summary = "Whether this resource (`resource.<name>`) is allowed an ACE object."
+params = [{ name = "object", type = "string" }]
+returns = [{ type = "boolean" }]
+
+[[class.hook]]
+name = "OnStarted"
+summary = "A resource started, this one included."
+asks = false
+args = [{ name = "name", type = "string" }]
+
+[[class.hook]]
+name = "OnStopping"
+summary = "A resource is stopping, this one included."
+description = "The handler cannot wait."
+asks = false
+args = [{ name = "name", type = "string" }]

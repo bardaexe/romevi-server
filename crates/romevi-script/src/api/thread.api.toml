@@ -1,0 +1,25 @@
+[[class]]
+name = "Thread"
+kind = "group"
+summary = "A resource's own threads, and waiting in them."
+description = """
+Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the
+top level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all
+of them. A thread may run 100,000 instructions between two waits; a loop that never waits is
+stopped with an error that says so.
+"""
+
+[[class.function]]
+name = "Create"
+summary = "Runs a function as a new thread, from the next server tick."
+description = "A resource has at most 128 threads; handlers that are waiting and timers count."
+params = [
+  { name = "fn", type = "function", doc = "What the thread runs." },
+  { name = "...", type = "any", variadic = true, doc = "Passed to `fn`." },
+]
+
+[[class.function]]
+name = "Wait"
+summary = "Pauses this thread."
+waits = true
+params = [{ name = "ms", type = "integer", optional = true, doc = "Milliseconds; 0 or nothing waits for the next tick." }]

@@ -1,0 +1,46 @@
+[[class]]
+name = "Timer"
+kind = "class"
+summary = "Calls a function after a delay, or every so often."
+description = """
+The function runs as a thread. A timer counts as one of the resource's threads, of which it has
+at most 128.
+"""
+
+[[class.function]]
+name = "After"
+summary = "Calls a function once, after a delay."
+params = [
+  { name = "ms", type = "integer", doc = "Milliseconds, 0 or more." },
+  { name = "fn", type = "function", doc = "What it calls." },
+]
+returns = [{ type = "Timer" }]
+
+[[class.function]]
+name = "Every"
+summary = "Calls a function every so often, until cancelled."
+description = """
+A call that is still waiting when the next is due is not started again until it ends. A call
+that is late does not make the next ones come sooner.
+"""
+params = [
+  { name = "ms", type = "integer", doc = "Milliseconds between calls, 0 or more." },
+  { name = "fn", type = "function", doc = "What it calls." },
+]
+returns = [{ type = "Timer" }]
+
+[[class.function]]
+name = "Now"
+summary = "Milliseconds since the server started."
+returns = [{ type = "integer" }]
+
+[[class.method]]
+name = "Cancel"
+summary = "Stops it."
+description = "A call that is already running goes on to its end."
+returns = [{ type = "boolean", doc = "False when it had already ended." }]
+
+[[class.method]]
+name = "IsActive"
+summary = "Whether it will still call."
+returns = [{ type = "boolean" }]

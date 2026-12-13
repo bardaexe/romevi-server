@@ -39,6 +39,44 @@ pub fn describe(resource: &str, error: &Error) -> String {
     first.to_owned()
 }
 
+/// What `error` says, without its traceback: for a script that raises it again.
+pub(crate) fn message(error: &Error) -> String {
+    match error {
+        Error::CallbackError { cause, .. } | Error::WithContext { cause, .. } => message(cause),
+        Error::RuntimeError(text) | Error::SyntaxError { message: text, .. } => text
+            .split("\nstack traceback:")
+            .next()
+            .unwrap_or_default()
+            .to_owned(),
+        other => other.to_string(),
+    }
+}
+
+/// A hook handler's `error` as [`in_handler`] gives it, then its traceback (1.7).
+pub(crate) fn with_traceback(resource: &str, place: &str, error: &Error) -> String {
+    let line = in_handler(resource, place, error);
+    match traceback(error) {
+        Some(traceback) => format!("{line}\n{traceback}"),
+        None => line,
+    }
+}
+
+fn traceback(error: &Error) -> Option<String> {
+    match error {
+        Error::CallbackError { traceback, cause } => {
+            traceback_of_text(traceback).or_else(|| self::traceback(cause))
+        }
+        Error::WithContext { cause, .. } => traceback(cause),
+        Error::RuntimeError(text) => traceback_of_text(text),
+        _ => None,
+    }
+}
+
+fn traceback_of_text(text: &str) -> Option<String> {
+    text.find("stack traceback:")
+        .map(|at| text[at..].trim_end().to_owned())
+}
+
 /// A handler's or a callback's `error`: where it ran (`resource/place`), then the file and line
 /// as [`describe`] gives them, as for a failed start.
 pub(crate) fn in_handler(resource: &str, place: &str, error: &Error) -> String {

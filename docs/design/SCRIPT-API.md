@@ -1800,6 +1800,16 @@ Further tables:
 Members that differ by side (`Nui.Send(player, data)` on the server, `Nui.Send(data)` in a game)
 are two entries with `side = "server"` and `side = "ingame"`.
 
+A class that can be called (`Vector3(1, 2, 3)`) has a `call` table: `call = { summary = "...",
+params = [...], returns = [...] }`, whose id is the class's own. A value type lists its operators:
+`operators = [{ op = "add", with = "Vector3", returns = "Vector3" }, { op = "unm", returns =
+"Vector3" }]` (`op` is a Lua metamethod's name without `__`). A hook that takes parameters before
+its handler (`Nui.OnCallback(name, fn)`) lists them under `params`, and the handler's under
+`args`.
+
+While the old API exists (phases 1 to 5), its globals stay `[[function]]` and its types of value
+are `[[old_class]]` (`ref:old_class/Task`), so that `[[class]]` holds only the new API.
+
 Every entry can carry `since`, `see` (ids), and `waits = true` (it needs a thread).
 `[[function]]` is gone: nothing lives outside a class.
 
@@ -1812,7 +1822,7 @@ Ids, used by `see`, the documentation, the MCP and the examples:
 | `ref:method/<Class>:<Name>` | `ref:method/Player:SetHealth` |
 | `ref:property/<Class>.<Name>` | `ref:property/Player.Name` |
 | `ref:hook/<Class>.<Name>` | `ref:hook/Player.OnDamaged` |
-| `ref:shape/<Name>`, `ref:reason/<word>`, `ref:page/<name>` | `ref:shape/PlayerHit` |
+| `ref:shape/<Name>`, `ref:reason/<word>`, `ref:page/<name>`, `ref:global/<name>` | `ref:shape/PlayerHit`, `ref:global/print` |
 | `ref:native/<NAME>` | `ref:native/SET_PED_ARMOUR` |
 | `ref:manifest/<key>`, `ref:setting/<name>`, `ref:command/<name>`, `ref:ace/<object>`, `ref:principal/<name>` | As today. |
 
@@ -1831,6 +1841,100 @@ file for the in-game side), over primitives that Rust registers in a table those
 reach. Each class is declared through one helper that records its functions, methods, properties
 and hooks. That record is the runtime's own list of the API, and the surface probe
 (`crates/romevi-script/src/surface.rs`) reads it, together with every global name.
+
+#### 8.3.1 Adding a class (for the streams of phase 3)
+
+Built in phase 2. The code comments of `crates/romevi-script/src/api/class.lua` and
+`crates/romevi-script/src/classes.rs` say the same at more length.
+
+**Files.** A class is a Lua file in `crates/romevi-script/src/api/` with its reference beside it:
+`player.lua` and `player.api.toml`. `build.rs` picks up every `*.lua` there (`class.lua` first,
+the rest in name order); nothing else is registered. Members of a class declared in another file
+go in that file's own pair with `api.Extend` and `[[extend]]`. Each file is a chunk called with
+`(api, P)`: `api` is the helper, `P` the primitives. Scripts can reach neither.
+
+**Primitives.** What a class needs from Rust is a function in `P`. The core ones are registered in
+`classes.rs` and `exports.rs`; the server adds its own in the initializer it gives
+`Runtime::configure`, through `romevi_script::primitives(lua)`, which runs before the class files.
+A class file that needs a primitive only the server has checks for it at call time, so the
+runtime's own tests (no server) still start.
+
+**The helper.**
+
+```lua
+local api, P = ...
+local Player = api.Class('Player', { var = 'player' })   -- api.Group(name), api.Value(name)
+-- options: extends = 'Entity'; var = the word used in errors ("call it on a player, with a
+-- colon: player:Spawn(...)"); noun, when the article's word differs from var.
+
+Player:Function('Get', function(id) ... end)             -- Player.Get(id)
+Player:Method('Spawn', function(self, position) ... end) -- player:Spawn(position)
+Player:Property('Name', function(self) return api.Data(self).name end)
+Player:Hook('OnDied', { asks = false, from = function(id, death)
+    return Player.Public.Get(id), death                  -- what Rust passed -> the handler's args
+end })
+Player:ToString(function(self) return ('Player %d (%s)'):format(...) end)
+Player:Transfer(function(player) return api.Data(player).id end,      -- crossing to another
+    function(id) return api.Public('Player').Get(id) end)             -- resource: by its id
+api.Public('Player')                                     -- the global table scripts call
+```
+
+- Objects: `C:New(state)` makes one with its private table (`api.Data(obj)`); `C:Cached(key,
+  make)` gives the one object per thing (1.6); `C:Forget(key)` when the thing is gone, so it
+  comes back as a new object. `api.Is(value, 'Player')` follows `extends`.
+- Objects and classes are closed, dot and colon are checked, and properties are read-only: the
+  helper gives the errors of 1.3 and 1.4 with the closest name.
+- Errors: `api.Fail(message, ...)` raises at the script's own line. `api.Arg(where, index, value,
+  'integer')` checks an argument (a Lua type, `integer`, a class name, `?` for optional) and
+  returns it; `api.AsVector(3, where, index, value)` also takes a table with `x`, `y`, `z`.
+- Waiting: `api.Wait(ms, where)`, `api.CanWait()`. Promises for other files: `api.NewPromise()`,
+  `api.Resolve(p, ...)`, `api.Reject(p, reason)`, `api.Follow(p, onResolved, onRejected)`;
+  `Task` (`extends = 'Promise'`) makes its objects with `api.PromiseState()` in their state.
+- `api.Player(id)`: the `Player` for an id, nil until 3a sets it; `Command.Register` uses it for
+  the player who ran a command and for `'player'` parameters (an integer id until then).
+- `api.ToJson[ClassName] = function(obj) return plain end` makes a value class encodable.
+
+**Hooks.** `C:Hook(name, options)` makes `C.<name>(fn)`, which returns a `Handler`. The hook's id
+is `'<Class>.<Name>'`. Options: `asks` (a handler returning `false` refuses), `from` (turns what
+Rust passed into the handler's arguments, once per resource; returning nothing skips the
+resource), `key` (for a hook with parameters before the handler: the handler is kept under
+`'<Class>.<Name> <key>'`), `single` (a handler still waiting is not started again), `nowait`.
+Rust fires a hook with `runtime.fire(id, &[json args])`, which returns false when a handler of a
+hook that asks refused, and asks first with `runtime.listens_to(id)` when the arguments are costly
+to make. Every handler runs as a thread; errors are logged with the resource, the hook and the
+traceback. A resource's own events are hooks with the id `'event <name>'`.
+
+**The reference.** Every class, member and hook the record has must have its entry, on the same
+side, and the other way round; `cargo run -p romevi-api -- --check` names what is missing and
+where to add it. Types are LuaLS types made of the basic types, classes and shapes; a
+`'player'`-style word list is a union of quoted strings. No description names a file of the
+repository (section 9).
+
+**Tests.** Lua-level tests start real resources in a `Runtime` and tick it by hand
+(`crates/romevi-script/tests/api.rs`).
+
+#### 8.3.2 Readings taken in phase 2
+
+Where this document left a choice open, phase 2 took these, and phase 3 keeps them:
+
+- A script's top level that waits goes on from the next tick, and the resource's next script
+  starts at once. The old `Wait` at the top level stays an error until phase 6.
+- `timer:Cancel()` does not stop a call that is already running; it ends normally.
+- `promise:Await()` raises the rejection reason as it is (`error(reason, 0)`), without a position.
+- `Promise.All` lists each promise's first value; the values of `promise:Resolve(a, b)` are all
+  kept for `Then` and `Await`.
+- `promise:Then`'s functions run when the promise settles, in the code that settled it, so they
+  should not wait.
+- `Event.Emit` delivers at the next server tick, not at once.
+- An export or event value that cannot cross (a `Timer`, a `Handler`, a coroutine) raises in the
+  sending script. A function crossing to another resource can be called back, but cannot wait.
+- `Command.Run` returns true once the line is queued; the server checks the resource's ACEs when
+  it runs it.
+- `Vector3` has `ToVector2`; `Vector4` has `ToVector2` and `ToVector3`.
+- `Server.GetSetting` reads `set` variables; the shared world's own settings come with 3a or 4.
+- `Command.OnReply` needs the server's chat path and comes with stream 3a.
+- A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
+  `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
 ### 8.4 What is generated
 

@@ -1099,9 +1099,9 @@ summary = "X."
         }
         for line in [
             "---@class Widget\n---@field Name string Its name.\nlocal Widget_methods = {}",
-            "---@param options? SpawnOptions \n---@return boolean \n---@return reason? \nfunction Widget_methods:Spawn(options) end",
+            "---@param options? SpawnOptions\n---@return boolean\n---@return reason?\nfunction Widget_methods:Spawn(options) end",
             "---@class romevi.class.Widget\nWidget = {}",
-            "---@return Widget? \nfunction Widget.Get(id) end",
+            "---@return Widget?\nfunction Widget.Get(id) end",
             "---@param fn fun(widget: Widget) The handler.\n---@return Handler # Remove it with `handler:Remove()`.\nfunction Widget.OnMoved(fn) end",
             "---@operator add(Vector9): Vector9",
             "---@overload fun(x: number): Vector9\nVector9 = {}",

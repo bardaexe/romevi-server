@@ -6,13 +6,13 @@ use std::{
 };
 
 pub(crate) struct Task {
-    thread: Thread,
-    due: Duration,
+    pub thread: Thread,
+    pub due: Duration,
 }
 
 /// The scheduler's threads (`CreateThread`, `SetTimeout`), as keys of a table with weak keys:
 /// only they may wait for a promise (`Citizen.Await`).
-const THREADS: &str = "romevi.threads";
+pub(crate) const THREADS: &str = "romevi.threads";
 /// A function that says whether the running code is one of those threads.
 pub(crate) const WAITABLE: &str = "romevi.waitable";
 

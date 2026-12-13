@@ -1,0 +1,56 @@
+[[class]]
+name = "Command"
+kind = "group"
+summary = "Commands the console and players run."
+
+[[class.function]]
+name = "Register"
+summary = "Adds a command the console and players can run."
+description = """
+One word, up to 64 bytes; at most 64 per resource. The handler runs as a thread: `player` is the
+player who ran it, or nil for the console and for resources; `args` the words after the name;
+`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage
+before the handler runs.
+"""
+params = [
+  { name = "name", type = "string" },
+  { name = "handler", type = "fun(player: any, args: string[], raw: string, options: table<string, string|boolean>)" },
+  { name = "options", type = "CommandOptions", optional = true },
+]
+
+[[class.function]]
+name = "Run"
+summary = "Runs a command line as this resource (`resource.<name>`)."
+description = "The server runs it after this tick, if this resource is allowed the command."
+params = [{ name = "line", type = "string", doc = "One line of up to 1023 characters." }]
+returns = [{ type = "boolean", doc = "True: it will run." }]
+
+[[shape]]
+name = "CommandOptions"
+summary = "What `Command.Register` takes about a command."
+fields = [
+  { name = "restricted", type = "boolean", optional = true, doc = "Only for those allowed `command.<name>` (admins are). False if left out." },
+  { name = "help", type = "string", optional = true, doc = "What it does, for `help` and the console." },
+  { name = "params", type = "CommandParam[]", optional = true, doc = "Its arguments, in order." },
+  { name = "options", type = "CommandFlag[]", optional = true, doc = "Its `--options`." },
+]
+
+[[shape]]
+name = "CommandParam"
+summary = "One argument of a command."
+fields = [
+  { name = "name", type = "string" },
+  { name = "type", type = "'string'|'number'|'player'|'resource'|'boolean'|'text'", optional = true, doc = "`'string'` if left out; `'text'` is the rest of the line, last only; a `'player'` arrives as the player." },
+  { name = "optional", type = "boolean", optional = true },
+  { name = "choices", type = "string[]", optional = true, doc = "The only words it takes." },
+  { name = "help", type = "string", optional = true },
+]
+
+[[shape]]
+name = "CommandFlag"
+summary = "One `--option` of a command."
+fields = [
+  { name = "name", type = "string" },
+  { name = "value", type = "string", optional = true, doc = "What follows it (`--reason <text>`); none for a plain flag." },
+  { name = "help", type = "string", optional = true },
+]

@@ -190,40 +190,53 @@ fn words(out: &mut String, summary: &str, description: &str, examples: &[Example
     }
 }
 
+/// A line, without the space an empty doc leaves at its end.
+fn push_line(out: &mut String, line: String) {
+    out.push_str(line.trim_end());
+    out.push('\n');
+}
+
 /// `---@param` and `---@return` lines; the parameters' names, for the definition.
 fn typed(out: &mut String, params: &[Param], returns: &[Return]) -> Vec<String> {
     let mut names = Vec::new();
     for param in params {
         if param.variadic {
-            let _ = writeln!(out, "---@param ... {} {}", param.kind, one_line(&param.doc));
+            push_line(
+                out,
+                format!("---@param ... {} {}", param.kind, one_line(&param.doc)),
+            );
             names.push("...".to_owned());
         } else {
             let name = identifier(&param.name);
-            let _ = writeln!(
+            push_line(
                 out,
-                "---@param {name}{} {} {}",
-                if param.optional { "?" } else { "" },
-                param.kind,
-                one_line(&param.doc)
+                format!(
+                    "---@param {name}{} {} {}",
+                    if param.optional { "?" } else { "" },
+                    param.kind,
+                    one_line(&param.doc)
+                ),
             );
             names.push(name);
         }
     }
     for value in returns {
-        let _ = writeln!(
+        push_line(
             out,
-            "---@return {}{} {}",
-            value.kind,
-            value
-                .name
-                .as_deref()
-                .map(|n| format!(" {}", identifier(n)))
-                .unwrap_or_default(),
-            if value.doc.is_empty() {
-                String::new()
-            } else {
-                format!("# {}", one_line(&value.doc))
-            }
+            format!(
+                "---@return {}{} {}",
+                value.kind,
+                value
+                    .name
+                    .as_deref()
+                    .map(|n| format!(" {}", identifier(n)))
+                    .unwrap_or_default(),
+                if value.doc.is_empty() {
+                    String::new()
+                } else {
+                    format!("# {}", one_line(&value.doc))
+                }
+            ),
         );
     }
     names

@@ -1,0 +1,28 @@
+[[class]]
+name = "Event"
+kind = "group"
+summary = "A resource's own events, between resources on the server."
+description = """
+Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). An event is delivered
+at the next server tick to every resource that hears it, this one included, in the order they
+started. Values cross as for exports.
+"""
+
+[[class.function]]
+name = "On"
+summary = "Hears an event."
+description = "The handler runs as a thread, and may wait."
+params = [
+  { name = "name", type = "string" },
+  { name = "fn", type = "fun(...: any)", doc = "Gets what was emitted." },
+]
+returns = [{ type = "Handler" }]
+
+[[class.function]]
+name = "Emit"
+summary = "Raises an event for every resource that hears it, this one included."
+description = "At most 256 events wait for the next tick."
+params = [
+  { name = "name", type = "string" },
+  { name = "...", type = "any", variadic = true, doc = "What the handlers get." },
+]

@@ -2,11 +2,15 @@
 //! server script, the console's commands, the settings and their ranges. The API reference
 //! (`crates/romevi-api`) is generated from and checked against these, so nothing here is
 //! written twice. Nothing else uses them.
-use romevi_script::{CommandSpec, surface::Global};
+use romevi_script::{
+    CommandSpec,
+    surface::{ClassRecord, Global},
+};
 
 /// What a server script sees, with the server's entity, storage and database functions: the
-/// globals of a resource started as the server starts its resources, on a world of its own.
-pub fn script_globals() -> anyhow::Result<Vec<Global>> {
+/// globals of a resource started as the server starts its resources, on a world of its own, and
+/// the classes of the API as the runtime's class helper recorded them.
+pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
     let mut random = [0; 8];
     getrandom::fill(&mut random).map_err(|error| anyhow::anyhow!("{error}"))?;
     let root = std::env::temp_dir().join(format!("romevi-surface-{}", u64::from_le_bytes(random)));

@@ -1,0 +1,28 @@
+[[class]]
+name = "Server"
+kind = "group"
+summary = "The server's settings, and its tick."
+
+[[class.function]]
+name = "GetSetting"
+summary = "A `set` variable of `server.cfg`."
+description = """
+The result has the default's type: a number default gives a number, a boolean a boolean
+(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is
+not set or does not read as that type.
+"""
+params = [
+  { name = "name", type = "string" },
+  { name = "default", type = "string|number|boolean", optional = true },
+]
+returns = [{ type = "string|number|boolean|nil" }]
+
+[[class.hook]]
+name = "OnTick"
+summary = "Every server tick."
+description = """
+The server's own pace, at most 100 a second; not a clock. A handler that is still waiting when
+the next tick comes is not started again until it ends.
+"""
+asks = false
+args = [{ name = "elapsedMs", type = "integer", doc = "Milliseconds since the tick before." }]

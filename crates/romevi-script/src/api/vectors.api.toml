@@ -1,0 +1,200 @@
+[[class]]
+name = "Vector2"
+kind = "value"
+summary = "2 numbers: x, y."
+description = """
+A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+`Vector2(1.0, 1.0)`.
+"""
+operators = [
+  { op = "add", with = "Vector2", returns = "Vector2" },
+  { op = "sub", with = "Vector2", returns = "Vector2" },
+  { op = "mul", with = "number", returns = "Vector2" },
+  { op = "div", with = "number", returns = "Vector2" },
+  { op = "unm", returns = "Vector2" },
+]
+call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }], returns = [{ type = "Vector2" }] }
+
+[[class.property]]
+name = "x"
+type = "number"
+summary = "Its x."
+
+[[class.property]]
+name = "y"
+type = "number"
+summary = "Its y."
+
+[[class.method]]
+name = "Length"
+summary = "Its length."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Normalized"
+summary = "The same direction, length 1."
+returns = [{ type = "Vector2" }]
+
+[[class.method]]
+name = "Distance"
+summary = "The distance between two points."
+params = [{ name = "other", type = "Vector2" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Dot"
+summary = "The dot product."
+params = [{ name = "other", type = "Vector2" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Unpack"
+summary = "Its numbers, as separate values."
+returns = [{ type = "number" }, { type = "number" }]
+
+[[class]]
+name = "Vector3"
+kind = "value"
+summary = "3 numbers: x, y, z."
+description = """
+A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+`Vector3(1.0, 1.0, 1.0)`.
+"""
+operators = [
+  { op = "add", with = "Vector3", returns = "Vector3" },
+  { op = "sub", with = "Vector3", returns = "Vector3" },
+  { op = "mul", with = "number", returns = "Vector3" },
+  { op = "div", with = "number", returns = "Vector3" },
+  { op = "unm", returns = "Vector3" },
+]
+call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }, { name = "z", type = "number" }], returns = [{ type = "Vector3" }] }
+
+[[class.property]]
+name = "x"
+type = "number"
+summary = "Its x."
+
+[[class.property]]
+name = "y"
+type = "number"
+summary = "Its y."
+
+[[class.property]]
+name = "z"
+type = "number"
+summary = "Its z."
+
+[[class.method]]
+name = "Length"
+summary = "Its length."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Normalized"
+summary = "The same direction, length 1."
+returns = [{ type = "Vector3" }]
+
+[[class.method]]
+name = "Distance"
+summary = "The distance between two points."
+params = [{ name = "other", type = "Vector3" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Dot"
+summary = "The dot product."
+params = [{ name = "other", type = "Vector3" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Cross"
+summary = "The cross product."
+params = [{ name = "other", type = "Vector3" }]
+returns = [{ type = "Vector3" }]
+
+[[class.method]]
+name = "ToVector2"
+summary = "Its first two numbers."
+returns = [{ type = "Vector2" }]
+
+[[class.method]]
+name = "Unpack"
+summary = "Its numbers, as separate values."
+returns = [{ type = "number" }, { type = "number" }, { type = "number" }]
+
+[[class]]
+name = "Vector4"
+kind = "value"
+summary = "4 numbers: x, y, z, w."
+description = """
+A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+`Vector4(1.0, 1.0, 1.0, 1.0)`. `w` is a heading, in degrees, where one follows a position.
+"""
+operators = [
+  { op = "add", with = "Vector4", returns = "Vector4" },
+  { op = "sub", with = "Vector4", returns = "Vector4" },
+  { op = "mul", with = "number", returns = "Vector4" },
+  { op = "div", with = "number", returns = "Vector4" },
+  { op = "unm", returns = "Vector4" },
+]
+call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }, { name = "z", type = "number" }, { name = "w", type = "number" }], returns = [{ type = "Vector4" }] }
+
+[[class.property]]
+name = "x"
+type = "number"
+summary = "Its x."
+
+[[class.property]]
+name = "y"
+type = "number"
+summary = "Its y."
+
+[[class.property]]
+name = "z"
+type = "number"
+summary = "Its z."
+
+[[class.property]]
+name = "w"
+type = "number"
+summary = "Its w."
+
+[[class.method]]
+name = "Length"
+summary = "Its length."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Normalized"
+summary = "The same direction, length 1."
+returns = [{ type = "Vector4" }]
+
+[[class.method]]
+name = "Distance"
+summary = "The distance between two points."
+params = [{ name = "other", type = "Vector4" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "Dot"
+summary = "The dot product."
+params = [{ name = "other", type = "Vector4" }]
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "ToVector2"
+summary = "Its first two numbers."
+returns = [{ type = "Vector2" }]
+
+[[class.method]]
+name = "ToVector3"
+summary = "Its first three numbers."
+returns = [{ type = "Vector3" }]
+
+[[class.method]]
+name = "Unpack"
+summary = "Its numbers, as separate values."
+returns = [{ type = "number" }, { type = "number" }, { type = "number" }, { type = "number" }]

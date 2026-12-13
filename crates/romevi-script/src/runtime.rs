@@ -272,6 +272,15 @@ pub(crate) struct State {
     pub functions: crate::ingame::server::Functions,
     /// Its HTTP requests (server), http.rs.
     pub http: crate::http::Requests,
+    /// `Timer.After` and `Timer.Every` (classes.rs).
+    pub timers: Vec<crate::classes::TimerEntry>,
+    pub next_timer: u64,
+    /// `Event.Emit`: each event's name and its values, until the next tick delivers them.
+    pub emitted: VecDeque<(String, mlua::Table)>,
+    /// How many handlers the resource has, by hook id (`Player.OnDied`, `event bank:paid`).
+    pub listening: BTreeMap<String, i64>,
+    /// The commands `Command.Register` registered (their handlers run as threads).
+    pub modern: BTreeSet<String>,
 }
 
 impl State {
@@ -343,6 +352,12 @@ pub struct Runtime {
     canceled: Arc<std::sync::atomic::AtomicBool>,
     /// What server scripts' HTTP requests may do (http.rs).
     pub(crate) http_limits: crate::http::Limits,
+    /// The running resources in the order they started: the order hooks run in.
+    pub(crate) order: Vec<String>,
+    /// The time of the last tick.
+    pub(crate) now: Duration,
+    /// When `Server.OnTick` last fired.
+    pub(crate) last_tick: Option<Duration>,
 }
 
 impl Runtime {
@@ -364,6 +379,9 @@ impl Runtime {
             joined: BTreeSet::new(),
             canceled: Arc::default(),
             http_limits: crate::http::Limits::default(),
+            order: Vec::new(),
+            now: Duration::ZERO,
+            last_tick: None,
         }
     }
 
@@ -464,8 +482,29 @@ impl Runtime {
                 crate::http::install(&resource, self.http_limits)?;
             }
             install_cancel(&resource.vm.lua, &self.canceled)?;
+            if self.side == Side::Server {
+                resource
+                    .state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                    .now = self.now;
+                crate::classes::install(
+                    &resource,
+                    crate::classes::Context {
+                        name,
+                        bundle,
+                        convars: Arc::clone(&self.convars),
+                        aces: Arc::clone(&self.aces),
+                        exports: self.exports.clone(),
+                        budget: Arc::clone(&self.budget),
+                    },
+                )?;
+            }
             if let Some(initialize) = &self.initializer {
                 initialize(name, &resource.vm.lua)?;
+            }
+            if self.side == Side::Server {
+                crate::classes::load(&resource)?;
             }
             // `require` is the server's: in a game a resource runs the scripts its
             // manifest lists and nothing else.
@@ -501,9 +540,11 @@ impl Runtime {
                     .files
                     .get(path)
                     .ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
-                resource
-                    .vm
-                    .exec(&source(&manifest, bytes), &format!("@{name}/{path}"))?;
+                let (text, chunk) = (source(&manifest, bytes), format!("@{name}/{path}"));
+                match self.side {
+                    Side::Server => crate::classes::exec(&resource, &text, &chunk)?,
+                    Side::Client => resource.vm.exec(&text, &chunk)?,
+                }
             }
             if self.side == Side::Server {
                 let warnings = crate::ingame::server::finish(&resource, name)?;
@@ -527,11 +568,13 @@ impl Runtime {
             return Err(error);
         }
         self.resources.insert(name.clone(), resource);
+        self.order.push(name.clone());
         self.dispatch(
             &Event::new("onResourceStart", vec![serde_json::json!(name)])
                 .map_err(mlua::Error::external)?,
             None,
         );
+        self.started(name);
         Ok(())
     }
 
@@ -539,12 +582,14 @@ impl Runtime {
         if !self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource is not running"));
         }
+        self.stopping(name);
         self.dispatch(
             &Event::new("onResourceStop", vec![serde_json::json!(name)])
                 .map_err(mlua::Error::external)?,
             None,
         );
         self.stop_functions(name);
+        self.order.retain(|running| running != name);
         let drained: mlua::Result<()> = (|| {
             if let Some(resource) = self.resources.remove(name) {
                 let mut state = resource
@@ -773,6 +818,7 @@ impl Runtime {
         let started = Instant::now();
         // Answers first: a thread that awaits one goes on in this tick.
         self.deliver_http();
+        self.before_tick(now);
         let mut errors = Vec::new();
         let names = self.names();
         let mut processed = 0;
@@ -784,6 +830,9 @@ impl Runtime {
             let Some(resource) = self.resources.get(name) else {
                 continue;
             };
+            for error in crate::classes::tick_timers(resource, name) {
+                errors.push(error);
+            }
             for error in crate::scheduler::tick(resource, (now, started + budget)) {
                 errors.push(crate::failure::in_handler(name, "thread", &error));
             }

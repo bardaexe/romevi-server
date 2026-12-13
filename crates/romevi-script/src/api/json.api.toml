@@ -1,0 +1,21 @@
+[[class]]
+name = "Json"
+kind = "group"
+summary = "Values as JSON text, and back."
+
+[[class.function]]
+name = "Encode"
+summary = "A value as JSON."
+description = """
+A vector becomes an object of its fields: `{ "x": 1.0, "y": 2.0, "z": 3.0 }`. An API object, a
+function or a table that contains itself raises.
+"""
+params = [{ name = "value", type = "any" }]
+returns = [{ type = "string" }]
+
+[[class.function]]
+name = "Decode"
+summary = "The value of JSON text."
+description = "JSON's `null` is nil. Text that is not JSON raises."
+params = [{ name = "text", type = "string" }]
+returns = [{ type = "any" }]

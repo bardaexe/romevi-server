@@ -10,7 +10,7 @@ impl Runtime {
         let name = words.next().unwrap_or_default().trim_start_matches('/');
         let words: Vec<_> = words.collect();
         for resource in self.resources.values() {
-            let (command, spec, players) = {
+            let (command, spec, players, modern) = {
                 let state = resource
                     .state
                     .lock()
@@ -19,6 +19,7 @@ impl Runtime {
                     state.commands.get(name).cloned(),
                     state.specs.get(name).cloned(),
                     state.players.iter().map(|p| p.id).collect::<Vec<_>>(),
+                    state.modern.contains(name),
                 )
             };
             if let Some((function, restricted)) = command {
@@ -45,6 +46,9 @@ impl Runtime {
                 }
                 lua.globals().set("source", source)?;
                 let thread = lua.create_thread(function)?;
+                if modern {
+                    crate::classes::waitable(lua, &thread)?;
+                }
                 let result = resource.vm.resume(
                     &thread,
                     MultiValue::from_vec(vec![
@@ -55,8 +59,11 @@ impl Runtime {
                     ]),
                 );
                 lua.globals().set("source", 0)?;
-                result?;
-                if thread.status() == mlua::ThreadStatus::Resumable {
+                let values = result?;
+                if thread.status() == mlua::ThreadStatus::Resumable && modern {
+                    // `Command.Register`'s handlers run as threads, and may wait.
+                    crate::classes::keep_waiting(&resource.state, thread, &values)?;
+                } else if thread.status() == mlua::ThreadStatus::Resumable {
                     return Err(mlua::Error::runtime(
                         "commands must schedule Wait in CreateThread",
                     ));

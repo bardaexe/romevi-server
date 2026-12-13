@@ -1,0 +1,38 @@
+# The words a method gives with `false` when the world says no (1.8 of the scripting API's
+# design). Each method's entry lists the ones it can give under `reasons`.
+
+[[reason]]
+name = "gone"
+summary = "The object no longer exists: the player left, or the entity was deleted."
+
+[[reason]]
+name = "dead"
+summary = "The player or ped is dead."
+
+[[reason]]
+name = "not-spawned"
+summary = "The player is not in the world yet, or no longer."
+
+[[reason]]
+name = "taken"
+summary = "Someone or something already has it: a seat, a name."
+
+[[reason]]
+name = "locked"
+summary = "It is locked."
+
+[[reason]]
+name = "too-far"
+summary = "It is too far away."
+
+[[reason]]
+name = "bucket"
+summary = "The two are in different routing buckets."
+
+[[reason]]
+name = "not-yours"
+summary = "Another resource made it, and only that one may change it."
+
+[[reason]]
+name = "refused"
+summary = "A handler of a hook that asks refused it."

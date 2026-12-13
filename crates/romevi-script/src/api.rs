@@ -517,6 +517,7 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                     return Err(mlua::Error::runtime("command limit"));
                 }
                 state.hooked(&owner, crate::HookKind::Command, &name);
+                state.modern.remove(&name);
                 match spec {
                     Some(spec) => state.specs.insert(name.clone(), spec),
                     None => state.specs.remove(&name),

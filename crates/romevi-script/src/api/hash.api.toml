@@ -1,0 +1,17 @@
+[[class]]
+name = "Hash"
+kind = "group"
+summary = "The game's numbers for names."
+
+[[class.function]]
+name = "Of"
+summary = "The game's 32-bit hash of a name: weapons, relationship groups, controls, weather."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "integer" }]
+
+[[class.function]]
+name = "Model"
+summary = "A model's 64-bit key: vehicles, peds, objects."
+description = "Not the same number as `Hash.Of`."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "integer" }]
