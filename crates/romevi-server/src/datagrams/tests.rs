@@ -64,6 +64,7 @@ fn sync(sequence: u32) -> Vec<u8> {
         ack: 0,
         base: 0,
         sample: None,
+        reports: Vec::new(),
     }
     .encode(None)
 }

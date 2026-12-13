@@ -17,6 +17,7 @@ pub(crate) use host::Outgoing;
 mod storage;
 #[cfg(test)]
 mod tests;
+mod vehicles;
 
 enum Request {
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
@@ -25,9 +26,11 @@ enum Request {
     Listen(u64, u64, mpsc::Sender<Outgoing>),
     /// `PUSH`: a packet from this player's game.
     Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
-    /// What the fight referee tells resources (`romevi:playerDamaged`, `romevi:playerDied`):
-    /// each event with its source player.
-    Fight(Vec<(u64, romevi_session::resource::Event)>),
+    /// What the server tells resources on its own (`romevi:playerDamaged`,
+    /// `romevi:enteredVehicle`...): each event with its source player.
+    Events(Vec<(u64, romevi_session::resource::Event)>),
+    /// A decision resources may refuse (`CancelEvent`): asked here, then settled.
+    Decide(crate::driving::Pending),
     /// Stop every resource, then answer: the server is closing.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -75,9 +78,21 @@ impl Service {
             .map_err(|_| Error::Resource)
     }
 
-    /// Tell the resources what happened in a fight. False when their queue is full.
-    pub fn fight(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
-        events.is_empty() || self.0.try_send(Request::Fight(events)).is_ok()
+    /// Tell the resources what the server did or saw. False when their queue is full.
+    pub fn events(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
+        events.is_empty() || self.0.try_send(Request::Events(events)).is_ok()
+    }
+
+    /// Ask the resources about a decision; it is settled once they answered. False (the
+    /// decision is handed back) when their queue is full.
+    pub fn decide(&self, pending: crate::driving::Pending) -> Result<(), crate::driving::Pending> {
+        self.0
+            .try_send(Request::Decide(pending))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Decide(pending))
+                | mpsc::TrySendError::Disconnected(Request::Decide(pending)) => pending,
+                _ => unreachable!("the request sent is handed back"),
+            })
     }
 
     /// A packet from the player's game.
@@ -264,10 +279,16 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         host.listen(id, connection, to);
                     }
                 }
-                Request::Fight(events) => {
+                Request::Events(events) => {
                     for (source, event) in events {
                         host.runtime.lifecycle(&event, source);
                     }
+                }
+                Request::Decide(pending) => {
+                    let refused = host
+                        .runtime
+                        .lifecycle_cancellable(&pending.event(), pending.player().get());
+                    server.settle(pending, refused);
                 }
                 Request::Push(id, connection, packet, reply) => {
                     let response = if seated(&server, id, connection) {

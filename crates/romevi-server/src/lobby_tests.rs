@@ -41,6 +41,7 @@ fn sync_with(epoch: u64, sequence: u32, x: f32, combat: Option<(u16, u16)>) -> V
         ack: 0,
         base: 0,
         sample: Some(romevi_session::state::Packed::pack(pose)),
+        reports: Vec::new(),
     }
     .encode(None)
 }
@@ -97,7 +98,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
         "JOIN 11 guest guest -",
         "JOIN 12 guest guest -",
         "JOIN 13 guest guest -",
-        "JOIN 15 guest guest -",
+        "JOIN 14 guest guest -",
+        "JOIN 16 guest guest -",
         "JOIN 3 guest guest -",
     ] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");

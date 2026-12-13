@@ -122,6 +122,15 @@ impl Session {
             .unwrap_or_default()
     }
 
+    /// The shared vehicles near this player, where they are shown now (interpolated), with the
+    /// server's decisions as its newest view has them.
+    pub(crate) fn entities(&self) -> Vec<romevi_session::entity::Shared> {
+        self.state
+            .lock()
+            .map(|state| state.remotes.entities(clock()))
+            .unwrap_or_default()
+    }
+
     /// The server's time (its milliseconds) of what is shown now: what a hit report names.
     pub fn shown_at(&self) -> Option<u32> {
         self.state.lock().ok()?.remotes.shown_at(clock())
@@ -187,7 +196,9 @@ impl Session {
         if let Ok(mut state) = self.state.lock() {
             let now = clock();
             for update in &updates {
-                state.remotes.receive(update.time, now, &update.players);
+                state
+                    .remotes
+                    .receive(update.time, now, &update.players, &update.entities);
             }
         }
         if newest != roster.0 || roster.1.is_none_or(|at| at.elapsed() >= ROSTER_EVERY) {
@@ -347,7 +358,13 @@ impl Session {
             sequence = sequence.wrapping_add(1);
             // The state is sent only once the game is in the server's world.
             let pose = self.pose().filter(|_| reported == Some(epoch));
-            match connection.synchronize(epoch, sequence, pose) {
+            // With it, the state of the shared vehicles this game simulates.
+            let simulated = if pose.is_some() {
+                crate::vehicles::reports()
+            } else {
+                Vec::new()
+            };
+            match connection.synchronize_with(epoch, sequence, pose, &simulated) {
                 Ok(updates) => {
                     if let Some(update) = updates.last()
                         && update.world_epoch != epoch
@@ -380,6 +397,7 @@ impl Session {
                     pages.reconnected();
                     crate::world::clear();
                     crate::fight::clear();
+                    crate::vehicles::clear();
                     romevi_session::shared_world::clear();
                     scripts.reconnected();
                     self.set_status(Status::Online {
@@ -436,6 +454,7 @@ fn turn(
     }
     crate::world::orders(events);
     crate::fight::orders(events);
+    crate::vehicles::orders(events);
     // This player's shots, with the server's time of what the game shows.
     let shots = crate::fight::reports(seen.unwrap_or(0));
     if !shots.is_empty() {
@@ -443,6 +462,15 @@ fn turn(
             Ok(_) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("reporting shots: {error}"),
+        }
+    }
+    // Seats and vehicles this game asks for.
+    let asked = crate::vehicles::requests();
+    if !asked.is_empty() {
+        match connection.push_all(&asked) {
+            Ok(_) => {}
+            Err(error) if final_error(&error) => return Err(error.to_string()),
+            Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
     for answer in crate::world::answers() {

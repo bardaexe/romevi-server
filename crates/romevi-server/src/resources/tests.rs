@@ -331,7 +331,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
     let mut runtime = Runtime::new(Side::Server);
-    storage::install(&mut runtime, db);
+    storage::install(&mut runtime, db, None);
     let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
     let a = bundles.remove(0);
     let mut scripts = a.scripts;
@@ -1284,4 +1284,151 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
             .iter()
             .any(|event| event.name == "romevi:spawn")
     );
+}
+
+#[test]
+fn resources_create_read_change_seat_and_delete_vehicles() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "garage",
+        "server_script 'server.lua'",
+        r#"
+        local car = CreateVehicle(0x1234, 10.0, 20.0, 1.0, 90.0)
+        assert(car >= 1048576)
+        assert(DoesEntityExist(car) and not DoesEntityExist(car + 1))
+        assert(GetEntityType(car) == 2 and GetEntityModel(car) == 0x1234)
+        local at = GetEntityCoords(car)
+        assert(at.x == 10.0 and at.y == 20.0 and at.z == 1.0)
+        assert(math.abs(GetEntityHeading(car) - 90.0) < 0.01)
+        assert(NetworkGetEntityOwner(car) == -1)
+        assert(GetEntityCreator(car) == 'garage')
+        assert(GetVehicleDoorLockStatus(car) == 1)
+        SetVehicleDoorsLocked(car, 2)
+        assert(GetVehicleDoorLockStatus(car) == 2)
+        SetEntityCoords(car, 1.0, 2.0, 3.0)
+        assert(GetEntityCoords(car).x == 1.0)
+        SetVehicleEngineHealth(car, 250.0)
+        assert(GetVehicleEngineHealth(car) == 250.0)
+        SetEntityOrphanMode(car, 2)
+        assert(not pcall(SetEntityOrphanMode, car, 7))
+        assert(GetPedInVehicleSeat(car, -1) == 0)
+        -- Nobody is in the world to seat.
+        assert(not pcall(SetPedIntoVehicle, 1, car, -1))
+        local all = GetAllVehicles()
+        assert(#all == 1 and all[1] == car)
+        WreckVehicle(car)
+        assert(IsVehicleDestroyed(car) and GetVehicleEngineHealth(car) == -4000.0)
+        assert(not pcall(CreateVehicle, 0, 0.0, 0.0, 0.0))
+        AddEventHandler('romevi:enteringVehicle', function(entering)
+            if entering.seat == -1 then CancelEvent() end
+        end)
+        garage = car
+        "#,
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["garage".into()]).bundles;
+    runtime.start(&bundles[0].scripts, None).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    let car = server.shared.vehicles()[0];
+    let pending = |seat| super::super::driving::Pending::Seat {
+        player: romevi_session::PlayerId::new(1),
+        connection: 1,
+        entity: car,
+        seat,
+    };
+    for (seat, refused) in [(-1, true), (0, false)] {
+        let pending = pending(seat);
+        assert_eq!(runtime.lifecycle_cancellable(&pending.event(), 1), refused);
+    }
+    assert!(server.shared.delete_entity(car));
+    assert!(server.shared.vehicles().is_empty());
+}
+
+/// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
+/// parked come back, and it refuses what its rules refuse.
+#[test]
+fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let database = fixture.0.join("framework.sqlite");
+    // What an earlier run saved with /park.
+    storage::open(&database)
+        .unwrap()
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO resource_kvp VALUES ('valet', 'parked', ?1)",
+            [r#"[{"model":4660,"x":100.0,"y":200.0,"z":30.0,"heading":90.0,"locked":true}]"#],
+        )
+        .unwrap();
+    let mut host = Host::with_world(
+        examples,
+        database,
+        vec!["valet".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let cars = server.shared.vehicles();
+    assert_eq!(cars.len(), 1);
+    let parked = server
+        .shared
+        .with_entity(cars[0], |car| {
+            (car.model, car.position(), car.locked, car.orphan)
+        })
+        .unwrap();
+    assert_eq!(
+        parked,
+        (
+            4660,
+            [100.0, 200.0, 30.0],
+            true,
+            crate::entities::Orphan::Keep
+        )
+    );
+    let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
+    // No cars brought in at the spawn; elsewhere they are.
+    let proposed = |x: f64| {
+        event(
+            "romevi:vehicleProposed",
+            serde_json::json!({"model": 1, "position": [x, -2730.0, 20.0], "heading": 0.0}),
+        )
+    };
+    assert!(host.runtime.lifecycle_cancellable(&proposed(-1020.0), 1));
+    assert!(!host.runtime.lifecycle_cancellable(&proposed(0.0), 1));
+    // A locked car opens for its owner only.
+    let car = cars[0].get();
+    host.runtime.lifecycle(
+        &event(
+            "romevi:entityCreated",
+            serde_json::json!({"entity": car, "kind": "vehicle", "model": 1, "creator": 1}),
+        ),
+        1,
+    );
+    let entering = event(
+        "romevi:enteringVehicle",
+        serde_json::json!({"vehicle": car, "seat": -1}),
+    );
+    assert!(host.runtime.lifecycle_cancellable(&entering, 2));
+    assert!(!host.runtime.lifecycle_cancellable(&entering, 1));
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    host.stop_all();
 }

@@ -1,36 +1,56 @@
-//! What each player is sent of the others (protocol 14): the players near them, as packed binary
-//! deltas against the last view their game confirmed.
+//! What each player is sent of the others (protocol 15): the players and shared entities near
+//! them, as packed binary deltas against the last view their game confirmed.
 //!
 //! Interest: a player is listed for a viewer once within [`ENTER_RADIUS`], and stays listed until
 //! farther than [`LEAVE_RADIUS`], so a player at the edge does not appear and vanish with every
 //! step. Pair by pair: with 8 players that is at most 56 distances a turn; a grid of cells
-//! replaces it when the player limit grows.
+//! replaces it when the player limit grows. Entities have their own radii
+//! ([`ENTITY_ENTER_RADIUS`], [`ENTITY_LEAVE_RADIUS`]) and are found through the registry's grid;
+//! a viewer always hears of what its game simulates and where its player sits.
+//!
+//! Entities share a view's room: after the players, a view takes the entities that changed until
+//! it would outgrow one datagram ([`datagram::CHUNK`]), those the viewer drives or simulates
+//! first, then the nearest, each the nearer the longer it waited, so none waits for ever. What
+//! did not fit goes in the next views. An entity at rest is not sent at all, and the motion of
+//! one the viewer simulates is not sent back to it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::{
-    Error, PlayerId, Transform,
-    state::{Baselines, Packed, Sync, View},
+    Error, PlayerId, Transform, datagram,
+    entity::EntityId,
+    state::{Baselines, Packed, Seen, Sync, View, entity_entry_size},
 };
+
+use crate::entities::{Registry, distance as between};
 
 /// A player this near a viewer enters their view.
 pub(crate) const ENTER_RADIUS: f32 = 250.0;
 /// A player in view leaves it when farther than this.
 pub(crate) const LEAVE_RADIUS: f32 = 275.0;
+/// An entity this near a viewer enters their view, and leaves it beyond the second.
+pub(crate) const ENTITY_ENTER_RADIUS: f32 = 250.0;
+pub(crate) const ENTITY_LEAVE_RADIUS: f32 = 275.0;
+/// The room a view's entities have at least, however many players it lists.
+pub(crate) const MIN_ENTITY_ROOM: usize = 192;
 
 /// One viewer's side of the deltas.
 #[derive(Default)]
 pub(crate) struct Viewer {
     /// The number of the last view made for this viewer.
     number: u32,
-    /// What each recent view listed, by number: the baselines of the next deltas.
-    sent: Baselines<BTreeMap<PlayerId, Option<Packed>>>,
+    /// What the game knew after each recent view, by number: the baselines of the next deltas.
+    sent: Baselines<Seen>,
     /// The viewer's game's own recent samples, by number: the baselines of its deltas.
     samples: Baselines<Option<Packed>>,
     /// The last sample of the game's that was decoded.
     acked: u32,
     /// Who is in view now.
     shown: BTreeSet<PlayerId>,
+    /// The entities in range now (sent or waiting for room).
+    entities: BTreeSet<EntityId>,
+    /// How many views each changed entity waited for room.
+    waited: BTreeMap<EntityId, u32>,
 }
 
 impl Viewer {
@@ -42,12 +62,14 @@ impl Viewer {
         Ok(sync)
     }
 
-    /// The view to send: `others` near `at` (the viewer's pose; none sees nobody), as a delta
-    /// against the view the game last confirmed (`ack`).
+    /// The view to send to `me`: `others` and the `registry`'s entities near `at` (the
+    /// viewer's pose; none sees nothing), as a delta against the view the game last confirmed
+    /// (`ack`).
     pub(crate) fn view(
         &mut self,
+        me: PlayerId,
         at: Option<Transform>,
-        others: &[(PlayerId, Option<Transform>)],
+        (others, registry): (&[(PlayerId, Option<Transform>)], &Registry),
         header: Header,
         ack: u32,
     ) -> Vec<u8> {
@@ -66,7 +88,8 @@ impl Viewer {
         listed.sort_by(|a, b| a.0.total_cmp(&b.0));
         self.shown = listed.iter().map(|(_, id, _)| *id).collect();
         self.number = self.number.wrapping_add(1).max(1);
-        let view = View {
+        let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
+        let mut view = View {
             number: self.number,
             time: header.time,
             base: ack,
@@ -74,10 +97,109 @@ impl Viewer {
             revision: header.revision,
             epoch: header.epoch,
             players: listed.into_iter().map(|(_, id, s)| (id, s)).collect(),
+            entities: Vec::new(),
         };
-        let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
-        self.sent.keep(view.number, view.baseline());
+        let room = datagram::CHUNK
+            .saturating_sub(view.encode(base.as_ref()).len())
+            .max(MIN_ENTITY_ROOM);
+        view.entities = self.entities(me, at, registry, base.as_ref(), room);
+        self.sent.keep(view.number, view.seen(base.as_ref()));
         view.encode(base.as_ref())
+    }
+
+    /// The entity entries of the next view: the ones to forget, then as many changed ones as
+    /// `room` holds, most pressing first.
+    fn entities(
+        &mut self,
+        me: PlayerId,
+        at: Option<Transform>,
+        registry: &Registry,
+        base: Option<&Seen>,
+        room: usize,
+    ) -> Vec<(EntityId, Option<romevi_session::entity::PackedEntity>)> {
+        let mut in_range = BTreeSet::new();
+        // (urgent, distance, id, state)
+        let mut changed = Vec::new();
+        if let Some(at) = at.map(Transform::position) {
+            let mine = registry
+                .simulated_by(me)
+                .into_iter()
+                .chain(registry.seat_of(me).map(|(id, _)| id));
+            let near = registry
+                .near(at, ENTITY_LEAVE_RADIUS)
+                .filter(|entity| {
+                    let distance = between(at, entity.position());
+                    distance <= ENTITY_ENTER_RADIUS
+                        || self.entities.contains(&entity.id) && distance <= ENTITY_LEAVE_RADIUS
+                })
+                .map(|entity| entity.id);
+            for id in mine.chain(near) {
+                let Some(entity) = registry.get(id) else {
+                    continue;
+                };
+                if !in_range.insert(id) {
+                    continue;
+                }
+                let known = base.and_then(|base| base.entities.get(&id));
+                let mut state = entity.packed();
+                let simulating = entity.simulator == Some(me);
+                // Its own game has the motion of what it simulates: unless the generation
+                // changed (the server's state wins), it is not sent back.
+                if simulating
+                    && let Some(known) = known.filter(|k| k.generation == state.generation)
+                {
+                    state.body = known.body;
+                }
+                if entity_entry_size(id, Some(&state), known) == 0 {
+                    self.waited.remove(&id);
+                    continue;
+                }
+                let urgent = simulating || entity.seats.values().any(|p| *p == me);
+                changed.push((urgent, between(at, entity.position()), id, state));
+            }
+        }
+        let mut entries: Vec<_> = base
+            .map(|base| {
+                base.entities
+                    .keys()
+                    .filter(|id| !in_range.contains(id))
+                    .map(|id| (*id, None))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut room = room.saturating_sub(
+            entries
+                .iter()
+                .map(|(id, _)| entity_entry_size(*id, None, None))
+                .sum::<usize>(),
+        );
+        let waited = &self.waited;
+        let priority = |(urgent, distance, id, _): &(bool, f32, EntityId, _)| {
+            let waited = waited.get(id).copied().unwrap_or(0) as f32;
+            (!urgent, distance / (1.0 + waited))
+        };
+        changed.sort_by(|a, b| {
+            let (a, b) = (priority(a), priority(b));
+            a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+        });
+        let mut deferred = Vec::new();
+        for (_, _, id, state) in changed {
+            let known = base.and_then(|base| base.entities.get(&id));
+            let size = entity_entry_size(id, Some(&state), known);
+            if size <= room {
+                room -= size;
+                self.waited.remove(&id);
+                entries.push((id, Some(state)));
+            } else {
+                deferred.push(id);
+            }
+        }
+        for id in deferred {
+            *self.waited.entry(id).or_default() += 1;
+        }
+        self.waited.retain(|id, _| in_range.contains(id));
+        self.entities = in_range;
+        entries
     }
 
     /// The seat was taken back: nothing sent before counts.
@@ -88,6 +210,12 @@ impl Viewer {
     /// Who this viewer is sent now.
     pub(crate) fn shown(&self) -> &BTreeSet<PlayerId> {
         &self.shown
+    }
+
+    /// The entities in this viewer's range now.
+    #[cfg(test)]
+    pub(crate) fn entities_in_range(&self) -> &BTreeSet<EntityId> {
+        &self.entities
     }
 }
 
@@ -109,6 +237,11 @@ fn distance(a: Transform, b: Transform) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use romevi_session::entity::{Body, Kind};
+
+    use crate::entities::Origin;
+
+    const ME: PlayerId = PlayerId::new(1);
 
     fn at(x: f32) -> Option<Transform> {
         Some(Transform::new([x, 0.0, 0.0], 0.0).unwrap())
@@ -120,45 +253,220 @@ mod tests {
         epoch: 0,
     };
 
+    /// What a game makes of the views it is sent.
+    #[derive(Default)]
+    struct Game {
+        views: Baselines<Seen>,
+        newest: u32,
+    }
+
+    impl Game {
+        fn read(&mut self, bytes: &[u8]) -> View {
+            let view = View::decode(bytes, |n| self.views.get(n)).unwrap();
+            let base = (view.base != 0)
+                .then(|| self.views.get(view.base))
+                .flatten();
+            self.views.keep(view.number, view.seen(base.as_ref()));
+            self.newest = view.number;
+            view
+        }
+
+        fn known(&self) -> Seen {
+            self.views.get(self.newest).unwrap()
+        }
+    }
+
+    fn car(registry: &mut Registry, x: f32) -> EntityId {
+        registry
+            .create(
+                Kind::Vehicle,
+                7,
+                &Body::at([x, 0.0, 0.0], 0.0),
+                Origin::Resource("test".into()),
+            )
+            .unwrap()
+    }
+
     #[test]
     fn players_enter_near_and_leave_only_well_beyond() {
         let (a, b) = (PlayerId::new(2), PlayerId::new(3));
+        let none = Registry::default();
         let mut viewer = Viewer::default();
-        viewer.view(at(0.0), &[(a, at(260.0)), (b, at(10.0))], HEADER, 0);
+        viewer.view(
+            ME,
+            at(0.0),
+            (&[(a, at(260.0)), (b, at(10.0))], &none),
+            HEADER,
+            0,
+        );
         assert_eq!(viewer.shown().iter().copied().collect::<Vec<_>>(), [b]);
-        viewer.view(at(0.0), &[(a, at(240.0)), (b, at(10.0))], HEADER, 0);
+        viewer.view(
+            ME,
+            at(0.0),
+            (&[(a, at(240.0)), (b, at(10.0))], &none),
+            HEADER,
+            0,
+        );
         assert!(viewer.shown().contains(&a));
         // Between the two radii a player in view stays.
-        viewer.view(at(0.0), &[(a, at(270.0)), (b, at(10.0))], HEADER, 0);
+        viewer.view(
+            ME,
+            at(0.0),
+            (&[(a, at(270.0)), (b, at(10.0))], &none),
+            HEADER,
+            0,
+        );
         assert!(viewer.shown().contains(&a));
-        viewer.view(at(0.0), &[(a, at(280.0)), (b, at(10.0))], HEADER, 0);
+        viewer.view(
+            ME,
+            at(0.0),
+            (&[(a, at(280.0)), (b, at(10.0))], &none),
+            HEADER,
+            0,
+        );
         assert!(!viewer.shown().contains(&a));
         // A viewer without a pose sees nobody.
-        viewer.view(None, &[(b, at(10.0))], HEADER, 0);
+        viewer.view(ME, None, (&[(b, at(10.0))], &none), HEADER, 0);
         assert!(viewer.shown().is_empty());
     }
 
     #[test]
     fn views_are_deltas_against_what_the_game_confirmed() {
         let a = PlayerId::new(2);
+        let none = Registry::default();
         let mut viewer = Viewer::default();
-        let mut views = Baselines::default();
-        let mut read = |bytes: &[u8]| {
-            let view = View::decode(bytes, |n| views.get(n)).unwrap();
-            views.keep(view.number, view.baseline());
-            view
-        };
-        let first = viewer.view(at(0.0), &[(a, at(5.0))], HEADER, 0);
-        assert_eq!(read(&first).base, 0);
+        let mut game = Game::default();
+        let first = viewer.view(ME, at(0.0), (&[(a, at(5.0))], &none), HEADER, 0);
+        assert_eq!(game.read(&first).base, 0);
         // Confirmed: the next is a delta, and a still player costs two bytes.
-        let second = viewer.view(at(0.0), &[(a, at(5.0))], HEADER, 1);
-        let view = read(&second);
+        let second = viewer.view(ME, at(0.0), (&[(a, at(5.0))], &none), HEADER, 1);
+        let view = game.read(&second);
         assert_eq!(view.base, 1);
         assert_eq!(second.len(), first.len() - (12 + 2 + 6 + 3 + 8 + 1 + 1));
         assert_eq!(view.players[0].1, Some(Packed::pack(at(5.0).unwrap())));
         // A confirmation the server no longer has gets a full view.
-        let third = viewer.view(at(0.0), &[(a, at(5.0))], HEADER, 999);
-        assert_eq!(read(&third).base, 0);
+        let third = viewer.view(ME, at(0.0), (&[(a, at(5.0))], &none), HEADER, 999);
+        assert_eq!(game.read(&third).base, 0);
         assert_eq!(third.len(), first.len());
+    }
+
+    #[test]
+    fn entities_come_and_go_with_range_and_cost_nothing_at_rest() {
+        let mut registry = Registry::default();
+        let near = car(&mut registry, 100.0);
+        let edge = car(&mut registry, 260.0);
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let first = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 0);
+        let view = game.read(&first);
+        assert_eq!(view.entities.len(), 1);
+        assert!(game.known().entities.contains_key(&near));
+        // Confirmed and at rest: nothing more.
+        let rest = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 1);
+        assert!(game.read(&rest).entities.is_empty());
+        assert_eq!(rest.len(), 34 + 2);
+        // Walking toward the edge: it enters at 250 m, stays to 275 m, then is forgotten.
+        viewer.view(ME, at(15.0), (&[], &registry), HEADER, 2);
+        assert!(viewer.entities_in_range().contains(&edge));
+        viewer.view(ME, at(-10.0), (&[], &registry), HEADER, 2);
+        assert!(viewer.entities_in_range().contains(&edge));
+        let gone = viewer.view(ME, at(-20.0), (&[], &registry), HEADER, 2);
+        assert!(!viewer.entities_in_range().contains(&edge));
+        // The game confirmed view 2, which did not have it: nothing to forget.
+        game.read(&gone);
+        assert!(!game.known().entities.contains_key(&edge));
+        // Deleted while known: the game is told to forget it.
+        let number = game.newest;
+        registry.remove(near);
+        let deleted = viewer.view(ME, at(0.0), (&[], &registry), HEADER, number);
+        let view = game.read(&deleted);
+        assert_eq!(view.entities, vec![(near, None)]);
+        assert!(game.known().entities.is_empty());
+    }
+
+    #[test]
+    fn a_view_takes_what_fits_the_most_pressing_first_and_the_rest_in_turn() {
+        let mut registry = Registry::default();
+        let mut cars: Vec<EntityId> = (0..40).map(|n| car(&mut registry, n as f32)).collect();
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let mut ack = 0;
+        let mut rounds = 0;
+        while game
+            .views
+            .latest()
+            .is_none_or(|_| game.known().entities.len() < cars.len())
+        {
+            let bytes = viewer.view(ME, at(0.0), (&[], &registry), HEADER, ack);
+            assert!(bytes.len() <= datagram::CHUNK, "{}", bytes.len());
+            let view = game.read(&bytes);
+            ack = view.number;
+            rounds += 1;
+            assert!(rounds < 10);
+        }
+        assert!(rounds > 1, "40 vehicles do not fit one datagram");
+        // The nearest came first.
+        cars.sort();
+        assert!(game.views.get(1).unwrap().entities.contains_key(&cars[0]));
+        // The vehicle the viewer drives is sent before everything nearer.
+        let driven = car(&mut registry, 200.0);
+        let now = std::time::Instant::now();
+        registry.sit(ME, driven, -1, None, true, now).unwrap();
+        for id in &cars {
+            registry
+                .change(*id, |body| {
+                    body.position[2] = 1.0;
+                    body.rotation = [1.0, 2.0, 3.0];
+                    body.velocity = [1.0, 2.0, 3.0];
+                })
+                .unwrap();
+        }
+        let bytes = viewer.view(ME, at(0.0), (&[], &registry), HEADER, ack);
+        let view = game.read(&bytes);
+        assert_eq!(view.entities[0].0, driven);
+        assert!(view.entities.len() < cars.len());
+    }
+
+    #[test]
+    fn the_simulator_is_not_sent_its_own_motion_unless_the_server_overrides_it() {
+        let mut registry = Registry::default();
+        let id = car(&mut registry, 10.0);
+        let now = std::time::Instant::now();
+        registry.sit(ME, id, -1, None, true, now).unwrap();
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let first = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 0);
+        let view = game.read(&first);
+        assert_eq!(view.entities[0].1.as_ref().unwrap().simulator, ME.get());
+        // Its game drives it on: the server takes the reports, and sends none of it back.
+        let generation = registry.get(id).unwrap().generation;
+        let mut body = registry.get(id).unwrap().body;
+        body.position[0] = 20.0f32.to_bits();
+        assert!(registry.report(
+            ME,
+            1,
+            &romevi_session::entity::Report {
+                id,
+                generation,
+                body
+            }
+        ));
+        let quiet = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 1);
+        assert!(game.read(&quiet).entities.is_empty());
+        // Someone else's view has it moving.
+        let mut other = Viewer::default();
+        let mut theirs = Game::default();
+        let bytes = other.view(PlayerId::new(2), at(0.0), (&[], &registry), HEADER, 0);
+        theirs.read(&bytes);
+        assert_eq!(theirs.known().entities[&id].body.position()[0], 20.0);
+        // A resource moves it: a new generation, and the server's state goes to the driver.
+        registry
+            .change(id, |body| body.position = [50.0, 0.0, 0.0])
+            .unwrap();
+        let moved = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 2);
+        let view = game.read(&moved);
+        let entry = view.entities[0].1.as_ref().unwrap();
+        assert_eq!(entry.body.position()[0], 50.0);
+        assert_eq!(entry.generation, generation + 1);
     }
 }

@@ -15,7 +15,7 @@
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
 //! | `Hash64` (model keys) | an integer, all 64 bits |
-//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none |
+//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id ([`crate::entity::EntityId`]), which the game turns into its own entity for it ([`resolve_entities`]) |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
@@ -330,6 +330,37 @@ fn whole(value: &Value) -> Option<u64> {
     }
 }
 
+/// A shared entity named by the server's id: the number itself, or `{"entity": id}`.
+fn shared_entity(value: &Value) -> Option<crate::entity::EntityId> {
+    let number = match value {
+        Value::Object(fields) if fields.len() == 1 => fields.get("entity")?.as_u64()?,
+        Value::Number(number) => number.as_u64()?,
+        _ => return None,
+    };
+    crate::entity::EntityId::new(number)
+}
+
+/// In a game: turn the shared entities a server's call names (`{"entity": id}`, as [`prepare`]
+/// writes them) into the game's own entities for them; `local` finds one. A call naming an
+/// entity the game does not have is refused.
+pub fn resolve_entities(
+    args: &mut [Value],
+    local: impl Fn(crate::entity::EntityId) -> Option<u128>,
+) -> Result<(), String> {
+    for arg in args {
+        if let Value::Object(fields) = arg
+            && fields.len() == 1
+            && fields.contains_key("entity")
+        {
+            let id = shared_entity(arg).ok_or("not a shared entity's id")?;
+            let guid =
+                local(id).ok_or_else(|| format!("shared entity {id} is not in this game"))?;
+            *arg = json!(format!("{guid:032X}"));
+        }
+    }
+    Ok(())
+}
+
 fn guid(value: &Value) -> Option<u128> {
     match value {
         Value::Null | Value::Bool(false) => Some(0),
@@ -466,15 +497,24 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
                     "a hash or a name"
                 ))? as u32),
             },
-            Kind::Guid => {
-                let guid = guid(&value)
-                    .ok_or_else(|| mistake(native, index, "an entity a native gave you, or nil"))?;
-                if guid == 0 {
-                    Value::Null
-                } else {
-                    json!(format!("{guid:032X}"))
+            Kind::Guid => match shared_entity(&value) {
+                // A shared entity, by the server's id: the game has its own entity for it.
+                Some(id) => json!({ "entity": id.get() }),
+                None => {
+                    let guid = guid(&value).ok_or_else(|| {
+                        mistake(
+                            native,
+                            index,
+                            "an entity a native gave you, a shared entity's id, or nil",
+                        )
+                    })?;
+                    if guid == 0 {
+                        Value::Null
+                    } else {
+                        json!(format!("{guid:032X}"))
+                    }
                 }
-            }
+            },
             Kind::Vector => {
                 let [x, y, z] =
                     vector(&value).ok_or_else(|| mistake(native, index, "x, y, z or a vector"))?;
@@ -824,6 +864,33 @@ fn read(kind: Kind, cells: &[u64]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_entities_are_named_by_id_and_found_in_the_game() {
+        let ghosted = table().find("_SET_ENTITY_GHOSTED").unwrap();
+        let id = u64::from(crate::entity::ENTITY_BASE) + 7;
+        let wire = prepare(ghosted, &[json!(id), json!(true)]).unwrap();
+        assert_eq!(wire[0], json!({ "entity": id }));
+        // So is the form itself; a player's id is not an entity.
+        assert_eq!(
+            prepare(ghosted, &[json!({ "entity": id }), json!(true)]).unwrap(),
+            wire
+        );
+        assert!(prepare(ghosted, &[json!(5), json!(true)]).is_err());
+        // The game turns it into its own entity, or refuses the call.
+        let mut args = wire.clone();
+        resolve_entities(&mut args, |entity| {
+            (u64::from(entity.get()) == id).then_some(0xA1)
+        })
+        .unwrap();
+        assert_eq!(args[0], json!("000000000000000000000000000000A1"));
+        let mut args = wire.clone();
+        let error = resolve_entities(&mut args, |_| None).unwrap_err();
+        assert!(error.contains("not in this game"), "{error}");
+        // Untouched, the form never reaches a native.
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
+        assert!(marshal(ghosted, &wire, &mut scratch).is_err());
+    }
 
     #[test]
     fn the_table_holds_the_whole_build_and_finds_natives_by_any_spelling() {

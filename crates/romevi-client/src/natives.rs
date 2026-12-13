@@ -285,10 +285,14 @@ pub unsafe fn tick(image: &Image) {
     };
     for request in batch {
         let resource = request.resource.as_deref().unwrap_or(SERVER);
-        let outcome = find(&request).and_then(|native| {
-            // SAFETY: the caller's promise for the thread and scope.
-            unsafe { execute(image, resource, native, &request.args) }
-        });
+        // A shared vehicle the call names is this game's copy of it.
+        let mut args = request.args.clone();
+        let outcome = natives::resolve_entities(&mut args, crate::vehicles::local)
+            .and_then(|()| find(&request))
+            .and_then(|native| {
+                // SAFETY: the caller's promise for the thread and scope.
+                unsafe { execute(image, resource, native, &args) }
+            });
         answer(request.id, outcome);
     }
 }

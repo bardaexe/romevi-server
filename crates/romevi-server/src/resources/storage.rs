@@ -34,8 +34,16 @@ pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
     Ok(Arc::new(Mutex::new(db)))
 }
 
-pub(super) fn install(runtime: &mut Runtime, db: Arc<Mutex<Connection>>) {
+/// Install storage (KVP, MySQL) in every resource, and, with a server, its entity API.
+pub(super) fn install(
+    runtime: &mut Runtime,
+    db: Arc<Mutex<Connection>>,
+    world: Option<std::sync::Weak<crate::Shared>>,
+) {
     runtime.configure(move |name, lua| {
+        if let Some(world) = &world {
+            super::vehicles::install(name, lua, world)?;
+        }
         lua.globals().set("GetGameMode", lua.create_function(|_, ()| Ok(romevi_session::MODE))?)?;
         let owner = name.to_owned();
         let kvp = Arc::clone(&db);

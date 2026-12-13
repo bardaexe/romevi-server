@@ -37,7 +37,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-Two connections carry a session (protocol 14, `romevi-session/src/lib.rs`). On the first the
+Two connections carry a session (protocol 15, `romevi-session/src/lib.rs`). On the first the
 session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`,
 over UDP when the server offers it) and gets back the players near them (`VIEW`, see
 [Other players](#other-players)); it also reads the roster (`POLL`), and sends events, packets
@@ -93,9 +93,61 @@ creation natives the game's own scripts use (`romevi-game/src/spawn.rs`, the rec
 found, see [GAME.md](GAME.md#making-peds-and-vehicles)). A stand-in is the framework's: a
 mission entity that ignores the world's events, keeps its task, does not ragdoll and is
 invincible, so the local game does not hurt it on its own. Within 3 m of where its player is it
-walks or runs there (aiming, when its player aims); farther, it is put there. A player who
-drives gets a local copy of their vehicle that follows them; their passengers sit in it (the
-shared vehicles of phase 2 replace this). `ROMEVI_COOP_GUEST_ACTORS=0` turns stand-ins off.
+walks or runs there (aiming, when its player aims); farther, it is put there. A player in a
+shared vehicle sits in this game's copy of it ([Vehicles](#vehicles)). A player who drives a
+vehicle that is not shared (one the server refused, or while it decides) gets a private copy of
+it that follows them, and their passengers sit in that. `ROMEVI_COOP_GUEST_ACTORS=0` turns
+stand-ins off.
+
+## Vehicles
+
+Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
+and which game simulates each; the games simulate and show (`romevi-server/src/entities.rs`,
+`driving.rs`). The DLL's side is `romevi-client/src/vehicles.rs`:
+
+- **Copies.** The views list the shared vehicles near the player (250 m in, 275 m out, as for
+  players), as entities with a server id (from 1 048 576), a model, a body (position,
+  rotation, velocity, engine and body health, engine, lights, siren and wrecked flags), the
+  player whose game simulates it, a generation, and who sits in which seat. Each gets a copy in
+  this game, made with the same async creation as stand-ins. A copy this game does not simulate
+  is put where the views have it each frame (interpolated 100 ms behind, as players are) and is
+  invincible here. Only what changed travels: a vehicle at rest costs nothing in a view, and a
+  view keeps to one datagram, sending first the vehicles this player drives or simulates, then
+  the nearest; what did not fit comes in the next views.
+- **Simulating.** The game of the vehicle's driver simulates it; when the driver gets out it
+  keeps it until they are 200 m from it or gone, then the nearest player within 150 m takes it.
+  The simulating game's copy is left to the game's physics, and its state goes with each sync
+  (only the vehicles that changed since the server confirmed a sync, at most 16). Each
+  hand-over, and each change a resource makes, raises the generation; the simulating game takes
+  the server's state up once when it sees a new one, and the server drops reports of an older
+  one.
+- **Bringing a car in.** At the wheel of a car that is not shared (one from traffic), the game
+  proposes it (`vehicle.propose`: model, state, the driver's seat). The server, and the
+  resources through `romevi:vehicleProposed`, decide; `romevi:proposal`
+  `{reference, entity, code}` answers. Accepted, the car itself becomes the shared vehicle
+  (this game simulates it); refused, it stays the player's own, is not proposed again, and the
+  others see it as before shared vehicles (a private copy each).
+- **Seats.** Getting into a shared vehicle, or moving to another seat, is asked
+  (`vehicle.seat`); `romevi:seat` `{entity, seat, granted, code}` answers. Refused, the player
+  is stopped (`CLEAR_PED_TASKS`) or taken out (`TASK_LEAVE_VEHICLE`). Out of the vehicle the
+  server still seats them in for half a second, the game says so (`vehicle.leave`); the server
+  also gives the seat up on its own when the player's state shows them in no vehicle for a
+  second (after 5 seconds of grace from the grant). A resource's `romevi:seatOrder`
+  `{entity, seat}` puts the player in that seat, or out when `seat` is null.
+- **Natives.** A resource's native call may name a shared vehicle by its id; the game runs it on
+  its copy (`romevi_session::natives::resolve_entities`), and refuses the call when it has none.
+- **Collisions** are the game's: copies collide with each other and with the local player.
+  Resources turn that off per vehicle with `_SET_ENTITY_GHOSTED` (see HOSTING.md).
+
+Refusal codes: 1 no such vehicle, 2 seat taken, 3 locked, 4 a resource refused, 5 too many
+vehicles (4 brought in per player, 4096 in all), 6 not in the world, 7 too far (10 m), 8 no
+such seat (or a proposal not for the driver's seat), 9 the resources were busy, 10 not a valid
+state.
+
+Not tried in the game yet: making and placing copies, `GET_VEHICLE_PED_IS_ENTERING` and
+`GET_SEAT_PED_IS_TRYING_TO_ENTER` for the seat asked, stopping or removing a refused player,
+reading a simulated vehicle's state, and `_SET_ENTITY_GHOSTED`. Copies are placed with their
+heading only (pitch and roll come from the game's physics).
 
 ## Fights
 
@@ -170,7 +222,12 @@ tells the game in `romevi:world`; off, nothing is recorded or sent for that serv
 records the player's position and heading ten times a second, their actions (shooting, aiming,
 melee, reloading, jumping, climbing, ragdoll, weapon changes, entering and leaving vehicles),
 each frame they shoot as a ray along the camera, and the server's orders it carries out
-(spawns, teleports). A background thread makes a batch about every minute, compresses it
+(spawns, teleports, damage, seats granted and refused). A vehicle is named by the server's id
+when it is shared (0 when it is not); moving to another seat is recorded as leaving one seat
+and entering the other. Four vehicle decisions the portal's table does not list yet are sent
+with codes from 1001, the range its rule keeps for experiments: 1001 vehicle brought in
+(accepted), 1002 refused (`code` the reason), 1003 seat ordered by a resource (`value` the
+seat, -2 out), 1004 simulation taken (`value` 1) or given up (`value` 0). A background thread makes a batch about every minute, compresses it
 (zstd) and sends it with a telemetry token it asks the launcher for (`{"op":"telemetry"}` on
 the launcher's pipe); it keeps at most 10 unsent batches. The batches name the server by its portal
 id, which the launcher passes as `ROMEVI_SERVER_WORLD` (the token's own `srv` claim when it is

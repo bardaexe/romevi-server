@@ -135,6 +135,14 @@ Only these to the server, and nothing a server did not set up:
 - its player's shots and blows (`fight.shot`): the weapon, the ray, and the player and point
   each hit as the game saw it. The server judges them and decides the damage; a game names
   no amount, and the server's orders only set health in the games concerned;
+- with each state, the state of the shared vehicles the server gave its game to simulate
+  (place, rotation, velocity, health, engine, lights, siren, wrecked): at most 16, for the
+  generation the server gave, taken only from the simulating game;
+- a car from traffic its player drives, proposed for the shared world (`vehicle.propose`: its
+  model and state), the seat its player asks for in a shared vehicle (`vehicle.seat`), and that
+  its player left one (`vehicle.leave`). The server decides each; a proposal or a seat is
+  refused unless the player is in the world and within 10 m, a game brings in at most 4
+  vehicles, and resources may refuse any of them;
 - that it is ending itself because its memory for natives ran out, with the resource and
   native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;
@@ -152,8 +160,11 @@ player's position ten times a second, their actions, shots, and the server's ord
 carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself;
 it cannot read it, redirect it or add to it.
 
-What the server sends of other players (their state in views) only moves the framework's own
-stand-ins; a server's numbers never reach a native as an address.
+What the server sends of other players and shared vehicles (their state in views) only moves
+the framework's own stand-ins and copies; a server's numbers never reach a native as an
+address. A native call may name a shared vehicle by its server id: the game replaces it with
+its own copy of that vehicle, and refuses the call when it has none. That reaches only the
+copies the framework made, and the cars the player brought into the shared world.
 
 The game does not ask for a native, a function or a file to be run. It downloads what the
 server lists (a legacy resource's scripts, a page's files), each checked against its hash

@@ -49,7 +49,8 @@ pub(crate) enum Entity {
     None,
     Player(PlayerId),
     Ped,
-    Vehicle,
+    /// A vehicle: the server's id for a shared one, 0 for one that is not.
+    Vehicle(u32),
 }
 
 impl Entity {
@@ -58,13 +59,14 @@ impl Entity {
             Self::None => 0,
             Self::Player(_) => 1,
             Self::Ped => 2,
-            Self::Vehicle => 3,
+            Self::Vehicle(_) => 3,
         }
     }
 
     fn id(self) -> u32 {
         match self {
             Self::Player(id) => id.get() as u32,
+            Self::Vehicle(id) => id,
             _ => 0,
         }
     }
@@ -91,6 +93,8 @@ pub(crate) mod decision {
     pub const DEATH: u16 = 2;
     pub const RESPAWN: u16 = 3;
     pub const HIT_REFUSED: u16 = 4;
+    pub const SEAT_GRANTED: u16 = 5;
+    pub const SEAT_REFUSED: u16 = 6;
     pub const POSITION_SET: u16 = 7;
 }
 
@@ -442,26 +446,29 @@ pub(crate) fn frame(session: &Session, reading: Option<&Reading>) {
             },
         );
     }
-    if recorder.vehicle != reading.vehicle {
-        if recorder.vehicle.is_some() {
-            let seat = recorder.seat;
+    // Getting in, out, or to another seat (out of one, into the other); a shared vehicle by
+    // the server's id.
+    let seat = reading.ride.map_or(0, |ride| ride.seat);
+    if recorder.vehicle != reading.vehicle || (reading.vehicle.is_some() && recorder.seat != seat) {
+        if let Some(vehicle) = &recorder.vehicle {
+            let (seat, entity) = (recorder.seat, crate::vehicles::telemetry_entity(vehicle));
             push(
                 &mut recorder,
                 Record::Action {
                     action: act::EXIT_VEHICLE,
                     weapon: reading.weapon,
-                    entity: Entity::Vehicle,
+                    entity,
                     arg: i32::from(seat),
                 },
             );
         }
-        if reading.vehicle.is_some() {
+        if let Some(vehicle) = &reading.vehicle {
             push(
                 &mut recorder,
                 Record::Action {
                     action: act::ENTER_VEHICLE,
                     weapon: reading.weapon,
-                    entity: Entity::Vehicle,
+                    entity: crate::vehicles::telemetry_entity(vehicle),
                     arg: i32::from(reading.ride.map_or(0, |ride| ride.seat)),
                 },
             );

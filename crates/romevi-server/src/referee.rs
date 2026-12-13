@@ -29,12 +29,12 @@ const PLAYER_DIED: &str = "romevi:playerDied";
 /// What one fight decision sends: orders to games, events to resources.
 #[derive(Default)]
 pub(crate) struct Decisions {
-    orders: Vec<(PlayerId, Event)>,
-    resources: Vec<(u64, Event)>,
+    pub(crate) orders: Vec<(PlayerId, Event)>,
+    pub(crate) resources: Vec<(u64, Event)>,
 }
 
 impl Decisions {
-    fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
+    pub(crate) fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
         for id in to {
             if !self
                 .orders
@@ -200,7 +200,7 @@ impl Shared {
 
     /// Send what was decided: each order on its player's push stream, the events to the
     /// resources.
-    fn send(&self, decisions: Decisions) {
+    pub(crate) fn send(&self, decisions: Decisions) {
         if let Ok(streams) = self.streams.lock() {
             for (id, event) in decisions.orders {
                 if let (Some((_, stream)), Ok(token)) = (streams.get(&id), event.token()) {
@@ -209,11 +209,11 @@ impl Shared {
             }
         }
         if let Some(service) = self.resources.get()
-            && !service.fight(decisions.resources)
+            && !service.events(decisions.resources)
         {
             warn!(
-                "fight",
-                "the resources' queue is full; a fight event was dropped"
+                "server",
+                "the resources' queue is full; a server event was dropped"
             );
         }
     }

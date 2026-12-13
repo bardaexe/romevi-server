@@ -22,6 +22,7 @@ pub mod resource;
 mod inspect;
 pub use inspect::inspect;
 
+pub mod entity;
 mod motion;
 pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
 pub mod remote;
@@ -36,11 +37,12 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// wire: `STATE` names the mode [`MODE`] and every player has the role
 /// [`PLAYER_ROLE`].
 ///
-/// - `JOIN 13 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 13
+/// - `JOIN 15 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 15
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, answered with `STATE`: the roster (who is on the server, by id and name).
-/// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state),
-///   answered `VIEW <length>` and its bytes ([`state::View`]: the players near it). Over UDP
+/// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state and the
+///   entities it simulates), answered `VIEW <length>` and its bytes ([`state::View`]: the
+///   players and entities near it). Over UDP
 ///   ([`datagram`]) the same bytes travel without the frame.
 /// - `LOADED <epoch> free-roam`: the title is in that world in free roam, its
 ///   own story ended (the client ends every game script but its own once the
@@ -49,7 +51,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
 ///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
 ///   the same error.
-/// - `INSPECT 12 <key>`: read the roster without taking a seat.
+/// - `INSPECT 15 <key>`: read the roster without taking a seat.
 /// - `RESOURCES`, `FILES`, `FETCH`/`CHUNK` and `EVENT`/`OK`: the resources'
 ///   client files (hashed with BLAKE3; server scripts stay private) and events
 ///   to the server.
@@ -61,7 +63,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
 ///
 /// What the server sends a player on its own comes over a second connection, the push stream
-/// ([`Connection::listen`]): `LISTEN 13 <token>` with the seat's token, answered `LISTENING`,
+/// ([`Connection::listen`]): `LISTEN 15 <token>` with the seat's token, answered `LISTENING`,
 /// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
 /// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
 /// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes); `PING` when
@@ -80,9 +82,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// only. A player's state gained its model, its health's maximum and more action flags, and lost
 /// the wanted level. `romevi:world` (schema 2) also carries the server's population and
 /// telemetry settings. Fights: a game reports its shots (`fight.shot`), the server orders
-/// damage and deaths (`romevi:damage`, `romevi:refused`). Protocols 12 and 13 never shipped: a game and a server talk only when
-/// both are 14.
-pub const VERSION: &str = "14";
+/// damage and deaths (`romevi:damage`, `romevi:refused`).
+///
+/// Protocol 15 adds shared entities (vehicles, [`entity`]): a sync also carries the state of
+/// the entities its game simulates, and a view the entities near the player, as deltas; a game
+/// proposes its own vehicle for the shared world (`vehicle.propose`), asks for seats
+/// (`vehicle.seat`) and says when its player left one (`vehicle.leave`); the server answers on
+/// the push stream (`romevi:proposal`, `romevi:seat`) and orders seats (`romevi:seatOrder`).
+/// Protocols 12, 13 and 14 never shipped: a game and a server talk only when both are 15.
+pub const VERSION: &str = "15";
 pub mod datagram;
 pub mod discovery;
 pub mod natives;
@@ -134,30 +142,44 @@ pub struct Player {
 }
 
 /// One view from the server, read: when it was made (the server's milliseconds), the roster's
-/// revision, the world, and every player in range with their state.
+/// revision, the world, every player in range with their state, and every shared entity the
+/// game knows of now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Update {
     pub time: u32,
     pub revision: u64,
     pub world_epoch: u64,
     pub players: Vec<(PlayerId, Option<Transform>)>,
+    pub entities: Vec<entity::Shared>,
 }
 
-/// What a connection keeps to send and read deltas: its own samples by number, and the views
-/// it decoded.
+/// What the server has of the entities a game reported once it confirmed a sync: each one's
+/// generation and body.
+type Reported = std::collections::BTreeMap<entity::EntityId, (u32, entity::PackedBody)>;
+
+/// What a connection keeps to send and read deltas: its own samples and reports by number, and
+/// what it knew after each view it decoded.
 #[derive(Default)]
 pub(crate) struct Deltas {
     sent: state::Baselines<Option<state::Packed>>,
+    reported: state::Baselines<Reported>,
     /// The last sample of ours the server decoded.
     acked: u32,
-    views: state::Baselines<std::collections::BTreeMap<PlayerId, Option<state::Packed>>>,
+    views: state::Baselines<state::Seen>,
     /// The newest view decoded.
     newest: u32,
 }
 
 impl Deltas {
-    /// The bytes of a sync: against the last sample the server decoded, when it is still kept.
-    pub(crate) fn sync(&mut self, epoch: u64, sequence: u32, pose: Option<Transform>) -> Vec<u8> {
+    /// The bytes of a sync: the sample against the last one the server decoded, when it is
+    /// still kept, and the reports of the entities `simulated` that changed since then.
+    pub(crate) fn sync(
+        &mut self,
+        epoch: u64,
+        sequence: u32,
+        pose: Option<Transform>,
+        simulated: &[entity::Report],
+    ) -> Vec<u8> {
         let sample = pose.map(state::Packed::pack);
         self.sent.keep(sequence, sample);
         let base = self
@@ -165,12 +187,32 @@ impl Deltas {
             .get(self.acked)
             .filter(|_| self.acked != 0 && self.acked != sequence)
             .flatten();
+        let confirmed = (self.acked != 0)
+            .then(|| self.reported.get(self.acked))
+            .flatten()
+            .unwrap_or_default();
+        let reports: Vec<entity::Report> = simulated
+            .iter()
+            .filter(|report| confirmed.get(&report.id) != Some(&(report.generation, report.body)))
+            .take(state::MAX_REPORTS)
+            .copied()
+            .collect();
+        // What the server has once it confirms this sync: what it had, and these.
+        let mut after: Reported = simulated
+            .iter()
+            .filter_map(|report| Some((report.id, *confirmed.get(&report.id)?)))
+            .collect();
+        for report in &reports {
+            after.insert(report.id, (report.generation, report.body));
+        }
+        self.reported.keep(sequence, after);
         state::Sync {
             epoch,
             sequence,
             ack: self.newest,
             base: self.acked,
             sample,
+            reports,
         }
         .encode(base.as_ref())
     }
@@ -178,7 +220,16 @@ impl Deltas {
     /// Read a view's bytes. An older view than the newest is still read (its samples are history).
     pub(crate) fn view(&mut self, bytes: &[u8]) -> Result<Update, Error> {
         let view = state::View::decode(bytes, |number| self.views.get(number))?;
-        self.views.keep(view.number, view.baseline());
+        let before = (view.base != 0)
+            .then(|| self.views.get(view.base))
+            .flatten();
+        let seen = view.seen(before.as_ref());
+        let entities = seen
+            .entities
+            .iter()
+            .map(|(id, packed)| entity::Shared::read(*id, packed))
+            .collect::<Result<Vec<_>, Error>>()?;
+        self.views.keep(view.number, seen);
         if motion::newer(view.number, self.newest) || self.newest == 0 {
             self.newest = view.number;
         }
@@ -203,6 +254,7 @@ impl Deltas {
             revision: view.revision,
             world_epoch: view.epoch,
             players,
+            entities,
         })
     }
 
@@ -565,7 +617,20 @@ impl Connection {
         sequence: u32,
         pose: Option<Transform>,
     ) -> Result<Vec<Update>, Error> {
-        let bytes = self.deltas.sync(world_epoch, sequence, pose);
+        self.synchronize_with(world_epoch, sequence, pose, &[])
+    }
+
+    /// [`Connection::synchronize`] with the state of the entities this game simulates, as the
+    /// server last gave them to it (their generation): those that changed since the server last
+    /// confirmed a sync are sent, at most [`state::MAX_REPORTS`], in the order given.
+    pub fn synchronize_with(
+        &mut self,
+        world_epoch: u64,
+        sequence: u32,
+        pose: Option<Transform>,
+        simulated: &[entity::Report],
+    ) -> Result<Vec<Update>, Error> {
+        let bytes = self.deltas.sync(world_epoch, sequence, pose, simulated);
         // Datagrams that went unanswered too long are dropped for TCP.
         if let Some(mut datagrams) = self.datagrams.take()
             && !datagrams.expired()
