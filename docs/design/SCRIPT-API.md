@@ -1866,7 +1866,10 @@ pages and its MCP always answer from the same file.
    where it is used; a native is called with the right number of arguments; and each server
    example starts as a resource in the test host without an error.
 5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md`, `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
-   pass the same name check as examples, so an old name cannot come back in prose.
+   pass the same name check as examples, so an old name cannot come back in prose. Neither
+   `docs/site` nor any description in the reference (what the portal and its MCP show) names a
+   file of the repository: a path under `docs/`, `tools/` or `crates/`, `README.md`, or a `.rs`
+   or `.toml` file fails the check (section 9, "Complete on its own").
 6. **Nothing drifted.** Every generated file equals what would be generated now.
 7. **The natives table and the domains agree**: every callable native is in exactly one domain,
    and a domain's Lua name is unique.
@@ -1879,6 +1882,13 @@ The site's pages live in `docs/site` and are served by the portal, which also ge
 reference pages from `docs/api/romevi-api.json`. No page mentions another platform, and there is
 no page about moving from one. Every code block is in the new API and passes the name check
 (8.5, rule 5).
+
+**Complete on its own.** What the portal shows (the pages of `docs/site`, the reference pages and
+the MCP's answers, all made from the reference's descriptions) never sends the reader to a file of
+the repository: no `docs/...`, `README.md`, `tools/...`, `crates/...`, and no `.rs` or `.toml`
+file. A page says what is needed where it is needed, or links to another page of the portal. The
+words check (8.5, rule 5) fails on a repository path in `docs/site` or in a description of the
+reference.
 
 ### 9.1 `docs/site/developers`
 
