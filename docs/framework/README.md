@@ -436,10 +436,10 @@ handler checked to identify itself, and called under a guard (`romevi-game/src/g
 native that faults ends its call with an error instead of the game. What it returned, or why
 it failed, goes back with the next `PUSH` when the server asked for an answer.
 
-The memory involved is fixed. When the framework attaches, before the game's threads start,
-it reserves every free region below 4 GiB, no-access (`romevi-game/src/memory.rs`, logged in
-`framework.log`), so a 32-bit number can only point at that reservation or at what was mapped
-before it. Each call, the server's, the Lua scripts' and the framework's own, is laid out in
+The memory involved is fixed. A 32-bit number can only point below 4 GiB, and before each call
+the game asks Windows whether it points into memory in use there, and refuses it if so
+(`romevi-game/src/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
+there itself. Each call, the server's, the Lua scripts' and the framework's own, is laid out in
 one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
 (`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
 out anyway, the game tells the server which resource and native it was running (`game.ended`),

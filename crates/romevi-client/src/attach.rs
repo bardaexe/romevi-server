@@ -94,7 +94,6 @@ fn attach(host: &HostV1) -> Result<(), String> {
     if let Some(home) = &home {
         crate::log::init(home);
     }
-    reserve_low_memory();
     let image = Image::attach(host).map_err(|e| e.to_string())?;
 
     let voice = match home.as_deref().map(settings::voice_settings) {
@@ -139,31 +138,6 @@ fn attach(host: &HostV1) -> Result<(), String> {
         image.size
     );
     Ok(())
-}
-
-/// Hold the free memory below 4 GiB empty for the rest of the game, before the game's threads
-/// start: a number a script gives a native is 32 bits, so it can never point at anything
-/// mapped after this (`romevi_game::memory`). What was mapped there already is logged; a
-/// number that points into it is refused when a native is called.
-fn reserve_low_memory() {
-    let reservation = romevi_game::memory::reserve_low();
-    tracing::info!("low memory: {reservation}");
-    const SHOWN: usize = 32;
-    for (what, regions) in [
-        ("in use", &reservation.in_use),
-        ("reserved by another", &reservation.held),
-    ] {
-        for region in regions.iter().take(SHOWN) {
-            tracing::info!(
-                "low memory {what}: {:#010x}..{:#010x}",
-                region.base,
-                region.base + region.size
-            );
-        }
-        if regions.len() > SHOWN {
-            tracing::info!("low memory {what}: {} more regions", regions.len() - SHOWN);
-        }
-    }
 }
 
 /// The folder this DLL was loaded from.

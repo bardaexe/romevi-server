@@ -49,7 +49,7 @@ not catch a native that never returns or damages the game's memory without fault
 natives can reach outside the game (files, network) has not been reviewed one by one.
 
 On Linux and the Steam Deck (Wine or Proton), the operating system's locks around the page
-program are not there, and more memory below 4 GiB was mapped before ROME VI started. The
+program are not there, and more memory below 4 GiB is in use. The
 engine's own rules and the checks on numbers still hold.
 
 ## What a player can fake

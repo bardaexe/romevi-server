@@ -37,7 +37,7 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | --- | --- |
 | Run code of its own in the game's process | Natives are called by table lookup; Lua runs in the sandbox below; pages run in another process |
 | Call a native that is not registered under a name | `romevi_session::natives`: the server's request is looked up in the build's table, refused if the native has no name there or is one of the two known to crash, and its handler must identify itself in the running game (`romevi-client/src/natives.rs`, `romevi-game/src/natives.rs`) |
-| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game holds the memory below 4 GiB empty and refuses a number that points into what was mapped there before (see [below](#what-a-number-given-to-a-native-can-be)) |
+| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points into memory in use below 4 GiB (see [below](#what-a-number-given-to-a-native-can-be)) |
 | Crash the game with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native ends that call with an error. See the limits below |
 | Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_session::natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
 | Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
@@ -79,16 +79,17 @@ references (`Entity`, `Ped`, `Vehicle`, `Object`, `Pickup`) 128 bits in two cell
 sides (`joaat`, `model_key`): it never reaches the native as a pointer. Strings and the buffers natives write into are ROME VI's own pointers,
 made for the call; they are not script numbers.
 
-**Below 4 GiB nothing is there to reach.** When the framework attaches, before the game's
-threads start, it reserves every free region below 4 GiB, no-access, for the rest of the game
-(`romevi-game/src/memory.rs`), and logs what it reserved and what was already there. Nothing
-mapped afterwards (by the game, Windows or a driver) lands below 4 GiB. What was mapped there
-before cannot be taken back, so in the game each number is checked before the call: one that
+**Below 4 GiB, what is in use is refused.** In the game each number is checked just before
+the call (`romevi-game/src/memory.rs`): Windows is asked what is at that address, and one that
 points into committed memory is refused, with an error naming the native, the parameter and
-the resource that asked. A region freed since the start is reserved when a number first
-points into it. On Windows the only memory below 4 GiB at that point is the shared user data
-(two pages at `0x7FFE0000`); in a test process 4,095.9 MiB were reserved. A native that reads
-or writes through a number that passed therefore faults, and the guard ends the call.
+the resource that asked. A number that passed points at free or reserved-but-empty memory, so
+a native that reads or writes through it faults, and the guard ends the call
+(`romevi-game/tests/low_memory.rs` checks numbers a MiB apart through the whole range).
+
+The low 4 GiB used to be reserved, no-access, when the framework attached, so that nothing
+could ever be mapped there. The game allocates below 4 GiB itself: with all of it taken it
+stopped on an out-of-memory check half a second after the framework attached. The check at
+each call replaced it.
 
 **A call's memory is its own, fixed, and given back.** Everything ROME VI makes for a call
 (the argument and result cells, the strings, the buffers) is taken from one arena of
@@ -105,24 +106,19 @@ code 70 (`romevi-client/src/fatal.rs`).
 
 What this does not cover:
 
-- **Under Wine or Proton** much of the low 4 GiB is mapped or reserved before the framework
-  starts. Committed memory there is refused as above; regions Wine reserved without
-  committing are left to it, and a number pointing into one is accepted, since it faults
-  today. If Wine later commits memory there, a number could reach it. The log lists those
-  regions.
+- **Memory committed between the check and the call.** The check runs on the game's main
+  thread just before the native; another of the game's threads could commit memory at that
+  address in between, and the native would reach it.
+- **Under Wine or Proton** much more of the low 4 GiB is in use; it is refused the same way.
 - **`Hash` values are not checked** against what is mapped: hashes are spread over all
   32 bits, and refusing one that happens to match mapped memory would refuse real model
   names at random. A native that read a `Hash` as an address, against its type, could reach
-  memory mapped below 4 GiB before the framework started (none on Windows but the shared
-  user data; more under Wine).
+  memory in use below 4 GiB.
 - **Model keys and entity references** go through whole. Their types were checked; a native
   that nonetheless read one as an address would read where it points.
 - **Within the arena** a native that writes past its own buffer into the next string or
   buffer of the same call is not stopped; only the end of the arena is guarded, and the next
   call starts from zeros.
-- **Something in the game that needs memory below 4 GiB** (asking Windows for it on purpose)
-  no longer gets it. Nothing in the supported build is known to; this has not been tried in
-  the game.
 - **The guard's own limits** above still apply to the fault a bad number causes.
 
 ## What the game sends
