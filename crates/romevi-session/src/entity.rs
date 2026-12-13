@@ -138,13 +138,15 @@ pub enum Task {
     EnterVehicle { vehicle: EntityId, seat: i8 },
     /// Get out of a shared vehicle.
     LeaveVehicle { vehicle: EntityId },
-    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), the game's
-    /// flags.
+    /// Play an animation: `duration` in milliseconds (-1: as long as it lasts), and the game's
+    /// two flag sets as they are: `flags` its animation flags (`eAnimFlags`), `ai_flags` its
+    /// animation task's (`eTaskAnimationAiFlags`, the game's `AiFlags`; 0 none).
     Animation {
         dictionary: String,
         name: String,
         flags: i32,
         duration: i32,
+        ai_flags: i32,
     },
     /// Fight a player (their id) or a ped (its id).
     Combat { target: u64 },

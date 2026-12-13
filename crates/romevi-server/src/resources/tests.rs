@@ -1870,6 +1870,8 @@ fn resources_create_and_command_peds_and_objects() {
         assert(GetPedInVehicleSeat(car, -1) == 0)
         local peds = GetAllPeds()
         assert(#peds == 2)
+        -- The game's second flag set (its animation task's AI flags), after the first.
+        TaskPlayAnim(driver, 'amb@world', 'idle', 8.0, 8.0, 2000, 1, 1)
         SetEntityHealth(driver, 0)
         assert(IsPedDeadOrDying(driver) and IsEntityDead(driver))
 
@@ -1908,6 +1910,21 @@ fn resources_create_and_command_peds_and_objects() {
         shared.entities_of(romevi_session::entity::Kind::Ped).len(),
         2
     );
+    let animations: Vec<_> = shared
+        .entities_of(romevi_session::entity::Kind::Ped)
+        .into_iter()
+        .filter_map(|id| shared.with_entity(id, |e| e.ped().cloned()).flatten())
+        .filter_map(|ped| match ped.task {
+            romevi_session::entity::Task::Animation {
+                flags,
+                duration,
+                ai_flags,
+                ..
+            } => Some((flags, duration, ai_flags)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(animations, [(1, 2000, 1)]);
     let group = romevi_session::natives::joaat("GUARDS");
     let relations = shared.relations.lock().unwrap().clone();
     assert_eq!(

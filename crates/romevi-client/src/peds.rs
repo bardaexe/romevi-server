@@ -390,8 +390,9 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
             dictionary,
             name,
             flags,
+            ai_flags,
             ..
-        } => animate(game, guid, dictionary, name, *flags),
+        } => animate(game, guid, dictionary, name, *flags, *ai_flags),
         Task::Combat { target: id } => {
             let Some(other) = target(game, me, *id) else {
                 return false;
@@ -405,13 +406,14 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
 }
 
 /// The block an animation of `dictionary` and `name` is played with. `flags` are the game's own
-/// animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`), as the resource gave them:
+/// animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`) and `ai_flags` its animation
+/// task's (`eTaskAnimationAiFlags`, `romevi_game::spawn::ai_flags`), as the resource gave them:
 /// nothing translates another game's.
-fn animation(dictionary: &str, name: &str, flags: i32) -> ScriptedAnim {
+fn animation(dictionary: &str, name: &str, flags: i32, ai_flags: i32) -> ScriptedAnim {
     ScriptedAnim::new(
         romevi_session::natives::joaat(dictionary),
         romevi_session::natives::joaat(name),
-        AnimFlags::anim(u64::from(flags as u32)),
+        AnimFlags::anim_ai(u64::from(flags as u32), u64::from(ai_flags as u32)),
     )
 }
 
@@ -419,8 +421,15 @@ fn animation(dictionary: &str, name: &str, flags: i32) -> ScriptedAnim {
 /// `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block, docs/design/NATIVES-TRACED.md). Whether it
 /// could start now: false while the dictionary loads. A dictionary the game does not have is
 /// not waited for; the task then ends as one the ped does not run.
-fn animate(game: &Game, guid: u128, dictionary: &str, name: &str, flags: i32) -> bool {
-    let block = animation(dictionary, name, flags);
+fn animate(
+    game: &Game,
+    guid: u128,
+    dictionary: &str,
+    name: &str,
+    flags: i32,
+    ai_flags: i32,
+) -> bool {
+    let block = animation(dictionary, name, flags, ai_flags);
     let hash = json!(romevi_session::natives::joaat(dictionary));
     if !game.bool("DOES_ANIM_DICT_EXIST", std::slice::from_ref(&hash)) {
         tracing::debug!("no animation dictionary {dictionary}");
@@ -451,8 +460,9 @@ fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) ->
             name,
             flags,
             duration,
+            ai_flags,
         } => {
-            let block = animation(dictionary, name, *flags);
+            let block = animation(dictionary, name, *flags, *ai_flags);
             // A duration ends it here (the game plays the clip's own length).
             if *duration > 0 && since.elapsed().as_millis() >= u128::from(duration.unsigned_abs()) {
                 if block.secondary() {

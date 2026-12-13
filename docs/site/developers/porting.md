@@ -64,7 +64,8 @@ ROME VI translates none of GTA V's:
   `GetEntityModel(car) == GetModelKey('airbus')`, not `== GetHashKey('airbus')`.
 - Many natives share a name with GTA V's, and some of those take other arguments. GTA V's
   `CREATE_VEHICLE` does not exist in GTA VI. Look each native up in the reference.
-- `TaskPlayAnim` flags are GTA VI's own `eAnimFlags`. GTA V's values are passed as they are,
+- `TaskPlayAnim` flags are GTA VI's own: `flags` its `eAnimFlags`, `aiFlags` (an argument GTA
+  V's call does not have) its `eTaskAnimationAiFlags`. GTA V's values are passed as they are,
   not converted.
 - Coordinates from GTA V's map mean nothing in GTA VI's.
 

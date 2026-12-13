@@ -569,6 +569,17 @@ impl AnimFlags {
             physics: 0,
         }
     }
+
+    /// An animation with the game's own `eAnimFlags` ([`anim_flags`]) and
+    /// `eTaskAnimationAiFlags` ([`ai_flags`]), the two sets `TaskPlayAnim` takes; no other set.
+    pub const fn anim_ai(flags: u64, ai: u64) -> Self {
+        Self {
+            anim: flags,
+            ai,
+            ik: 0,
+            physics: 0,
+        }
+    }
 }
 
 /// Where each field of [`ScriptedAnim`] is, from its start. The native reads the fields from
@@ -849,6 +860,19 @@ mod tests {
                 ..AnimFlags::default()
             }
         );
+        // The second set, the task's AI flags, as it is too: bit 0 plays it as the secondary task.
+        let block = ScriptedAnim::new(1, 2, AnimFlags::anim_ai(flags, ai_flags::SECONDARY));
+        assert_eq!(
+            u64::from_le_bytes(
+                block.0[anim_field::ANIM_FLAGS..anim_field::ANIM_FLAGS + 8]
+                    .try_into()
+                    .unwrap()
+            ),
+            flags
+        );
+        assert!(block.secondary());
+        assert_eq!(block.task_id(), SECONDARY_ANIM_TASK);
+        assert_eq!(AnimFlags::anim_ai(flags, 0), AnimFlags::anim(flags));
     }
 
     /// The hash, handler and cells the natives table has for `name`.

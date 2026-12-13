@@ -476,6 +476,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
                     name,
                     flags,
                     duration,
+                    ai_flags,
                 } => {
                     for text in [dictionary, name] {
                         let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
@@ -484,6 +485,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
                     }
                     out.u32(*flags as u32);
                     out.u32(*duration as u32);
+                    out.u32(*ai_flags as u32);
                 }
                 Task::Combat { target } => out.varint(*target),
             }
@@ -560,6 +562,7 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
                         name,
                         flags: input.u32()? as i32,
                         duration: input.u32()? as i32,
+                        ai_flags: input.u32()? as i32,
                     }
                 }
                 7 => Task::Combat {
@@ -1321,6 +1324,7 @@ mod tests {
                 name: "idle".into(),
                 flags: 1,
                 duration: -1,
+                ai_flags: 0,
             }),
         ];
         changes.push(PackedEntity {
@@ -1427,6 +1431,7 @@ mod tests {
                 name: "base".into(),
                 flags: 1,
                 duration: -1,
+                ai_flags: 1,
             },
             Task::Combat { target: base + 5 },
         ];
@@ -1518,6 +1523,7 @@ mod tests {
                 name: "x".into(),
                 flags: 0,
                 duration: 0,
+                ai_flags: 0,
             })),
             None,
         );

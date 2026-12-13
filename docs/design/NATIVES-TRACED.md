@@ -149,9 +149,11 @@ The flags a resource gives `TaskPlayAnim` are this game's `eAnimFlags` as they a
 (`AnimFlags::anim`): looping 1, hold last frame 2, not interruptable 4, additive 8, extract
 initial offset 16, tag sync in, out and continuous 32, 64 and 128, mover extraction 256
 (`romevi_game::spawn::anim_flags`). Nothing translates GTA V's `TASK_PLAY_ANIM` flags: names,
-hashes and flags of game things are the game's own. The AI, IK and physics sets are 0 (a
-secondary animation, `eTaskAnimationAiFlags` bit 0, cannot be asked for through the one flags
-number the task carries).
+hashes and flags of game things are the game's own. Its last argument, `aiFlags`, is the second
+set, this game's `eTaskAnimationAiFlags` as they are (`AnimFlags::anim_ai`; the reflection
+records name the field `AiFlags`): bit 0 `TAAF_SECONDARY` plays it as the secondary task, bit 1
+`TAAF_ABORT_ON_PED_MOVEMENT`, bit 2 `TAAF_EXIT_AFTER_INTERRUPTED`, bit 3 `TAAF_FORCE_START`, bit 5
+`TAAF_DONT_EXIT_ON_DEATH` (`romevi_game::spawn::ai_flags`). The IK and physics sets are 0.
 
 An animation shows under `GET_SCRIPT_TASK_STATUS(ped, 0x97)`, or `0x98` when secondary.
 

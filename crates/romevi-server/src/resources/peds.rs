@@ -440,14 +440,18 @@ fn tasks(lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
         Option<f32>,
         Option<i64>,
         Option<i64>,
+        Option<i64>,
     );
     let w = world.clone();
     globals.set(
         "TaskPlayAnim",
         lua.create_function(
-            move |_, (id, dictionary, name, _blend_in, _blend_out, duration, flags): Animation| {
+            move |_,
+                  (id, dictionary, name, _blend_in, _blend_out, duration, flags, ai_flags): Animation| {
                 let duration = i32::try_from(duration.unwrap_or(-1)).unwrap_or(-1);
+                // The game's two flag sets, as they are: nothing translates another game's.
                 let flags = i32::try_from(flags.unwrap_or(0)).unwrap_or(0);
+                let ai_flags = i32::try_from(ai_flags.unwrap_or(0)).unwrap_or(0);
                 task(
                     &w,
                     id,
@@ -456,6 +460,7 @@ fn tasks(lua: &Lua, world: &Weak<Shared>) -> mlua::Result<()> {
                         name,
                         flags,
                         duration,
+                        ai_flags,
                     }),
                 )
             },

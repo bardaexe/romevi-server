@@ -1433,17 +1433,21 @@ function TaskLeaveVehicle(ped, vehicle, flags) end
 
 ---The ped plays one of the game's animations.
 ---
----By the game's dictionary and clip names. `flags` are the game's animation flags; the blend
----arguments are ignored (the game's own are used). Resources hear `romevi:pedTaskEnded` with
----task `animation` when it ends.
+---By the game's dictionary and clip names. It takes two of the game's flag sets, each passed as it is
+---(nothing translates GTA V's): `flags` are its animation flags (`eAnimFlags`), and `aiFlags` its
+---animation task's flags (`eTaskAnimationAiFlags`, the game's `AiFlags`), which say how the task
+---runs on the ped; 1 (`TAAF_SECONDARY`) plays it as the ped's secondary task. The blend arguments
+---are ignored (the game's own are used). Resources hear `romevi:pedTaskEnded` with task
+---`animation` when it ends.
 ---@param ped integer The ped's id.
 ---@param dictionary string The animation dictionary's name.
 ---@param name string The clip's name.
 ---@param blendIn? number Ignored.
 ---@param blendOut? number Ignored.
 ---@param duration? integer In ms; -1 (if left out) for the clip's own length.
----@param flags? integer The animation's flags; 0 if left out.
-function TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags) end
+---@param flags? integer The animation's flags (the game's `eAnimFlags`); 0 if left out.
+---@param aiFlags? integer The game's second flag set, its animation task's (`eTaskAnimationAiFlags`); 0 if left out.
+function TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags, aiFlags) end
 
 ---The ped stands where it is until another task.
 ---@param ped integer The ped's id.

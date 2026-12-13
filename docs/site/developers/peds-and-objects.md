@@ -73,7 +73,7 @@ hits do.
 | [`TaskEnterVehicle(ped, vehicle, timeout, seat)`](ref:function/TaskEnterVehicle) | Takes the seat at once (refused if taken) and gets in |
 | [`TaskLeaveVehicle(ped, vehicle, flags)`](ref:function/TaskLeaveVehicle) | Gives the seat up and gets out |
 | [`TaskCombatPed(ped, target)`](ref:function/TaskCombatPed) | Fights a player (by id) or a ped |
-| [`TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)`](ref:function/TaskPlayAnim) | Plays an animation of GTA VI's |
+| [`TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags, aiFlags)`](ref:function/TaskPlayAnim) | Plays an animation of GTA VI's |
 | [`GetPedTask(ped)`](ref:function/GetPedTask) | Its task's name, number, and whether it ended |
 
 Tasks that end (going to a point, getting in or out, an animation) raise
@@ -81,10 +81,16 @@ Tasks that end (going to a point, getting in or out, an animation) raise
 fighting go on until another task. When another game takes over a ped, it starts the task again
 unless it ended.
 
-`TaskPlayAnim` takes GTA VI's own dictionary and clip names, and GTA VI's own animation flags
-(`eAnimFlags`: looping 1, hold the last frame 2, not interruptable 4, additive 8). **GTA V's flag
-values are not translated**: a ported resource's flags must be rewritten. A duration of `-1` is
-the clip's own length.
+`TaskPlayAnim` takes GTA VI's own dictionary and clip names, and GTA VI's own flags. It takes two
+of the game's flag sets:
+
+- `flags`, the animation's flags (`eAnimFlags`: looping 1, hold the last frame 2, not
+  interruptable 4, additive 8);
+- `aiFlags`, the game's second set, the animation task's flags (`eTaskAnimationAiFlags`). 1
+  plays the animation as the ped's secondary task, beside what it is doing. Left out, it is 0.
+
+**GTA V's flag values are not translated**: a ported resource's flags must be rewritten. A
+duration of `-1` is the clip's own length.
 
 ### Relationships
 
