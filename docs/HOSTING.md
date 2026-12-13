@@ -83,6 +83,9 @@ spawn points are all resources. It gives them these:
   movement, model, vehicle and seat, weapon, health, aim) and is sent the players within
   250 m, as compact binary deltas. Each player near you appears in your game as a
   stand-in that the game cannot hurt or push around on its own.
+- **Vehicles.** Vehicles are shared: everyone sees the same car in the same place, its
+  driver's game drives it, and the server decides who sits where. Resources create, delete,
+  lock and move them, and may refuse a seat or a car. See [Vehicles](#vehicles).
 - **The world.** Every game follows the server's clock and weather, has no police, and
   has as many people and cars in the streets as you set:
   `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
@@ -155,10 +158,96 @@ may shoot more than 30 times a second. Walls are not checked.
 Still being finished: the games do not report their hits yet (that waits for the engine
 hooks), so players can be hurt only once that is in.
 
+### Vehicles
+
+Vehicles are shared. The server keeps each one: an id (from 1048576, so never a player's), its
+model, where it is and how it is, who sits in which seat, and which player's game simulates it.
+The driver's game simulates it and the others show a copy that follows it; once the driver gets
+out, their game keeps it until they are 200 m away or gone, then the nearest player within
+150 m takes it, or nobody and it rests where it is. Each game hears of the vehicles within
+250 m of its player, and a vehicle at rest costs nothing on the network.
+
+A vehicle comes into the world two ways: a resource creates it (`CreateVehicle`), or a player
+drives off in a car from the streets and their game proposes it, which the server accepts
+unless a resource refuses (a player brings in at most 4 at a time; the server keeps at most
+4096). A seat is asked for by the player's game and given by the server: it must be free, the
+doors unlocked, the player within 10 m, and no resource may refuse it. Collisions are the
+game's: shared cars crash into each other and into players. `_SET_ENTITY_GHOSTED` turns that
+off for one vehicle (see below).
+
+A vehicle nobody sits in, with no player within 300 m, is abandoned; after
+`vehicle_abandon_seconds` (600 by default, `0` never) it leaves the world.
+`SetEntityOrphanMode` changes that per vehicle: `0` as just said (the default), `1` also when
+the player who brought it in leaves the server, `2` never (until a resource deletes it). The
+server keeps no vehicle across a restart: keeping them is the resources' business (the
+example below saves its parked cars in its own storage). A server-side save is not built.
+
+```cfg
+set vehicle_abandon_seconds 600
+```
+
+What resources call, from a server script. A vehicle is its id; a player's ped is the player's
+id (`GetPlayerPed(source)` is `source`), so `GetEntityCoords` and `SetEntityCoords` take either:
+
+| Function | Does |
+|---|---|
+| `CreateVehicle(model, x, y, z, heading)` | Brings a vehicle into the world at rest; returns its id. `model` is the game's 64-bit model key (what `romevi:entityCreated` reports for cars players bring in); an error when the server is full or the state is not one |
+| `DeleteEntity(vehicle)` | Takes it out of the world; whoever sat in it is out. `false` if there was none |
+| `DoesEntityExist(id)` | Whether the vehicle (or player) exists |
+| `GetAllVehicles()` | Every vehicle's id |
+| `GetEntityType(id)` | `2` a vehicle, `1` a player, `0` nothing |
+| `GetEntityModel(vehicle)` | Its model key |
+| `GetEntityCoords(id)`, `SetEntityCoords(id, x, y, z)` | Where it is, as a `vector3`; moving a vehicle puts it there in every game, its driver's included |
+| `GetEntityHeading`, `SetEntityHeading(vehicle, degrees)` | Its heading |
+| `GetEntityVelocity`, `SetEntityVelocity(vehicle, x, y, z)`, `GetEntitySpeed` | Its velocity in metres a second |
+| `GetVehicleEngineHealth`, `SetVehicleEngineHealth` | Engine health, -4000 to 1000 |
+| `GetVehicleBodyHealth`, `SetVehicleBodyHealth` | Body health, 0 to 1000 |
+| `GetIsVehicleEngineRunning`, `SetVehicleEngineOn(vehicle, on)` | Its engine |
+| `WreckVehicle(vehicle)`, `IsVehicleDestroyed(vehicle)` | Wrecks it (no health left, engine off); resources hear `romevi:vehicleDestroyed` |
+| `SetVehicleDoorsLocked(vehicle, status)`, `GetVehicleDoorLockStatus` | `2` locked, `1` (or `0`) unlocked. A locked vehicle's seats are refused to anyone outside it |
+| `GetPedInVehicleSeat(vehicle, seat)` | The player in that seat (`-1` the driver's, `0` up the passengers'), or `0` |
+| `GetVehiclePedIsIn(player)`, `GetPedVehicleSeat(player)` | The vehicle the player sits in (`0` none), and the seat |
+| `SetPedIntoVehicle(player, vehicle, seat)` | Seats the player there (whoever had the seat is put out); their game does it |
+| `TaskLeaveVehicle(player, vehicle)` | Takes them out; their game does it |
+| `NetworkGetEntityOwner(vehicle)` | The player whose game simulates it, or `-1` |
+| `GetEntityCreator(vehicle)` | The player who brought it in, or the name of the resource that created it |
+| `SetEntityOrphanMode(vehicle, mode)` | `0`, `1` or `2`, as above |
+
+Every change a resource makes is the server's word: the simulating game takes it up, and
+reports it had before the change are dropped.
+
+What resources hear. `CancelEvent()` in a handler refuses the first two; the player's game is
+told why:
+
+| Event | `source` | Data |
+|---|---|---|
+| `romevi:vehicleProposed` | the player | `{model, position, heading}`: a car from the streets their game wants to share |
+| `romevi:enteringVehicle` | the player | `{vehicle, seat}`: they ask for that seat |
+| `romevi:entityCreated` | the player who brought it in, or `0` | `{entity, kind, model, creator}` |
+| `romevi:enteredVehicle` | the player | `{vehicle, seat, from}`; `from` the seat they moved from in the same vehicle, if any |
+| `romevi:leftVehicle` | the player | `{vehicle, seat}` |
+| `romevi:entitySimulatorChanged` | the new simulator, or `0` | `{entity, simulator, previous, generation}` |
+| `romevi:vehicleDestroyed` | `0` | `{vehicle}` |
+| `romevi:entityRemoved` | `0` | `{entity, reason}`: `deleted`, `abandoned` or `owner-left` |
+
+A native call may name a vehicle by its id, and each game runs it on its own copy of that
+vehicle (a game that has no copy, because the vehicle is far from its player, refuses the call).
+Ghosting is one native in every game:
+
+```lua
+InvokeNative(-1, '_SET_ENTITY_GHOSTED', vehicle, true)
+```
+
+A game that comes near the vehicle later makes its copy then; call it again for it.
+`examples/resources/[examples]/valet` does: `/park` keeps a car across restarts in the
+resource's storage, `/lock` locks it to its owner (a refused `romevi:enteringVehicle`),
+`/ghost` ghosts it, and no cars may be brought in near the spawn (a refused
+`romevi:vehicleProposed`).
+
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 14 (players' state as binary views, `romevi:world`
-schema 2). Protocols 12 and 13 were never released; a game of protocol 13 or older is
-refused at the join with `ERROR version`, and so is a newer one.
+protocol: this server speaks protocol 15 (players' state and shared vehicles as binary views,
+`romevi:world` schema 2). Protocols 12, 13 and 14 never shipped; a game of protocol 14 or older
+is refused at the join with `ERROR version`, and so is a newer one.
 
 ## On a Linux machine (systemd)
 
@@ -891,7 +980,7 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | File | Belongs to | Holds |
 |---|---|---|
 | `db/profiles.redb` | the server | player profiles, sign-in keys, bans |
-| `db/world.sqlite` | the server | the shared world: clock and weather |
+| `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)) |
 | `db/framework.sqlite` | your resources | what Lua resources save (KVP, characters, money) |
 
 Back up the `db` folder while the server is stopped (or use an SQLite-aware
@@ -903,7 +992,7 @@ police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
 
 `endpoint_add_udp` enables authenticated, sequenced datagrams for players' state
-(their games' syncs and the server's views) on the specified UDP port. The client negotiates this lane over TCP; its session
+and the shared vehicles (their games' syncs and the server's views) on the specified UDP port. The client negotiates this lane over TCP; its session
 credential authenticates packets and its TCP peer IP pins the source.
 Reconnect rotates the credential. Individual packets stay under 1200 bytes;
 larger views are bounded fragments, and incomplete/old frames are discarded.

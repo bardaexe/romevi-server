@@ -1,8 +1,9 @@
 # Server authority: the server manages, the games simulate
 
-Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), and phase
-1's server side with the game's orders; the game's hit reports wait for the engine hooks (see
-"Built" under section 7). Nothing after phase 1 is built. This replaces the first version of this page
+Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), phase
+1's server side with the game's orders (its hit reports come from the engine hooks), and
+phase 2, shared vehicles, as protocol 15 (see "Built" under section 7). Nothing after phase 2
+is built. This replaces the first version of this page
 (commit 6e13172), which had the server check and model far more than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
@@ -309,6 +310,29 @@ damage and death as orders on the push streams, and the events `romevi:playerDam
 `romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/fight.rs`). Waiting: the game's hit reports, which
 the engine hooks feed (branch `game-hooks`).
+
+Phase 2, as protocol 15: the registry (`romevi-server/src/entities.rs`: ids from `1 << 20`,
+never reused while the server runs; generations; the simulating player; seats; a grid of
+128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
+modes), the decisions (`driving.rs`: proposals and seats checked, put to the resources as
+cancellable events, checked again and settled; hand-overs and given-up seats every 100 ms;
+the answers and orders on the push streams), entities in views (`romevi-session/src/state.rs`
+and `entity.rs`, `romevi-server/src/views.rs`: an entity at rest costs nothing, a change only
+its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
+nearest weighted by how long each waited; the simulator is not sent its own motion), the
+simulating game's reports in its syncs, the script interface (`resources/vehicles.rs`, in
+`docs/HOSTING.md`), native calls naming a shared entity by id, and the game's side
+(`romevi-client/src/vehicles.rs`: copies, reports, seats asked, cars proposed). Not tried in
+the game yet; `docs/framework/README.md` lists what is unverified. Two differences from
+section 6: creations, removals, hand-overs and seat changes do not travel as TCP events but in
+the views, whose deltas are repeated until the game confirms a view that has them (on UDP
+that is as reliable, and they arrive in step with the state they belong to); and the server
+saves no vehicle (decision 11's experimental save is not built).
+
+For phase 3, `driving.rs` offers what an explosion needs from vehicles: `vehicles_near(at,
+radius)` and `damage_vehicle(id, engine, body)`, which wrecks a vehicle at -4000 engine health
+(`wreck_vehicle`, `romevi:vehicleDestroyed`); every such change is the server's word, which the
+simulating game takes up.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

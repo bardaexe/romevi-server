@@ -1355,3 +1355,80 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     assert!(server.shared.delete_entity(car));
     assert!(server.shared.vehicles().is_empty());
 }
+
+/// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
+/// parked come back, and it refuses what its rules refuse.
+#[test]
+fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let database = fixture.0.join("framework.sqlite");
+    // What an earlier run saved with /park.
+    storage::open(&database)
+        .unwrap()
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO resource_kvp VALUES ('valet', 'parked', ?1)",
+            [r#"[{"model":4660,"x":100.0,"y":200.0,"z":30.0,"heading":90.0,"locked":true}]"#],
+        )
+        .unwrap();
+    let mut host = Host::with_world(
+        examples,
+        database,
+        vec!["valet".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let cars = server.shared.vehicles();
+    assert_eq!(cars.len(), 1);
+    let parked = server
+        .shared
+        .with_entity(cars[0], |car| {
+            (car.model, car.position(), car.locked, car.orphan)
+        })
+        .unwrap();
+    assert_eq!(
+        parked,
+        (
+            4660,
+            [100.0, 200.0, 30.0],
+            true,
+            crate::entities::Orphan::Keep
+        )
+    );
+    let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
+    // No cars brought in at the spawn; elsewhere they are.
+    let proposed = |x: f64| {
+        event(
+            "romevi:vehicleProposed",
+            serde_json::json!({"model": 1, "position": [x, -2730.0, 20.0], "heading": 0.0}),
+        )
+    };
+    assert!(host.runtime.lifecycle_cancellable(&proposed(-1020.0), 1));
+    assert!(!host.runtime.lifecycle_cancellable(&proposed(0.0), 1));
+    // A locked car opens for its owner only.
+    let car = cars[0].get();
+    host.runtime.lifecycle(
+        &event(
+            "romevi:entityCreated",
+            serde_json::json!({"entity": car, "kind": "vehicle", "model": 1, "creator": 1}),
+        ),
+        1,
+    );
+    let entering = event(
+        "romevi:enteringVehicle",
+        serde_json::json!({"vehicle": car, "seat": -1}),
+    );
+    assert!(host.runtime.lifecycle_cancellable(&entering, 2));
+    assert!(!host.runtime.lifecycle_cancellable(&entering, 1));
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    host.stop_all();
+}
