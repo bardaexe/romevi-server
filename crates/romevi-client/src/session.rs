@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_game::player::Pose;
+use romevi_session::packet::ToServer;
 use romevi_session::{Connection, Listener, Motion, PLAYER_ROLE, Pushed, Snapshot, Transform};
 
 use crate::launcher::{self, Joined, Link, Request};
@@ -45,6 +46,8 @@ struct State {
     free_roam: bool,
     /// Free roam cannot be reached in this game, and why.
     free_roam_failed: Option<String>,
+    /// The game is ending itself: what to tell the server before leaving.
+    ending: Option<ToServer>,
 }
 
 /// What the game tick and the session thread share.
@@ -113,6 +116,20 @@ impl Session {
     /// Leave the server and give the lease back.
     pub fn leave(&self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// The game is ending itself: send the server `notice` (once, if the connection allows),
+    /// then leave as [`Session::leave`] does. The session goes offline with the notice's
+    /// reason.
+    pub fn end(&self, notice: ToServer) {
+        if let Ok(mut state) = self.state.lock() {
+            state.ending = Some(notice);
+        }
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
+    fn take_ending(&self) -> Option<ToServer> {
+        self.state.lock().ok()?.ending.take()
     }
 
     fn set_status(&self, status: Status) {
@@ -305,6 +322,16 @@ impl Session {
                     }
                 }
             }
+        }
+        if let Some(notice) = self.take_ending() {
+            let reason = match &notice {
+                ToServer::Ended { reason, .. } => reason.clone(),
+                _ => "The game ended.".to_owned(),
+            };
+            if let Err(error) = connection.push(&notice) {
+                tracing::warn!("the server could not be told why the game ends: {error}");
+            }
+            return Err(reason);
         }
         Ok(())
     }

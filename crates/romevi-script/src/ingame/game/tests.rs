@@ -33,6 +33,7 @@ struct FakeGame {
 impl Game for FakeGame {
     fn invoke(
         &self,
+        _: &str,
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {

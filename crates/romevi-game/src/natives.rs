@@ -529,10 +529,6 @@ pub unsafe fn call(image: &Image, index: usize, args: &[u64]) -> [u64; RESULT_SL
 /// Result cells a call by handler has room for: more than any native of this build fills.
 pub const RESULT_CELLS: usize = 16;
 
-/// Cells on a 16-byte boundary: natives store vectors with aligned moves.
-#[repr(C, align(16))]
-struct Aligned<const N: usize>([u64; N]);
-
 /// Why [`invoke`] did not return a native's results.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refused {
@@ -544,23 +540,29 @@ pub enum Refused {
     Faulted(crate::guard::Fault),
 }
 
-/// Call the native whose handler is at `offset`, if it is the one registered as `id`, with
-/// `args` laid out as the game's script VM lays them out (an entity and a vector two cells
-/// each). The call is guarded ([`crate::guard`]): a native that faults fails this call.
+/// Call the native whose handler is at `offset`, if it is the one registered as `id`, with the
+/// first `count` of `args` laid out as the game's script VM lays them out (an entity and a
+/// vector two cells each); its results land in `results`. The call is guarded
+/// ([`crate::guard`]): a native that faults fails this call.
 ///
 /// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
-/// build (`romevi_session::natives`) names each by id and handler.
+/// build (`romevi_session::natives`) names each by id and handler. The cells are the call's
+/// own memory (`romevi_session::natives::Call::buffers`), not this function's: the handler
+/// reads and writes nothing ROME VI did not set aside for this one call.
 ///
 /// # Safety
 /// Only on the game's script thread, inside the framework's script scope, with the cells this
-/// native expects; every pointer among them must point to memory that lives through the call
-/// and is large enough for what the native reads or writes there.
+/// native expects; `args` and `results` are aligned to 16 bytes, and every pointer among the
+/// cells points to memory that lives through the call and is large enough for what the native
+/// reads or writes there.
 pub unsafe fn invoke(
     image: &Image,
     id: u64,
     offset: u64,
-    args: &[u64],
-) -> Result<[u64; RESULT_CELLS], Refused> {
+    args: &mut [u64; MAX_CALL_ARGS],
+    count: usize,
+    results: &mut [u64; RESULT_CELLS],
+) -> Result<(), Refused> {
     if offset >= crate::image::MIN_IMAGE_SIZE {
         return Err(Refused::Absent);
     }
@@ -568,30 +570,33 @@ pub unsafe fn invoke(
     if !image.read_into(image.at(offset), &mut code) || !identifies(&code, id) {
         return Err(Refused::Absent);
     }
-    if args.len() > MAX_CALL_ARGS {
+    if count > MAX_CALL_ARGS {
         return Err(Refused::Absent);
     }
-    let mut slots = Aligned([0u64; MAX_CALL_ARGS]);
-    slots.0[..args.len()].copy_from_slice(args);
-    let mut results = Aligned([0u64; RESULT_CELLS]);
+    debug_assert!(
+        (args.as_ptr() as usize).is_multiple_of(16)
+            && (results.as_ptr() as usize).is_multiple_of(16)
+    );
     let mut context = Context {
-        args: slots.0.as_mut_ptr(),
-        results: results.0.as_mut_ptr(),
-        argc: args.len() as u32,
+        args: args.as_mut_ptr(),
+        results: results.as_mut_ptr(),
+        argc: count as u32,
         result_slots: RESULT_CELLS as u32,
     };
     // SAFETY: the handler is this native's (its id is in its code); the caller guarantees
-    // the script context and the cells. It reads `argc` slots and writes its result cells,
-    // all of which live on this stack frame for the call. A handler takes one pointer.
+    // the script context and the cells. It reads `argc` cells and writes its result cells,
+    // both the caller's for the call; the context lives on this stack frame. A handler takes
+    // one pointer.
     unsafe {
         let handler: unsafe extern "C" fn(*mut std::ffi::c_void) =
             std::mem::transmute(image.at(offset) as usize);
         crate::guard::call(handler, (&raw mut context).cast()).map_err(Refused::Faulted)?;
     }
-    Ok(results.0)
+    Ok(())
 }
 
-/// Argument cells a call by handler may fill: more than any native of this build takes.
+/// Argument cells a call by handler may fill: more than any native of this build takes
+/// (`romevi_session::natives::CALL_CELLS`, which a test holds equal).
 pub const MAX_CALL_ARGS: usize = 64;
 
 /// An f32 argument.

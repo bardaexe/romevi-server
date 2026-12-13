@@ -184,7 +184,7 @@ impl Runner {
             .exec()?;
         crate::api::install_json(lua)?;
         if let Some(game) = &self.game {
-            crate::natives::install_client(&resource, Arc::clone(game))?;
+            crate::natives::install_client(&resource, name, Arc::clone(game))?;
         }
         let owner = name.to_owned();
         globals.set(

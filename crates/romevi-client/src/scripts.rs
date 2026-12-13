@@ -12,7 +12,7 @@ use std::cell::{Cell, RefCell};
 use romevi_game::image::Image;
 use romevi_script_loader::functions::Functions;
 use romevi_script_loader::host::{self, network::Network, runtime::Host};
-use romevi_session::natives::{self, RESULT_CELLS};
+use romevi_session::natives;
 use romevi_session::resource::Event;
 use romevi_session::{Connection, Error};
 use serde_json::Value;
@@ -108,28 +108,31 @@ pub unsafe fn tick(image: &Image) {
     }
 }
 
+/// Who asked, when the runtime does not say (operation 0).
+const SCRIPT: &str = "a client script";
+
 /// What a script's native call comes to: checked against the table, laid out, run.
-fn run(hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
+fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
     let native = natives::table()
         .by_hash(hash)
         .ok_or_else(|| "this game build has no such native".to_owned())?;
-    let call = natives::marshal(native, args)?;
     let image = IMAGE.get();
     if image.is_null() {
+        // Checked all the same, so the script sees its own mistake first.
+        let mut scratch = natives::Scratch::heap(native.scratch_bytes());
+        natives::marshal(native, args, &mut scratch).map_err(|failure| failure.to_string())?;
         return Err("natives run only from the game's frame".into());
     }
     // SAFETY: `IMAGE` is set only inside `tick`, whose caller promises the thread and the
-    // scope, and the reference outlives it. The cells are laid out by `marshal` for this
-    // native's parameters; its pointers point into `call`, which lives past the read.
-    let cells: [u64; RESULT_CELLS] =
-        unsafe { romevi_game::natives::invoke(&*image, native.hash, native.offset, &call.cells) }
-            .map_err(|refused| crate::natives::faulted(native, refused))?;
-    Ok(call.results(&cells))
+    // scope, and the reference outlives it.
+    unsafe { crate::natives::execute(&*image, resource, native, args) }
 }
 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
-/// operation 0 runs the native `value` names with the JSON arguments in `input`, and writes
-/// its results as JSON to `output`. Nothing else is offered.
+/// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
+/// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
+/// with the game's reason; operation 0 is the same with the arguments alone. Nothing else is
+/// offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -158,22 +161,35 @@ fn answer(
     value: u64,
     input: &[u8],
     output: &mut [u8],
-    run: impl Fn(u64, &[Value]) -> Result<Vec<Value>, String>,
+    run: impl Fn(&str, u64, &[Value]) -> Result<Vec<Value>, String>,
 ) -> isize {
-    let reply = match operation {
-        0 => {
-            let Ok(args) = serde_json::from_slice::<Vec<Value>>(input) else {
-                return -1;
-            };
-            match run(value, &args) {
-                Ok(results) => results,
-                Err(error) => {
-                    tracing::debug!("a client script's native was refused: {error}");
-                    return -1;
-                }
-            }
-        }
+    #[derive(serde::Deserialize)]
+    struct Named {
+        resource: String,
+        args: Vec<Value>,
+    }
+    let (resource, args) = match operation {
+        0 => match serde_json::from_slice::<Vec<Value>>(input) {
+            Ok(args) => (SCRIPT.to_owned(), args),
+            Err(_) => return -1,
+        },
+        1 => match serde_json::from_slice::<Named>(input) {
+            // The name is only a label for errors and the log; one that is not a resource's
+            // name is not used.
+            Ok(named) => match romevi_session::resource::check_name(&named.resource) {
+                Ok(()) => (named.resource, named.args),
+                Err(_) => (SCRIPT.to_owned(), named.args),
+            },
+            Err(_) => return -1,
+        },
         _ => return -1,
+    };
+    let reply = match run(&resource, value, &args) {
+        Ok(results) => Value::Array(results),
+        Err(error) => {
+            tracing::debug!("a native of {resource} was refused: {error}");
+            serde_json::json!({ "error": error })
+        }
     };
     match serde_json::to_vec(&reply) {
         Ok(bytes) if bytes.len() <= output.len() => {
@@ -206,31 +222,66 @@ mod tests {
                 "only from the game's frame",
             ),
         ] {
-            let error = run(hash, &args).unwrap_err();
+            let error = run("hud", hash, &args).unwrap_err();
             assert!(error.contains(why), "{error}");
         }
     }
 
     #[test]
-    fn the_runtime_gets_json_back_or_a_refusal() {
-        let mut output = [0u8; 64];
-        let game = |hash: u64, args: &[Value]| {
+    fn the_runtime_gets_json_back_or_the_game_s_reason() {
+        let mut output = [0u8; 96];
+        let game = |resource: &str, hash: u64, args: &[Value]| {
             if hash == 7 {
                 Ok(vec![
                     json!(args.len()),
                     json!({"x": 1.0, "y": 2.0, "z": 3.0}),
                 ])
             } else {
-                Err("no such native".to_owned())
+                Err(format!("NATIVE: refused for {resource}"))
             }
         };
-        let written = answer(0, 7, b"[1,\"a\"]", &mut output, game);
+        let reply = |written: isize, output: &[u8]| {
+            serde_json::from_slice::<Value>(&output[..usize::try_from(written).unwrap()]).unwrap()
+        };
+        // The resource named (operation 1), or not (operation 0).
+        let written = answer(
+            1,
+            7,
+            br#"{"resource":"hud","args":[1,"a"]}"#,
+            &mut output,
+            game,
+        );
         assert_eq!(
-            serde_json::from_slice::<Value>(&output[..usize::try_from(written).unwrap()]).unwrap(),
+            reply(written, &output),
             json!([2, {"x": 1.0, "y": 2.0, "z": 3.0}])
         );
-        assert_eq!(answer(0, 8, b"[]", &mut output, game), -1);
+        let written = answer(0, 7, b"[1,\"a\"]", &mut output, game);
+        assert_eq!(reply(written, &output)[0], 2);
+        // A refusal comes back with its reason, naming who asked.
+        let written = answer(1, 8, br#"{"resource":"hud","args":[]}"#, &mut output, game);
+        assert_eq!(
+            reply(written, &output),
+            json!({"error": "NATIVE: refused for hud"})
+        );
+        let written = answer(0, 8, b"[]", &mut output, game);
+        assert_eq!(
+            reply(written, &output),
+            json!({"error": "NATIVE: refused for a client script"})
+        );
+        // A name that is no resource's is not used as one.
+        let written = answer(
+            1,
+            8,
+            br#"{"resource":"../x y","args":[]}"#,
+            &mut output,
+            game,
+        );
+        assert_eq!(
+            reply(written, &output),
+            json!({"error": "NATIVE: refused for a client script"})
+        );
         assert_eq!(answer(0, 7, b"not json", &mut output, game), -1);
+        assert_eq!(answer(1, 7, b"[]", &mut output, game), -1);
         // Too long for the runtime's buffer, and the operations this game does not offer.
         assert_eq!(answer(0, 7, b"[]", &mut output[..4], game), -1);
         assert_eq!(answer(3, 7, b"[]", &mut output, game), -1);

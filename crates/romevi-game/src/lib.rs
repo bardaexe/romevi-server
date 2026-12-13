@@ -8,6 +8,7 @@
 pub mod frame;
 pub mod guard;
 pub mod image;
+pub mod memory;
 pub mod natives;
 pub mod player;
 pub mod script;

@@ -3,6 +3,7 @@
 pub use romevi_abi as abi;
 pub mod attach;
 pub mod compose;
+mod fatal;
 mod features;
 mod ingame;
 pub mod launcher;

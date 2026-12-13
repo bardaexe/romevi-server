@@ -203,7 +203,12 @@ impl Pages {
 pub fn deliver(packets: Vec<ToClient>) {
     for packet in packets {
         match packet {
-            ToClient::Native { id, name, args } => crate::natives::request(id, name, args),
+            ToClient::Native {
+                id,
+                name,
+                args,
+                resource,
+            } => crate::natives::request(id, name, args, resource),
             packet @ (ToClient::Define { .. }
             | ToClient::Forget { .. }
             | ToClient::Run { .. }

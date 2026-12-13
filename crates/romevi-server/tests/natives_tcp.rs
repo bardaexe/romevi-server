@@ -119,7 +119,7 @@ fn no_packets(listener: &Listener) -> bool {
 
 fn native(packet: &ToClient) -> (u64, &str, &[serde_json::Value]) {
     match packet {
-        ToClient::Native { id, name, args } => (*id, name, args),
+        ToClient::Native { id, name, args, .. } => (*id, name, args),
         other => panic!("{other:?}"),
     }
 }
@@ -141,6 +141,8 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     assert_eq!(asked.len(), 1);
     let (id, name, args) = native(&asked[0]);
     assert!(id != 0 && name == hash("PLAYER_PED_ID") && args.is_empty());
+    // The game is told which resource asked, for its errors and log.
+    assert!(matches!(&asked[0], ToClient::Native { resource: Some(r), .. } if r == "game"));
     assert!(no_packets(&heard_b));
     // Bob's game cannot answer for alice's, and a made-up answer is nobody's.
     b.push(&ToServer::NativeResult {

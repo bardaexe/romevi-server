@@ -150,7 +150,7 @@ pub(crate) fn install(
         crate::api::permissions(resource, context.0, aces)?;
         crate::presence::install(resource)?;
         crate::nui::install(resource, context.0)?;
-        crate::natives::install(resource)?;
+        crate::natives::install(resource, context.0)?;
     } else {
         commands(resource)?;
         crate::nui::install_local(resource, context.0)?;
@@ -160,7 +160,7 @@ pub(crate) fn install(
         .set_name("=vectors")
         .exec()?;
     if let Some(game) = game {
-        crate::natives::install_client(resource, game)?;
+        crate::natives::install_client(resource, context.0, game)?;
     }
     install_json(lua)
 }
