@@ -139,14 +139,53 @@ export interface Native {
   examples: Example[];
 }
 
+/** A function, a method, or the call of a class (schema 2). */
+export interface ApiMember {
+  id: string;
+  name: string;
+  sides: ('server' | 'ingame')[];
+  summary: string;
+  description: string;
+  params: Param[];
+  returns: { type: string; name?: string; doc: string }[];
+  reasons: string[];
+  waits: boolean;
+  since: string | null;
+  see: string[];
+  examples: Example[];
+  defined_in: string;
+}
+
+/** A class, a group or a value type of the API, with its members (schema 2). */
+export interface ApiClass {
+  id: string;
+  name: string;
+  kind: 'class' | 'group' | 'value';
+  sides: ('server' | 'ingame')[];
+  extends: string | null;
+  global: boolean;
+  summary: string;
+  description: string;
+  call: ApiMember | null;
+  properties: { id: string; name: string; type: string; sides: ('server' | 'ingame')[]; summary: string }[];
+  functions: ApiMember[];
+  methods: ApiMember[];
+  hooks: { id: string; name: string; sides: ('server' | 'ingame')[]; params: Param[]; args: Param[]; asks: boolean; summary: string }[];
+  examples: Example[];
+}
+
 export interface Api {
   schema_version: number;
   generated_by: string;
   protocol: string;
   game_build: string;
   counts: Record<string, number>;
+  /** The API's classes and groups. */
+  classes: ApiClass[];
+  /** The old API's globals, until it is deleted. */
   functions: ApiFunction[];
-  classes: { id: string; name: string; sides: Side[]; summary: string; description: string }[];
+  /** The old API's types of value, until it is deleted. */
+  old_classes: { id: string; name: string; sides: Side[]; summary: string; description: string }[];
   events: ApiEvent[];
   commands: ApiCommand[];
   settings: ApiSetting[];
@@ -166,7 +205,7 @@ export interface Api {
 }
 
 /** The schema version this extension reads. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** The reference with lookups the extension needs, built once. */
 export class Reference {

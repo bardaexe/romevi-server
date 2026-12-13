@@ -1,34 +1,53 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "generated_by": "cargo run -p romevi-api",
   "protocol": "15",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
-    "class": "A type of value scripts get: ref:class/Task, ref:class/vector3",
+    "class": "A class, a group or a value type: ref:class/Player, ref:class/Thread, ref:class/Vector3",
     "command": "A console command or a server.cfg line: ref:command/sv_maxclients, ref:command/ensure",
     "convar": "A variable resources read with GetConvar that the server itself uses: ref:convar/hit_rewind_ms",
     "event": "An event: ref:event/romevi:playerDied, ref:event/playerJoining",
-    "function": "A Lua global of server scripts (also found elsewhere when its `sides` say so): ref:function/SpawnPlayer, ref:function/Citizen.Wait, ref:function/Task:await",
+    "function": "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait. Until the old API is deleted, also one of its globals: ref:function/SpawnPlayer, ref:function/Citizen.Wait, ref:function/Task:await",
+    "global": "One of Lua's own names whose behaviour ROME VI defines: ref:global/print",
+    "hook": "A hook of a class: ref:hook/Server.OnTick",
     "ingame": "A Lua global of in-game functions that server scripts do not have, or have with other arguments: ref:ingame/Report",
     "legacy": "A Lua global only legacy client scripts have, or have with other arguments: ref:legacy/ExecuteCommand",
     "manifest": "A manifest.lua key: ref:manifest/ui_page",
+    "method": "A method of a class's objects, called with a colon: ref:method/Promise:Await",
     "native": "A game native: ref:native/SET_ENTITY_HEALTH",
+    "old_class": "A type of value of the old API, until it is deleted: ref:old_class/Task, ref:old_class/vector3",
+    "page": "A member of a page's `Nui` object: ref:page/call",
     "principal": "A kind of ACE principal: ref:principal/group.admin",
-    "setting": "A `set <name> <value>` setting of the server's own: ref:setting/population_crowd"
+    "property": "A property of an object or of a group, read without a call: ref:property/Resource.Name",
+    "reason": "A word a method gives with `false`: ref:reason/gone",
+    "setting": "A `set <name> <value>` setting of the server's own: ref:setting/population_crowd",
+    "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
     "aces": 31,
-    "classes": 7,
+    "classes": 0,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
+    "globals": 0,
     "manifest": 41,
+    "members": 0,
     "natives": 6829,
+    "old_classes": 7,
+    "page": 0,
     "principals": 7,
-    "settings": 36
+    "reasons": 0,
+    "settings": 36,
+    "shapes": 0
   },
+  "classes": [],
+  "shapes": [],
+  "reasons": [],
+  "globals": [],
+  "page": [],
   "functions": [
     {
       "id": "ref:function/AddDoorToSystem",
@@ -3202,8 +3221,8 @@
       "type": null,
       "since": "protocol 13",
       "see": [
-        "ref:class/InGameFunction",
-        "ref:class/Task"
+        "ref:old_class/InGameFunction",
+        "ref:old_class/Task"
       ],
       "examples": [
         {
@@ -8356,9 +8375,9 @@
       "defined_in": "crates/romevi-script/src/api.api.toml"
     }
   ],
-  "classes": [
+  "old_classes": [
     {
-      "id": "ref:class/InGameFunction",
+      "id": "ref:old_class/InGameFunction",
       "name": "InGameFunction",
       "sides": [
         "server"
@@ -8372,7 +8391,7 @@
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
     },
     {
-      "id": "ref:class/Promise",
+      "id": "ref:old_class/Promise",
       "name": "Promise",
       "sides": [
         "server"
@@ -8403,7 +8422,7 @@
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
     },
     {
-      "id": "ref:class/Task",
+      "id": "ref:old_class/Task",
       "name": "Task",
       "sides": [
         "server"
@@ -8436,7 +8455,7 @@
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
     },
     {
-      "id": "ref:class/TaskGroup",
+      "id": "ref:old_class/TaskGroup",
       "name": "TaskGroup",
       "sides": [
         "server"
@@ -8452,7 +8471,7 @@
       "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
     },
     {
-      "id": "ref:class/vector2",
+      "id": "ref:old_class/vector2",
       "name": "vector2",
       "sides": [
         "server",
@@ -8481,7 +8500,7 @@
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
     },
     {
-      "id": "ref:class/vector3",
+      "id": "ref:old_class/vector3",
       "name": "vector3",
       "sides": [
         "server",
@@ -8524,7 +8543,7 @@
       "defined_in": "crates/romevi-script/src/runtime.api.toml"
     },
     {
-      "id": "ref:class/vector4",
+      "id": "ref:old_class/vector4",
       "name": "vector4",
       "sides": [
         "server",

@@ -1,11 +1,13 @@
 //! `docs/api/romevi-api.json`: what the documentation site, the MCP server and the editor
 //! extension read. `docs/api/romevi-api.schema.json` describes it; raise [`SCHEMA_VERSION`]
 //! when a field changes meaning or goes away (adding one does not need it).
-use crate::docs::{Example, Field, Param, Return};
+use crate::docs::{Example, Field, Operator, Param, Return};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-pub const SCHEMA_VERSION: u32 = 1;
+/// 2: classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`) beside the old
+/// API's `functions` and `old_classes`, which go when the old API is deleted.
+pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Serialize)]
 pub struct Api {
@@ -16,11 +18,19 @@ pub struct Api {
     pub protocol: String,
     /// The game build the natives are of.
     pub game_build: String,
-    /// What each kind of id names: `ref:function/` and the rest.
+    /// What each kind of id names: `ref:class/` and the rest.
     pub id_kinds: BTreeMap<&'static str, &'static str>,
     pub counts: BTreeMap<&'static str, usize>,
-    pub functions: Vec<Function>,
+    /// The classes, groups and value types, each with its members.
     pub classes: Vec<Class>,
+    pub shapes: Vec<Shape>,
+    pub reasons: Vec<Reason>,
+    pub globals: Vec<Global>,
+    pub page: Vec<PageMember>,
+    /// The old API's globals.
+    pub functions: Vec<Function>,
+    /// The old API's types of value.
+    pub old_classes: Vec<OldClass>,
     pub events: Vec<Event>,
     pub commands: Vec<Command>,
     pub settings: Vec<Setting>,
@@ -59,7 +69,7 @@ pub struct Function {
 }
 
 #[derive(Serialize)]
-pub struct Class {
+pub struct OldClass {
     pub id: String,
     pub name: String,
     pub sides: Vec<String>,
@@ -71,6 +81,138 @@ pub struct Class {
     pub defined_in: String,
     #[serde(skip)]
     pub luals: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Class {
+    pub id: String,
+    pub name: String,
+    /// `class` (it has objects), `group` (functions only) or `value` (a vector).
+    pub kind: String,
+    /// `server`, `ingame`.
+    pub sides: Vec<String>,
+    /// The class it builds on.
+    pub extends: Option<String>,
+    /// Whether scripts find it by its name: false for a class whose objects only come from
+    /// other calls (`Handler`).
+    pub global: bool,
+    pub summary: String,
+    pub description: String,
+    /// Calling the class itself (`Vector3(x, y, z)`).
+    pub call: Option<Member>,
+    pub operators: Vec<Operator>,
+    pub properties: Vec<Property>,
+    pub functions: Vec<Member>,
+    pub methods: Vec<Member>,
+    pub hooks: Vec<Hook>,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Member {
+    /// `ref:function/Player.Get`, `ref:method/Player:Spawn`; a call's is its class's.
+    pub id: String,
+    pub name: String,
+    pub sides: Vec<String>,
+    pub summary: String,
+    pub description: String,
+    pub params: Vec<Param>,
+    pub returns: Vec<Return>,
+    pub reasons: Vec<String>,
+    pub waits: bool,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Property {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub sides: Vec<String>,
+    pub summary: String,
+    pub description: String,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Hook {
+    pub id: String,
+    pub name: String,
+    pub sides: Vec<String>,
+    /// What the registering call takes before the handler.
+    pub params: Vec<Param>,
+    /// What the handler gets.
+    pub args: Vec<Param>,
+    /// A handler that returns `false` refuses.
+    pub asks: bool,
+    pub summary: String,
+    pub description: String,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Shape {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    pub description: String,
+    pub fields: Vec<Field>,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Reason {
+    pub id: String,
+    pub name: String,
+    pub summary: String,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct Global {
+    pub id: String,
+    pub name: String,
+    pub sides: Vec<String>,
+    pub summary: String,
+    pub description: String,
+    pub params: Vec<Param>,
+    pub returns: Vec<Return>,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
+}
+
+#[derive(Serialize)]
+pub struct PageMember {
+    pub id: String,
+    pub name: String,
+    /// `function` or `property`.
+    pub kind: String,
+    #[serde(rename = "type")]
+    pub value_type: Option<String>,
+    pub summary: String,
+    pub description: String,
+    pub params: Vec<Param>,
+    pub since: Option<String>,
+    pub see: Vec<String>,
+    pub examples: Vec<Example>,
+    pub defined_in: String,
 }
 
 #[derive(Serialize)]

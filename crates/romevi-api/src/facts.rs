@@ -1,11 +1,16 @@
 //! What the code says, read from the running code where it can be (the globals scripts get,
 //! the console's commands, the settings' ranges and defaults, the manifest's keys) and from the
 //! source where it cannot (the events the server raises, the lines server.cfg reads).
-use romevi_script::surface::{self, Global};
+use romevi_script::surface::{self, ClassRecord, Global};
 use romevi_server::surface as server;
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 pub struct Facts {
+    /// The classes the runtime's class helper recorded, by side (`server`, `ingame`).
+    pub records: BTreeMap<&'static str, Vec<ClassRecord>>,
     pub server: Vec<Global>,
     pub ingame: Vec<Global>,
     pub legacy: Vec<Global>,
@@ -50,6 +55,7 @@ impl Facts {
             .unwrap_or_default()
             .to_owned();
         Ok(Self {
+            records: BTreeMap::from([("server", Vec::new()), ("ingame", Vec::new())]),
             server: server::script_globals()?,
             ingame: lua(surface::in_game())?,
             legacy: lua(surface::legacy_client())?,

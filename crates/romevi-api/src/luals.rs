@@ -1,6 +1,9 @@
 //! LuaLS definition files (`---@meta`) for the editor extension: one for each place scripts run,
 //! and one for the natives.
-use crate::model::{Api, Class, Function, Native};
+use crate::{
+    docs::{Example, Param, Return},
+    model::{Api, Class, Function, Native, OldClass},
+};
 use std::fmt::Write;
 
 const KEYWORDS: [&str; 22] = [
@@ -146,7 +149,7 @@ fn function(out: &mut String, function: &Function) {
     }
 }
 
-fn class(out: &mut String, class: &Class) {
+fn old_class(out: &mut String, class: &OldClass) {
     comment(out, &class.summary);
     if !class.description.is_empty() {
         out.push_str("---\n");
@@ -168,6 +171,241 @@ fn class(out: &mut String, class: &Class) {
         out.push('\n');
     }
     let _ = writeln!(out, "local {} = {{}}\n", class_table(&class.name));
+}
+
+/// The words of an entry, as `---` lines: its summary, description, examples and `see`.
+fn words(out: &mut String, summary: &str, description: &str, examples: &[Example], see: &[String]) {
+    comment(out, summary);
+    if !description.is_empty() {
+        out.push_str("---\n");
+        comment(out, description);
+    }
+    for example in examples {
+        let _ = writeln!(out, "---\n---**{}**\n---```lua", one_line(&example.title));
+        comment(out, &example.lua);
+        out.push_str("---```\n");
+    }
+    if !see.is_empty() {
+        let _ = writeln!(out, "---\n---See: {}", see.join(", "));
+    }
+}
+
+/// `---@param` and `---@return` lines; the parameters' names, for the definition.
+fn typed(out: &mut String, params: &[Param], returns: &[Return]) -> Vec<String> {
+    let mut names = Vec::new();
+    for param in params {
+        if param.variadic {
+            let _ = writeln!(out, "---@param ... {} {}", param.kind, one_line(&param.doc));
+            names.push("...".to_owned());
+        } else {
+            let name = identifier(&param.name);
+            let _ = writeln!(
+                out,
+                "---@param {name}{} {} {}",
+                if param.optional { "?" } else { "" },
+                param.kind,
+                one_line(&param.doc)
+            );
+            names.push(name);
+        }
+    }
+    for value in returns {
+        let _ = writeln!(
+            out,
+            "---@return {}{} {}",
+            value.kind,
+            value
+                .name
+                .as_deref()
+                .map(|n| format!(" {}", identifier(n)))
+                .unwrap_or_default(),
+            if value.doc.is_empty() {
+                String::new()
+            } else {
+                format!("# {}", one_line(&value.doc))
+            }
+        );
+    }
+    names
+}
+
+/// A `fun(...)` type of these parameters and results.
+fn fun_type(params: &[Param], returns: &[String]) -> String {
+    let params: Vec<String> = params
+        .iter()
+        .map(|p| {
+            if p.variadic {
+                format!("...: {}", p.kind)
+            } else {
+                format!(
+                    "{}{}: {}",
+                    identifier(&p.name),
+                    if p.optional { "?" } else { "" },
+                    p.kind
+                )
+            }
+        })
+        .collect();
+    let mut text = format!("fun({})", params.join(", "));
+    if !returns.is_empty() {
+        text.push_str(": ");
+        text.push_str(&returns.join(", "));
+    }
+    text
+}
+
+/// A class, a group or a value type of the API. A class or a value type is two LuaLS classes:
+/// its objects' (`Player`: properties and methods, on a local table `Player_methods`) and its
+/// global's (`romevi.class.Player`: functions, hooks and the call). A group is only its
+/// global, under its own name. Members of another side are left out.
+pub(crate) fn new_class(out: &mut String, class: &Class, side: &str) {
+    let here = |sides: &[String]| sides.iter().any(|s| s == side);
+    let group = class.kind == "group";
+    if !group {
+        words(
+            out,
+            &class.summary,
+            &class.description,
+            &class.examples,
+            &class.see,
+        );
+        let parent = class
+            .extends
+            .as_ref()
+            .map(|p| format!(" : {p}"))
+            .unwrap_or_default();
+        let _ = writeln!(out, "---@class {}{parent}", class.name);
+        for property in class.properties.iter().filter(|p| here(&p.sides)) {
+            let _ = writeln!(
+                out,
+                "---@field {} {} {}",
+                property.name,
+                property.kind,
+                one_line(&property.summary)
+            );
+        }
+        for operator in &class.operators {
+            match &operator.with {
+                Some(with) => {
+                    let _ = writeln!(
+                        out,
+                        "---@operator {}({with}): {}",
+                        operator.op, operator.returns
+                    );
+                }
+                None => {
+                    let _ = writeln!(out, "---@operator {}: {}", operator.op, operator.returns);
+                }
+            }
+        }
+        let _ = writeln!(out, "local {}_methods = {{}}\n", class.name);
+        for method in class.methods.iter().filter(|m| here(&m.sides)) {
+            words(
+                out,
+                &method.summary,
+                &method.description,
+                &method.examples,
+                &method.see,
+            );
+            let names = typed(out, &method.params, &method.returns);
+            let _ = writeln!(
+                out,
+                "function {}_methods:{}({}) end\n",
+                class.name,
+                method.name,
+                names.join(", ")
+            );
+        }
+    }
+    if !class.global {
+        return;
+    }
+    if group {
+        words(
+            out,
+            &class.summary,
+            &class.description,
+            &class.examples,
+            &class.see,
+        );
+        let _ = writeln!(out, "---@class {}", class.name);
+        for property in class.properties.iter().filter(|p| here(&p.sides)) {
+            let _ = writeln!(
+                out,
+                "---@field {} {} {}",
+                property.name,
+                property.kind,
+                one_line(&property.summary)
+            );
+        }
+    } else {
+        comment(out, &class.summary);
+        let _ = writeln!(out, "---@class romevi.class.{}", class.name);
+    }
+    if let Some(call) = class.call.as_ref().filter(|c| here(&c.sides)) {
+        let returns: Vec<String> = call.returns.iter().map(|r| r.kind.clone()).collect();
+        let _ = writeln!(out, "---@overload {}", fun_type(&call.params, &returns));
+    }
+    let _ = writeln!(out, "{} = {{}}\n", class.name);
+    for function in class.functions.iter().filter(|f| here(&f.sides)) {
+        words(
+            out,
+            &function.summary,
+            &function.description,
+            &function.examples,
+            &function.see,
+        );
+        let names = typed(out, &function.params, &function.returns);
+        let _ = writeln!(
+            out,
+            "function {}.{}({}) end\n",
+            class.name,
+            function.name,
+            names.join(", ")
+        );
+    }
+    for hook in class.hooks.iter().filter(|h| here(&h.sides)) {
+        words(
+            out,
+            &hook.summary,
+            &hook.description,
+            &hook.examples,
+            &hook.see,
+        );
+        let answer = if hook.asks {
+            vec!["boolean?".to_owned()]
+        } else {
+            Vec::new()
+        };
+        let handler = Param {
+            name: "fn".into(),
+            kind: fun_type(&hook.args, &answer),
+            doc: if hook.asks {
+                "The handler: return false to refuse.".into()
+            } else {
+                "The handler.".into()
+            },
+            ..Param::default()
+        };
+        let mut params = hook.params.clone();
+        params.push(handler);
+        let names = typed(
+            out,
+            &params,
+            &[Return {
+                kind: "Handler".into(),
+                name: None,
+                doc: "Remove it with `handler:Remove()`.".into(),
+            }],
+        );
+        let _ = writeln!(
+            out,
+            "function {}.{}({}) end\n",
+            class.name,
+            hook.name,
+            names.join(", ")
+        );
+    }
 }
 
 /// The local table a class's methods hang on. It is not the class's own name: a global
@@ -212,12 +450,51 @@ pub fn side(api: &Api, side: &str) -> String {
         "---@meta romevi-{side}\n-- {title}\n-- Generated by `cargo run -p romevi-api` from the code and its *.api.toml files: do not edit.\n-- Schema {} of docs/api/romevi-api.json; protocol {}.\n\n",
         api.schema_version, api.protocol
     );
+    let on_side = |sides: &[String]| sides.iter().any(|s| s == side);
+    if side != "legacy" {
+        if !api.reasons.is_empty() {
+            out.push_str(
+                "---What a method gives with `false` when the world says no.\n---@alias reason\n",
+            );
+            for reason in &api.reasons {
+                let _ = writeln!(
+                    out,
+                    "---| '{}' # {}",
+                    reason.name,
+                    one_line(&reason.summary)
+                );
+            }
+            out.push('\n');
+        }
+        for shape in &api.shapes {
+            comment(&mut out, &shape.summary);
+            if !shape.description.is_empty() {
+                out.push_str("---\n");
+                comment(&mut out, &shape.description);
+            }
+            let _ = writeln!(out, "---@class {}", shape.name);
+            for field in &shape.fields {
+                let _ = writeln!(
+                    out,
+                    "---@field {}{} {} {}",
+                    field.name,
+                    if field.optional { "?" } else { "" },
+                    field.kind,
+                    one_line(&field.doc)
+                );
+            }
+            out.push('\n');
+        }
+        for class in api.classes.iter().filter(|c| on_side(&c.sides)) {
+            new_class(&mut out, class, side);
+        }
+    }
     for class in api
-        .classes
+        .old_classes
         .iter()
         .filter(|c| c.sides.iter().any(|s| s == side))
     {
-        self::class(&mut out, class);
+        old_class(&mut out, class);
     }
     for entry in api
         .functions

@@ -23,6 +23,26 @@ pub struct Global {
     pub kind: &'static str,
 }
 
+/// One class, group or value type of the API as the runtime's class helper recorded it while a
+/// resource loaded (`api/class.lua`). The reference's `[[class]]` entries are checked against
+/// these, member by member.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClassRecord {
+    pub name: String,
+    /// `class`, `group` or `value`.
+    pub kind: String,
+    pub extends: Option<String>,
+    /// Whether scripts find it by its name.
+    pub global: bool,
+    /// Whether calling the class itself makes something (`Vector3(x, y, z)`).
+    pub call: bool,
+    pub functions: Vec<String>,
+    pub methods: Vec<String>,
+    pub properties: Vec<String>,
+    /// Each hook's name and whether it asks.
+    pub hooks: Vec<(String, bool)>,
+}
+
 /// The handles a server script gets back from `InGameFunction` and its runs, by the names
 /// the reference gives their classes. The probe resource below makes one of each.
 const HANDLES: [(&str, &str); 4] = [

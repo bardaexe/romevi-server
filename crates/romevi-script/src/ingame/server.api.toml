@@ -18,7 +18,7 @@ params = [
 ]
 returns = [{ type = "InGameFunction" }]
 since = "protocol 13"
-see = ["ref:class/InGameFunction", "ref:class/Task"]
+see = ["ref:old_class/InGameFunction", "ref:old_class/Task"]
 examples = [
   { title = "A HUD fed by an in-game function", lua = '''
 local Hud = InGameFunction(function(every)
@@ -39,7 +39,7 @@ end)
 ''' },
 ]
 
-[[class]]
+[[old_class]]
 name = "InGameFunction"
 summary = "What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`."
 description = """
@@ -61,7 +61,7 @@ params = [
 ]
 returns = [{ type = "Task|TaskGroup" }]
 
-[[class]]
+[[old_class]]
 name = "Task"
 summary = "One run of an in-game function in one player's game. It always ends: with what the function returned, or failed."
 description = """
@@ -106,7 +106,7 @@ returns = [{ type = "Task" }]
 name = "Task:cancel"
 summary = "Stops the run; the task fails with `cancelled`."
 
-[[class]]
+[[old_class]]
 name = "TaskGroup"
 summary = "A run for everyone (`fn:run(-1, ...)`): in every player's game, and in each that joins later."
 

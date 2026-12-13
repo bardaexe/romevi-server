@@ -19,8 +19,38 @@ const SIDES: [&str; 3] = ["server", "ingame", "legacy"];
 pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
     BTreeMap::from([
         (
+            "class",
+            "A class, a group or a value type: ref:class/Player, ref:class/Thread, ref:class/Vector3",
+        ),
+        (
             "function",
-            "A Lua global of server scripts (also found elsewhere when its `sides` say so): ref:function/SpawnPlayer, ref:function/Citizen.Wait, ref:function/Task:await",
+            "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait. Until the old API is deleted, also one of its globals: ref:function/SpawnPlayer, ref:function/Citizen.Wait, ref:function/Task:await",
+        ),
+        (
+            "method",
+            "A method of a class's objects, called with a colon: ref:method/Promise:Await",
+        ),
+        (
+            "property",
+            "A property of an object or of a group, read without a call: ref:property/Resource.Name",
+        ),
+        ("hook", "A hook of a class: ref:hook/Server.OnTick"),
+        (
+            "shape",
+            "A plain table with named fields: ref:shape/CommandOptions",
+        ),
+        (
+            "reason",
+            "A word a method gives with `false`: ref:reason/gone",
+        ),
+        (
+            "global",
+            "One of Lua's own names whose behaviour ROME VI defines: ref:global/print",
+        ),
+        ("page", "A member of a page's `Nui` object: ref:page/call"),
+        (
+            "old_class",
+            "A type of value of the old API, until it is deleted: ref:old_class/Task, ref:old_class/vector3",
         ),
         (
             "ingame",
@@ -29,10 +59,6 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         (
             "legacy",
             "A Lua global only legacy client scripts have, or have with other arguments: ref:legacy/ExecuteCommand",
-        ),
-        (
-            "class",
-            "A type of value scripts get: ref:class/Task, ref:class/vector3",
         ),
         (
             "event",
@@ -65,11 +91,16 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
 
 /// Where problems are collected.
 #[derive(Default)]
-struct Problems(Vec<String>);
+pub(crate) struct Problems(Vec<String>);
 
 impl Problems {
-    fn add(&mut self, text: String) {
+    pub(crate) fn add(&mut self, text: String) {
         self.0.push(text);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn list(&self) -> &[String] {
+        &self.0
     }
 }
 
@@ -109,8 +140,21 @@ fn assemble(
     mut natives: model::Natives,
 ) -> anyhow::Result<Api> {
     let mut problems = Problems::default();
-    let mut functions = functions(facts, files, &mut problems);
-    let classes = classes(files, &functions, &mut problems);
+    let crate::classes::Built {
+        mut classes,
+        shapes,
+        reasons,
+        mut globals,
+        mut page,
+    } = crate::classes::assemble(&facts.records, files, &mut problems);
+    let recorded: BTreeSet<&str> = facts
+        .records
+        .values()
+        .flatten()
+        .map(|record| record.name.as_str())
+        .collect();
+    let mut functions = functions(facts, files, &recorded, &mut problems);
+    let old_classes = old_classes(files, &functions, &mut problems);
     let events = events(facts, files, &mut problems);
     let commands = commands(facts, files, &mut problems);
     let (settings, convars) = settings(facts, files, &mut problems);
@@ -122,31 +166,55 @@ fn assemble(
     let mut by_id: BTreeMap<String, Vec<Example>> = BTreeMap::new();
     for file in example_files {
         for (id, example) in &file.examples {
-            if !id.starts_with("ref:native/") && !functions.iter().any(|f| &f.id == id) {
-                problems.add(format!(
-                    "{}: `{id}` is not the id of a Lua function or a native",
-                    file.path
-                ));
-            }
             by_id.entry(id.clone()).or_default().push(example.clone());
         }
     }
-    for function in &mut functions {
-        if let Some(more) = by_id.remove(&function.id) {
-            function.examples.extend(more);
+    let mut take = |id: &str, into: &mut Vec<Example>| {
+        if let Some(more) = by_id.remove(id) {
+            into.extend(more);
         }
+    };
+    for function in &mut functions {
+        take(&function.id, &mut function.examples);
+    }
+    for class in &mut classes {
+        take(&class.id, &mut class.examples);
+        for member in class.functions.iter_mut().chain(&mut class.methods) {
+            take(&member.id, &mut member.examples);
+        }
+        for property in &mut class.properties {
+            take(&property.id, &mut property.examples);
+        }
+        for hook in &mut class.hooks {
+            take(&hook.id, &mut hook.examples);
+        }
+    }
+    for global in &mut globals {
+        take(&global.id, &mut global.examples);
+    }
+    for member in &mut page {
+        take(&member.id, &mut member.examples);
     }
     for native in &mut natives.entries {
-        if let Some(more) = by_id.remove(&native.id) {
-            native.examples.extend(more);
-        }
+        take(&native.id, &mut native.examples);
     }
     for id in by_id.keys() {
+        let file = example_files
+            .iter()
+            .find(|f| f.examples.iter().any(|(i, _)| i == id))
+            .map_or("", |f| f.path.as_str());
         if id.starts_with("ref:native/") {
-            problems.add(format!("examples for `{id}`: no native has that name"));
+            problems.add(format!(
+                "{file}: examples for `{id}`: no native has that name"
+            ));
+        } else {
+            problems.add(format!(
+                "{file}: `{id}` is not the id of a class, a member, a Lua function, a page \
+                 member or a native"
+            ));
         }
     }
-    let all_examples = functions
+    let mut all_examples: Vec<(&String, &Example)> = functions
         .iter()
         .flat_map(|f| f.examples.iter().map(move |e| (&f.id, e)))
         .chain(
@@ -154,7 +222,29 @@ fn assemble(
                 .entries
                 .iter()
                 .flat_map(|n| n.examples.iter().map(move |e| (&n.id, e))),
-        );
+        )
+        .chain(
+            globals
+                .iter()
+                .flat_map(|g| g.examples.iter().map(move |e| (&g.id, e))),
+        )
+        .chain(
+            page.iter()
+                .flat_map(|p| p.examples.iter().map(move |e| (&p.id, e))),
+        )
+        .collect();
+    for class in &classes {
+        all_examples.extend(class.examples.iter().map(|e| (&class.id, e)));
+        for member in class.functions.iter().chain(&class.methods) {
+            all_examples.extend(member.examples.iter().map(|e| (&member.id, e)));
+        }
+        for property in &class.properties {
+            all_examples.extend(property.examples.iter().map(|e| (&property.id, e)));
+        }
+        for hook in &class.hooks {
+            all_examples.extend(hook.examples.iter().map(|e| (&hook.id, e)));
+        }
+    }
     for (id, example) in all_examples {
         if example.title.trim().is_empty() {
             problems.add(format!("an example of `{id}` has no title"));
@@ -170,7 +260,18 @@ fn assemble(
     // Every `see` names an id that exists.
     let mut ids: BTreeSet<&str> = BTreeSet::new();
     ids.extend(functions.iter().map(|x| x.id.as_str()));
-    ids.extend(classes.iter().map(|x| x.id.as_str()));
+    ids.extend(old_classes.iter().map(|x| x.id.as_str()));
+    for class in &classes {
+        ids.insert(&class.id);
+        ids.extend(class.functions.iter().map(|x| x.id.as_str()));
+        ids.extend(class.methods.iter().map(|x| x.id.as_str()));
+        ids.extend(class.properties.iter().map(|x| x.id.as_str()));
+        ids.extend(class.hooks.iter().map(|x| x.id.as_str()));
+    }
+    ids.extend(shapes.iter().map(|x| x.id.as_str()));
+    ids.extend(reasons.iter().map(|x| x.id.as_str()));
+    ids.extend(globals.iter().map(|x| x.id.as_str()));
+    ids.extend(page.iter().map(|x| x.id.as_str()));
     ids.extend(events.iter().map(|x| x.id.as_str()));
     ids.extend(commands.iter().map(|x| x.id.as_str()));
     ids.extend(settings.iter().map(|x| x.id.as_str()));
@@ -179,13 +280,30 @@ fn assemble(
     ids.extend(aces.iter().map(|x| x.id.as_str()));
     ids.extend(principals.iter().map(|x| x.id.as_str()));
     ids.extend(natives.entries.iter().map(|x| x.id.as_str()));
-    let sees = functions
+    let mut sees: Vec<(&String, &Vec<String>)> = functions
         .iter()
         .map(|x| (&x.id, &x.see))
         .chain(events.iter().map(|x| (&x.id, &x.see)))
         .chain(commands.iter().map(|x| (&x.id, &x.see)))
         .chain(settings.iter().map(|x| (&x.id, &x.see)))
-        .chain(manifest.iter().map(|x| (&x.id, &x.see)));
+        .chain(manifest.iter().map(|x| (&x.id, &x.see)))
+        .chain(shapes.iter().map(|x| (&x.id, &x.see)))
+        .chain(globals.iter().map(|x| (&x.id, &x.see)))
+        .chain(page.iter().map(|x| (&x.id, &x.see)))
+        .collect();
+    for class in &classes {
+        sees.push((&class.id, &class.see));
+        for member in class
+            .functions
+            .iter()
+            .chain(&class.methods)
+            .chain(&class.call)
+        {
+            sees.push((&member.id, &member.see));
+        }
+        sees.extend(class.properties.iter().map(|x| (&x.id, &x.see)));
+        sees.extend(class.hooks.iter().map(|x| (&x.id, &x.see)));
+    }
     for (id, see) in sees {
         for target in see {
             if !ids.contains(target.as_str()) {
@@ -200,9 +318,19 @@ fn assemble(
             problems.0.join("\n- ")
         );
     }
+    let members = classes
+        .iter()
+        .map(|c| c.functions.len() + c.methods.len() + c.properties.len() + c.hooks.len())
+        .sum();
     let counts = BTreeMap::from([
-        ("functions", functions.len()),
         ("classes", classes.len()),
+        ("members", members),
+        ("shapes", shapes.len()),
+        ("reasons", reasons.len()),
+        ("globals", globals.len()),
+        ("page", page.len()),
+        ("functions", functions.len()),
+        ("old_classes", old_classes.len()),
         ("events", events.len()),
         ("commands", commands.len()),
         ("settings", settings.len()),
@@ -219,8 +347,13 @@ fn assemble(
         game_build: facts.game_build.clone(),
         id_kinds: id_kinds(),
         counts,
-        functions,
         classes,
+        shapes,
+        reasons,
+        globals,
+        page,
+        functions,
+        old_classes,
         events,
         commands,
         settings,
@@ -232,7 +365,14 @@ fn assemble(
     })
 }
 
-fn functions(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model::Function> {
+/// The old API's globals (`[[function]]`), checked against the globals scripts find. The globals
+/// of the classes and groups (`recorded`) are checked against `[[class]]` instead.
+fn functions(
+    facts: &Facts,
+    files: &[Loaded],
+    recorded: &BTreeSet<&str>,
+    problems: &mut Problems,
+) -> Vec<model::Function> {
     let mut list = Vec::new();
     let mut covered: BTreeMap<(String, String), String> = BTreeMap::new();
     for file in files {
@@ -321,7 +461,9 @@ fn functions(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mo
     for side in SIDES {
         let (surface, baseline) = facts.side(side);
         for global in surface {
+            let root = global.name.split(['.', ':']).next().unwrap_or_default();
             if internal(&global.name)
+                || recorded.contains(root)
                 || baseline.iter().any(|b| b.name == global.name)
                 || covered.contains_key(&(side.to_owned(), global.name.clone()))
             {
@@ -347,16 +489,16 @@ fn functions(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mo
     list
 }
 
-fn classes(
+fn old_classes(
     files: &[Loaded],
     functions: &[model::Function],
     problems: &mut Problems,
-) -> Vec<model::Class> {
-    let mut list: Vec<model::Class> = files
+) -> Vec<model::OldClass> {
+    let mut list: Vec<model::OldClass> = files
         .iter()
         .flat_map(|file| {
-            file.doc.class.iter().map(|doc| model::Class {
-                id: format!("ref:class/{}", doc.name),
+            file.doc.old_class.iter().map(|doc| model::OldClass {
+                id: format!("ref:old_class/{}", doc.name),
                 name: doc.name.clone(),
                 sides: doc.sides.clone(),
                 summary: doc.summary.trim().to_owned(),
@@ -377,7 +519,7 @@ fn classes(
             && !list.iter().any(|c| c.name == class)
         {
             problems.add(format!(
-                "`{}` is a method of `{class}`, which no [[class]] describes",
+                "`{}` is a method of `{class}`, which no [[old_class]] describes",
                 function.name
             ));
         }

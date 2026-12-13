@@ -339,7 +339,7 @@ params = [
 ]
 returns = [{ type = "Promise" }]
 
-[[class]]
+[[old_class]]
 name = "Promise"
 sides = ["server"]
 summary = "A value that comes later: what `promise.new` gives."
@@ -595,7 +595,7 @@ params = [
 ]
 returns = [{ type = "vector2|vector3|vector4" }]
 
-[[class]]
+[[old_class]]
 name = "vector2"
 sides = ["server", "ingame", "legacy"]
 summary = "Two numbers. Made by `vector2` and `vec2`."
@@ -612,7 +612,7 @@ luals = '''
 ---@operator len: number
 '''
 
-[[class]]
+[[old_class]]
 name = "vector3"
 sides = ["server", "ingame", "legacy"]
 summary = "Three numbers: a place, an offset or a velocity. Made by `vector3` and `vec3`, and returned by natives."
@@ -631,7 +631,7 @@ luals = '''
 ---@operator len: number
 '''
 
-[[class]]
+[[old_class]]
 name = "vector4"
 sides = ["server", "ingame", "legacy"]
 summary = "Four numbers. Made by `vector4`, `vec4` and `quat`."

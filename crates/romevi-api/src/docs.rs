@@ -6,13 +6,38 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
 /// One `*.api.toml` file. Each list is optional.
+///
+/// Two APIs live here while the old one is moved over (docs/design/SCRIPT-API.md, section 11):
+/// the classes and groups (`[[class]]`, `[[extend]]`, `[[shape]]`, `[[reason]]`, `[[global]]`,
+/// `[[page]]`), and the old flat globals (`[[function]]`, `[[old_class]]`), which go when the old
+/// API is deleted.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocFile {
-    #[serde(default)]
-    pub function: Vec<Function>,
+    /// A class, a group or a value type of the API (`Player`, `Thread`, `Vector3`).
     #[serde(default)]
     pub class: Vec<Class>,
+    /// Members added to a class described in another file, beside the code that makes them.
+    #[serde(default)]
+    pub extend: Vec<Extend>,
+    /// A plain table with named fields: what a hook hands over, an options table.
+    #[serde(default)]
+    pub shape: Vec<Shape>,
+    /// The fixed words a method gives as `false, reason`.
+    #[serde(default)]
+    pub reason: Vec<Reason>,
+    /// Lua's own names whose behaviour ROME VI defines (`print`, `require`).
+    #[serde(default)]
+    pub global: Vec<Global>,
+    /// The members of a page's JavaScript object `Nui`.
+    #[serde(default)]
+    pub page: Vec<PageMember>,
+    /// A global of the old API.
+    #[serde(default)]
+    pub function: Vec<Function>,
+    /// A type of value of the old API (`vector3`, the old `Promise`).
+    #[serde(default)]
+    pub old_class: Vec<OldClass>,
     #[serde(default)]
     pub event: Vec<Event>,
     /// Names in the code that look like events and are not (an in-game function's name).
@@ -64,6 +89,9 @@ pub struct Return {
 pub struct Example {
     pub title: String,
     pub lua: String,
+    /// A page example's JavaScript, beside its server script.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
 }
 
 /// A Lua global (or member, or method) one or more places give scripts.
@@ -113,10 +141,10 @@ fn function() -> String {
     "function".into()
 }
 
-/// A type scripts get values of: a handle with methods, or a vector.
+/// A type of value of the old API: a handle with methods, or a vector.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Class {
+pub struct OldClass {
     pub name: String,
     #[serde(default = "server")]
     pub sides: Vec<String>,
@@ -128,6 +156,211 @@ pub struct Class {
     /// LuaLS lines inside the class (`---@operator add(vector3): vector3`).
     #[serde(default)]
     pub luals: Option<String>,
+}
+
+/// `[[class]]`: a class (objects: `Player`), a group (functions only: `Thread`) or a value type
+/// (`Vector3`). Its members are tables of their own: `[[class.function]]` (called with a dot:
+/// `Player.Get(id)`), `[[class.method]]` (with a colon on an object: `player:Spawn(...)`),
+/// `[[class.property]]` (a fact of an object, or of a group: `player.Name`, `Resource.Name`) and
+/// `[[class.hook]]` (`Player.OnDied(fn)`). `[class.call]` describes calling the class itself
+/// (`Vector3(x, y, z)`), and `operators` a value type's arithmetic.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Class {
+    pub name: String,
+    /// `class`, `group` or `value`.
+    pub kind: String,
+    /// Where it exists: `server` (server scripts), `ingame` (in-game functions).
+    #[serde(default = "server")]
+    pub sides: Vec<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    /// The class it builds on: its objects have that class's methods and properties too.
+    #[serde(default)]
+    pub extends: Option<String>,
+    #[serde(default)]
+    pub call: Option<Member>,
+    #[serde(default)]
+    pub operators: Vec<Operator>,
+    #[serde(default)]
+    pub property: Vec<Property>,
+    #[serde(default)]
+    pub function: Vec<Member>,
+    #[serde(default)]
+    pub method: Vec<Member>,
+    #[serde(default)]
+    pub hook: Vec<Hook>,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// `[[extend]]`: members of a class described in another file.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extend {
+    pub class: String,
+    #[serde(default)]
+    pub property: Vec<Property>,
+    #[serde(default)]
+    pub function: Vec<Member>,
+    #[serde(default)]
+    pub method: Vec<Member>,
+    #[serde(default)]
+    pub hook: Vec<Hook>,
+}
+
+/// A function, a method, or the call of a class.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Member {
+    /// `Get`, `SetHealth`; empty for a `[class.call]`.
+    #[serde(default)]
+    pub name: String,
+    /// Only on this side (`server` or `ingame`); on every side of its class when left out.
+    #[serde(default)]
+    pub side: Option<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub params: Vec<Param>,
+    #[serde(default)]
+    pub returns: Vec<Return>,
+    /// The reason words it can give with `false`.
+    #[serde(default)]
+    pub reasons: Vec<String>,
+    /// It needs a thread: it waits.
+    #[serde(default)]
+    pub waits: bool,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// A property: a fact of an object (`player.Name`) or of a group (`Resource.Name`), read
+/// without parentheses and never assigned.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Property {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub side: Option<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// A hook: `Class.OnSomething(fn)` registers `fn`, which gets `args`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hook {
+    pub name: String,
+    /// What the handler gets.
+    #[serde(default)]
+    pub args: Vec<Param>,
+    /// A question: a handler that returns `false` refuses. Every hook says.
+    #[serde(default)]
+    pub asks: Option<bool>,
+    /// Other arguments of the registering call, before the handler (`Key.OnPressed(key, fn)`).
+    #[serde(default)]
+    pub params: Vec<Param>,
+    #[serde(default)]
+    pub side: Option<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// `operators = [{ op = "add", with = "Vector3", returns = "Vector3" }]`: LuaLS's operator names
+/// (`add`, `sub`, `mul`, `div`, `unm`).
+#[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Operator {
+    pub op: String,
+    /// The other operand's type; none for `unm`.
+    #[serde(default)]
+    pub with: Option<String>,
+    pub returns: String,
+}
+
+/// `[[shape]]`: a plain table with named fields.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shape {
+    pub name: String,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub fields: Vec<Field>,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// `[[reason]]`: one word a method gives as `false, reason`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reason {
+    pub name: String,
+    pub summary: String,
+}
+
+/// `[[global]]`: one of Lua's own names whose behaviour ROME VI defines.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Global {
+    pub name: String,
+    #[serde(default = "server")]
+    pub sides: Vec<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub params: Vec<Param>,
+    #[serde(default)]
+    pub returns: Vec<Return>,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
+}
+
+/// `[[page]]`: a member of the page's JavaScript object `Nui`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageMember {
+    pub name: String,
+    /// `function` or `property`.
+    #[serde(default = "function")]
+    pub kind: String,
+    /// A TypeScript type: the property's, or the function's result.
+    #[serde(rename = "type", default)]
+    pub value_type: Option<String>,
+    pub summary: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub params: Vec<Param>,
+    #[serde(default)]
+    pub since: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, serde::Serialize, PartialEq)]

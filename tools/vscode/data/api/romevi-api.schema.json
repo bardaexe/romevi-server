@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://romevi.dev/schemas/romevi-api.schema.json",
   "title": "ROME VI developer reference",
-  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it.",
+  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it. Schema 2 holds the API's classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`) beside the old API's `functions` and `old_classes`, which go when the old API is deleted.",
   "type": "object",
   "required": [
     "schema_version",
@@ -11,8 +11,13 @@
     "game_build",
     "id_kinds",
     "counts",
-    "functions",
     "classes",
+    "shapes",
+    "reasons",
+    "globals",
+    "page",
+    "functions",
+    "old_classes",
     "events",
     "commands",
     "settings",
@@ -23,7 +28,7 @@
     "natives"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "generated_by": { "type": "string", "description": "The command that makes the file." },
     "protocol": { "type": "string", "description": "The session protocol the server speaks." },
     "game_build": { "type": "string", "description": "The game build the natives are of." },
@@ -37,8 +42,25 @@
       "description": "How many entries of each kind.",
       "additionalProperties": { "type": "integer", "minimum": 0 }
     },
-    "functions": { "type": "array", "items": { "$ref": "#/$defs/function" } },
-    "classes": { "type": "array", "items": { "$ref": "#/$defs/class" } },
+    "classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/class" },
+      "description": "The classes, groups and value types, each with its members."
+    },
+    "shapes": { "type": "array", "items": { "$ref": "#/$defs/shape" } },
+    "reasons": { "type": "array", "items": { "$ref": "#/$defs/reason" } },
+    "globals": { "type": "array", "items": { "$ref": "#/$defs/global" } },
+    "page": { "type": "array", "items": { "$ref": "#/$defs/pageMember" } },
+    "functions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/function" },
+      "description": "The old API's globals."
+    },
+    "old_classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/oldClass" },
+      "description": "The old API's types of value."
+    },
     "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
     "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
     "settings": { "type": "array", "items": { "$ref": "#/$defs/setting" } },
@@ -52,7 +74,7 @@
   "$defs": {
     "id": {
       "type": "string",
-      "pattern": "^ref:(function|ingame|legacy|class|event|command|setting|convar|manifest|ace|principal|native)/.+$"
+      "pattern": "^ref:(class|function|method|property|hook|shape|reason|global|page|old_class|ingame|legacy|event|command|setting|convar|manifest|ace|principal|native)/.+$"
     },
     "see": {
       "type": "array",
@@ -106,7 +128,8 @@
       "required": ["title", "lua"],
       "properties": {
         "title": { "type": "string" },
-        "lua": { "type": "string" }
+        "lua": { "type": "string" },
+        "page": { "type": "string", "description": "A page example's JavaScript." }
       },
       "additionalProperties": false
     },
@@ -126,26 +149,15 @@
         "description": { "type": "string" },
         "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
         "returns": { "type": "array", "items": { "$ref": "#/$defs/return" } },
-        "overloads": { "type": "array", "items": { "type": "string" }, "description": "Other signatures, as LuaLS `fun(...)` types." },
+        "overloads": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Other signatures, as LuaLS `fun(...)` types."
+        },
         "type": { "type": ["string", "null"], "description": "A variable's type." },
         "since": { "type": ["string", "null"], "description": "Where known: `protocol 13`." },
         "see": { "$ref": "#/$defs/see" },
         "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
-        "defined_in": { "$ref": "#/$defs/definedIn" }
-      },
-      "additionalProperties": false
-    },
-    "class": {
-      "type": "object",
-      "required": ["id", "name", "sides", "summary", "description", "fields", "methods", "defined_in"],
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "sides": { "type": "array", "items": { "$ref": "#/$defs/side" } },
-        "summary": { "type": "string" },
-        "description": { "type": "string" },
-        "fields": { "type": "array", "items": { "$ref": "#/$defs/param" } },
-        "methods": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "defined_in": { "$ref": "#/$defs/definedIn" }
       },
       "additionalProperties": false
@@ -163,8 +175,16 @@
         "summary": { "type": "string" },
         "description": { "type": "string" },
         "source": { "type": "string", "description": "What `source` is in a handler." },
-        "args": { "type": "array", "items": { "$ref": "#/$defs/param" }, "description": "The handler's arguments, when they are not one table." },
-        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" }, "description": "The fields of the one table argument." },
+        "args": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/param" },
+          "description": "The handler's arguments, when they are not one table."
+        },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/field" },
+          "description": "The fields of the one table argument."
+        },
         "cancellable": { "type": "boolean", "description": "A handler refuses what it announces with `CancelEvent()`." },
         "since": { "type": ["string", "null"] },
         "see": { "$ref": "#/$defs/see" },
@@ -221,8 +241,14 @@
         "status": { "enum": ["active", "ignored", "refused"] },
         "default": { "type": ["string", "null"] },
         "live": { "type": "boolean", "description": "A change takes effect while the server runs." },
-        "console": { "type": ["string", "null"], "description": "The console command that changes it live, when not itself." },
-        "example": { "type": ["string", "null"], "description": "A server.cfg line the server takes." },
+        "console": {
+          "type": ["string", "null"],
+          "description": "The console command that changes it live, when not itself."
+        },
+        "example": {
+          "type": ["string", "null"],
+          "description": "A server.cfg line the server takes."
+        },
         "see": { "$ref": "#/$defs/see" },
         "defined_in": { "$ref": "#/$defs/definedIn" }
       },
@@ -301,7 +327,11 @@
         "id": { "$ref": "#/$defs/id" },
         "object": { "type": "string" },
         "summary": { "type": "string" },
-        "allowed_by_default": { "type": "array", "items": { "type": "string" }, "description": "Principals every server allows it." },
+        "allowed_by_default": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Principals every server allows it."
+        },
         "command": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }
       },
       "additionalProperties": false
@@ -365,11 +395,222 @@
         "returns": { "type": "string" },
         "confidence": { "type": "string", "description": "How the name is known, as the natives table says: traced, corroborated, ..." },
         "aliases": { "type": "array", "items": { "type": "string" } },
-        "pascal_name": { "type": ["string", "null"], "description": "FiveM's spelling, which scripts may use too." },
-        "refused": { "enum": ["crash", "unnamed", null], "description": "Why it never runs, or null." },
+        "pascal_name": {
+          "type": ["string", "null"],
+          "description": "FiveM's spelling, which scripts may use too."
+        },
+        "refused": {
+          "enum": ["crash", "unnamed", null],
+          "description": "Why it never runs, or null."
+        },
         "fully_documented": { "type": "boolean" },
         "docs_page": { "type": "string" },
         "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }
+      },
+      "additionalProperties": false
+    },
+    "oldClass": {
+      "type": "object",
+      "required": ["id", "name", "sides", "summary", "description", "fields", "methods", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "sides": { "type": "array", "items": { "$ref": "#/$defs/side" } },
+        "summary": { "type": "string" },
+        "description": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/param" } },
+        "methods": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false,
+      "description": "A type of value of the old API."
+    },
+    "memberSides": {
+      "type": "array",
+      "items": { "enum": ["server", "ingame"] },
+      "minItems": 1,
+      "description": "server: server scripts. ingame: in-game functions, in players' games."
+    },
+    "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
+    "operator": {
+      "type": "object",
+      "required": ["op", "returns"],
+      "properties": {
+        "op": { "enum": ["add", "sub", "mul", "div", "unm", "mod", "pow", "concat", "len"] },
+        "with": { "type": ["string", "null"] },
+        "returns": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "member": {
+      "type": "object",
+      "description": "A function (called with a dot), a method (called with a colon on an object), or the call of the class itself.",
+      "required": ["id", "name", "sides", "summary", "description", "params", "returns", "reasons", "waits", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "sides": { "$ref": "#/$defs/memberSides" },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
+        "returns": { "type": "array", "items": { "$ref": "#/$defs/return" } },
+        "reasons": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The reason words it can give with `false`."
+        },
+        "waits": { "type": "boolean", "description": "It needs a thread." },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "property": {
+      "type": "object",
+      "required": ["id", "name", "type", "sides", "summary", "description", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "sides": { "$ref": "#/$defs/memberSides" },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "hook": {
+      "type": "object",
+      "required": ["id", "name", "sides", "params", "args", "asks", "summary", "description", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "sides": { "$ref": "#/$defs/memberSides" },
+        "params": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/param" },
+          "description": "What the registering call takes before the handler."
+        },
+        "args": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/param" },
+          "description": "What the handler gets."
+        },
+        "asks": { "type": "boolean", "description": "A handler that returns false refuses." },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "class": {
+      "type": "object",
+      "description": "A class (it has objects), a group (functions only) or a value type (a vector), with its members.",
+      "required": ["id", "name", "kind", "sides", "extends", "global", "summary", "description", "call", "operators", "properties", "functions", "methods", "hooks", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "kind": { "enum": ["class", "group", "value"] },
+        "sides": { "$ref": "#/$defs/memberSides" },
+        "extends": { "type": ["string", "null"], "description": "The class it builds on." },
+        "global": { "type": "boolean", "description": "Whether scripts find it by its name." },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "call": {
+          "oneOf": [
+            { "$ref": "#/$defs/member" },
+            { "type": "null" }
+          ],
+          "description": "Calling the class itself."
+        },
+        "operators": { "type": "array", "items": { "$ref": "#/$defs/operator" } },
+        "properties": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/property" }
+        },
+        "functions": { "type": "array", "items": { "$ref": "#/$defs/member" } },
+        "methods": { "type": "array", "items": { "$ref": "#/$defs/member" } },
+        "hooks": { "type": "array", "items": { "$ref": "#/$defs/hook" } },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "shape": {
+      "type": "object",
+      "description": "A plain table with named fields.",
+      "required": ["id", "name", "summary", "description", "fields", "since", "see", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "reason": {
+      "type": "object",
+      "required": ["id", "name", "summary", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "summary": { "type": "string", "minLength": 1 },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "global": {
+      "type": "object",
+      "description": "One of Lua's own names whose behaviour ROME VI defines.",
+      "required": ["id", "name", "sides", "summary", "description", "params", "returns", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "sides": { "$ref": "#/$defs/memberSides" },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
+        "returns": { "type": "array", "items": { "$ref": "#/$defs/return" } },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
+      },
+      "additionalProperties": false
+    },
+    "pageMember": {
+      "type": "object",
+      "description": "A member of a page's JavaScript object `Nui`.",
+      "required": ["id", "name", "kind", "type", "summary", "description", "params", "since", "see", "examples", "defined_in"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "kind": { "enum": ["function", "property"] },
+        "type": {
+          "type": ["string", "null"],
+          "description": "A TypeScript type: the property's, or the function's result."
+        },
+        "summary": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
+        "since": { "type": ["string", "null"] },
+        "see": { "$ref": "#/$defs/see" },
+        "examples": { "$ref": "#/$defs/examples" },
+        "defined_in": { "$ref": "#/$defs/definedIn" }
       },
       "additionalProperties": false
     }

@@ -11,6 +11,7 @@
 //! `cargo run -p romevi-api` writes `docs/api`; `cargo run -p romevi-api -- --check` (and the
 //! crate's test) fails when what is there is not what the code makes.
 pub mod build;
+pub mod classes;
 pub mod docs;
 pub mod facts;
 pub mod luals;
