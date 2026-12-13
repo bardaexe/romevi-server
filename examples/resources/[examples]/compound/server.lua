@@ -2,7 +2,7 @@
 -- for a spot of the owner's choosing.
 local CENTRE = vector3(-980.0, -2700.0, 20.0)
 local GUARD_MODEL = GetHashKey('g_m_m_armgoon_01')
-local GUARD_WEAPON = GetHashKey('WEAPON_PISTOL')
+local GUARD_WEAPON = GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
 -- The compound's door in the door system: a hash of the resource's choosing, and the map's door
 -- it names (its model, near where it is). The model is a placeholder too.
 local DOOR = {

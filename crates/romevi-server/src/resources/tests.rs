@@ -1896,7 +1896,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
         assert_eq!(detail.group, group);
         assert_eq!(
             detail.weapon,
-            romevi_session::natives::joaat("WEAPON_PISTOL")
+            romevi_session::natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT")
         );
         assert!(matches!(detail.task, Task::GoTo { .. }));
     }

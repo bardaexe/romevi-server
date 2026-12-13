@@ -409,7 +409,7 @@ set ped_dead_remove_seconds 60
 | `TaskEnterVehicle(ped, vehicle, timeout, seat)` | The seat is its at once (refused when taken); it gets in |
 | `TaskLeaveVehicle(ped, vehicle, flags)` | It gives the seat up and gets out (a player's id: as for vehicles) |
 | `SetPedIntoVehicle(ped, vehicle, seat)` | Seated at once (a player's id: as for vehicles) |
-| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation of the game's: dictionary and clip names, GTA V's flags (looping 1, hold the last frame 2, secondary 32 and others of the same name; upper body 16 is not available), and a duration in ms (-1: the clip's own length). The blends are the game's own |
+| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation of the game's: dictionary and clip names, the game's own animation flags (`eAnimFlags`: looping 1, hold the last frame 2, not interruptable 4, additive 8; GTA V's values are not translated), and a duration in ms (-1: the clip's own length). The blends are the game's own |
 | `TaskCombatPed(ped, target)` | It fights a player (by id) or a ped |
 | `GetPedTask(ped)` | Its task's name, number, and whether it ended |
 | `CreateObject(model, x, y, z)` / `CreateObjectNoOffset(...)` | A physical prop |

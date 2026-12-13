@@ -553,47 +553,13 @@ pub struct AnimFlags {
 }
 
 impl AnimFlags {
-    /// GTA V's `TASK_PLAY_ANIM` flags (FiveM's, as resources give them) in this game's sets.
-    /// Those without a counterpart of the same name are dropped: upper body (16, a bone filter
-    /// here), reposition and reorient when finished (4, 64), no collision (512), no gravity
-    /// (2048), kinematic physics (262144), hiding the weapon (1048576), a dead pose (2097152).
-    pub fn from_gta5(flags: u32) -> Self {
-        const ANIM: [(u32, u64); 9] = [
-            (1, anim_flags::LOOPING),
-            (2, anim_flags::HOLD_LAST_FRAME),
-            (8, anim_flags::NOT_INTERRUPTABLE),
-            (256, anim_flags::ADDITIVE),
-            (4096, anim_flags::EXTRACT_INITIAL_OFFSET),
-            (16_384, anim_flags::TAG_SYNC_IN),
-            (32_768, anim_flags::TAG_SYNC_OUT),
-            (65_536, anim_flags::TAG_SYNC_CONTINUOUS),
-            (524_288, anim_flags::USE_MOVER_EXTRACTION),
-        ];
-        const AI: [(u32, u64); 5] = [
-            (32, ai_flags::SECONDARY),
-            (128, ai_flags::ABORT_ON_PED_MOVEMENT),
-            (8192, ai_flags::EXIT_AFTER_INTERRUPTED),
-            (131_072, ai_flags::FORCE_START),
-            (8_388_608, ai_flags::DONT_EXIT_ON_DEATH),
-        ];
-        const PHYSICS: [(u32, u32); 2] = [
-            (1024, physics_flags::OVERRIDE_PHYSICS),
-            (4_194_304, physics_flags::ACTIVATE_RAGDOLL_ON_COLLISION),
-        ];
-        let set = |table: &[(u32, u64)]| {
-            table
-                .iter()
-                .filter(|(bit, _)| flags & bit != 0)
-                .fold(0, |all, (_, ours)| all | ours)
-        };
+    /// An animation with the game's own `eAnimFlags` ([`anim_flags`]) and no other set.
+    pub const fn anim(flags: u64) -> Self {
         Self {
-            anim: set(&ANIM),
-            ai: set(&AI),
+            anim: flags,
+            ai: 0,
             ik: 0,
-            physics: PHYSICS
-                .iter()
-                .filter(|(bit, _)| flags & bit != 0)
-                .fold(0, |all, (_, ours)| all | ours),
+            physics: 0,
         }
     }
 }
@@ -850,7 +816,14 @@ mod tests {
         assert_eq!(qword(anim_field::IK_FLAGS), 1 << 15);
         assert!(block.0[anim_field::POSITION..].iter().all(|b| *b == 0));
         assert_eq!(block.task_id(), SCRIPTED_ANIM_TASK);
-        let secondary = ScriptedAnim::new(1, 2, AnimFlags::from_gta5(32));
+        let secondary = ScriptedAnim::new(
+            1,
+            2,
+            AnimFlags {
+                ai: ai_flags::SECONDARY,
+                ..AnimFlags::default()
+            },
+        );
         assert!(secondary.secondary());
         assert_eq!(secondary.task_id(), SECONDARY_ANIM_TASK);
         // The table takes the entity and one pointer.
@@ -858,23 +831,16 @@ mod tests {
     }
 
     #[test]
-    fn gta5_animation_flags_become_this_game_s_sets() {
-        assert_eq!(AnimFlags::from_gta5(0), AnimFlags::default());
-        let all = AnimFlags::from_gta5(1 | 2 | 8 | 16 | 32 | 128 | 1024);
+    fn a_resource_s_flags_are_the_game_s_own_animation_flags() {
+        // Nothing translates them: what a resource gives is the game's eAnimFlags as it is.
+        assert_eq!(AnimFlags::anim(0), AnimFlags::default());
+        let flags = anim_flags::LOOPING | anim_flags::TAG_SYNC_IN;
         assert_eq!(
-            all.anim,
-            anim_flags::LOOPING | anim_flags::HOLD_LAST_FRAME | anim_flags::NOT_INTERRUPTABLE
-        );
-        assert_eq!(
-            all.ai,
-            ai_flags::SECONDARY | ai_flags::ABORT_ON_PED_MOVEMENT
-        );
-        assert_eq!(all.physics, physics_flags::OVERRIDE_PHYSICS);
-        assert_eq!(all.ik, 0);
-        assert_eq!(
-            AnimFlags::from_gta5(16),
-            AnimFlags::default(),
-            "upper body is a filter here"
+            AnimFlags::anim(flags),
+            AnimFlags {
+                anim: flags,
+                ..AnimFlags::default()
+            }
         );
     }
 

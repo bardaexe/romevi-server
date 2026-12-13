@@ -404,12 +404,14 @@ fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
     }
 }
 
-/// The block an animation of `dictionary` and `name` with GTA V's `flags` is played with.
+/// The block an animation of `dictionary` and `name` is played with. `flags` are the game's own
+/// animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`), as the resource gave them:
+/// nothing translates another game's.
 fn animation(dictionary: &str, name: &str, flags: i32) -> ScriptedAnim {
     ScriptedAnim::new(
         romevi_session::natives::joaat(dictionary),
         romevi_session::natives::joaat(name),
-        AnimFlags::from_gta5(flags as u32),
+        AnimFlags::anim(u64::from(flags as u32)),
     )
 }
 
