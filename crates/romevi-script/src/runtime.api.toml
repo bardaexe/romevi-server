@@ -1,0 +1,512 @@
+# What every script finds, from runtime.rs, api.rs, scheduler.rs, output.rs, exports.rs and
+# vectors.lua. Checked against the code by crates/romevi-api (`cargo run -p romevi-api`): a
+# global the runtime installs and no file describes, or one described here that is gone,
+# fails the check. The format is crates/romevi-api/src/docs.rs.
+
+[[function]]
+name = "print"
+sides = ["server", "ingame", "legacy"]
+summary = "Writes its arguments, separated by spaces, as one line of the log."
+description = """
+On the server the line goes to the console under the resource's name (topic `script`). In a
+player's game, from an in-game function or a legacy client script, it goes to that player's
+`framework.log`. A line is cut at 2048 bytes; tables and functions print as `<table>` and
+`<function>`.
+"""
+params = [
+  { name = "...", type = "any", variadic = true, doc = "What to print." },
+]
+examples = [
+  { title = "Log who joined", lua = '''
+AddEventHandler('playerJoining', function()
+    print(('%s joined as player %d'):format(GetPlayerName(source), source))
+end)
+''' },
+]
+
+[[function]]
+name = "source"
+sides = ["server", "legacy"]
+kind = "variable"
+type = "integer"
+dynamic = true
+summary = "Inside an event handler, a command or a page callback: the player it came from; 0 otherwise."
+description = """
+`source` is set while a handler runs and is 0 again after it. It is the player who raised a
+net event, ran a command or called a page callback, or the player an event of the server is
+about (`romevi:playerSpawned`, `romevi:enteredVehicle`...). It is 0 for the console and for the
+server's own events. Read it at the top of the handler: in a thread the handler starts, keep
+it in a local.
+"""
+see = ["ref:function/AddEventHandler", "ref:function/RegisterCommand"]
+
+[[function]]
+name = "GetCurrentResourceName"
+sides = ["server", "ingame", "legacy"]
+summary = "The name of the resource whose script is running."
+returns = [{ type = "string", doc = "The resource's name: its folder's name." }]
+
+[[function]]
+name = "GetGameTimer"
+sides = ["server", "ingame", "legacy"]
+summary = "A clock in milliseconds, for measuring time between two moments."
+description = """
+On the server it counts from when the resources started; in a player's game, from when that
+game started running the resource's code. Only differences between two readings mean
+anything.
+"""
+returns = [{ type = "integer", doc = "Milliseconds." }]
+
+[[function]]
+name = "GetConvar"
+sides = ["server", "legacy"]
+summary = "Reads a variable set in server.cfg or on the console (`set name \"value\"`)."
+description = """
+Every `set` line that is not one of the server's own settings is a variable for resources, and
+the shared world's settings (`population_crowd`, `hit_rewind_ms`...) can be read too. In a
+legacy client script the player's game has no variables: it returns the default.
+"""
+params = [
+  { name = "name", type = "string", doc = "The variable's name." },
+  { name = "default", type = "string", optional = true, doc = "What to return when it is not set (an empty string if left out)." },
+]
+returns = [{ type = "string" }]
+see = ["ref:function/GetConvarInt", "ref:command/set"]
+
+[[function]]
+name = "GetConvarInt"
+sides = ["server", "legacy"]
+summary = "Reads a variable as a whole number."
+description = "A variable that is not set, or is not a whole number, gives the default."
+params = [
+  { name = "name", type = "string", doc = "The variable's name." },
+  { name = "default", type = "integer", optional = true, doc = "What to return otherwise (0 if left out)." },
+]
+returns = [{ type = "integer" }]
+see = ["ref:function/GetConvar"]
+
+[[function]]
+name = "AddEventHandler"
+sides = ["server", "legacy"]
+summary = "Calls a function each time an event of this name is raised."
+description = """
+The handler gets the event's arguments; `source` is the player it is about, or 0. A handler
+may not wait: start a thread with `CreateThread` for that. Events from players' games
+(`TriggerServerEvent`) reach only handlers of names registered with `RegisterNetEvent`. A
+resource has at most 256 handlers.
+"""
+params = [
+  { name = "name", type = "string", doc = "The event's name (`playerJoining`, `romevi:playerDied`, your own)." },
+  { name = "handler", type = "fun(...: any)", doc = "Called with the event's arguments." },
+]
+see = ["ref:function/RegisterNetEvent", "ref:function/TriggerEvent", "ref:function/CancelEvent"]
+
+[[function]]
+name = "RegisterNetEvent"
+sides = ["server", "legacy"]
+summary = "Lets an event of this name come over the network, and optionally handles it."
+description = """
+On the server: players' games (legacy client scripts) may raise it with `TriggerServerEvent`.
+In a legacy client script: the server may raise it with `TriggerClientEvent`. What a player's
+game sends is that player's word: check it before acting on it. A resource registers at most
+256 names.
+"""
+params = [
+  { name = "name", type = "string", doc = "The event's name." },
+  { name = "handler", type = "fun(...: any)", optional = true, doc = "Called as `AddEventHandler` would." },
+]
+see = ["ref:function/AddEventHandler"]
+
+[[function]]
+name = "TriggerEvent"
+sides = ["server", "legacy"]
+summary = "Raises an event for this side's own handlers: every resource's, on the server or in that game."
+description = "The arguments are sent as JSON: tables, strings, numbers, booleans and vectors."
+params = [
+  { name = "name", type = "string", doc = "The event's name." },
+  { name = "...", type = "any", variadic = true, doc = "Its arguments." },
+]
+
+[[function]]
+name = "TriggerServerEvent"
+sides = ["server", "legacy"]
+summary = "From a legacy client script: raises an event on the server, as this player."
+description = """
+The server's handlers see `source` as the player. Only events the server registered with
+`RegisterNetEvent` are handled. On the server it is an error.
+"""
+params = [
+  { name = "name", type = "string", doc = "The event's name." },
+  { name = "...", type = "any", variadic = true, doc = "Its arguments, as JSON." },
+]
+
+[[function]]
+name = "TriggerClientEvent"
+sides = ["server", "legacy"]
+summary = "From the server: raises an event in a player's game, for its legacy client scripts."
+description = """
+Only resources running legacy client scripts hear it there, and only for names they registered
+with `RegisterNetEvent`. ROME VI resources talk to players' games through natives, pages and
+in-game functions instead. In a legacy client script it is an error.
+"""
+params = [
+  { name = "name", type = "string", doc = "The event's name." },
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "...", type = "any", variadic = true, doc = "Its arguments, as JSON." },
+]
+
+[[function]]
+name = "CancelEvent"
+sides = ["server", "legacy"]
+summary = "Inside a handler: refuses what the event being handled asks for."
+description = """
+Only events that ask count it: `romevi:vehicleProposed`, `romevi:enteringVehicle` and
+`romevi:pickingUp`. When any handler cancels, the server refuses, and the player's game is told
+why. Elsewhere it changes nothing.
+"""
+see = ["ref:event/romevi:enteringVehicle", "ref:event/romevi:vehicleProposed", "ref:event/romevi:pickingUp", "ref:function/WasEventCanceled"]
+
+[[function]]
+name = "WasEventCanceled"
+sides = ["server", "legacy"]
+summary = "Inside a handler: whether a handler before it called `CancelEvent()` for this event."
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "CreateThread"
+sides = ["server", "legacy"]
+summary = "Runs a function as a thread, starting on the next tick: it may `Wait`."
+description = """
+A thread runs until its function returns. It must `Wait` regularly: a run of a thread may use at
+most 100,000 instructions between two waits. A resource has at most 128 threads.
+"""
+params = [
+  { name = "fn", type = "fun()", doc = "What the thread does." },
+]
+see = ["ref:function/Wait", "ref:function/SetTimeout"]
+examples = [
+  { title = "Do something every minute", lua = '''
+CreateThread(function()
+    while true do
+        print(('%d players online'):format(#GetPlayers()))
+        Wait(60000)
+    end
+end)
+''' },
+]
+
+[[function]]
+name = "SetTimeout"
+sides = ["server", "legacy"]
+summary = "Calls a function once, after a delay."
+params = [
+  { name = "ms", type = "integer", doc = "The delay in milliseconds." },
+  { name = "fn", type = "fun()", doc = "What to call." },
+]
+
+[[function]]
+name = "Wait"
+sides = ["server", "ingame", "legacy"]
+summary = "Inside a thread: pauses it for this many milliseconds; `Wait(0)` until the next tick or frame."
+description = """
+Only threads may wait: a function made with `CreateThread`, an in-game function, or a thread a
+handler started. Calling it in a handler is an error.
+"""
+params = [
+  { name = "ms", type = "integer", optional = true, doc = "Milliseconds, 0 if left out." },
+]
+
+[[function]]
+name = "Citizen"
+sides = ["server", "ingame", "legacy"]
+kind = "table"
+summary = "FiveM's `Citizen` table: the same functions under other names."
+
+[[function]]
+name = "Citizen.Wait"
+sides = ["server", "ingame", "legacy"]
+summary = "The same as `Wait`."
+params = [
+  { name = "ms", type = "integer", optional = true, doc = "Milliseconds, 0 if left out." },
+]
+see = ["ref:function/Wait"]
+
+[[function]]
+name = "Citizen.CreateThread"
+sides = ["server", "legacy"]
+summary = "The same as `CreateThread`."
+params = [
+  { name = "fn", type = "fun()", doc = "What the thread does." },
+]
+see = ["ref:function/CreateThread"]
+
+[[function]]
+name = "Citizen.SetTimeout"
+sides = ["server", "legacy"]
+summary = "The same as `SetTimeout`."
+params = [
+  { name = "ms", type = "integer", doc = "The delay in milliseconds." },
+  { name = "fn", type = "fun()", doc = "What to call." },
+]
+see = ["ref:function/SetTimeout"]
+
+[[function]]
+name = "Citizen.Trace"
+sides = ["server", "legacy"]
+summary = "Prints a text, without its last line break: FiveM's way of logging."
+params = [
+  { name = "text", type = "any", doc = "What to print." },
+]
+see = ["ref:function/print"]
+
+[[function]]
+name = "json"
+sides = ["server", "ingame", "legacy"]
+kind = "table"
+summary = "JSON text to and from Lua values."
+
+[[function]]
+name = "json.encode"
+sides = ["server", "ingame", "legacy"]
+summary = "A Lua value as JSON text."
+description = "Tables with keys 1 to n become arrays, others objects; a vector becomes `{x, y, z}`."
+params = [
+  { name = "value", type = "any", doc = "A table, string, number, boolean or nil." },
+]
+returns = [{ type = "string" }]
+
+[[function]]
+name = "json.decode"
+sides = ["server", "ingame", "legacy"]
+summary = "JSON text as a Lua value; an error when it is not JSON."
+description = "`null` becomes nil."
+params = [
+  { name = "text", type = "string", doc = "JSON text." },
+]
+returns = [{ type = "any" }]
+
+[[function]]
+name = "exports"
+sides = ["server", "legacy"]
+kind = "callable"
+summary = "Shares functions between resources: `exports('name', fn)` offers one, `exports.other:name(...)` calls another resource's."
+description = """
+A resource's exports are there while it runs; calling one of a resource that stopped is an
+error (`export resource stopped`). Arguments and results cross between the two resources'
+Lua states: tables are copied, functions can be called back. A resource offers at most 128.
+Depend on the resource in the manifest (`dependency 'other'`) so that it starts first.
+"""
+params = [
+  { name = "name", type = "string", doc = "The name others call it by." },
+  { name = "fn", type = "function", doc = "The function." },
+]
+luals = '''
+---@class romevi.Exports
+---@overload fun(name: string, fn: function)
+---@field [string] table<string, fun(self: any, ...: any): any>
+exports = {}
+'''
+examples = [
+  { title = "Offer a function and call it from another resource", lua = '''
+-- In resource `bank`:
+exports('balance', function(player) return 100 end)
+
+-- In another resource, whose manifest says dependency 'bank':
+local money = exports.bank:balance(source)
+''' },
+]
+
+[[function]]
+name = "LoadResourceFile"
+sides = ["server", "legacy"]
+summary = "One of this resource's files, as text; nil when it has no such file."
+description = """
+Only the resource's own files: another resource's name gives nil. On the server that is every
+file its manifest lists; in a player's game, those the game was sent (a legacy resource's
+`files` and scripts).
+"""
+params = [
+  { name = "resource", type = "string", doc = "This resource's name (`GetCurrentResourceName()`)." },
+  { name = "path", type = "string", doc = "The file's path in the resource's folder, as the manifest lists it." },
+]
+returns = [{ type = "string?" }]
+examples = [
+  { title = "Read a data file listed in `files`", lua = '''
+local items = json.decode(LoadResourceFile(GetCurrentResourceName(), 'data/items.json'))
+''' },
+]
+
+[[function]]
+name = "require"
+summary = "Runs another script of this resource once and returns what it returned."
+description = """
+Only scripts the manifest lists (`server_scripts`, `shared_scripts`, a legacy resource's
+`client_scripts`). `require('lib.util')` and `require('lib/util.lua')` are the same file.
+"""
+params = [
+  { name = "name", type = "string", doc = "The script: `module.name` or `path/file.lua`." },
+]
+returns = [{ type = "any" }]
+
+[[function]]
+name = "vector2"
+sides = ["server", "ingame", "legacy"]
+summary = "A vector of two numbers, as FiveM's: `.x`, `.y`, arithmetic, `#v` for its length."
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+]
+returns = [{ type = "vector2" }]
+
+[[function]]
+name = "vector3"
+sides = ["server", "ingame", "legacy"]
+summary = "A vector of three numbers: a place or a velocity. `#(a - b)` is the distance between two places."
+description = """
+`+ - * /` work between vectors and with numbers, `==` compares by value, `.xy` gives a
+`vector2`. Natives and `GetEntityCoords` return places as vector3. Events and JSON carry them
+as `{x, y, z}`.
+"""
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+]
+returns = [{ type = "vector3" }]
+examples = [
+  { title = "How far apart two players are", lua = '''
+local distance = #(GetEntityCoords(a) - GetEntityCoords(b))
+''' },
+]
+
+[[function]]
+name = "vector4"
+sides = ["server", "ingame", "legacy"]
+summary = "A vector of four numbers: often a place and a heading."
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "w", type = "number" },
+]
+returns = [{ type = "vector4" }]
+
+[[function]]
+name = "vec"
+sides = ["server", "ingame", "legacy"]
+summary = "A vector of as many numbers as given (2 to 4); one number is returned as it is."
+params = [
+  { name = "...", type = "number", variadic = true, doc = "One to four numbers." },
+]
+returns = [{ type = "number|vector2|vector3|vector4" }]
+
+[[function]]
+name = "vec2"
+sides = ["server", "ingame", "legacy"]
+summary = "The same as `vector2`."
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+]
+returns = [{ type = "vector2" }]
+
+[[function]]
+name = "vec3"
+sides = ["server", "ingame", "legacy"]
+summary = "The same as `vector3`."
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+]
+returns = [{ type = "vector3" }]
+
+[[function]]
+name = "vec4"
+sides = ["server", "ingame", "legacy"]
+summary = "The same as `vector4`."
+params = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "w", type = "number" },
+]
+returns = [{ type = "vector4" }]
+
+[[function]]
+name = "quat"
+sides = ["server", "ingame", "legacy"]
+summary = "A quaternion, as a vector4 written w first."
+params = [
+  { name = "w", type = "number" },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+]
+returns = [{ type = "vector4" }]
+
+[[function]]
+name = "norm"
+sides = ["server", "ingame", "legacy"]
+summary = "The vector of length 1 pointing the same way."
+params = [
+  { name = "v", type = "vector2|vector3|vector4" },
+]
+returns = [{ type = "vector2|vector3|vector4" }]
+
+[[class]]
+name = "vector2"
+sides = ["server", "ingame", "legacy"]
+summary = "Two numbers. Made by `vector2` and `vec2`."
+fields = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+]
+luals = '''
+---@operator add(vector2): vector2
+---@operator sub(vector2): vector2
+---@operator mul(number): vector2
+---@operator div(number): vector2
+---@operator unm: vector2
+---@operator len: number
+'''
+
+[[class]]
+name = "vector3"
+sides = ["server", "ingame", "legacy"]
+summary = "Three numbers: a place, an offset or a velocity. Made by `vector3` and `vec3`, and returned by natives."
+fields = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "xy", type = "vector2", doc = "Its first two numbers." },
+]
+luals = '''
+---@operator add(vector3): vector3
+---@operator sub(vector3): vector3
+---@operator mul(number): vector3
+---@operator div(number): vector3
+---@operator unm: vector3
+---@operator len: number
+'''
+
+[[class]]
+name = "vector4"
+sides = ["server", "ingame", "legacy"]
+summary = "Four numbers. Made by `vector4`, `vec4` and `quat`."
+fields = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "w", type = "number" },
+  { name = "xy", type = "vector2", doc = "Its first two numbers." },
+  { name = "xyz", type = "vector3", doc = "Its first three numbers." },
+]
+luals = '''
+---@operator add(vector4): vector4
+---@operator sub(vector4): vector4
+---@operator mul(number): vector4
+---@operator div(number): vector4
+---@operator unm: vector4
+---@operator len: number
+'''

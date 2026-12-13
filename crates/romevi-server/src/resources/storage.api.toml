@@ -1,0 +1,127 @@
+# The game mode, KVP storage and SQL every server script gets, from storage.rs. Checked
+# against the code by crates/romevi-api.
+
+[[function]]
+name = "GetGameMode"
+summary = "The server's game mode: `free-roam`."
+returns = [{ type = "string" }]
+
+[[function]]
+name = "SetResourceKvp"
+summary = "Saves a text under a key, for this resource, in `db/framework.sqlite`."
+description = "Kept across restarts. Each resource has its own keys."
+params = [
+  { name = "key", type = "string", doc = "Up to 128 bytes." },
+  { name = "value", type = "string", doc = "Up to 64 KiB; `json.encode` a table." },
+]
+see = ["ref:function/GetResourceKvp"]
+examples = [
+  { title = "Keep a table across restarts", lua = '''
+SetResourceKvp('parked', json.encode(cars))
+local saved = json.decode(GetResourceKvp('parked') or '[]')
+''' },
+]
+
+[[function]]
+name = "GetResourceKvp"
+summary = "What `SetResourceKvp` saved under a key; nil when nothing is."
+params = [
+  { name = "key", type = "string" },
+]
+returns = [{ type = "string?" }]
+
+[[function]]
+name = "MySQL"
+kind = "table"
+summary = "SQL on the resources' SQLite database (`db/framework.sqlite`), in oxmysql's words."
+description = """
+Queries take `?` placeholders and a list of values. There is no MySQL server: the statements are
+SQLite's. A statement may run 100 ms and return 4096 rows; blobs, attaching other databases,
+pragmas and loading extensions are refused.
+"""
+
+[[function]]
+name = "MySQL.query"
+kind = "callable"
+summary = "Runs a query and returns its rows, as a list of tables by column name."
+description = "`MySQL.query.await(...)` is the same; a callback, if given, also gets the rows."
+params = [
+  { name = "query", type = "string", doc = "SQL, up to 64 KiB, with `?` placeholders." },
+  { name = "params", type = "table", optional = true, doc = "The values for the placeholders, in order." },
+  { name = "callback", type = "fun(rows: table[])", optional = true },
+]
+returns = [{ type = "table[]" }]
+luals = '''
+---@class romevi.MySQLQuery
+---@overload fun(query: string, params?: any[], callback?: fun(rows: table[])): table[]
+---@field await fun(query: string, params?: any[]): table[]
+MySQL.query = {}
+'''
+examples = [
+  { title = "Read rows", lua = '''
+local rows = MySQL.query.await('SELECT name, money FROM characters WHERE account = ?', { account })
+for _, row in ipairs(rows) do print(row.name, row.money) end
+''' },
+]
+
+[[function]]
+name = "MySQL.insert"
+kind = "callable"
+summary = "Runs an INSERT and returns the new row's id."
+description = "`MySQL.insert.await(...)` is the same."
+params = [
+  { name = "query", type = "string", doc = "SQL with `?` placeholders." },
+  { name = "params", type = "table", optional = true },
+  { name = "callback", type = "fun(id: integer)", optional = true },
+]
+returns = [{ type = "integer" }]
+luals = '''
+---@class romevi.MySQLInsert
+---@overload fun(query: string, params?: any[], callback?: fun(id: integer)): integer
+---@field await fun(query: string, params?: any[]): integer
+MySQL.insert = {}
+'''
+
+[[function]]
+name = "MySQL.scalar"
+kind = "callable"
+summary = "Runs a query and returns the first column of its first row (nil when there is none)."
+description = "`MySQL.scalar.await(...)` is the same."
+params = [
+  { name = "query", type = "string", doc = "SQL with `?` placeholders." },
+  { name = "params", type = "table", optional = true },
+  { name = "callback", type = "fun(value: any)", optional = true },
+]
+returns = [{ type = "any" }]
+luals = '''
+---@class romevi.MySQLScalar
+---@overload fun(query: string, params?: any[], callback?: fun(value: any)): any
+---@field await fun(query: string, params?: any[]): any
+MySQL.scalar = {}
+'''
+
+[[function]]
+name = "MySQL.update"
+kind = "callable"
+summary = "Runs an UPDATE or DELETE and returns how many rows it changed."
+description = "`MySQL.update.await(...)` is the same."
+params = [
+  { name = "query", type = "string", doc = "SQL with `?` placeholders." },
+  { name = "params", type = "table", optional = true },
+  { name = "callback", type = "fun(changed: integer)", optional = true },
+]
+returns = [{ type = "integer" }]
+luals = '''
+---@class romevi.MySQLUpdate
+---@overload fun(query: string, params?: any[], callback?: fun(changed: integer)): integer
+---@field await fun(query: string, params?: any[]): integer
+MySQL.update = {}
+'''
+
+[[function]]
+name = "MySQL.transaction"
+summary = "Runs statements together: all of them, or none if one fails."
+params = [
+  { name = "statements", type = "{ query: string, values: any[] }[]", doc = "Up to 64 statements, each a `query` and its `values`." },
+]
+returns = [{ type = "boolean", doc = "true; a failure is an error." }]

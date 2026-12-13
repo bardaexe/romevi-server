@@ -1,0 +1,20 @@
+# More code examples for the Lua functions, in bulk: one table per function, keyed by its id
+# (`ref:function/Name`, `ref:ingame/Name`, `ref:legacy/Name`, as docs/api/romevi-api.json
+# lists them), holding a list of { title, lua }. They are added after the examples the
+# function's own `*.api.toml` entry gives. A key that is no function's id, or Lua that does not
+# compile, fails `cargo run -p romevi-api` and the crate's test.
+#
+# Style: server scripts unless the id says otherwise; `source` is the player in handlers;
+# natives through `InvokeNative(player, ...)` or in-game functions. Short and complete: what a
+# reader copies.
+
+[["ref:function/TriggerEvent"]]
+title = "Tell other resources a player bought something"
+lua = '''
+TriggerEvent('shop:bought', source, 'water', 2)
+
+-- In another resource:
+AddEventHandler('shop:bought', function(player, item, count)
+    print(('%s bought %d %s'):format(GetPlayerName(player), count, item))
+end)
+'''

@@ -1,0 +1,31 @@
+# Principals: who an ACE names (ace.rs). crates/romevi-api checks each is written as the
+# server's own `add_principal` takes it, and that the two the code names (group.admin,
+# builtin.everyone) are here.
+
+[[principal]]
+name = "player.<id>"
+summary = "A player, by their server id, while they are on."
+
+[[principal]]
+name = "identifier.account:<id>"
+summary = "A player's portal account, as `GetPlayerIdentifiers` gives it: the same on every server. Put admins here."
+
+[[principal]]
+name = "identifier.romevi:<profile>"
+summary = "A player's ROME VI profile, as `GetPlayerIdentifiers` gives it."
+
+[[principal]]
+name = "resource.<name>"
+summary = "A resource: what its `ExecuteCommand` runs as."
+
+[[principal]]
+name = "group.<name>"
+summary = "Any group you make up; members join with `add_principal`."
+
+[[principal]]
+name = "group.admin"
+summary = "Admins: the server's owner is always in it, and every server starts with `add_ace group.admin command allow`."
+
+[[principal]]
+name = "builtin.everyone"
+summary = "Everyone."

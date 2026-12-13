@@ -18,6 +18,8 @@ mod runtime;
 mod sandbox;
 mod scheduler;
 mod spec;
+#[doc(hidden)]
+pub mod surface;
 pub use api::COMMAND_EVENT;
 pub use blasts::Blast;
 pub use commands::refusal;

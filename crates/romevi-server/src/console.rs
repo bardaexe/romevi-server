@@ -82,7 +82,7 @@ fn spec(help: &str, params: Vec<CommandParam>) -> CommandSpec {
 }
 
 /// Settings server.cfg holds that only change with a restart.
-const RESTART_SETTINGS: [&str; 8] = [
+pub(crate) const RESTART_SETTINGS: [&str; 8] = [
     "license_key",
     "endpoint_add_tcp",
     "endpoint_add_udp",
@@ -1021,7 +1021,8 @@ fn admin(shared: &Shared, action: &str, account: &str) {
 }
 
 /// server.cfg lines that only mean something when the server starts.
-const START_ONLY: [&str; 3] = ["endpoint_add_tcp", "endpoint_add_udp", "add_blocked_name"];
+pub(crate) const START_ONLY: [&str; 3] =
+    ["endpoint_add_tcp", "endpoint_add_udp", "add_blocked_name"];
 
 thread_local! {
     /// How deep `exec` runs files that `exec` others: a file cannot run itself forever.

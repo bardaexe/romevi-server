@@ -1,0 +1,87 @@
+---
+title: Troubleshooting
+description: What to do when the game will not start, crashes, or will not join, on Windows and on Linux, and how to send a problem report.
+audience: players
+order: 8
+section: Help
+---
+
+# Troubleshooting
+
+## First checks
+
+1. **Is the launcher up to date?** Settings › General › Updates › **Check now**.
+2. **Is the build up to date?** On its page, ⋮ › **Check for updates**.
+3. **Are your game files found?** Settings › Game and tools › Game files should say **All game
+   files found**. "The drive with your game files is not connected" means the folder is on a
+   drive that is not plugged in.
+4. **Are you signed in?** Settings › Account should say "Signed in as" and your name.
+
+## The game will not start
+
+- **Nothing happens on Join.** Make sure a build is installed and selected: press **Play** on a
+  channel, then **Join** a server.
+- **A build behaves strangely after an update.** ⋮ › **Reinstall** downloads it again. Your saves
+  stay.
+
+## The game crashes
+
+- **Right after the loading screen, with 0x887A0005, on an NVIDIA card.** In the build's own
+  settings on its page, **NVIDIA shader heap** › **Set** raises the driver's shader heap for that
+  build. Windows asks for administrator rights once.
+- **Out of memory, on a 16 GB PC.** **Memory saver**, in the same place, gives idle memory back to
+  the system sooner. "Very light" also caps textures, for 8 GB graphics cards. **Lower stream
+  budget** helps a graphics card whose memory fills up.
+- **The game closes at once with exit code 70.** ROME VI's own memory for game calls ran out.
+  That is a bug in ROME VI: send a problem report.
+- **Only on one server.** A server can run anything its resources ask of your game. Try another
+  server; if the crash only happens on that one, tell its owner.
+
+## Joining fails
+
+The message says why. [Joining a server](joining.md#when-joining-fails) lists each one and what
+to do.
+
+If you are dropped as soon as you close the launcher: that is expected. **The launcher must stay
+open** while you play online.
+
+## On Linux
+
+ROME VI's builds are Windows programs. The launcher starts them through Proton or Wine.
+
+1. Open **Settings › Game and tools › Windows builds**.
+2. Under **Run Windows builds with**, choose **Proton**. It turns the game's DirectX 12 into
+   Vulkan with vkd3d-proton.
+3. With plain Wine instead, install vkd3d-proton and DXVK in its prefix.
+
+Things that differ under Proton or Wine:
+
+- Pages that play MP4 video may show no picture: Proton and Wine often lack Windows' H.264
+  decoder. Servers that use WebM video are not affected.
+- Some of Windows' extra protections around server pages are not there; ROME VI's own rules still
+  apply.
+
+## Logs
+
+- **The launcher's job logs** (install, update, play): `%LOCALAPPDATA%\romevi\logs`.
+- **The game's ROME VI log**: `framework.log`, in the build's folder under
+  `framework\home\`. Open the build's folder with ⋮ › **Show in folder**.
+
+Server staff may ask for `framework.log` when a server's page or script misbehaves in your game.
+
+## Send a problem report
+
+When an install, update or game session fails, the build's activity shows **Report this
+problem**. "Names and folders are removed from the log, and you read the report before anything
+is sent."
+
+1. Press it, and add what you did and what you expected (optional).
+2. Read what will be sent.
+3. Press **Send report**. It becomes a support ticket: "Report sent as ticket #…".
+
+Staff answer on the portal, under **Support**.
+
+## Still stuck
+
+Open a ticket from the portal's **Support** page, with what you did, what happened, and your
+`framework.log` if the game was running.

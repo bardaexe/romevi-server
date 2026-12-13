@@ -21,6 +21,33 @@ mod storage;
 mod tests;
 mod vehicles;
 
+/// What a server script sees (`crate::surface`): the globals of the resource `probe` in `root`,
+/// started as the server starts resources, with `world`'s entity functions.
+pub(crate) fn surface(
+    root: PathBuf,
+    database: PathBuf,
+    world: Weak<Shared>,
+) -> anyhow::Result<Vec<romevi_script::surface::Global>> {
+    let probe = romevi_script::surface::PROBE.to_owned();
+    let mut host = host::Host::with_assets(
+        root,
+        database,
+        vec![probe.clone()],
+        Assets::new(),
+        Some(world),
+    )?;
+    if let Some((_, why)) = host.failed.first() {
+        anyhow::bail!("the probe resource did not start: {why}");
+    }
+    let globals = host
+        .runtime
+        .surface(&probe)
+        .ok_or_else(|| anyhow::anyhow!("the probe resource is not running"))?
+        .map_err(|error| anyhow::anyhow!("{error}"));
+    host.stop_all();
+    globals
+}
+
 enum Request {
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     Console(String),

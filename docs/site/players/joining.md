@@ -1,0 +1,68 @@
+---
+title: Joining a server
+description: Find a server, join it, open server links from the web, and what each refusal message means.
+audience: players
+order: 4
+section: Playing
+---
+
+# Joining a server
+
+## The server list
+
+Open **SERVERS**. The **Server list** shows "every listed server that is online now", with how
+many play on each.
+
+- **Search servers** filters by name.
+- The tags beside the search (roleplay, racing, …) filter by kind.
+- Each row has the server's name, its owner, its tags, its players and slots, and **Join**. A
+  full server shows **Full**.
+
+Click a server's name to open its page: its description, **Players**, **24-hour peak**,
+**Upvotes**, **Region**, how long it has been **Online**, **Copy link** to share it, and
+**Open in browser** for its page on the portal.
+
+## Join
+
+1. Make sure a build is selected (press **Play** on a channel first: see
+   [Builds and channels](builds-and-channels.md)).
+2. Press **Join**. The launcher says "Starting ROME VI…" and starts the game.
+3. The game loads as usual. Once you are in control, ROME VI ends the game's story and the
+   server puts you in its world.
+
+**Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
+
+## Links from the web
+
+A server's page on the portal can open the launcher. The launcher asks first: "Join *name*?",
+with **Join** and **Not now**. Nothing starts until you press Join.
+
+## Your name in the game
+
+Your in-game name is made from your nickname on the portal: letters, digits, `-` and `_`, up to
+20 characters, with spaces turned into `_`. When nothing usable is left, or the server blocks a
+word in it, you are called `Player`. When someone on the server already has your name, a number
+is added to yours. Change your nickname on the portal's **Profile** page.
+
+## Leaving
+
+Quit the game. You can join another server from the list.
+
+## When joining fails
+
+The game or the launcher says why:
+
+| Message | What to do |
+| --- | --- |
+| the server is full | Try again later, or another server |
+| incompatible session protocol | Your build and the server's are different versions. Use the build the server asks for, usually Release, and update it |
+| Keep launcher open to play online. | Open the launcher again and join from it |
+| the sign-in ticket is not valid or has expired | Join again from the launcher. If it keeps happening, sign out and in again in Settings › Account |
+| You were removed from this server by an administrator. | You were kicked. You may join again unless banned |
+| This account is banned from this server. | Only that server's staff can lift it |
+| Your game did not leave the story for free roam. Restart it from the launcher. | The game took too long to reach free roam. Close it and join again |
+| script resource is unavailable | The server is restarting something. Try again in a moment |
+| script event rate exceeded | Your game sent the server too much at once. Join again |
+
+A server that does not show up in the list is not running, not listed by its owner, or cannot
+reach ROME VI. Only its owner can fix that.

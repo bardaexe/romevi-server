@@ -1,0 +1,291 @@
+---
+title: server.cfg, command by command
+description: Every server.cfg command, grouped by topic, with its range, default and an example.
+audience: owners
+order: 3
+section: Configuration
+---
+
+# server.cfg, command by command
+
+`server.cfg` is the only place a ROME VI server is configured. One command per line, as on
+FiveM. There are no environment variables, no other settings files and no command-line
+options: if a server does something, a line in `server.cfg` (or a file it `exec`s) says so.
+
+The console takes the same commands while the server runs. Some take effect at once; a few
+are read only at start, and the table for each topic says which.
+
+## How the file works
+
+```cfg
+# A comment starts with #.
+sv_hostname "Leonida Freeroam"     # a command, then its value
+set population_traffic 0.6         # `set <name> <value>` for a setting
+exec permissions.cfg               # run another file in the same folder
+ensure chat                        # start a resource
+```
+
+- Lines run from top to bottom. `ensure` lines start resources in that order, after their
+  dependencies.
+- A value with spaces goes in double quotes.
+- A value out of its range **stops the server at start**, naming the line and what the
+  setting takes, for example `hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`.
+  On the console the same mistake is refused and the old value stays.
+- An unknown command stops the server with `unsupported directive; see server.cfg.example`.
+- `unset <name>` on the console puts a setting back to its default.
+
+Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
+means change it in `server.cfg` and restart the server.
+
+## Identity
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`sv_hostname "name"`](ref:command/sv_hostname) | The server's name on the console and in `status`, up to 64 characters | live, as `hostname` |
+| [`set license_key "romevi_sk_..."`](ref:setting/license_key) | The license key from the portal. Required | restart |
+| [`add_blocked_name word`](ref:command/add_blocked_name) | A word player names may not contain, besides the built-in ones. One line per word | restart |
+
+```cfg
+sv_hostname "Leonida Freeroam (EU)"
+set license_key "romevi_sk_..."
+add_blocked_name admin
+add_blocked_name moderator
+```
+
+`sv_hostname` does **not** change what players see. The name in the server list, the
+description, tags, country, logo and banner are set on the portal, on your server's page.
+Older lines for them (`sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner`,
+`sets`) are skipped with a note.
+
+The license key is never printed in the log. Any variable whose name contains `key`,
+`secret`, `token`, `password` or `connection_string` is hidden from the console too.
+
+## Endpoints
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`endpoint_add_tcp "ip:port"`](ref:command/endpoint_add_tcp) | Where the server listens for TCP. One only | restart |
+| [`endpoint_add_udp "ip:port"`](ref:command/endpoint_add_udp) | Where it listens for UDP (movement and the shared world). One only; optional | restart |
+| [`set directory_endpoint "ip:port"`](ref:setting/directory_endpoint) | A separate server directory to advertise to, besides the portal | restart |
+
+```cfg
+endpoint_add_tcp "0.0.0.0:46060"
+endpoint_add_udp "0.0.0.0:46060"
+```
+
+`0.0.0.0` listens on every address of the machine. `127.0.0.1` listens on your own PC only,
+which is the safe default of the example file. A second `endpoint_add_tcp` line stops the
+server with `multiple TCP endpoints are not supported`.
+
+Without `endpoint_add_udp` the server works over TCP alone. With it, the game asks for the
+UDP lane over TCP, and falls back to TCP by itself after three seconds without UDP.
+
+Three more settings exist only for ROME VI's own central host, which serves the server list
+and the launcher's downloads: `set master_directory on|off`, `set launcher_files "folder"` and
+`set game_files "folder"`. A community server does not need them.
+
+## Players
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 2 to 128. 8 when not set. Your portal plan may allow fewer | live, as `maxclients` |
+| [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set | live, as `voice_radius` |
+
+```cfg
+sv_maxclients 32
+set voice_radius 30
+```
+
+What more players cost the server is measured under [Population](#population).
+
+## World
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`set world_weather hash`](ref:setting/world_weather) | The weather at start, as the game's weather hash (a number). `0` or not set: the game's own weather | restart |
+
+Every player's game follows the server's clock and weather. The clock runs 30 times faster
+than real time and is saved in `db/world.sqlite`. Every game also has the police turned off:
+there is no wanted level on a ROME VI server.
+
+The valid weather hashes of GTA VI are not listed in these guides yet.
+
+## Population
+
+How many pedestrians and cars fill the streets, and how the shared streets are shared.
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set population_crowd n`](ref:setting/population_crowd) | Pedestrians, 0 to 1.5. 1 is the game's own density | 1 | live |
+| [`set population_traffic n`](ref:setting/population_traffic) | Traffic, 0 to 1.5 | 1 | live |
+| [`set street_cell_peds n`](ref:setting/street_cell_peds) | Shared pedestrians a 128 m square of the map may hold, 0 to 64 | 12 | live |
+| [`set street_cell_vehicles n`](ref:setting/street_cell_vehicles) | Shared cars a square may hold, 0 to 64 | 8 | live |
+| [`set street_player_peds n`](ref:setting/street_player_peds) | Shared pedestrians one player's game may simulate, 0 to 256 | 48 | live |
+| [`set street_player_vehicles n`](ref:setting/street_player_vehicles) | Shared cars one player's game may simulate, 0 to 256 | 32 | live |
+
+```cfg
+# Quieter streets: half the pedestrians, 60% of the traffic.
+set population_crowd 0.5
+set population_traffic 0.6
+```
+
+On your server these replace each player's own density setting. A change reaches every game
+within a few seconds.
+
+**Shared streets.** Every player sees the same pedestrians and traffic. The players' own
+games make them, at your densities, and the server shares them, so two players standing
+together see one crowd, not two. The cell limits are scaled by `population_crowd` and
+`population_traffic`. Setting **both** cell limits to 0 turns sharing off: each game's
+streets are its own again. The server holds at most 2048 street entities in all, half of the
+world's 4096, so resources keep room.
+
+The shared streets have **not been tried in the game yet**.
+
+What it costs, measured on loopback with simulated players (one desktop CPU core counted; the
+work is spread over the CPU's cores):
+
+| Players | Spread | Of one core | Sent to each player |
+| --- | --- | --- | --- |
+| 8 | groups of 4, far apart | 2.7 % | 16.3 KB/s |
+| 32 | groups of 4 | 12.8 % | 17.5 KB/s |
+| 64 | groups of 4 | 22.8 % | 17.1 KB/s |
+| 128 | groups of 4 | 39.0 % | 14.4 KB/s |
+| 128 | all within 100 m | 41.9 % | 21.9 KB/s |
+
+What one player receives levels off near 22 KB/s however many are near. The console's
+`status` shows what synchronisation costs on your own server, and how much of it holds the
+world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % of the time).
+
+## Fights
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set hit_rewind_ms n`](ref:setting/hit_rewind_ms) | How far back the server looks when it judges a shot, 0 to 1000 ms | 200 | live |
+
+The server is the referee. When a player shoots, the server judges the hit against where the
+target was when the shooter saw it, looking back at most this far. A higher value is fairer to
+players on slow connections, and gives a target less time to get behind cover. Your resources
+set the rest of the rules (damage, teams, safe zones); see the developer guide's
+[Fights and damage](../developers/fights.md).
+
+```cfg
+set hit_rewind_ms 250
+```
+
+## Vehicles and entities
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
+| [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
+| [`set resource_entity_limit n`](ref:setting/resource_entity_limit) | Vehicles, peds and objects one resource may have at once, 0 to 4096 | 1024 | live |
+| [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
+
+```cfg
+set vehicle_abandon_seconds 900
+set resource_entity_limit 512
+```
+
+A vehicle is abandoned when nobody sits in it and no player is within 300 m. The server holds
+at most 4096 entities in all, and keeps no vehicle across a restart: saving cars is a
+resource's job.
+
+## Telemetry
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set telemetry on\|off`](ref:setting/telemetry) | Players' gameplay telemetry to the ROME VI portal | on | live |
+
+```cfg
+set telemetry off
+```
+
+With telemetry on, each player's game records what the player does and sends it straight to
+the portal, never through your server. You cannot read it, redirect it or add to it. With it
+off, nothing is recorded for your server. See the player's view in
+[Privacy and telemetry](../players/privacy.md).
+
+## Logging
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set verbosity level`](ref:setting/verbosity) | How much the log shows: `error`, `warn`, `info`, `debug` or `trace` | `info` | live, as `verbosity` |
+
+```cfg
+set verbosity debug
+```
+
+On the console, `verbosity debug resource` raises one topic only, and `verbosity default
+resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
+`script`, `hook`, `event`, `command` and `setting`. See [The console](console.md).
+
+## Resources and permissions
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`ensure name`](ref:command/ensure) | Start a resource, or a whole `[category]` | live |
+| [`start name`](ref:command/start) | The same at start; on the console it refuses a resource that already runs | live |
+| [`exec file.cfg`](ref:command/exec) | Run another file in server.cfg's folder, line by line | live |
+| [`add_ace`](ref:command/add_ace), [`remove_ace`](ref:command/remove_ace), [`add_principal`](ref:command/add_principal), [`remove_principal`](ref:command/remove_principal) | Permissions | live, until the server stops |
+
+`server.cfg` is the only start list: a server with no `ensure` lines starts with no
+resources. See [Resources](resources.md) and [Permissions](permissions.md).
+
+## Variables for your resources
+
+Any other `set` line is a **variable** your resources read with
+[`GetConvar`](ref:function/GetConvar) and [`GetConvarInt`](ref:function/GetConvarInt):
+
+```cfg
+set chat_max_length 200
+set shop_currency "dollars"
+```
+
+A name is up to 64 letters, digits, `_`, `-`, `.` or `:`; a value up to 1024 characters on
+one line; at most 256 variables. Values are never written to the log. The settings above
+(such as `population_crowd`) can be read the same way.
+
+## Lines that are gone
+
+These once did something and now stop the server with
+`<name> is no longer a server.cfg setting; see server.cfg.example`: `portal_url`,
+`public_game_port`, `resources_path`, `require_launcher`, `accounts_database`,
+`script_database`, `world_database`, `game_mode`, `story_host_profiles`.
+
+`set world_population` is ignored with a warning: the old shared population left with
+protocol 12. Remove the line.
+
+Earlier builds of the program also took options such as `--listen`, `--capacity` or
+`--name`. They are gone: each is a `server.cfg` command above.
+
+## A complete example
+
+```cfg
+# Identity
+sv_hostname "Leonida Freeroam (EU)"
+set license_key "romevi_sk_..."
+
+# Endpoints
+endpoint_add_tcp "0.0.0.0:46060"
+endpoint_add_udp "0.0.0.0:46060"
+
+# Players
+sv_maxclients 32
+set voice_radius 30
+
+# World and population
+set population_crowd 0.8
+set population_traffic 0.8
+
+# Fights and entities
+set hit_rewind_ms 200
+set vehicle_abandon_seconds 600
+
+# Logging
+set verbosity info
+
+# Permissions, then resources
+exec permissions.cfg
+ensure [core]
+ensure [gameplay]
+```

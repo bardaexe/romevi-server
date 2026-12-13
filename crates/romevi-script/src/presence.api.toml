@@ -1,0 +1,88 @@
+# Discord Rich Presence from server scripts, from presence.rs. Checked against the code by
+# crates/romevi-api.
+
+[[function]]
+name = "SetDiscordAppId"
+summary = "Your own Discord application: its name shows as \"Playing ...\", and the images name its assets."
+description = """
+For one player or everyone (-1), now and later. A player's own values win over everyone's;
+between resources, the later name in alphabetical order wins a field both set. `nil` or `\"\"`
+clears it. Upload your images under Rich Presence › Art Assets of the application.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "id", type = "string?", doc = "The application's id: 17 to 20 digits." },
+]
+see = ["ref:function/SetRichPresence"]
+
+[[function]]
+name = "SetDiscordRichPresenceDetails"
+summary = "The first line of the player's Discord profile (default: the server's name)."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "text", type = "string?", doc = "2 to 128 characters, no control characters; nil clears it." },
+]
+
+[[function]]
+name = "SetRichPresence"
+summary = "The second line of the player's Discord profile (default: \"Playing online\")."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "text", type = "string?", doc = "2 to 128 characters; nil clears it." },
+]
+examples = [
+  { title = "A job on the player's profile", lua = '''
+AddEventHandler('job:changed', function(player, job)
+    SetRichPresence(player, 'On duty: ' .. job)
+end)
+''' },
+]
+
+[[function]]
+name = "SetDiscordRichPresenceAsset"
+summary = "The large image: an asset key of the application, or an `https://` image address."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "key", type = "string?", doc = "Letters, digits, `_`, `-`, `.`, or an https address; at most 256 characters." },
+]
+
+[[function]]
+name = "SetDiscordRichPresenceAssetText"
+summary = "The large image's hover text."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "text", type = "string?", doc = "2 to 128 characters." },
+]
+
+[[function]]
+name = "SetDiscordRichPresenceAssetSmall"
+summary = "The small image: an asset key or an `https://` address."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "key", type = "string?" },
+]
+
+[[function]]
+name = "SetDiscordRichPresenceAssetSmallText"
+summary = "The small image's hover text."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "text", type = "string?", doc = "2 to 128 characters." },
+]
+
+[[function]]
+name = "SetDiscordRichPresenceAction"
+summary = "A button under the presence: a label and an `https://` address. Discord shows buttons to others, never to the player."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1 for everyone." },
+  { name = "index", type = "integer", doc = "0 or 1." },
+  { name = "label", type = "string?", doc = "1 to 32 characters; nil with a nil url removes the button." },
+  { name = "url", type = "string?", doc = "`https://`, at most 512 characters." },
+]
+
+[[function]]
+name = "ClearDiscordRichPresence"
+summary = "Removes everything this resource set for a player (or for everyone, -1)."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id, or -1." },
+]
