@@ -103,8 +103,9 @@ without it, and removes a player whose game has not reported it within 5 minutes
 
 ## Making peds and vehicles
 
-The game has no `CREATE_PED`. Its scripts create entities with async natives that return a
-task; the entity is in the task once the game finishes it, some frames later.
+The game has no `CREATE_PED`, no `CREATE_OBJECT` that gives an object, and no
+`GIVE_WEAPON_TO_PED`. Its scripts create entities, and give items, with async natives that
+return a task; the entity is in the task once the game finishes it, some frames later.
 `romevi-game/src/spawn.rs` does it the way vicehook found for this build (MIT, Ethan Aldrich:
 `external/vicehook`, `docs/SPAWNING.md` and `src/spawn.cpp`):
 
@@ -116,6 +117,14 @@ task; the entity is in the task once the game finishes it, some frames later.
   (model at `+0x00`, `-1` at `+0x1C`, position at `+0x20`, heading at `+0x30`, flags `0x10100`
   at `+0x38`, `-1.0` at `+0x54`), a cancel token (0), and the token for the vehicle task type
   (`0xB160382E3F59FF92`).
+- `VI_CREATE_OBJECT_ASYNC` (`0xB5D931480F975EE7`, `+0x4C129C0`), 11 cells: the model key,
+  position, `0, 1`, an unread cell, `0, 0, 0`, a cancel token (0), and the token for the object
+  task type (`0x5A67CA801EB43EC7`).
+- `VI_GIVE_ITEM_TO_PED_ASYNC` (`0xF6B90B9A3B4F8493`, `+0x4A87F20`), 10 cells: the ped, a
+  48-byte request in six cells (item key at `+0x10`, mode 2 at `+0x18`, amount -1 at `+0x1C`,
+  reason `joaat("Default")` at `+0x24`, the rest 0), a cancel token (0), and the token for the
+  give task type (`0x8DD851918FCDCCA4`). A weapon's key is the hash of its upper-case
+  `WEAPONSPEC_` name. The task holds no entity: its error at `+0x20` is 0 when given.
 - The token: the thread's TLS array (`gs:[0x58]`) holds the game's block in one slot (searched,
   0 to 127, then kept); its script context is at block `+0x1478`, and the context's method at
   vtable `+0x20` gives the running program. The program's type ranges are 24-byte entries
@@ -136,4 +145,7 @@ its records, which vicehook's scripts did. If it does not, stand-ins are not mad
 says `this script program has no create task type`.
 
 Stand-ins are deleted with `DELETE_ENTITY`, which takes the entity by address: the DLL passes it
-the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`).
+the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`). The one
+animation native, `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)`, is called the same way, with
+the framework's own 0x90-byte block (`spawn::ScriptedAnim`; its fields are in
+[NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)).

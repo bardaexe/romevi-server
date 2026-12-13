@@ -394,7 +394,7 @@ set ped_dead_remove_seconds 60
 | `GetPedArmour(ped)` / `SetPedArmour(ped, armour)` | Its armour (0 to 1000) |
 | `SetEntityInvincible(ped, on)` / `GetEntityInvincible(ped)` | No hit is taken on it |
 | `IsPedDeadOrDying(entity)` / `IsEntityDead(entity)` | Dead (a ped, or a player by id) |
-| `GiveWeaponToPed(ped, weapon)` / `RemoveAllPedWeapons(ped)` / `RemoveWeaponFromPed(ped, weapon)` / `GetSelectedPedWeapon(ped)` | The weapon it holds (one; ammunition arguments are ignored) |
+| `GiveWeaponToPed(ped, weapon)` / `RemoveAllPedWeapons(ped)` / `RemoveWeaponFromPed(ped, weapon)` / `GetSelectedPedWeapon(ped)` | The weapon it holds (one; ammunition arguments are ignored). The game knows a weapon by its `WEAPONSPEC_` name's hash (`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names; a weapon taken away stays with the ped in the games |
 | `FreezeEntityPosition(entity, on)` / `IsEntityPositionFrozen(entity)` | A ped that does not move, or a prop nobody simulates |
 | `AddRelationshipGroup(name)` | `true` and the group's hash (`GetHashKey(name)`) |
 | `SetRelationshipBetweenGroups(relation, group, other)` / `ClearRelationshipBetweenGroups(relation, group, other)` / `GetRelationshipBetweenGroups(group, other)` | How `group` feels about `other`: 0 companion, 1 respect, 2 like, 3 neutral, 4 dislike, 5 hate (255 none); players are in `GetHashKey('PLAYER')` |
@@ -406,7 +406,7 @@ set ped_dead_remove_seconds 60
 | `TaskEnterVehicle(ped, vehicle, timeout, seat)` | The seat is its at once (refused when taken); it gets in |
 | `TaskLeaveVehicle(ped, vehicle, flags)` | It gives the seat up and gets out (a player's id: as for vehicles) |
 | `SetPedIntoVehicle(ped, vehicle, seat)` | Seated at once (a player's id: as for vehicles) |
-| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation (see below) |
+| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation of the game's: dictionary and clip names, GTA V's flags (looping 1, hold the last frame 2, secondary 32 and others of the same name; upper body 16 is not available), and a duration in ms (-1: the clip's own length). The blends are the game's own |
 | `TaskCombatPed(ped, target)` | It fights a player (by id) or a ped |
 | `GetPedTask(ped)` | Its task's name, number, and whether it ended |
 | `CreateObject(model, x, y, z)` / `CreateObjectNoOffset(...)` | A physical prop |
@@ -441,9 +441,9 @@ hate players), a door locked until the last guard falls, and two pickups nobody 
 a guard stands; `/compound` sets it up again. Its coordinates and the door's model are
 placeholders: set them for a place in the map.
 
-**What is not done in the game yet.** This build's table has no native to give a ped a weapon
-(the weapon is selected only if the ped has it), none a script can start an animation with by
-name (an animation task ends at once in the game), and relationship groups are applied between
+**What is not done in the game yet.** A ped's weapon is given with the game's own give task
+and an animation played with its one animation native, whose argument block is mapped from the
+game's code (docs/design/NATIVES-TRACED.md). Relationship groups are applied between
 existing groups only (the game's `ADD_RELATIONSHIP_GROUP` takes its name in a form the framework
 cannot pass). The game side of the door system (adding the door by its hash, model and place,
 and locking it) is being traced with the game's natives; until it is, a game finds the door by

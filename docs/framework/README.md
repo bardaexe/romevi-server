@@ -173,21 +173,27 @@ in the door system).
   A ped this game simulates takes the server's state up on a new generation (place, health,
   armour), starts each new task number once (`TASK_STAND_STILL`, `TASK_WANDER_STANDARD`,
   `TASK_GO_TO_COORD_ANY_MEANS`, `TASK_FOLLOW_TO_OFFSET_OF_ENTITY`, `TASK_ENTER_VEHICLE`,
-  `TASK_LEAVE_VEHICLE`, `TASK_COMBAT_PED`; a target out of this game's reach waits), says when
-  a go-to, getting in or getting out ended (`ped.task`), and reports position, heading,
-  velocity, health and death. Weapon (`SET_CURRENT_PED_WEAPON`), group
-  (`SET_PED_RELATIONSHIP_GROUP_HASH`), maximum health and freezing are applied to every copy;
-  the server's relationship table (`romevi:relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
+  `TASK_LEAVE_VEHICLE`, `TASK_COMBAT_PED`, and `PLAY_ENTITY_SCRIPTED_ANIM` for an animation
+  once its dictionary is loaded; a target out of this game's reach waits), says when a go-to,
+  getting in, getting out or an animation ended (`ped.task`), and reports position, heading,
+  velocity, health and death. Weapon (given with the game's give task,
+  `VI_GIVE_ITEM_TO_PED_ASYNC` through `romevi-game/src/spawn.rs`, then
+  `SET_CURRENT_PED_WEAPON`), group (`SET_PED_RELATIONSHIP_GROUP_HASH`), maximum health and
+  freezing are applied to every copy; the server's relationship table (`romevi:relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
   A ped seated by the server is put in the vehicle's copy (`SET_PED_INTO_VEHICLE`).
 - **Hits.** The hooks' policy knows the peds this game simulates: the local player's damage to
   one, and one's damage to the local player, a stand-in or another shared ped, is blocked and
   claimed (`crate::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
   ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
-- **Objects.** A prop's copy is made with `CREATE_OBJECT`; a physical one this game simulates is
+- **Objects.** A prop's copy is made with the game's object creation (`VI_CREATE_OBJECT_ASYNC`
+  through `romevi-game/src/spawn.rs`, as stand-ins are); a physical one this game simulates is
   reported, the others are put where the views have them. A door is the door system's: views
   carry the hash its resource chose (FiveM's `AddDoorToSystem(hash, model, x, y, z)`) beside
-  its model and place; its lock is applied with `_GET_DOOR_FROM_HASH` and
-  `_SET_DOOR_LOCK_STATE` (the game side of the door system is being traced). A pickup in reach (1.5 m, on foot, alive)
+  its model and place. This build has no door system of its own, so the game finds the door by
+  model and place (`GET_CLOSEST_OBJECT_OF_TYPE`, then `_GET_DOOR_FROM_ENTITY`; a 32-bit model may
+  be the game's own hash for a map door, `_GET_DOOR_FROM_HASH`; see
+  [NATIVES-TRACED.md](../design/NATIVES-TRACED.md)) and applies its lock with
+  `_SET_DOOR_LOCK_STATE`. A pickup in reach (1.5 m, on foot, alive)
   is claimed (`pickup.take`, again after 2 s without an answer); `romevi:pickup`
   `{entity, granted, code}` answers; a taken one is hidden (`SET_ENTITY_VISIBLE`,
   `SET_ENTITY_COLLISION`).
@@ -195,15 +201,18 @@ in the door system).
   there are more, they take turns.
 
 Not tried in the game yet: any of it. In particular: making ped copies and object copies
-(`CREATE_OBJECT`'s arguments in this build are inferred), ped copies walking after the views
+(the object's cells are those vicehook made objects with), ped copies walking after the views
 (`TASK_GO_STRAIGHT_TO_COORD`, `SET_PED_KEEP_TASK`, `SET_PED_CAN_RAGDOLL` on them), the tasks'
 natives and their arguments, whether a simulated ped's
 fights reach the hooks as damage with the ped as inflictor, `GET_ENTITY_HEALTH` on peds, weapons
-(no native to give one is traced; the one named is selected only if the ped has it), animations
-(no script native to play one by name in this build: the task ends at once), relationship groups
+(the give request is the one vicehook gave weapons with; the key is a `WEAPONSPEC_` name's hash,
+and a weapon taken away stays with the copies), animations (the block
+`PLAY_ENTITY_SCRIPTED_ANIM` takes is mapped from the code: dictionary and secondary bit sure, the
+clip, blends and flags less so; see
+[NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)), relationship groups
 (`ADD_RELATIONSHIP_GROUP` takes its name as a number in the table, so groups are not added; the
-table is applied between groups the game has), doors (`_GET_DOOR_FROM_HASH`,
-`_SET_DOOR_LOCK_STATE` and `_GET_DOOR_OPEN_RATIO` are named from the binary and unchecked), and
+table is applied between groups the game has), doors (traced, untried; see
+[NATIVES-TRACED.md](../design/NATIVES-TRACED.md#what-the-game-must-confirm)), and
 hiding pickups.
 
 ## Fights
