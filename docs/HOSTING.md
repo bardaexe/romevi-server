@@ -155,8 +155,20 @@ The checks are sanity, not anti-cheat: the hit point must be near the target the
 ray must pass near it and leave near the shooter, a blow must land within reach, and no game
 may shoot more than 30 times a second. Walls are not checked.
 
-Still being finished: the games do not report their hits yet (that waits for the engine
-hooks), so players can be hurt only once that is in.
+**Game hooks.** A game reports its player's hits, and the explosions, launches and fires that
+start in it, only with its engine hooks on (the launcher sets `ROMEVI_GAME_HOOKS=1`; they are
+off by default while they are tried in the game). Each game tells the server whether its hooks
+are on.
+
+- **Hooks on:** the game reports what its player hit and what went off there; a stand-in cannot
+  be hurt in the game that shows it, nor hurt anyone there; a copy of a shared vehicle takes no
+  damage there; and the game withholds the explosion and fire damage it would do its own
+  player, whose harm from them is the server's orders.
+- **Hooks off:** the game reports nothing, so its player hurts no other player and what goes off
+  in its world stays there. Its player is still hurt by the hits and explosions other games
+  report (the server's orders), and by their own world: falls, drowning, and fire, which the
+  game burns them with itself, so the server adds no burn damage for them. Explosions the
+  server orders there are shown without damage; the server's damage is their harm.
 
 ### Vehicles
 
@@ -174,6 +186,13 @@ unless a resource refuses (a player brings in at most 4 at a time; the server ke
 doors unlocked, the player within 10 m, and no resource may refuse it. Collisions are the
 game's: shared cars crash into each other and into players. `_SET_ENTITY_GHOSTED` turns that
 off for one vehicle (see below).
+
+A vehicle's health, and whether it is a wreck, are its simulating game's word: that game's
+physics damages it, and its reports carry the result. When it explodes there, that game
+reports the explosion (see below) and the vehicle is a wreck for every game (a game without
+hooks keeps showing its copy whole); the server computes no damage to vehicles itself. The other
+games' copies cannot be hurt there (they are invincible, and with the hooks on the hooks keep
+damage and fire off them too), but still crash into what they meet.
 
 A vehicle nobody sits in, with no player within 300 m, is abandoned; after
 `vehicle_abandon_seconds` (600 by default, `0` never) it leaves the world.
@@ -252,7 +271,8 @@ where a fire starts, reports it. The server checks it (the player is in the worl
 near them, a detonation is no farther from its launch than the projectile could fly, at most 20
 reports a second), applies your rules, and orders every other game in range to show it:
 explosions within 400 m, launches to the games near the projectile's path (which fly a copy),
-fires within 250 m. Each game spreads its own fire.
+fires within 250 m. Each game spreads its own fire. Only games with their hooks on report
+(see [Fights between players](#fights-between-players)).
 
 **Damage is the server's, from distance.** Each explosion type has a damage at its centre (in
 points of a 100-point bar, scaled to the victim's maximum), done in full within an inner radius
@@ -262,9 +282,12 @@ rocket 100 within 3 m and nothing past 10, a car 80 within 2.5 m and nothing pas
 not know does 50 within 2 m and nothing past 8. Distances are judged where each player was when
 the reporting game saw the explosion (within `hit_rewind_ms`), and walls do not count: a
 player behind cover near a blast is still hurt. A fire is kept 20 s; a player who comes within
-3.5 m of one catches fire and burns for 6 s, 12 points a second. The player whose grenade,
-rocket or fire it was is blamed for the damage; nobody is for a car or gas pump going off by
-itself. Safe zones protect the players in them from all of it, and with friendly fire off
+3.5 m of one catches fire and burns for 6 s, 12 points a second. A player's game also says when
+they start and stop burning, which covers fire that spread in their game and the server never
+saw: they burn, blamed on nobody, while it lasts (a burn of the server's own still runs its
+6 s). A player whose game runs without hooks takes no burn damage from the server: their game
+burns them itself. The player whose grenade, rocket or fire it was is blamed for the damage;
+nobody is for a car or gas pump going off by itself. Safe zones protect the players in them from all of it, and with friendly fire off
 teammates spare each other (a player's own grenade still hurts them). The damage goes out as
 the same orders and events as a hit, with `cause` `explosion` or `fire`.
 
@@ -279,7 +302,7 @@ What resources set and do, from a server script:
 | `SetExplosionAllowed(type, allowed)` | An explosion type allowed or not; `'all'` for every type (and forgets each type's own setting) |
 | `SetExplosionDamage(type, points, radius)` | A type's damage at the centre (0 to 1000 points) and the radius it reaches (0.5 to 100 m, `nil` keeps the table's); `nil` points goes back to the table |
 | `SetProjectileAllowed(weapon, allowed)` | A launcher or thrown weapon (its key or `WEAPONSPEC_` name, or `'all'`) allowed or not |
-| `SetFireAllowed(allowed)` | Fires players' games start |
+| `SetFireAllowed(allowed)` | Fires players' games start, and their word that their player burns |
 | `AddNoBlastZone(name, x, y, z, radius)` | A circle on the ground (any height) where no explosion, launch or fire is taken |
 | `RemoveNoBlastZone(name)` | Removes it |
 | `AddExplosion(x, y, z, type[, scale[, owner]])` | An explosion of the server's (scale 0 to 4, 1 by default), shown in every game in range and hurting as any other; `owner` is the player blamed |
@@ -299,8 +322,11 @@ resources hear, with `source` the player whose game reported it (0 for the serve
 `attacker` is `nil` when nobody is blamed. The arena example keeps its spawns free of all of
 it, weakens grenades, forbids tear gas, and drops a rocket in the middle every two minutes.
 
-Shared vehicles (a later phase) are not decided yet: a report may name one, and it is passed on
-as it came.
+A report may name a shared vehicle: only the game that simulates it may report its explosion or
+its fire (others are refused). Its explosion makes it a wreck, and resources hear
+`romevi:vehicleDestroyed` as for `WreckVehicle`; `romevi:explosion` and `romevi:fire` carry its
+id as `vehicle`. A vehicle that is wrecked in its simulating game without a reported explosion
+(its game's reports show it wrecked) raises `romevi:vehicleDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
 protocol: this server speaks protocol 15 (players' state and shared vehicles as binary views,

@@ -309,8 +309,9 @@ with `hit_rewind_ms`, the weapon table (`romevi-server/src/fights/weapons.rs`), 
 rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
 `romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
-the respawn resurrects (`romevi-client/src/fight.rs`). Waiting: the game's hit reports, which
-the engine hooks feed (branch `game-hooks`).
+the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports come from the
+engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
+reports none.
 
 Phase 2, as protocol 15: the registry (`romevi-server/src/entities.rs`: ids from `1 << 20`,
 never reused while the server runs; generations; the simulating player; seats; a grid of
@@ -330,11 +331,6 @@ the views, whose deltas are repeated until the game confirms a view that has the
 that is as reliable, and they arrive in step with the state they belong to); and the server
 saves no vehicle (decision 11's experimental save is not built).
 
-For phase 3, `driving.rs` offers what an explosion needs from vehicles: `vehicles_near(at,
-radius)` and `damage_vehicle(id, engine, body)`, which wrecks a vehicle at -4000 engine health
-(`wreck_vehicle`, `romevi:vehicleDestroyed`); every such change is the server's word, which the
-simulating game takes up.
-
 Phase 3, also protocol 15: a game claims what exploded, was launched or caught fire in it
 (`blast.explosion`, `blast.projectile`, `blast.fire`; `romevi-session/src/blast.rs`); the
 server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
@@ -347,9 +343,29 @@ phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:proj
 `romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the
 game (`romevi-client/src/blasts.rs`): claims from the hooks, copies of projectiles from the
 thrower's stand-in, the orders carried out, and the local player's explosion and fire damage
-withheld for the server's. Vehicles: a claim may name a shared vehicle by id, and
-`Shared::vehicle_claim` in `blasts/orders.rs` is where the registry (phase 2) decides it; until
-then any id is passed on.
+withheld for the server's.
+
+Phase 3 with vehicles: a claim may name a shared vehicle by id, and the registry decides it
+(`vehicle_claim` in `blasts/orders.rs`): only the game that simulates it may claim its
+explosion or fire. The explosion makes it a wreck as that game has it, with no new generation
+(`Registry::wreck_reported`), and raises `romevi:vehicleDestroyed`; a simulating game's report
+that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
+simulating game's word: the server computes no damage to vehicles (`vehicles_near` and
+`damage_vehicle` in `driving.rs` stay for the server's own word, unused). The game names the
+vehicles it simulates in its claims (its copies, resolved to addresses by `hits.rs`); copies
+of vehicles another game simulates are vehicle copies of the hooks' policy (no damage, no fire
+unless ordered, collisions kept), and a copy the server has as a wreck is wrecked by an
+ordered, invisible `EXPLODE_VEHICLE` (with the hooks only).
+
+Two decisions on phase 3's open questions. **Spread fire:** a game says when its player starts
+and stops burning (`blast.burning`), and the server burns them while it lasts, blamed on
+nobody; that covers fire that spread in that game and the server never saw. The server's own
+exposure model stays for the fires it knows (a burn it starts runs its 6 s whatever the game
+says), and `SetFireAllowed(false)` or a no-blast zone refuses the game's word too. **Hooks
+off:** a game says once a session whether its hooks are on (`game.hooks`, off until said).
+Without them it cannot withhold its own fire damage, so ordered fires burn its player by the
+game's own damage and the server orders no burn damage to them; ordered explosions are shown
+there at scale 0, so their damage stays the server's.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

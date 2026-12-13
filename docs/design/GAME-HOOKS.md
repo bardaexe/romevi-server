@@ -213,7 +213,7 @@ natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-N
 | --- | --- |
 | `install(&Image) -> Result<Report, Error>` | Patch everything above, once, during attach. `Report` counts the patches and lists any the runtime refused (it refuses when the bytes are not exactly what was expected, and then changes nothing). |
 | `enable(bool)` | Installed hooks pass every call through, unseen, until enabled. |
-| `with_policy(\|p\| ...)` | Change the `Policy`: per kind a `Rule` (`Allow`, `Block`, `Scale(f)`), what to `Observe`, the stand-ins (`add_stand_in`, `set_stand_ins`, ...), `harmless_stand_ins`, `pass`, and `withhold_blasts` with `blast_weapons` and `blast_near` (phase 3: the local player's explosion and fire damage is the server's). The default allows everything and records nothing. |
+| `with_policy(\|p\| ...)` | Change the `Policy`: per kind a `Rule` (`Allow`, `Block`, `Scale(f)`), what to `Observe`, the stand-ins (`add_stand_in`, `set_stand_ins`, ...), `harmless_stand_ins`, the copies of shared vehicles (`set_vehicle_copies`), `pass`, and `withhold_blasts` with `blast_weapons` and `blast_near` (phase 3: the local player's explosion and fire damage is the server's). The default allows everything and records nothing. |
 | `ordered(\|\| ...)` | Server orders. |
 | `next_frame()`, `frame()` | The frame count passes run on. |
 | `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion` and `Fire` (each with `ordered`: made inside `ordered`), `Projectile`, `Shot`. At most 1024 wait. |
@@ -223,9 +223,9 @@ Decisions, in order:
 
 | Call | Rule |
 | --- | --- |
-| Damage | ordered or passed → allow. Victim a stand-in → block. Inflictor a stand-in with `harmless_stand_ins` (the default) → block. With `withhold_blasts`, the local player hurt by a weapon in `blast_weapons`, or before the frame `blast_near` set and by no other ped → block. Otherwise the damage rule. |
+| Damage | ordered or passed → allow. Victim a stand-in or a vehicle copy → block. Inflictor a stand-in with `harmless_stand_ins` (the default) → block. With `withhold_blasts`, the local player hurt by a weapon in `blast_weapons`, or before the frame `blast_near` set and by no other ped → block. Otherwise the damage rule. |
 | Explosion | ordered → allow. Owner a stand-in with `harmless_stand_ins` → block. Otherwise the rule; `Scale` multiplies the damage scale. |
-| Fire | ordered → allow. On a stand-in → block. Otherwise the rule (`Scale(0)` blocks; any other scale allows). |
+| Fire | ordered → allow. On a stand-in or a vehicle copy → block. Otherwise the rule (`Scale(0)` blocks; any other scale allows). |
 | Projectile, shot | observed only |
 
 A scale that is not a finite number of zero or more, or that overflows, leaves the game's amount
@@ -240,8 +240,15 @@ Where things happen:
 
 **In the client** (`hits.rs`), with `ROMEVI_GAME_HOOKS=1` (default `0`: nothing is patched):
 
-- the policy observes damage and shots;
-- each frame the stand-ins' addresses become the policy's stand-ins;
+- the policy observes damage, shots, explosions, fires and projectiles, and withholds the local
+  player's explosion and fire damage (`withhold_blasts`);
+- each frame the stand-ins' addresses become the policy's stand-ins, and the copies of shared
+  vehicles this game does not simulate its vehicle copies (no damage, no fire, but their
+  collisions stay the game's: a vehicle copy is not a harmless inflictor); the vehicles this
+  game simulates are handed to `blasts.rs` by address, which names them in its claims;
+- while the local player is on fire the game tells the server when it starts and stops
+  (`blast.burning`), and once a session whether the hooks are on (`game.hooks`): without them
+  the server adds no burn damage, the game's own fire damage being withheld from nobody;
 - the local player's shots and the damage they did to stand-ins become `fight::report`s: the
   ray from the muzzle to the end point, or the camera when the shot did not say; the weapon; the
   stand-in's player and position. Damage to a stand-in with no shot that frame (a blow) is
@@ -266,7 +273,12 @@ Where things happen:
    the calling thread (otherwise the pass covers it).
 7. Projectile launch: that `+0x3B01160` sees every launched projectile and that its fifth argument
    is the owner.
-8. That `+0x7BA630` returns the entity's address for a stand-in's script value.
+8. That `+0x7BA630` returns the entity's address for a stand-in's script value, and for a
+   vehicle copy's. That a vehicle's explosion carries the vehicle as `ExplosionArgs`' source
+   (the client also looks at the owner), and that a fire on a vehicle names it. That
+   `EXPLODE_VEHICLE` (not audible, invisible) wrecks a copy the policy keeps from harm (the
+   client turns its invincibility off first), and that its blast, made inside `ordered`, is
+   withheld from the local player by timing like any other.
 9. Phase 3: which weapon key explosion and fire damage carries in `DamageInfo` (`+0x7C`), so the
    local player's can be withheld by it rather than by timing (`blast_weapons`; the client
    guesses `WEAPON_EXPLOSION`, `WEAPON_FIRE` and their `WEAPONSPEC_` names). That

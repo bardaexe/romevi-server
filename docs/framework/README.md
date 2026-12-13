@@ -111,7 +111,11 @@ and which game simulates each; the games simulate and show (`romevi-server/src/e
   player whose game simulates it, a generation, and who sits in which seat. Each gets a copy in
   this game, made with the same async creation as stand-ins. A copy this game does not simulate
   is put where the views have it each frame (interpolated 100 ms behind, as players are) and is
-  invincible here. Only what changed travels: a vehicle at rest costs nothing in a view, and a
+  invincible here; with the game hooks it is also a vehicle copy of the hooks' policy, which
+  withholds damage and fire on it unless ordered (it still hits what it runs into). Its health
+  and wreck are its simulating game's word, from that game's reports: once the server has it
+  as a wreck, the copy is wrecked too (with the hooks, by `EXPLODE_VEHICLE`, unheard and
+  unseen, run as an order). Only what changed travels: a vehicle at rest costs nothing in a view, and a
   view keeps to one datagram, sending first the vehicles this player drives or simulates, then
   the nearest; what did not fit comes in the next views.
 - **Simulating.** The game of the vehicle's driver simulates it; when the driver gets out it
@@ -146,7 +150,9 @@ state.
 
 Not tried in the game yet: making and placing copies, `GET_VEHICLE_PED_IS_ENTERING` and
 `GET_SEAT_PED_IS_TRYING_TO_ENTER` for the seat asked, stopping or removing a refused player,
-reading a simulated vehicle's state, and `_SET_ENTITY_GHOSTED`. Copies are placed with their
+reading a simulated vehicle's state, `_SET_ENTITY_GHOSTED`, and wrecking a copy with
+`EXPLODE_VEHICLE` (whether it wrecks a copy the hooks keep from harm, and does no harm
+around it). Copies are placed with their
 heading only (pitch and roll come from the game's physics).
 
 ## Fights
@@ -183,11 +189,16 @@ unless the launcher sets `ROMEVI_GAME_HOOKS=1` (default `0`).
 
 What a hook does follows the framework's `Policy` (`hooks::with_policy`). The default allows
 everything and records nothing. Stand-ins take no damage in this game, and deal none, unless
-ordered. The server's orders go through `hooks::ordered` and per-victim passes.
+ordered. Copies of shared vehicles that another game simulates take no damage and catch no
+fire unless ordered, but still hit what they run into. The server's orders go through
+`hooks::ordered` and per-victim passes.
 
 `hits.rs` is the fight's use of the hooks:
 
-- each frame it makes the stand-ins the policy's stand-ins;
+- each frame it makes the stand-ins the policy's stand-ins, and the copies of shared vehicles
+  this game does not simulate its vehicle copies (each resolved to its address through the
+  game's own entity lookup); the vehicles this game simulates go, by address, to `blasts.rs`,
+  which names them in its claims;
 - it turns the local player's shots, and the damage they did to stand-ins, into
   `fight::report`s;
 - each `romevi:damage` order gets a pass, so the damage it causes is let through.
@@ -228,14 +239,28 @@ The server decides them (`romevi-server/src/blasts.rs`, `blasts/orders.rs`); the
   an explosion within 30 m or a fire within 8 m of the player, or while the player is on fire
   (`IS_ENTITY_ON_FIRE`), and that no other ped dealt. Which weapon the game really gives is to
   be confirmed in the game (GAME-HOOKS.md section 7).
-- **Shared vehicles** are not named yet: until the vehicle registry maps them, a vehicle's
-  explosion or fire is claimed as the game's own thing at its place.
+- **Burning.** While the local player is on fire (`IS_ENTITY_ON_FIRE`) the game's burn damage
+  to them is withheld, and the game tells the server when it starts and stops
+  (`blast.burning`): the server burns them while it lasts (12 points a second), which covers
+  fire that spread here and that the server never heard of. A fire the server knows burns a
+  player it reaches for 6 s whatever the game says.
+- **Hooks on or off.** Once a session the game tells the server whether its hooks are on
+  (`game.hooks`). Without them nothing is claimed or withheld: an ordered explosion is shown at
+  scale 0 (the server's damage orders are its only harm), and an ordered fire burns the local
+  player by the game's own damage, so the server burns them in no order of its own.
+- **Shared vehicles.** The vehicles this game simulates are named by the server's id: an
+  explosion whose source (or owner) is one claims it (`vehicle`), never as another's chain,
+  and a fire on one is claimed on it (`on` `vehicle`). The server takes them only from the
+  simulating game; the vehicle's explosion makes it a wreck (resources hear
+  `romevi:vehicleDestroyed`), and its health is that game's word. `romevi:fire` naming a
+  vehicle starts the fire on this game's copy of it.
 
 Telemetry records the claims as actions (15 a launch, `arg` its speed; 16 an explosion, `arg`
-its type; 17 a fire, `arg` 0 the ground, 1 the player, 3 anything else) and the orders as
-decisions (11 an explosion shown, 12 a projectile copy, 13 a fire, 14 to 16 an explosion,
-launch or fire refused, `code` the reason). These are new codes in the existing record kinds,
-which the portal takes without a change to the batch format.
+its type; 17 a fire, `arg` 0 the ground, 1 the player, 2 a shared vehicle, 3 anything else;
+`entity` the shared vehicle, when one is named) and the orders as decisions (11 an explosion
+shown, 12 a projectile copy, 13 a fire, 14 to 16 an explosion, launch or fire refused, `code`
+the reason). These are new codes in the existing record kinds, which the portal takes without a
+change to the batch format.
 
 ## The server's world
 
@@ -264,10 +289,11 @@ melee, reloading, jumping, climbing, ragdoll, weapon changes, entering and leavi
 each frame they shoot as a ray along the camera, and the server's orders it carries out
 (spawns, teleports, damage, seats granted and refused). A vehicle is named by the server's id
 when it is shared (0 when it is not); moving to another seat is recorded as leaving one seat
-and entering the other. Four vehicle decisions the portal's table does not list yet are sent
-with codes from 1001, the range its rule keeps for experiments: 1001 vehicle brought in
-(accepted), 1002 refused (`code` the reason), 1003 seat ordered by a resource (`value` the
-seat, -2 out), 1004 simulation taken (`value` 1) or given up (`value` 0). A background thread makes a batch about every minute, compresses it
+and entering the other. Decision codes: 1 damage, 2 death, 3 respawn, 4 hit refused, 5 seat
+granted, 6 seat refused, 7 position set, 11 to 16 the blasts' (above), 17 a vehicle brought in
+(accepted), 18 one refused (`code` the reason), 19 a seat ordered by a resource (`value` the
+seat, -2 out), 20 a vehicle's simulation taken (`value` 1) or given up (`value` 0). A
+background thread makes a batch about every minute, compresses it
 (zstd) and sends it with a telemetry token it asks the launcher for (`{"op":"telemetry"}` on
 the launcher's pipe); it keeps at most 10 unsent batches. The batches name the server by its portal
 id, which the launcher passes as `ROMEVI_SERVER_WORLD` (the token's own `srv` claim when it is

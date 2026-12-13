@@ -148,7 +148,12 @@ Only these to the server, and nothing a server did not set up:
   velocity of a launch, whether its player is to blame, at most 20 a second. The server
   decides each, orders the other games in range to show it, and computes any damage to players
   itself from distance; a game names no amount, and its own explosion and fire damage to its
-  player is withheld for the server's orders;
+  player is withheld for the server's orders. A shared vehicle is named only by the game that
+  simulates it;
+- that its player started or stopped burning (`blast.burning`), which the server takes like a
+  fire on them (counted in the same 20 a second), and once a session whether its game hooks are
+  on (`game.hooks`): a game that says they are off takes no burn damage from the server, as its
+  own fire damage reaches its player unwithheld;
 - that it is ending itself because its memory for natives ran out, with the resource and
   native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;
