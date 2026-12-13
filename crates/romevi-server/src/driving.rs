@@ -40,6 +40,8 @@ const SEAT_ORDER: &str = "romevi:seatOrder";
 const VEHICLE_PROPOSED: &str = "romevi:vehicleProposed";
 const ENTERING: &str = "romevi:enteringVehicle";
 const ENTERED: &str = "romevi:enteredVehicle";
+/// The events a handler may refuse with `CancelEvent()`: what [`Pending::event`] raises.
+pub(crate) const CANCELLABLE: [&str; 3] = [VEHICLE_PROPOSED, ENTERING, crate::props::PICKING_UP];
 const LEFT: &str = "romevi:leftVehicle";
 const CREATED: &str = "romevi:entityCreated";
 const REMOVED: &str = "romevi:entityRemoved";
@@ -98,7 +100,7 @@ impl Pending {
         }
     }
 
-    /// The event the resources may cancel.
+    /// The event the resources may cancel: one of [`CANCELLABLE`].
     pub(crate) fn event(&self) -> Event {
         let (name, body) = match self {
             Self::Propose { model, body, .. } => (
@@ -117,6 +119,7 @@ impl Pending {
                 json!({"pickup": entity.get(), "model": model_value(*model)}),
             ),
         };
+        debug_assert!(CANCELLABLE.contains(&name));
         Event::new(name, vec![body]).unwrap_or_else(|_| Event {
             name: name.to_owned(),
             args: Vec::new(),

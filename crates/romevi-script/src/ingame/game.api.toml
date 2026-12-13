@@ -1,0 +1,62 @@
+# What an in-game function finds in a player's game besides natives and what all scripts share
+# (Wait, json, vectors, GetHashKey...), from game.rs. Checked against the code by
+# crates/romevi-api.
+
+[[function]]
+name = "Report"
+sides = ["ingame"]
+summary = "Sends `data` to the task's `onReport` on the server: the player's word, for the server to weigh."
+description = """
+At most 16 KiB of JSON; at most 30 reports a second in a game, all functions together: past that
+it returns `false` and the report is dropped. Only inside a run (or a page callback it
+registered, while it runs).
+"""
+params = [
+  { name = "data", type = "any" },
+]
+returns = [{ type = "boolean", doc = "Whether it was sent." }]
+see = ["ref:function/Task:onReport"]
+
+[[function]]
+name = "OnMessage"
+sides = ["ingame"]
+summary = "What `task:send(data)` on the server sends this run: the handler gets each message."
+params = [
+  { name = "handler", type = "fun(data: any)" },
+]
+see = ["ref:function/Task:send"]
+examples = [
+  { title = "Show what the server sends", lua = '''
+OnMessage(function(data)
+    SendNUIMessage({ action = 'note', text = data.text })
+end)
+''' },
+]
+
+[[function]]
+name = "IsKeyDown"
+sides = ["ingame"]
+summary = "Whether a key or mouse button is held."
+description = "Nothing is down while a page has the keyboard or the game is not in front."
+params = [
+  { name = "key", type = "string|integer", doc = "`E`, `F5`, `LSHIFT`, `RETURN`, `MOUSE_LEFT`, a digit, F1 to F24, or a Windows virtual key (0 to 255)." },
+]
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "IsKeyJustPressed"
+sides = ["ingame"]
+summary = "Whether a key went down since the last frame."
+params = [
+  { name = "key", type = "string|integer", doc = "As `IsKeyDown` takes it." },
+]
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "IsKeyJustReleased"
+sides = ["ingame"]
+summary = "Whether a key went up since the last frame."
+params = [
+  { name = "key", type = "string|integer", doc = "As `IsKeyDown` takes it." },
+]
+returns = [{ type = "boolean" }]

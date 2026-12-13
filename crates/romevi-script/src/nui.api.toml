@@ -1,0 +1,86 @@
+# The resource's page (NUI) from scripts, from nui.rs; in-game functions have the same calls
+# (ingame/game.rs). Checked against the code by crates/romevi-api.
+
+[[function]]
+name = "SendNUIMessage"
+summary = "Hands `data` to the resource's page in a player's game, as a `message` event."
+description = """
+A page hears messages once it has loaded: have it call a `ready` callback and send from there.
+At most 256 KiB as JSON; a game that stops taking them loses the oldest.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id; -1 for every player." },
+  { name = "data", type = "table", doc = "What the page's `event.data` is." },
+]
+see = ["ref:manifest/ui_page", "ref:function/RegisterNUICallback"]
+examples = [
+  { title = "Open a menu for a player", lua = '''
+SendNUIMessage(player, { action = 'open', items = { 'water', 'bread' } })
+SetNuiFocus(player, true, true)
+''' },
+]
+
+[[function]]
+name = "SendNUIMessage"
+sides = ["ingame", "legacy"]
+summary = "Hands `data` to the resource's page in this game, as a `message` event, without going through the server."
+params = [
+  { name = "data", type = "table", doc = "What the page's `event.data` is." },
+]
+
+[[function]]
+name = "SetNuiFocus"
+summary = "Gives the resource's page a player's keyboard, and with a cursor their mouse; or takes them back."
+description = """
+While the page has the keyboard the game gets none. A page keeps the focus until the server takes
+it back: always give players a way out (a Close button, Escape) that calls the server.
+"""
+params = [
+  { name = "player", type = "integer", doc = "The player's server id; -1 for every player." },
+  { name = "hasFocus", type = "boolean" },
+  { name = "hasCursor", type = "boolean", optional = true, doc = "Show a cursor and give the page the mouse (false if left out)." },
+]
+
+[[function]]
+name = "SetNuiFocus"
+sides = ["ingame", "legacy"]
+summary = "Gives the resource's page this game's keyboard, and with a cursor its mouse; or takes them back."
+params = [
+  { name = "hasFocus", type = "boolean" },
+  { name = "hasCursor", type = "boolean", optional = true },
+]
+
+[[function]]
+name = "RegisterNUICallback"
+sides = ["server", "ingame", "legacy"]
+summary = "What the page calls with `fetch('https://<resource>/<name>')`: the handler gets the body and a function that answers."
+description = """
+On the server `source` is the player whose page called; `cb(value)` answers once, from a thread
+later if need be. A callback nobody registered answers 404, one whose handler fails 500. What a
+page sends is a player's word: check it on the server. In an in-game function or a legacy client
+script the callback is answered in that game and never reaches the server. A resource registers
+at most 256 callbacks on the server, 64 in a game.
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/`." },
+  { name = "handler", type = "fun(data: any, cb: fun(value: any))", doc = "Gets the page's body and the function that answers." },
+]
+see = ["ref:function/SendNUIMessage"]
+examples = [
+  { title = "Answer the page and close it", lua = '''
+RegisterNUICallback('close', function(_, cb)
+    SetNuiFocus(source, false, false)
+    cb('ok')
+end)
+''' },
+]
+
+[[function]]
+name = "RegisterNuiCallback"
+sides = ["server", "legacy"]
+summary = "The same as `RegisterNUICallback`."
+params = [
+  { name = "name", type = "string" },
+  { name = "handler", type = "fun(data: any, cb: fun(value: any))" },
+]
+see = ["ref:function/RegisterNUICallback"]

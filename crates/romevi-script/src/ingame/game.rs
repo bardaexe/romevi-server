@@ -154,6 +154,12 @@ impl Runner {
         std::mem::take(&mut self.turn)
     }
 
+    /// What an in-game function of `resource` finds here (`crate::surface`).
+    pub(crate) fn surface(&mut self, resource: &str) -> mlua::Result<Vec<crate::surface::Global>> {
+        let space = self.space(resource).map_err(mlua::Error::runtime)?;
+        crate::surface::list(&space.resource.vm.lua)
+    }
+
     /// The space of `resource`, made the first time it is needed.
     fn space(&mut self, resource: &str) -> Result<&mut Space, String> {
         if !self.spaces.contains_key(resource) {

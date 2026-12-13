@@ -1,0 +1,48 @@
+# Code examples for natives, shown on the natives pages of the documentation.
+#
+# One table per native, keyed by its id (`ref:native/` and the name as natives.tsv writes it),
+# holding a list of { title, lua }. crates/romevi-api attaches them to the native in
+# docs/api/romevi-api.json; a key that names no native, or Lua that does not compile, fails
+# `cargo run -p romevi-api` and the crate's test.
+#
+# Style: natives run in players' games, never on the server. In a server script, call them with
+# `InvokeNative(player, ...)` (no answer, or a callback) or `AwaitNative(player, ...)` (inside a
+# thread); in an in-game function, call them as globals (`GET_ENTITY_HEALTH(PLAYER_PED_ID())`).
+# Use the names as the table writes them, real arguments for every parameter, and say what the
+# example is for in its title. Keep each one short: what a reader copies.
+
+[["ref:native/SET_ENTITY_HEALTH"]]
+title = "Heal a player, from a server script"
+lua = '''
+RegisterCommand('heal', function(player)
+    CreateThread(function()
+        local ped = AwaitNative(player, 'PLAYER_PED_ID')
+        InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false)
+    end)
+end, false)
+'''
+
+[["ref:native/GET_ENTITY_HEALTH"]]
+title = "Show the player's health on the page, from an in-game function"
+lua = '''
+local Health = InGameFunction(function()
+    while true do
+        SendNUIMessage({ action = 'health', value = GET_ENTITY_HEALTH(PLAYER_PED_ID()) })
+        Wait(500)
+    end
+end)
+
+AddEventHandler('romevi:playerSpawned', function()
+    Health:run(source)
+end)
+'''
+
+[["ref:native/SET_ENTITY_HEADING"]]
+title = "Turn a player to face north"
+lua = '''
+InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)
+    if ok then
+        InvokeNative(player, 'SET_ENTITY_HEADING', ped, 0.0)
+    end
+end)
+'''

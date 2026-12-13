@@ -1,0 +1,333 @@
+# server.cfg: every line config.rs reads (`fn directive`) and every `set` that is one of the
+# server's own settings (config/values.rs `fn setting` and WORLD_SETTINGS). crates/romevi-api
+# reads the names from the code: a line or setting the code has and this file does not
+# describe, or one described that the code dropped, fails the check. Each example is run
+# through the server's own server.cfg reader. The shared world's settings take their range and
+# default from the code (WORLD_SETTINGS): give neither here.
+
+[[directive]]
+name = "exec"
+summary = "Reads another .cfg file under the configuration folder, line by line, as if it were here."
+description = """
+At start, cycles, a file outside server.cfg's folder and unknown lines stop the server with the
+file and line number. On the console (and from a resource allowed `command.exec`) it runs a file
+line by line as console commands; lines read only at start are refused with a note, and files
+nest at most 8 deep.
+"""
+args = [{ name = "file", type = "string", doc = "A path relative to server.cfg's folder." }]
+example = "exec permissions.cfg"
+check = false
+
+[[directive]]
+name = "ensure"
+summary = "Starts a resource, or every resource of a `[category]` folder, after the ones before it."
+description = "server.cfg is the only start list: a server with no `ensure` lines starts without resources."
+args = [{ name = "resource", type = "string", doc = "The resource's folder name, or `[category]`." }]
+example = "ensure chat"
+
+[[directive]]
+name = "start"
+summary = "The same as `ensure` in server.cfg."
+args = [{ name = "resource", type = "string", doc = "The resource's folder name, or `[category]`." }]
+example = "start chat"
+
+[[directive]]
+name = "add_ace"
+summary = "Allows or denies a principal an object: who may do what."
+description = "Deny wins: if any ACE a principal has, directly or through its parents, denies an object, it is denied."
+args = [
+  { name = "principal", type = "string", doc = "`group.mod`, `identifier.account:<id>`, `resource.<name>`..." },
+  { name = "object", type = "string", doc = "A dotted name: `command.kick`, `myresource.feature`." },
+  { name = "allow", type = "'allow'|'deny'" },
+]
+example = "add_ace group.mod command.kick allow"
+see = ["ref:ace/command", "ref:function/IsPlayerAceAllowed"]
+
+[[directive]]
+name = "remove_ace"
+summary = "Takes back an ACE that `add_ace` gave."
+args = [
+  { name = "principal", type = "string" },
+  { name = "object", type = "string" },
+  { name = "allow", type = "'allow'|'deny'" },
+]
+example = "remove_ace group.admin command.quit allow"
+
+[[directive]]
+name = "add_principal"
+summary = "Makes a principal inherit from another: a player's account joins a group, a group gets what another has."
+args = [
+  { name = "child", type = "string", doc = "The principal that inherits." },
+  { name = "parent", type = "string", doc = "The one it inherits from." },
+]
+example = "add_principal identifier.account:3f2a-77 group.admin"
+see = ["ref:principal/group.admin"]
+
+[[directive]]
+name = "remove_principal"
+summary = "Undoes an `add_principal`."
+args = [
+  { name = "child", type = "string" },
+  { name = "parent", type = "string" },
+]
+example = "remove_principal identifier.account:3f2a-77 group.admin"
+
+[[directive]]
+name = "endpoint_add_tcp"
+summary = "The address and port the server listens on for players (one)."
+description = "Open the port on the host and the provider's firewall. The server list shows the server on this port."
+args = [{ name = "endpoint", type = "string", doc = "`ip:port`; `0.0.0.0:46060` for every address." }]
+example = 'endpoint_add_tcp "0.0.0.0:46060"'
+
+[[directive]]
+name = "endpoint_add_udp"
+summary = "The address and port for players' state as datagrams (one); without it everything goes over TCP."
+args = [{ name = "endpoint", type = "string", doc = "`ip:port`, usually the TCP one's." }]
+example = 'endpoint_add_udp "0.0.0.0:46060"'
+
+[[directive]]
+name = "sv_hostname"
+summary = "The server's name for its owner: on the console and in `status`. The page in the server list is set in the portal."
+args = [{ name = "name", type = "string", doc = "Up to 64 characters, quoted." }]
+default = "ROME VI dedicated server"
+console = "hostname"
+example = 'sv_hostname "My ROME VI server"'
+
+[[directive]]
+name = "sv_maxclients"
+summary = "Player slots; the license's plan may allow fewer."
+args = [{ name = "slots", type = "integer", doc = "2 to 128." }]
+console = "maxclients"
+example = "sv_maxclients 32"
+
+[[directive]]
+name = "set"
+summary = "Sets one of the server's own settings, or a variable resources read with `GetConvar`."
+description = """
+Any name that is not one of the server's settings is a variable: up to 64 letters, digits, `_`
+`-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them. A variable whose
+name contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
+"""
+args = [
+  { name = "name", type = "string" },
+  { name = "value", type = "string", doc = "Quoted when it has spaces." },
+]
+example = 'set shop_currency "EUR"'
+see = ["ref:function/GetConvar"]
+
+[[directive]]
+name = "sets"
+status = "ignored"
+summary = "Skipped with a note: the server's page (tags, description) is set in the portal now."
+args = [
+  { name = "name", type = "string" },
+  { name = "value", type = "string" },
+]
+example = 'sets tags "roleplay"'
+
+[[setting]]
+name = "license_key"
+summary = "The server's key from the portal (Servers › New server): a server does not start without one."
+description = "One key runs one server at a time. Changing it needs a restart."
+takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
+example = "romevi_sk_..."
+
+[[setting]]
+name = "directory_endpoint"
+summary = "A server list to advertise to, besides the portal's."
+takes = "`ip:port`"
+example = "203.0.113.10:30110"
+
+[[setting]]
+name = "world_weather"
+summary = "The weather when the server starts: a weather type's hash."
+takes = "a whole number (a hash)"
+example = "669657108"
+
+[[setting]]
+name = "voice_radius"
+summary = "How far voices carry, in metres. Voice is off when it is not set."
+takes = "a number from 1 to 100"
+console = "voice_radius"
+example = "30"
+
+[[setting]]
+name = "verbosity"
+summary = "How much the log shows, from the start."
+takes = "`error`, `warn`, `info`, `debug` or `trace`"
+default = "info"
+console = "verbosity"
+example = "debug"
+
+[[setting]]
+name = "world_population"
+status = "ignored"
+summary = "Skipped with a note: the shared world's population file was removed (protocol 12)."
+example = "world.json"
+
+[[setting]]
+name = "sv_description"
+status = "ignored"
+summary = "Skipped with a note: the server's page is set in the portal."
+example = "A server"
+
+[[setting]]
+name = "sv_tags"
+status = "ignored"
+summary = "Skipped with a note: the server's page is set in the portal."
+example = "roleplay"
+
+[[setting]]
+name = "sv_region"
+status = "ignored"
+summary = "Skipped with a note: the server's page is set in the portal."
+example = "EU"
+
+[[setting]]
+name = "sv_icon"
+status = "ignored"
+summary = "Skipped with a note: the server's page is set in the portal."
+example = "icon.png"
+
+[[setting]]
+name = "sv_banner"
+status = "ignored"
+summary = "Skipped with a note: the server's page is set in the portal."
+example = "banner.png"
+
+[[setting]]
+name = "portal_url"
+status = "refused"
+summary = "No longer a setting: the server stops at start if server.cfg has it."
+example = "https://example.com"
+
+[[setting]]
+name = "public_game_port"
+status = "refused"
+summary = "No longer a setting: the port is `endpoint_add_tcp`'s."
+example = "46060"
+see = ["ref:command/endpoint_add_tcp"]
+
+[[setting]]
+name = "launcher_files"
+status = "refused"
+summary = "No longer a setting: the server stops at start if server.cfg has it."
+example = "files"
+
+[[setting]]
+name = "game_files"
+status = "refused"
+summary = "No longer a setting: the server stops at start if server.cfg has it."
+example = "files"
+
+[[setting]]
+name = "master_directory"
+status = "refused"
+summary = "No longer a setting: use `directory_endpoint`."
+example = "203.0.113.10:30110"
+see = ["ref:setting/directory_endpoint"]
+
+[[setting]]
+name = "resources_path"
+status = "refused"
+summary = "No longer a setting: resources are in the `resources` folder beside server.cfg."
+example = "resources"
+
+[[setting]]
+name = "require_launcher"
+status = "refused"
+summary = "No longer a setting: the server stops at start if server.cfg has it."
+example = "true"
+
+[[setting]]
+name = "accounts_database"
+status = "refused"
+summary = "No longer a setting: the server keeps its databases in `db/`."
+example = "db/accounts.sqlite"
+
+[[setting]]
+name = "script_database"
+status = "refused"
+summary = "No longer a setting: resources' data is in `db/framework.sqlite`."
+example = "db/framework.sqlite"
+
+[[setting]]
+name = "world_database"
+status = "refused"
+summary = "No longer a setting: the server keeps its databases in `db/`."
+example = "db/world.sqlite"
+
+[[setting]]
+name = "game_mode"
+status = "refused"
+summary = "No longer a setting: every server is free roam; modes are resources."
+example = "free-roam"
+
+[[setting]]
+name = "story_host_profiles"
+status = "refused"
+summary = "No longer a setting: the game's story never runs on a server."
+example = "1"
+
+[[setting]]
+name = "population_crowd"
+summary = "How many pedestrians the streets have: 1 is the game's own density, 0 none."
+description = "It replaces each player's own density setting on your server; a change reaches every game within a few seconds."
+example = "0.5"
+see = ["ref:setting/population_traffic", "ref:event/romevi:world"]
+
+[[setting]]
+name = "population_traffic"
+summary = "How many cars the streets have: 1 is the game's own density, 0 none."
+example = "0.5"
+
+[[setting]]
+name = "telemetry"
+summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it)."
+example = "off"
+
+[[setting]]
+name = "hit_rewind_ms"
+summary = "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that."
+example = "200"
+
+[[setting]]
+name = "vehicle_abandon_seconds"
+summary = "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever."
+example = "600"
+see = ["ref:function/SetEntityOrphanMode"]
+
+[[setting]]
+name = "ped_dead_remove_seconds"
+summary = "How long a dead ped or a street wreck stays before it leaves the world; 0 for ever."
+example = "60"
+
+[[setting]]
+name = "resource_entity_limit"
+summary = "How many vehicles, peds and objects one resource may have at once."
+example = "1024"
+
+[[setting]]
+name = "resource_ped_limit"
+summary = "How many peds one resource may have at once."
+example = "128"
+
+[[setting]]
+name = "street_cell_peds"
+summary = "Shared streets: the pedestrians a 128 m cell holds, scaled by `population_crowd`. With `street_cell_vehicles` also 0 the streets are not shared."
+example = "12"
+
+[[setting]]
+name = "street_cell_vehicles"
+summary = "Shared streets: the cars a 128 m cell holds, scaled by `population_traffic`."
+example = "8"
+
+[[setting]]
+name = "street_player_peds"
+summary = "Shared streets: how many pedestrians one player's game simulates at most."
+example = "48"
+
+[[setting]]
+name = "street_player_vehicles"
+summary = "Shared streets: how many cars one player's game simulates at most."
+example = "32"

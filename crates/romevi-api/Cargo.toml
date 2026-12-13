@@ -1,0 +1,24 @@
+[package]
+name = "romevi-api"
+description = "The developer reference: ROME VI's Lua API, events, settings, manifest and natives, generated from the code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "romevi-api"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+romevi-script = { path = "../romevi-script" }
+romevi-server = { path = "../romevi-server" }
+romevi-session.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = "1.2.3"
+
+[lints]
+workspace = true

@@ -1,0 +1,380 @@
+# Every event the server raises or hears. crates/romevi-api finds the names in the code
+# (romevi-server and romevi-script); a name the code has and this file does not describe, or one
+# described here that the code no longer has, fails the check, and so does a wrong
+# `cancellable` (the code's list is driving.rs `CANCELLABLE`).
+#
+# audience: `resources` (handlers in server scripts hear it), `game` (the server tells players'
+# games), `internal` (between a player's game and the server: not for scripts).
+
+[[event]]
+name = "onResourceStart"
+summary = "A resource started: every resource hears it, the one that started included."
+source = "0"
+args = [{ name = "resource", type = "string", doc = "The resource's name." }]
+
+[[event]]
+name = "onResourceStop"
+summary = "A resource is stopping: every running resource hears it, the one stopping included, before its scripts end."
+description = "Save what must be kept here. A handler may not wait."
+source = "0"
+args = [{ name = "resource", type = "string", doc = "The resource's name." }]
+
+[[event]]
+name = "playerJoining"
+summary = "A player is in the server's world: their game reached free roam. Spawn them from here."
+description = """
+They are hidden until a resource spawns them (`SpawnPlayer`). A player whose game reconnects is
+dropped (`reconnected`) and joins again.
+"""
+source = "the player"
+see = ["ref:function/SpawnPlayer"]
+
+[[event]]
+name = "playerDropped"
+summary = "A player left the world."
+source = "the player"
+args = [{ name = "reason", type = "string", doc = "`disconnected`, or `reconnected` when their game connected again (a `playerJoining` follows)." }]
+
+[[event]]
+name = "romevi:playerSpawned"
+summary = "A player's game put them where a resource spawned them: they are shown to others now."
+description = "Their own game hears it too."
+source = "the player"
+args = [{ name = "token", type = "integer", doc = "The spawn's one-time token: of no use to resources." }]
+see = ["ref:function/SpawnPlayer"]
+
+[[event]]
+name = "romevi:playerDamaged"
+summary = "The server took a hit, explosion or fire on a player and lowered their health."
+source = "the player hurt"
+fields = [
+  { name = "attacker", type = "integer?", doc = "The player (or ped) who hit them; nil when nobody is blamed." },
+  { name = "weapon", type = "integer", doc = "The weapon's key." },
+  { name = "damage", type = "number", doc = "What was taken, in the game's units." },
+  { name = "health", type = "number", doc = "Their health now." },
+  { name = "bone", type = "integer", doc = "The bone hit." },
+  { name = "cause", type = "string", optional = true, doc = "`explosion` or `fire`; absent for a hit." },
+]
+see = ["ref:function/SetWeaponDamage", "ref:function/AddSafeZone"]
+
+[[event]]
+name = "romevi:playerDied"
+summary = "A player died. They stay dead until a resource spawns them again."
+source = "the player who died"
+fields = [
+  { name = "killer", type = "integer?", doc = "The last player who hit them in the 10 seconds before; nil when their own world killed them (a fall, drowning)." },
+  { name = "weapon", type = "integer?", doc = "The killer's weapon." },
+]
+
+[[event]]
+name = "romevi:commandReply"
+summary = "The server's answer to a player's command (refused, its usage, a moderation result): a chat resource shows it."
+description = "The player's game hears it too, with the text alone."
+source = "0"
+args = [
+  { name = "player", type = "integer", doc = "The player who ran the command." },
+  { name = "text", type = "string", doc = "The answer." },
+]
+see = ["ref:function/ExecuteCommand"]
+
+[[event]]
+name = "romevi:vehicleProposed"
+summary = "A player's game wants to share a car from the streets it drove off in. `CancelEvent()` refuses it."
+description = "A player brings in at most 4 at a time; the player's game is told why it was refused."
+source = "the player"
+cancellable = true
+fields = [
+  { name = "model", type = "integer", doc = "The car's model key." },
+  { name = "position", type = "number[]", doc = "`{x, y, z}`." },
+  { name = "heading", type = "number" },
+]
+see = ["ref:function/CancelEvent", "ref:event/romevi:entityCreated"]
+
+[[event]]
+name = "romevi:enteringVehicle"
+summary = "A player asks for a seat in a shared vehicle. `CancelEvent()` refuses it."
+description = "Asked after the server's own checks: the seat is free, the doors unlocked, the player within 10 m."
+source = "the player"
+cancellable = true
+fields = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "seat", type = "integer", doc = "-1 the driver's, 0 and up the passengers'." },
+]
+see = ["ref:function/CancelEvent", "ref:function/SetVehicleDoorsLocked"]
+
+[[event]]
+name = "romevi:entityCreated"
+summary = "A vehicle, ped or object came into the world: a resource made it or a player brought it in."
+source = "the player who brought it in, or 0"
+fields = [
+  { name = "entity", type = "integer", doc = "Its id." },
+  { name = "kind", type = "string", doc = "`vehicle`, `ped` or `object`." },
+  { name = "model", type = "integer", doc = "Its model key." },
+  { name = "creator", type = "integer|string", doc = "The player, or the resource's name." },
+]
+
+[[event]]
+name = "romevi:enteredVehicle"
+summary = "A player sits in a shared vehicle's seat."
+source = "the player"
+fields = [
+  { name = "vehicle", type = "integer" },
+  { name = "seat", type = "integer" },
+  { name = "from", type = "integer", optional = true, doc = "The seat they moved from in the same vehicle, if any." },
+]
+
+[[event]]
+name = "romevi:leftVehicle"
+summary = "A player got out of a shared vehicle."
+source = "the player"
+fields = [
+  { name = "vehicle", type = "integer" },
+  { name = "seat", type = "integer" },
+]
+
+[[event]]
+name = "romevi:entitySimulatorChanged"
+summary = "Another player's game simulates an entity now, or none does."
+source = "the new simulator, or 0"
+fields = [
+  { name = "entity", type = "integer" },
+  { name = "simulator", type = "integer?", doc = "The player whose game simulates it." },
+  { name = "previous", type = "integer?" },
+  { name = "generation", type = "integer", doc = "Counts the changes of simulator." },
+]
+see = ["ref:function/NetworkGetEntityOwner"]
+
+[[event]]
+name = "romevi:vehicleDestroyed"
+summary = "A shared vehicle is a wreck: it exploded in its simulating game, or a resource wrecked it."
+source = "0"
+fields = [{ name = "vehicle", type = "integer" }]
+see = ["ref:function/WreckVehicle"]
+
+[[event]]
+name = "romevi:entityRemoved"
+summary = "A vehicle, ped or object left the world."
+source = "0"
+fields = [
+  { name = "entity", type = "integer" },
+  { name = "reason", type = "string", doc = "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn) or `unseen` (one of the streets' own nobody was near)." },
+]
+
+[[event]]
+name = "romevi:pedDamaged"
+summary = "The server took a hit on a shared ped and lowered its health."
+source = "the player who hit it, or 0 (a ped did)"
+fields = [
+  { name = "ped", type = "integer" },
+  { name = "attacker", type = "integer?", doc = "A player's id or a ped's." },
+  { name = "weapon", type = "integer" },
+  { name = "damage", type = "number" },
+  { name = "health", type = "number" },
+  { name = "bone", type = "integer" },
+]
+
+[[event]]
+name = "romevi:pedDied"
+summary = "A shared ped died: by a hit, in its own game (a fall, a fight between peds), or set to 0 health."
+source = "the killer if a player, else 0"
+fields = [
+  { name = "ped", type = "integer" },
+  { name = "killer", type = "integer?", doc = "A player's id, a ped's, or nil." },
+  { name = "weapon", type = "integer?" },
+]
+see = ["ref:setting/ped_dead_remove_seconds"]
+
+[[event]]
+name = "romevi:pedTaskEnded"
+summary = "A ped's task ended, as its simulating game says: going to a point, getting in or out, an animation."
+source = "0"
+fields = [
+  { name = "ped", type = "integer" },
+  { name = "task", type = "string", doc = "`goTo`, `enterVehicle`, `leaveVehicle`, `animation`..." },
+  { name = "number", type = "integer", doc = "The task's number, as `GetPedTask` gives it." },
+]
+see = ["ref:function/GetPedTask"]
+
+[[event]]
+name = "romevi:pedLeftVehicle"
+summary = "A shared ped got out of a shared vehicle."
+source = "0"
+fields = [
+  { name = "ped", type = "integer" },
+  { name = "vehicle", type = "integer" },
+  { name = "seat", type = "integer" },
+]
+
+[[event]]
+name = "romevi:pickingUp"
+summary = "A player reached a pickup and their game claims it. `CancelEvent()` refuses it."
+source = "the player"
+cancellable = true
+fields = [
+  { name = "pickup", type = "integer" },
+  { name = "model", type = "integer" },
+]
+see = ["ref:function/CreatePickup", "ref:function/CancelEvent"]
+
+[[event]]
+name = "romevi:pickupCollected"
+summary = "A player took a pickup: what it gives is the resource's to decide."
+source = "the player"
+fields = [
+  { name = "pickup", type = "integer" },
+  { name = "model", type = "integer" },
+]
+
+[[event]]
+name = "romevi:pickupRespawned"
+summary = "A taken pickup is back."
+source = "0"
+fields = [{ name = "pickup", type = "integer" }]
+
+[[event]]
+name = "romevi:explosion"
+summary = "The server took an explosion: a game reported it, or a resource made one (`AddExplosion`)."
+description = "The same name is the server's order to the games in range to show it."
+source = "the player whose game reported it, or 0"
+fields = [
+  { name = "type", type = "integer", doc = "The explosion type." },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "scale", type = "number" },
+  { name = "owner", type = "integer?", doc = "The player blamed." },
+  { name = "weapon", type = "integer?" },
+  { name = "projectile", type = "boolean", doc = "true when it was a launch's detonation." },
+  { name = "vehicle", type = "integer?", doc = "The shared vehicle that exploded." },
+]
+see = ["ref:function/SetExplosionAllowed"]
+
+[[event]]
+name = "romevi:projectile"
+summary = "The server took a launch: a rocket or a thrown grenade."
+source = "the player who launched it"
+fields = [
+  { name = "id", type = "integer" },
+  { name = "weapon", type = "integer" },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "vx", type = "number" },
+  { name = "vy", type = "number" },
+  { name = "vz", type = "number" },
+]
+see = ["ref:function/SetProjectileAllowed"]
+
+[[event]]
+name = "romevi:fire"
+summary = "The server took a fire: on the ground, on a player, or on a shared vehicle."
+source = "the player whose game reported it, or 0"
+fields = [
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "owner", type = "integer?", doc = "The player blamed." },
+  { name = "player", type = "integer?", doc = "The player set alight; nil for a fire on the ground." },
+  { name = "vehicle", type = "integer?" },
+  { name = "weapon", type = "integer?" },
+]
+see = ["ref:function/SetFireAllowed"]
+
+[[event]]
+name = "romevi:world"
+audience = "game"
+summary = "The world's clock, weather, density and telemetry, to every game: when its push stream opens, every minute, and when a setting changes."
+fields = [
+  { name = "schema", type = "integer", doc = "2." },
+  { name = "id", type = "string" },
+  { name = "seconds", type = "number", doc = "The in-game time of day." },
+  { name = "weather", type = "string" },
+  { name = "revision", type = "integer" },
+  { name = "crowd", type = "number", doc = "`population_crowd`." },
+  { name = "traffic", type = "number", doc = "`population_traffic`." },
+  { name = "telemetry", type = "boolean" },
+]
+see = ["ref:setting/population_crowd", "ref:setting/world_weather"]
+
+[[event]]
+name = "romevi:teleport"
+audience = "game"
+summary = "To a player's game: a resource moved them (`SetEntityCoords`) to `{x, y, z}`."
+
+[[event]]
+name = "romevi:spawn"
+audience = "internal"
+summary = "To a player's game: put the player at `{x, y, z, heading}` and answer with the spawn's token."
+
+[[event]]
+name = "romevi:spawned"
+audience = "internal"
+summary = "From a player's game: the player is where the spawn said; carries its token."
+
+[[event]]
+name = "romevi:damage"
+audience = "internal"
+summary = "To the games concerned: a player's or ped's health is now this, and whether it died."
+
+[[event]]
+name = "romevi:refused"
+audience = "internal"
+summary = "To a shooter's game: a hit the server did not take, and why."
+
+[[event]]
+name = "romevi:blastRefused"
+audience = "internal"
+summary = "To a game: an explosion, launch or fire it reported that the server did not take, and why."
+
+[[event]]
+name = "romevi:proposal"
+audience = "internal"
+summary = "To a game: the answer to a car it proposed sharing."
+
+[[event]]
+name = "romevi:seat"
+audience = "internal"
+summary = "To a game: the answer to a seat its player asked for."
+
+[[event]]
+name = "romevi:seatOrder"
+audience = "internal"
+summary = "To a game: a resource seated its player (or took them out)."
+
+[[event]]
+name = "romevi:pickup"
+audience = "internal"
+summary = "To a game: the answer to a pickup its player claimed."
+
+[[event]]
+name = "romevi:relationships"
+audience = "internal"
+summary = "To every game: the relationship groups and how each feels about another."
+
+[[event]]
+name = "romevi:streets"
+audience = "internal"
+summary = "To a game: the cells of the shared streets its population fills, and the limits."
+
+[[event]]
+name = "romevi:street"
+audience = "internal"
+summary = "To a game: which of the pedestrians and cars it proposed for the shared streets were taken."
+
+[[event]]
+name = "romevi:command"
+audience = "internal"
+summary = "From a player's game: a command line a legacy client script ran with `ExecuteCommand`."
+see = ["ref:legacy/ExecuteCommand"]
+
+[[not_event]]
+name = "romevi:preload"
+why = "The name of ROME VI's own in-game function behind `Preload`."
+
+[[not_event]]
+name = "romevi:keys"
+why = "The name of ROME VI's own in-game function behind `RegisterKeyMapping`."
+
+[[not_event]]
+name = "romevi:controls"
+why = "The name of ROME VI's own in-game function behind `DisableControls`."

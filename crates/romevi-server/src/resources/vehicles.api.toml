@@ -1,0 +1,275 @@
+# Shared vehicles, and the calls that name any entity, from vehicles.rs. Checked against the
+# code by crates/romevi-api. An entity's id is from 1048576; a player's ped is the player's id.
+
+[[function]]
+name = "CreateVehicle"
+summary = "Brings a vehicle into the world at rest; returns its id."
+description = """
+The vehicle is shared: every game within 250 m shows it, and the game of the player who drives
+it simulates it. An error when the server is full (4096 entities), the resource has reached
+`resource_entity_limit`, or the place is not on the map. The vehicle stays until a resource
+deletes it or it is abandoned (`vehicle_abandon_seconds`); it leaves when the resource stops,
+unless its orphan mode is 2.
+"""
+params = [
+  { name = "model", type = "integer", doc = "The game's 64-bit model key: what `romevi:entityCreated` reports for cars players bring in." },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "heading", type = "number", optional = true, doc = "In degrees; 0 if left out." },
+]
+returns = [{ type = "integer", doc = "The vehicle's id." }]
+see = ["ref:event/romevi:entityCreated", "ref:function/SetEntityOrphanMode", "ref:setting/vehicle_abandon_seconds"]
+examples = [
+  { title = "A car next to the player who asks", lua = '''
+RegisterCommand('car', function(source)
+    local at = GetEntityCoords(source)
+    local car = CreateVehicle(model, at.x + 3.0, at.y, at.z, 0.0)
+    SetPedIntoVehicle(source, car, -1)
+end, true)
+''' },
+]
+
+[[function]]
+name = "DeleteEntity"
+summary = "Takes a vehicle, ped or object out of the world; whoever sat in it is out."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "boolean", doc = "false when there was none." }]
+see = ["ref:event/romevi:entityRemoved"]
+
+[[function]]
+name = "DoesEntityExist"
+summary = "Whether a vehicle, ped, object or player of this id exists."
+params = [
+  { name = "id", type = "integer", doc = "An entity's id or a player's server id." },
+]
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "GetAllVehicles"
+summary = "Every shared vehicle's id."
+returns = [{ type = "integer[]" }]
+
+[[function]]
+name = "GetEntityType"
+summary = "What an id names: 1 a ped (or a player), 2 a vehicle, 3 an object, 0 nothing."
+params = [
+  { name = "id", type = "integer", doc = "An entity's id or a player's server id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "GetEntityModel"
+summary = "An entity's model key; 0 for a player or no such entity."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "GetEntityHeading"
+summary = "Which way a vehicle, ped or object faces, in degrees."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "number", doc = "0 for no such entity." }]
+
+[[function]]
+name = "SetEntityHeading"
+summary = "Turns a vehicle, ped or object to face a heading; its simulating game takes it up."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+  { name = "heading", type = "number", doc = "In degrees." },
+]
+
+[[function]]
+name = "GetEntityVelocity"
+summary = "An entity's velocity, in metres a second, as a `vector3`; nil when there is none."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "vector3?" }]
+
+[[function]]
+name = "SetEntityVelocity"
+summary = "Sets an entity's velocity, in metres a second."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+  { name = "x", type = "number" },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+]
+
+[[function]]
+name = "GetEntitySpeed"
+summary = "An entity's speed, in metres a second."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "number" }]
+
+[[function]]
+name = "GetVehicleEngineHealth"
+summary = "A vehicle's engine health, -4000 to 1000: its simulating game's word."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+returns = [{ type = "number" }]
+
+[[function]]
+name = "SetVehicleEngineHealth"
+summary = "Sets a vehicle's engine health, -4000 to 1000."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "health", type = "number" },
+]
+
+[[function]]
+name = "GetVehicleBodyHealth"
+summary = "A vehicle's body health, 0 to 1000: its simulating game's word."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+returns = [{ type = "number" }]
+
+[[function]]
+name = "SetVehicleBodyHealth"
+summary = "Sets a vehicle's body health, 0 to 1000."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "health", type = "number" },
+]
+
+[[function]]
+name = "GetIsVehicleEngineRunning"
+summary = "Whether a vehicle's engine runs."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "SetVehicleEngineOn"
+summary = "Starts or stops a vehicle's engine."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "on", type = "boolean" },
+]
+
+[[function]]
+name = "WreckVehicle"
+summary = "Wrecks a vehicle: no health left, engine off. Resources hear `romevi:vehicleDestroyed`."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+see = ["ref:event/romevi:vehicleDestroyed"]
+
+[[function]]
+name = "IsVehicleDestroyed"
+summary = "Whether a vehicle is a wreck."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+returns = [{ type = "boolean" }]
+
+[[function]]
+name = "SetVehicleDoorsLocked"
+summary = "Locks or unlocks a vehicle: a locked vehicle's seats are refused to anyone outside it."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "status", type = "integer", doc = "2 locked; 1 (or 0) unlocked." },
+]
+
+[[function]]
+name = "GetVehicleDoorLockStatus"
+summary = "2 when a vehicle is locked, 1 when not."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "GetPedInVehicleSeat"
+summary = "Who sits in a seat of a vehicle: a player's id or a ped's, or 0."
+params = [
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "seat", type = "integer", doc = "-1 the driver's, 0 and up the passengers'." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "GetVehiclePedIsIn"
+summary = "The vehicle a player sits in, or 0."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+  { name = "lastVehicle", type = "boolean", optional = true, doc = "Ignored: FiveM's argument." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "GetPedVehicleSeat"
+summary = "The seat a player sits in (-1 the driver's), or nil."
+params = [
+  { name = "player", type = "integer", doc = "The player's server id." },
+]
+returns = [{ type = "integer?" }]
+
+[[function]]
+name = "SetPedIntoVehicle"
+summary = "Seats a player or a ped in a vehicle at once; whoever had the seat is put out."
+description = "A player's game does it for them; a ped is seated by its simulating game."
+params = [
+  { name = "ped", type = "integer", doc = "A player's server id or a ped's id." },
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "seat", type = "integer", optional = true, doc = "-1 the driver's (if left out), 0 and up the passengers'." },
+]
+see = ["ref:event/romevi:enteredVehicle"]
+
+[[function]]
+name = "TaskLeaveVehicle"
+summary = "Takes a player or a ped out of a vehicle; their game does it."
+params = [
+  { name = "ped", type = "integer", doc = "A player's server id or a ped's id." },
+  { name = "vehicle", type = "integer", doc = "The vehicle's id." },
+  { name = "flags", type = "integer", optional = true, doc = "Ignored: FiveM's argument." },
+]
+
+[[function]]
+name = "NetworkGetEntityOwner"
+summary = "The player whose game simulates an entity, or -1."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "integer" }]
+see = ["ref:event/romevi:entitySimulatorChanged"]
+
+[[function]]
+name = "GetEntityCreator"
+summary = "The player who brought an entity in, or the name of the resource that created it; nil for one of the shared streets' own."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "integer|string|nil" }]
+
+[[function]]
+name = "GetEntityPopulationType"
+summary = "FiveM's numbers: 5 one of the shared streets' own, 7 made on purpose (by a resource or a player), 0 no such entity."
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+]
+returns = [{ type = "integer" }]
+
+[[function]]
+name = "SetEntityOrphanMode"
+summary = "When a vehicle, ped or object leaves the world on its own."
+description = """
+0 (the default): when abandoned, and when its resource stops. 1: also when the player who
+brought it in leaves the server. 2: never, until a resource deletes it, even when its resource
+stops.
+"""
+params = [
+  { name = "entity", type = "integer", doc = "The entity's id." },
+  { name = "mode", type = "integer", doc = "0, 1 or 2." },
+]
