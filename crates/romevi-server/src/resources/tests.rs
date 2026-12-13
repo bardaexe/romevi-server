@@ -359,11 +359,23 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
             .map(|event| event.name.clone())
             .collect::<Vec<_>>()
     };
-    // Hidden until confirmed; the game is told where, with a one-time token.
+    // Hidden until confirmed; the game is told where, with a one-time token, once it is in
+    // free roam: not while its story still runs.
     assert!(
         host.outgoing()
             .iter()
             .any(|action| matches!(action, super::host::WorldAction::Despawn(1)))
+    );
+    assert!(!names(&host).contains(&"romevi:spawn".to_owned()));
+    host.in_world(1, true);
+    host.in_world(1, true);
+    assert_eq!(
+        names(&host)
+            .iter()
+            .filter(|name| *name == "romevi:spawn")
+            .count(),
+        1,
+        "sent once"
     );
     let spawn = host.queues[&1]
         .iter()
@@ -1506,6 +1518,10 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
         .collect();
     assert_eq!(teams.len(), 2);
     assert_ne!(teams[0], teams[1]);
+    // Their spawns go to their games once these are in free roam.
+    for id in [1, 2] {
+        host.in_world(id, true);
+    }
     for id in [1, 2] {
         assert!(
             host.queues[&id]
@@ -2014,6 +2030,128 @@ fn resources_create_and_command_peds_and_objects() {
     assert_eq!(shared.with_entity(kept[0], |e| e.position()[0]), Some(30.0));
 }
 
+/// A player's id where a ped's is taken (`GetPlayerPed(player)` is the player's id): health
+/// and its maximum, the weapon in hand, and giving a weapon and armour, which are orders to the
+/// player's game. The calls the server cannot do for a player say so, naming the id as a
+/// player's.
+#[test]
+fn ped_functions_take_a_player_s_id_where_the_server_can_do_it() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let shared = &server.shared;
+    // A player in free roam whose game reported a pose: a weapon in hand, 150 of 200 health.
+    let (member, _) = shared
+        .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
+        .unwrap();
+    let id = member.id;
+    shared.request(&member, "LOADED 0 free-roam").unwrap();
+    let pose = romevi_session::Transform::new([1.0, 2.0, 3.0], 0.0)
+        .unwrap()
+        .with_combat(Some(romevi_session::Combat {
+            weapon: 0x1B06_D571,
+            health: 150,
+            max_health: 200,
+            aim: None,
+        }))
+        .unwrap();
+    let sync = romevi_session::state::Sync {
+        epoch: 0,
+        sequence: 1,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose)),
+        reports: Vec::new(),
+    }
+    .encode(None);
+    shared
+        .sync(
+            &crate::Requester {
+                id,
+                connection: member.connection,
+            },
+            &sync,
+        )
+        .unwrap();
+    // Its push stream: where the orders to its game go.
+    let (stream, orders) = std::sync::mpsc::channel();
+    shared
+        .streams
+        .lock()
+        .unwrap()
+        .insert(id, (member.connection, stream));
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "mode",
+        "server_script 'server.lua'",
+        &format!(
+            r#"
+        local ped = GetPlayerPed({id})
+        assert(ped == {id})
+        assert(GetEntityMaxHealth(ped) == 200)
+        assert(GetSelectedPedWeapon(ped) == 0x1B06D571)
+        GiveWeaponToPed(ped, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'), 250, false, true)
+        SetPedArmour(ped, 100)
+        SetEntityHealth(ped, 120)
+        -- What the server does not keep or do for a player is named as such.
+        for _, call in ipairs({{
+            function() return GetPedArmour(ped) end,
+            function() SetPedMaxHealth(ped, 300) end,
+            function() SetEntityInvincible(ped, true) end,
+            function() RemoveAllPedWeapons(ped) end,
+            function() TaskPlayAnim(ped, 'amb@world', 'idle', 8.0, 8.0, -1, 1) end,
+        }}) do
+            local ok, why = pcall(call)
+            assert(not ok and tostring(why):find("is a player's id"), tostring(why))
+        end
+        -- A shared ped's call on nothing says it is not one.
+        local ok, why = pcall(SetPedArmour, 1048576 + 77, 10)
+        assert(not ok and tostring(why):find('is not a shared ped'), tostring(why))
+        -- Nor are orders sent for a player who is not there.
+        assert(not pcall(GiveWeaponToPed, 999, 1))
+        "#,
+            id = id.get()
+        ),
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["mode".into()]).bundles;
+    runtime.start(&bundles[0].scripts, None).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    let ordered: Vec<Event> = orders
+        .try_iter()
+        .flat_map(|outgoing| match outgoing {
+            super::Outgoing::Events(tokens) => tokens,
+            super::Outgoing::Packets(_) | super::Outgoing::World => Vec::new(),
+        })
+        .map(|token| Event::parse(&token).unwrap())
+        .collect();
+    let named = |name: &str| ordered.iter().find(|event| event.name == name);
+    assert_eq!(
+        named("romevi:giveWeapon").map(|event| event.args.clone()),
+        Some(vec![serde_json::json!(romevi_session::natives::joaat(
+            "WEAPONSPEC_PISTOL_SERVICE_DEFAULT"
+        ))])
+    );
+    assert_eq!(
+        named("romevi:armour").map(|event| event.args.clone()),
+        Some(vec![serde_json::json!(100)])
+    );
+    // The health is the server's word, ordered as damage is.
+    assert_eq!(
+        named(crate::referee::DAMAGE).map(|event| event.args[0]["health"].clone()),
+        Some(serde_json::json!(120.0))
+    );
+}
+
 /// The compound example (`examples/resources/[examples]/compound`) starts as it is: guards on
 /// patrol in their group, the door locked, pickups refused while a guard stands.
 #[test]
@@ -2124,4 +2262,242 @@ fn the_compound_example_guards_its_door_and_pickups() {
         .flatten();
     assert_eq!(locked, Some(0));
     assert!(!host.runtime.lifecycle_cancellable(&picking.event(), 1));
+}
+
+/// One frame of a player's game against `host`: what waits for it is taken (events by name,
+/// packets into `game`), the game runs a frame, and its answers go back. What the resources and
+/// the game said, for the test to read.
+fn game_frame(
+    host: &mut Host,
+    game: &mut romevi_script::ingame::Runner,
+    at: u64,
+) -> (Vec<Event>, Vec<String>) {
+    use romevi_session::packet::{Keys, ToClient, ToServer};
+    let mut said: Vec<String> = host.runtime.errors.drain(..).collect();
+    host.outgoing();
+    let events: Vec<Event> = host
+        .queues
+        .get_mut(&1)
+        .map(|queue| queue.drain(..).collect())
+        .unwrap_or_default();
+    for line in romevi_session::packet::lines(&host.pull(1)) {
+        match ToClient::decode(line).unwrap() {
+            ToClient::Define { resource, function } => game.define(&resource, &function),
+            ToClient::Forget { resource } => game.forget(&resource),
+            ToClient::Run {
+                resource,
+                task,
+                function,
+                args,
+            } => game.run(&resource, task, &function, args),
+            ToClient::Send {
+                resource,
+                task,
+                data,
+            } => game.send(&resource, task, data),
+            ToClient::Cancel { resource, task } => game.cancel(&resource, task),
+            _ => {}
+        }
+    }
+    game.frame(
+        std::time::Duration::from_millis(at),
+        Keys::default(),
+        std::time::Duration::from_millis(50),
+    );
+    let turn = game.take();
+    said.extend(turn.errors.iter().map(|error| format!("game: {error}")));
+    let answers: Vec<u8> = turn
+        .packets
+        .iter()
+        .map(|answer: &ToServer| answer.encode().unwrap())
+        .collect::<Vec<_>>()
+        .join(&b'\n');
+    if !answers.is_empty() {
+        host.push(1, &answers).unwrap();
+    }
+    said.extend(host.runtime.errors.drain(..));
+    (events, said)
+}
+
+#[test]
+fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_their_runs() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "mode",
+        "server_script 'server.lua'",
+        "
+        Clock = InGameFunction(function(hour) while true do Wait(1000) end end)
+        Effects = InGameFunction(function(accuracy) return accuracy * 2 end)
+        RegisterKeyMapping('mode:menu', 'Menu', 'keyboard', 'F5')
+        AddEventHandler('playerJoining', function()
+            Clock:run(source, 12)
+            SpawnPlayer(source, 1.0, 2.0, 10.0, 0.0)
+        end)
+        AddEventHandler('romevi:playerSpawned', function()
+            local player = source
+            Effects:run(player, 21):onDone(function(ok, doubled)
+                TriggerClientEvent('effects', player, ok, doubled)
+            end)
+        end)
+        ",
+    );
+    let mut host = fixture.host(&["mode"]);
+    host.players(vec![player(1)]);
+    host.in_world(1, true);
+    let mut game = romevi_script::ingame::Runner::new(None);
+    let mut at = 0;
+    let mut frame = |host: &mut Host, game: &mut romevi_script::ingame::Runner| {
+        at += 16;
+        game_frame(host, game, at)
+    };
+    // The spawn is answered, and the server confirms it: `romevi:playerSpawned` runs Effects.
+    let spawn_and_confirm = |host: &mut Host, events: &[Event]| {
+        let spawn = events
+            .iter()
+            .find(|event| event.name == "romevi:spawn")
+            .expect("a spawn is ordered");
+        let answer = Event::new("romevi:spawned", vec![spawn.args[1].clone()])
+            .unwrap()
+            .request()
+            .unwrap();
+        assert_eq!(host.frame(1, &answer).unwrap(), "OK");
+        let prepared = host
+            .outgoing()
+            .into_iter()
+            .find_map(|action| match action {
+                super::host::WorldAction::Enter { prepared, .. } => Some(prepared),
+                _ => None,
+            })
+            .expect("the spawn is taken");
+        host.entered(1, &prepared);
+    };
+    let (events, said) = frame(&mut host, &mut game);
+    assert!(said.is_empty(), "{said:?}");
+    spawn_and_confirm(&mut host, &events);
+    let (_, said) = frame(&mut host, &mut game);
+    assert!(said.is_empty(), "{said:?}");
+    let (events, _) = frame(&mut host, &mut game);
+    assert!(
+        events.iter().any(|event| event.name == "effects"
+            && event.args == [serde_json::json!(true), serde_json::json!(42)]),
+        "{events:?}"
+    );
+
+    // Refreshed with the player in: the old definitions go, the new come before any run.
+    host.console("refresh").unwrap();
+    let mut events = Vec::new();
+    for _ in 0..2 {
+        let (heard, said) = frame(&mut host, &mut game);
+        assert!(said.is_empty(), "{said:?}");
+        events.extend(heard);
+    }
+    spawn_and_confirm(&mut host, &events);
+    let mut events = Vec::new();
+    for _ in 0..3 {
+        let (heard, said) = frame(&mut host, &mut game);
+        assert!(said.is_empty(), "no run failed: {said:?}");
+        events.extend(heard);
+    }
+    assert!(
+        events.iter().any(|event| event.name == "effects"
+            && event.args == [serde_json::json!(true), serde_json::json!(42)]),
+        "{events:?}"
+    );
+
+    // A game that lost them anyway (whatever lost them) says so: it gets the definitions
+    // again and the run with them, once; the run succeeds.
+    game.forget("mode");
+    host.runtime
+        .lifecycle(&Event::new("romevi:playerSpawned", vec![]).unwrap(), 1);
+    let mut events = Vec::new();
+    for _ in 0..4 {
+        let (heard, said) = frame(&mut host, &mut game);
+        assert!(said.is_empty(), "{said:?}");
+        events.extend(heard);
+    }
+    assert!(
+        events.iter().any(|event| event.name == "effects"
+            && event.args == [serde_json::json!(true), serde_json::json!(42)]),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "mode",
+        "server_script 'server.lua'",
+        "
+        Effects = InGameFunction(function(accuracy) return accuracy end)
+        RegisterNetEvent('go', function()
+            local player = source
+            Effects:run(player, 1):onDone(function(ok, why) TriggerClientEvent('done', player, ok, why) end)
+        end)
+        ",
+    );
+    let mut host = fixture.host(&["mode"]);
+    host.players(vec![player(1)]);
+    host.outgoing();
+    host.pull(1);
+    host.frame(1, &Event::new("go", vec![]).unwrap().request().unwrap())
+        .unwrap();
+    host.outgoing();
+    let task = romevi_session::packet::lines(&host.pull(1))
+        .find_map(
+            |line| match romevi_session::packet::ToClient::decode(line).unwrap() {
+                romevi_session::packet::ToClient::Run { task, .. } => Some(task),
+                _ => None,
+            },
+        )
+        .unwrap();
+    let lost = format!(
+        "{} (its definition was lost); restarting the resource sends it again",
+        romevi_script::ingame::LOST
+    );
+    let fail = |host: &mut Host| {
+        host.push(
+            1,
+            &romevi_session::packet::ToServer::Failed {
+                task,
+                error: lost.clone(),
+            }
+            .encode()
+            .unwrap(),
+        )
+        .unwrap();
+        let errors: Vec<String> = host.runtime.errors.drain(..).collect();
+        host.outgoing();
+        let packets = romevi_session::packet::lines(&host.pull(1))
+            .map(|line| romevi_session::packet::ToClient::decode(line).unwrap())
+            .collect::<Vec<_>>();
+        (packets, errors)
+    };
+    // The first time: the definition, then the same run.
+    let (again, errors) = fail(&mut host);
+    assert!(errors.is_empty(), "{errors:?}");
+    assert!(
+        matches!(
+            again.as_slice(),
+            [
+                romevi_session::packet::ToClient::Define { .. },
+                romevi_session::packet::ToClient::Run { task: same, .. },
+            ] if *same == task
+        ),
+        "{again:?}"
+    );
+    // The second time it fails, and the script hears why.
+    let (again, errors) = fail(&mut host);
+    assert!(again.is_empty(), "{again:?}");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains(romevi_script::ingame::LOST)),
+        "{errors:?}"
+    );
+    assert!(
+        host.queues[&1]
+            .iter()
+            .any(|event| event.name == "done" && event.args[0] == serde_json::json!(false))
+    );
 }

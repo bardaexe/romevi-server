@@ -22,7 +22,7 @@
     "classes": 7,
     "commands": 36,
     "convars": 13,
-    "events": 43,
+    "events": 45,
     "functions": 226,
     "manifest": 41,
     "natives": 6829,
@@ -1909,7 +1909,7 @@
       "sides": [
         "server"
       ],
-      "summary": "A ped's maximum health (200 by default).",
+      "summary": "A ped's maximum health (200 by default), or a player's for a player's id.",
       "description": "",
       "params": [
         {
@@ -1917,7 +1917,7 @@
           "type": "integer",
           "optional": false,
           "variadic": false,
-          "doc": "The ped's id."
+          "doc": "A ped's id or a player's server id."
         }
       ],
       "returns": [
@@ -2323,7 +2323,7 @@
         "server"
       ],
       "summary": "A ped's armour.",
-      "description": "",
+      "description": "An error for a player's id: the server does not keep players' armour. Read it in their game (`GET_PED_ARMOUR` in an in-game function).",
       "params": [
         {
           "name": "ped",
@@ -2637,8 +2637,8 @@
       "sides": [
         "server"
       ],
-      "summary": "A player's ped: on ROME VI the player's own id, which the entity functions take.",
-      "description": "",
+      "summary": "A player's ped: on ROME VI the player's own id.",
+      "description": "These take it: `GetEntityCoords`, `SetEntityCoords`, `DoesEntityExist`, `GetEntityType`,\n`GetEntityHealth`, `SetEntityHealth`, `GetEntityMaxHealth`, `IsPedDeadOrDying`, `IsEntityDead`,\n`GetSelectedPedWeapon`, `GiveWeaponToPed`, `SetPedArmour`, `SetPedIntoVehicle`,\n`TaskLeaveVehicle`, and the target of `TaskGoToEntity`, `TaskFollowToOffsetOfEntity` and\n`TaskCombatPed`. The other ped functions take a shared ped's id only, and say so for a player's:\ndo those in the player's game with an in-game function.",
       "params": [
         {
           "name": "player",
@@ -2965,7 +2965,7 @@
       "sides": [
         "server"
       ],
-      "summary": "The hash of the weapon a ped holds, or 0.",
+      "summary": "The hash of the weapon a ped holds, or 0; for a player's id, the weapon in their hand as their game last reported it.",
       "description": "",
       "params": [
         {
@@ -2973,7 +2973,7 @@
           "type": "integer",
           "optional": false,
           "variadic": false,
-          "doc": "The ped's id."
+          "doc": "A ped's id or a player's server id."
         }
       ],
       "returns": [
@@ -3127,15 +3127,15 @@
       "sides": [
         "server"
       ],
-      "summary": "The weapon a ped holds (one; FiveM's ammunition arguments are ignored).",
-      "description": "The game knows a weapon by its `WEAPONSPEC_` name's hash\n(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.",
+      "summary": "The weapon a ped holds (one; FiveM's ammunition arguments are ignored); for a player's id, their game gives it.",
+      "description": "The game knows a weapon by its `WEAPONSPEC_` name's hash\n(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.\n\nFor a player, an order to their game: it gives the weapon to their character and puts it in\nhand, once it is in free roam. A weapon the game does not know is not given. An error for a\nplayer whose game is not connected yet.",
       "params": [
         {
           "name": "ped",
           "type": "integer",
           "optional": false,
           "variadic": false,
-          "doc": "The ped's id."
+          "doc": "A ped's id or a player's server id."
         },
         {
           "name": "weapon",
@@ -5050,14 +5050,14 @@
         "server"
       ],
       "summary": "Sets a ped's health: the server's word. 0 kills it (nobody's kill); above 0 brings a dead ped back.",
-      "description": "",
+      "description": "For a player's id it is `SetPlayerHealth`.",
       "params": [
         {
           "name": "ped",
           "type": "integer",
           "optional": false,
           "variadic": false,
-          "doc": "The ped's id."
+          "doc": "A ped's id or a player's server id."
         },
         {
           "name": "health",
@@ -5405,15 +5405,15 @@
       "sides": [
         "server"
       ],
-      "summary": "A ped's armour, 0 to 1000.",
-      "description": "",
+      "summary": "A ped's armour, 0 to 1000; for a player's id, their game sets their armour.",
+      "description": "For a player, an order to their game (`SET_PED_ARMOUR` on their character), carried out once it is in free roam; the server does not keep it. An error for a player whose game is not connected yet.",
       "params": [
         {
           "name": "ped",
           "type": "integer",
           "optional": false,
           "variadic": false,
-          "doc": "The ped's id."
+          "doc": "A ped's id or a player's server id."
         },
         {
           "name": "armour",
@@ -6236,7 +6236,7 @@
         "server"
       ],
       "summary": "Puts a player in the world at a place, facing a heading: players are hidden until a resource does.",
-      "description": "The server orders the player's game to put them there; the game does, and confirms with the\nspawn's one-time token. Only then is the player shown to others, and resources hear\n`romevi:playerSpawned`. Call it again to respawn a dead player.",
+      "description": "The server orders the player's game to put them there; the game does, and confirms with the\nspawn's one-time token. Only then is the player shown to others, and resources hear\n`romevi:playerSpawned`. Call it again to respawn a dead player.\n\nCall it at any time after `playerJoining`. A game still loading (not in free roam yet) gets the\nspawn once it reports free roam; a later call replaces a spawn that waits. The console shows each\nspawn ordered and confirmed.",
       "params": [
         {
           "name": "player",
@@ -8665,6 +8665,20 @@
       "defined_in": "crates/romevi-server/src/events.api.toml"
     },
     {
+      "id": "ref:event/romevi:armour",
+      "name": "romevi:armour",
+      "audience": "internal",
+      "summary": "To a player's game: set its player's armour to this (`SetPedArmour` with the player's id).",
+      "description": "",
+      "source": "",
+      "args": [],
+      "fields": [],
+      "cancellable": false,
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
       "id": "ref:event/romevi:blastRefused",
       "name": "romevi:blastRefused",
       "audience": "internal",
@@ -9037,6 +9051,20 @@
       "see": [
         "ref:function/SetFireAllowed"
       ],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
+      "id": "ref:event/romevi:giveWeapon",
+      "name": "romevi:giveWeapon",
+      "audience": "internal",
+      "summary": "To a player's game: give its player this weapon and put it in hand (`GiveWeaponToPed` with the player's id).",
+      "description": "",
+      "source": "",
+      "args": [],
+      "fields": [],
+      "cancellable": false,
+      "since": null,
+      "see": [],
       "defined_in": "crates/romevi-server/src/events.api.toml"
     },
     {

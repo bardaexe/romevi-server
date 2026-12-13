@@ -647,7 +647,7 @@ impl Runtime {
                     let args = event
                         .args
                         .iter()
-                        .map(|arg| resource.vm.lua.to_value(arg))
+                        .map(|arg| crate::api::to_lua(&resource.vm.lua, arg))
                         .collect::<mlua::Result<MultiValue>>()?;
                     let thread = resource.vm.lua.create_thread(handler)?;
                     resource.vm.resume(&thread, args)?;
@@ -740,7 +740,8 @@ impl Runtime {
             })?;
             lua.globals().set("source", player)?;
             let thread = lua.create_thread(handler)?;
-            let args = MultiValue::from_iter([lua.to_value(body)?, Value::Function(reply)]);
+            let args =
+                MultiValue::from_iter([crate::api::to_lua(lua, body)?, Value::Function(reply)]);
             running.vm.resume(&thread, args)?;
             if thread.status() == mlua::ThreadStatus::Resumable {
                 return Err(mlua::Error::runtime(
@@ -1016,6 +1017,106 @@ mod lifecycle_tests {
         );
     }
 
+    #[test]
+    fn a_json_null_is_nil_in_events_callbacks_and_exports() {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime
+            .start(
+                &bundle(
+                    "provider",
+                    r#"
+            exports('nothing', function(given, inside) return NULL, { inner = NULL, seen = given == nil and inside.inner == nil } end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        // mlua's `null` placeholder, as a value could still carry it into a script.
+        runtime.resources["provider"]
+            .vm
+            .lua
+            .globals()
+            .set("NULL", Value::NULL)
+            .unwrap();
+        runtime
+            .start(
+                &bundle(
+                    "feed",
+                    r#"
+            AddEventHandler('romevi:playerDied', function(death)
+                died = {
+                    killer = death.killer == nil,
+                    truthy = death.killer and true or false,
+                    inner = death.extra.inner == nil,
+                    third = death.extra.list[3],
+                }
+            end)
+            AddEventHandler('relayed', function(first, rest)
+                relayed = first == nil and rest.inner == nil and rest.kept == 1
+            end)
+            RegisterNUICallback('picked', function(body, reply)
+                picked = body.choice == nil
+                reply({})
+            end)
+            RegisterCommand('relay', function()
+                TriggerEvent('relayed', nil, { inner = nil, kept = 1 })
+                local value, table = exports.provider:nothing(NULL, { inner = NULL })
+                exported = value == nil and table.inner == nil and table.seen
+            end, false)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        runtime.resources["feed"]
+            .vm
+            .lua
+            .globals()
+            .set("NULL", Value::NULL)
+            .unwrap();
+        runtime.lifecycle(
+            &Event::new(
+                "romevi:playerDied",
+                vec![serde_json::json!({
+                    "killer": null,
+                    "weapon": 5,
+                    "extra": {"inner": null, "list": [1, null, 3]},
+                })],
+            )
+            .unwrap(),
+            1,
+        );
+        runtime.nui_callback(
+            "feed",
+            "picked",
+            (1, 7),
+            &serde_json::json!({"choice": null}),
+        );
+        runtime.command(0, "relay", true).unwrap();
+        // A local event goes out with the rest, and the host hands it to the resources.
+        for outbound in runtime.drain() {
+            if let Outbound::Local(event) = outbound {
+                runtime.dispatch(&event, None);
+            }
+        }
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+        let lua = &runtime.resources["feed"].vm.lua;
+        let read = |code: &str| lua.load(code).eval::<Value>().unwrap();
+        assert_eq!(
+            lua.load("return died.killer, died.truthy, died.inner, died.third")
+                .eval::<(bool, bool, bool, i64)>()
+                .unwrap(),
+            (true, false, true, 3)
+        );
+        for global in [
+            "return relayed",
+            "return picked",
+            "return exported",
+            "return GetPlayerName(99) == nil",
+        ] {
+            assert_eq!(read(global), Value::Boolean(true), "{global}");
+        }
+    }
     #[test]
     fn runtime_drop_releases_cross_vm_export_callbacks() {
         let mut runtime = Runtime::new(Side::Server);

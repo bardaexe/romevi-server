@@ -43,6 +43,10 @@ end)
   player: it is that player's page).
 
 The function's text is sent to the game and compiled there. It never runs on the server.
+Every game gets the definitions before any run of them: at join, and again when the resource
+restarts (`restart`, `refresh`) with players in. A game that still answers that it lacks a
+function gets the definitions again and the run with them, once; the console says so with a
+warning. A run whose arguments are over 16 KiB of JSON is not sent again: it fails.
 
 ## Tasks: like a promise
 

@@ -15,6 +15,13 @@
 //! game claims (phase 4, `crate::npcs`): the same rule, with the ped's own history and health.
 //! Shooter and target are in the claiming game's routing bucket (`crate::buckets`), or the shot
 //! is refused as theirs would be.
+//!
+//! Resources' orders to a player's own character, given the player's id where a ped's is taken
+//! (`resources/peds.rs`), go the same way:
+//!
+//! - `romevi:giveWeapon` `[weapon]`: the game gives its player the weapon (a `WEAPONSPEC_` key)
+//!   and puts it in hand.
+//! - `romevi:armour` `[amount]`: the game sets its player's armour.
 
 use std::time::Instant;
 
@@ -32,6 +39,14 @@ pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
 pub(crate) const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
 const PLAYER_DIED: &str = "romevi:playerDied";
+
+/// What the server keeps of a player for the ped functions ([`Shared::player_state`]).
+pub(crate) struct PlayerState {
+    /// In the game's units.
+    pub(crate) max_health: f32,
+    /// The weapon in hand as their game last reported it; 0 for none or unknown.
+    pub(crate) weapon: u32,
+}
 
 /// What one fight decision sends: orders to games, events to resources.
 #[derive(Default)]
@@ -244,6 +259,39 @@ impl Shared {
     /// A resource's `SetPlayerHealth`: player `id`'s health is `health` (the game's units, at
     /// most their maximum), ordered to the games that see them as damage is; at 0 they die,
     /// nobody's kill, and resources hear of it. Refused for a player not here or dead.
+    /// What the server keeps of player `id` that the ped functions read for a player's id; none
+    /// for no such player.
+    pub(crate) fn player_state(&self, id: PlayerId) -> Option<PlayerState> {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let seat = lobby.seats.get(&id).filter(|seat| seat.left.is_none())?;
+        let weapon = lobby
+            .players
+            .get(&id)
+            .and_then(|player| player.motion)
+            .and_then(|motion| motion.transform)
+            .and_then(|pose| pose.combat())
+            .map_or(0, |combat| combat.weapon);
+        Some(PlayerState {
+            max_health: seat.standing.health().1,
+            weapon,
+        })
+    }
+
+    /// Order player `id`'s game to do `event` to its own character, on its push stream.
+    pub(crate) fn order_player(&self, id: PlayerId, event: &Event) -> Result<(), &'static str> {
+        if self.player_state(id).is_none() {
+            return Err("no such player");
+        }
+        let token = event.token().map_err(|_| "the order is too large")?;
+        let streams = self.streams.lock().map_err(|_| "the server is closing")?;
+        let (_, stream) = streams
+            .get(&id)
+            .ok_or("the player's game is not connected yet")?;
+        stream
+            .send(Outgoing::Events(vec![token]))
+            .map_err(|_| "the player's game is not connected")
+    }
+
     pub(crate) fn set_player_health(&self, id: PlayerId, health: f32) -> Result<(), &'static str> {
         let mut decisions = Decisions::default();
         {

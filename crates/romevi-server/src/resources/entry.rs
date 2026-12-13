@@ -1,5 +1,7 @@
 //! Spawning a player: a resource names the place (`SpawnPlayer`), the player's game puts them
 //! there and answers with the spawn's one-time token, and only then does the server show them.
+//! The order goes to the game only once it is in free roam (the server's world): a game still in
+//! its story would be moved on by the story, and its answer would not count.
 use romevi_session::{Error, Transform, resource::Event};
 use serde_json::{Value, json};
 use std::{
@@ -22,7 +24,11 @@ pub(super) struct Prepared {
 }
 struct Pending {
     prepared: Prepared,
+    /// What the player's game is sent.
+    event: Event,
     expires: Instant,
+    /// Sent to the game (it is in free roam); until then it waits here.
+    sent: bool,
     entered: bool,
 }
 #[derive(Default)]
@@ -43,8 +49,8 @@ impl Entries {
     pub fn remove(&mut self, id: u64) {
         self.0.remove(&id);
     }
-    /// A new spawn for `id`, replacing any earlier one; the event to send to their game.
-    pub fn prepare(&mut self, id: u64, spawn: Transform, now: Instant) -> Result<Event, Error> {
+    /// A new spawn for `id`, replacing any earlier one. It waits until [`Entries::send`].
+    pub fn prepare(&mut self, id: u64, spawn: Transform, now: Instant) -> Result<(), Error> {
         self.remove(id);
         let mut bytes = [0; 16];
         getrandom::fill(&mut bytes).map_err(|_| Error::Resource)?;
@@ -64,15 +70,26 @@ impl Entries {
             id,
             Pending {
                 prepared: Prepared { token, spawn },
+                event,
                 expires: now + PREPARE_TIME,
+                sent: false,
                 entered: false,
             },
         );
-        Ok(event)
+        Ok(())
+    }
+    /// The event that orders `id`'s waiting spawn, once: their game is in free roam now. The
+    /// game has `PREPARE_TIME` from now to answer.
+    pub fn send(&mut self, id: u64, now: Instant) -> Option<Event> {
+        let pending = self.0.get_mut(&id).filter(|pending| !pending.sent)?;
+        pending.sent = true;
+        pending.expires = now + PREPARE_TIME;
+        Some(pending.event.clone())
     }
     pub fn acknowledgement(&self, id: u64, args: &[Value], now: Instant) -> Option<Prepared> {
         let pending = self.0.get(&id)?;
-        if args.len() != 1
+        if !pending.sent
+            || args.len() != 1
             || args[0].as_str() != Some(pending.prepared.token.as_str())
             || (!pending.entered && now >= pending.expires)
         {
@@ -102,11 +119,16 @@ mod tests {
     fn token(event: &Event) -> Value {
         event.args[1].clone()
     }
+    /// A spawn prepared and sent at once (the player is in free roam).
+    fn order(entries: &mut Entries, id: u64, now: Instant) -> Event {
+        entries.prepare(id, here(), now).unwrap();
+        entries.send(id, now).unwrap()
+    }
     #[test]
     fn stale_foreign_wrong_and_expired_answers_cannot_spawn() {
         let now = Instant::now();
         let mut entries = Entries::default();
-        let event = entries.prepare(1, here(), now).unwrap();
+        let event = order(&mut entries, 1, now);
         assert_eq!(event.name, SPAWN);
         assert_eq!(event.args[0]["z"], json!(10.0));
         let answer = vec![token(&event)];
@@ -118,11 +140,35 @@ mod tests {
                 .acknowledgement(1, &answer, now + PREPARE_TIME)
                 .is_none()
         );
-        let again = entries.prepare(1, here(), now).unwrap();
+        let again = order(&mut entries, 1, now);
         assert!(entries.acknowledgement(1, &answer, now).is_none());
         let answer = vec![token(&again)];
         entries.remove(1);
         assert!(entries.acknowledgement(1, &answer, now).is_none());
+    }
+    #[test]
+    fn a_spawn_waits_until_it_is_sent_and_is_sent_once() {
+        let now = Instant::now();
+        let mut entries = Entries::default();
+        entries.prepare(1, here(), now).unwrap();
+        // A token nobody was sent cannot be answered.
+        let waiting = entries.0[&1].event.clone();
+        assert!(
+            entries
+                .acknowledgement(1, &[token(&waiting)], now)
+                .is_none()
+        );
+        // Sent long after it was ordered, the game still has its full time to answer.
+        let later = now + PREPARE_TIME * 2;
+        let event = entries.send(1, later).unwrap();
+        assert_eq!(event.args, waiting.args);
+        assert!(entries.send(1, later).is_none(), "sent once");
+        assert!(
+            entries
+                .acknowledgement(1, &[token(&event)], later)
+                .is_some()
+        );
+        assert!(entries.send(2, later).is_none());
     }
     #[test]
     fn places_off_the_map_are_not_spawns() {
@@ -134,7 +180,7 @@ mod tests {
     fn confirmation_matches_the_prepared_spawn_and_is_repeatable() {
         let now = Instant::now();
         let mut entries = Entries::default();
-        let event = entries.prepare(1, here(), now).unwrap();
+        let event = order(&mut entries, 1, now);
         let answer = vec![token(&event)];
         let prepared = entries.acknowledgement(1, &answer, now).unwrap();
         assert_eq!(entries.confirm(1, &prepared).unwrap().args, answer);

@@ -1,8 +1,10 @@
 //! What the server orders this game to do with its own player: put them at their spawn
-//! (`romevi:spawn`, answered with the spawn's token once done) and move them
-//! (`romevi:teleport`). The session thread reads the orders from the server's events; the
-//! game's main thread carries them out with the game's natives; the session thread sends
-//! the answers. No resource script is involved on this side.
+//! (`romevi:spawn`, answered with the spawn's token once done), move them (`romevi:teleport`),
+//! and, for a resource that names the player where a ped is taken, give them a weapon
+//! (`romevi:giveWeapon`) or armour (`romevi:armour`). The session thread reads the orders from
+//! the server's events; the game's main thread carries them out with the game's natives, once
+//! the game is in free roam in the server's world; the session thread sends the answers. No
+//! resource script is involved on this side.
 //!
 //! The server's world settings (`romevi:world`, [`romevi_session::shared_world`]) are carried
 //! out here too, every frame: its clock and weather, how full the streets are (the owner's
@@ -13,12 +15,15 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use romevi_game::image::Image;
+use romevi_game::spawn::{Creation, Progress};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
 
 const SPAWN: &str = "romevi:spawn";
 const SPAWNED: &str = "romevi:spawned";
 const TELEPORT: &str = "romevi:teleport";
+const GIVE_WEAPON: &str = "romevi:giveWeapon";
+const ARMOUR: &str = "romevi:armour";
 /// Orders kept for the next frame; the server sends one at a time.
 const KEPT: usize = 16;
 
@@ -33,10 +38,19 @@ enum Order {
     Teleport {
         position: [f64; 3],
     },
+    /// A `WEAPONSPEC_` key: given, then put in hand.
+    Weapon {
+        weapon: u32,
+    },
+    Armour {
+        amount: i64,
+    },
 }
 
 static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
 static DONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The weapon being given to this game's player: the game's give task, the weapon, the ped.
+static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None);
 /// When an order that waits was last logged, so a wait shows in the log every few seconds,
 /// not every frame.
 static WAIT_LOGGED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
@@ -61,6 +75,14 @@ fn read(event: &Event) -> Option<Order> {
                 number(&coords[2])?,
             ],
         }),
+        (GIVE_WEAPON, [weapon]) => Some(Order::Weapon {
+            weapon: u32::try_from(weapon.as_u64()?)
+                .ok()
+                .filter(|key| *key != 0)?,
+        }),
+        (ARMOUR, [amount]) => Some(Order::Armour {
+            amount: amount.as_i64()?.clamp(0, 1000),
+        }),
         _ => None,
     }
 }
@@ -74,6 +96,12 @@ pub fn orders(events: &[Event]) {
         match &order {
             Order::Spawn { .. } => tracing::info!("the server orders a spawn"),
             Order::Teleport { .. } => tracing::info!("the server orders a teleport"),
+            Order::Weapon { weapon } => {
+                tracing::info!("the server gives this player weapon {weapon:08X}");
+            }
+            Order::Armour { amount } => {
+                tracing::info!("the server sets this player's armour: {amount}")
+            }
         }
         if orders.len() == KEPT {
             orders.pop_front();
@@ -99,6 +127,9 @@ pub fn clear() {
     }
     if let Ok(mut done) = DONE.lock() {
         done.clear();
+    }
+    if let Ok(mut giving) = GIVING.lock() {
+        *giving = None;
     }
 }
 
@@ -131,19 +162,139 @@ fn steps(order: &Order, ped: &Value) -> Vec<(&'static str, Vec<Value>)> {
             ),
         ],
         Order::Teleport { position } => vec![place(position)],
+        Order::Armour { amount } => vec![("SET_PED_ARMOUR", vec![ped.clone(), json!(amount)])],
+        // Given by the game's give task ([`give`]); this puts it in hand after.
+        Order::Weapon { weapon } => vec![select(ped, *weapon)],
     }
 }
 
-/// Carry out what the server ordered. Once per frame, from the features' tick.
+/// Put `weapon` in `ped`'s hand.
+fn select(ped: &Value, weapon: u32) -> (&'static str, Vec<Value>) {
+    (
+        "SET_CURRENT_PED_WEAPON",
+        vec![
+            ped.clone(),
+            json!(weapon),
+            json!(true),
+            json!(0),
+            json!(false),
+            json!(false),
+            json!(0),
+        ],
+    )
+}
+
+/// A ped as natives give it (a handle's hex digits) as the give task takes it.
+fn guid(ped: &Value) -> Option<u128> {
+    u128::from_str_radix(ped.as_str()?, 16).ok()
+}
+
+/// Start giving `weapon` to `ped` (this game's player): this build gives a weapon only by the
+/// game's give task, `VI_GIVE_ITEM_TO_PED_ASYNC` (`romevi_game::spawn`). A give already going is
+/// replaced; one the game refuses is put in hand all the same, in case the player has it.
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn give(image: &Image, ped: &Value, weapon: u32) -> Result<(), String> {
+    let started = guid(ped)
+        .ok_or_else(|| "the player's ped is not a handle".to_owned())
+        // SAFETY: the caller's promise; `guid` is this game's player's ped.
+        .and_then(|guid| unsafe { Creation::give(image, guid, weapon) }.map_err(|e| e.to_string()));
+    match started {
+        Ok(task) => {
+            if let Ok(mut giving) = GIVING.lock() {
+                *giving = Some((task, weapon, ped.clone()));
+            }
+            Ok(())
+        }
+        Err(error) => {
+            tracing::info!(
+                "weapon {weapon:08X} not given ({error}); put in hand if the player has it"
+            );
+            let (native, args) = select(ped, weapon);
+            // SAFETY: the caller's promise.
+            unsafe { crate::natives::run(image, native, &args) }.map(|_| ())
+        }
+    }
+}
+
+/// Follow the give going, if any: once the game has given the weapon, put it in hand.
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn giving(image: &Image) {
+    let Ok(mut giving) = GIVING.lock() else {
+        return;
+    };
+    let Some((task, weapon, ped)) = giving.as_mut() else {
+        return;
+    };
+    // SAFETY: the caller's promise.
+    match unsafe { task.poll(image) } {
+        Progress::Waiting => return,
+        Progress::Done(_) => tracing::info!("given the weapon the server chose"),
+        Progress::Failed(error) => {
+            tracing::info!(
+                "weapon {weapon:08X} not given ({error}); put in hand if the player has it"
+            );
+        }
+    }
+    let (native, args) = select(ped, *weapon);
+    // SAFETY: the caller's promise.
+    if let Err(error) = unsafe { crate::natives::run(image, native, &args) } {
+        tracing::info!("weapon {weapon:08X} not put in hand: {error}");
+    }
+    *giving = None;
+}
+
+/// Say why an order waits, every few seconds at most.
+fn waits(why: &str) {
+    if let Ok(mut logged) = WAIT_LOGGED.lock()
+        && logged.is_none_or(|at| at.elapsed() >= WAIT_LOG_EVERY)
+    {
+        *logged = Some(std::time::Instant::now());
+        tracing::info!("an order of the server waits: {why}");
+    }
+}
+
+/// Orders not carried out yet go back to the front, in their order, before any that came
+/// meanwhile; past [`KEPT`] the oldest go.
+fn keep(waiting: impl DoubleEndedIterator<Item = Order>) {
+    if let Ok(mut orders) = ORDERS.lock() {
+        for order in waiting.rev() {
+            orders.push_front(order);
+        }
+        while orders.len() > KEPT {
+            orders.pop_front();
+        }
+    }
+}
+
+/// Carry out what the server ordered. Once per frame, from the features' tick. `in_world`:
+/// the game is in free roam in the server's world. Until then the orders wait: the game's
+/// story would move the player on, and the server would not count the spawn.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
-pub unsafe fn tick(image: &Image) {
+pub unsafe fn tick(image: &Image, in_world: bool) {
+    if in_world {
+        // SAFETY: the caller's promise, passed on.
+        unsafe { giving(image) };
+    }
     let batch: Vec<Order> = match ORDERS.lock() {
         Ok(mut orders) => orders.drain(..).collect(),
         Err(_) => return,
     };
-    for order in batch {
+    if batch.is_empty() {
+        return;
+    }
+    if !in_world {
+        waits("the game is not in free roam in the server's world yet");
+        keep(batch.into_iter());
+        return;
+    }
+    let mut batch = batch.into_iter();
+    while let Some(order) = batch.next() {
         // SAFETY: the caller's promise, passed on.
         let done = unsafe { crate::natives::run(image, "PLAYER_PED_ID", &[]) }
             .and_then(|results| {
@@ -153,12 +304,16 @@ pub unsafe fn tick(image: &Image) {
                     .filter(|ped| !ped.is_null())
                     .ok_or_else(|| "the player has no ped yet".to_owned())
             })
-            .and_then(|ped| {
-                for (native, args) in steps(&order, &ped) {
-                    // SAFETY: as above.
-                    unsafe { crate::natives::run(image, native, &args) }?;
+            .and_then(|ped| match order {
+                // SAFETY: as above.
+                Order::Weapon { weapon } => unsafe { give(image, &ped, weapon) },
+                _ => {
+                    for (native, args) in steps(&order, &ped) {
+                        // SAFETY: as above.
+                        unsafe { crate::natives::run(image, native, &args) }?;
+                    }
+                    Ok(())
                 }
-                Ok(())
             });
         match (done, order) {
             (Ok(()), Order::Spawn { token, .. }) => {
@@ -169,19 +324,11 @@ pub unsafe fn tick(image: &Image) {
                 }
             }
             (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
-            // Not in the world yet: the same order is tried again next frame.
+            (Ok(()), Order::Weapon { .. } | Order::Armour { .. }) => {}
+            // Not in the world yet: this order and those after it are tried again next frame.
             (Err(error), order) => {
-                if let Ok(mut logged) = WAIT_LOGGED.lock()
-                    && logged.is_none_or(|at| at.elapsed() >= WAIT_LOG_EVERY)
-                {
-                    *logged = Some(std::time::Instant::now());
-                    tracing::info!("an order of the server waits: {error}");
-                }
-                if let Ok(mut orders) = ORDERS.lock()
-                    && orders.len() < KEPT
-                {
-                    orders.push_back(order);
-                }
+                waits(&error);
+                keep(std::iter::once(order).chain(batch));
                 return;
             }
         }
@@ -407,12 +554,53 @@ mod tests {
                 position: [4.0, 5.0, 6.0]
             })
         );
+        // A weapon and armour for this game's player: SET_PED_ARMOUR, and the weapon in hand
+        // once the game's give task has given it.
+        let armour = read(&Event::new(ARMOUR, vec![json!(100)]).unwrap()).unwrap();
+        let weapon = read(&Event::new(GIVE_WEAPON, vec![json!(0x1B06_D571u32)]).unwrap()).unwrap();
+        assert_eq!(
+            weapon,
+            Order::Weapon {
+                weapon: 0x1B06_D571
+            }
+        );
+        for order in [&armour, &weapon] {
+            for (name, args) in &super::steps(order, &ped) {
+                let native = romevi_session::natives::table().find(name).unwrap();
+                let wire = romevi_session::natives::prepare(native, args).unwrap();
+                let mut scratch = romevi_session::natives::Scratch::heap(1 << 16);
+                romevi_session::natives::marshal(native, &wire, &mut scratch).unwrap();
+            }
+        }
+        assert_eq!(guid(&ped), Some(0xA1));
         for bad in [
+            Event::new(GIVE_WEAPON, vec![json!(0)]).unwrap(),
+            Event::new(GIVE_WEAPON, vec![json!(-1)]).unwrap(),
             Event::new(SPAWN, vec![json!({"x": 1.0}), json!("t")]).unwrap(),
             Event::new(TELEPORT, vec![json!([1.0, 2.0])]).unwrap(),
             Event::new("chat:message", vec![json!("hi")]).unwrap(),
         ] {
             assert_eq!(read(&bad), None);
         }
+    }
+
+    #[test]
+    fn orders_that_wait_keep_their_order_before_any_that_came_meanwhile() {
+        let teleport = |x: f64| Order::Teleport {
+            position: [x, 0.0, 0.0],
+        };
+        clear();
+        // A frame took two orders and could carry neither out (not in free roam yet); a third
+        // came meanwhile.
+        orders(&[Event::new(TELEPORT, vec![json!([3.0, 0.0, 0.0])]).unwrap()]);
+        keep([teleport(1.0), teleport(2.0)].into_iter());
+        let waiting: Vec<Order> = ORDERS.lock().unwrap().iter().cloned().collect();
+        assert_eq!(waiting, [teleport(1.0), teleport(2.0), teleport(3.0)]);
+        // Past what is kept, the oldest go.
+        keep((0..KEPT).map(|x| teleport(10.0 + x as f64)));
+        let waiting: Vec<Order> = ORDERS.lock().unwrap().iter().cloned().collect();
+        assert_eq!(waiting.len(), KEPT);
+        assert_eq!(waiting.last(), Some(&teleport(3.0)));
+        clear();
     }
 }

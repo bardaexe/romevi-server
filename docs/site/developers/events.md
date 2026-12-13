@@ -25,7 +25,9 @@ end)
 - `source` is the player the event is about, or `0` when it is about no player. Copy it into
   a local at once: it changes with every event.
 - The event's data comes as the handler's arguments. Tables arrive as Lua tables; a list
-  arrives 1-indexed (`position[1]`, `position[2]`, `position[3]`).
+  arrives 1-indexed (`position[1]`, `position[2]`, `position[3]`). A missing value is `nil`, at
+  any depth: `if death.killer then` is false when no player killed them. The same holds for
+  page callbacks, exports and natives' answers.
 - A handler cannot `Wait`. Start a thread with `CreateThread` inside it to wait.
 
 ## Events of your own

@@ -525,8 +525,8 @@ function GetEntityHealth(entity) end
 ---@return boolean
 function GetEntityInvincible(ped) end
 
----A ped's maximum health (200 by default).
----@param ped integer The ped's id.
+---A ped's maximum health (200 by default), or a player's for a player's id.
+---@param ped integer A ped's id or a player's server id.
 ---@return number
 function GetEntityMaxHealth(ped) end
 
@@ -632,6 +632,8 @@ function GetModelKey(name) end
 function GetNumPlayerIdentifiers(player) end
 
 ---A ped's armour.
+---
+---An error for a player's id: the server does not keep players' armour. Read it in their game (`GET_PED_ARMOUR` in an in-game function).
 ---@param ped integer The ped's id.
 ---@return number
 function GetPedArmour(ped) end
@@ -701,7 +703,14 @@ function GetPlayerIdentifiers(player) end
 ---@return string?
 function GetPlayerName(player) end
 
----A player's ped: on ROME VI the player's own id, which the entity functions take.
+---A player's ped: on ROME VI the player's own id.
+---
+---These take it: `GetEntityCoords`, `SetEntityCoords`, `DoesEntityExist`, `GetEntityType`,
+---`GetEntityHealth`, `SetEntityHealth`, `GetEntityMaxHealth`, `IsPedDeadOrDying`, `IsEntityDead`,
+---`GetSelectedPedWeapon`, `GiveWeaponToPed`, `SetPedArmour`, `SetPedIntoVehicle`,
+---`TaskLeaveVehicle`, and the target of `TaskGoToEntity`, `TaskFollowToOffsetOfEntity` and
+---`TaskCombatPed`. The other ped functions take a shared ped's id only, and say so for a player's:
+---do those in the player's game with an in-game function.
 ---@param player integer The player's server id.
 ---@return integer
 function GetPlayerPed(player) end
@@ -789,8 +798,8 @@ function GetRoutingBucketWeather(bucket) end
 ---@return integer[]
 function GetRoutingBuckets() end
 
----The hash of the weapon a ped holds, or 0.
----@param ped integer The ped's id.
+---The hash of the weapon a ped holds, or 0; for a player's id, the weapon in their hand as their game last reported it.
+---@param ped integer A ped's id or a player's server id.
 ---@return integer
 function GetSelectedPedWeapon(ped) end
 
@@ -815,11 +824,15 @@ function GetVehicleEngineHealth(vehicle) end
 ---@return integer
 function GetVehiclePedIsIn(player, lastVehicle) end
 
----The weapon a ped holds (one; FiveM's ammunition arguments are ignored).
+---The weapon a ped holds (one; FiveM's ammunition arguments are ignored); for a player's id, their game gives it.
 ---
 ---The game knows a weapon by its `WEAPONSPEC_` name's hash
 ---(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.
----@param ped integer The ped's id.
+---
+---For a player, an order to their game: it gives the weapon to their character and puts it in
+---hand, once it is in free roam. A weapon the game does not know is not given. An error for a
+---player whose game is not connected yet.
+---@param ped integer A ped's id or a player's server id.
 ---@param weapon integer The weapon's hash.
 ---@param ammoCount? integer Ignored: FiveM's ammunition count.
 ---@param isHidden? boolean Ignored (FiveM).
@@ -1350,7 +1363,9 @@ function SetEntityCoords(entity, x, y, z) end
 function SetEntityHeading(entity, heading) end
 
 ---Sets a ped's health: the server's word. 0 kills it (nobody's kill); above 0 brings a dead ped back.
----@param ped integer The ped's id.
+---
+---For a player's id it is `SetPlayerHealth`.
+---@param ped integer A ped's id or a player's server id.
 ---@param health number
 function SetEntityHealth(ped, health) end
 
@@ -1440,8 +1455,10 @@ function SetFriendlyFire(enabled) end
 ---@param hasCursor? boolean Show a cursor and give the page the mouse (false if left out).
 function SetNuiFocus(player, hasFocus, hasCursor) end
 
----A ped's armour, 0 to 1000.
----@param ped integer The ped's id.
+---A ped's armour, 0 to 1000; for a player's id, their game sets their armour.
+---
+---For a player, an order to their game (`SET_PED_ARMOUR` on their character), carried out once it is in free roam; the server does not keep it. An error for a player whose game is not connected yet.
+---@param ped integer A ped's id or a player's server id.
 ---@param armour number
 function SetPedArmour(ped, armour) end
 
@@ -1659,6 +1676,10 @@ function SetWeaponDamage(weapon, damage) end
 ---The server orders the player's game to put them there; the game does, and confirms with the
 ---spawn's one-time token. Only then is the player shown to others, and resources hear
 ---`romevi:playerSpawned`. Call it again to respawn a dead player.
+---
+---Call it at any time after `playerJoining`. A game still loading (not in free roam yet) gets the
+---spawn once it reports free roam; a later call replaces a spawn that waits. The console shows each
+---spawn ordered and confirmed.
 ---
 ---**Spawn each player when they join**
 ---```lua

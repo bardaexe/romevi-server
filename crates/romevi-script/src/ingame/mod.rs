@@ -41,6 +41,9 @@ pub const PRELOAD: &str = "romevi:preload";
 pub const KEY_MAPPING: &str = "romevi:keys";
 pub const CONTROLS: &str = "romevi:controls";
 pub const BUILT_IN: [&str; 3] = [PRELOAD, KEY_MAPPING, CONTROLS];
+/// How a game's answer to a run starts when it does not have the function: the server then
+/// sends the resource's definitions to that game again, and the run, once.
+pub const LOST: &str = "the game does not have this in-game function";
 
 /// Ids of runs, and of runs for everyone; never 0.
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -77,7 +80,7 @@ pub(crate) fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result
             }
             Ok(Value::Table(table))
         }
-        other => lua.to_value(other),
+        other => crate::api::to_lua(lua, other),
     }
 }
 

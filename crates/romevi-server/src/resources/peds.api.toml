@@ -56,8 +56,9 @@ returns = [{ type = "number" }]
 [[function]]
 name = "SetEntityHealth"
 summary = "Sets a ped's health: the server's word. 0 kills it (nobody's kill); above 0 brings a dead ped back."
+description = "For a player's id it is `SetPlayerHealth`."
 params = [
-  { name = "ped", type = "integer", doc = "The ped's id." },
+  { name = "ped", type = "integer", doc = "A ped's id or a player's server id." },
   { name = "health", type = "number" },
 ]
 
@@ -77,9 +78,9 @@ see = ["ref:function/GetPlayerHealth", "ref:event/romevi:playerDied"]
 
 [[function]]
 name = "GetEntityMaxHealth"
-summary = "A ped's maximum health (200 by default)."
+summary = "A ped's maximum health (200 by default), or a player's for a player's id."
 params = [
-  { name = "ped", type = "integer", doc = "The ped's id." },
+  { name = "ped", type = "integer", doc = "A ped's id or a player's server id." },
 ]
 returns = [{ type = "number" }]
 
@@ -94,6 +95,7 @@ params = [
 [[function]]
 name = "GetPedArmour"
 summary = "A ped's armour."
+description = "An error for a player's id: the server does not keep players' armour. Read it in their game (`GET_PED_ARMOUR` in an in-game function)."
 params = [
   { name = "ped", type = "integer", doc = "The ped's id." },
 ]
@@ -101,9 +103,10 @@ returns = [{ type = "number" }]
 
 [[function]]
 name = "SetPedArmour"
-summary = "A ped's armour, 0 to 1000."
+summary = "A ped's armour, 0 to 1000; for a player's id, their game sets their armour."
+description = "For a player, an order to their game (`SET_PED_ARMOUR` on their character), carried out once it is in free roam; the server does not keep it. An error for a player whose game is not connected yet."
 params = [
-  { name = "ped", type = "integer", doc = "The ped's id." },
+  { name = "ped", type = "integer", doc = "A ped's id or a player's server id." },
   { name = "armour", type = "number" },
 ]
 
@@ -141,13 +144,17 @@ returns = [{ type = "boolean" }]
 
 [[function]]
 name = "GiveWeaponToPed"
-summary = "The weapon a ped holds (one; FiveM's ammunition arguments are ignored)."
+summary = "The weapon a ped holds (one; FiveM's ammunition arguments are ignored); for a player's id, their game gives it."
 description = """
 The game knows a weapon by its `WEAPONSPEC_` name's hash
 (`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.
+
+For a player, an order to their game: it gives the weapon to their character and puts it in
+hand, once it is in free roam. A weapon the game does not know is not given. An error for a
+player whose game is not connected yet.
 """
 params = [
-  { name = "ped", type = "integer", doc = "The ped's id." },
+  { name = "ped", type = "integer", doc = "A ped's id or a player's server id." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
   { name = "ammoCount", type = "integer", optional = true, doc = "Ignored: FiveM's ammunition count." },
   { name = "isHidden", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
@@ -172,9 +179,9 @@ params = [
 
 [[function]]
 name = "GetSelectedPedWeapon"
-summary = "The hash of the weapon a ped holds, or 0."
+summary = "The hash of the weapon a ped holds, or 0; for a player's id, the weapon in their hand as their game last reported it."
 params = [
-  { name = "ped", type = "integer", doc = "The ped's id." },
+  { name = "ped", type = "integer", doc = "A ped's id or a player's server id." },
 ]
 returns = [{ type = "integer" }]
 

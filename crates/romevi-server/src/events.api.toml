@@ -330,6 +330,16 @@ audience = "game"
 summary = "To a player's game: a resource moved them (`SetEntityCoords`) to `{x, y, z}`."
 
 [[event]]
+name = "romevi:giveWeapon"
+audience = "internal"
+summary = "To a player's game: give its player this weapon and put it in hand (`GiveWeaponToPed` with the player's id)."
+
+[[event]]
+name = "romevi:armour"
+audience = "internal"
+summary = "To a player's game: set its player's armour to this (`SetPedArmour` with the player's id)."
+
+[[event]]
 name = "romevi:spawn"
 audience = "internal"
 summary = "To a player's game: put the player at `{x, y, z, heading}` and answer with the spawn's token."

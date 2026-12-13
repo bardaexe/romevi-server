@@ -103,6 +103,7 @@ the game's output in a window as it runs. See [Developer mode](../players/develo
 | `a script ran too long without returning (100,000 Lua instructions)...` | A long loop without `Wait`. Split it in a thread |
 | `it used more than 16 MiB of memory; keep less in Lua tables` | A table that only grows. Clear per-player data on `playerDropped` |
 | The player never appears | No resource calls `SpawnPlayer` on `playerJoining` |
+| `spawn ordered` shows, `spawned` never does | The game has not reported free roam: the spawn waits for it. A warning `was not spawned` names any other reason |
 | A native fails with a type error | Look the native up: GTA VI's arguments differ from GTA V's |
 | An in-game function is refused at start, naming a variable | It used a local of the server script. Pass the value to `run` |
 | The page shows nothing from the server | The page had not loaded yet. Have it call a `ready` callback first |

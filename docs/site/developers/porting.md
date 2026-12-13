@@ -25,6 +25,7 @@ Read [How a ROME VI resource works](index.md) first if you have not.
 | A native whose result you need | `AwaitNative(player, ...)` in `CreateThread`, or `InvokeNative(..., function(ok, result) end)` |
 | `PlayerPedId()` | `AwaitNative(player, 'PLAYER_PED_ID')`: a handle for that player's game only |
 | OneSync `GetEntityCoords(GetPlayerPed(source))` | `GetEntityCoords(player)`: no native needed |
+| OneSync `GiveWeaponToPed`, `SetPedArmour`, `SetEntityHealth` on `GetPlayerPed(source)` | The same calls with the player's id: their game does it. Use `WEAPONSPEC_` names. Other ped functions take shared peds only: do those in an in-game function |
 | `TriggerServerEvent` / `RegisterNetEvent` | Gone with the client script. A player's action arrives as a command, a page callback, a key mapping or a `Report` |
 | `TriggerClientEvent(name, player, ...)` | The server does what the client handler did: `InvokeNative`, `SendNUIMessage` |
 | `TriggerEvent`, `AddEventHandler`, `exports` | The same, between server scripts. Manifest `exports { }` lists become `exports('name', fn)` calls |

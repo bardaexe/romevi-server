@@ -387,9 +387,10 @@ impl Runner {
                 .cloned()
                 .ok_or_else(|| match space.broken.get(function) {
                     Some(why) => format!("the game could not load the function: {why}"),
-                    None => "the game does not have this in-game function (its definition was \
-                             lost); restarting the resource sends it again"
-                        .to_owned(),
+                    None => format!(
+                        "{} (its definition was lost); restarting the resource sends it again",
+                        super::LOST
+                    ),
                 })?;
             if space.runs.len() >= MAX_RUNS {
                 return Err(format!(

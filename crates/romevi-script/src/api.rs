@@ -168,6 +168,18 @@ pub(crate) fn install(
 }
 
 /// `json.encode` and `json.decode`.
+/// A value as a script sees it: JSON's `null` (and Rust's `None`) is `nil`, at any depth, never
+/// mlua's `null` placeholder (a light userdata, which is truthy in Lua). Every value that
+/// reaches a script from JSON goes through this: events, page callbacks, natives' answers.
+pub fn to_lua<T: serde::Serialize + ?Sized>(lua: &mlua::Lua, value: &T) -> mlua::Result<Value> {
+    lua.to_value_with(
+        value,
+        mlua::SerializeOptions::new()
+            .serialize_none_to_null(false)
+            .serialize_unit_to_null(false),
+    )
+}
+
 pub(crate) fn install_json(lua: &mlua::Lua) -> mlua::Result<()> {
     let json = lua.create_table()?;
     json.set(
@@ -180,11 +192,9 @@ pub(crate) fn install_json(lua: &mlua::Lua) -> mlua::Result<()> {
     json.set(
         "decode",
         lua.create_function(|lua, text: String| {
-            lua.to_value_with(
+            to_lua(
+                lua,
                 &serde_json::from_str::<serde_json::Value>(&text).map_err(mlua::Error::external)?,
-                mlua::SerializeOptions::new()
-                    .serialize_none_to_null(false)
-                    .serialize_unit_to_null(false),
             )
         })?,
     )?;
@@ -222,10 +232,11 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
                 let player = state.players.iter().find(|p| p.id == id);
                 match name {
-                    "GetPlayerName" => lua.to_value(&player.map(|p| &p.name)),
-                    "GetPlayerIdentifiers" => {
-                        lua.to_value(&player.map(ScriptPlayer::identifiers).unwrap_or_default())
-                    }
+                    "GetPlayerName" => to_lua(lua, &player.map(|p| &p.name)),
+                    "GetPlayerIdentifiers" => to_lua(
+                        lua,
+                        &player.map(ScriptPlayer::identifiers).unwrap_or_default(),
+                    ),
                     "IsPlayerDead" => Ok(player
                         .and_then(|p| p.dead)
                         .map_or(Value::Nil, Value::Boolean)),

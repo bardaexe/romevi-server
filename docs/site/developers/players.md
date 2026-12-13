@@ -45,6 +45,10 @@ end)
 
 - [`SpawnPlayer(player, x, y, z, heading)`](ref:function/SpawnPlayer) orders the player's game
   to put them there. **The heading is in radians.** The coordinates above are placeholders.
+- You can call it at any time after `playerJoining`, also after a database call. The player's
+  game is usually still loading then: the server keeps the spawn and sends it once the game
+  reports free roam. The console shows `spawn ordered at x, y, z · sent once in free roam`, then
+  `spawned at x, y, z` when the game confirms. A later spawn replaces one that waits.
 - The game does it and confirms with the spawn's one-time token. Only then is the player shown
   to everyone, and resources hear [`romevi:playerSpawned`](ref:event/romevi:playerSpawned). A
   wrong, old or reused token is refused.

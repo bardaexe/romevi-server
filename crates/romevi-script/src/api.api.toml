@@ -70,7 +70,15 @@ see = ["ref:function/GetPlayerIdentifier"]
 
 [[function]]
 name = "GetPlayerPed"
-summary = "A player's ped: on ROME VI the player's own id, which the entity functions take."
+summary = "A player's ped: on ROME VI the player's own id."
+description = """
+These take it: `GetEntityCoords`, `SetEntityCoords`, `DoesEntityExist`, `GetEntityType`,
+`GetEntityHealth`, `SetEntityHealth`, `GetEntityMaxHealth`, `IsPedDeadOrDying`, `IsEntityDead`,
+`GetSelectedPedWeapon`, `GiveWeaponToPed`, `SetPedArmour`, `SetPedIntoVehicle`,
+`TaskLeaveVehicle`, and the target of `TaskGoToEntity`, `TaskFollowToOffsetOfEntity` and
+`TaskCombatPed`. The other ped functions take a shared ped's id only, and say so for a player's:
+do those in the player's game with an in-game function.
+"""
 params = [
   { name = "player", type = "integer", doc = "The player's server id." },
 ]
@@ -123,6 +131,10 @@ description = """
 The server orders the player's game to put them there; the game does, and confirms with the
 spawn's one-time token. Only then is the player shown to others, and resources hear
 `romevi:playerSpawned`. Call it again to respawn a dead player.
+
+Call it at any time after `playerJoining`. A game still loading (not in free roam yet) gets the
+spawn once it reports free roam; a later call replaces a spawn that waits. The console shows each
+spawn ordered and confirmed.
 """
 params = [
   { name = "player", type = "integer", doc = "The player's server id." },

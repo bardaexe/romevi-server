@@ -60,6 +60,8 @@ pub(super) struct Host {
     /// The players' push streams: the connection each was opened for, and where it takes
     /// what waits.
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
+    /// Players whose game reported free roam in the server's world: a spawn is sent to them only.
+    in_world: std::collections::BTreeSet<u64>,
 }
 
 pub(super) enum WorldAction {
@@ -132,6 +134,7 @@ impl Host {
             reports: BTreeMap::new(),
             published: None,
             listeners: BTreeMap::new(),
+            in_world: Default::default(),
         };
         host.start_loaded(loaded);
         Ok(host)
@@ -247,6 +250,7 @@ impl Host {
             self.entries.remove(*id);
             self.connections.remove(id);
             self.listeners.remove(id);
+            self.in_world.remove(id);
         }
         let joining: Vec<u64> = next
             .keys()
@@ -274,7 +278,12 @@ impl Host {
             .insert(source, connection)
             .is_some_and(|previous| previous != connection)
         {
+            debug!(
+                "resource",
+                "player {source}'s game reconnected: what waited for the old one is dropped"
+            );
             self.entries.remove(source);
+            self.in_world.remove(&source);
             self.queues.entry(source).or_default().clear();
             self.rates.remove(&source);
             // A game that reconnected starts its pages again: what was said to the old ones
@@ -302,15 +311,62 @@ impl Host {
             );
         }
     }
+    /// Whether `source`'s game is in free roam in the server's world (its seat's report). A spawn
+    /// ordered before it was waits until then.
+    pub fn in_world(&mut self, source: u64, loaded: bool) {
+        if !loaded {
+            self.in_world.remove(&source);
+            return;
+        }
+        if !self.in_world.insert(source) {
+            return;
+        }
+        if let Some(event) = self.entries.send(source, Instant::now()) {
+            debug!(
+                "player",
+                "{} · #{source} is in free roam: the spawn that waited is sent",
+                self.name(source)
+            );
+            self.enqueue(source, event);
+        }
+    }
+
+    /// The player's name, for the console.
+    fn name(&self, id: u64) -> String {
+        self.players
+            .get(&id)
+            .map_or_else(|| format!("player {id}"), |player| player.name.clone())
+    }
+
+    /// Queue `event` for player `id`'s game. A full queue loses its oldest event, said on the
+    /// console. False when the player has no queue (not on the server).
+    fn enqueue(&mut self, id: u64, event: Event) -> bool {
+        let Some(queue) = self.queues.get_mut(&id) else {
+            return false;
+        };
+        if queue.len() == resource::MAX_PENDING
+            && let Some(dropped) = queue.pop_front()
+        {
+            warn!(
+                "event",
+                "player {id}'s event queue is full; the oldest event ({}) was dropped",
+                dropped.name
+            );
+        }
+        queue.push_back(event);
+        true
+    }
+
     pub fn entered(&mut self, source: u64, prepared: &super::entry::Prepared) {
         if let Some(event) = self.entries.confirm(source, prepared) {
+            let [x, y, z] = prepared.spawn.position();
+            info!(
+                "player",
+                "{} spawned at {x:.1}, {y:.1}, {z:.1} · #{source}",
+                self.name(source)
+            );
             self.runtime.lifecycle(&event, source);
-            if let Some(queue) = self.queues.get_mut(&source) {
-                if queue.len() == resource::MAX_PENDING {
-                    queue.pop_front();
-                }
-                queue.push_back(event);
-            }
+            self.enqueue(source, event);
         }
     }
 
@@ -745,65 +801,65 @@ impl Host {
                 match event {
                     Outbound::Local(event) => self.runtime.dispatch(&event, None),
                     Outbound::Client { target, event } => {
-                        for (id, queue) in &mut self.queues {
-                            if target == -1 || u64::try_from(target).ok() == Some(*id) {
-                                if queue.len() == resource::MAX_PENDING {
-                                    queue.pop_front();
-                                    warn!(
-                                        "event",
-                                        "player {id}'s event queue is full; the oldest event was dropped"
-                                    );
-                                }
-                                queue.push_back(event.clone());
-                            }
+                        let ids: Vec<u64> = self
+                            .queues
+                            .keys()
+                            .copied()
+                            .filter(|id| target == -1 || u64::try_from(target).ok() == Some(*id))
+                            .collect();
+                        for id in ids {
+                            self.enqueue(id, event.clone());
                         }
                     }
                     Outbound::Drop { player, reason } => {
-                        if let Some(connection) = self
+                        let Some(connection) = self
                             .connections
                             .get(&player)
                             .copied()
                             .filter(|connection| *connection != 0)
-                        {
-                            if let Some(reason) =
-                                crate::accounts::moderation::Reason::parse(if reason.is_empty() {
-                                    "Removed by a server resource."
-                                } else {
-                                    &reason
-                                })
-                            {
-                                drops.push(WorldAction::Moderate(crate::moderation::Command {
-                                    source: 0,
-                                    connection: 0,
-                                    action: crate::moderation::Action::Remove {
-                                        target: player,
-                                        connection,
-                                        removal: crate::moderation::Removal::Kick,
-                                        reason,
-                                    },
-                                }));
+                        else {
+                            warn!(
+                                "script",
+                                "DropPlayer({player}) did nothing: no player {player} is connected"
+                            );
+                            continue;
+                        };
+                        if let Some(reason) =
+                            crate::accounts::moderation::Reason::parse(if reason.is_empty() {
+                                "Removed by a server resource."
                             } else {
-                                warn!(
-                                    "script",
-                                    "a resource tried to drop a player with an invalid reason"
-                                );
-                            }
+                                &reason
+                            })
+                        {
+                            drops.push(WorldAction::Moderate(crate::moderation::Command {
+                                source: 0,
+                                connection: 0,
+                                action: crate::moderation::Action::Remove {
+                                    target: player,
+                                    connection,
+                                    removal: crate::moderation::Removal::Kick,
+                                    reason,
+                                },
+                            }));
+                        } else {
+                            warn!(
+                                "script",
+                                "a resource tried to drop a player with an invalid reason"
+                            );
                         }
                     }
                     Outbound::Teleport { player, coords } => {
-                        if let Some(queue) = self.queues.get_mut(&player) {
-                            if queue.len() == resource::MAX_PENDING {
-                                queue.pop_front();
-                                warn!(
-                                    "event",
-                                    "player {player}'s event queue is full; the oldest event was dropped"
-                                );
-                            }
-                            queue.push_back(Event {
-                                name: TELEPORT.into(),
-                                args: vec![serde_json::json!(coords)],
-                            });
+                        let order = Event {
+                            name: TELEPORT.into(),
+                            args: vec![serde_json::json!(coords)],
+                        };
+                        if self.enqueue(player, order) {
                             drops.push(WorldAction::Teleport(player, coords));
+                        } else {
+                            warn!(
+                                "script",
+                                "SetEntityCoords({player}) did nothing: no player {player} is on the server"
+                            );
                         }
                     }
                     Outbound::Spawn {
@@ -820,18 +876,38 @@ impl Host {
                             continue;
                         };
                         if !self.queues.contains_key(&player) {
+                            warn!(
+                                "script",
+                                "spawn refused: no player {player} is on the server"
+                            );
                             continue;
                         }
-                        match self.entries.prepare(player, spawn, Instant::now()) {
-                            Ok(event) => {
-                                if let Some(queue) = self.queues.get_mut(&player) {
-                                    if queue.len() == resource::MAX_PENDING {
-                                        queue.pop_front();
-                                    }
-                                    queue.push_back(event);
-                                }
+                        let now = Instant::now();
+                        if let Err(error) = self.entries.prepare(player, spawn, now) {
+                            warn!("script", "spawn refused: {}", error.code());
+                            continue;
+                        }
+                        let [x, y, z] = spawn.position();
+                        let name = self.name(player);
+                        // Sent once their game is in free roam (`in_world`), not before: the
+                        // story would move them on, and their answer would not count.
+                        match self
+                            .in_world
+                            .contains(&player)
+                            .then(|| self.entries.send(player, now))
+                            .flatten()
+                        {
+                            Some(event) => {
+                                info!(
+                                    "player",
+                                    "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · #{player}"
+                                );
+                                self.enqueue(player, event);
                             }
-                            Err(error) => warn!("script", "spawn refused: {}", error.code()),
+                            None => info!(
+                                "player",
+                                "{name} spawn ordered at {x:.1}, {y:.1}, {z:.1} · sent once in free roam · #{player}"
+                            ),
                         }
                     }
                     Outbound::Despawn { player } => {
@@ -1516,15 +1592,14 @@ impl Host {
             info!("admin", "{text}");
             return;
         }
-        if let Some(queue) = self.queues.get_mut(&player) {
-            if queue.len() == resource::MAX_PENDING {
-                queue.pop_front();
-            }
-            queue.push_back(Event {
+        self.enqueue(
+            player,
+            Event {
                 name: COMMAND_REPLY.into(),
                 args: vec![serde_json::json!(text)],
-            });
-        } // Server scripts hear it too, with the player: a chat resource shows it in its page.
+            },
+        );
+        // Server scripts hear it too, with the player: a chat resource shows it in its page.
         self.runtime.dispatch(
             &Event {
                 name: COMMAND_REPLY.into(),

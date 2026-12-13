@@ -14,6 +14,9 @@ use std::{
 const MAX_RUNS: usize = 4096;
 /// The most packets one resource queues between two server turns.
 const QUEUED: usize = 1024;
+/// A run's arguments are kept to send it again ([`Runtime::define_again`]) up to this size as
+/// JSON; a larger run that a game lacks the function of fails.
+const AGAIN: usize = 16 * 1024;
 /// The most text a resource's in-game functions are together: what each game is sent at join.
 const MAX_SOURCE: usize = 1024 * 1024;
 
@@ -48,6 +51,11 @@ pub(crate) struct Run {
     pub player: u64,
     /// The run for everyone this is a part of.
     pub group: Option<u64>,
+    /// What was run (a part of a run for everyone has it in its group): sent again once, after
+    /// the definitions, if the game says it lacks the function.
+    pub again: Option<(String, Vec<serde_json::Value>)>,
+    /// It was sent again.
+    pub resent: bool,
 }
 
 #[derive(Clone)]
@@ -283,6 +291,8 @@ pub(crate) fn install(
                     "a resource has at most {MAX_RUNS} in-game runs going at a time"
                 )));
             }
+            let small = serde_json::to_vec(&args).is_ok_and(|bytes| bytes.len() <= AGAIN);
+            let again = small.then(|| (function.clone(), args.clone()));
             queue(
                 &mut state,
                 Outbound::Run {
@@ -299,6 +309,8 @@ pub(crate) fn install(
                 Run {
                     player,
                     group: None,
+                    again,
+                    resent: false,
                 },
             );
             Ok((id, None))
@@ -437,6 +449,8 @@ fn begin(
         Run {
             player,
             group: Some(group),
+            again: None,
+            resent: false,
         },
     );
     let packet = Outbound::Run {
@@ -649,6 +663,9 @@ impl Runtime {
     /// A run in `player`'s game failed: the function's error, or a limit. Said on the console
     /// in any case, with the server script's file and line the game's error names.
     pub fn function_failed(&mut self, player: u64, task: u64, error: &str) {
+        if error.starts_with(super::LOST) && self.define_again(player, task) {
+            return;
+        }
         let Some((name, group)) = self.take_run(player, task) else {
             return;
         };
@@ -752,6 +769,55 @@ impl Runtime {
                 resource: name.to_owned(),
             });
         }
+    }
+
+    /// `player`'s game said it lacks the function of its run `task`: whatever lost it, the game
+    /// gets the resource's definitions again, then the run, under the same task. Once a run;
+    /// false when it was already sent again (the failure stands) or is no run of that game.
+    fn define_again(&mut self, player: u64, task: u64) -> bool {
+        let found = self.resources.iter().find_map(|(name, resource)| {
+            let mut state = resource.state.lock().ok()?;
+            let functions = &mut state.functions;
+            let run = functions
+                .runs
+                .get_mut(&task)
+                .filter(|run| run.player == player && !run.resent)?;
+            run.resent = true;
+            let (function, args) = match (run.group, run.again.take()) {
+                (_, Some(again)) => again,
+                (Some(group), None) => {
+                    let group = functions.groups.get(&group)?;
+                    (group.function.clone(), group.args.clone())
+                }
+                (None, None) => return None,
+            };
+            let mut packets: Vec<Outbound> = functions
+                .defined
+                .iter()
+                .map(|function| Outbound::Define {
+                    target: player,
+                    resource: name.clone(),
+                    function: function.clone(),
+                })
+                .collect();
+            packets.push(Outbound::Run {
+                player,
+                resource: name.clone(),
+                task,
+                function,
+                args,
+            });
+            packets.push(Outbound::Log {
+                resource: name.clone(),
+                message: format!(
+                    "warning: player {player}'s game did not have this resource's in-game \
+                     functions; they were sent again, and the run with them"
+                ),
+            });
+            state.outgoing.extend(packets);
+            Some(())
+        });
+        found.is_some()
     }
 
     fn take_run(&mut self, player: u64, task: u64) -> Option<(String, Option<u64>)> {

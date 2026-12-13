@@ -130,7 +130,7 @@ A player is a number: their server id, the same `source` events give you.
 | [`IsPlayerDead(player)`](ref:function/IsPlayerDead) | Whether they are dead |
 | [`GetPlayerHealth(player)`](ref:function/GetPlayerHealth) | The health the server keeps for them |
 | [`IsPlayerAdmin(player)`](ref:function/IsPlayerAdmin) | Whether they are in `group.admin` |
-| [`GetPlayerPed(player)`](ref:function/GetPlayerPed) | The player's id again: on the server a player's ped is the player |
+| [`GetPlayerPed(player)`](ref:function/GetPlayerPed) | The player's id again: on the server a player's ped is the player. Its reference lists the ped functions that take it |
 | [`DropPlayer(player, reason)`](ref:function/DropPlayer) | Removes them from the server |
 
 The account id is the stable way to recognise a player across visits: use it as the key in

@@ -133,6 +133,8 @@ impl Transfer<'_> {
         }
         match value {
             Value::Nil | Value::Boolean(_) | Value::Integer(_) | Value::Number(_) => Ok(value),
+            // The `null` placeholder some values carry is `nil` on the other side.
+            Value::LightUserData(pointer) if pointer.0.is_null() => Ok(Value::Nil),
             Value::String(value) => Ok(Value::String(self.target.create_string(value.as_bytes())?)),
             Value::Table(value) => {
                 let table = self.target.create_table()?;

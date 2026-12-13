@@ -42,7 +42,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     session.publish(reading.as_ref().and_then(crate::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
-    unsafe { crate::world::tick(image) };
+    unsafe { crate::world::tick(image, session.in_world()) };
     crate::world::environment(&game);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };

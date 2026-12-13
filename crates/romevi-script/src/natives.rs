@@ -75,7 +75,7 @@ fn to_lua(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
         let vector3: Function = lua.globals().get("vector3")?;
         return vector3.call((x, y, z));
     }
-    lua.to_value(value)
+    crate::api::to_lua(lua, value)
 }
 
 /// A function that runs `native` in this game with the script's arguments, at once.

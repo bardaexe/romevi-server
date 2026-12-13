@@ -461,3 +461,116 @@ fn only_games_in_free_roam_enter_the_world_and_stuck_ones_are_removed() {
     ));
     assert!(shared.removals.take(roaming.connection).is_none());
 }
+
+/// What `listener` is pushed for `wait`, by event name (pings and packets are passed over).
+fn heard(
+    listener: &romevi_session::Listener,
+    wait: Duration,
+) -> Vec<romevi_session::resource::Event> {
+    let until = Instant::now() + wait;
+    let mut heard = Vec::new();
+    while let Some(left) = until.checked_duration_since(Instant::now()) {
+        match listener.wait(left) {
+            Some(romevi_session::Pushed::Events(events)) => heard.extend(events),
+            Some(romevi_session::Pushed::Packets(_)) => {}
+            Some(romevi_session::Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+            None => break,
+        }
+    }
+    heard
+}
+
+/// The first event named `name` within 5 s.
+fn heard_one(listener: &romevi_session::Listener, name: &str) -> romevi_session::resource::Event {
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        let left = until
+            .checked_duration_since(Instant::now())
+            .unwrap_or_else(|| panic!("no {name} arrived"));
+        match listener.wait(left) {
+            Some(romevi_session::Pushed::Events(events)) => {
+                if let Some(event) = events.into_iter().find(|event| event.name == name) {
+                    return event;
+                }
+            }
+            Some(romevi_session::Pushed::Packets(_)) => {}
+            Some(romevi_session::Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+            None => panic!("no {name} arrived"),
+        }
+    }
+}
+
+/// A game that is still in its story when the game mode spawns it (a database call first, as
+/// game modes do on join) gets the spawn once it reports free roam, carries it out, and the
+/// server confirms it: before, the order came at join, the game carried it out during its story,
+/// and the server refused the answer of a game not yet in free roam, saying nothing.
+#[test]
+fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
+    let root = std::env::temp_dir().join(format!("romevi-join-spawn-{}", std::process::id()));
+    let mode = root.join("mode");
+    std::fs::create_dir_all(&mode).unwrap();
+    std::fs::write(mode.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+    std::fs::write(
+        mode.join("server.lua"),
+        "
+        AddEventHandler('playerJoining', function()
+            local player = source
+            local rows = MySQL.query.await('SELECT ? AS id', { GetPlayerIdentifiers(player)[1] })
+            assert(rows[1].id, 'the player is known when they join')
+            SpawnPlayer(player, 12.0, 34.0, 56.0, 0.0)
+        end)
+        AddEventHandler('romevi:playerSpawned', function()
+            TriggerClientEvent('welcome', source)
+        end)
+        ",
+    )
+    .unwrap();
+    let server = bind(4);
+    server.set_world(&root.join("world.sqlite"), None).unwrap();
+    server.set_accounts(
+        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
+            .expect("accounts"),
+    );
+    let store = server.shared.accounts.get().expect("accounts on").store();
+    let profile = store.sign_in("account-9", "Root", 0).expect("profile");
+    let ticket = store
+        .ticket_key()
+        .expect("key")
+        .issue(profile.id, u64::MAX / 2);
+    server
+        .set_resource_list(
+            root.clone(),
+            root.join("framework.sqlite"),
+            vec!["mode".into()],
+        )
+        .unwrap();
+    let address = server.local_addr().unwrap();
+    // The server thread ends with the test process.
+    std::thread::spawn(move || server.run());
+
+    let mut game =
+        romevi_session::Connection::join_as(address, "root", "", Some(&ticket)).expect("joined");
+    let listener = game.listen().expect("push stream");
+    // Loading: its story still runs, and no spawn comes.
+    let early = heard(&listener, Duration::from_millis(1500));
+    assert!(
+        !early.iter().any(|event| event.name == "romevi:spawn"),
+        "{early:?}"
+    );
+    // Free roam: the spawn the game mode ordered at join arrives.
+    game.report_loaded(0).expect("free roam");
+    let spawn = heard_one(&listener, "romevi:spawn");
+    assert_eq!(
+        (spawn.args[0]["x"].as_f64(), spawn.args[0]["y"].as_f64()),
+        (Some(12.0), Some(34.0))
+    );
+    // Carried out and answered: the server takes it, and the game mode hears of it.
+    game.send_event(
+        &romevi_session::resource::Event::new("romevi:spawned", vec![spawn.args[1].clone()])
+            .unwrap(),
+    )
+    .expect("answered");
+    heard_one(&listener, "welcome");
+    drop(listener);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -446,6 +446,8 @@ fn script_players(server: &Shared, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
         .collect()
 }
 
+/// The seats' connections, and whether each game is in free roam in the server's world (a
+/// spawn is sent only then).
 fn synchronize_connections(server: &Shared, host: &mut host::Host) {
     let connections = server
         .lobby
@@ -455,12 +457,19 @@ fn synchronize_connections(server: &Shared, host: &mut host::Host) {
                 .seats
                 .iter()
                 .filter(|(_, seat)| seat.left.is_none() && seat.connection != 0)
-                .map(|(id, seat)| (id.get(), seat.connection))
+                .map(|(id, seat)| {
+                    (
+                        id.get(),
+                        seat.connection,
+                        seat.loaded == Some(lobby.world_epoch),
+                    )
+                })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    for (id, connection) in connections {
+    for (id, connection, loaded) in connections {
         host.connection(id, connection);
+        host.in_world(id, loaded);
     }
 }
 
@@ -480,17 +489,35 @@ fn apply(server: &Shared, host: &mut host::Host) {
             } => {
                 let id = PlayerId::new(player);
                 let epoch = lobby.world_epoch;
-                if let Some(seat) = lobby.seats.get_mut(&id).filter(|seat| {
-                    seat.profile.is_some()
-                        && seat.connection == connection
-                        && seat.left.is_none()
-                        && seat.loaded == Some(epoch)
-                }) {
+                let name = lobby.name(id);
+                // Said on the console when it is not taken: nothing else would show it.
+                let refused = match lobby.seats.get(&id) {
+                    None => Some("they left"),
+                    Some(seat) if seat.left.is_some() || seat.connection != connection => {
+                        Some("their game reconnected")
+                    }
+                    Some(seat) if seat.profile.is_none() => {
+                        Some("they are not signed in with a ROME VI profile")
+                    }
+                    Some(seat) if seat.loaded != Some(epoch) => {
+                        Some("their game answered before it was in free roam")
+                    }
+                    Some(_) => None,
+                };
+                if let Some(why) = refused {
+                    warn!("player", "{name} · #{player} was not spawned: {why}");
+                    continue;
+                }
+                if let Some(seat) = lobby.seats.get_mut(&id) {
                     if !seat.spawned {
                         if !seat
                             .motion
                             .authorize_teleport(prepared.spawn, Instant::now())
                         {
+                            warn!(
+                                "player",
+                                "{name} · #{player} was not spawned: the movement check refused the place"
+                            );
                             continue;
                         }
                         seat.spawned = true;
