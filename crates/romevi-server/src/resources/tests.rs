@@ -973,7 +973,7 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     );
     let mut host = fixture.host(&["chat", "tools"]);
     host.players(vec![player(1)]);
-    let mut typed = |host: &mut Host, line: &str| {
+    let typed = |host: &mut Host, line: &str| {
         host.frame(
             1,
             &Event::new("typed", vec![serde_json::json!(line)])
@@ -1731,16 +1731,25 @@ fn resources_create_and_command_peds_and_objects() {
         assert(GetEntityType(crate) == 3 and not IsEntityPositionFrozen(crate))
         FreezeEntityPosition(crate, true)
         assert(IsEntityPositionFrozen(crate))
-        local door = CreateDoor(0x66, 4.0, 5.0, 6.0, true)
+        local door = GetHashKey('compound_gate')
+        assert(not IsDoorRegisteredWithSystem(door))
+        AddDoorToSystem(door, 0x66, 4.0, 5.0, 6.0, false, false, false)
+        assert(IsDoorRegisteredWithSystem(door) and DoorSystemGetDoorState(door) == 0)
+        DoorSystemSetDoorState(door, 1, false, false)
         assert(DoorSystemGetDoorState(door) == 1)
-        DoorSystemSetDoorState(door, 0)
-        assert(DoorSystemGetDoorState(door) == 0)
+        assert(not pcall(DoorSystemSetDoorState, door, 7), 'states are 0 and 1')
         assert(not pcall(DoorSystemSetDoorState, crate, 1), 'a crate is not a door')
         assert(DoorSystemGetDoorState(crate) == nil)
+        -- Added again, it is the same door somewhere else, unlocked.
+        AddDoorToSystem(door, 0x66, 4.0, 5.0, 7.0)
+        assert(DoorSystemGetDoorState(door) == 0)
+        assert(not pcall(AddDoorToSystem, 0, 0x66, 4.0, 5.0, 6.0), 'a hash is not 0')
         local pickup = CreatePickup(0x77, 7.0, 8.0, 9.0, 30)
         assert(IsPickupAvailable(pickup) and not IsPickupAvailable(crate))
         assert(not pcall(CreatePickup, 0x77, 0.0, 0.0, 0.0, -1))
         assert(#GetAllObjects() == 3)
+        local kept = CreateVehicle(0x99, 30.0, 25.0, 1.0)
+        SetEntityOrphanMode(kept, 2)
         made = { guard = guard, crate = crate, car = car }
         "#,
     );
@@ -1758,7 +1767,7 @@ fn resources_create_and_command_peds_and_objects() {
         relations.groups.get(&group).map(String::as_str),
         Some("GUARDS")
     );
-    // The resource stops: its peds and objects go; its vehicle stays.
+    // The resource stops: everything it made goes but what it keeps by its orphan mode.
     shared.resource_stopped("guards");
     assert!(
         shared
@@ -1770,7 +1779,9 @@ fn resources_create_and_command_peds_and_objects() {
             .entities_of(romevi_session::entity::Kind::Object)
             .is_empty()
     );
-    assert_eq!(shared.vehicles().len(), 1);
+    let kept = shared.vehicles();
+    assert_eq!(kept.len(), 1, "the vehicle it keeps stays");
+    assert_eq!(shared.with_entity(kept[0], |e| e.position()[0]), Some(30.0));
 }
 
 /// The compound example (`examples/resources/[examples]/compound`) starts as it is: guards on

@@ -215,20 +215,27 @@ impl Shared {
         })
     }
 
-    /// How long an abandoned vehicle stays: `vehicle_abandon_seconds` (0: for ever), 600 when
-    /// not set.
-    pub(crate) fn abandon_after(&self) -> Option<Duration> {
-        let set = self.convars.read().ok().and_then(|convars| {
-            convars
-                .get("vehicle_abandon_seconds")?
-                .trim()
-                .parse::<u64>()
-                .ok()
-        });
+    /// A time the owner sets in seconds with convar `name` (0: for ever), `default` when not
+    /// set.
+    pub(crate) fn seconds(&self, name: &str, default: Duration) -> Option<Duration> {
+        let set = self
+            .convars
+            .read()
+            .ok()
+            .and_then(|convars| convars.get(name)?.trim().parse::<u64>().ok());
         match set {
             Some(0) => None,
             Some(seconds) => Some(Duration::from_secs(seconds)),
-            None => Some(entities::DEFAULT_ABANDON),
+            None => Some(default),
+        }
+    }
+
+    /// How long an abandoned vehicle stays (`vehicle_abandon_seconds`, 600 when not set) and a
+    /// dead ped (`ped_dead_remove_seconds`, 60); 0 for ever.
+    pub(crate) fn lifetimes(&self) -> entities::Lifetimes {
+        entities::Lifetimes {
+            abandon: self.seconds("vehicle_abandon_seconds", entities::DEFAULT_ABANDON),
+            dead: self.seconds("ped_dead_remove_seconds", entities::DEFAULT_DEAD),
         }
     }
 
@@ -258,8 +265,8 @@ impl Shared {
             return Vec::new();
         }
         let presences = self.presences(lobby, now);
-        let abandon = self.abandon_after();
-        lobby.entities.maintain(now, &presences, abandon)
+        let lifetimes = self.lifetimes();
+        lobby.entities.maintain(now, &presences, lifetimes)
     }
 
     /// Where `member` is, if they hold their seat and are in the world.

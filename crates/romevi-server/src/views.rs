@@ -434,10 +434,7 @@ mod tests {
             let detail = match kind {
                 Kind::Vehicle => Detail::None,
                 Kind::Ped => Detail::Ped(PedDetail::default()),
-                Kind::Object => Detail::Object(ObjectDetail {
-                    role: Role::Prop,
-                    flags: 0,
-                }),
+                Kind::Object => Detail::Object(ObjectDetail::new(Role::Prop, 0)),
             };
             registry
                 .create_with(

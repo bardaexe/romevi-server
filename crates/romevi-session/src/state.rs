@@ -491,6 +491,9 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
         Detail::Object(object) => {
             out.u8(object.role.code());
             out.u8(object.flags);
+            if object.role == crate::entity::Role::Door {
+                out.u32(object.door);
+            }
         }
     }
 }
@@ -577,8 +580,9 @@ fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), 
         Kind::Object => {
             let role = Role::from_code(input.u8()?).ok_or(Error::BadFrame)?;
             let flags = input.u8()?;
+            let door = if role == Role::Door { input.u32()? } else { 0 };
             entity.seats.clear();
-            entity.detail = Detail::Object(ObjectDetail { role, flags });
+            entity.detail = Detail::Object(ObjectDetail { role, flags, door });
         }
     }
     Ok(())
@@ -1284,6 +1288,7 @@ mod tests {
             detail: Detail::Object(ObjectDetail {
                 role: Role::Door,
                 flags,
+                door: 0xD00D,
             }),
         };
         let tasks = [
@@ -1356,7 +1361,7 @@ mod tests {
         let bytes = next.encode(Some(&known));
         let header = 34 + 2;
         let ped_entry = 3 + 1 + (4 + 4 + 2 + 1 + 2 + 1);
-        let door_entry = 3 + 1 + 2;
+        let door_entry = 3 + 1 + 2 + 4;
         assert_eq!(bytes.len(), header + ped_entry + door_entry);
         let read = View::decode(&bytes, |n| (n == 1).then(|| known.clone())).unwrap();
         assert_eq!(read, next);

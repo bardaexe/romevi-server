@@ -354,12 +354,16 @@ simulates the ped), are judged as hits between players are (see
 table's points of a 100-point bar, scaled to the ped's maximum health. Safe zones, friendly fire
 and the shot rate apply; an invincible ped refuses every hit (code 10). Its death, by a hit, in
 its own game (a fall, a fight between peds) or by `SetEntityHealth(ped, 0)`, is told to
-resources. A dead ped stays (as a body) until deleted. A ped's own game decides how it fights
+resources. A dead ped lies there for `ped_dead_remove_seconds` (60 by default, `0` for ever),
+then leaves the world (`romevi:entityRemoved` with reason `dead`); a resource keeps one with
+`SetEntityOrphanMode(ped, 2)`. A ped's own game decides how it fights
 (aim, cover, when to shoot); the server decides what its hits do.
 
 **Objects.** A prop is physical (the nearest game simulates it) or frozen
-(`FreezeEntityPosition`; nobody simulates it). A door is a door of the map, named by the game's
-hash for it near a point; the server keeps whether it is locked and every game applies it. A
+(`FreezeEntityPosition`; nobody simulates it). Doors work as FiveM's door system: a resource
+adds a door of the map with a hash of its own choosing, the door's model and where it is
+(`AddDoorToSystem(hash, model, x, y, z)`), and names it by that hash from then on; the server
+keeps whether it is locked and every game near it applies that. A
 pickup is an object a player takes by walking to it: their game claims it, the server checks
 they are in the world, alive and within 3 m, puts it to the resources (`romevi:pickingUp`,
 refused with `CancelEvent()`), and the first player it accepts has it. It is hidden for everyone
@@ -369,12 +373,14 @@ the resource's to decide (`romevi:pickupCollected`).
 **Limits.** A resource has at most `resource_entity_limit` entities (vehicles, peds and objects;
 1024 by default) and `resource_ped_limit` peds (128) at once; the server at most 4096 in all.
 Peds and objects stay until a resource deletes them (`SetEntityOrphanMode` works on them as on
-vehicles); when a resource stops, the peds and objects it made leave the world (its vehicles
-stay).
+vehicles). When a resource stops, everything it made leaves the world, its vehicles too, except
+what it keeps by its orphan mode: an entity it set to `2` with `SetEntityOrphanMode` stays
+(until another resource deletes it).
 
 ```cfg
 set resource_entity_limit 1024
 set resource_ped_limit 128
+set ped_dead_remove_seconds 60
 ```
 
 | Function | Does |
@@ -404,8 +410,9 @@ set resource_ped_limit 128
 | `TaskCombatPed(ped, target)` | It fights a player (by id) or a ped |
 | `GetPedTask(ped)` | Its task's name, number, and whether it ended |
 | `CreateObject(model, x, y, z)` / `CreateObjectNoOffset(...)` | A physical prop |
-| `CreateDoor(doorHash, x, y, z, locked)` | A map door the server keeps locked or not |
-| `DoorSystemSetDoorState(door, state)` / `DoorSystemGetDoorState(door)` | 1 locked, 0 unlocked |
+| `AddDoorToSystem(doorHash, model, x, y, z)` | Adds the map's door of that model near that point to the door system, unlocked, as `doorHash` (a hash the resource picks, as with FiveM; the other arguments are ignored). Adding a hash the resource already added moves that door; another resource's hash is refused |
+| `RemoveDoorFromSystem(doorHash)` / `IsDoorRegisteredWithSystem(doorHash)` | Takes it out of the door system (the game's door stays as the map has it) / whether it is in it |
+| `DoorSystemSetDoorState(doorHash, state)` / `DoorSystemGetDoorState(doorHash)` | 1 locked, 0 unlocked (`nil` for a hash not in the system) |
 | `CreatePickup(model, x, y, z, respawnSeconds)` | A pickup; without a respawn (or 0) it goes once taken |
 | `IsPickupAvailable(pickup)` | It is there to take |
 
@@ -426,20 +433,21 @@ again unless it ended.
 | `romevi:pickingUp` | the player | `{pickup, model}`: cancellable |
 | `romevi:pickupCollected` | the player | `{pickup, model}` |
 | `romevi:pickupRespawned` | `0` | `{pickup}` |
-| `romevi:entityRemoved` | `0` | `{entity, reason}`; also `resource-stopped`, and `collected` for a pickup without a respawn |
+| `romevi:entityRemoved` | `0` | `{entity, reason}`; also `resource-stopped`, `dead` for a ped dead for `ped_dead_remove_seconds`, and `collected` for a pickup without a respawn |
 | `romevi:entitySimulatorChanged` | the new simulator, or `0` | as for vehicles |
 
 `examples/resources/[examples]/compound` puts three guards on patrol in their own group (they
 hate players), a door locked until the last guard falls, and two pickups nobody can take while
-a guard stands; `/compound` sets it up again. Its coordinates and the door's hash are
+a guard stands; `/compound` sets it up again. Its coordinates and the door's model are
 placeholders: set them for a place in the map.
 
 **What is not done in the game yet.** This build's table has no native to give a ped a weapon
 (the weapon is selected only if the ped has it), none a script can start an animation with by
 name (an animation task ends at once in the game), and relationship groups are applied between
 existing groups only (the game's `ADD_RELATIONSHIP_GROUP` takes its name in a form the framework
-cannot pass). Doors are found by `_GET_DOOR_FROM_HASH` and locked by `_SET_DOOR_LOCK_STATE`,
-both named from the binary and unchecked. None of this has been tried in the game.
+cannot pass). The game side of the door system (adding the door by its hash, model and place,
+and locking it) is being traced with the game's natives; until it is, a game finds the door by
+its model. None of this has been tried in the game.
 
 ## On a Linux machine (systemd)
 

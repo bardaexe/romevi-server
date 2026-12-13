@@ -390,6 +390,15 @@ game simulates (`Policy::set_simulated_peds`), door locks and pickup claims. Not
 given to peds, animations by name and adding relationship groups in the game (no usable native
 traced); shared ambient population (phase 5).
 
+Phase 4 follow-ups, decided after it was built: when a resource stops, everything it made leaves
+the world, its vehicles too, unless the resource kept it by its orphan mode (`2`, set with
+`SetEntityOrphanMode`; `Entity::kept`). A dead ped leaves after `ped_dead_remove_seconds` (60, 0
+for ever; `Removal::Dead`), kept the same way. Doors are FiveM's door system: a resource adds a
+map door by a hash it picks, the model and the place (`AddDoorToSystem`), and names it by that
+hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in the object's
+detail. Copies of peds another game simulates walk after the views as stand-ins do
+(`others::walk`), instead of being put there each frame.
+
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.
 Vehicles bring the registry, which phases 3 to 5 reuse.

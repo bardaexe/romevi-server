@@ -3,8 +3,13 @@
 local CENTRE = vector3(-980.0, -2700.0, 20.0)
 local GUARD_MODEL = GetHashKey('g_m_m_armgoon_01')
 local GUARD_WEAPON = GetHashKey('WEAPON_PISTOL')
--- The game's hash for the compound's door, and where it is.
-local DOOR = { hash = GetHashKey('compound_gate'), at = vector3(-975.0, -2700.0, 20.0) }
+-- The compound's door in the door system: a hash of the resource's choosing, and the map's door
+-- it names (its model, near where it is). The model is a placeholder too.
+local DOOR = {
+    hash = GetHashKey('compound_gate'),
+    model = GetHashKey('prop_gate_compound_01'),
+    at = vector3(-975.0, -2700.0, 20.0),
+}
 local PICKUPS = {
     { model = GetHashKey('prop_ld_health_pack'), at = vector3(-985.0, -2702.0, 20.0), respawn = 60 },
     { model = GetHashKey('prop_box_ammo03a'), at = vector3(-985.0, -2698.0, 20.0), respawn = 120 },
@@ -18,7 +23,6 @@ local PATROLS = {
 
 local guards = {}   -- ped -> { patrol, leg }
 local alive = 0
-local door
 local pickups = {}  -- object -> its kind
 
 local group = select(2, AddRelationshipGroup('COMPOUND_GUARDS'))
@@ -44,11 +48,10 @@ local function setUp()
         alive = alive + 1
         patrol(ped)
     end
-    if door then
-        DoorSystemSetDoorState(door, 1)
-    else
-        door = CreateDoor(DOOR.hash, DOOR.at.x, DOOR.at.y, DOOR.at.z, true)
+    if not IsDoorRegisteredWithSystem(DOOR.hash) then
+        AddDoorToSystem(DOOR.hash, DOOR.model, DOOR.at.x, DOOR.at.y, DOOR.at.z, false, false, false)
     end
+    DoorSystemSetDoorState(DOOR.hash, 1)
     if next(pickups) == nil then
         for _, pickup in ipairs(PICKUPS) do
             local object = CreatePickup(pickup.model, pickup.at.x, pickup.at.y, pickup.at.z, pickup.respawn)
@@ -81,7 +84,7 @@ AddEventHandler('romevi:pedDied', function(died)
     local killer = source ~= 0 and GetPlayerName(source) or 'nobody'
     print(('compound: a guard fell (%s); %d left'):format(killer, alive))
     if alive == 0 then
-        DoorSystemSetDoorState(door, 0)
+        DoorSystemSetDoorState(DOOR.hash, 0)
         print('compound: the door is open')
     end
 end)

@@ -3,8 +3,9 @@
 //! `docs/HOSTING.md`, "Peds and objects".
 //!
 //! `CreateObject` follows FiveM's arguments (`isNetwork`, `netMissionEntity` and `doorFlag` are
-//! accepted and ignored); doors and pickups have calls of their own, as FiveM's server has
-//! none.
+//! accepted and ignored). Doors are FiveM's door system (`AddDoorToSystem` and the
+//! `DoorSystem` calls, by a hash the resource picks); pickups have calls of their own, as
+//! FiveM's server has none.
 
 use std::sync::Weak;
 use std::time::Duration;
@@ -25,10 +26,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
         globals.set(
             call,
             lua.create_function(move |_, (model, x, y, z): (i64, f32, f32, f32)| {
-                let detail = ObjectDetail {
-                    role: Role::Prop,
-                    flags: 0,
-                };
+                let detail = ObjectDetail::new(Role::Prop, 0);
                 let id = server(&w)?
                     .create_object(&resource, model as u64, ([x, y, z], 0.0), detail, None)
                     .map_err(failure)?;
@@ -36,27 +34,32 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
             })?,
         )?;
     }
+    // Doors, FiveM's way: a hash the resource picks names the map's door of a model near a
+    // point (`p5`, `scriptDoor` and `isLocal` are accepted and ignored).
     let resource = name.to_owned();
     let w = world.clone();
     globals.set(
-        "CreateDoor",
+        "AddDoorToSystem",
         lua.create_function(
-            move |_, (model, x, y, z, locked): (i64, f32, f32, f32, Option<bool>)| {
-                let detail = ObjectDetail {
-                    role: Role::Door,
-                    flags: object_flag::FROZEN
-                        | if locked.unwrap_or(false) {
-                            object_flag::LOCKED
-                        } else {
-                            0
-                        },
-                };
-                let id = server(&w)?
-                    .create_object(&resource, model as u64, ([x, y, z], 0.0), detail, None)
+            move |_, (hash, model, x, y, z): (i64, i64, f32, f32, f32)| {
+                server(&w)?
+                    .add_door(&resource, hash as u32, model as u64, [x, y, z])
                     .map_err(failure)?;
-                Ok(id.get())
+                Ok(())
             },
         )?,
+    )?;
+    let w = world.clone();
+    globals.set(
+        "RemoveDoorFromSystem",
+        lua.create_function(move |_, hash: i64| Ok(server(&w)?.remove_door(hash as u32)))?,
+    )?;
+    let w = world.clone();
+    globals.set(
+        "IsDoorRegisteredWithSystem",
+        lua.create_function(move |_, hash: i64| {
+            Ok(server(&w)?.door_locked(hash as u32).is_some())
+        })?,
     )?;
     let resource = name.to_owned();
     let w = world.clone();
@@ -72,10 +75,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
                     Some(0.0) => None,
                     Some(_) => return Err(failure(Refusal::State)),
                 };
-                let detail = ObjectDetail {
-                    role: Role::Pickup,
-                    flags: object_flag::FROZEN,
-                };
+                let detail = ObjectDetail::new(Role::Pickup, object_flag::FROZEN);
                 let id = server(&w)?
                     .create_object(&resource, model as u64, ([x, y, z], 0.0), detail, respawn)
                     .map_err(failure)?;
@@ -130,36 +130,27 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
                 .unwrap_or(false))
         })?,
     )?;
-    // Doors: 0 unlocked, 1 locked (FiveM's door states).
+    // A door's state: 0 unlocked, 1 locked (FiveM's first two door states); `requestDoor` and
+    // `forceUpdate` are accepted and ignored.
     let w = world.clone();
     globals.set(
         "DoorSystemSetDoorState",
-        lua.create_function(move |_, (id, state): (u64, i64)| {
-            let id = entity(id).ok_or_else(|| failure(Refusal::Unknown))?;
+        lua.create_function(move |_, (hash, state): (i64, i64)| {
             if !(0..=1).contains(&state) {
                 return Err(mlua::Error::runtime(
                     "a door's state is 0 (unlocked) or 1 (locked)",
                 ));
             }
             server(&w)?
-                .set_object_flag(id, Some(Role::Door), object_flag::LOCKED, state == 1)
+                .lock_door(hash as u32, state == 1)
                 .map_err(failure)
         })?,
     )?;
     let w = world.clone();
     globals.set(
         "DoorSystemGetDoorState",
-        lua.create_function(move |_, id: u64| {
-            let Some(id) = entity(id) else {
-                return Ok(None);
-            };
-            Ok(server(&w)?
-                .with_entity(id, |e| {
-                    e.object()
-                        .filter(|o| o.role == Role::Door)
-                        .map(|o| i64::from(o.flags & object_flag::LOCKED != 0))
-                })
-                .flatten())
+        lua.create_function(move |_, hash: i64| {
+            Ok(server(&w)?.door_locked(hash as u32).map(i64::from))
         })?,
     )?;
     let w = world.clone();

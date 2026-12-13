@@ -160,11 +160,16 @@ heading only (pitch and roll come from the game's physics).
 Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `npcs.rs`, `props.rs`).
 Resources create shared peds and objects on the server; views carry them like vehicles, with a
 detail part each (a ped's weapon, relationship group, maximum health, flags and task with its
-number; an object's role, prop, door or pickup, and flags: frozen, locked, hidden).
+number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, and a door's hash
+in the door system).
 
 - **Peds.** Every listed ped gets a copy (the game's ped creation, as for stand-ins). A copy
-  this game does not simulate is put where the views have it each frame, is invincible, blocks
-  the world's events, and is a stand-in of the hooks' policy; it dies when the server says so.
+  this game does not simulate moves as a player's stand-in does (`others::walk`): toward where
+  the views have it, interpolated, with `TASK_GO_STRAIGHT_TO_COORD` at the gait its speed gives
+  (walk below 2.5 m/s, run below 5, sprint above), a new task at most every 250 ms; it is put
+  there only when more than 3 m off, dead or frozen. It keeps its task, does not ragdoll, is
+  invincible, blocks the world's events, and is a stand-in of the hooks' policy; it dies when
+  the server says so.
   A ped this game simulates takes the server's state up on a new generation (place, health,
   armour), starts each new task number once (`TASK_STAND_STILL`, `TASK_WANDER_STANDARD`,
   `TASK_GO_TO_COORD_ANY_MEANS`, `TASK_FOLLOW_TO_OFFSET_OF_ENTITY`, `TASK_ENTER_VEHICLE`,
@@ -179,8 +184,10 @@ number; an object's role, prop, door or pickup, and flags: frozen, locked, hidde
   claimed (`crate::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
   ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
 - **Objects.** A prop's copy is made with `CREATE_OBJECT`; a physical one this game simulates is
-  reported, the others are put where the views have them. A door's lock is applied with
-  `_GET_DOOR_FROM_HASH` and `_SET_DOOR_LOCK_STATE`. A pickup in reach (1.5 m, on foot, alive)
+  reported, the others are put where the views have them. A door is the door system's: views
+  carry the hash its resource chose (FiveM's `AddDoorToSystem(hash, model, x, y, z)`) beside
+  its model and place; its lock is applied with `_GET_DOOR_FROM_HASH` and
+  `_SET_DOOR_LOCK_STATE` (the game side of the door system is being traced). A pickup in reach (1.5 m, on foot, alive)
   is claimed (`pickup.take`, again after 2 s without an answer); `romevi:pickup`
   `{entity, granted, code}` answers; a taken one is hidden (`SET_ENTITY_VISIBLE`,
   `SET_ENTITY_COLLISION`).
@@ -188,8 +195,9 @@ number; an object's role, prop, door or pickup, and flags: frozen, locked, hidde
   there are more, they take turns.
 
 Not tried in the game yet: any of it. In particular: making ped copies and object copies
-(`CREATE_OBJECT`'s arguments in this build are inferred), placing ped copies by teleport each
-frame (they do not walk), the tasks' natives and their arguments, whether a simulated ped's
+(`CREATE_OBJECT`'s arguments in this build are inferred), ped copies walking after the views
+(`TASK_GO_STRAIGHT_TO_COORD`, `SET_PED_KEEP_TASK`, `SET_PED_CAN_RAGDOLL` on them), the tasks'
+natives and their arguments, whether a simulated ped's
 fights reach the hooks as damage with the ped as inflictor, `GET_ENTITY_HEALTH` on peds, weapons
 (no native to give one is traced; the one named is selected only if the ped has it), animations
 (no script native to play one by name in this build: the task ends at once), relationship groups

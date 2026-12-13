@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::spawn::{Creation, Progress};
-use romevi_session::{DRIVER, Gait, PlayerId, Transform, action};
+use romevi_session::{Action, DRIVER, Gait, PlayerId, Transform, action};
 use serde_json::{Value, json};
 
 use crate::natives::{Game, entity};
@@ -478,59 +478,94 @@ fn follow(
                 game.run("TASK_JUMP", &[ped.clone(), json!(false)]);
             }
             stand_in.jumping = jumping;
-            let current = game
-                .vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])
-                .unwrap_or([f32::MAX; 3]);
-            let since = stand_in.tasked.map(|at| at.elapsed());
-            match plan(current, pose, since) {
-                Move::Hold => {}
-                Move::Snap { at, heading } => {
-                    put(game, ped, at, heading);
-                    stand_in.tasked = None;
-                }
-                Move::Face { heading } => {
-                    game.run("SET_ENTITY_HEADING", &[ped.clone(), json!(heading)]);
-                    stand_in.tasked = Some(Instant::now());
-                }
-                Move::Walk { to, speed, heading } => {
-                    game.run(
-                        "TASK_GO_STRAIGHT_TO_COORD",
-                        &[
-                            ped.clone(),
-                            json!(to[0]),
-                            json!(to[1]),
-                            json!(to[2]),
-                            json!(speed),
-                            Value::Null,
-                            json!(-1),
-                            Value::Null,
-                            json!(heading),
-                            json!(0.25),
-                            json!(0),
-                        ],
-                    );
-                    stand_in.tasked = Some(Instant::now());
-                }
-                Move::Aim { to, at } => {
-                    game.run(
-                        "TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD",
-                        &[
-                            ped.clone(),
-                            vector(to),
-                            vector(at),
-                            json!(0.25),
-                            json!(0.0),
-                            json!(0),
-                            json!(1),
-                            json!(0),
-                            Value::Null,
-                        ],
-                    );
-                    stand_in.tasked = Some(Instant::now());
-                }
-            }
+            walk(game, ped, &mut stand_in.tasked, pose);
         }
     }
+}
+
+/// Move a ped this game does not simulate toward `pose` the way a stand-in on foot is moved:
+/// put there when far, otherwise walked (run, sprint) there with the gait `pose` has, given a
+/// new task at most every [`TASK_EVERY`] (`tasked`: when it last had one). Player stand-ins and
+/// copies of shared peds another game simulates both move this way.
+pub(crate) fn walk(game: &Game, ped: &Value, tasked: &mut Option<Instant>, pose: &Transform) {
+    let current = game
+        .vector("GET_ENTITY_COORDS", &[ped.clone(), json!(true)])
+        .unwrap_or([f32::MAX; 3]);
+    let since = tasked.map(|at| at.elapsed());
+    match plan(current, pose, since) {
+        Move::Hold => {}
+        Move::Snap { at, heading } => {
+            put(game, ped, at, heading);
+            *tasked = None;
+        }
+        Move::Face { heading } => {
+            game.run("SET_ENTITY_HEADING", &[ped.clone(), json!(heading)]);
+            *tasked = Some(Instant::now());
+        }
+        Move::Walk { to, speed, heading } => {
+            game.run(
+                "TASK_GO_STRAIGHT_TO_COORD",
+                &[
+                    ped.clone(),
+                    json!(to[0]),
+                    json!(to[1]),
+                    json!(to[2]),
+                    json!(speed),
+                    Value::Null,
+                    json!(-1),
+                    Value::Null,
+                    json!(heading),
+                    json!(0.25),
+                    json!(0),
+                ],
+            );
+            *tasked = Some(Instant::now());
+        }
+        Move::Aim { to, at } => {
+            game.run(
+                "TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD",
+                &[
+                    ped.clone(),
+                    vector(to),
+                    vector(at),
+                    json!(0.25),
+                    json!(0.0),
+                    json!(0),
+                    json!(1),
+                    json!(0),
+                    Value::Null,
+                ],
+            );
+            *tasked = Some(Instant::now());
+        }
+    }
+}
+
+/// The gait a ped moving at `velocity` (metres a second) has, by its speed over the ground.
+pub(crate) fn gait_of(velocity: [f32; 3]) -> Gait {
+    let speed = (velocity[0].powi(2) + velocity[1].powi(2)).sqrt();
+    if speed < 0.3 {
+        Gait::Still
+    } else if speed < 2.5 {
+        Gait::Walk
+    } else if speed < 5.0 {
+        Gait::Run
+    } else {
+        Gait::Sprint
+    }
+}
+
+/// A shared ped's interpolated place, heading (degrees) and velocity as the pose [`walk`]
+/// follows; none for a place the motion format refuses.
+pub(crate) fn pose_of(at: [f32; 3], heading: f32, velocity: [f32; 3]) -> Option<Transform> {
+    Transform::new(at, heading.to_radians())
+        .ok()?
+        .with_action(Action {
+            velocity,
+            gait: gait_of(velocity),
+            flags: 0,
+        })
+        .ok()
 }
 
 /// A stand-in that no longer drives gives its copy up.
@@ -548,7 +583,7 @@ fn leave_car(game: &Game, stand_in: &mut StandIn) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_session::{Action, Combat};
+    use romevi_session::Combat;
 
     fn at(x: f32, gait: Gait, flags: u16) -> Transform {
         Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)
@@ -590,6 +625,34 @@ mod tests {
             plan([1.1, 0.0, 0.0], &at(1.0, Gait::Still, 0), None),
             Move::Face { heading: 90.0 }
         );
+    }
+
+    #[test]
+    fn copies_of_peds_walk_with_the_gait_their_speed_gives() {
+        assert_eq!(
+            gait_of([0.1, 0.0, -3.0]),
+            Gait::Still,
+            "falling is not walking"
+        );
+        assert_eq!(gait_of([1.2, 0.5, 0.0]), Gait::Walk);
+        assert_eq!(gait_of([0.0, 4.0, 0.0]), Gait::Run);
+        assert_eq!(gait_of([6.0, 0.0, 0.0]), Gait::Sprint);
+        // A walking copy near where it is drawn is walked there, a little ahead.
+        let pose = pose_of([1.0, 0.0, 0.0], 90.0, [1.0, 0.0, 0.0]).unwrap();
+        assert_eq!(
+            plan([0.0; 3], &pose, None),
+            Move::Walk {
+                to: [1.25, 0.0, 0.0],
+                speed: 1.0,
+                heading: 90.0
+            }
+        );
+        // Far from it, it is put there.
+        assert!(matches!(
+            plan([20.0, 0.0, 0.0], &pose, None),
+            Move::Snap { .. }
+        ));
+        assert!(pose_of([f32::NAN, 0.0, 0.0], 0.0, [0.0; 3]).is_none());
     }
 
     #[test]

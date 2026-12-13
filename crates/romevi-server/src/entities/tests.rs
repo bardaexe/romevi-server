@@ -350,3 +350,117 @@ fn the_grid_finds_what_is_near_and_follows_moves() {
     assert_eq!(registry.get(near).unwrap().generation, 2);
     assert_eq!(found(&registry, 3000.0), [near]);
 }
+
+#[test]
+fn dead_peds_lie_there_for_the_owner_s_time_unless_kept() {
+    let start = Instant::now();
+    let mut registry = Registry::default();
+    let ped = |registry: &mut Registry, x: f32| {
+        registry
+            .create(
+                Kind::Ped,
+                0x1234,
+                &Body::at([x, 0.0, 0.0], 0.0),
+                Origin::Resource("guards".into()),
+            )
+            .unwrap()
+    };
+    let (fallen, kept, alive) = (
+        ped(&mut registry, 0.0),
+        ped(&mut registry, 1.0),
+        ped(&mut registry, 2.0),
+    );
+    registry.set_orphan(kept, Orphan::Keep).unwrap();
+    for id in [fallen, kept] {
+        registry
+            .decide_body(id, |body| body.flags |= ped::DEAD)
+            .unwrap();
+    }
+    let lifetimes = Lifetimes {
+        abandon: None,
+        dead: Some(Duration::from_secs(60)),
+    };
+    let near = [here(1, 0.0)];
+    let happened = registry.maintain(start, &near, lifetimes);
+    assert!(
+        happened
+            .iter()
+            .all(|h| !matches!(h, Happening::Removed { .. }))
+    );
+    let happened = registry.maintain(start + Duration::from_secs(59), &near, lifetimes);
+    assert!(
+        happened
+            .iter()
+            .all(|h| !matches!(h, Happening::Removed { .. }))
+    );
+    let happened = registry.maintain(start + Duration::from_secs(60), &near, lifetimes);
+    assert_eq!(
+        happened
+            .iter()
+            .filter(|h| matches!(h, Happening::Removed { .. }))
+            .collect::<Vec<_>>(),
+        [&Happening::Removed {
+            entity: fallen,
+            reason: Removal::Dead
+        }]
+    );
+    assert!(registry.get(kept).is_some() && registry.get(alive).is_some());
+    // Brought back to life, the clock starts again from its next death; 0 keeps the dead.
+    registry
+        .decide_body(kept, |body| body.flags &= !ped::DEAD)
+        .unwrap();
+    registry.maintain(start + Duration::from_secs(61), &near, lifetimes);
+    registry.set_orphan(kept, Orphan::WhenAbandoned).unwrap();
+    registry
+        .decide_body(kept, |body| body.flags |= ped::DEAD)
+        .unwrap();
+    registry.maintain(start + Duration::from_secs(62), &near, lifetimes);
+    let happened = registry.maintain(start + Duration::from_secs(100), &near, lifetimes);
+    assert!(
+        happened
+            .iter()
+            .all(|h| !matches!(h, Happening::Removed { .. }))
+    );
+    let forever = Lifetimes {
+        dead: None,
+        ..lifetimes
+    };
+    assert!(
+        registry
+            .maintain(start + Duration::from_secs(1000), &near, forever)
+            .iter()
+            .all(|h| !matches!(h, Happening::Removed { .. }))
+    );
+    let happened = registry.maintain(start + Duration::from_secs(1001), &near, lifetimes);
+    assert!(happened.contains(&Happening::Removed {
+        entity: kept,
+        reason: Removal::Dead
+    }));
+}
+
+#[test]
+fn doors_are_named_by_the_hash_their_resource_chose() {
+    let mut registry = Registry::default();
+    let door = |hash: u32| {
+        Detail::Object(ObjectDetail {
+            door: hash,
+            ..ObjectDetail::new(Role::Door, object_flag::FROZEN)
+        })
+    };
+    let made = |registry: &mut Registry, hash: u32| {
+        registry.create_with(
+            Kind::Object,
+            0x66,
+            &Body::at([0.0; 3], 0.0),
+            Origin::Resource("doors".into()),
+            door(hash),
+        )
+    };
+    let gate = made(&mut registry, 0xABCD).unwrap();
+    assert_eq!(registry.door(0xABCD), Some(gate));
+    assert_eq!(made(&mut registry, 0xABCD), Err(Refusal::Taken));
+    assert_eq!(made(&mut registry, 0), Err(Refusal::State));
+    registry.take_out(gate, Removal::Deleted);
+    assert_eq!(registry.door(0xABCD), None);
+    assert!(made(&mut registry, 0xABCD).is_ok());
+}

@@ -300,6 +300,21 @@ pub struct ObjectDetail {
     pub role: Role,
     /// [`object_flag`] bits.
     pub flags: u8,
+    /// A door's hash in the game's door system: the one the resource chose
+    /// (`AddDoorToSystem(hash, model, x, y, z)`, FiveM's way); 0 for an object that is not a
+    /// door. The door itself is the map's: its model (the entity's) near its position.
+    pub door: u32,
+}
+
+impl ObjectDetail {
+    /// An object of `role` with `flags`, not a door of the door system.
+    pub const fn new(role: Role, flags: u8) -> Self {
+        Self {
+            role,
+            flags,
+            door: 0,
+        }
+    }
 }
 
 /// What views carry of an entity beside its body: a vehicle's is its seats

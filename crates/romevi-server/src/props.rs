@@ -5,8 +5,10 @@
 //! - **Props.** Physical, simulated by a nearby game like a vehicle nobody drives, or frozen
 //!   (`FreezeEntityPosition`), and then nobody simulates them: the server's place is all there
 //!   is.
-//! - **Doors.** A door of the map, named by its model near a point. The server holds whether it
-//!   is locked; every game near it applies that. Opening an unlocked door is each game's own.
+//! - **Doors**, FiveM's way: a resource adds a door of the map to the door system
+//!   (`AddDoorToSystem(hash, model, x, y, z)`): a hash of its choosing names it from then on, and
+//!   the door is the map's door of that model near that point. The server holds whether it is
+//!   locked; every game near it applies that. Opening an unlocked door is each game's own.
 //! - **Pickups.** A game whose player reaches one says so (`pickup.take`). The server checks the
 //!   player is in the world, alive, within [`PICKUP_REACH`] and that the pickup is there, puts it
 //!   to the resources (`romevi:pickingUp` `{pickup, model}`, which a handler refuses with
@@ -154,6 +156,66 @@ impl Shared {
             }
         }
         Ok(id)
+    }
+
+    /// `AddDoorToSystem`: door `hash` is the map's door of `model` near `at`, unlocked, added by
+    /// `resource`. A hash that names a door of the same resource names this one now; another
+    /// resource's is refused (`Taken`).
+    pub(crate) fn add_door(
+        &self,
+        resource: &str,
+        hash: u32,
+        model: u64,
+        at: [f32; 3],
+    ) -> Result<EntityId, Refusal> {
+        if hash == 0 {
+            return Err(Refusal::State);
+        }
+        let before = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby.entities.door(hash).map(|id| {
+                let owner = lobby.entities.get(id).and_then(|e| e.resource());
+                (id, owner == Some(resource))
+            })
+        };
+        match before {
+            Some((_, false)) => return Err(Refusal::Taken),
+            Some((id, true)) => {
+                self.delete_entity(id);
+            }
+            None => {}
+        }
+        let detail = ObjectDetail {
+            door: hash,
+            ..ObjectDetail::new(Role::Door, object_flag::FROZEN)
+        };
+        self.create_object(resource, model, (at, 0.0), detail, None)
+    }
+
+    /// `RemoveDoorFromSystem`: whether there was such a door.
+    pub(crate) fn remove_door(&self, hash: u32) -> bool {
+        let id = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby.entities.door(hash)
+        };
+        id.is_some_and(|id| self.delete_entity(id))
+    }
+
+    /// Whether door `hash` is locked; none when the door system has no such door.
+    pub(crate) fn door_locked(&self, hash: u32) -> Option<bool> {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let id = lobby.entities.door(hash)?;
+        let object = lobby.entities.get(id)?.object()?;
+        Some(object.flags & object_flag::LOCKED != 0)
+    }
+
+    /// `DoorSystemSetDoorState`: lock or unlock door `hash`.
+    pub(crate) fn lock_door(&self, hash: u32, locked: bool) -> Result<(), Refusal> {
+        let id = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby.entities.door(hash).ok_or(Refusal::Unknown)?
+        };
+        self.set_object_flag(id, Some(Role::Door), object_flag::LOCKED, locked)
     }
 
     /// Set or clear an object's flag (frozen, locked); `role` it must have, if any.

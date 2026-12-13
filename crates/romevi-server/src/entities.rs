@@ -63,6 +63,8 @@ pub(crate) const SEAT_GRACE: Duration = Duration::from_secs(5);
 pub(crate) const UNSEATED: Duration = Duration::from_secs(1);
 /// How long an abandoned vehicle stays, unless the owner sets `vehicle_abandon_seconds`.
 pub(crate) const DEFAULT_ABANDON: Duration = Duration::from_secs(600);
+/// How long a dead ped lies there, unless the owner sets `ped_dead_remove_seconds`.
+pub(crate) const DEFAULT_DEAD: Duration = Duration::from_secs(60);
 /// How often the registry hands entities over and lets abandoned ones go.
 pub(crate) const MAINTAIN_EVERY: Duration = Duration::from_millis(100);
 /// A ped's simulating player keeps it while this near; farther, the nearest player takes it.
@@ -73,6 +75,25 @@ pub(crate) const DEFAULT_RESOURCE_LIMIT: usize = 1024;
 pub(crate) const DEFAULT_RESOURCE_PEDS: usize = 128;
 /// The side of a grid cell, in metres.
 pub(crate) const CELL: f32 = 128.0;
+
+/// How long what nobody uses stays: the owner's convars.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Lifetimes {
+    /// An abandoned entity (`vehicle_abandon_seconds`); none: for ever.
+    pub abandon: Option<Duration>,
+    /// A dead ped (`ped_dead_remove_seconds`); none: for ever.
+    pub dead: Option<Duration>,
+}
+
+impl From<Option<Duration>> for Lifetimes {
+    /// Abandonment alone; the dead stay.
+    fn from(abandon: Option<Duration>) -> Self {
+        Self {
+            abandon,
+            dead: None,
+        }
+    }
+}
 
 /// What becomes of an entity nobody uses (FiveM's `SetEntityOrphanMode` numbers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +163,8 @@ pub(crate) enum Removal {
     ResourceStopped,
     /// A pickup that does not come back was taken.
     Collected,
+    /// A ped was dead for the owner's `ped_dead_remove_seconds`.
+    Dead,
 }
 
 impl Removal {
@@ -152,6 +175,7 @@ impl Removal {
             Self::OwnerLeft => "owner-left",
             Self::ResourceStopped => "resource-stopped",
             Self::Collected => "collected",
+            Self::Dead => "dead",
         }
     }
 }
@@ -188,6 +212,9 @@ pub(crate) struct Entity {
     pub seats: BTreeMap<i8, PlayerId>,
     pub locked: bool,
     pub orphan: Orphan,
+    /// A resource set its orphan mode (`SetEntityOrphanMode`): only then does
+    /// [`Orphan::Keep`] keep it past its resource's stop and a ped past its death.
+    pub orphan_chosen: bool,
     /// What the server decided of a ped or an object (none for a vehicle).
     pub detail: Detail,
     /// A ped's fight.
@@ -197,6 +224,8 @@ pub(crate) struct Entity {
     reported: Option<u32>,
     /// Since when nobody sat in it or came near.
     idle_since: Option<Instant>,
+    /// Since when a ped is dead, as maintenance saw it.
+    dead_since: Option<Instant>,
     cell: (i32, i32),
 }
 
@@ -237,6 +266,12 @@ impl Entity {
             f32::from(self.body.engine.max(0))
         };
         (health, max)
+    }
+
+    /// Whether a resource keeps it (orphan mode 2, set by a resource): it stays when its
+    /// resource stops, and a dead ped stays dead in the world.
+    pub(crate) fn kept(&self) -> bool {
+        self.orphan == Orphan::Keep && self.orphan_chosen
     }
 
     /// Whether some game simulates an entity like this one: not a frozen prop, a door or a
@@ -373,6 +408,8 @@ pub(crate) struct Registry {
     entities: BTreeMap<EntityId, Entity>,
     grid: HashMap<(i32, i32), BTreeSet<EntityId>>,
     occupants: BTreeMap<PlayerId, Occupant>,
+    /// The door system: each door's hash (the resource's choice) and its entity.
+    doors: BTreeMap<u32, EntityId>,
     issued: u32,
     maintained: Option<Instant>,
 }
@@ -419,10 +456,7 @@ impl Registry {
         let detail = match kind {
             Kind::Vehicle => Detail::None,
             Kind::Ped => Detail::Ped(PedDetail::default()),
-            Kind::Object => Detail::Object(ObjectDetail {
-                role: Role::Prop,
-                flags: 0,
-            }),
+            Kind::Object => Detail::Object(ObjectDetail::new(Role::Prop, 0)),
         };
         self.create_with(kind, model, body, origin, detail)
     }
@@ -454,11 +488,24 @@ impl Registry {
         {
             return Err(Refusal::Limit);
         }
+        // A door of the door system has a hash of its own, which no other door has.
+        let door = detail
+            .object()
+            .filter(|object| object.role == Role::Door)
+            .map(|object| object.door);
+        match door {
+            Some(0) => return Err(Refusal::State),
+            Some(hash) if self.doors.contains_key(&hash) => return Err(Refusal::Taken),
+            _ => {}
+        }
         let number = ENTITY_BASE.checked_add(self.issued).ok_or(Refusal::Limit)?;
         let id = EntityId::new(u64::from(number)).ok_or(Refusal::Limit)?;
         self.issued += 1;
         let cell = cell(body.position());
         self.grid.entry(cell).or_default().insert(id);
+        if let Some(hash) = door {
+            self.doors.insert(hash, id);
+        }
         self.entities.insert(
             id,
             Entity {
@@ -478,15 +525,22 @@ impl Registry {
                 } else {
                     Orphan::WhenAbandoned
                 },
+                orphan_chosen: false,
                 detail,
                 life: Life::default(),
                 pickup: Pickup::default(),
                 reported: None,
                 idle_since: None,
+                dead_since: None,
                 cell,
             },
         );
         Ok(id)
+    }
+
+    /// The door the door system has for `hash`.
+    pub(crate) fn door(&self, hash: u32) -> Option<EntityId> {
+        self.doors.get(&hash).copied()
     }
 
     /// How many entities `player` brought in that are in the world.
@@ -522,6 +576,12 @@ impl Registry {
             self.leave(holder(id));
         }
         let entity = self.entities.remove(&id)?;
+        if let Some(object) = entity.object()
+            && object.role == Role::Door
+            && self.doors.get(&object.door) == Some(&id)
+        {
+            self.doors.remove(&object.door);
+        }
         if let Some(cell) = self.grid.get_mut(&entity.cell) {
             cell.remove(&id);
             if cell.is_empty() {
@@ -666,8 +726,11 @@ impl Registry {
         Ok(())
     }
 
+    /// A resource sets an entity's orphan mode (`SetEntityOrphanMode`).
     pub(crate) fn set_orphan(&mut self, id: EntityId, orphan: Orphan) -> Result<(), Refusal> {
-        self.entities.get_mut(&id).ok_or(Refusal::Unknown)?.orphan = orphan;
+        let entity = self.entities.get_mut(&id).ok_or(Refusal::Unknown)?;
+        entity.orphan = orphan;
+        entity.orphan_chosen = true;
         Ok(())
     }
 
@@ -969,14 +1032,15 @@ impl Registry {
     }
 
     /// Hand entities over, give up the seats of players who are gone, bring taken pickups back,
-    /// and let abandoned entities go (after `abandon`; never without one). `players` is
-    /// everyone on the server.
+    /// and let abandoned entities and dead peds go (after their [`Lifetimes`]; never without
+    /// one). `players` is everyone on the server.
     pub(crate) fn maintain(
         &mut self,
         now: Instant,
         players: &[Presence],
-        abandon: Option<Duration>,
+        lifetimes: impl Into<Lifetimes>,
     ) -> Vec<Happening> {
+        let Lifetimes { abandon, dead } = lifetimes.into();
         self.maintained = Some(now);
         let mut happenings = Vec::new();
         let active = |id: PlayerId| players.iter().any(|p| p.id == id && p.active);
@@ -1017,6 +1081,18 @@ impl Registry {
                     }
                     Some(_) => {}
                 }
+            }
+            // A dead ped lies there for the owner's time, unless a resource keeps it.
+            if entity.kind == Kind::Ped && entity.dead() {
+                let since = *entity.dead_since.get_or_insert(now);
+                if !entity.kept()
+                    && dead.is_some_and(|after| now.saturating_duration_since(since) >= after)
+                {
+                    removed.push((entity.id, Removal::Dead));
+                    continue;
+                }
+            } else {
+                entity.dead_since = None;
             }
             if entity.orphan == Orphan::WithOwner
                 && entity

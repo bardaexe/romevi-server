@@ -1468,7 +1468,7 @@ impl Host {
         self.runtime
             .set_players(&self.players.values().cloned().collect::<Vec<_>>());
         info!("resource", "{name} started{}", describe(&bundle));
-        warn_legacy(&name, &bundle);
+        warn_legacy(name, &bundle);
         self.failed.retain(|(n, _)| n != name);
         self.bundles.retain(|b| b.client.info.name != name);
         self.bundles.push(bundle);

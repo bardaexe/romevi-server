@@ -5,8 +5,11 @@
 //!
 //! - **Creation and limits.** A resource has at most `resource_entity_limit` entities (1024)
 //!   and `resource_ped_limit` peds (128) in the world at once; the server at most
-//!   `entities::MAX_ENTITIES`. What a resource made (peds and objects) leaves with it when it
-//!   stops.
+//!   `entities::MAX_ENTITIES`. What a resource made (vehicles, peds and objects) leaves with it
+//!   when it stops, unless it keeps it by its orphan mode (2, set with `SetEntityOrphanMode`).
+//! - **The dead.** A dead ped lies there for the owner's `ped_dead_remove_seconds` (60; 0 for
+//!   ever), then leaves the world (`entityRemoved` with reason `dead`), unless a resource keeps
+//!   it by its orphan mode.
 //! - **Tasks.** Each task a resource gives raises the ped's task number; the simulating game
 //!   starts it, and says when it ended (`ped.task`), which resources hear as
 //!   `romevi:pedTaskEnded` `{ped, task, number}`. A new simulator starts the current task
@@ -315,17 +318,14 @@ impl Shared {
         self.create_for(resource, Kind::Ped, model, &body, Detail::Ped(detail))
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world.
+    /// Resource `name` stopped: what it made (vehicles, peds, objects) leaves the world, but what
+    /// it keeps by its orphan mode (2, `SetEntityOrphanMode`).
     pub(crate) fn resource_stopped(&self, name: &str) {
         let mut happenings = Vec::new();
         {
             let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
             for id in lobby.entities.of_resource(name) {
-                if lobby
-                    .entities
-                    .get(id)
-                    .is_some_and(|entity| entity.kind != Kind::Vehicle)
-                {
+                if lobby.entities.get(id).is_some_and(|entity| !entity.kept()) {
                     happenings.extend(lobby.entities.take_out(id, Removal::ResourceStopped));
                 }
             }

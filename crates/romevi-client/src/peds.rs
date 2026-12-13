@@ -3,9 +3,11 @@
 //! the ones it simulates runs their tasks and reports.
 //!
 //! - **Copies.** Every shared ped the server's views list gets a copy here, made with the
-//!   game's own ped creation. A copy this game does not simulate is put where the views have it
-//!   each frame and cannot be hurt here (invincible, and with the hooks a stand-in of the
-//!   policy); it dies when the server says so.
+//!   game's own ped creation. A copy this game does not simulate moves like a player's stand-in
+//!   (`others::walk`): it walks, runs or sprints toward where the views have it (interpolated),
+//!   with the gait its speed gives, and is put there only when far from it, dead or frozen. It
+//!   cannot be hurt here (invincible, and with the hooks a stand-in of the policy); it dies when
+//!   the server says so.
 //! - **Simulation.** A ped this game simulates is the game's to move: it takes up the server's
 //!   state on each new generation (place, health, armour), runs the task the server's detail
 //!   names (each new task number once), says when a task that ends has ended (`ped.task`),
@@ -56,6 +58,8 @@ struct Copy {
     dead: bool,
     /// The vehicle copy and seat it was put in.
     seated: Option<(u128, i8)>,
+    /// A copy another game simulates: when it was last told where to walk.
+    tasked: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -473,6 +477,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             task: None,
             dead: false,
             seated: None,
+            tasked: None,
         });
         if matches!(copy.body, Body::Resting(0)) {
             copy.body = Body::Loading {
@@ -498,11 +503,22 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
                 "SET_ENTITY_AS_MISSION_ENTITY",
                 &[ped.clone(), json!(true), json!(true)],
             );
-            // A copy only the server moves does not react to the world on its own.
+            // A copy only the server moves does not react to the world on its own, keeps the
+            // walk it is given and does not fall over by itself.
             game.run(
                 "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
                 &[ped.clone(), json!(!simulating)],
             );
+            game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(!simulating)]);
+            game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(simulating)]);
+            if !simulating && copy.simulating.is_some() {
+                // Its task was this game's: the walk takes over.
+                game.run(
+                    "CLEAR_PED_TASKS",
+                    &[ped.clone(), json!(false), json!(false)],
+                );
+            }
+            copy.tasked = None;
             if copy.simulating.is_some() {
                 record(
                     decision::PED_SIMULATION,
@@ -602,7 +618,21 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
         } else {
             copy.generation = shared.generation;
             if copy.seated.is_none() {
-                others::put(game, &ped, shared.body.position, shared.body.heading());
+                // It walks where the views have it, as a player's stand-in does: animated, not
+                // put there each frame; a dead or frozen one, or one far from it, is put there.
+                let frozen = detail.flags & ped_flag::FROZEN != 0;
+                let pose = others::pose_of(
+                    shared.body.position,
+                    shared.body.heading(),
+                    shared.body.velocity,
+                );
+                match pose.filter(|_| !dead && !frozen) {
+                    Some(pose) => others::walk(game, &ped, &mut copy.tasked, &pose),
+                    None => {
+                        others::put(game, &ped, shared.body.position, shared.body.heading());
+                        copy.tasked = None;
+                    }
+                }
             }
             if dead && !copy.dead {
                 copy.dead = true;
@@ -620,6 +650,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             copy.applied = None;
             copy.task = None;
             copy.seated = None;
+            copy.tasked = None;
         }
     }
     peds.reports = reports;

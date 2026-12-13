@@ -269,10 +269,7 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
             "compound",
             PICKUP_MODEL,
             ([10.5, 0.0, 0.0], 0.0),
-            ObjectDetail {
-                role: Role::Pickup,
-                flags: object_flag::FROZEN,
-            },
+            ObjectDetail::new(Role::Pickup, object_flag::FROZEN),
             None,
         )
         .unwrap();

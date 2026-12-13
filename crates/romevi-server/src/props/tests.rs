@@ -20,10 +20,7 @@ fn server() -> Server {
 fn a_taken_pickup_is_hidden_then_comes_back_after_its_time() {
     let server = server();
     let shared = &server.shared;
-    let detail = ObjectDetail {
-        role: Role::Pickup,
-        flags: object_flag::FROZEN,
-    };
+    let detail = ObjectDetail::new(Role::Pickup, object_flag::FROZEN);
     let pickup = shared
         .create_object(
             "test",
