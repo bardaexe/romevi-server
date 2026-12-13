@@ -331,7 +331,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
     let mut runtime = Runtime::new(Side::Server);
-    storage::install(&mut runtime, db);
+    storage::install(&mut runtime, db, None);
     let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
     let a = bundles.remove(0);
     let mut scripts = a.scripts;
@@ -1284,4 +1284,74 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
             .iter()
             .any(|event| event.name == "romevi:spawn")
     );
+}
+
+#[test]
+fn resources_create_read_change_seat_and_delete_vehicles() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "garage",
+        "server_script 'server.lua'",
+        r#"
+        local car = CreateVehicle(0x1234, 10.0, 20.0, 1.0, 90.0)
+        assert(car >= 1048576)
+        assert(DoesEntityExist(car) and not DoesEntityExist(car + 1))
+        assert(GetEntityType(car) == 2 and GetEntityModel(car) == 0x1234)
+        local at = GetEntityCoords(car)
+        assert(at.x == 10.0 and at.y == 20.0 and at.z == 1.0)
+        assert(math.abs(GetEntityHeading(car) - 90.0) < 0.01)
+        assert(NetworkGetEntityOwner(car) == -1)
+        assert(GetEntityCreator(car) == 'garage')
+        assert(GetVehicleDoorLockStatus(car) == 1)
+        SetVehicleDoorsLocked(car, 2)
+        assert(GetVehicleDoorLockStatus(car) == 2)
+        SetEntityCoords(car, 1.0, 2.0, 3.0)
+        assert(GetEntityCoords(car).x == 1.0)
+        SetVehicleEngineHealth(car, 250.0)
+        assert(GetVehicleEngineHealth(car) == 250.0)
+        SetEntityOrphanMode(car, 2)
+        assert(not pcall(SetEntityOrphanMode, car, 7))
+        assert(GetPedInVehicleSeat(car, -1) == 0)
+        -- Nobody is in the world to seat.
+        assert(not pcall(SetPedIntoVehicle, 1, car, -1))
+        local all = GetAllVehicles()
+        assert(#all == 1 and all[1] == car)
+        WreckVehicle(car)
+        assert(IsVehicleDestroyed(car) and GetVehicleEngineHealth(car) == -4000.0)
+        assert(not pcall(CreateVehicle, 0, 0.0, 0.0, 0.0))
+        AddEventHandler('romevi:enteringVehicle', function(entering)
+            if entering.seat == -1 then CancelEvent() end
+        end)
+        garage = car
+        "#,
+    );
+    let bundles = super::catalog::load_selected(&fixture.0, &["garage".into()]).bundles;
+    runtime.start(&bundles[0].scripts, None).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    let car = server.shared.vehicles()[0];
+    let pending = |seat| super::super::driving::Pending::Seat {
+        player: romevi_session::PlayerId::new(1),
+        connection: 1,
+        entity: car,
+        seat,
+    };
+    for (seat, refused) in [(-1, true), (0, false)] {
+        let pending = pending(seat);
+        assert_eq!(runtime.lifecycle_cancellable(&pending.event(), 1), refused);
+    }
+    assert!(server.shared.delete_entity(car));
+    assert!(server.shared.vehicles().is_empty());
 }

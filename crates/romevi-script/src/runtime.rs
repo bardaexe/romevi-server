@@ -275,6 +275,28 @@ impl Resource {
     }
 }
 
+/// `CancelEvent()`: a handler refuses what the event it handles announces (the server events
+/// that ask, such as `romevi:enteringVehicle`); `WasEventCanceled()`: whether one did.
+fn install_cancel(
+    lua: &mlua::Lua,
+    canceled: &Arc<std::sync::atomic::AtomicBool>,
+) -> mlua::Result<()> {
+    use std::sync::atomic::Ordering;
+    let flag = Arc::clone(canceled);
+    lua.globals().set(
+        "CancelEvent",
+        lua.create_function(move |_, ()| {
+            flag.store(true, Ordering::Release);
+            Ok(())
+        })?,
+    )?;
+    let flag = Arc::clone(canceled);
+    lua.globals().set(
+        "WasEventCanceled",
+        lua.create_function(move |_, ()| Ok(flag.load(Ordering::Acquire)))?,
+    )
+}
+
 pub struct Runtime {
     pub(crate) resources: BTreeMap<String, Resource>,
     pub(crate) exports: ExportRegistry,
@@ -291,6 +313,8 @@ pub struct Runtime {
     dispatched: VecDeque<Dispatched>,
     /// Players whose games take in-game functions (ingame/server.rs).
     pub(crate) joined: BTreeSet<u64>,
+    /// A handler of the event being handed out called `CancelEvent()`.
+    canceled: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Runtime {
@@ -310,6 +334,7 @@ impl Runtime {
             aces: crate::ace::Aces::default(),
             dispatched: VecDeque::new(),
             joined: BTreeSet::new(),
+            canceled: Arc::default(),
         }
     }
 
@@ -406,6 +431,7 @@ impl Runtime {
             )?;
             crate::exports::install(&resource, name, self.exports.clone())?;
             crate::scheduler::install(&resource)?;
+            install_cancel(&resource.vm.lua, &self.canceled)?;
             if let Some(initialize) = &self.initializer {
                 initialize(name, &resource.vm.lua)?;
             }
@@ -546,6 +572,15 @@ impl Runtime {
 
     pub fn lifecycle(&mut self, event: &Event, source: u64) {
         self.emit(event, Some(source), false);
+    }
+
+    /// Hand a server event to the resources' handlers as [`Runtime::lifecycle`] does, where a
+    /// handler may refuse what it announces with `CancelEvent()`; whether one did.
+    pub fn lifecycle_cancellable(&mut self, event: &Event, source: u64) -> bool {
+        use std::sync::atomic::Ordering;
+        self.canceled.store(false, Ordering::Release);
+        self.emit(event, Some(source), false);
+        self.canceled.swap(false, Ordering::AcqRel)
     }
 
     fn emit(&mut self, event: &Event, source: Option<u64>, network: bool) {
@@ -842,6 +877,40 @@ mod lifecycle_tests {
             files,
         }
     }
+    #[test]
+    fn a_handler_may_cancel_what_an_event_asks() {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime
+            .start(
+                &bundle(
+                    "garage",
+                    r#"
+            AddEventHandler('romevi:enteringVehicle', function(data)
+                if data.seat == -1 and source == 2 then CancelEvent() end
+            end)
+            AddEventHandler('romevi:enteringVehicle', function(data)
+                seen = WasEventCanceled()
+            end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        let asking = |seat: i64| {
+            Event::new(
+                "romevi:enteringVehicle",
+                vec![serde_json::json!({"vehicle": 1048576, "seat": seat})],
+            )
+            .unwrap()
+        };
+        assert!(runtime.lifecycle_cancellable(&asking(-1), 2));
+        assert!(!runtime.lifecycle_cancellable(&asking(0), 2));
+        assert!(!runtime.lifecycle_cancellable(&asking(-1), 3));
+        // A cancellation does not outlive its event.
+        runtime.lifecycle(&asking(-1), 2);
+        assert!(!runtime.lifecycle_cancellable(&asking(0), 2));
+    }
+
     #[test]
     fn runtime_drop_releases_cross_vm_export_callbacks() {
         let mut runtime = Runtime::new(Side::Server);

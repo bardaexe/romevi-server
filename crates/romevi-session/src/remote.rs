@@ -7,9 +7,14 @@
 //! [`MAX_EXTRAPOLATION`], then holds them still. The moment drawn, in the server's milliseconds,
 //! is also what a game names when it reports a shot ([`Remotes::shown_at`]): the server judges
 //! the hit against where the target was then.
+//!
+//! Shared entities are drawn the same way: their bodies on the same clock, interpolated and
+//! carried on at most [`MAX_EXTRAPOLATION`]. What is decided about them (who simulates them,
+//! who sits where) is taken from the newest view at once, not delayed.
 
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::entity::{Body, EntityId, Shared};
 use crate::{Action, PlayerId, Ride, Transform};
 
 /// How far behind the newest state other players are drawn, in milliseconds: two updates.
@@ -25,10 +30,17 @@ struct Track {
     samples: VecDeque<(f64, Transform)>,
 }
 
+struct EntityTrack {
+    /// The newest state, as the newest view has it.
+    latest: Shared,
+    bodies: VecDeque<(f64, Body)>,
+}
+
 /// The players in range, with their recent samples, and the server's clock as this game sees it.
 #[derive(Default)]
 pub struct Remotes {
     tracks: BTreeMap<PlayerId, Track>,
+    entities: BTreeMap<EntityId, EntityTrack>,
     /// The server's milliseconds minus this game's: the earliest arrival seen.
     offset: Option<f64>,
     /// The newest server time, unwrapped.
@@ -36,10 +48,17 @@ pub struct Remotes {
 }
 
 impl Remotes {
-    /// One view from the server: its clock (`time`, the server's milliseconds) and every player
-    /// in range. `local` is this game's milliseconds when it arrived. A player the view does not
-    /// list, or lists without a pose, is gone.
-    pub fn receive(&mut self, time: u32, local: f64, players: &[(PlayerId, Option<Transform>)]) {
+    /// One view from the server: its clock (`time`, the server's milliseconds), every player
+    /// in range and every entity the game knows of. `local` is this game's milliseconds when it
+    /// arrived. A player the view does not list, or lists without a pose, is gone; so is an
+    /// entity it does not have.
+    pub fn receive(
+        &mut self,
+        time: u32,
+        local: f64,
+        players: &[(PlayerId, Option<Transform>)],
+        entities: &[Shared],
+    ) {
         let at = self.unwrap(time);
         if self.newest.is_some_and(|(_, newest)| at < newest) {
             // An older view arriving late: its samples are history; the list of who is in
@@ -47,6 +66,11 @@ impl Remotes {
             for (id, pose) in players {
                 if let (Some(track), Some(pose)) = (self.tracks.get_mut(id), pose) {
                     insert(&mut track.samples, at, *pose);
+                }
+            }
+            for entity in entities {
+                if let Some(track) = self.entities.get_mut(&entity.id) {
+                    insert(&mut track.bodies, at, entity.body);
                 }
             }
             return;
@@ -70,6 +94,52 @@ impl Remotes {
                 insert(&mut track.samples, at, *pose);
             }
         }
+        self.entities
+            .retain(|id, _| entities.iter().any(|entity| entity.id == *id));
+        for entity in entities {
+            let track = self
+                .entities
+                .entry(entity.id)
+                .or_insert_with(|| EntityTrack {
+                    latest: entity.clone(),
+                    bodies: VecDeque::new(),
+                });
+            // A new generation may put it somewhere else at once (a teleport, a new simulator
+            // starting from the server's state): its history is not blended into that.
+            if track.latest.generation != entity.generation
+                && track
+                    .bodies
+                    .back()
+                    .is_some_and(|(_, body)| far(body.position, entity.body.position))
+            {
+                track.bodies.clear();
+            }
+            track.latest = entity.clone();
+            insert(&mut track.bodies, at, entity.body);
+        }
+    }
+
+    /// The entities this game knows of, each where it is drawn now; what is decided about them
+    /// (simulator, seats) as the newest view has it.
+    pub fn entities(&self, local: f64) -> Vec<Shared> {
+        let render = self.render_time(local);
+        self.entities
+            .values()
+            .map(|track| {
+                let body = render
+                    .and_then(|render| body_at(&track.bodies, render))
+                    .unwrap_or(track.latest.body);
+                Shared {
+                    body,
+                    ..track.latest.clone()
+                }
+            })
+            .collect()
+    }
+
+    /// The newest state of entity `id`, not interpolated.
+    pub fn entity(&self, id: EntityId) -> Option<&Shared> {
+        self.entities.get(&id).map(|track| &track.latest)
     }
 
     /// Forget everyone: the session ended or the seat was taken back.
@@ -119,7 +189,40 @@ impl Remotes {
     }
 }
 
-fn insert(samples: &mut VecDeque<(f64, Transform)>, at: f64, pose: Transform) {
+/// Farther apart than a vehicle moves between two views.
+fn far(a: [f32; 3], b: [f32; 3]) -> bool {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>() > 25.0 * 25.0
+}
+
+/// Where the bodies put an entity at `time`.
+fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body> {
+    let (first_at, first) = *bodies.front()?;
+    if time <= first_at {
+        return Some(first);
+    }
+    let after = bodies.partition_point(|(at, _)| *at <= time);
+    if after == bodies.len() {
+        let (at, last) = *bodies.back()?;
+        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / 1000.0) as f32;
+        return Some(Body {
+            position: std::array::from_fn(|i| last.position[i] + last.velocity[i] * ahead),
+            ..last
+        });
+    }
+    let (a_at, a) = bodies[after - 1];
+    let (b_at, b) = bodies[after];
+    let t = ((time - a_at) / (b_at - a_at)) as f32;
+    Some(Body {
+        position: lerp3(a.position, b.position, t),
+        rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
+        velocity: lerp3(a.velocity, b.velocity, t),
+        engine: lerp(a.engine, b.engine, t),
+        body: lerp(a.body, b.body, t),
+        flags: a.flags,
+    })
+}
+
+fn insert<T>(samples: &mut VecDeque<(f64, T)>, at: f64, pose: T) {
     let index = samples.partition_point(|(time, _)| *time < at);
     if samples.get(index).is_some_and(|(time, _)| *time == at) {
         samples[index].1 = pose;
@@ -240,6 +343,7 @@ mod tests {
                 time,
                 f64::from(time) - 970.0,
                 &[(id, at(n as f32, 0.0, 20.0))],
+                &[],
             );
         }
         // This game's 210 ms is the server's 1180: drawn at 1080, between x 1 and 2.
@@ -256,14 +360,19 @@ mod tests {
     fn headings_turn_the_short_way_and_players_out_of_range_go() {
         let (a, b) = (PlayerId::new(2), PlayerId::new(3));
         let mut remotes = Remotes::default();
-        remotes.receive(0, 0.0, &[(a, at(0.0, 3.0, 0.0)), (b, at(5.0, 0.0, 0.0))]);
-        remotes.receive(100, 100.0, &[(a, at(0.0, -3.0, 0.0)), (b, None)]);
+        remotes.receive(
+            0,
+            0.0,
+            &[(a, at(0.0, 3.0, 0.0)), (b, at(5.0, 0.0, 0.0))],
+            &[],
+        );
+        remotes.receive(100, 100.0, &[(a, at(0.0, -3.0, 0.0)), (b, None)], &[]);
         let poses = remotes.poses(150.0);
         assert_eq!(poses.len(), 1, "b has no pose any more");
         // Half way from 3.0 to -3.0 the short way is past π, not 0.
         let heading = poses[0].1.heading();
         assert!(heading.abs() > 3.1, "{heading}");
-        remotes.receive(150, 150.0, &[]);
+        remotes.receive(150, 150.0, &[], &[]);
         assert!(remotes.poses(200.0).is_empty());
     }
 
@@ -271,13 +380,59 @@ mod tests {
     fn a_late_view_adds_history_without_bringing_anyone_back() {
         let (a, b) = (PlayerId::new(2), PlayerId::new(3));
         let mut remotes = Remotes::default();
-        remotes.receive(u32::MAX - 49, 0.0, &[(a, at(0.0, 0.0, 0.0))]);
+        remotes.receive(u32::MAX - 49, 0.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
         // The server's clock wraps: 50 ms later is 0.
-        remotes.receive(50, 100.0, &[(a, at(2.0, 0.0, 0.0))]);
-        remotes.receive(0, 101.0, &[(a, at(1.0, 0.0, 0.0)), (b, at(9.0, 0.0, 0.0))]);
+        remotes.receive(50, 100.0, &[(a, at(2.0, 0.0, 0.0))], &[]);
+        remotes.receive(
+            0,
+            101.0,
+            &[(a, at(1.0, 0.0, 0.0)), (b, at(9.0, 0.0, 0.0))],
+            &[],
+        );
         // Drawn 50 ms after the first view: the late one's sample.
         let poses = remotes.poses(150.0);
         assert_eq!(poses.len(), 1);
         assert!((poses[0].1.position()[0] - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn entities_glide_between_views_and_decisions_apply_at_once() {
+        use crate::entity::{ENTITY_BASE, Kind};
+        let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+        let car = |x: f32, simulator: Option<u64>, generation: u32| Shared {
+            id,
+            kind: Kind::Vehicle,
+            model: 7,
+            body: Body {
+                velocity: [20.0, 0.0, 0.0],
+                ..Body::at([x, 0.0, 0.0], 0.0)
+            },
+            simulator: simulator.map(PlayerId::new),
+            generation,
+            seats: vec![],
+        };
+        let mut remotes = Remotes::default();
+        for n in 0..4u32 {
+            let time = 1000 + n * 50;
+            let simulator = (n == 3).then_some(2);
+            remotes.receive(
+                time,
+                f64::from(time) - 970.0,
+                &[],
+                &[car(n as f32, simulator, 1)],
+            );
+        }
+        let shown = remotes.entities(210.0);
+        assert_eq!(shown.len(), 1);
+        // Drawn 100 ms behind, between the second and third views...
+        assert!((shown[0].body.position[0] - 1.6).abs() < 1e-4);
+        // ...but who simulates it is the newest view's.
+        assert_eq!(shown[0].simulator, Some(PlayerId::new(2)));
+        // A new generation that put it elsewhere is not blended into.
+        remotes.receive(1200, 230.0, &[], &[car(500.0, Some(2), 2)]);
+        assert!((remotes.entities(330.0)[0].body.position[0] - 500.0).abs() < 1e-3);
+        // Gone from the view: gone.
+        remotes.receive(1250, 280.0, &[], &[]);
+        assert!(remotes.entities(380.0).is_empty());
     }
 }

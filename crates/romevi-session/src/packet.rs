@@ -204,6 +204,33 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hit: Option<Hit>,
     },
+    /// The game proposes the vehicle its player drives for the shared world (a car taken from
+    /// traffic, say): its model and state, and the seat its player has in it (the driver's).
+    /// `reference` is the game's own number for it, which the answer (`romevi:proposal`) names.
+    /// The server decides, and resources can refuse; until it is accepted the vehicle is this
+    /// game's alone.
+    #[serde(rename = "vehicle.propose")]
+    Propose {
+        reference: u32,
+        model: u64,
+        position: [f32; 3],
+        rotation: [f32; 3],
+        velocity: [f32; 3],
+        #[serde(default = "full_health")]
+        engine: f32,
+        #[serde(default = "full_health")]
+        body: f32,
+        #[serde(default)]
+        flags: u16,
+        seat: i8,
+    },
+    /// The game's player is getting into `seat` of shared entity `entity` (or moving to it
+    /// within it). The server answers `romevi:seat`.
+    #[serde(rename = "vehicle.seat")]
+    Seat { entity: u32, seat: i8 },
+    /// The game's player left shared entity `entity`.
+    #[serde(rename = "vehicle.leave")]
+    Leave { entity: u32 },
     /// The game is ending itself, and why: its memory for natives ran out while `resource`
     /// ran `native` (both when known). Sent once, if the connection allows, before the game
     /// leaves the server and closes.
@@ -226,6 +253,10 @@ pub struct Hit {
     pub point: [f32; 3],
     #[serde(default)]
     pub bone: u32,
+}
+
+fn full_health() -> f32 {
+    1000.0
 }
 
 fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> {
@@ -360,6 +391,22 @@ mod tests {
                 resource: Some("hud".into()),
                 native: Some("SET_PED_ARMOUR".into()),
             },
+            ToServer::Propose {
+                reference: 3,
+                model: 0x1234_5678_9ABC_DEF0,
+                position: [1.0, 2.0, 3.0],
+                rotation: [0.0, 0.0, 90.0],
+                velocity: [0.0; 3],
+                engine: 1000.0,
+                body: 990.0,
+                flags: 1,
+                seat: -1,
+            },
+            ToServer::Seat {
+                entity: 1 << 20,
+                seat: 0,
+            },
+            ToServer::Leave { entity: 1 << 20 },
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
         }

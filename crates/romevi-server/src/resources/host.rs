@@ -106,7 +106,7 @@ impl Host {
             runtime.use_convars(std::sync::Arc::clone(&shared.convars));
             runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
         }
-        storage::install(&mut runtime, storage::open(&database)?);
+        storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let mut host = Self {
             world,
             entries: Default::default(),
@@ -537,8 +537,11 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
-                // The fight referee takes shots before the resources see packets.
-                ToServer::Shot { .. } => {}
+                // The server takes shots and vehicles' packets before the resources see them.
+                ToServer::Shot { .. }
+                | ToServer::Propose { .. }
+                | ToServer::Seat { .. }
+                | ToServer::Leave { .. } => {}
             }
         }
         Ok(())

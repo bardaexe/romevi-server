@@ -1,7 +1,8 @@
-//! Players' state on the wire (protocol 14): packed binary, sent as deltas.
+//! Players' and shared entities' state on the wire (protocol 15): packed binary, sent as deltas.
 //!
-//! Every 50 ms a game sends its player's state ([`Sync`]) and the server answers with the state
-//! of the players near it ([`View`]). Both travel as one UDP datagram on the `MOTION` lane, or
+//! Every 50 ms a game sends its player's state and the state of the entities it simulates
+//! ([`Sync`]), and the server answers with the state of the players and entities near it
+//! ([`View`]). Both travel as one UDP datagram on the `MOTION` lane, or
 //! as `SYNC <length>` / `VIEW <length>` and their bytes on TCP when the server has no UDP
 //! endpoint.
 //!
@@ -16,9 +17,18 @@
 //! that view (`base`); the server names the last sample of the game's it decoded and the game
 //! encodes its own against that. An end that no longer has the baseline asked for sends in
 //! full (`base` 0). A view lists every player in range: one it no longer lists is out of range.
+//!
+//! **Entities** go the other way round: what a game knows of them after a view ([`Seen`]) is
+//! what it knew after the view that view is a delta against, with the view's entries applied.
+//! An entity that did not change since then is not in the view at all (a vehicle at rest costs
+//! nothing); one that changed is sent as the parts that changed ([`entity_part`]); one the game
+//! should forget (deleted, or out of range) is sent as removed. A full view (`base` 0) starts
+//! from nothing. A game reports the entities it simulates ([`crate::entity::Report`]) only
+//! when they changed since the sync the server last confirmed, each in full.
 
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::entity::{EntityId, PackedBody, PackedEntity, Report};
 use crate::{Action, Combat, Error, Gait, PlayerId, Ride, Transform, action};
 
 /// The parts of a player's entry, as bits of its mask.
@@ -35,6 +45,29 @@ pub mod part {
     pub const ABSENT: u8 = 1 << 7;
     pub const ALL: u8 = (1 << 7) - 1;
 }
+
+/// The parts of an entity's entry in a view, as bits of its mask.
+pub mod entity_part {
+    /// Its kind and model: sent when a game first learns of it.
+    pub const SPAWN: u8 = 1 << 0;
+    pub const POSITION: u8 = 1 << 1;
+    pub const ROTATION: u8 = 1 << 2;
+    pub const VELOCITY: u8 = 1 << 3;
+    /// Engine and body health, and the status flags.
+    pub const STATUS: u8 = 1 << 4;
+    /// The simulating player and the generation.
+    pub const CONTROL: u8 = 1 << 5;
+    pub const SEATS: u8 = 1 << 6;
+    /// The game forgets it (deleted, or out of range); nothing follows.
+    pub const REMOVED: u8 = 1 << 7;
+    pub const ALL: u8 = (1 << 7) - 1;
+}
+
+/// The most entities one view carries entries for, and one sync reports.
+pub const MAX_VIEW_ENTITIES: usize = 1024;
+pub const MAX_REPORTS: usize = 16;
+/// The bytes of one report: an id and a generation of at most 5 bytes each, and a full body.
+pub const MAX_REPORT_BYTES: usize = 5 + 5 + 30;
 
 /// How many views or samples an end keeps as baselines: 1.6 s at 20 a second.
 pub const BASELINES: usize = 32;
@@ -282,6 +315,207 @@ impl<'a> Reader<'a> {
     }
 }
 
+fn write_body(out: &mut Writer, body: &PackedBody) {
+    out.three_u32(body.position);
+    out.three_i16(body.rotation);
+    out.three_i16(body.velocity);
+    out.i16(body.engine);
+    out.u16(body.body);
+    out.u16(body.flags);
+}
+
+fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
+    let body = PackedBody {
+        position: input.three_u32()?,
+        rotation: input.three_i16()?,
+        velocity: input.three_i16()?,
+        engine: input.i16()?,
+        body: input.u16()?,
+        flags: input.u16()?,
+    };
+    // Every body must stand for a real state.
+    body.unpack()?;
+    Ok(body)
+}
+
+/// The parts of `entity` that differ from `base`; all of them without one.
+pub fn entity_changed(entity: &PackedEntity, base: Option<&PackedEntity>) -> u8 {
+    let Some(base) = base else {
+        return entity_part::ALL;
+    };
+    let mut mask = 0;
+    for (bit, differs) in [
+        (
+            entity_part::SPAWN,
+            entity.kind != base.kind || entity.model != base.model,
+        ),
+        (
+            entity_part::POSITION,
+            entity.body.position != base.body.position,
+        ),
+        (
+            entity_part::ROTATION,
+            entity.body.rotation != base.body.rotation,
+        ),
+        (
+            entity_part::VELOCITY,
+            entity.body.velocity != base.body.velocity,
+        ),
+        (
+            entity_part::STATUS,
+            entity.body.engine != base.body.engine
+                || entity.body.body != base.body.body
+                || entity.body.flags != base.body.flags,
+        ),
+        (
+            entity_part::CONTROL,
+            entity.simulator != base.simulator || entity.generation != base.generation,
+        ),
+        (entity_part::SEATS, entity.seats != base.seats),
+    ] {
+        if differs {
+            mask |= bit;
+        }
+    }
+    mask
+}
+
+/// Write an entity's entry: removed, or the parts that differ from `base`. Nothing is written
+/// for an entity that did not change.
+fn write_entity(
+    out: &mut Writer,
+    id: EntityId,
+    entity: Option<&PackedEntity>,
+    base: Option<&PackedEntity>,
+) {
+    let Some(entity) = entity else {
+        out.varint(u64::from(id.get()));
+        out.u8(entity_part::REMOVED);
+        return;
+    };
+    let mask = entity_changed(entity, base);
+    if mask == 0 {
+        return;
+    }
+    out.varint(u64::from(id.get()));
+    out.u8(mask);
+    if mask & entity_part::SPAWN != 0 {
+        out.u8(entity.kind);
+        out.u64(entity.model);
+    }
+    if mask & entity_part::POSITION != 0 {
+        out.three_u32(entity.body.position);
+    }
+    if mask & entity_part::ROTATION != 0 {
+        out.three_i16(entity.body.rotation);
+    }
+    if mask & entity_part::VELOCITY != 0 {
+        out.three_i16(entity.body.velocity);
+    }
+    if mask & entity_part::STATUS != 0 {
+        out.i16(entity.body.engine);
+        out.u16(entity.body.body);
+        out.u16(entity.body.flags);
+    }
+    if mask & entity_part::CONTROL != 0 {
+        out.varint(entity.simulator);
+        out.varint(u64::from(entity.generation));
+    }
+    if mask & entity_part::SEATS != 0 {
+        out.u8(entity.seats.len().min(usize::from(u8::MAX)) as u8);
+        for (seat, player) in entity.seats.iter().take(usize::from(u8::MAX)) {
+            out.u8(*seat as u8);
+            out.varint(*player);
+        }
+    }
+}
+
+/// The bytes `entity`'s entry takes against `base`: 0 when it did not change.
+pub fn entity_entry_size(
+    id: EntityId,
+    entity: Option<&PackedEntity>,
+    base: Option<&PackedEntity>,
+) -> usize {
+    let mut out = Writer::default();
+    write_entity(&mut out, id, entity, base);
+    out.0.len()
+}
+
+/// Read an entity's entry against what the game knew of it (`base`); `None` for removed.
+fn read_entity(
+    input: &mut Reader<'_>,
+    base: Option<&PackedEntity>,
+) -> Result<(EntityId, Option<PackedEntity>), Error> {
+    let id = EntityId::new(input.varint()?).ok_or(Error::BadFrame)?;
+    let mask = input.u8()?;
+    if mask == entity_part::REMOVED {
+        return Ok((id, None));
+    }
+    if mask & entity_part::REMOVED != 0 || mask == 0 {
+        return Err(Error::BadFrame);
+    }
+    let mut entity = match base {
+        Some(base) => base.clone(),
+        None if mask == entity_part::ALL => PackedEntity {
+            kind: 0,
+            model: 0,
+            body: PackedBody {
+                position: [0; 3],
+                rotation: [0; 3],
+                velocity: [0; 3],
+                engine: 0,
+                body: 0,
+                flags: 0,
+            },
+            simulator: 0,
+            generation: 0,
+            seats: Vec::new(),
+        },
+        None => return Err(Error::BadFrame),
+    };
+    if mask & entity_part::SPAWN != 0 {
+        entity.kind = input.u8()?;
+        entity.model = input.u64()?;
+    }
+    if mask & entity_part::POSITION != 0 {
+        entity.body.position = input.three_u32()?;
+    }
+    if mask & entity_part::ROTATION != 0 {
+        entity.body.rotation = input.three_i16()?;
+    }
+    if mask & entity_part::VELOCITY != 0 {
+        entity.body.velocity = input.three_i16()?;
+    }
+    if mask & entity_part::STATUS != 0 {
+        entity.body.engine = input.i16()?;
+        entity.body.body = input.u16()?;
+        entity.body.flags = input.u16()?;
+    }
+    if mask & entity_part::CONTROL != 0 {
+        entity.simulator = input.varint()?;
+        entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+    }
+    if mask & entity_part::SEATS != 0 {
+        let count = input.u8()?;
+        let mut seats: crate::entity::Seats = Vec::with_capacity(usize::from(count));
+        for _ in 0..count {
+            let seat = input.u8()? as i8;
+            let player = input.varint()?;
+            if !(crate::DRIVER..=crate::MAX_SEAT).contains(&seat)
+                || player == 0
+                || seats.iter().any(|(s, p)| *s == seat || *p == player)
+            {
+                return Err(Error::BadFrame);
+            }
+            seats.push((seat, player));
+        }
+        entity.seats = seats;
+    }
+    // Every entity must stand for a real one.
+    crate::entity::Shared::read(id, &entity)?;
+    Ok((id, Some(entity)))
+}
+
 /// Write `sample` as the parts that differ from `base` (all of them without one).
 fn write_sample(out: &mut Writer, sample: Option<&Packed>, base: Option<&Packed>) {
     let Some(sample) = sample else {
@@ -423,6 +657,9 @@ pub struct Sync {
     /// The sample of its own this one is a delta against; 0 when sent in full.
     pub base: u32,
     pub sample: Option<Packed>,
+    /// The entities it simulates that changed since the sync the server last confirmed, each in
+    /// full; at most [`MAX_REPORTS`].
+    pub reports: Vec<Report>,
 }
 
 impl Sync {
@@ -434,6 +671,13 @@ impl Sync {
         out.u32(self.ack);
         out.u32(if base.is_some() { self.base } else { 0 });
         write_sample(&mut out, self.sample.as_ref(), base);
+        let reports = &self.reports[..self.reports.len().min(MAX_REPORTS)];
+        out.u8(reports.len() as u8);
+        for report in reports {
+            out.varint(u64::from(report.id.get()));
+            out.varint(u64::from(report.generation));
+            write_body(&mut out, &report.body);
+        }
         out.0
     }
 
@@ -452,6 +696,24 @@ impl Sync {
             number => Some(baseline(number).ok_or(Error::BadFrame)?),
         };
         let sample = read_sample(&mut input, base_sample.as_ref())?;
+        let count = usize::from(input.u8()?);
+        if count > MAX_REPORTS {
+            return Err(Error::BadFrame);
+        }
+        let mut reports: Vec<Report> = Vec::with_capacity(count);
+        for _ in 0..count {
+            let id = EntityId::new(input.varint()?).ok_or(Error::BadFrame)?;
+            let generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
+            let body = read_body(&mut input)?;
+            if reports.iter().any(|report| report.id == id) {
+                return Err(Error::BadFrame);
+            }
+            reports.push(Report {
+                id,
+                generation,
+                body,
+            });
+        }
         input.end()?;
         if sequence == 0 {
             return Err(Error::BadFrame);
@@ -462,6 +724,7 @@ impl Sync {
             ack,
             base,
             sample,
+            reports,
         })
     }
 }
@@ -482,18 +745,44 @@ pub struct View {
     pub epoch: u64,
     /// Every player in range, nearest first, with their state.
     pub players: Vec<(PlayerId, Option<Packed>)>,
+    /// The entities that changed since the baseline, each with its whole state now, or `None`
+    /// when the game is to forget it.
+    pub entities: Vec<(EntityId, Option<PackedEntity>)>,
 }
 
 /// The most players one view lists.
 pub const MAX_VIEW: usize = 64;
 
+/// What a game knows after a view: the players it listed, and every entity it was told of
+/// and not told to forget. The baseline of the next deltas.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    pub players: BTreeMap<PlayerId, Option<Packed>>,
+    pub entities: BTreeMap<EntityId, PackedEntity>,
+}
+
 impl View {
-    /// The players as a map, to keep as a baseline.
-    pub fn baseline(&self) -> BTreeMap<PlayerId, Option<Packed>> {
-        self.players.iter().copied().collect()
+    /// What the game knows after this view, given what it knew after its baseline (`base`,
+    /// none for a full view).
+    pub fn seen(&self, base: Option<&Seen>) -> Seen {
+        let mut entities = base.map(|base| base.entities.clone()).unwrap_or_default();
+        for (id, entity) in &self.entities {
+            match entity {
+                Some(entity) => {
+                    entities.insert(*id, entity.clone());
+                }
+                None => {
+                    entities.remove(id);
+                }
+            }
+        }
+        Seen {
+            players: self.players.iter().copied().collect(),
+            entities,
+        }
     }
 
-    pub fn encode(&self, base: Option<&BTreeMap<PlayerId, Option<Packed>>>) -> Vec<u8> {
+    pub fn encode(&self, base: Option<&Seen>) -> Vec<u8> {
         let mut out = Writer::default();
         out.u8(VIEW_TAG);
         out.u32(self.number);
@@ -505,17 +794,29 @@ impl View {
         out.u8(self.players.len().min(MAX_VIEW) as u8);
         for (id, sample) in self.players.iter().take(MAX_VIEW) {
             out.varint(id.get());
-            let before = base.and_then(|base| base.get(id)).and_then(Option::as_ref);
+            let before = base
+                .and_then(|base| base.players.get(id))
+                .and_then(Option::as_ref);
             write_sample(&mut out, sample.as_ref(), before);
         }
+        // The count is written once the entries that changed are known.
+        let count_at = out.0.len();
+        out.u16(0);
+        let mut count = 0u16;
+        for (id, entity) in self.entities.iter().take(MAX_VIEW_ENTITIES) {
+            let before = base.and_then(|base| base.entities.get(id));
+            let length = out.0.len();
+            write_entity(&mut out, *id, entity.as_ref(), before);
+            if out.0.len() > length {
+                count += 1;
+            }
+        }
+        out.0[count_at..count_at + 2].copy_from_slice(&count.to_le_bytes());
         out.0
     }
 
-    /// Read a view; `baseline` finds an earlier view's players by number.
-    pub fn decode(
-        bytes: &[u8],
-        baseline: impl Fn(u32) -> Option<BTreeMap<PlayerId, Option<Packed>>>,
-    ) -> Result<Self, Error> {
+    /// Read a view; `baseline` finds what the game knew after an earlier view, by number.
+    pub fn decode(bytes: &[u8], baseline: impl Fn(u32) -> Option<Seen>) -> Result<Self, Error> {
         let mut input = Reader::new(bytes);
         if input.u8()? != VIEW_TAG {
             return Err(Error::BadFrame);
@@ -542,9 +843,25 @@ impl View {
             }
             let base = before
                 .as_ref()
-                .and_then(|before| before.get(&id))
+                .and_then(|before| before.players.get(&id))
                 .and_then(Option::as_ref);
             players.push((id, read_sample(&mut input, base)?));
+        }
+        let count = usize::from(input.u16()?);
+        if count > MAX_VIEW_ENTITIES {
+            return Err(Error::BadFrame);
+        }
+        let mut entities: Vec<(EntityId, Option<PackedEntity>)> = Vec::with_capacity(count);
+        for _ in 0..count {
+            // The id is read twice: once to find the entity's baseline, once as the entry's.
+            let mut peek = Reader::new(input.0);
+            let id = EntityId::new(peek.varint()?).ok_or(Error::BadFrame)?;
+            let known = before.as_ref().and_then(|before| before.entities.get(&id));
+            let (id, entity) = read_entity(&mut input, known)?;
+            if entities.iter().any(|(seen, _)| *seen == id) {
+                return Err(Error::BadFrame);
+            }
+            entities.push((id, entity));
         }
         input.end()?;
         Ok(Self {
@@ -555,6 +872,7 @@ impl View {
             revision,
             epoch,
             players,
+            entities,
         })
     }
 }
@@ -664,9 +982,10 @@ mod tests {
             revision: 4,
             epoch: 0,
             players: vec![(id, Some(still))],
+            entities: vec![],
         };
         let full_bytes = first.encode(None);
-        let keep = first.baseline();
+        let keep = first.seen(None);
         let second = View {
             number: 2,
             time: 150,
@@ -675,9 +994,9 @@ mod tests {
             ..first.clone()
         };
         let resting = second.encode(Some(&keep));
-        // The header, then the player's id and an empty mask.
-        assert_eq!(resting.len(), 34 + 2);
-        assert_eq!(full_bytes.len(), 34 + MAX_ENTRY - 9);
+        // The header, then the player's id and an empty mask, then no entities.
+        assert_eq!(resting.len(), 34 + 2 + 2);
+        assert_eq!(full_bytes.len(), 34 + MAX_ENTRY - 9 + 2);
         let third = View {
             number: 3,
             players: vec![(id, Some(moved))],
@@ -693,6 +1012,92 @@ mod tests {
         assert!(View::decode(&moving, |_| None).is_err());
     }
 
+    fn car(x: f32) -> PackedEntity {
+        PackedEntity {
+            kind: crate::entity::Kind::Vehicle.code(),
+            model: 0x1234_5678_9ABC,
+            body: PackedBody::pack(&crate::entity::Body::at([x, 2.0, 3.0], 90.0)).unwrap(),
+            simulator: 4,
+            generation: 2,
+            seats: vec![(DRIVER, 4), (0, 7)],
+        }
+    }
+
+    #[test]
+    fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
+        let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
+        let first = View {
+            number: 1,
+            time: 0,
+            base: 0,
+            ack: 0,
+            revision: 0,
+            epoch: 0,
+            players: vec![],
+            entities: vec![(id, Some(car(1.0)))],
+        };
+        let full_bytes = first.encode(None);
+        let known = first.seen(None);
+        assert_eq!(known.entities.get(&id), Some(&car(1.0)));
+        // At rest: not even listed.
+        let still = View {
+            number: 2,
+            base: 1,
+            entities: vec![(id, Some(car(1.0)))],
+            ..first.clone()
+        };
+        let still_bytes = still.encode(Some(&known));
+        assert_eq!(still_bytes.len(), 34 + 2);
+        // Moved: its id, a mask and the position.
+        let moved = View {
+            number: 3,
+            base: 1,
+            entities: vec![(id, Some(car(5.0)))],
+            ..first.clone()
+        };
+        let moved_bytes = moved.encode(Some(&known));
+        assert_eq!(moved_bytes.len(), 34 + 2 + 3 + 1 + 12);
+        // Removed: its id and a mask.
+        let gone = View {
+            number: 4,
+            base: 1,
+            entities: vec![(id, None)],
+            ..first.clone()
+        };
+        let gone_bytes = gone.encode(Some(&known));
+        assert_eq!(gone_bytes.len(), 34 + 2 + 3 + 1);
+        let lookup = |number: u32| (number == 1).then(|| known.clone());
+        assert_eq!(View::decode(&full_bytes, lookup).unwrap(), first);
+        let read = View::decode(&moved_bytes, lookup).unwrap();
+        assert_eq!(read.seen(Some(&known)).entities[&id], car(5.0));
+        let read = View::decode(&gone_bytes, lookup).unwrap();
+        assert!(read.seen(Some(&known)).entities.is_empty());
+        assert!(
+            View::decode(&still_bytes, lookup)
+                .unwrap()
+                .entities
+                .is_empty()
+        );
+        // A delta without its baseline, or a full view without the whole entity, is refused.
+        assert!(View::decode(&moved_bytes, |_| None).is_err());
+        let mut out = Writer::default();
+        write_entity(&mut out, id, Some(&car(5.0)), Some(&car(1.0)));
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+        // An entity id must be one: a player's id is not.
+        let mut bad = Writer::default();
+        bad.varint(5);
+        bad.u8(entity_part::REMOVED);
+        assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
+        // A seat taken twice is not a state.
+        let twice = PackedEntity {
+            seats: vec![(DRIVER, 4), (DRIVER, 7)],
+            ..car(1.0)
+        };
+        let mut out = Writer::default();
+        write_entity(&mut out, id, Some(&twice), None);
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    }
+
     #[test]
     fn a_sync_carries_the_game_s_sample_and_its_acknowledgements() {
         let sample = Packed::pack(full());
@@ -702,9 +1107,10 @@ mod tests {
             ack: 40,
             base: 8,
             sample: Some(sample),
+            reports: vec![],
         };
         let bytes = sync.encode(Some(&sample));
-        assert_eq!(bytes.len(), 1 + 8 + 4 + 4 + 4 + 1);
+        assert_eq!(bytes.len(), 1 + 8 + 4 + 4 + 4 + 1 + 1);
         assert_eq!(
             Sync::decode(&bytes, |n| (n == 8).then_some(sample)).unwrap(),
             sync
@@ -715,6 +1121,24 @@ mod tests {
             ..sync.clone()
         };
         assert_eq!(Sync::decode(&gone.encode(None), |_| None).unwrap(), gone);
+        // The entities it simulates, in full.
+        let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE)).unwrap();
+        let driving = Sync {
+            reports: vec![Report {
+                id,
+                generation: 300,
+                body: car(1.0).body,
+            }],
+            ..gone.clone()
+        };
+        let bytes = driving.encode(None);
+        assert!(bytes.len() <= 1 + 8 + 12 + 1 + 1 + MAX_REPORT_BYTES);
+        assert_eq!(Sync::decode(&bytes, |_| None).unwrap(), driving);
+        let twice = Sync {
+            reports: vec![driving.reports[0], driving.reports[0]],
+            ..driving.clone()
+        };
+        assert!(Sync::decode(&twice.encode(None), |_| None).is_err());
     }
 
     #[test]
@@ -726,6 +1150,7 @@ mod tests {
             ack: 0,
             base: 0,
             sample: Some(sample),
+            reports: vec![],
         }
         .encode(None);
         for cut in 0..bytes.len() {
@@ -755,6 +1180,21 @@ mod tests {
             revision: 0,
             epoch: 0,
             players: vec![(id, None), (id, None)],
+            entities: vec![],
+        }
+        .encode(None);
+        assert!(View::decode(&twice, |_| None).is_err());
+        // Nor an entity twice.
+        let car_id = EntityId::new(u64::from(crate::entity::ENTITY_BASE)).unwrap();
+        let twice = View {
+            number: 1,
+            time: 0,
+            base: 0,
+            ack: 0,
+            revision: 0,
+            epoch: 0,
+            players: vec![],
+            entities: vec![(car_id, Some(car(1.0))), (car_id, None)],
         }
         .encode(None);
         assert!(View::decode(&twice, |_| None).is_err());

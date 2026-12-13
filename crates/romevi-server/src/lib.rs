@@ -35,6 +35,8 @@ pub use resources::Assets;
 pub mod config;
 mod datagrams;
 pub mod discovery;
+mod driving;
+mod entities;
 mod fights;
 mod launcher;
 mod moderation;
@@ -55,8 +57,10 @@ use validate::MotionCheck;
 
 const MAX_SOCKETS: usize = 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
-/// The largest sync a game sends: a full sample and its header.
-const MAX_SYNC: usize = 64 + romevi_session::state::MAX_ENTRY;
+/// The largest sync a game sends: a full sample, its header and its reports.
+const MAX_SYNC: usize = 64
+    + romevi_session::state::MAX_ENTRY
+    + romevi_session::state::MAX_REPORTS * romevi_session::state::MAX_REPORT_BYTES;
 /// How often a push stream carries the world's clock (`romevi:world`).
 const CLOCK_EVERY: Duration = Duration::from_secs(60);
 /// How long a member's seat outlives its connection: a client whose TCP
@@ -94,6 +98,8 @@ struct Seat {
     viewer: views::Viewer,
     /// The player's health as the server keeps it.
     standing: Standing,
+    /// When the server last decoded a sync of this player's game.
+    heard: Option<Instant>,
     /// The player profile (from their portal account) a sign-in ticket proved,
     /// when the member joined with one.
     profile: Option<u64>,
@@ -108,6 +114,8 @@ struct Lobby {
     next_connection: u64,
     revision: u64,
     world_epoch: u64,
+    /// The shared entities: vehicles.
+    entities: entities::Registry,
 }
 
 pub struct Server {
@@ -218,6 +226,7 @@ impl Server {
                 next_connection: 1,
                 revision: 0,
                 world_epoch: 0,
+                entities: entities::Registry::default(),
             }),
         };
         Ok(Self {
@@ -589,20 +598,14 @@ impl Shared {
                         return Ok(());
                     }
                     let packet = wire.read_bytes(length)?;
-                    // A fight's packet is the server's own; the rest are the resources'.
-                    if let Ok(romevi_session::packet::ToServer::Shot {
-                        seen,
-                        weapon,
-                        origin,
-                        direction,
-                        hit,
-                    }) = romevi_session::packet::ToServer::decode(&packet)
-                    {
-                        let requester = Requester {
-                            id: member.id,
-                            connection: member.connection,
-                        };
-                        match self.shot(&requester, seen, weapon, (origin, direction), hit) {
+                    // Fights and vehicles are the server's own packets; the rest are the
+                    // resources'.
+                    let requester = Requester {
+                        id: member.id,
+                        connection: member.connection,
+                    };
+                    if let Some(answered) = self.own_packet(&requester, &packet) {
+                        match answered {
                             Ok(()) => wire.write("OK")?,
                             Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
                         }
@@ -625,6 +628,48 @@ impl Shared {
                 Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
             }
         }
+    }
+
+    /// A packet that is the server's own (a shot, a vehicle's), handled: none when it is the
+    /// resources'.
+    fn own_packet(&self, member: &Requester, packet: &[u8]) -> Option<Result<(), Error>> {
+        use romevi_session::packet::ToServer;
+        Some(match ToServer::decode(packet).ok()? {
+            ToServer::Shot {
+                seen,
+                weapon,
+                origin,
+                direction,
+                hit,
+            } => self.shot(member, seen, weapon, (origin, direction), hit),
+            ToServer::Propose {
+                reference,
+                model,
+                position,
+                rotation,
+                velocity,
+                engine,
+                body,
+                flags,
+                seat,
+            } => self.propose(
+                member,
+                reference,
+                model,
+                romevi_session::entity::Body {
+                    position,
+                    rotation,
+                    velocity,
+                    engine,
+                    body,
+                    flags,
+                },
+                seat,
+            ),
+            ToServer::Seat { entity, seat } => self.ask_seat(member, entity, seat),
+            ToServer::Leave { entity } => self.left_vehicle(member, entity),
+            _ => return None,
+        })
     }
 
     /// `LISTEN <version> <token>`: a player's push stream. Everything the server sends this
@@ -832,6 +877,10 @@ impl Shared {
         if lobby.players.len() >= self.capacity.load(Ordering::Acquire) {
             return Err(Error::Full);
         }
+        // Player ids stay below the entities' (`romevi_session::entity::ENTITY_BASE`).
+        if lobby.next_id >= u64::from(romevi_session::entity::ENTITY_BASE) {
+            return Err(Error::Full);
+        }
         let id = PlayerId::new(lobby.next_id);
         if let Some(lease) = launcher {
             self.launchers.bind(lease, id)?;
@@ -862,6 +911,7 @@ impl Shared {
                 motion: MotionCheck::default(),
                 viewer: views::Viewer::default(),
                 standing: Standing::default(),
+                heard: None,
                 profile,
                 account: signed.as_ref().map(|(_, _, account)| account.clone()),
             },
@@ -936,6 +986,7 @@ impl Shared {
         seat.waiting = Instant::now();
         seat.motion.restart();
         seat.viewer.restart();
+        seat.heard = None;
         if let Some(player) = lobby.players.get_mut(&id) {
             player.motion = None;
         }
@@ -1106,6 +1157,7 @@ impl Shared {
             .filter(|seat| seat.connection == member.connection && seat.left.is_none())
             .ok_or(Error::Key)?;
         let sync = seat.viewer.read(bytes)?;
+        seat.heard = Some(now);
         let entered = seat.loaded == Some(world) && (!requires_spawn || seat.spawned);
         let transform = match sync.sample {
             Some(sample) => Some(validate::sanitize(sample.unpack()?)),
@@ -1130,6 +1182,7 @@ impl Shared {
                 .is_some_and(|seat| seat.motion.accept(motion.transform, now));
         let clock = self.clock();
         let mut died = None;
+        let mut happenings = Vec::new();
         if accepted {
             let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
             player.motion = Some(motion);
@@ -1138,7 +1191,25 @@ impl Shared {
             {
                 died = seat.standing.observe(pose, now, clock);
             }
+            // A seated player whose game shows them out of every vehicle leaves theirs.
+            let in_vehicle = motion.transform.is_some_and(|pose| {
+                pose.ride().is_some() || pose.action().has(romevi_session::action::IN_VEHICLE)
+            });
+            if let Some((entity, seat)) = lobby.entities.observe(member.id, in_vehicle, now) {
+                happenings.push(entities::Happening::Left {
+                    player: member.id,
+                    entity,
+                    seat,
+                });
+            }
         }
+        // The entities its game simulates, from a game in the world.
+        if entered && sync.epoch == world {
+            for report in &sync.reports {
+                lobby.entities.report(member.id, sync.sequence, report);
+            }
+        }
+        happenings.extend(self.maintain_entities(&mut lobby, now));
         // Others are shown only to a game in the world, from where it is.
         let at = lobby
             .pose(member.id)
@@ -1162,9 +1233,19 @@ impl Shared {
             revision: lobby.revision,
             epoch: world,
         };
-        let seat = lobby.seats.get_mut(&member.id).ok_or(Error::Key)?;
-        let view = seat.viewer.view(at, &others, header, sync.ack);
+        let Lobby {
+            seats, entities, ..
+        } = &mut *lobby;
+        let seat = seats.get_mut(&member.id).ok_or(Error::Key)?;
+        let view = seat
+            .viewer
+            .view(member.id, at, (&others, entities), header, sync.ack);
         drop(lobby);
+        if !happenings.is_empty() {
+            let mut decisions = referee::Decisions::default();
+            driving::told(happenings, &mut decisions);
+            self.send(decisions);
+        }
         // The player's own world killed them: the others' games and the resources are told.
         if let Some(death) = died {
             self.reported_death(member.id, death);

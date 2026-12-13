@@ -7,9 +7,11 @@
 //! ([`romevi_session::remote`]); near its target a stand-in walks there with the gait its player
 //! has, far from it (or in a vehicle) it is put there.
 //!
-//! Vehicles (until the shared vehicles of phase 2): a stand-in that drives gets a local copy of its
-//! vehicle, put where the driver's game has it each frame; one that rides along sits in the copy
-//! of a driver within [`PASSENGER_REACH`], or stands at its seat's place when there is none.
+//! Vehicles: a stand-in whose player sits in a shared vehicle (phase 2) sits in this game's copy
+//! of it ([`crate::vehicles`]). In a vehicle that is not shared (one the server refused, or
+//! while a proposal is pending) a stand-in that drives gets a private copy of its vehicle, put
+//! where the driver's game has it each frame; one that rides along sits in the copy of a driver
+//! within [`PASSENGER_REACH`], or stands at its seat's place when there is none.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -94,7 +96,7 @@ pub(crate) fn plan(current: [f32; 3], target: &Transform, since: Option<Duration
 }
 
 /// An entity being made, or made.
-enum Body {
+pub(crate) enum Body {
     Loading {
         model: u64,
         frames: u32,
@@ -106,7 +108,7 @@ enum Body {
 }
 
 impl Body {
-    fn live(&self) -> Option<u128> {
+    pub(crate) fn live(&self) -> Option<u128> {
         match self {
             Self::Live(guid) => Some(*guid),
             _ => None,
@@ -174,7 +176,7 @@ fn remove(game: &Game, stand_in: StandIn) {
 
 /// Step a body: load its model, create it, see it done. `starts` counts this frame's
 /// creations. `vehicle` makes a vehicle instead of a ped.
-fn step(
+pub(crate) fn step(
     game: &Game,
     body: &mut Body,
     at: [f32; 3],
@@ -256,11 +258,11 @@ fn own(game: &Game, ped: &Value) {
     game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(true)]);
 }
 
-fn vector(v: [f32; 3]) -> Value {
+pub(crate) fn vector(v: [f32; 3]) -> Value {
     json!({"x": v[0], "y": v[1], "z": v[2]})
 }
 
-fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
+pub(crate) fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
     game.run(
         "SET_ENTITY_COORDS_NO_OFFSET",
         &[
@@ -358,6 +360,13 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)]) 
         if !stand_in.owned {
             own(game, &ped);
             stand_in.owned = true;
+        }
+        // In a shared vehicle: this game's copy of it seats the stand-in.
+        if let Some(seated) = crate::vehicles::rider(*id) {
+            leave_car(game, stand_in);
+            stand_in.seated = Some(seated);
+            stand_in.tasked = None;
+            continue;
         }
         follow(game, stand_in, &ped, pose, &copies, &mut starts);
     }
