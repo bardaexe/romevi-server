@@ -1,7 +1,8 @@
 # Server authority: the server manages, the games simulate
 
-Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14; see
-"Built" under section 7); nothing after it is. This replaces the first version of this page
+Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), and phase
+1's server side with the game's orders; the game's hit reports wait for the engine hooks (see
+"Built" under section 7). Nothing after phase 1 is built. This replaces the first version of this page
 (commit 6e13172), which had the server check and model far more than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
@@ -299,6 +300,15 @@ creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), cl
 population convars and police off (`romevi-client/src/world.rs`), and telemetry to the portal
 (`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.
+
+Phase 1, server side: position history by the server's clock (which every view carries, so a
+game's report names what it was showing), the shot packet (`fight.shot`), the hit-rewind rule
+with `hit_rewind_ms`, the weapon table (`romevi-server/src/fights/weapons.rs`), the resources'
+rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
+damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
+`romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
+the respawn resurrects (`romevi-client/src/fight.rs`). Waiting: the game's hit reports, which
+the engine hooks feed (branch `game-hooks`).
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

@@ -108,8 +108,52 @@ spawn points are all resources. It gives them these:
 
 Event names starting `romevi:` belong to the server.
 
-Players cannot hurt each other through the server yet: the server applies no damage
-between players, and a stand-in cannot be hurt in the game that shows it.
+### Fights between players
+
+The server is the referee. A player's game reports each shot or blow with what it hit; the
+server judges the hit against where the target was when the shooter saw it, looking back at
+most `hit_rewind_ms` (200 by default, at most 1000), so a shooter on a slow connection is not
+punished for it within that limit. It takes the damage from its weapon table, applies your
+rules, lowers the health it keeps and orders every game concerned to show it. At zero the
+player is dead until a resource spawns them again (`SpawnPlayer`). A game never names an amount,
+and a stand-in cannot be hurt in the game that shows it.
+
+```cfg
+set hit_rewind_ms 200
+```
+
+The weapon table gives each hit points of a 100-point health bar (scaled to the victim's own
+maximum): unarmed 8, melee 20, pistol 25, revolver 45, SMG 18, shotgun 60, assault rifle 25,
+tactical rifle 30, sniper 90, machine gun 22, launcher 100, thrown 50, special 30, and 20 for a
+weapon it does not know. Fists and melee weapons reach 3.5 m.
+
+What resources set, from a server script:
+
+| Function | Does |
+|---|---|
+| `SetWeaponDamage(weapon, points)` | A weapon's damage in points of 100 (0 to 1000); `nil` goes back to the table. `weapon` is its key or its `WEAPONSPEC_` name |
+| `SetFriendlyFire(enabled)` | Whether players on the same team hurt each other (on by default) |
+| `SetPlayerTeam(player, team)` | A player's team (a name); `nil` for none |
+| `AddSafeZone(name, x, y, z, radius)` | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
+| `RemoveSafeZone(name)` | Removes it |
+| `GetPlayerHealth(player)` | The health the server keeps, in the game's units |
+
+And what they hear, with `source` the player hurt:
+
+| Event | Data |
+|---|---|
+| `romevi:playerDamaged` | `{attacker, weapon, damage, health, bone}` |
+| `romevi:playerDied` | `{killer, weapon}`; `killer` is `nil` when the player's own world killed them (a fall, drowning), or the last player who hit them in the 10 seconds before |
+
+`examples/resources/[examples]/arena` is a team deathmatch on these: two teams, a safe zone at
+each spawn, friendly fire off, a stronger revolver, and respawns five seconds after a death.
+
+The checks are sanity, not anti-cheat: the hit point must be near the target then, the shot's
+ray must pass near it and leave near the shooter, a blow must land within reach, and no game
+may shoot more than 30 times a second. Walls are not checked.
+
+Still being finished: the games do not report their hits yet (that waits for the engine
+hooks), so players can be hurt only once that is in.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
 protocol: this server speaks protocol 14 (players' state as binary views, `romevi:world`

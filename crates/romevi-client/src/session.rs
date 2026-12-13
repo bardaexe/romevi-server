@@ -363,7 +363,7 @@ impl Session {
                         // The next synchronisation finds out whether the connection is gone.
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
-                    turn(connection, scripts, &[])?;
+                    turn(connection, scripts, &[], self.shown_at())?;
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
@@ -379,6 +379,7 @@ impl Session {
                     reported = None;
                     pages.reconnected();
                     crate::world::clear();
+                    crate::fight::clear();
                     romevi_session::shared_world::clear();
                     scripts.reconnected();
                     self.set_status(Status::Online {
@@ -396,7 +397,9 @@ impl Session {
                 };
                 match stream.wait(left) {
                     None => break,
-                    Some(Pushed::Events(events)) => turn(connection, scripts, &events)?,
+                    Some(Pushed::Events(events)) => {
+                        turn(connection, scripts, &events, self.shown_at())?
+                    }
                     Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
                     Some(Pushed::Closed(error)) => {
                         tracing::warn!("the server's push stream ended ({error})");
@@ -425,12 +428,23 @@ fn turn(
     connection: &mut Connection,
     scripts: &mut crate::scripts::Scripts,
     events: &[romevi_session::resource::Event],
+    seen: Option<u32>,
 ) -> Result<(), String> {
     // The server's clock, weather, population and telemetry settings.
     if let Err(error) = romevi_session::shared_world::receive(events) {
         tracing::warn!("the server's world settings were not understood: {error}");
     }
     crate::world::orders(events);
+    crate::fight::orders(events);
+    // This player's shots, with the server's time of what the game shows.
+    let shots = crate::fight::reports(seen.unwrap_or(0));
+    if !shots.is_empty() {
+        match connection.push_all(&shots) {
+            Ok(_) => {}
+            Err(error) if final_error(&error) => return Err(error.to_string()),
+            Err(error) => tracing::warn!("reporting shots: {error}"),
+        }
+    }
     for answer in crate::world::answers() {
         match connection.send_event(&answer) {
             Ok(()) => {}

@@ -69,6 +69,8 @@ pub(super) enum WorldAction {
     /// Hide the player until a resource spawns them (again).
     Despawn(u64),
     Teleport(u64, [f32; 3]),
+    /// A rule for the fight referee.
+    Fight(romevi_script::FightRule),
 }
 
 impl Host {
@@ -535,6 +537,8 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
+                // The fight referee takes shots before the resources see packets.
+                ToServer::Shot { .. } => {}
             }
         }
         Ok(())
@@ -815,6 +819,7 @@ impl Host {
                         self.entries.remove(player);
                         drops.push(WorldAction::Despawn(player));
                     }
+                    Outbound::Fight(rule) => drops.push(WorldAction::Fight(rule)),
                     Outbound::Server(_) => {}
                     Outbound::NuiMessage {
                         target,

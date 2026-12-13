@@ -1,4 +1,4 @@
-use crate::runtime::{Game, Outbound, Resource, ScriptPlayer, Side};
+use crate::runtime::{FightRule, Game, Outbound, Resource, ScriptPlayer, Side, State};
 use mlua::{Function, LuaSerdeExt, MultiValue, Value};
 use romevi_session::resource::Event;
 use std::sync::Arc;
@@ -301,6 +301,108 @@ fn players(resource: &Resource, name: &str) -> mlua::Result<()> {
                 Ok(())
             },
         )?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "GetPlayerHealth",
+        lua.create_function(move |_, id: u64| {
+            Ok(state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .players
+                .iter()
+                .find(|p| p.id == id)
+                .and_then(|p| p.health))
+        })?,
+    )?;
+    // Fight rules: the server's referee takes them in order.
+    let fight = |state: &Arc<std::sync::Mutex<State>>, rule: FightRule| {
+        let mut state = state
+            .lock()
+            .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+        if state.outgoing.len() >= 256 {
+            return Err(mlua::Error::runtime("outgoing limit"));
+        }
+        state.outgoing.push_back(Outbound::Fight(rule));
+        Ok(())
+    };
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "SetWeaponDamage",
+        lua.create_function(move |_, (weapon, damage): (Value, Option<f32>)| {
+            let weapon = match weapon {
+                Value::String(name) => romevi_session::natives::joaat(&name.to_str()?),
+                Value::Integer(key) => key as u32,
+                Value::Number(key) if key.fract() == 0.0 => key as i64 as u32,
+                _ => {
+                    return Err(mlua::Error::runtime(
+                        "SetWeaponDamage(weapon, damage): a weapon key or WEAPONSPEC_ name",
+                    ));
+                }
+            };
+            if damage.is_some_and(|damage| !damage.is_finite() || !(0.0..=1000.0).contains(&damage))
+            {
+                return Err(mlua::Error::runtime(
+                    "SetWeaponDamage: damage from 0 to 1000 points, or nil",
+                ));
+            }
+            fight(&state, FightRule::WeaponDamage { weapon, damage })
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "SetFriendlyFire",
+        lua.create_function(move |_, enabled: bool| {
+            fight(&state, FightRule::FriendlyFire { enabled })
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "SetPlayerTeam",
+        lua.create_function(move |_, (player, team): (u64, Option<String>)| {
+            if team
+                .as_ref()
+                .is_some_and(|team| team.is_empty() || team.len() > 64)
+            {
+                return Err(mlua::Error::runtime(
+                    "SetPlayerTeam: a team name of 1 to 64 bytes, or nil",
+                ));
+            }
+            fight(&state, FightRule::Team { player, team })
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "AddSafeZone",
+        lua.create_function(move |_, (name, x, y, z, radius): (String, f32, f32, f32, f32)| {
+            let center = [x, y, z];
+            if name.is_empty()
+                || name.len() > 64
+                || !center.iter().all(|v| v.is_finite() && v.abs() <= 30000.0)
+                || !radius.is_finite()
+                || !(0.0..=10000.0).contains(&radius)
+                || radius == 0.0
+            {
+                return Err(mlua::Error::runtime(
+                    "AddSafeZone(name, x, y, z, radius): a name, a place on the map and a radius in metres",
+                ));
+            }
+            fight(&state, FightRule::SafeZone { name, center, radius: Some(radius) })
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    lua.globals().set(
+        "RemoveSafeZone",
+        lua.create_function(move |_, name: String| {
+            fight(
+                &state,
+                FightRule::SafeZone {
+                    name,
+                    center: [0.0; 3],
+                    radius: None,
+                },
+            )
+        })?,
     )?;
     let state = Arc::clone(&resource.state);
     lua.globals().set(

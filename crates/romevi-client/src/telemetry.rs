@@ -87,7 +87,10 @@ pub(crate) mod act {
 
 /// Decision codes (`docs/telemetry.md`).
 pub(crate) mod decision {
+    pub const DAMAGE: u16 = 1;
+    pub const DEATH: u16 = 2;
     pub const RESPAWN: u16 = 3;
+    pub const HIT_REFUSED: u16 = 4;
     pub const POSITION_SET: u16 = 7;
 }
 

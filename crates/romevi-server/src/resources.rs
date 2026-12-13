@@ -25,6 +25,9 @@ enum Request {
     Listen(u64, u64, mpsc::Sender<Outgoing>),
     /// `PUSH`: a packet from this player's game.
     Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
+    /// What the fight referee tells resources (`romevi:playerDamaged`, `romevi:playerDied`):
+    /// each event with its source player.
+    Fight(Vec<(u64, romevi_session::resource::Event)>),
     /// Stop every resource, then answer: the server is closing.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -59,14 +62,22 @@ impl Service {
     }
 
     /// Player `id`'s push stream on `connection`: what waits for it, and then everything the
-    /// resources send it, arrives on the receiver as soon as it is ready. It ends (the sender
-    /// is dropped) when the player leaves or a newer stream replaces it.
-    pub fn listen(&self, id: PlayerId, connection: u64) -> Result<mpsc::Receiver<Outgoing>, Error> {
-        let (send, receive) = mpsc::channel();
+    /// resources send it, goes to `send` as soon as it is ready. The resources drop it when the
+    /// player leaves or a newer stream replaces it.
+    pub fn listen(
+        &self,
+        id: PlayerId,
+        connection: u64,
+        send: mpsc::Sender<Outgoing>,
+    ) -> Result<(), Error> {
         self.0
             .try_send(Request::Listen(id.get(), connection, send))
-            .map_err(|_| Error::Resource)?;
-        Ok(receive)
+            .map_err(|_| Error::Resource)
+    }
+
+    /// Tell the resources what happened in a fight. False when their queue is full.
+    pub fn fight(&self, events: Vec<(u64, romevi_session::resource::Event)>) -> bool {
+        events.is_empty() || self.0.try_send(Request::Fight(events)).is_ok()
     }
 
     /// A packet from the player's game.
@@ -253,6 +264,11 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         host.listen(id, connection, to);
                     }
                 }
+                Request::Fight(events) => {
+                    for (source, event) in events {
+                        host.runtime.lifecycle(&event, source);
+                    }
+                }
                 Request::Push(id, connection, packet, reply) => {
                     let response = if seated(&server, id, connection) {
                         host.connection(id, connection);
@@ -329,9 +345,13 @@ fn script_players(server: &Shared, lobby: &crate::Lobby) -> Vec<ScriptPlayer> {
                 identifier: seat.profile.map(|id| format!("romevi:{id}")),
                 coords: pose.map(|p| p.position()),
                 dead: pose.map(|pose| {
-                    pose.action().has(romevi_session::action::DEAD)
+                    seat.standing.dead()
+                        || pose.action().has(romevi_session::action::DEAD)
                         || pose.combat().is_some_and(|combat| combat.health == 0)
                 }),
+                health: pose
+                    .and_then(|pose| pose.combat())
+                    .map(|_| seat.standing.health().0),
                 admin: server.is_admin(player.id, seat),
                 account: seat.account.clone(),
             })
@@ -386,6 +406,8 @@ fn apply(server: &Shared, host: &mut host::Host) {
                             continue;
                         }
                         seat.spawned = true;
+                        // Spawned (again): alive, with all their health.
+                        seat.standing.respawn();
                         if let Some(player) = lobby.players.get_mut(&id) {
                             player.motion = Some(romevi_session::Motion {
                                 sequence: 0,
@@ -404,6 +426,11 @@ fn apply(server: &Shared, host: &mut host::Host) {
                 }
                 if let Some(player) = lobby.players.get_mut(&id) {
                     player.motion = None;
+                }
+            }
+            host::WorldAction::Fight(rule) => {
+                if let Ok(mut rules) = server.rules.lock() {
+                    rules.change(rule);
                 }
             }
             host::WorldAction::Teleport(id, coords) => {

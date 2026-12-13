@@ -125,9 +125,43 @@ struct StandIn {
     seated: Option<(u128, i8)>,
     /// Made the framework's own ([`own`]).
     owned: bool,
+    /// Shown dead, on the server's order or its player's state.
+    dead: bool,
 }
 
 static STAND_INS: Mutex<BTreeMap<PlayerId, StandIn>> = Mutex::new(BTreeMap::new());
+
+/// A player's stand-in, if it is made.
+pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
+    STAND_INS.lock().ok()?.get(&player)?.ped.live()
+}
+
+/// The server says `player` died: their stand-in dies in this game (`killer`: the killer's
+/// stand-in, or null).
+pub(crate) fn kill(game: &Game, player: PlayerId, killer: &Value) {
+    let Ok(mut stand_ins) = STAND_INS.lock() else {
+        return;
+    };
+    if let Some(stand_in) = stand_ins.get_mut(&player) {
+        die(game, stand_in, killer);
+    }
+}
+
+fn die(game: &Game, stand_in: &mut StandIn, killer: &Value) {
+    let Some(guid) = stand_in.ped.live() else {
+        return;
+    };
+    if stand_in.dead {
+        return;
+    }
+    stand_in.dead = true;
+    let ped = entity(guid);
+    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(false)]);
+    game.run(
+        "SET_ENTITY_HEALTH",
+        &[ped, json!(0), killer.clone(), json!(false), json!(false)],
+    );
+}
 
 fn remove(game: &Game, stand_in: StandIn) {
     if let Some(guid) = stand_in.ped.live() {
@@ -284,6 +318,7 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)]) 
             jumping: false,
             seated: None,
             owned: false,
+            dead: false,
         });
         let heading = pose.heading().to_degrees();
         if matches!(stand_in.ped, Body::Resting(0)) {
@@ -304,6 +339,22 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)]) 
             continue;
         };
         let ped = entity(guid);
+        // Dead: it lies there until its player is alive again, then a new one is made.
+        if pose.action().has(action::DEAD) {
+            die(game, stand_in, &Value::Null);
+            continue;
+        }
+        if stand_in.dead {
+            game.delete(guid);
+            stand_in.ped = Body::Loading {
+                model: stand_in.model,
+                frames: 0,
+            };
+            stand_in.owned = false;
+            stand_in.dead = false;
+            stand_in.tasked = None;
+            continue;
+        }
         if !stand_in.owned {
             own(game, &ped);
             stand_in.owned = true;

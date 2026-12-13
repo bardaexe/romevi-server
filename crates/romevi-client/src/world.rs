@@ -113,6 +113,8 @@ fn steps(order: &Order, ped: &Value) -> Vec<(&'static str, Vec<Value>)> {
         Order::Spawn {
             position, heading, ..
         } => vec![
+            // Back to life first, if dead (a respawn); it does nothing to the living.
+            ("RESURRECT_PED", vec![ped.clone()]),
             place(position),
             // The game's headings are degrees.
             (
@@ -314,9 +316,10 @@ mod tests {
         );
         let ped = json!("000000000000000000000000000000A1");
         let steps = steps(&order, &ped);
-        assert_eq!(steps[0].0, "SET_ENTITY_COORDS");
+        assert_eq!(steps[0].0, "RESURRECT_PED");
+        assert_eq!(steps[1].0, "SET_ENTITY_COORDS");
         assert_eq!(
-            steps[1],
+            steps[2],
             ("SET_ENTITY_HEADING", vec![ped.clone(), json!(180.0)])
         );
         // Every step is a call the game's own check accepts.

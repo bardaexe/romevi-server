@@ -191,6 +191,19 @@ pub enum ToServer {
     /// `Report(data)` from a running function.
     #[serde(rename = "fn.report")]
     Report { task: u64, data: Value },
+    /// A shot or blow of this player's, as its game saw it: when (`seen`, the server's time of
+    /// what the game was showing, from the views), with what, along which ray, and what it hit
+    /// if anything. The server judges the hit and decides the damage; the game never names an
+    /// amount.
+    #[serde(rename = "fight.shot")]
+    Shot {
+        seen: u32,
+        weapon: u32,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hit: Option<Hit>,
+    },
     /// The game is ending itself, and why: its memory for natives ran out while `resource`
     /// ran `native` (both when known). Sent once, if the connection allows, before the game
     /// leaves the server and closes.
@@ -202,6 +215,17 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         native: Option<String>,
     },
+}
+
+/// What a shot hit, as the shooter's game saw it: the player (the server's id), the point
+/// hit in world coordinates, and the bone (the game's bone tag; 0 when unknown).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hit {
+    pub target: u64,
+    pub point: [f32; 3],
+    #[serde(default)]
+    pub bone: u32,
 }
 
 fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> {

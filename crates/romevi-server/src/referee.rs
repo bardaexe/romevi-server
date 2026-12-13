@@ -1,0 +1,392 @@
+//! The fight referee's side of the server (`fights` holds the rules): a game's shot is judged
+//! here, the damage and deaths are ordered to the games concerned over their push streams, and
+//! resources are told (`romevi:playerDamaged`, `romevi:playerDied`).
+//!
+//! Orders to games, as events on the push stream:
+//!
+//! - `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}`: the target's
+//!   health is now `health` (the game's units); `dead` when it died. Sent to the target's game,
+//!   the attacker's, and every game that has the target in view.
+//! - `romevi:refused` `{target, code}`: to the shooter, a hit the server did not take, and why
+//!   (`fights::Refusal`).
+
+use std::time::Instant;
+
+use romevi_session::packet::Hit;
+use romevi_session::resource::Event;
+use romevi_session::{Error, PlayerId};
+use serde_json::json;
+
+use crate::fights::{self, Death, Fighter, Refusal, Shot};
+use crate::resources::Outgoing;
+use crate::{Requester, Shared};
+
+const DAMAGE: &str = "romevi:damage";
+const REFUSED: &str = "romevi:refused";
+const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
+const PLAYER_DIED: &str = "romevi:playerDied";
+
+/// What one fight decision sends: orders to games, events to resources.
+#[derive(Default)]
+pub(crate) struct Decisions {
+    orders: Vec<(PlayerId, Event)>,
+    resources: Vec<(u64, Event)>,
+}
+
+impl Decisions {
+    fn order(&mut self, to: impl IntoIterator<Item = PlayerId>, event: &Event) {
+        for id in to {
+            if !self
+                .orders
+                .iter()
+                .any(|(other, e)| *other == id && e == event)
+            {
+                self.orders.push((id, event.clone()));
+            }
+        }
+    }
+}
+
+impl Shared {
+    /// The hit-rewind window: `hit_rewind_ms` (0 to 1000), 200 when not set.
+    pub(crate) fn rewind_window(&self) -> u32 {
+        self.convars
+            .read()
+            .ok()
+            .and_then(|convars| convars.get("hit_rewind_ms")?.trim().parse::<u32>().ok())
+            .map_or(fights::DEFAULT_REWIND_MS, |ms| {
+                ms.min(fights::MAX_REWIND_MS)
+            })
+    }
+
+    /// A shot from `member`'s game (`fight.shot`): judged, and what it decided sent.
+    pub(crate) fn shot(
+        &self,
+        member: &Requester,
+        seen: u32,
+        weapon: u32,
+        (origin, direction): ([f32; 3], [f32; 3]),
+        hit: Option<Hit>,
+    ) -> Result<(), Error> {
+        let window = self.rewind_window();
+        let (now, clock) = (Instant::now(), self.clock());
+        let requires_spawn = self.requires_spawn();
+        let mut decisions = Decisions::default();
+        {
+            let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let epoch = lobby.world_epoch;
+            let in_world = |lobby: &crate::Lobby, id: PlayerId| {
+                lobby.seats.get(&id).is_some_and(|seat| {
+                    seat.left.is_none()
+                        && seat.loaded == Some(epoch)
+                        && (!requires_spawn || seat.spawned)
+                })
+            };
+            let seat = lobby
+                .seats
+                .get_mut(&member.id)
+                .filter(|seat| seat.connection == member.connection && seat.left.is_none())
+                .ok_or(Error::Key)?;
+            if !seat.standing.shoot(now) {
+                return Err(Error::Rate);
+            }
+            let Some(hit) = hit else {
+                return Ok(());
+            };
+            let target = PlayerId::new(hit.target);
+            let shot = Shot {
+                seen,
+                weapon,
+                origin,
+                direction,
+                hit,
+            };
+            let verdict = {
+                let rules = self.rules.lock().unwrap_or_else(|e| e.into_inner());
+                let shooter_pose = lobby
+                    .pose(member.id)
+                    .filter(|_| in_world(&lobby, member.id));
+                let target_pose = lobby.pose(target).filter(|_| in_world(&lobby, target));
+                match (lobby.seats.get(&member.id), lobby.seats.get(&target)) {
+                    (Some(shooter_seat), Some(target_seat)) => fights::judge(
+                        &shot,
+                        clock,
+                        window,
+                        &Fighter {
+                            id: member.id,
+                            standing: &shooter_seat.standing,
+                            position: shooter_pose.map(|pose| pose.position()),
+                        },
+                        &Fighter {
+                            id: target,
+                            standing: &target_seat.standing,
+                            position: target_pose.map(|pose| pose.position()),
+                        },
+                        &rules,
+                    ),
+                    _ => Err(Refusal::Target),
+                }
+            };
+            match verdict {
+                Err(refusal) => {
+                    if let Ok(event) = Event::new(
+                        REFUSED,
+                        vec![json!({"target": hit.target, "code": refusal as u32})],
+                    ) {
+                        decisions.order([member.id], &event);
+                    }
+                }
+                Ok(points) => {
+                    let seat = lobby.seats.get_mut(&target).ok_or(Error::Key)?;
+                    let (_, max) = seat.standing.health();
+                    let amount = points / 100.0 * max;
+                    let (health, killed) = seat.standing.hurt(amount, member.id, weapon, now);
+                    let watchers = watchers(&lobby, target, member.id);
+                    if let Ok(event) = Event::new(
+                        DAMAGE,
+                        vec![json!({
+                            "target": target.get(),
+                            "attacker": member.id.get(),
+                            "weapon": weapon,
+                            "damage": amount,
+                            "health": health,
+                            "dead": killed,
+                            "bone": hit.bone,
+                        })],
+                    ) {
+                        decisions.order(watchers, &event);
+                    }
+                    if let Ok(event) = Event::new(
+                        PLAYER_DAMAGED,
+                        vec![json!({
+                            "attacker": member.id.get(),
+                            "weapon": weapon,
+                            "damage": amount,
+                            "health": health,
+                            "bone": hit.bone,
+                        })],
+                    ) {
+                        decisions.resources.push((target.get(), event));
+                    }
+                    if killed {
+                        died(
+                            &mut decisions,
+                            target,
+                            Death {
+                                killer: Some(member.id),
+                                weapon,
+                            },
+                            None,
+                        );
+                    }
+                }
+            }
+        }
+        self.send(decisions);
+        Ok(())
+    }
+
+    /// A death the player's own game reported (its world killed them): ordered to the games
+    /// that see them, and told to resources.
+    pub(crate) fn reported_death(&self, player: PlayerId, death: Death) {
+        let mut decisions = Decisions::default();
+        {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let watchers = watchers(&lobby, player, player);
+            died(&mut decisions, player, death, Some(watchers));
+        }
+        self.send(decisions);
+    }
+
+    /// Send what was decided: each order on its player's push stream, the events to the
+    /// resources.
+    fn send(&self, decisions: Decisions) {
+        if let Ok(streams) = self.streams.lock() {
+            for (id, event) in decisions.orders {
+                if let (Some((_, stream)), Ok(token)) = (streams.get(&id), event.token()) {
+                    let _ = stream.send(Outgoing::Events(vec![token]));
+                }
+            }
+        }
+        if let Some(service) = self.resources.get()
+            && !service.fight(decisions.resources)
+        {
+            warn!(
+                "fight",
+                "the resources' queue is full; a fight event was dropped"
+            );
+        }
+    }
+}
+
+/// Who is told about `target`: its own game, `other`'s, and every game that has it in view.
+fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<PlayerId> {
+    let mut watchers = vec![target, other];
+    watchers.extend(
+        lobby
+            .seats
+            .iter()
+            .filter(|(_, seat)| seat.viewer.shown().contains(&target))
+            .map(|(id, _)| *id),
+    );
+    watchers.sort();
+    watchers.dedup();
+    watchers
+}
+
+/// The decisions a death makes: the order to the games (when `watchers` are given: a death
+/// the referee declared was ordered with its damage) and the resources' event.
+fn died(
+    decisions: &mut Decisions,
+    player: PlayerId,
+    death: Death,
+    watchers: Option<Vec<PlayerId>>,
+) {
+    if let Some(watchers) = watchers
+        && let Ok(event) = Event::new(
+            DAMAGE,
+            vec![json!({
+                "target": player.get(),
+                "attacker": death.killer.map_or(0, PlayerId::get),
+                "weapon": death.weapon,
+                "damage": 0.0,
+                "health": 0.0,
+                "dead": true,
+                "bone": 0,
+            })],
+        )
+    {
+        decisions.order(watchers, &event);
+    }
+    if let Ok(event) = Event::new(
+        PLAYER_DIED,
+        vec![json!({
+            "killer": death.killer.map(PlayerId::get),
+            "weapon": death.weapon,
+        })],
+    ) {
+        decisions.resources.push((player.get(), event));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::thread;
+    use std::time::Duration;
+
+    use romevi_session::packet::{Hit, ToServer};
+    use romevi_session::{Action, Combat, Connection, Pushed, Transform};
+
+    use crate::{Server, ServerOptions};
+
+    const PISTOL: u32 = 0x6370_1876;
+
+    fn pose(x: f32) -> Transform {
+        Transform::new([x, 0.0, 0.0], 0.0)
+            .unwrap()
+            .with_action(Action::default())
+            .unwrap()
+            .with_combat(Some(Combat {
+                weapon: PISTOL,
+                health: 200,
+                max_health: 200,
+                aim: None,
+            }))
+            .unwrap()
+    }
+
+    /// The next `romevi:damage` or `romevi:refused` order on a push stream.
+    fn order(stream: &romevi_session::Listener) -> (String, serde_json::Value) {
+        let until = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < until {
+            if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
+                && let Some(event) = events
+                    .into_iter()
+                    .find(|event| event.name == super::DAMAGE || event.name == super::REFUSED)
+            {
+                return (event.name, event.args[0].clone());
+            }
+        }
+        panic!("no order came");
+    }
+
+    #[test]
+    fn a_hit_the_server_takes_is_ordered_to_both_games_until_the_victim_dies() {
+        let server = Server::bind(ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        let listener = server.listener.try_clone().unwrap();
+        let shared = Arc::clone(&server.shared);
+        thread::spawn(move || {
+            for socket in listener.incoming().flatten() {
+                let shared = Arc::clone(&shared);
+                thread::spawn(move || {
+                    let _ = shared.serve(socket);
+                });
+            }
+        });
+        let address = server.local_addr().unwrap();
+        let mut shooter = Connection::join(address, "shooter", "").unwrap();
+        let mut victim = Connection::join(address, "victim", "").unwrap();
+        let mut sequence = 0;
+        for (client, x) in [(&mut shooter, 0.0), (&mut victim, 10.0)] {
+            client.report_loaded(0).unwrap();
+            sequence += 1;
+            client.synchronize(0, sequence, Some(pose(x))).unwrap();
+        }
+        // The shooter's view lists the victim: it is in view, and told of it.
+        sequence += 1;
+        shooter.synchronize(0, sequence, Some(pose(0.0))).unwrap();
+        let (shooter_stream, victim_stream) = (shooter.listen().unwrap(), victim.listen().unwrap());
+        let shoot = |shooter: &mut Connection, target: u64, x: f32| {
+            shooter
+                .push(&ToServer::Shot {
+                    seen: server.shared.clock(),
+                    weapon: PISTOL,
+                    origin: [0.0, 0.0, 1.0],
+                    direction: [1.0, 0.0, 0.0],
+                    hit: Some(Hit {
+                        target,
+                        point: [x, 0.0, 1.0],
+                        bone: 0,
+                    }),
+                })
+                .unwrap();
+        };
+        let target = victim.player_id.get();
+        // A hit 10 m beside where the victim is: refused, and only the shooter is told.
+        shoot(&mut shooter, target, 20.0);
+        let (name, refused) = order(&shooter_stream);
+        assert_eq!(name, super::REFUSED);
+        assert_eq!(refused["code"], 4);
+        // A pistol takes 25 points of 100: 50 of the victim's 200.
+        shoot(&mut shooter, target, 10.0);
+        for stream in [&victim_stream, &shooter_stream] {
+            let (name, damage) = order(stream);
+            assert_eq!(name, super::DAMAGE);
+            assert_eq!(damage["health"], 150.0);
+            assert_eq!(damage["dead"], false);
+            assert_eq!(damage["attacker"], shooter.player_id.get());
+        }
+        for left in [100.0, 50.0, 0.0] {
+            shoot(&mut shooter, target, 10.0);
+            let (_, damage) = order(&victim_stream);
+            assert_eq!(damage["health"], left);
+            assert_eq!(damage["dead"], left == 0.0);
+        }
+        // Dead: hits on it are refused. (The shooter's stream carried the damage orders
+        // before it.)
+        shoot(&mut shooter, target, 10.0);
+        loop {
+            let (name, refused) = order(&shooter_stream);
+            if name == super::REFUSED {
+                assert_eq!(refused["code"], 3);
+                break;
+            }
+        }
+    }
+}

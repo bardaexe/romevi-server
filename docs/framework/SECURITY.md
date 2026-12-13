@@ -132,6 +132,9 @@ Only these to the server, and nothing a server did not set up:
   character's model, the vehicle and seat they are in (the vehicle's model, place, rotation and
   velocity), the weapon in hand, health and its maximum, and where they aim; and that it
   reached free roam;
+- its player's shots and blows (`fight.shot`): the weapon, the ray, and the player and point
+  each hit as the game saw it. The server judges them and decides the damage; a game names
+  no amount, and the server's orders only set health in the games concerned;
 - that it is ending itself because its memory for natives ran out, with the resource and
   native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;

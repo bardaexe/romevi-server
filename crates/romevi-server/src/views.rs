@@ -86,7 +86,6 @@ impl Viewer {
     }
 
     /// Who this viewer is sent now.
-    #[cfg(test)]
     pub(crate) fn shown(&self) -> &BTreeSet<PlayerId> {
         &self.shown
     }

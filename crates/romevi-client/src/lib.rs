@@ -5,6 +5,7 @@ pub mod attach;
 pub mod compose;
 mod fatal;
 mod features;
+mod fight;
 mod ingame;
 pub mod launcher;
 mod local;

@@ -1,0 +1,340 @@
+//! Fights between players, this game's side: what it reports, and the server's orders it
+//! carries out. The server is the referee (`romevi-server` `fights.rs`); this game never decides
+//! damage.
+//!
+//! - **Reports.** [`report`] queues a shot of the local player's, with what it hit; the session
+//!   thread sends it (`fight.shot`) with the server's time of what the game was showing. What
+//!   feeds it (the engine's damage and projectile functions, hooked) is not wired yet.
+//! - **Orders.** `romevi:damage` sets a player's health: the local player's own with
+//!   `SET_ENTITY_HEALTH`; a stand-in, which this game cannot hurt, dies when the order says so.
+//!   `romevi:refused` says a hit was not taken. Both are recorded for telemetry.
+
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+use romevi_session::PlayerId;
+use romevi_session::packet::{Hit, ToServer};
+use romevi_session::resource::Event;
+use serde_json::{Value, json};
+
+use crate::natives::Game;
+use crate::telemetry::{self, Entity, Record};
+
+const DAMAGE: &str = "romevi:damage";
+const REFUSED: &str = "romevi:refused";
+/// Orders and reports kept between frames.
+const KEPT: usize = 64;
+
+/// An order of the server's.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Order {
+    Damage {
+        target: PlayerId,
+        attacker: Option<PlayerId>,
+        weapon: u32,
+        damage: f32,
+        health: f32,
+        dead: bool,
+        bone: u32,
+    },
+    Refused {
+        target: PlayerId,
+        code: u32,
+    },
+}
+
+static ORDERS: Mutex<VecDeque<Order>> = Mutex::new(VecDeque::new());
+/// Shots waiting for the session thread, and whether each still needs its time.
+static REPORTS: Mutex<VecDeque<Report>> = Mutex::new(VecDeque::new());
+
+/// A shot of the local player's, as the game saw it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Report {
+    pub weapon: u32,
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+    pub hit: Option<Hit>,
+}
+
+pub(crate) fn read(event: &Event) -> Option<Order> {
+    let body = event.args.first()?;
+    let id = |name: &str| {
+        body.get(name)?
+            .as_u64()
+            .filter(|id| *id != 0)
+            .map(PlayerId::new)
+    };
+    let number = |name: &str| {
+        body.get(name)?
+            .as_f64()
+            .filter(|n| n.is_finite())
+            .map(|n| n as f32)
+    };
+    let whole = |name: &str| body.get(name)?.as_u64().map(|n| n as u32);
+    match event.name.as_str() {
+        DAMAGE => Some(Order::Damage {
+            target: id("target")?,
+            attacker: id("attacker"),
+            weapon: whole("weapon").unwrap_or(0),
+            damage: number("damage")?.max(0.0),
+            health: number("health")?.max(0.0),
+            dead: body.get("dead")?.as_bool()?,
+            bone: whole("bone").unwrap_or(0),
+        }),
+        REFUSED => Some(Order::Refused {
+            target: id("target")?,
+            code: whole("code")?,
+        }),
+        _ => None,
+    }
+}
+
+/// From the session thread: the server's events of one turn.
+pub(crate) fn orders(events: &[Event]) {
+    let Ok(mut orders) = ORDERS.lock() else {
+        return;
+    };
+    for order in events.iter().filter_map(read) {
+        if orders.len() == KEPT {
+            orders.pop_front();
+        }
+        orders.push_back(order);
+    }
+}
+
+/// Queue a shot of the local player's for the server (and telemetry).
+#[allow(dead_code, reason = "fed by the engine hooks once they are in")]
+pub(crate) fn report(report: Report) {
+    telemetry::record(Record::Shot {
+        weapon: report.weapon,
+        origin: report.origin,
+        direction: report.direction,
+    });
+    if let Some(hit) = report.hit {
+        let distance = (0..3)
+            .map(|i| (hit.point[i] - report.origin[i]).powi(2))
+            .sum::<f32>()
+            .sqrt();
+        telemetry::record(Record::Hit {
+            entity: Entity::Player(PlayerId::new(hit.target)),
+            weapon: report.weapon,
+            bone: hit.bone,
+            distance: distance.min(10_000.0),
+        });
+    }
+    if let Ok(mut reports) = REPORTS.lock() {
+        if reports.len() == KEPT {
+            reports.pop_front();
+        }
+        reports.push_back(report);
+    }
+}
+
+/// For the session thread: the shots to send, stamped with `seen` (the server's time of what
+/// the game shows now).
+pub(crate) fn reports(seen: u32) -> Vec<ToServer> {
+    REPORTS
+        .lock()
+        .map(|mut reports| reports.drain(..).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|report| ToServer::Shot {
+            seen,
+            weapon: report.weapon,
+            origin: report.origin,
+            direction: report.direction,
+            hit: report.hit,
+        })
+        .collect()
+}
+
+/// The session ended: that server's orders and this game's reports to it are void.
+pub(crate) fn clear() {
+    if let Ok(mut orders) = ORDERS.lock() {
+        orders.clear();
+    }
+    if let Ok(mut reports) = REPORTS.lock() {
+        reports.clear();
+    }
+}
+
+fn entity_of(player: Option<PlayerId>) -> Entity {
+    player.map_or(Entity::None, Entity::Player)
+}
+
+/// Carry the server's fight orders out; once a frame. `me` is this player's server id.
+pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
+    let batch: Vec<Order> = match ORDERS.lock() {
+        Ok(mut orders) => orders.drain(..).collect(),
+        Err(_) => return,
+    };
+    for order in batch {
+        match order {
+            Order::Refused { target, code } => telemetry::record(Record::Decision {
+                decision: telemetry::decision::HIT_REFUSED,
+                entity: Entity::Player(target),
+                weapon: 0,
+                value: 0.0,
+                code,
+            }),
+            Order::Damage {
+                target,
+                attacker,
+                weapon,
+                damage,
+                health,
+                dead,
+                bone,
+            } => {
+                let killer = attacker
+                    .and_then(crate::others::stand_in)
+                    .map_or(Value::Null, crate::natives::entity);
+                if Some(target) == me {
+                    if let Some(ped) = game.ped() {
+                        // The server's health, and at 0 the death, in this game.
+                        let amount = if dead { 0 } else { health.round() as i64 };
+                        game.run(
+                            "SET_ENTITY_HEALTH",
+                            &[ped, json!(amount), killer, json!(false), json!(false)],
+                        );
+                    }
+                    if damage > 0.0 {
+                        telemetry::record(Record::Damage {
+                            given: false,
+                            entity: entity_of(attacker),
+                            weapon,
+                            bone,
+                            amount: damage,
+                            health_after: health,
+                            fatal: dead,
+                        });
+                    }
+                    if dead {
+                        telemetry::record(Record::Death {
+                            killer: entity_of(attacker),
+                            weapon,
+                            bone,
+                        });
+                    }
+                } else {
+                    if dead {
+                        crate::others::kill(game, target, &killer);
+                    }
+                    if attacker == me && damage > 0.0 {
+                        telemetry::record(Record::Damage {
+                            given: true,
+                            entity: Entity::Player(target),
+                            weapon,
+                            bone,
+                            amount: damage,
+                            health_after: health,
+                            fatal: dead,
+                        });
+                    }
+                }
+                telemetry::record(Record::Decision {
+                    decision: if dead {
+                        telemetry::decision::DEATH
+                    } else {
+                        telemetry::decision::DAMAGE
+                    },
+                    entity: Entity::Player(target),
+                    weapon,
+                    value: damage,
+                    code: 0,
+                });
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_s_fight_orders_are_read_and_anything_else_is_not() {
+        let damage = Event::new(
+            DAMAGE,
+            vec![
+                json!({"target": 2, "attacker": 1, "weapon": 7, "damage": 50.0,
+                "health": 150.0, "dead": false, "bone": 31086}),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            read(&damage),
+            Some(Order::Damage {
+                target: PlayerId::new(2),
+                attacker: Some(PlayerId::new(1)),
+                weapon: 7,
+                damage: 50.0,
+                health: 150.0,
+                dead: false,
+                bone: 31086,
+            })
+        );
+        // A death the player's own world caused names no attacker.
+        let fell = Event::new(
+            DAMAGE,
+            vec![
+                json!({"target": 2, "attacker": 0, "weapon": 0, "damage": 0.0,
+                "health": 0.0, "dead": true, "bone": 0}),
+            ],
+        )
+        .unwrap();
+        assert!(matches!(
+            read(&fell),
+            Some(Order::Damage {
+                attacker: None,
+                dead: true,
+                ..
+            })
+        ));
+        let refused = Event::new(REFUSED, vec![json!({"target": 2, "code": 4})]).unwrap();
+        assert_eq!(
+            read(&refused),
+            Some(Order::Refused {
+                target: PlayerId::new(2),
+                code: 4
+            })
+        );
+        for bad in [
+            Event::new(DAMAGE, vec![json!({"target": 2})]).unwrap(),
+            Event::new(
+                DAMAGE,
+                vec![json!({"target": 0, "damage": 1.0, "health": 1.0, "dead": false})],
+            )
+            .unwrap(),
+            Event::new("chat:message", vec![json!("hi")]).unwrap(),
+        ] {
+            assert_eq!(read(&bad), None);
+        }
+    }
+
+    #[test]
+    fn reports_go_out_stamped_with_what_the_game_showed() {
+        clear();
+        report(Report {
+            weapon: 7,
+            origin: [0.0; 3],
+            direction: [1.0, 0.0, 0.0],
+            hit: Some(Hit {
+                target: 2,
+                point: [5.0, 0.0, 0.0],
+                bone: 0,
+            }),
+        });
+        let sent = reports(1234);
+        assert!(matches!(
+            sent.as_slice(),
+            [ToServer::Shot {
+                seen: 1234,
+                weapon: 7,
+                hit: Some(_),
+                ..
+            }]
+        ));
+        assert!(reports(1).is_empty());
+    }
+}

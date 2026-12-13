@@ -67,6 +67,7 @@ pub(super) fn player(id: u64) -> ScriptPlayer {
         admin: false,
         account: None,
         dead: Some(false),
+        health: Some(200.0),
     }
 }
 
@@ -1113,4 +1114,174 @@ fn the_hud_demo_example_runs_in_a_game() {
     )));
     frame(&mut host, &mut game, Keys::default(), 112);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
+#[test]
+fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "arena",
+        "server_script 'server.lua'",
+        "
+        SetWeaponDamage('WEAPONSPEC_TEST', 40)
+        SetWeaponDamage(0x63701876, nil)
+        SetFriendlyFire(false)
+        SetPlayerTeam(1, 'blue')
+        AddSafeZone('spawn', 1.0, 2.0, 3.0, 25.0)
+        RemoveSafeZone('old')
+        assert(not pcall(AddSafeZone, 'bad', 0, 0, 0, -1))
+        assert(not pcall(SetWeaponDamage, 1, 5000))
+        AddEventHandler('romevi:playerDamaged', function(hit)
+            TriggerClientEvent('hurt', source, hit.attacker, hit.damage, GetPlayerHealth(source))
+        end)
+        AddEventHandler('romevi:playerDied', function(death)
+            TriggerClientEvent('died', source, death.killer)
+        end)",
+    );
+    let mut host = fixture.host(&["arena"]);
+    host.players(vec![player(1), player(2)]);
+    let rules: Vec<romevi_script::FightRule> = host
+        .outgoing()
+        .into_iter()
+        .filter_map(|action| match action {
+            super::host::WorldAction::Fight(rule) => Some(rule),
+            _ => None,
+        })
+        .collect();
+    use romevi_script::FightRule;
+    assert_eq!(
+        rules,
+        [
+            FightRule::WeaponDamage {
+                weapon: romevi_session::natives::joaat("WEAPONSPEC_TEST"),
+                damage: Some(40.0)
+            },
+            FightRule::WeaponDamage {
+                weapon: 0x6370_1876,
+                damage: None
+            },
+            FightRule::FriendlyFire { enabled: false },
+            FightRule::Team {
+                player: 1,
+                team: Some("blue".into())
+            },
+            FightRule::SafeZone {
+                name: "spawn".into(),
+                center: [1.0, 2.0, 3.0],
+                radius: Some(25.0)
+            },
+            FightRule::SafeZone {
+                name: "old".into(),
+                center: [0.0; 3],
+                radius: None
+            },
+        ]
+    );
+    // What the referee tells resources reaches their handlers.
+    host.runtime.lifecycle(
+        &Event::new(
+            "romevi:playerDamaged",
+            vec![serde_json::json!({"attacker": 2, "weapon": 1, "damage": 50.0, "health": 150.0, "bone": 0})],
+        )
+        .unwrap(),
+        1,
+    );
+    host.runtime.lifecycle(
+        &Event::new(
+            "romevi:playerDied",
+            vec![serde_json::json!({"killer": 2, "weapon": 1})],
+        )
+        .unwrap(),
+        1,
+    );
+    host.outgoing();
+    let sent: Vec<_> = host.queues[&1]
+        .iter()
+        .filter(|event| event.name == "hurt" || event.name == "died")
+        .map(|event| (event.name.clone(), event.args.clone()))
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            (
+                "hurt".to_owned(),
+                vec![
+                    serde_json::json!(2),
+                    serde_json::json!(50.0),
+                    serde_json::json!(200.0)
+                ]
+            ),
+            ("died".to_owned(), vec![serde_json::json!(2)]),
+        ]
+    );
+}
+
+/// The fight example (`examples/resources/[examples]/arena`) starts as it is: it sets its rules,
+/// puts each player on a team and spawns them, and brings the dead back.
+#[test]
+fn the_arena_example_sets_its_rules_and_spawns_teams() {
+    let examples = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/resources");
+    let fixture = Fixture::new();
+    let mut host = Host::with_starts(
+        examples,
+        fixture.0.join("framework.sqlite"),
+        vec!["arena".into()],
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    host.players(vec![player(1), player(2)]);
+    let actions = host.outgoing();
+    let rules: Vec<&romevi_script::FightRule> = actions
+        .iter()
+        .filter_map(|action| match action {
+            super::host::WorldAction::Fight(rule) => Some(rule),
+            _ => None,
+        })
+        .collect();
+    use romevi_script::FightRule;
+    assert!(rules.contains(&&FightRule::FriendlyFire { enabled: false }));
+    assert_eq!(
+        rules
+            .iter()
+            .filter(|rule| matches!(rule, FightRule::SafeZone { .. }))
+            .count(),
+        2
+    );
+    // One on each team.
+    let teams: Vec<_> = rules
+        .iter()
+        .filter_map(|rule| match rule {
+            FightRule::Team { team, .. } => team.clone(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(teams.len(), 2);
+    assert_ne!(teams[0], teams[1]);
+    for id in [1, 2] {
+        assert!(
+            host.queues[&id]
+                .iter()
+                .any(|event| event.name == "romevi:spawn")
+        );
+    }
+    // A death is answered with a respawn, after the wait.
+    host.queues.get_mut(&1).unwrap().clear();
+    host.runtime.lifecycle(
+        &Event::new(
+            "romevi:playerDied",
+            vec![serde_json::json!({"killer": 2, "weapon": 0})],
+        )
+        .unwrap(),
+        1,
+    );
+    host.runtime.tick(
+        std::time::Duration::from_secs(60),
+        std::time::Duration::from_millis(5),
+    );
+    host.outgoing();
+    assert!(
+        host.queues[&1]
+            .iter()
+            .any(|event| event.name == "romevi:spawn")
+    );
 }

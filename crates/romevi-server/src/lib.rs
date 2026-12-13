@@ -39,6 +39,7 @@ mod fights;
 mod launcher;
 mod moderation;
 pub mod portal;
+mod referee;
 mod updates;
 mod views;
 mod voice;
@@ -150,6 +151,11 @@ struct Shared {
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
     /// The files of the running resources' pages (NUI), by hash: what `BLOB` serves.
     blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// What resources set for fights (`fights::Rules`).
+    rules: Mutex<fights::Rules>,
+    /// Each player's push stream: the connection it was opened on, and where its frames go.
+    /// The server's own orders (the fight's) go here; the resources hold their own sender.
+    streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
     started: Instant,
     address: SocketAddr,
 }
@@ -201,6 +207,8 @@ impl Server {
             config_directory: std::sync::OnceLock::new(),
             presence: Default::default(),
             blobs: Default::default(),
+            rules: Mutex::new(fights::Rules::default()),
+            streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
             lobby: Mutex::new(Lobby {
@@ -581,6 +589,25 @@ impl Shared {
                         return Ok(());
                     }
                     let packet = wire.read_bytes(length)?;
+                    // A fight's packet is the server's own; the rest are the resources'.
+                    if let Ok(romevi_session::packet::ToServer::Shot {
+                        seen,
+                        weapon,
+                        origin,
+                        direction,
+                        hit,
+                    }) = romevi_session::packet::ToServer::decode(&packet)
+                    {
+                        let requester = Requester {
+                            id: member.id,
+                            connection: member.connection,
+                        };
+                        match self.shot(&requester, seen, weapon, (origin, direction), hit) {
+                            Ok(()) => wire.write("OK")?,
+                            Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                        }
+                        continue;
+                    }
                     let pushed = match self.resources.get() {
                         Some(service) => service.push(member.id, member.connection, packet),
                         None => Err(Error::Resource),
@@ -606,7 +633,6 @@ impl Shared {
     /// every [`CLOCK_EVERY`]; `PING` after [`push::PING_EVERY`] without anything else. The
     /// stream ends when its seat is freed or taken back on another connection.
     fn serve_listen(&self, mut wire: Wire, hello: &str) -> Result<(), Error> {
-        use std::sync::mpsc::RecvTimeoutError;
         let mut fields = hello.split_whitespace().skip(1);
         if fields.next() != Some(VERSION) {
             return wire.write("ERROR version");
@@ -630,10 +656,34 @@ impl Shared {
         let Some((id, connection)) = found else {
             return wire.write("ERROR key");
         };
-        let pushed = match self.resources.get() {
-            Some(service) => Some(service.listen(id, connection)?),
-            None => None,
-        };
+        // The stream's own channel: the server's orders and the resources' frames both go in.
+        let (send, pushed) = std::sync::mpsc::channel();
+        if let Ok(mut streams) = self.streams.lock() {
+            streams.insert(id, (connection, send.clone()));
+        }
+        if let Some(service) = self.resources.get() {
+            service.listen(id, connection, send)?;
+        }
+        let result = self.serve_stream(&mut wire, id, connection, &pushed);
+        if let Ok(mut streams) = self.streams.lock()
+            && streams
+                .get(&id)
+                .is_some_and(|(open, _)| *open == connection)
+        {
+            streams.remove(&id);
+        }
+        result
+    }
+
+    /// The push stream's frames until it ends.
+    fn serve_stream(
+        &self,
+        wire: &mut Wire,
+        id: PlayerId,
+        connection: u64,
+        pushed: &std::sync::mpsc::Receiver<resources::Outgoing>,
+    ) -> Result<(), Error> {
+        use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
         let mut clock: Option<Instant> = None;
         let mut sent: Option<world::Settings> = None;
@@ -648,13 +698,7 @@ impl Shared {
                 clock = Some(Instant::now());
                 sent = Some(settings);
             }
-            let next = match &pushed {
-                Some(pushed) => pushed.recv_timeout(push::PING_EVERY),
-                None => {
-                    thread::sleep(push::PING_EVERY);
-                    Err(RecvTimeoutError::Timeout)
-                }
-            };
+            let next = pushed.recv_timeout(push::PING_EVERY);
             match next {
                 Ok(resources::Outgoing::Events(tokens)) => {
                     wire.write(&format!("EVENTS {}", tokens.join(" ")))?
@@ -1084,13 +1128,15 @@ impl Shared {
                 .seats
                 .get_mut(&member.id)
                 .is_some_and(|seat| seat.motion.accept(motion.transform, now));
+        let clock = self.clock();
+        let mut died = None;
         if accepted {
             let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
             player.motion = Some(motion);
             if let Some(pose) = motion.transform
                 && let Some(seat) = lobby.seats.get_mut(&member.id)
             {
-                seat.standing.observe(pose, now);
+                died = seat.standing.observe(pose, now, clock);
             }
         }
         // Others are shown only to a game in the world, from where it is.
@@ -1112,12 +1158,18 @@ impl Shared {
             })
             .collect();
         let header = views::Header {
-            time: self.clock(),
+            time: clock,
             revision: lobby.revision,
             epoch: world,
         };
         let seat = lobby.seats.get_mut(&member.id).ok_or(Error::Key)?;
-        Ok(seat.viewer.view(at, &others, header, sync.ack))
+        let view = seat.viewer.view(at, &others, header, sync.ack);
+        drop(lobby);
+        // The player's own world killed them: the others' games and the resources are told.
+        if let Some(death) = died {
+            self.reported_death(member.id, death);
+        }
+        Ok(view)
     }
 }
 

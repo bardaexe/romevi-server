@@ -97,6 +97,28 @@ walks or runs there (aiming, when its player aims); farther, it is put there. A 
 drives gets a local copy of their vehicle that follows them; their passengers sit in it (the
 shared vehicles of phase 2 replace this). `ROMEVI_COOP_GUEST_ACTORS=0` turns stand-ins off.
 
+## Fights
+
+The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL's side is
+`romevi-client/src/fight.rs`:
+
+- **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
+  point it hit, as the game saw it); the session thread sends it (`PUSH`, `fight.shot`) with the
+  server's time of what the game was showing (`Session::shown_at`, from the views). Nothing calls
+  it yet: what feeds it is the engine's damage and projectile functions, hooked (branch
+  `game-hooks`, not merged). The game never names an amount.
+- **Orders.** `romevi:damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
+  the push stream to the target's game, the attacker's and every game that has the target in
+  view. For its own player the DLL sets the ped's health (`SET_ENTITY_HEALTH`, 0 kills); a
+  stand-in that dies stops being invincible and is set to 0. A stand-in stays dead while its
+  player's state says dead, and is made again once they are alive. `romevi:refused`
+  `{target, code}` tells the shooter a hit was not taken.
+- **Respawn** is the server's spawn order (`romevi:spawn`): `RESURRECT_PED` first, then the
+  place and heading.
+
+Telemetry records the shots and hits the game reports, the damage it takes and gives, its
+deaths, and the server's decisions (damage, death, refused hits).
+
 ## The server's world
 
 The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push

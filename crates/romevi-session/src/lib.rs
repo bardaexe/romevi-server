@@ -79,7 +79,8 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// bytes and is answered `VIEW`, the UDP lane carries the same bytes, and `STATE` is the roster
 /// only. A player's state gained its model, its health's maximum and more action flags, and lost
 /// the wanted level. `romevi:world` (schema 2) also carries the server's population and
-/// telemetry settings. Protocols 12 and 13 never shipped: a game and a server talk only when
+/// telemetry settings. Fights: a game reports its shots (`fight.shot`), the server orders
+/// damage and deaths (`romevi:damage`, `romevi:refused`). Protocols 12 and 13 never shipped: a game and a server talk only when
 /// both are 14.
 pub const VERSION: &str = "14";
 pub mod datagram;

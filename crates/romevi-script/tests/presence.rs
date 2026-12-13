@@ -26,6 +26,7 @@ fn player(id: u64) -> ScriptPlayer {
         dead: None,
         admin: false,
         account: None,
+        health: None,
     }
 }
 
