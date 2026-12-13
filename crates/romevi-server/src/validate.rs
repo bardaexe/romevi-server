@@ -7,11 +7,9 @@
 //!   outside `HEIGHT` is not stored. The owner is never corrected (its title
 //!   runs its own avatar, and a correction would fight it); only a spawn or
 //!   teleport the server authorized moves a player far;
-//! - sends other players' motion only to a member whose title has reported
-//!   the current world as loaded (`LOADED <epoch> free-roam`), and only for players
-//!   within `INTEREST_RADIUS` of that member's own last pose. Players outside
-//!   it are still listed, without motion, so the client retires their
-//!   replicas.
+//! - sends other players' state only to a member whose game has reported the
+//!   current world as loaded (`LOADED <epoch> free-roam`), and only for players
+//!   near it (`views`: who is in range, and the deltas).
 //!
 //! - drops a ride or a combat state it does not believe from a pose
 //!   ([`sanitize`]): a vehicle far from its rider, an aim point out of reach.
@@ -34,9 +32,6 @@ const MIN_INTERVAL: Duration = Duration::from_millis(50);
 /// A silent peer cannot bank arbitrary travel time. Beyond this receive
 /// gap, a far-away sample requires a server-authorized destination.
 const MAX_INTERVAL: Duration = Duration::from_secs(3);
-/// The distance at which a client still shows another player (the radius
-/// the client used itself before the server chose).
-pub(crate) const INTEREST_RADIUS: f32 = 96.0;
 /// How far from the player its vehicle's own position may be (the seat
 /// is some metres from the vehicle's middle in a long one).
 pub(crate) const RIDE_SLACK: f32 = 15.0;
@@ -119,11 +114,6 @@ pub(crate) fn distance(a: Transform, b: Transform) -> f32 {
     let [x, y, z] = a.position();
     let [bx, by, bz] = b.position();
     ((x - bx).powi(2) + (y - by).powi(2) + (z - bz).powi(2)).sqrt()
-}
-
-/// Whether a member at `viewer` is sent the motion of a player at `other`.
-pub(crate) fn within_interest(viewer: Transform, other: Transform) -> bool {
-    distance(viewer, other) <= INTEREST_RADIUS
 }
 
 #[cfg(test)]
@@ -242,9 +232,9 @@ mod tests {
             velocity: [0.0; 3],
         };
         let combat = Combat {
-            wanted: 2,
             weapon: 9,
             health: 100,
+            max_health: 200,
             aim: Some([40.0, 0.0, 0.0]),
         };
         let pose = at(0.0, 0.0)
@@ -275,15 +265,5 @@ mod tests {
                 ..combat
             })
         );
-    }
-
-    #[test]
-    fn interest_is_a_sphere_around_the_viewer() {
-        let viewer = at(0.0, 0.0).expect("pose");
-        assert!(within_interest(
-            viewer,
-            at(INTEREST_RADIUS, 0.0).expect("pose")
-        ));
-        assert!(!within_interest(viewer, at(60.0, 80.0).expect("pose")));
     }
 }

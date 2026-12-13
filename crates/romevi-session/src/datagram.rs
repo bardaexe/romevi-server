@@ -1,6 +1,7 @@
-//! Authenticated, sequenced, bounded UDP state frames. Events and packets use the push stream
-//! (`Connection::listen`).
-use crate::{Connection, Error, Snapshot};
+//! Authenticated, sequenced, bounded UDP datagrams for players' state: a game's
+//! [`crate::state::Sync`] and the server's [`crate::state::View`] in answer, on the `MOTION`
+//! lane. Events and packets use the push stream (`Connection::listen`).
+use crate::{Connection, Error};
 use std::{
     collections::BTreeMap,
     net::{SocketAddr, UdpSocket},
@@ -12,6 +13,8 @@ pub const MAX_PARTS: u8 = 9;
 const HEADER: usize = 26;
 const MAC: usize = 32;
 pub const MOTION: u8 = 0;
+/// The lane format `DATAGRAM` answers with: 2 is binary state (protocol 14).
+pub const FORMAT: &str = "2";
 pub fn key(token: &str) -> [u8; 32] {
     blake3::derive_key("romevi authenticated UDP state v1", token.as_bytes())
 }
@@ -104,7 +107,7 @@ impl Reassembly {
         &mut self,
         packet: &Packet<'_>,
         now: Instant,
-    ) -> Result<Option<(u8, String)>, Error> {
+    ) -> Result<Option<(u8, Vec<u8>)>, Error> {
         if !packet.response
             || packet.lane > MOTION
             || packet.count == 0
@@ -143,15 +146,14 @@ impl Reassembly {
             .flatten()
             .flat_map(|bytes| bytes.iter().copied())
             .collect::<Vec<_>>();
-        if bytes.len() > crate::FRAME_LIMIT || !bytes.is_ascii() {
+        if bytes.len() > crate::FRAME_LIMIT {
             self.pending.remove(&key);
             return Err(Error::BadFrame);
         }
-        let text = String::from_utf8(bytes).map_err(|_| Error::BadFrame)?;
         self.delivered[lane] = packet.sequence;
         self.pending
             .retain(|(kind, sequence), _| *kind != packet.lane || *sequence > packet.sequence);
-        Ok(Some((packet.lane, text)))
+        Ok(Some((packet.lane, bytes)))
     }
 }
 pub(crate) struct Client {
@@ -162,18 +164,13 @@ pub(crate) struct Client {
     next: [Instant; 1],
     pending: BTreeMap<(u8, u64), Instant>,
     reassembly: Reassembly,
-    pub snapshot: Snapshot,
+    /// Answers that arrived, oldest first, until taken.
+    received: Vec<Vec<u8>>,
     heard: Instant,
     spacing: Duration,
-    pub reliable: Instant,
 }
 impl Client {
-    fn new(
-        address: SocketAddr,
-        player: u64,
-        token: &str,
-        snapshot: Snapshot,
-    ) -> Result<Self, Error> {
+    fn new(address: SocketAddr, player: u64, token: &str) -> Result<Self, Error> {
         let socket = UdpSocket::bind(if address.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -190,16 +187,20 @@ impl Client {
             next: [now; 1],
             pending: BTreeMap::new(),
             reassembly: Reassembly::default(),
-            snapshot,
+            received: Vec::new(),
             heard: now,
             spacing: Duration::from_millis(50),
-            reliable: now,
         })
+    }
+    /// The answers that arrived since the last call, oldest first.
+    pub fn take(&mut self) -> Vec<Vec<u8>> {
+        let _ = self.receive();
+        std::mem::take(&mut self.received)
     }
     pub fn expired(&self) -> bool {
         self.heard.elapsed() > Duration::from_secs(3)
     }
-    pub fn send(&mut self, lane: u8, frame: &str) -> Result<bool, Error> {
+    pub fn send(&mut self, lane: u8, frame: &[u8]) -> Result<bool, Error> {
         self.receive()?;
         let now = Instant::now();
         let index = usize::from(lane);
@@ -223,7 +224,7 @@ impl Client {
                 sequence,
                 part: 0,
                 count: 1,
-                payload: frame.as_bytes(),
+                payload: frame,
             },
             &self.key,
         )?;
@@ -258,23 +259,18 @@ impl Client {
             let Some(sent) = self.pending.get(&(packet.lane, packet.sequence)).copied() else {
                 continue;
             };
-            if let Some((lane, text)) = self.reassembly.push(&packet, now)? {
+            if let Some((lane, bytes)) = self.reassembly.push(&packet, now)? {
                 self.pending.remove(&(packet.lane, packet.sequence));
                 self.heard = now;
                 self.spacing = (now.saturating_duration_since(sent) * 2)
                     .clamp(Duration::from_millis(50), Duration::from_millis(500));
-                match lane {
-                    MOTION => {
-                        let snapshot = crate::parse_snapshot(&text)?;
-                        if snapshot.world_epoch > self.snapshot.world_epoch
-                            || snapshot.world_epoch == self.snapshot.world_epoch
-                                && snapshot.revision >= self.snapshot.revision
-                        {
-                            self.snapshot = snapshot;
-                        }
-                    }
-                    _ => return Err(Error::BadFrame),
+                if lane != MOTION {
+                    return Err(Error::BadFrame);
                 }
+                if self.received.len() == 64 {
+                    self.received.remove(0);
+                }
+                self.received.push(bytes);
             }
         }
         Ok(())
@@ -290,7 +286,7 @@ impl Connection {
             Some("DATAGRAM") => {}
             _ => return Err(Error::BadFrame),
         }
-        if parts.next() != Some("1") {
+        if parts.next() != Some(FORMAT) {
             return Err(Error::Version);
         }
         let port: u16 = crate::parse_field(parts.next())?;
@@ -299,13 +295,7 @@ impl Connection {
         }
         let mut address = self.address;
         address.set_port(port);
-        let snapshot = self.snapshot()?;
-        self.datagrams = Some(Client::new(
-            address,
-            self.player_id.get(),
-            &self.token,
-            snapshot,
-        )?);
+        self.datagrams = Some(Client::new(address, self.player_id.get(), &self.token)?);
         Ok(())
     }
     pub fn uses_datagrams(&self) -> bool {
@@ -360,7 +350,7 @@ mod tests {
         );
         assert_eq!(
             assembly.push(&packet(2, 0, b"new "), now).unwrap(),
-            Some((MOTION, "new state".into()))
+            Some((MOTION, b"new state".to_vec()))
         );
         assert!(
             assembly

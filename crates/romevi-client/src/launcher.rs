@@ -34,6 +34,9 @@ pub enum Error {
     /// The launcher answered and refused, with a message for the player.
     #[error("{0}")]
     Refused(String),
+    /// Telemetry is off at the portal (`telemetry_disabled`).
+    #[error("telemetry is off")]
+    Disabled,
 }
 
 /// The pipe and secret, from the environment the launcher started the game with.
@@ -134,6 +137,9 @@ impl Link {
             Reply {
                 ok: true, value, ..
             } => Ok(value.unwrap_or(serde_json::Value::Null)),
+            Reply {
+                code: Some(code), ..
+            } if code == "telemetry_disabled" => Err(Error::Disabled),
             Reply { error, .. } => Err(Error::Refused(
                 error.unwrap_or_default().chars().take(200).collect(),
             )),
@@ -150,6 +156,9 @@ pub enum Request {
     Join { address: String, role: String },
     /// Give the lease back.
     Leave { lease: String },
+    /// A telemetry token for this player on this server, from the portal (romevi-portal
+    /// `docs/telemetry.md`): answered `{token, expires_in, url}`.
+    Telemetry,
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -165,6 +174,7 @@ struct Reply {
     ok: bool,
     value: Option<serde_json::Value>,
     error: Option<String>,
+    code: Option<String>,
 }
 
 pub struct Presence {

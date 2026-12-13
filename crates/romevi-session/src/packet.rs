@@ -116,12 +116,15 @@ pub enum ToClient {
     /// The answer to a page's callback (`fetch('https://<resource>/<name>')`).
     #[serde(rename = "nui.reply")]
     NuiReply { id: u64, status: u16, body: Value },
-    /// Run a game native in this player's game. `id` 0: no result is wanted.
+    /// Run a game native in this player's game. `id` 0: no result is wanted. `resource` is
+    /// the resource whose script asked, for the game's errors and log.
     #[serde(rename = "native")]
     Native {
         id: u64,
         name: String,
         args: Vec<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resource: Option<String>,
     },
     /// An in-game function of the resource (sent at join, and when the resource starts).
     #[serde(rename = "fn.define")]
@@ -188,6 +191,41 @@ pub enum ToServer {
     /// `Report(data)` from a running function.
     #[serde(rename = "fn.report")]
     Report { task: u64, data: Value },
+    /// A shot or blow of this player's, as its game saw it: when (`seen`, the server's time of
+    /// what the game was showing, from the views), with what, along which ray, and what it hit
+    /// if anything. The server judges the hit and decides the damage; the game never names an
+    /// amount.
+    #[serde(rename = "fight.shot")]
+    Shot {
+        seen: u32,
+        weapon: u32,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        hit: Option<Hit>,
+    },
+    /// The game is ending itself, and why: its memory for natives ran out while `resource`
+    /// ran `native` (both when known). Sent once, if the connection allows, before the game
+    /// leaves the server and closes.
+    #[serde(rename = "game.ended")]
+    Ended {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resource: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        native: Option<String>,
+    },
+}
+
+/// What a shot hit, as the shooter's game saw it: the player (the server's id), the point
+/// hit in world coordinates, and the bone (the game's bone tag; 0 when unknown).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hit {
+    pub target: u64,
+    pub point: [f32; 3],
+    #[serde(default)]
+    pub bone: u32,
 }
 
 fn encode<T: Serialize>(packet: &T) -> Result<Vec<u8>, Error> {
@@ -249,6 +287,13 @@ mod tests {
                 id: 3,
                 name: "SET_PED_ARMOUR".into(),
                 args: vec![json!(1), json!(100)],
+                resource: Some("hud".into()),
+            },
+            ToClient::Native {
+                id: 0,
+                name: "SET_PED_ARMOUR".into(),
+                args: vec![],
+                resource: None,
             },
             ToClient::Define {
                 resource: "hud".into(),
@@ -310,6 +355,11 @@ mod tests {
                 task: 9,
                 data: json!({"key": "E"}),
             },
+            ToServer::Ended {
+                reason: "out of native memory".into(),
+                resource: Some("hud".into()),
+                native: Some("SET_PED_ARMOUR".into()),
+            },
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
         }
@@ -336,6 +386,11 @@ mod tests {
         };
         assert!(big.encode().is_err());
         assert!(ToClient::decode(br#"{"t":"format.disk"}"#).is_err());
+        // A server that names no resource is understood all the same.
+        assert!(matches!(
+            ToClient::decode(br#"{"t":"native","id":1,"name":"0x1","args":[]}"#),
+            Ok(ToClient::Native { resource: None, .. })
+        ));
         assert!(ToServer::decode(b"").is_err());
         assert!(ToServer::decode(&vec![b' '; MAX_PACKET + 1]).is_err());
     }

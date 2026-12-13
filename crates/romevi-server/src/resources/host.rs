@@ -69,6 +69,8 @@ pub(super) enum WorldAction {
     /// Hide the player until a resource spawns them (again).
     Despawn(u64),
     Teleport(u64, [f32; 3]),
+    /// A rule for the fight referee.
+    Fight(romevi_script::FightRule),
 }
 
 impl Host {
@@ -509,6 +511,34 @@ impl Host {
                     rate.push_back(now);
                     self.runtime.function_report(source, task, &data);
                 }
+                // The game is closing itself (its memory for natives ran out): the player's
+                // word, logged; the player leaves as any player does.
+                ToServer::Ended {
+                    reason,
+                    resource,
+                    native,
+                } => {
+                    let who = self
+                        .players
+                        .get(&source)
+                        .map_or("a player", |player| player.name.as_str());
+                    let short = |text: Option<&str>, length: usize| {
+                        text.unwrap_or("unknown")
+                            .chars()
+                            .filter(|c| !c.is_control())
+                            .take(length)
+                            .collect::<String>()
+                    };
+                    warn!(
+                        "resource",
+                        "{who} · #{source}'s game is ending itself (resource {}, native {}): {}",
+                        short(resource.as_deref(), 64),
+                        short(native.as_deref(), 64),
+                        short(Some(&reason), 512)
+                    );
+                }
+                // The fight referee takes shots before the resources see packets.
+                ToServer::Shot { .. } => {}
             }
         }
         Ok(())
@@ -789,6 +819,7 @@ impl Host {
                         self.entries.remove(player);
                         drops.push(WorldAction::Despawn(player));
                     }
+                    Outbound::Fight(rule) => drops.push(WorldAction::Fight(rule)),
                     Outbound::Server(_) => {}
                     Outbound::NuiMessage {
                         target,
@@ -821,15 +852,18 @@ impl Host {
                         id,
                         hash,
                         args,
+                        resource,
                     } => {
                         // By its hash: the game looks it up in its own table, whatever names
-                        // this server's table knows it by.
+                        // this server's table knows it by. The resource is for the game's
+                        // errors and log.
                         self.send(
                             target,
                             &ToClient::Native {
                                 id,
                                 name: format!("0x{hash:016X}"),
                                 args,
+                                resource: Some(resource),
                             },
                         );
                     }

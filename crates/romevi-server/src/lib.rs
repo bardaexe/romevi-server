@@ -5,9 +5,9 @@
 //! reports what its title observes; the decisions are made here (who may
 //! join, which motion is accepted, who sees whom). It speaks only its own
 //! protocol version (`romevi_session::VERSION`); every other one is refused.
-//! It keeps every player's health and wanted level (`fights`), and pushes
-//! what it sends a player on its own (events, packets) over that player's push
-//! stream (`LISTEN`, `push`).
+//! It keeps every player's health (`fights`), sends each player the others
+//! near them as binary deltas (`views`), and pushes what it sends a player on
+//! its own (events, packets) over that player's push stream (`LISTEN`, `push`).
 //! Nothing in the client may depend on this crate.
 
 use std::{
@@ -39,10 +39,12 @@ mod fights;
 mod launcher;
 mod moderation;
 pub mod portal;
+mod referee;
 mod updates;
+mod views;
 mod voice;
 mod world;
-use fights::{Standing, Wanted};
+use fights::Standing;
 pub mod accounts;
 pub mod auth;
 pub mod names;
@@ -53,6 +55,8 @@ use validate::MotionCheck;
 
 const MAX_SOCKETS: usize = 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
+/// The largest sync a game sends: a full sample and its header.
+const MAX_SYNC: usize = 64 + romevi_session::state::MAX_ENTRY;
 /// How often a push stream carries the world's clock (`romevi:world`).
 const CLOCK_EVERY: Duration = Duration::from_secs(60);
 /// How long a member's seat outlives its connection: a client whose TCP
@@ -86,7 +90,9 @@ struct Seat {
     /// (joining or taking the seat back); it is removed after `FREE_ROAM_WITHIN`.
     waiting: Instant,
     motion: MotionCheck,
-    /// The player's health and wanted level as the server keeps them.
+    /// What this player's game was sent of the others, for deltas and interest.
+    viewer: views::Viewer,
+    /// The player's health as the server keeps it.
     standing: Standing,
     /// The player profile (from their portal account) a sign-in ticket proved,
     /// when the member joined with one.
@@ -145,6 +151,11 @@ struct Shared {
     presence: Mutex<BTreeMap<u64, serde_json::Value>>,
     /// The files of the running resources' pages (NUI), by hash: what `BLOB` serves.
     blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// What resources set for fights (`fights::Rules`).
+    rules: Mutex<fights::Rules>,
+    /// Each player's push stream: the connection it was opened on, and where its frames go.
+    /// The server's own orders (the fight's) go here; the resources hold their own sender.
+    streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
     started: Instant,
     address: SocketAddr,
 }
@@ -196,6 +207,8 @@ impl Server {
             config_directory: std::sync::OnceLock::new(),
             presence: Default::default(),
             blobs: Default::default(),
+            rules: Mutex::new(fights::Rules::default()),
+            streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
             lobby: Mutex::new(Lobby {
@@ -540,6 +553,29 @@ impl Shared {
                     }
                     continue;
                 }
+                Some("SYNC") => {
+                    let mut fields = frame.split_whitespace().skip(1);
+                    let length: usize = romevi_session::parse_field(fields.next())?;
+                    // Bytes that are not frames would be left on the connection: it ends here.
+                    if fields.next().is_some() || length == 0 || length > MAX_SYNC {
+                        wire.write("ERROR bad-frame")?;
+                        return Ok(());
+                    }
+                    let bytes = wire.read_bytes(length)?;
+                    match self.sync(
+                        &Requester {
+                            id: member.id,
+                            connection: member.connection,
+                        },
+                        &bytes,
+                    ) {
+                        Ok(view) => {
+                            wire.write_with_bytes(&format!("VIEW {}", view.len()), &view)?
+                        }
+                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                    }
+                    continue;
+                }
                 Some("PUSH") => {
                     let mut fields = frame.split_whitespace().skip(1);
                     let length: usize = romevi_session::parse_field(fields.next())?;
@@ -553,6 +589,25 @@ impl Shared {
                         return Ok(());
                     }
                     let packet = wire.read_bytes(length)?;
+                    // A fight's packet is the server's own; the rest are the resources'.
+                    if let Ok(romevi_session::packet::ToServer::Shot {
+                        seen,
+                        weapon,
+                        origin,
+                        direction,
+                        hit,
+                    }) = romevi_session::packet::ToServer::decode(&packet)
+                    {
+                        let requester = Requester {
+                            id: member.id,
+                            connection: member.connection,
+                        };
+                        match self.shot(&requester, seen, weapon, (origin, direction), hit) {
+                            Ok(()) => wire.write("OK")?,
+                            Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                        }
+                        continue;
+                    }
                     let pushed = match self.resources.get() {
                         Some(service) => service.push(member.id, member.connection, packet),
                         None => Err(Error::Resource),
@@ -578,7 +633,6 @@ impl Shared {
     /// every [`CLOCK_EVERY`]; `PING` after [`push::PING_EVERY`] without anything else. The
     /// stream ends when its seat is freed or taken back on another connection.
     fn serve_listen(&self, mut wire: Wire, hello: &str) -> Result<(), Error> {
-        use std::sync::mpsc::RecvTimeoutError;
         let mut fields = hello.split_whitespace().skip(1);
         if fields.next() != Some(VERSION) {
             return wire.write("ERROR version");
@@ -602,26 +656,49 @@ impl Shared {
         let Some((id, connection)) = found else {
             return wire.write("ERROR key");
         };
-        let pushed = match self.resources.get() {
-            Some(service) => Some(service.listen(id, connection)?),
-            None => None,
-        };
+        // The stream's own channel: the server's orders and the resources' frames both go in.
+        let (send, pushed) = std::sync::mpsc::channel();
+        if let Ok(mut streams) = self.streams.lock() {
+            streams.insert(id, (connection, send.clone()));
+        }
+        if let Some(service) = self.resources.get() {
+            service.listen(id, connection, send)?;
+        }
+        let result = self.serve_stream(&mut wire, id, connection, &pushed);
+        if let Ok(mut streams) = self.streams.lock()
+            && streams
+                .get(&id)
+                .is_some_and(|(open, _)| *open == connection)
+        {
+            streams.remove(&id);
+        }
+        result
+    }
+
+    /// The push stream's frames until it ends.
+    fn serve_stream(
+        &self,
+        wire: &mut Wire,
+        id: PlayerId,
+        connection: u64,
+        pushed: &std::sync::mpsc::Receiver<resources::Outgoing>,
+    ) -> Result<(), Error> {
+        use std::sync::mpsc::RecvTimeoutError;
         wire.write("LISTENING")?;
         let mut clock: Option<Instant> = None;
+        let mut sent: Option<world::Settings> = None;
         loop {
-            if clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY) {
+            // The owner's settings are read again at least every ping: a change reaches every
+            // game within one.
+            let settings = self.world_settings();
+            if clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY) || sent != Some(settings) {
                 if let Some(world) = self.world.get() {
-                    wire.write(&format!("EVENTS {}", world.event()?.token()?))?;
+                    wire.write(&format!("EVENTS {}", world.event(settings)?.token()?))?;
                 }
                 clock = Some(Instant::now());
+                sent = Some(settings);
             }
-            let next = match &pushed {
-                Some(pushed) => pushed.recv_timeout(push::PING_EVERY),
-                None => {
-                    thread::sleep(push::PING_EVERY);
-                    Err(RecvTimeoutError::Timeout)
-                }
-            };
+            let next = pushed.recv_timeout(push::PING_EVERY);
             match next {
                 Ok(resources::Outgoing::Events(tokens)) => {
                     wire.write(&format!("EVENTS {}", tokens.join(" ")))?
@@ -644,6 +721,14 @@ impl Shared {
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }
+    }
+
+    /// What the owner set for every game (population, telemetry), from the convars.
+    fn world_settings(&self) -> world::Settings {
+        self.convars
+            .read()
+            .map(|convars| world::Settings::from_convars(&convars))
+            .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
     }
 
     /// `BLOB <hash> <offset>`: a piece of a running resource's page.
@@ -775,6 +860,7 @@ impl Shared {
                 loaded: None,
                 waiting: Instant::now(),
                 motion: MotionCheck::default(),
+                viewer: views::Viewer::default(),
                 standing: Standing::default(),
                 profile,
                 account: signed.as_ref().map(|(_, _, account)| account.clone()),
@@ -849,6 +935,7 @@ impl Shared {
         seat.loaded = None;
         seat.waiting = Instant::now();
         seat.motion.restart();
+        seat.viewer.restart();
         if let Some(player) = lobby.players.get_mut(&id) {
             player.motion = None;
         }
@@ -923,53 +1010,9 @@ impl Shared {
             Some("DATAGRAM") if fields.next().is_none() => self
                 .datagram_port
                 .get()
-                .map(|port| format!("DATAGRAM 1 {port}"))
+                .map(|port| format!("DATAGRAM {} {port}", romevi_session::datagram::FORMAT))
                 .ok_or(Error::Resource),
             Some("POLL") if fields.next().is_none() => self.state(Some(member.id)),
-            Some("SYNC") => {
-                let epoch: u64 = parse_field(fields.next())?;
-                let motion = Motion::parse(&mut fields)?;
-                if fields.next().is_some() {
-                    return Err(Error::BadFrame);
-                }
-                // A ride or combat state the server does not believe is
-                // dropped; the pose itself is checked below.
-                let motion = Motion {
-                    transform: motion.transform.map(validate::sanitize),
-                    ..motion
-                };
-                let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-                let world = lobby.world_epoch;
-                let now = Instant::now();
-                let newer = lobby
-                    .players
-                    .get(&member.id)
-                    .ok_or(Error::BadFrame)?
-                    .motion
-                    .is_none_or(|old| motion.is_newer_than(old));
-                let open = newer && epoch == world;
-                // Only after this member reported the world loaded, and only
-                // motion that passes the server's checks.
-                let accepted = open
-                    && lobby.seats.get_mut(&member.id).is_some_and(|seat| {
-                        if seat.connection != member.connection
-                            || seat.loaded != Some(world)
-                            || (self.requires_spawn() && !seat.spawned)
-                        {
-                            return false;
-                        }
-                        seat.motion.accept(motion.transform, now)
-                    });
-                if accepted {
-                    let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
-                    player.motion = Some(motion);
-                    lobby.revision = lobby.revision.saturating_add(1);
-                    if let Some(pose) = motion.transform {
-                        lobby.observe(member.id, pose, now);
-                    }
-                }
-                self.encode_state(&lobby, Some(member.id))
-            }
             Some("LOADED") => {
                 let epoch: u64 = parse_field(fields.next())?;
                 // Only a game that ended its own story enters the world: every
@@ -1015,23 +1058,9 @@ impl Shared {
         self.encode_state(&lobby, viewer)
     }
 
-    /// Inspection sees every player's motion. A member sees other players'
-    /// motion only once it has loaded the current world, and only for
-    /// players near its own pose (`validate`); the others are listed without
-    /// motion.
-    fn encode_state(&self, lobby: &Lobby, viewer: Option<PlayerId>) -> Result<String, Error> {
+    /// The roster: every player by id and name. Their state travels in views (`sync`).
+    fn encode_state(&self, lobby: &Lobby, _viewer: Option<PlayerId>) -> Result<String, Error> {
         use std::fmt::Write as _;
-        let filter = viewer.map(|id| {
-            let loaded =
-                lobby.seats.get(&id).and_then(|seat| seat.loaded) == Some(lobby.world_epoch);
-            let pose = lobby
-                .players
-                .get(&id)
-                .and_then(|player| player.motion)
-                .and_then(|motion| motion.transform)
-                .filter(|_| loaded);
-            (id, pose)
-        });
         let mut frame = format!(
             "STATE {MODE} {} {} {}",
             lobby.revision,
@@ -1041,30 +1070,106 @@ impl Shared {
         for player in lobby.players.values() {
             write!(frame, " {}:{PLAYER_ROLE}:{}", player.id, player.name)
                 .map_err(|_| Error::BadFrame)?;
-            let visible = match filter {
-                None => true,
-                Some((id, _)) if id == player.id => true,
-                Some((_, pose)) => pose.is_some_and(|viewer| {
-                    player
-                        .motion
-                        .and_then(|motion| motion.transform)
-                        .is_some_and(|other| validate::within_interest(viewer, other))
-                }),
-            };
-            if let Some(motion) = player.motion.filter(|_| visible) {
-                // Health and wanted level as the server keeps them.
-                let standing = lobby.seats.get(&player.id).map(|seat| &seat.standing);
-                let transform = motion
-                    .transform
-                    .map(|pose| standing.map_or(pose, |standing| standing.apply(pose)));
-                Motion {
-                    transform,
-                    ..motion
-                }
-                .write(':', &mut frame)?;
-            }
         }
         Ok(frame)
+    }
+
+    /// The server's clock, in milliseconds since it started (wrapping): what views carry.
+    fn clock(&self) -> u32 {
+        self.started.elapsed().as_millis() as u32
+    }
+
+    /// A game's sync (its player's state, as bytes): checked and kept, and answered with the
+    /// view of the players near it. Only after the game reported the current world in free
+    /// roam (and, on a server that spawns, after its spawn) is its state taken and others shown
+    /// to it; a sample the motion checks refuse is not stored.
+    fn sync(&self, member: &Requester, bytes: &[u8]) -> Result<Vec<u8>, Error> {
+        if self.require_launcher.load(Ordering::Acquire) {
+            let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
+            let valid = lobby.seats.get(&member.id).is_some_and(|seat| {
+                seat.launcher
+                    .as_deref()
+                    .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
+            });
+            if !valid {
+                return Err(Error::Launcher);
+            }
+        }
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        self.expire_lobby(&mut lobby);
+        let world = lobby.world_epoch;
+        let now = Instant::now();
+        let requires_spawn = self.requires_spawn();
+        let seat = lobby
+            .seats
+            .get_mut(&member.id)
+            .filter(|seat| seat.connection == member.connection && seat.left.is_none())
+            .ok_or(Error::Key)?;
+        let sync = seat.viewer.read(bytes)?;
+        let entered = seat.loaded == Some(world) && (!requires_spawn || seat.spawned);
+        let transform = match sync.sample {
+            Some(sample) => Some(validate::sanitize(sample.unpack()?)),
+            None => None,
+        };
+        let motion = Motion {
+            sequence: sync.sequence,
+            transform,
+        };
+        let newer = lobby
+            .players
+            .get(&member.id)
+            .ok_or(Error::BadFrame)?
+            .motion
+            .is_none_or(|old| motion.is_newer_than(old));
+        let accepted = newer
+            && sync.epoch == world
+            && entered
+            && lobby
+                .seats
+                .get_mut(&member.id)
+                .is_some_and(|seat| seat.motion.accept(motion.transform, now));
+        let clock = self.clock();
+        let mut died = None;
+        if accepted {
+            let player = lobby.players.get_mut(&member.id).ok_or(Error::BadFrame)?;
+            player.motion = Some(motion);
+            if let Some(pose) = motion.transform
+                && let Some(seat) = lobby.seats.get_mut(&member.id)
+            {
+                died = seat.standing.observe(pose, now, clock);
+            }
+        }
+        // Others are shown only to a game in the world, from where it is.
+        let at = lobby
+            .pose(member.id)
+            .filter(|_| entered && sync.epoch == world);
+        let others: Vec<(PlayerId, Option<romevi_session::Transform>)> = lobby
+            .players
+            .values()
+            .filter(|player| player.id != member.id)
+            .map(|player| {
+                // Health as the server keeps it.
+                let standing = lobby.seats.get(&player.id).map(|seat| &seat.standing);
+                let pose = player
+                    .motion
+                    .and_then(|motion| motion.transform)
+                    .map(|pose| standing.map_or(pose, |standing| standing.apply(pose)));
+                (player.id, pose)
+            })
+            .collect();
+        let header = views::Header {
+            time: clock,
+            revision: lobby.revision,
+            epoch: world,
+        };
+        let seat = lobby.seats.get_mut(&member.id).ok_or(Error::Key)?;
+        let view = seat.viewer.view(at, &others, header, sync.ack);
+        drop(lobby);
+        // The player's own world killed them: the others' games and the resources are told.
+        if let Some(death) = died {
+            self.reported_death(member.id, death);
+        }
+        Ok(view)
     }
 }
 
@@ -1080,44 +1185,6 @@ impl Lobby {
             .get(&id)
             .and_then(|player| player.motion)
             .and_then(|motion| motion.transform)
-    }
-
-    /// Every member still in the server, with its pose.
-    fn wanted(&self) -> Vec<Wanted> {
-        self.seats
-            .iter()
-            .filter(|(_, seat)| seat.left.is_none())
-            .map(|(id, _)| Wanted {
-                id: *id,
-                pose: self.pose(*id),
-            })
-            .collect()
-    }
-
-    /// Take a member's accepted pose into its standing: its health, its
-    /// wanted level and the crimes it did with others near it.
-    fn observe(&mut self, id: PlayerId, pose: romevi_session::Transform, now: Instant) {
-        let members = self.wanted();
-        let Some(seat) = self.seats.get_mut(&id) else {
-            return;
-        };
-        let rose = seat.standing.observe(pose, now);
-        let wanted = seat.standing.wanted;
-        if rose {
-            // Crimes done together: those near who fought recently.
-            for member in &members {
-                let near = member
-                    .pose
-                    .is_some_and(|other| validate::distance(pose, other) <= fights::TOGETHER);
-                if member.id != id
-                    && near
-                    && let Some(seat) = self.seats.get_mut(&member.id)
-                    && seat.standing.fought_recently(now)
-                {
-                    seat.standing.raise(wanted, now);
-                }
-            }
-        }
     }
 
     /// Free a seat.

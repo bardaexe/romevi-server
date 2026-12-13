@@ -38,8 +38,8 @@ fn abi_runs_lua_events_and_rejects_bad_handles_and_packets() {
     );
 }
 
-/// A game that answers natives through the bridge, as `romevi-client` does: operation 0 with
-/// the native's hash, the checked arguments in, the results out.
+/// A game that answers natives through the bridge, as `romevi-client` does: operation 1 with
+/// the native's hash, the resource and the checked arguments in, the results (or why not) out.
 unsafe extern "C" fn game(
     operation: u32,
     hash: u64,
@@ -55,16 +55,25 @@ unsafe extern "C" fn game(
             std::slice::from_raw_parts_mut(output, capacity),
         )
     };
+    if operation != 1 {
+        return -1;
+    }
+    let input: serde_json::Value = serde_json::from_slice(input).unwrap();
+    let resource = input["resource"].as_str().unwrap();
+    assert!(["legacy", "hud"].contains(&resource), "{resource}");
     let table = romevi_session::natives::table();
-    let reply = match (operation, table.by_hash(hash).map(|native| native.name)) {
-        (0, Some("PLAYER_PED_ID")) => r#"["000000000000000000000000000000A1"]"#.to_owned(),
+    let reply = match table.by_hash(hash).map(|native| native.name) {
+        Some("PLAYER_PED_ID") => r#"["000000000000000000000000000000A1"]"#.to_owned(),
         // Coordinates of the entity it was asked about, so the test sees the argument arrive.
-        (0, Some("GET_ENTITY_COORDS")) => {
-            let args: Vec<serde_json::Value> = serde_json::from_slice(input).unwrap();
-            assert_eq!(args[0], "000000000000000000000000000000A1");
+        Some("GET_ENTITY_COORDS") => {
+            assert_eq!(input["args"][0], "000000000000000000000000000000A1");
             r#"[{"x":10.0,"y":20.0,"z":30.0}]"#.to_owned()
         }
-        _ => return -1,
+        // The game's reason, which names the native and the resource.
+        Some(name) => {
+            serde_json::json!({"error": format!("{name}: refused for {resource}")}).to_string()
+        }
+        None => return -1,
     };
     output[..reply.len()].copy_from_slice(reply.as_bytes());
     reply.len() as isize
@@ -97,12 +106,13 @@ fn a_fivem_client_script_runs_through_the_abi_with_the_game_s_natives() {
         output["events"][0]["args"],
         serde_json::json!([10.0, 4.0, 1, 3078201489u32])
     );
-    // A native the game refuses is the script's error, with the native's name.
+    // A native the game refuses is the script's error, with the game's reason, which names
+    // the native once.
     let (_, output) = submit(handle, r#"{"op":"event","name":"legacy:bad","args":[]}"#);
     assert!(
-        output["errors"][0]
-            .as_str()
-            .is_some_and(|error| error.contains("SET_ENTITY_HEADING")),
+        output["errors"][0].as_str().is_some_and(|error| error
+            .contains("SET_ENTITY_HEADING: refused for legacy")
+            && error.matches("SET_ENTITY_HEADING").count() == 1),
         "{output}"
     );
     romevi_script_destroy(handle);

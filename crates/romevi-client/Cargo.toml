@@ -27,6 +27,9 @@ hex.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+# Telemetry batches to the portal (telemetry.rs).
+ureq = "3"
+zstd = "0.14"
 
 # The pages' picture drawn into the game's frames (compose.rs).
 [target.'cfg(windows)'.dependencies]

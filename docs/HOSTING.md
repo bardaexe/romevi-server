@@ -79,6 +79,19 @@ spawn points are all resources. It gives them these:
   `set name "value"` lines from server.cfg and the console's `set`.
 - **Teleports.** `SetEntityCoords(source, x, y, z)` moves a player: the server orders
   their game to, and it does.
+- **Other players.** Each game sends its player's state 20 times a second (place,
+  movement, model, vehicle and seat, weapon, health, aim) and is sent the players within
+  250 m, as compact binary deltas. Each player near you appears in your game as a
+  stand-in that the game cannot hurt or push around on its own.
+- **The world.** Every game follows the server's clock and weather, has no police, and
+  has as many people and cars in the streets as you set:
+  `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
+  default, is the game's own density). On your server these replace each player's own
+  density setting. A change reaches every game within a few seconds.
+- **Telemetry.** Each player's game records what they do (positions, actions, shots, the
+  server's orders) and sends it straight to the ROME VI portal, where it is kept 90 days
+  for future anti-cheat work; it never passes through your server and you cannot read it.
+  `set telemetry off` turns it off on your server.
 - **Pages (NUI).** A resource's HTML page is drawn over each player's game, and its
   server script talks to it: `SendNUIMessage(player, data)`,
   `SetNuiFocus(player, hasFocus, hasCursor)`, `RegisterNUICallback(name, handler)`.
@@ -95,9 +108,57 @@ spawn points are all resources. It gives them these:
 
 Event names starting `romevi:` belong to the server.
 
-Players cannot hurt each other through the server. Games do not report hits to it
-(protocol 12 removed that), so the server applies no damage between players: what one
-player's game does to another player's character stays in that game.
+### Fights between players
+
+The server is the referee. A player's game reports each shot or blow with what it hit; the
+server judges the hit against where the target was when the shooter saw it, looking back at
+most `hit_rewind_ms` (200 by default, at most 1000), so a shooter on a slow connection is not
+punished for it within that limit. It takes the damage from its weapon table, applies your
+rules, lowers the health it keeps and orders every game concerned to show it. At zero the
+player is dead until a resource spawns them again (`SpawnPlayer`). A game never names an amount,
+and a stand-in cannot be hurt in the game that shows it.
+
+```cfg
+set hit_rewind_ms 200
+```
+
+The weapon table gives each hit points of a 100-point health bar (scaled to the victim's own
+maximum): unarmed 8, melee 20, pistol 25, revolver 45, SMG 18, shotgun 60, assault rifle 25,
+tactical rifle 30, sniper 90, machine gun 22, launcher 100, thrown 50, special 30, and 20 for a
+weapon it does not know. Fists and melee weapons reach 3.5 m.
+
+What resources set, from a server script:
+
+| Function | Does |
+|---|---|
+| `SetWeaponDamage(weapon, points)` | A weapon's damage in points of 100 (0 to 1000); `nil` goes back to the table. `weapon` is its key or its `WEAPONSPEC_` name |
+| `SetFriendlyFire(enabled)` | Whether players on the same team hurt each other (on by default) |
+| `SetPlayerTeam(player, team)` | A player's team (a name); `nil` for none |
+| `AddSafeZone(name, x, y, z, radius)` | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
+| `RemoveSafeZone(name)` | Removes it |
+| `GetPlayerHealth(player)` | The health the server keeps, in the game's units |
+
+And what they hear, with `source` the player hurt:
+
+| Event | Data |
+|---|---|
+| `romevi:playerDamaged` | `{attacker, weapon, damage, health, bone}` |
+| `romevi:playerDied` | `{killer, weapon}`; `killer` is `nil` when the player's own world killed them (a fall, drowning), or the last player who hit them in the 10 seconds before |
+
+`examples/resources/[examples]/arena` is a team deathmatch on these: two teams, a safe zone at
+each spawn, friendly fire off, a stronger revolver, and respawns five seconds after a death.
+
+The checks are sanity, not anti-cheat: the hit point must be near the target then, the shot's
+ray must pass near it and leave near the shooter, a blow must land within reach, and no game
+may shoot more than 30 times a second. Walls are not checked.
+
+Still being finished: the games do not report their hits yet (that waits for the engine
+hooks), so players can be hurt only once that is in.
+
+**Which games and servers talk.** A game and a server talk only when both speak the same
+protocol: this server speaks protocol 14 (players' state as binary views, `romevi:world`
+schema 2). Protocols 12 and 13 were never released; a game of protocol 13 or older is
+refused at the join with `ERROR version`, and so is a newer one.
 
 ## On a Linux machine (systemd)
 
@@ -632,6 +693,11 @@ end, false)
   an error in your script naming the parameter. Numbers, `true`/`false`, strings. A `Vector3`
   is three numbers in a row or a table with `x`, `y`, `z`; a `Hash` may be its name
   (`'adder'`); arguments left off the end are zero.
+- **Numbers are 32 bits.** For an `int`, an `Any` or a handle (`Blip`, `Cam`, …) the game
+  takes the low 32 bits of the number and drops the rest (`-1` is still `-1`). A model key
+  (`Hash64`: `REQUEST_MODEL`, `HAS_MODEL_LOADED` and the other 15) keeps all 64 bits, as
+  `GET_ENTITY_MODEL` gives it. A number that the player's game finds pointing into memory in
+  use is refused with an error naming the native, the parameter and your resource.
 - **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game: a native
   gives you a handle (a string of 32 hex digits) that you hand to the next native, in the
   same player's game. No entity is `nil`. A handle means nothing in another player's game.
@@ -639,7 +705,8 @@ end, false)
   that returns nothing gives nothing.
 - **Pointers.** Where a native takes a pointer, give a string, or `NativeOut(kind)` for one
   it fills (left off the end, the game makes room by itself). A script never passes an
-  address, so it cannot aim a native at memory of its choosing.
+  address, so it cannot aim a native at memory of its choosing: a number cannot be one
+  either, since the game keeps the memory a 32-bit number could reach empty.
 - **It is not instant.** The call travels to the player's game, runs on its next frame and
   the answer travels back: up to about half a second, and 10 seconds at most before
   `AwaitNative` gives up (the player left, or their game is still loading). Do not ask every
@@ -655,6 +722,10 @@ end, false)
   everything: a native that never returns, overflows the stack or damages the game's
   memory without faulting is not caught, and one stopped half-way may leave the game in
   a state it does not recover from. The two natives known to always crash are refused.
+  The memory a call is given in the game is fixed and emptied after every call, so a long
+  session does not wear it down; were it ever to run out (a bug in ROME VI), the player's
+  game closes rather than drop calls, and the console logs which resource and native it was
+  running.
   Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
   after that.
 
@@ -827,11 +898,11 @@ and the fights between players' worlds (hostiles, hits, whose game runs the
 police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
 
-`endpoint_add_udp` enables authenticated, sequenced movement datagrams on the
-specified UDP port. The client negotiates this lane over TCP; its session
+`endpoint_add_udp` enables authenticated, sequenced datagrams for players' state
+(their games' syncs and the server's views) on the specified UDP port. The client negotiates this lane over TCP; its session
 credential authenticates packets and its TCP peer IP pins the source.
 Reconnect rotates the credential. Individual packets stay under 1200 bytes;
-larger snapshots are bounded fragments, and incomplete/old frames are discarded.
+larger views are bounded fragments, and incomplete/old frames are discarded.
 Sending backs off with delay/loss, and a three-second outage restores the reliable
 fallback. Login, resources, events, pages, character saves and economy remain on
 TCP; what the server sends a player on its own (events, page messages, natives)

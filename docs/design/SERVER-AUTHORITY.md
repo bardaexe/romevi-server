@@ -1,8 +1,9 @@
 # Server authority: the server manages, the games simulate
 
-Status: decided by the project owner on 2026-12-13. Nothing here is built. This replaces the
-first version of this page (commit 6e13172), which had the server check and model far more
-than it needs to.
+Status: decided by the project owner on 2026-12-13. Phase 0 is built (protocol 14), and phase
+1's server side with the game's orders; the game's hit reports wait for the engine hooks (see
+"Built" under section 7). Nothing after phase 1 is built. This replaces the first version of this page
+(commit 6e13172), which had the server check and model far more than it needs to.
 
 The owner's requirement: "the server needs to own everything including their players, their
 inputs, vehicles, hit registration, explosions, etc... (everything that the game offers that
@@ -290,6 +291,24 @@ Scope and order only. Each phase is playable by itself.
 | 3. Explosions, projectiles, fire | Use grenades, rockets and fire against each other; destroy vehicles | Explosions issued by the server with damage from distance; projectiles by launch and detonation; fire by order | Partly (projectiles) |
 | 4. Resource-created NPCs and objects | Meet NPCs and objects that resources create | Peds with tasks, simulated by the nearest game; objects, doors, pickups | Yes |
 | 5. Shared streets and scaling | See the same pedestrians and traffic; play with more players | Ambient population as registry entities; a grid for interest; raising `MAX_PLAYERS` | Yes, most of all |
+
+**Built.** Phase 0, as protocol 14: the game's full state (`romevi-client/src/local.rs`),
+binary views with deltas and interest (`romevi-session/src/state.rs`,
+`romevi-server/src/views.rs`; players enter at 250 m and leave at 275 m, pair by pair),
+interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
+creation natives (`romevi-game/src/spawn.rs`, `romevi-client/src/others.rs`), clock, weather,
+population convars and police off (`romevi-client/src/world.rs`), and telemetry to the portal
+(`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
+the game: see `docs/framework/README.md` and GAME.md.
+
+Phase 1, server side: position history by the server's clock (which every view carries, so a
+game's report names what it was showing), the shot packet (`fight.shot`), the hit-rewind rule
+with `hit_rewind_ms`, the weapon table (`romevi-server/src/fights/weapons.rs`), the resources'
+rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
+damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
+`romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
+the respawn resurrects (`romevi-client/src/fight.rs`). Waiting: the game's hit reports, which
+the engine hooks feed (branch `game-hooks`).
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

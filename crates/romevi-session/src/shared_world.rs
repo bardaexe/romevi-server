@@ -1,27 +1,51 @@
+//! The server's world settings as a game holds them: the clock, the weather, how full the
+//! streets are and whether the game sends telemetry. They arrive as the event `romevi:world`
+//! (schema 2) when the push stream opens, every minute, and when the server's settings change.
 use crate::{Error, resource::Event};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+/// The most a population setting may scale the game's own density.
+pub const MAX_POPULATION: f32 = 1.5;
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Environment {
     pub schema: u32,
     pub id: String,
+    /// The time of day, in seconds after midnight.
     pub seconds: u32,
+    /// The game's weather key; 0 leaves the game's own weather.
     pub weather: u32,
     pub revision: u64,
+    /// Pedestrians, 0 (none) to [`MAX_POPULATION`]; 1 is the game's own density.
+    pub crowd: f32,
+    /// Moving and parked vehicles, as `crowd`.
+    pub traffic: f32,
+    /// Whether the game sends telemetry to the portal (the server owner may only turn it off).
+    pub telemetry: bool,
 }
 impl Environment {
     pub fn parse(value: &serde_json::Value) -> Result<Self, Error> {
         let state: Self = serde_json::from_value(value.clone()).map_err(|_| Error::BadFrame)?;
-        if state.schema != 1
+        if state.schema != 2
             || state.id.len() != 32
             || !state.id.bytes().all(|byte| byte.is_ascii_hexdigit())
             || state.seconds >= 86400
+            || !state.crowd.is_finite()
+            || !state.traffic.is_finite()
         {
             return Err(Error::BadFrame);
         }
         Ok(state)
+    }
+
+    /// The population settings, clamped to 0 to [`MAX_POPULATION`]: pedestrians, vehicles.
+    pub fn population(&self) -> (f32, f32) {
+        (
+            self.crowd.clamp(0.0, MAX_POPULATION),
+            self.traffic.clamp(0.0, MAX_POPULATION),
+        )
     }
 }
 static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
@@ -52,8 +76,12 @@ pub fn receive(events: &[Event]) -> Result<(), Error> {
 mod tests {
     use super::*;
     #[test]
-    fn rejects_solo_or_malformed_clock_data() {
-        assert!(Environment::parse(&serde_json::json!({"schema":1,"id":"a".repeat(32),"seconds":86400,"weather":0,"revision":1})).is_err());
+    fn rejects_old_or_malformed_world_data_and_clamps_population() {
+        let good = serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":10,"weather":0,"revision":1,"crowd":3.0,"traffic":-1.0,"telemetry":true});
+        assert_eq!(Environment::parse(&good).unwrap().population(), (1.5, 0.0));
+        assert!(Environment::parse(&serde_json::json!({"schema":2,"id":"a".repeat(32),"seconds":86400,"weather":0,"revision":1,"crowd":1.0,"traffic":1.0,"telemetry":true})).is_err());
+        // Schema 1 (protocol 13) had no population or telemetry.
+        assert!(Environment::parse(&serde_json::json!({"schema":1,"id":"a".repeat(32),"seconds":0,"weather":0,"revision":1})).is_err());
     }
 }
 #[cfg(test)]
@@ -63,11 +91,14 @@ mod contention_tests {
     fn a_network_update_does_not_make_the_current_world_disappear() {
         // Given a valid world while its network update holds the metadata lock.
         let expected = Environment {
-            schema: 1,
+            schema: 2,
             id: "a".repeat(32),
             seconds: 0,
             weather: 0,
             revision: 1,
+            crowd: 1.0,
+            traffic: 1.0,
+            telemetry: true,
         };
         let mut update = ENVIRONMENT.lock().unwrap();
         *update = Some(expected.clone());

@@ -178,6 +178,7 @@ fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
     impl Game for Fake {
         fn invoke(
             &self,
+            _: &str,
             hash: u64,
             args: Vec<serde_json::Value>,
         ) -> Result<Vec<serde_json::Value>, String> {

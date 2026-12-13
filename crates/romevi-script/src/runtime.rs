@@ -66,6 +66,9 @@ pub struct ScriptPlayer {
     /// The portal account they signed in with: `account:<id>` among their identifiers, and
     /// the principal `identifier.account:<id>`.
     pub account: Option<String>,
+    /// Their health as the server keeps it, in the game's units; absent until their game
+    /// reported it.
+    pub health: Option<f32>,
 }
 
 impl ScriptPlayer {
@@ -81,6 +84,24 @@ impl ScriptPlayer {
             )
             .collect()
     }
+}
+
+/// What a resource sets for fights between players; the server's referee applies it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "rule", rename_all = "snake_case")]
+pub enum FightRule {
+    /// A weapon's damage in points of a 100-point bar; none: the server's table again.
+    WeaponDamage { weapon: u32, damage: Option<f32> },
+    /// Whether players on the same team hurt each other (on by default).
+    FriendlyFire { enabled: bool },
+    /// The player's team; none: no team.
+    Team { player: u64, team: Option<String> },
+    /// A safe zone: a circle on the ground, any height; no radius removes it.
+    SafeZone {
+        name: String,
+        center: [f32; 3],
+        radius: Option<f32>,
+    },
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -114,6 +135,9 @@ pub enum Outbound {
     Despawn {
         player: u64,
     },
+    /// A rule for fights between players (`SetWeaponDamage`, `SetFriendlyFire`,
+    /// `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`).
+    Fight(FightRule),
     /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow;
     /// with a `player`, run as that player (what they typed in the resource's page).
     Command {
@@ -141,6 +165,8 @@ pub enum Outbound {
         id: u64,
         hash: u64,
         args: Vec<serde_json::Value>,
+        /// The resource whose script asked.
+        resource: String,
     },
     /// What a `RegisterNUICallback` handler answered the page with.
     NuiReply {
@@ -191,9 +217,10 @@ pub enum Outbound {
 /// The game a client-side script runs in: how its natives get there.
 pub trait Game: Send + Sync {
     /// Run the native registered as `hash` with arguments in the wire's form
-    /// (`romevi_session::natives::prepare`); what it returned.
+    /// (`romevi_session::natives::prepare`), for a script of `resource`; what it returned.
     fn invoke(
         &self,
+        resource: &str,
         hash: u64,
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String>;
@@ -919,6 +946,7 @@ mod lifecycle_tests {
             dead: None,
             admin: false,
             account: None,
+            health: None,
         }]);
         let refused = runtime.command(0, "heal 9", true).unwrap_err();
         assert!(

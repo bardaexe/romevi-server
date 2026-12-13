@@ -10,19 +10,27 @@
 //!
 //! | Type | JSON |
 //! |---|---|
-//! | `int`, handles, `Any` | an integer (`Any` also takes a fraction, as a float) |
+//! | `int`, handles, `Any` | an integer, cut to its low 32 bits (`Any` also takes a fraction, as a float, or a string) |
 //! | `BOOL` | `true` or `false` |
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
+//! | `Hash64` (model keys) | an integer, all 64 bits |
 //! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
 //!
-//! The server never sends an address: a pointer parameter is only ever a string or a buffer
-//! the game makes itself, so a script cannot aim a native at memory of its choosing.
+//! The server never sends an address. A pointer parameter is only ever a string or a buffer
+//! the game makes itself, in the call's own memory ([`Scratch`]); a number a script gives for
+//! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below
+//! 4 GiB empty and refuses a number that points into what is there anyway
+//! ([`Call::numbers`]). Only model keys (`Hash64`) and entity references keep all their bits.
+mod scratch;
+
+pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
+
 use serde_json::{Value, json};
-use std::{collections::HashMap, ffi::CString, sync::LazyLock};
+use std::{collections::HashMap, ptr::NonNull, sync::LazyLock};
 
 /// What a parameter or a result is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +43,8 @@ pub enum Kind {
     Float,
     /// A 32-bit name hash (joaat).
     Hash,
+    /// A 64-bit model key (`Hash64`): one cell, every bit of it.
+    Hash64,
     /// A script reference to an entity: two cells.
     Guid,
     /// Three floats in two cells.
@@ -64,6 +74,7 @@ impl Kind {
             "float" => Self::Float,
             "int" => Self::Int32,
             "Hash" | "Hash32" => Self::Hash,
+            "Hash64" => Self::Hash64,
             "Vector3" => Self::Vector,
             "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => Self::Guid,
             "const char*" => Self::Text,
@@ -409,7 +420,7 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
             }
             // Left off the end: each kind's zero.
             (kind, None) => match kind {
-                Kind::Int | Kind::Int32 | Kind::Hash => json!(0),
+                Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(0),
                 Kind::Bool => json!(false),
                 Kind::Float => json!(0.0),
                 Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
@@ -425,10 +436,16 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
                     json!(number.as_f64().unwrap_or(0.0))
                 }
                 Value::String(_) if parameter.written == "Any" => text(native, index, value)?,
+                // A one-cell number is 32 bits: what is above them is not sent.
                 _ => json!(
-                    whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as i64
+                    whole(&value).ok_or_else(|| mistake(native, index, "a whole number"))? as u32
                 ),
             },
+            Kind::Hash64 => json!(whole(&value).ok_or_else(|| mistake(
+                native,
+                index,
+                "a model key (a number)"
+            ))? as i64),
             Kind::Bool => match &value {
                 Value::Bool(_) => value,
                 Value::Null => json!(false),
@@ -497,31 +514,70 @@ fn text(native: &Native, index: usize, value: Value) -> Result<Value, String> {
     }
 }
 
-/// Sixteen-byte aligned cells, as the game's vector stores need.
-struct Buffer(Vec<u128>);
+/// Argument cells a call has: more than any native of this build takes. A native that reads
+/// past its own arguments reads zeros.
+pub const CALL_CELLS: usize = 64;
+/// Buffers one call can have: more than any native has pointer parameters.
+const MAX_OUTS: usize = 8;
 
-impl Buffer {
-    fn new(cells: usize) -> Self {
-        Self(vec![0; cells.div_ceil(2)])
-    }
+/// Why a call could not be laid out.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum Failure {
+    /// What was given is not what the native takes; the message names the native.
+    #[error("{0}")]
+    Refused(String),
+    /// The call's memory ran out. Never expected ([`SCRATCH_BYTES`] fits every native); the
+    /// game ends on it rather than drop calls.
+    #[error("{0}")]
+    Exhausted(#[from] Exhausted),
+}
 
-    fn address(&mut self) -> u64 {
-        self.0.as_mut_ptr() as u64
-    }
-
-    fn cell(&self, index: usize) -> u64 {
-        (self.0[index / 2] >> (64 * (index % 2))) as u64
+impl From<String> for Failure {
+    fn from(refusal: String) -> Self {
+        Self::Refused(refusal)
     }
 }
 
-/// A native's arguments laid out for its handler, with the memory its pointers point into.
-pub struct Call {
-    /// The argument cells, in order.
-    pub cells: Vec<u64>,
-    result: Option<Kind>,
-    result_cells: usize,
-    outs: Vec<(Out, Buffer)>,
-    _texts: Vec<CString>,
+impl Native {
+    /// The most scratch memory a call of this native can take: the cells, every parameter
+    /// that can be a string a string at its longest, every other pointer a buffer.
+    pub fn scratch_bytes(&self) -> usize {
+        let block = |bytes: usize| bytes.max(1).next_multiple_of(ALIGN);
+        let text = block(MAX_TEXT + 1);
+        block((CALL_CELLS + RESULT_CELLS) * 8)
+            + self
+                .parameters
+                .iter()
+                .map(|parameter| match parameter.kind {
+                    Kind::Text => text,
+                    Kind::Pointer(_) => text.max(block(OUT_CELLS * 8)),
+                    Kind::Int if parameter.written == "Any" => text,
+                    _ => 0,
+                })
+                .sum::<usize>()
+    }
+}
+
+/// A native's arguments laid out for its handler, with the memory its pointers point into, all
+/// in the call's [`Scratch`]. Dropping the call gives that memory back, wiped.
+pub struct Call<'a> {
+    native: &'a Native,
+    scratch: &'a mut Scratch,
+    /// [`CALL_CELLS`] argument cells, then [`RESULT_CELLS`] result cells.
+    args: NonNull<u64>,
+    results: NonNull<u64>,
+    /// The argument cells filled.
+    count: usize,
+    /// A bit per argument cell that holds a number a script gave.
+    numbers: u64,
+    /// The buffers the native writes into, and what was asked of each, in parameter order.
+    outs: [Option<(NonNull<u64>, Out)>; MAX_OUTS],
+}
+
+impl Drop for Call<'_> {
+    fn drop(&mut self) {
+        self.scratch.reset();
+    }
 }
 
 fn float(value: f32) -> u64 {
@@ -532,58 +588,179 @@ fn as_float(cell: u64) -> f64 {
     f64::from(f32::from_bits(cell as u32))
 }
 
-/// Lay out wire arguments (see [`prepare`]) for `native`'s handler. Nothing is taken on trust:
-/// a value of the wrong kind is refused, and no cell is ever an address the server chose.
-pub fn marshal(native: &Native, args: &[Value]) -> Result<Call, String> {
+impl Call<'_> {
+    fn push(&mut self, cell: u64) {
+        assert!(self.count < CALL_CELLS, "a native's cells fit a call");
+        // SAFETY: `args` is `CALL_CELLS` cells of the scratch, and `count` is below that.
+        unsafe { self.args.add(self.count).write(cell) };
+        self.count += 1;
+    }
+
+    /// A number a script gave: 32 bits of it, marked for [`Call::numbers`].
+    fn push_number(&mut self, number: u32) {
+        self.numbers |= 1 << self.count;
+        self.push(u64::from(number));
+    }
+
+    /// A copy of `text`, NUL-terminated, in the scratch: its address.
+    fn text(&mut self, text: &str) -> Result<u64, Failure> {
+        let block = self.scratch.take(text.len() + 1)?;
+        // SAFETY: the block is `len + 1` zeroed bytes of the scratch; the NUL is already there.
+        unsafe {
+            block
+                .as_ptr()
+                .copy_from_nonoverlapping(text.as_ptr(), text.len())
+        };
+        Ok(block.as_ptr() as u64)
+    }
+
+    /// A zeroed buffer for the native to write into: its address.
+    fn buffer(&mut self, wanted: Out) -> Result<u64, Failure> {
+        let block = self.scratch.take(OUT_CELLS * 8)?.cast::<u64>();
+        let free = self
+            .outs
+            .iter_mut()
+            .find(|out| out.is_none())
+            .ok_or_else(|| format!("{} has more buffers than a call has", self.native.name))?;
+        *free = Some((block, wanted));
+        Ok(block.as_ptr() as u64)
+    }
+
+    /// The argument cells, in order.
+    pub fn cells(&self) -> &[u64] {
+        // SAFETY: the first `count` of the call's argument cells are written.
+        unsafe { std::slice::from_raw_parts(self.args.as_ptr(), self.count) }
+    }
+
+    /// The numbers a script gave for one-cell `int`, `Any` and handle parameters, as the
+    /// native gets them: the parameter's index (from 0) and its 32 bits. Strings and buffers
+    /// ROME VI made are not among them; nor are hashes, model keys and entities.
+    pub fn numbers(&self) -> impl Iterator<Item = (usize, u32)> + '_ {
+        let cells = self.cells();
+        let mut cell = 0;
+        self.native
+            .parameters
+            .iter()
+            .enumerate()
+            .filter_map(move |(index, parameter)| {
+                let at = cell;
+                cell += parameter.kind.cells();
+                (self.numbers & (1 << at) != 0).then(|| (index, cells[at] as u32))
+            })
+    }
+
+    /// For the handler: all [`CALL_CELLS`] argument cells (those past the native's own are
+    /// zero), how many are the native's, and the result cells. Both are aligned to 16 bytes
+    /// and live in the scratch until the call is dropped.
+    pub fn buffers(&mut self) -> (&mut [u64; CALL_CELLS], usize, &mut [u64; RESULT_CELLS]) {
+        // SAFETY: two disjoint, aligned runs of the scratch the call holds for its life.
+        unsafe {
+            (
+                &mut *self.args.as_ptr().cast::<[u64; CALL_CELLS]>(),
+                self.count,
+                &mut *self.results.as_ptr().cast::<[u64; RESULT_CELLS]>(),
+            )
+        }
+    }
+
+    /// What the call gave: the native's result (none for `void`; several for a native that
+    /// returns more than one vector), then each buffer it wrote into, in parameter order.
+    pub fn results(&self) -> Vec<Value> {
+        // SAFETY: the call's result cells, aligned and live.
+        let cells = unsafe { &*self.results.as_ptr().cast::<[u64; RESULT_CELLS]>() };
+        let mut results = Vec::new();
+        if let Some(kind) = self.native.result {
+            let each = kind.cells();
+            if self.native.result_cells == each {
+                results.push(read(kind, cells));
+            } else {
+                // `Vector3/4` is two vectors; `Any[3]` three whole numbers.
+                for chunk in cells[..self.native.result_cells].chunks_exact(each) {
+                    results.push(read(kind, chunk));
+                }
+            }
+        }
+        for (buffer, wanted) in self.outs.iter().flatten() {
+            // SAFETY: the buffer is `OUT_CELLS` cells of the scratch, held by the call.
+            let buffer = unsafe { std::slice::from_raw_parts(buffer.as_ptr(), OUT_CELLS) };
+            let cells = [buffer[0], buffer[1]];
+            results.push(match wanted {
+                Out::Kind(Pointee::Int | Pointee::Unknown) => read(Kind::Int32, &cells),
+                Out::Kind(Pointee::Bool) => read(Kind::Bool, &cells),
+                Out::Kind(Pointee::Float) => read(Kind::Float, &cells),
+                Out::Kind(Pointee::Guid) => read(Kind::Guid, &cells),
+                Out::Kind(Pointee::Vector) => read(Kind::Vector, &cells),
+                Out::Cells(count) => {
+                    Value::Array(buffer[..*count].iter().map(|c| json!(*c as i64)).collect())
+                }
+            });
+        }
+        results
+    }
+}
+
+/// Lay out wire arguments (see [`prepare`]) for `native`'s handler, in `scratch`. Nothing is
+/// taken on trust: a value of the wrong kind is refused, a number a script gave is cut to the
+/// 32 bits of its cell, and no cell is ever an address the server chose.
+pub fn marshal<'a>(
+    native: &'a Native,
+    args: &[Value],
+    scratch: &'a mut Scratch,
+) -> Result<Call<'a>, Failure> {
     if let Some(refusal) = native.refusal() {
-        return Err(refusal);
+        return Err(refusal.into());
     }
     if args.len() != native.parameters.len() {
         return Err(format!(
             "{} takes {} arguments",
             native.name,
             native.parameters.len()
-        ));
+        )
+        .into());
     }
+    if native.cells() > CALL_CELLS {
+        return Err(format!("{} takes more cells than a call has", native.name).into());
+    }
+    let cells = scratch.take((CALL_CELLS + RESULT_CELLS) * 8)?.cast::<u64>();
+    // From here on, an early return drops the call, which gives the scratch back.
     let mut call = Call {
-        cells: Vec::with_capacity(native.cells()),
-        result: native.result,
-        result_cells: native.result_cells,
-        outs: Vec::new(),
-        _texts: Vec::new(),
+        native,
+        scratch,
+        args: cells,
+        // SAFETY: the block holds `CALL_CELLS + RESULT_CELLS` cells.
+        results: unsafe { cells.add(CALL_CELLS) },
+        count: 0,
+        numbers: 0,
+        outs: [None; MAX_OUTS],
     };
     for (index, (parameter, value)) in native.parameters.iter().zip(args).enumerate() {
-        let wrong = || mistake(native, index, "another kind of value");
-        let string = |call: &mut Call, text: &str| -> Result<u64, String> {
-            if text.len() > MAX_TEXT {
+        let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
+        let string = |call: &mut Call, text: &str| -> Result<u64, Failure> {
+            if text.len() > MAX_TEXT || text.contains('\0') {
                 return Err(wrong());
             }
-            let text = CString::new(text).map_err(|_| wrong())?;
-            // The CString's bytes are on the heap: moving it into the list keeps the address.
-            let address = text.as_ptr() as u64;
-            call._texts.push(text);
-            Ok(address)
+            call.text(text)
         };
         match parameter.kind {
             Kind::Int | Kind::Int32 => match value {
                 Value::String(text) if parameter.written == "Any" => {
                     let address = string(&mut call, text)?;
-                    call.cells.push(address);
+                    call.push(address);
                 }
                 Value::Number(number) if parameter.written == "Any" && whole(value).is_none() => {
-                    call.cells
-                        .push(float(number.as_f64().ok_or_else(wrong)? as f32));
+                    let number = number.as_f64().ok_or_else(wrong)?;
+                    call.push_number((number as f32).to_bits());
                 }
-                Value::Number(_) => call.cells.push(whole(value).ok_or_else(wrong)?),
+                Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
                 _ => return Err(wrong()),
             },
-            Kind::Bool => call
-                .cells
-                .push(u64::from(value.as_bool().ok_or_else(wrong)?)),
-            Kind::Float => call
-                .cells
-                .push(float(value.as_f64().ok_or_else(wrong)? as f32)),
-            Kind::Hash => call.cells.push(
+            Kind::Hash64 => match value {
+                Value::Number(_) => call.push(whole(value).ok_or_else(wrong)?),
+                _ => return Err(wrong()),
+            },
+            Kind::Bool => call.push(u64::from(value.as_bool().ok_or_else(wrong)?)),
+            Kind::Float => call.push(float(value.as_f64().ok_or_else(wrong)? as f32)),
+            Kind::Hash => call.push(
                 value
                     .as_u64()
                     .and_then(|hash| u32::try_from(hash).ok())
@@ -595,28 +772,27 @@ pub fn marshal(native: &Native, args: &[Value]) -> Result<Call, String> {
                     Value::Null | Value::String(_) => guid(value).ok_or_else(wrong)?,
                     _ => return Err(wrong()),
                 };
-                call.cells.push(guid as u64);
-                call.cells.push((guid >> 64) as u64);
+                call.push(guid as u64);
+                call.push((guid >> 64) as u64);
             }
             Kind::Vector => {
                 let [x, y, z] = vector(value).ok_or_else(wrong)?;
-                call.cells.push(float(x) | (float(y) << 32));
-                call.cells.push(float(z));
+                call.push(float(x) | (float(y) << 32));
+                call.push(float(z));
             }
             Kind::Text => {
                 let address = string(&mut call, value.as_str().ok_or_else(wrong)?)?;
-                call.cells.push(address);
+                call.push(address);
             }
             Kind::Pointer(declared) => match value {
                 Value::String(text) => {
                     let address = string(&mut call, text)?;
-                    call.cells.push(address);
+                    call.push(address);
                 }
                 _ => {
                     let wanted = out(value, declared)?.ok_or_else(wrong)?;
-                    let mut buffer = Buffer::new(OUT_CELLS);
-                    call.cells.push(buffer.address());
-                    call.outs.push((wanted, buffer));
+                    let address = call.buffer(wanted)?;
+                    call.push(address);
                 }
             },
         }
@@ -641,40 +817,7 @@ fn read(kind: Kind, cells: &[u64]) -> Value {
         }),
         // A pointer the game gave back means nothing to the server.
         Kind::Text | Kind::Pointer(_) => json!(cells[0] != 0),
-        Kind::Int => json!(cells[0] as i64),
-    }
-}
-
-impl Call {
-    /// What the call gave: the native's result (none for `void`; several for a native that
-    /// returns more than one vector), then each buffer it wrote into, in parameter order.
-    pub fn results(&self, cells: &[u64; RESULT_CELLS]) -> Vec<Value> {
-        let mut results = Vec::new();
-        if let Some(kind) = self.result {
-            let each = kind.cells();
-            if self.result_cells == each {
-                results.push(read(kind, cells));
-            } else {
-                // `Vector3/4` is two vectors; `Any[3]` three whole numbers.
-                for chunk in cells[..self.result_cells].chunks_exact(each) {
-                    results.push(read(kind, chunk));
-                }
-            }
-        }
-        for (wanted, buffer) in &self.outs {
-            let cells = [buffer.cell(0), buffer.cell(1)];
-            results.push(match wanted {
-                Out::Kind(Pointee::Int | Pointee::Unknown) => read(Kind::Int32, &cells),
-                Out::Kind(Pointee::Bool) => read(Kind::Bool, &cells),
-                Out::Kind(Pointee::Float) => read(Kind::Float, &cells),
-                Out::Kind(Pointee::Guid) => read(Kind::Guid, &cells),
-                Out::Kind(Pointee::Vector) => read(Kind::Vector, &cells),
-                Out::Cells(count) => {
-                    Value::Array((0..*count).map(|i| json!(buffer.cell(i) as i64)).collect())
-                }
-            });
-        }
-        results
+        Kind::Int | Kind::Hash64 => json!(cells[0] as i64),
     }
 }
 
@@ -728,9 +871,16 @@ mod tests {
         assert_eq!(joaat(""), 0);
     }
 
+    /// What `call` gives when the native filled its result cells with `cells`.
+    fn results_of(call: &mut Call, cells: [u64; RESULT_CELLS]) -> Vec<Value> {
+        *call.buffers().2 = cells;
+        call.results()
+    }
+
     #[test]
     fn a_script_s_arguments_are_checked_and_laid_out_as_the_game_expects() {
         let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         // (Entity, Vector3, BOOL, BOOL, BOOL, float): 2 + 2 + 3 + 1 cells.
         let native = table.find("SetEntityCoordsNoOffset").unwrap();
         let entity = "000000000000000A000000000000000B";
@@ -759,9 +909,9 @@ mod tests {
                 json!(1.0)
             ]
         );
-        let call = marshal(native, &wire).unwrap();
+        let mut call = marshal(native, &wire, &mut scratch).unwrap();
         assert_eq!(
-            call.cells,
+            call.cells(),
             [
                 0xB,
                 0xA,
@@ -773,7 +923,16 @@ mod tests {
                 u64::from(1.0f32.to_bits()),
             ]
         );
-        assert_eq!(call.cells.len(), native.cells());
+        assert_eq!(call.cells().len(), native.cells());
+        // The handler gets every cell of the call, the unused ones zero, aligned for vectors.
+        let (args, count, results) = call.buffers();
+        assert_eq!(count, 8);
+        assert!(args[8..].iter().all(|cell| *cell == 0));
+        assert_eq!(args.as_ptr() as usize % 16, 0);
+        assert_eq!(results.as_ptr() as usize % 16, 0);
+        assert_eq!(call.numbers().count(), 0);
+        drop(call);
+        assert_eq!(scratch.used(), 0, "a call gives its memory back");
         // A vector may also be a table; an entity nil.
         let again = prepare(
             native,
@@ -806,16 +965,128 @@ mod tests {
         );
         let error = prepare(native, &[json!(12), json!(1), json!(2), json!(3)]).unwrap_err();
         assert!(error.contains("argument 1 (`Entity entity`)"), "{error}");
-        // The game trusts nothing the server sends either.
-        assert!(marshal(native, &wire[..5]).is_err());
+        // The game trusts nothing the server sends either, and a refusal gives the memory back.
+        assert!(marshal(native, &wire[..5], &mut scratch).is_err());
         let mut forged = wire.clone();
         forged[0] = json!(0x1234_5678u64);
-        assert!(marshal(native, &forged).is_err());
+        assert!(matches!(
+            marshal(native, &forged, &mut scratch),
+            Err(Failure::Refused(_))
+        ));
+        assert_eq!(scratch.used(), 0);
+    }
+
+    #[test]
+    fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
+        let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
+        // `int`: the bits above 32 are not sent, and the game cuts them again.
+        let health = table.find("SET_ENTITY_HEALTH").unwrap();
+        assert_eq!(
+            health.parameters.iter().map(|p| p.kind).collect::<Vec<_>>(),
+            [Kind::Guid, Kind::Int32, Kind::Guid, Kind::Bool, Kind::Bool]
+        );
+        let wire = prepare(health, &[Value::Null, json!(0x7FF6_0000_00C8u64)]).unwrap();
+        assert_eq!(wire[1], json!(0xC8));
+        let forged = [
+            Value::Null,
+            json!(0x7FF6_1234_5678u64),
+            Value::Null,
+            json!(false),
+            json!(false),
+        ];
+        let call = marshal(health, &forged, &mut scratch).unwrap();
+        assert_eq!(call.cells()[2], 0x1234_5678);
+        assert_eq!(call.numbers().collect::<Vec<_>>(), [(1, 0x1234_5678)]);
+        drop(call);
+        // A negative number keeps its 32 bits: -1 is 0xFFFFFFFF, not 64 bits of ones.
+        assert_eq!(
+            prepare(health, &[Value::Null, json!(-1)]).unwrap()[1],
+            json!(0xFFFF_FFFFu32)
+        );
+        let mut minus = forged.clone();
+        minus[1] = json!(-1);
+        let call = marshal(health, &minus, &mut scratch).unwrap();
+        assert_eq!(call.cells()[2], 0xFFFF_FFFF);
+        drop(call);
+
+        // `Any` and handles likewise; an `Any` string is ROME VI's pointer, not a number.
+        let any = table
+            .all()
+            .iter()
+            .find(|n| {
+                n.refusal().is_none()
+                    && n.parameters.len() == 2
+                    && n.parameters.iter().all(|p| p.written == "Any")
+            })
+            .expect("a native of two `Any`");
+        let call = marshal(
+            any,
+            &[json!("text"), json!(0x7FF6_09FF_FFFFu64)],
+            &mut scratch,
+        )
+        .unwrap();
+        // SAFETY: the cell is the address of the call's own NUL-terminated copy.
+        let text = unsafe {
+            std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char)
+        };
+        assert_eq!(text.to_bytes(), b"text");
+        assert_eq!(call.cells()[1], 0x09FF_FFFF);
+        assert_eq!(call.numbers().collect::<Vec<_>>(), [(1, 0x09FF_FFFF)]);
+        drop(call);
+        // A fraction in `Any` is a float's 32 bits, a number like any other.
+        let call = marshal(any, &[json!(0.5), json!(1)], &mut scratch).unwrap();
+        assert_eq!(
+            call.numbers().collect::<Vec<_>>(),
+            [(0, 0.5f32.to_bits()), (1, 1)]
+        );
+        drop(call);
+        let blip = table
+            .all()
+            .iter()
+            .find(|n| n.parameters.len() == 1 && n.parameters[0].written == "Blip")
+            .expect("a native of one blip");
+        let call = marshal(blip, &[json!(u64::MAX)], &mut scratch).unwrap();
+        assert_eq!(call.cells(), [0xFFFF_FFFF]);
+        drop(call);
+
+        // Model keys keep all 64 bits, and are not numbers to check.
+        let model = table.find("REQUEST_MODEL").unwrap();
+        assert_eq!(model.parameters[0].kind, Kind::Hash64);
+        let key = 0x1234_5678_9ABC_DEF0u64;
+        let wire = prepare(model, &[json!(key)]).unwrap();
+        assert_eq!(wire, [json!(key as i64), json!(false)]);
+        let call = marshal(model, &wire, &mut scratch).unwrap();
+        assert_eq!(call.cells(), [key, 0]);
+        assert_eq!(call.numbers().count(), 0);
+        drop(call);
+        assert!(prepare(model, &[json!("adder")]).is_err());
+        let keyed = table
+            .all()
+            .iter()
+            .filter(|n| n.parameters.iter().any(|p| p.kind == Kind::Hash64))
+            .count();
+        assert_eq!(keyed, 17);
+        // GET_ENTITY_MODEL gives a key back whole, for the next native.
+        let get = table.find("GET_ENTITY_MODEL").unwrap();
+        let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
+        let mut cells = [0; RESULT_CELLS];
+        cells[0] = key;
+        assert_eq!(results_of(&mut call, cells), [json!(key as i64)]);
+        drop(call);
+
+        // Entity references stay 128 bits.
+        let guid = "7FF6123456789ABC0000000000000001";
+        let mut referenced = forged.clone();
+        referenced[0] = json!(guid);
+        let call = marshal(health, &referenced, &mut scratch).unwrap();
+        assert_eq!(call.cells()[..2], [1, 0x7FF6_1234_5678_9ABC]);
     }
 
     #[test]
     fn hashes_strings_and_pointers_never_carry_an_address() {
         let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         let model = table
             .all()
             .iter()
@@ -829,12 +1100,16 @@ mod tests {
 
         let print = table.find("PRINTSTRING").unwrap();
         let wire = prepare(print, &[json!("hello")]).unwrap();
-        let call = marshal(print, &wire).unwrap();
+        let call = marshal(print, &wire, &mut scratch).unwrap();
+        // The string is the call's own copy, in its scratch.
+        let base = call.cells()[0] as usize;
         // SAFETY: the cell is the address of the call's own NUL-terminated copy.
-        let text = unsafe { std::ffi::CStr::from_ptr(call.cells[0] as *const std::ffi::c_char) };
+        let text = unsafe { std::ffi::CStr::from_ptr(base as *const std::ffi::c_char) };
         assert_eq!(text.to_str().unwrap(), "hello");
+        drop(call);
         assert!(prepare(print, &[json!(0xDEAD_BEEFu64)]).is_err());
-        assert!(marshal(print, &[json!(0xDEAD_BEEFu64)]).is_err());
+        assert!(marshal(print, &[json!(0xDEAD_BEEFu64)], &mut scratch).is_err());
+        assert!(marshal(print, &[json!("a\0b")], &mut scratch).is_err());
 
         // A pointer parameter: a buffer of the game's own, never a number.
         let pointer = table
@@ -849,87 +1124,101 @@ mod tests {
             .expect("a native that fills a vector");
         let guid = json!("00000000000000010000000000000002");
         assert!(prepare(pointer, &[guid.clone(), json!(0x7FF0_0000_0000u64)]).is_err());
-        assert!(marshal(pointer, &[guid.clone(), json!(0x7FF0_0000_0000u64)]).is_err());
+        assert!(
+            marshal(
+                pointer,
+                &[guid.clone(), json!(0x7FF0_0000_0000u64)],
+                &mut scratch
+            )
+            .is_err()
+        );
         // Left out, or asked for by kind.
         let wire = prepare(pointer, std::slice::from_ref(&guid)).unwrap();
         assert_eq!(wire[1], Value::Null);
-        let call = marshal(pointer, &wire).unwrap();
+        let call = marshal(pointer, &wire, &mut scratch).unwrap();
         assert_eq!(
-            call.cells[2] % 16,
+            call.cells()[2] % 16,
             0,
             "vector stores need 16-byte alignment"
         );
+        assert_eq!(call.numbers().count(), 0);
         // SAFETY: the cell is the address of the call's own 64-cell buffer.
         unsafe {
-            let cells = call.cells[2] as *mut u64;
+            let cells = call.cells()[2] as *mut u64;
             *cells = u64::from(1.0f32.to_bits()) | (u64::from(2.0f32.to_bits()) << 32);
             *cells.add(1) = u64::from(3.0f32.to_bits());
         }
-        assert_eq!(
-            call.results(&[0; RESULT_CELLS]),
-            [json!({"x": 1.0, "y": 2.0, "z": 3.0})]
-        );
+        assert_eq!(call.results(), [json!({"x": 1.0, "y": 2.0, "z": 3.0})]);
+        drop(call);
+        // What one call was given, the next does not see.
         let wire = prepare(pointer, &[guid, json!({"out": 3})]).unwrap();
-        let call = marshal(pointer, &wire).unwrap();
-        assert_eq!(call.results(&[0; RESULT_CELLS]), [json!([0, 0, 0])]);
+        let call = marshal(pointer, &wire, &mut scratch).unwrap();
+        assert_eq!(call.results(), [json!([0, 0, 0])]);
+        drop(call);
         assert!(prepare(pointer, &[json!(null), json!({"out": "window"})]).is_err());
     }
 
     #[test]
     fn results_come_back_typed() {
         let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         let mut cells = [0u64; RESULT_CELLS];
         cells[0] = u64::from(10.5f32.to_bits()) | (u64::from((-4.0f32).to_bits()) << 32);
         cells[1] = u64::from(71.25f32.to_bits());
         let coords = table.find("GET_ENTITY_COORDS").unwrap();
-        let call = marshal(coords, &[json!(null), json!(true)]).unwrap();
+        let mut call = marshal(coords, &[json!(null), json!(true)], &mut scratch).unwrap();
         assert_eq!(
-            call.results(&cells),
+            results_of(&mut call, cells),
             [json!({"x": 10.5, "y": -4.0, "z": 71.25})]
         );
+        drop(call);
         let exists = table.find("DOES_ENTITY_EXIST").unwrap();
-        let call = marshal(exists, &[json!(null)]).unwrap();
-        assert_eq!(call.results(&[1; RESULT_CELLS]), [json!(true)]);
-        assert_eq!(call.results(&[0; RESULT_CELLS]), [json!(false)]);
+        let mut call = marshal(exists, &[json!(null)], &mut scratch).unwrap();
+        assert_eq!(results_of(&mut call, [1; RESULT_CELLS]), [json!(true)]);
+        assert_eq!(results_of(&mut call, [0; RESULT_CELLS]), [json!(false)]);
+        drop(call);
         // An entity comes back as 32 hex digits a script hands to the next native, or nil.
         let ped = table
             .all()
             .iter()
             .find(|n| n.result == Some(Kind::Guid) && n.parameters.is_empty())
             .unwrap();
-        let call = marshal(ped, &[]).unwrap();
+        let mut call = marshal(ped, &[], &mut scratch).unwrap();
         let mut cells = [0u64; RESULT_CELLS];
-        assert_eq!(call.results(&cells), [Value::Null]);
+        assert_eq!(results_of(&mut call, cells), [Value::Null]);
         (cells[0], cells[1]) = (0xB, 0xA);
-        let results = call.results(&cells);
+        let results = results_of(&mut call, cells);
         assert_eq!(results, [json!("000000000000000A000000000000000B")]);
         assert_eq!(guid(&results[0]), Some((0xA << 64) | 0xB));
+        drop(call);
         // No result for void; an int is 32 bits, signed.
         let void = table.find("SET_ENTITY_HEADING").unwrap();
-        assert!(
-            marshal(void, &[json!(null), json!(90.0)])
-                .unwrap()
-                .results(&cells)
-                .is_empty()
-        );
+        let mut call = marshal(void, &[json!(null), json!(90.0)], &mut scratch).unwrap();
+        assert!(results_of(&mut call, cells).is_empty());
+        drop(call);
         let int = table
             .all()
             .iter()
             .find(|n| n.result == Some(Kind::Int32) && n.parameters.is_empty())
             .unwrap();
         cells[0] = 0xFFFF_FFFF;
-        assert_eq!(marshal(int, &[]).unwrap().results(&cells), [json!(-1)]);
+        let mut call = marshal(int, &[], &mut scratch).unwrap();
+        assert_eq!(results_of(&mut call, cells), [json!(-1)]);
     }
 
     #[test]
     fn only_natives_registered_under_a_name_run() {
         let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         let unnamed: Vec<&Native> = table.all().iter().filter(|n| !n.named()).collect();
         assert_eq!(unnamed.len(), 11);
         for native in unnamed {
             // By its hash, the only way to name it: refused by the server and by the game.
             let found = table.find(&format!("0x{:016X}", native.hash)).unwrap();
-            for error in [prepare(found, &[]), marshal(found, &[]).map(|_| Vec::new())] {
+            let marshalled = marshal(found, &[], &mut scratch)
+                .map(|_| Vec::new())
+                .map_err(|e| e.to_string());
+            for error in [prepare(found, &[]), marshalled] {
                 let error = error.unwrap_err();
                 assert!(
                     error.contains("has no name") && error.contains("0x"),
@@ -955,6 +1244,7 @@ mod tests {
     #[test]
     fn natives_that_crash_the_game_are_refused_on_both_ends() {
         let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         let denied: Vec<&Native> = table.all().iter().filter(|n| n.denied).collect();
         assert!(!denied.is_empty());
         for native in denied {
@@ -967,7 +1257,7 @@ mod tests {
                 })
                 .collect();
             assert!(prepare(native, &args).unwrap_err().contains("refused"));
-            assert!(marshal(native, &args).is_err());
+            assert!(marshal(native, &args, &mut scratch).is_err());
         }
     }
 
@@ -975,12 +1265,13 @@ mod tests {
     fn every_native_can_be_laid_out_with_plain_values() {
         // Whatever the table says a native takes, a call for it can be built: no type in the
         // table is left without a way to pass it.
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
         for native in table().all().iter().filter(|n| n.refusal().is_none()) {
             let given: Vec<Value> = native
                 .parameters
                 .iter()
                 .map(|p| match p.kind {
-                    Kind::Int | Kind::Int32 | Kind::Hash => json!(1),
+                    Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(1),
                     Kind::Bool => json!(true),
                     Kind::Float => json!(0.5),
                     Kind::Guid => json!("00000000000000010000000000000002"),
@@ -990,10 +1281,57 @@ mod tests {
                 })
                 .collect();
             let wire = prepare(native, &given).unwrap_or_else(|e| panic!("{e}"));
-            let call = marshal(native, &wire).unwrap_or_else(|e| panic!("{e}"));
-            assert_eq!(call.cells.len(), native.cells(), "{}", native.name);
-            let results = call.results(&[0; RESULT_CELLS]);
+            let call = marshal(native, &wire, &mut scratch).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(call.cells().len(), native.cells(), "{}", native.name);
+            let results = call.results();
             assert!(results.len() <= RESULT_CELLS + native.parameters.len());
         }
+        assert_eq!(scratch.used(), 0);
+    }
+
+    #[test]
+    fn the_largest_call_any_native_allows_fits_the_scratch() {
+        // Every string at 4096 bytes, every pointer a string or a buffer: the scratch is never
+        // too small for a call the checks let through.
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
+        let long = "x".repeat(MAX_TEXT);
+        let mut largest = (0, "");
+        for native in table().all().iter().filter(|n| n.refusal().is_none()) {
+            assert!(native.cells() <= CALL_CELLS, "{}", native.name);
+            let pointers = native
+                .parameters
+                .iter()
+                .filter(|p| matches!(p.kind, Kind::Pointer(_)))
+                .count();
+            assert!(pointers <= MAX_OUTS, "{}", native.name);
+            let bytes = native.scratch_bytes();
+            assert!(bytes <= SCRATCH_BYTES, "{} needs {bytes}", native.name);
+            largest = largest.max((bytes, native.name));
+            // Strings wherever a string goes, then buffers wherever a pointer goes.
+            for buffers in [false, true] {
+                let given: Vec<Value> = native
+                    .parameters
+                    .iter()
+                    .map(|p| match p.kind {
+                        Kind::Text => json!(long),
+                        Kind::Pointer(_) if buffers => json!({"out": 32}),
+                        Kind::Pointer(_) => json!(long),
+                        Kind::Int if p.written == "Any" => json!(long),
+                        Kind::Guid | Kind::Vector => Value::Null,
+                        _ => json!(0),
+                    })
+                    .collect();
+                let Ok(wire) = prepare(native, &given) else {
+                    continue;
+                };
+                let call = marshal(native, &wire, &mut scratch).unwrap_or_else(|e| panic!("{e}"));
+                drop(call);
+            }
+        }
+        assert!(scratch.peak() <= largest.0 && largest.0 <= SCRATCH_BYTES);
+        assert!(
+            largest.0 > SCRATCH_BYTES / 2,
+            "{largest:?}: the scratch is not oversized"
+        );
     }
 }

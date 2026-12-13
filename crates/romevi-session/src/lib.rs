@@ -23,9 +23,9 @@ mod inspect;
 pub use inspect::inspect;
 
 mod motion;
-pub use motion::{
-    Action, Combat, DRIVER, Gait, MAX_SEAT, MAX_WANTED, Motion, Ride, Transform, action,
-};
+pub use motion::{Action, Combat, DRIVER, Gait, MAX_SEAT, Motion, Ride, Transform, action};
+pub mod remote;
+pub mod state;
 
 pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// The session protocol. The client reports what its title observes and
@@ -38,8 +38,10 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///
 /// - `JOIN 13 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 13
 ///   <token>` takes the same seat back after a dropped connection.
-/// - `POLL`, and `SYNC <epoch> <motion>` with the local avatar's motion; both
-///   are answered with `STATE`, the lobby as the server decided it.
+/// - `POLL`, answered with `STATE`: the roster (who is on the server, by id and name).
+/// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state),
+///   answered `VIEW <length>` and its bytes ([`state::View`]: the players near it). Over UDP
+///   ([`datagram`]) the same bytes travel without the frame.
 /// - `LOADED <epoch> free-roam`: the title is in that world in free roam, its
 ///   own story ended (the client ends every game script but its own once the
 ///   player is in control). Until it says so, the server sends this client no
@@ -72,7 +74,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// hostile, wound and police tokens of `STATE` (protocols 8 and 9).
 ///
 /// Protocol 13 added in-game functions: the `fn.*` packets of [`packet`].
-pub const VERSION: &str = "13";
+///
+/// Protocol 14 sends players' state as packed binary with deltas ([`state`]): `SYNC` carries
+/// bytes and is answered `VIEW`, the UDP lane carries the same bytes, and `STATE` is the roster
+/// only. A player's state gained its model, its health's maximum and more action flags, and lost
+/// the wanted level. `romevi:world` (schema 2) also carries the server's population and
+/// telemetry settings. Fights: a game reports its shots (`fight.shot`), the server orders
+/// damage and deaths (`romevi:damage`, `romevi:refused`). Protocols 12 and 13 never shipped: a game and a server talk only when
+/// both are 14.
+pub const VERSION: &str = "14";
 pub mod datagram;
 pub mod discovery;
 pub mod natives;
@@ -118,7 +128,88 @@ impl std::fmt::Display for PlayerId {
 pub struct Player {
     pub id: PlayerId,
     pub name: String,
+    /// The player's latest motion as the server keeps it. `STATE` never carries it: players'
+    /// state travels in views ([`state::View`]), so a parsed roster has none.
     pub motion: Option<Motion>,
+}
+
+/// One view from the server, read: when it was made (the server's milliseconds), the roster's
+/// revision, the world, and every player in range with their state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Update {
+    pub time: u32,
+    pub revision: u64,
+    pub world_epoch: u64,
+    pub players: Vec<(PlayerId, Option<Transform>)>,
+}
+
+/// What a connection keeps to send and read deltas: its own samples by number, and the views
+/// it decoded.
+#[derive(Default)]
+pub(crate) struct Deltas {
+    sent: state::Baselines<Option<state::Packed>>,
+    /// The last sample of ours the server decoded.
+    acked: u32,
+    views: state::Baselines<std::collections::BTreeMap<PlayerId, Option<state::Packed>>>,
+    /// The newest view decoded.
+    newest: u32,
+}
+
+impl Deltas {
+    /// The bytes of a sync: against the last sample the server decoded, when it is still kept.
+    pub(crate) fn sync(&mut self, epoch: u64, sequence: u32, pose: Option<Transform>) -> Vec<u8> {
+        let sample = pose.map(state::Packed::pack);
+        self.sent.keep(sequence, sample);
+        let base = self
+            .sent
+            .get(self.acked)
+            .filter(|_| self.acked != 0 && self.acked != sequence)
+            .flatten();
+        state::Sync {
+            epoch,
+            sequence,
+            ack: self.newest,
+            base: self.acked,
+            sample,
+        }
+        .encode(base.as_ref())
+    }
+
+    /// Read a view's bytes. An older view than the newest is still read (its samples are history).
+    pub(crate) fn view(&mut self, bytes: &[u8]) -> Result<Update, Error> {
+        let view = state::View::decode(bytes, |number| self.views.get(number))?;
+        self.views.keep(view.number, view.baseline());
+        if motion::newer(view.number, self.newest) || self.newest == 0 {
+            self.newest = view.number;
+        }
+        if view.ack != 0 && (self.acked == 0 || motion::newer(view.ack, self.acked)) {
+            self.acked = view.ack;
+        }
+        let players = view
+            .players
+            .iter()
+            .map(|(id, sample)| {
+                Ok((
+                    *id,
+                    match sample {
+                        Some(sample) => Some(sample.unpack()?),
+                        None => None,
+                    },
+                ))
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        Ok(Update {
+            time: view.time,
+            revision: view.revision,
+            world_epoch: view.epoch,
+            players,
+        })
+    }
+
+    /// The seat was taken back: the server kept none of this.
+    pub(crate) fn clear(&mut self) {
+        *self = Self::default();
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -341,6 +432,7 @@ pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
 
 pub struct Connection {
     datagrams: Option<datagram::Client>,
+    deltas: Deltas,
     wire: Wire,
     pub player_id: PlayerId,
     address: SocketAddr,
@@ -431,6 +523,7 @@ impl Connection {
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
             datagrams: None,
+            deltas: Deltas::default(),
             wire,
             player_id,
             address,
@@ -452,44 +545,58 @@ impl Connection {
         self.wire = wire;
         self.token = token;
         self.datagrams = None;
+        self.deltas.clear();
         Ok(())
     }
 
+    /// The roster (`POLL`): who is on the server.
     pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
-        if let Some(datagrams) = self.datagrams.as_mut() {
-            datagrams.send(datagram::MOTION, "POLL")?;
-        }
         self.wire.write("POLL")?;
         parse_snapshot(&self.wire.read()?)
     }
 
-    /// Submit this connection's avatar motion and receive all players' latest state.
-    pub fn synchronize(&mut self, world_epoch: u64, motion: Motion) -> Result<Snapshot, Error> {
-        let mut frame = format!("SYNC {world_epoch}");
-        motion.write(' ', &mut frame)?;
-        if let Some(mut datagrams) = self.datagrams.take() {
-            if !datagrams.expired() {
-                datagrams.send(datagram::MOTION, &frame)?;
-                let mut snapshot = datagrams.snapshot.clone();
-                // Now and then the lobby over TCP too, in case datagrams were lost.
-                if datagrams.reliable.elapsed() >= Duration::from_millis(250) {
-                    datagrams.reliable = Instant::now();
-                    self.wire.write("POLL")?;
-                    let reliable = parse_snapshot(&self.wire.read()?)?;
-                    if reliable.world_epoch > snapshot.world_epoch
-                        || reliable.world_epoch == snapshot.world_epoch
-                            && reliable.revision >= snapshot.revision
-                    {
-                        snapshot = reliable;
-                    }
+    /// Send this game's player's state (`pose`, numbered `sequence`, in the world of
+    /// `world_epoch`) and read the players near it: the views that arrived since the last call,
+    /// oldest first. Over UDP an answer arrives later, so a call may return none; over TCP each
+    /// call returns the answer to it.
+    pub fn synchronize(
+        &mut self,
+        world_epoch: u64,
+        sequence: u32,
+        pose: Option<Transform>,
+    ) -> Result<Vec<Update>, Error> {
+        let bytes = self.deltas.sync(world_epoch, sequence, pose);
+        // Datagrams that went unanswered too long are dropped for TCP.
+        if let Some(mut datagrams) = self.datagrams.take()
+            && !datagrams.expired()
+        {
+            datagrams.send(datagram::MOTION, &bytes)?;
+            let mut updates = Vec::new();
+            for payload in datagrams.take() {
+                // A view whose baseline is gone is skipped; the next one is sent in full.
+                if let Ok(update) = self.deltas.view(&payload) {
+                    updates.push(update);
                 }
-                datagrams.snapshot = snapshot.clone();
-                self.datagrams = Some(datagrams);
-                return Ok(snapshot);
             }
+            self.datagrams = Some(datagrams);
+            return Ok(updates);
         }
-        self.wire.write(&frame)?;
-        parse_snapshot(&self.wire.read()?)
+        self.wire
+            .write_with_bytes(&format!("SYNC {}", bytes.len()), &bytes)?;
+        let frame = self.wire.read()?;
+        let mut fields = frame.split_whitespace();
+        match fields.next() {
+            Some("ERROR") => Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
+            Some("VIEW") => {
+                let length: usize = parse_field(fields.next())?;
+                if fields.next().is_some() || length > FRAME_LIMIT {
+                    return Err(Error::BadFrame);
+                }
+                let bytes = self.wire.read_bytes(length)?;
+                Ok(vec![self.deltas.view(&bytes)?])
+            }
+            _ => Err(Error::BadFrame),
+        }
     }
 
     /// Report that the title is in the world of `world_epoch` in free roam: the
@@ -569,10 +676,6 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         }
         let name = parts.next().ok_or(Error::BadFrame)?;
         validate_name(name)?;
-        let motion = match parts.clone().next() {
-            Some(_) => Some(Motion::parse(&mut parts)?),
-            None => None,
-        };
         if parts.next().is_some()
             || players.len() == MAX_PLAYERS
             || players.iter().any(|entry: &Player| entry.id == id)
@@ -582,7 +685,7 @@ pub fn parse_snapshot(frame: &str) -> Result<Snapshot, Error> {
         players.push(Player {
             id,
             name: name.into(),
-            motion,
+            motion: None,
         });
     }
     if !(2..=MAX_PLAYERS).contains(&capacity) || players.len() > capacity {

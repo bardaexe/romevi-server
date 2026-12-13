@@ -23,6 +23,7 @@ pub use failure::describe as describe_failure;
 pub use mlua;
 pub use presence::Presence;
 pub use runtime::{
-    CommandInfo, Convars, Dispatched, Game, Hook, HookKind, Outbound, Runtime, ScriptPlayer, Side,
+    CommandInfo, Convars, Dispatched, FightRule, Game, Hook, HookKind, Outbound, Runtime,
+    ScriptPlayer, Side,
 };
 pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};

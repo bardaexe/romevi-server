@@ -81,6 +81,7 @@ fn caller(
     lua: &mlua::Lua,
     native: &'static natives::Native,
     game: Arc<dyn crate::runtime::Game>,
+    resource: Arc<str>,
 ) -> mlua::Result<Function> {
     lua.create_function(move |lua, args: MultiValue| {
         let given = args
@@ -88,8 +89,15 @@ fn caller(
             .map(|value| lua.from_value(value))
             .collect::<mlua::Result<Vec<serde_json::Value>>>()?;
         let wire = natives::prepare(native, &given).map_err(mlua::Error::runtime)?;
-        game.invoke(native.hash, wire)
-            .map_err(|error| mlua::Error::runtime(format!("{}: {error}", native.name)))?
+        game.invoke(&resource, native.hash, wire)
+            .map_err(|error| {
+                // The game's own reasons name the native already.
+                if error.starts_with(&format!("{}:", native.name)) {
+                    mlua::Error::runtime(error)
+                } else {
+                    mlua::Error::runtime(format!("{}: {error}", native.name))
+                }
+            })?
             .iter()
             .map(|value| to_lua(lua, value))
             .collect::<mlua::Result<MultiValue>>()
@@ -102,11 +110,14 @@ fn caller(
 /// and return what the native returned.
 pub(crate) fn install_client(
     resource: &Resource,
+    name: &str,
     game: Arc<dyn crate::runtime::Game>,
 ) -> mlua::Result<()> {
+    let owner: Arc<str> = Arc::from(name);
     let lua = &resource.vm.lua;
     let citizen: mlua::Table = lua.globals().get("Citizen")?;
     let bridge = Arc::clone(&game);
+    let asker = Arc::clone(&owner);
     citizen.set(
         "InvokeNative",
         lua.create_function(move |lua, (hash, args): (Value, MultiValue)| {
@@ -118,7 +129,7 @@ pub(crate) fn install_client(
             let native = natives::table().find(&name).ok_or_else(|| {
                 mlua::Error::runtime(format!("`{name}` is not a native of this game build"))
             })?;
-            caller(lua, native, Arc::clone(&bridge))?.call::<MultiValue>(args)
+            caller(lua, native, Arc::clone(&bridge), Arc::clone(&asker))?.call::<MultiValue>(args)
         })?,
     )?;
     // A global nobody defined, named like a native, is that native: found once, then a plain
@@ -137,7 +148,7 @@ pub(crate) fn install_client(
         let Some(native) = natives::table().find(&name) else {
             return Ok(Value::Nil);
         };
-        let function = caller(lua, native, Arc::clone(&game))?;
+        let function = caller(lua, native, Arc::clone(&game), Arc::clone(&owner))?;
         globals.raw_set(key.clone(), function.clone())?;
         Ok(Value::Function(function))
     })?;
@@ -147,7 +158,8 @@ pub(crate) fn install_client(
     Ok(())
 }
 
-pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
+pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
+    let owner = name.to_owned();
     let lua = &resource.vm.lua;
     let globals = lua.globals();
     let state = Arc::clone(&resource.state);
@@ -215,6 +227,7 @@ pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
                     id,
                     hash: native.hash,
                     args,
+                    resource: owner.clone(),
                 });
                 Ok(())
             },
@@ -400,12 +413,14 @@ mod tests {
             id,
             hash,
             args,
+            resource,
         } = &out[0]
         else {
             panic!("{:?}", out[0]);
         };
         assert_eq!((*target, *id, *hash), (3, 0, 0xBA3B_9AE4_30D4_63F9));
         assert_eq!(*args, [json!(PED), json!(90.0)]);
+        assert_eq!(resource, "game");
         assert!(
             matches!(&out[1], Outbound::Native { target: -1, id: 0, args, .. }
             if args[0].is_null() && args[1] == json!({"x": 1.5, "y": 2.0, "z": 3.0}))

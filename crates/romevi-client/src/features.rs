@@ -3,9 +3,9 @@
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
+use crate::natives::Game;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
-use romevi_game::player;
 use romevi_game::story::{self, Isolation};
 
 use crate::session::Session;
@@ -30,15 +30,35 @@ static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
 /// runs in.
 pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = SESSION.get_or_init(Session::start);
-    session.publish(player::local(image));
+    // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
+    // `game` is dropped before this returns.
+    let game = unsafe { Game::new(image) };
+    let reading = crate::local::read(&game);
+    session.publish(reading.as_ref().and_then(crate::local::transform));
     free_roam(image, verified, owner, session);
-    // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
+    // SAFETY: as above.
     unsafe { crate::world::tick(image) };
+    crate::world::environment(&game);
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
     unsafe { crate::scripts::tick(image) };
-    // Other players are drawn from `session.take_snapshot()` once guests are in.
+    // The other players near this one, as stand-ins.
+    let shown = guests() && session.in_world();
+    crate::others::tick(&game, shown, &session.others());
+    // The server's fight orders: health, deaths.
+    let me = match session.status() {
+        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+        _ => None,
+    };
+    crate::fight::tick(&game, me);
+    crate::telemetry::frame(session, reading.as_ref());
+}
+
+/// Whether other players are drawn (`ROMEVI_COOP_GUEST_ACTORS`, on unless `0`).
+fn guests() -> bool {
+    static GUESTS: OnceLock<bool> = OnceLock::new();
+    *GUESTS.get_or_init(|| std::env::var("ROMEVI_COOP_GUEST_ACTORS").map_or(true, |v| v != "0"))
 }
 
 /// End the game's story and keep it ended; tell the session when it is.
