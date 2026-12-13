@@ -37,8 +37,9 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | --- | --- |
 | Run code of its own in the game's process | Natives are called by table lookup; Lua runs in the sandbox below; pages run in another process |
 | Call a native that is not registered under a name | `romevi_session::natives`: the server's request is looked up in the build's table, refused if the native has no name there or is one of the two known to crash, and its handler must identify itself in the running game (`romevi-client/src/natives.rs`, `romevi-game/src/natives.rs`) |
-| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes; a number the server sent never becomes a pointer the framework wrote |
+| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game holds the memory below 4 GiB empty and refuses a number that points into what was mapped there before (see [below](#what-a-number-given-to-a-native-can-be)) |
 | Crash the game with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native ends that call with an error. See the limits below |
+| Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_session::natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
 | Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
 | Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all client Lua together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
 | Let one resource read another's state | One Lua state a resource; a page is a site of its own (per server and resource) and a callback needs its page's own secret |
@@ -55,22 +56,81 @@ may leave a lock held or a structure half written, and the game may misbehave or
 later. The guard turns the usual crash into an error; a server that wants to break the
 session it runs still can.
 
-A whole number reaches the native as the 64 bits the server sent: entity references are
-128 bits, model keys (`Hash64`, 17 natives) 64, and `Any` (1,192 parameters) is whatever
-the native makes of it, an address included. Numbers are not cut to 32 bits, nor low
-memory held empty, because the first two would not survive it; a native that reads a
-number as an address reads where it points, and the guard is what stands behind that.
-
 Natives are GTA VI's own script functions, the same ones the game's own scripts call.
 Which of them can reach outside the game (files, network, the shell) has not been
 reviewed one by one; the two known to crash are refused, and the list of refused natives
 (`deny` in `natives.tsv`) is where others go.
+
+### What a number given to a native can be
+
+A native reads its arguments as the game's script VM wrote them, and some natives read a
+number as an address. So that no number a script gives can be one, three things hold for
+every call: the server's, the Lua scripts' in the game and the framework's own.
+
+**Numbers are 32 bits.** A number for a one-cell `int`, `Any` (1,192 parameters) or handle
+(`Cam`, `Blip`, `Volume`, `Prompt`, `ScrHandle`, `Interior`, `ItemSet`, `AnimScene`) is cut to
+its low 32 bits, on the server (`romevi_session::natives::prepare`) and again in the game,
+which takes nothing from the server on trust (`marshal`). The upper half of the cell is zero:
+`-1` is `0xFFFFFFFF`, as the native reads an `int`. A fraction in `Any` is a float's 32 bits.
+Two kinds keep all their bits, because the table, checked for this, says they are not
+addresses: model keys (`Hash64`, 17 natives such as `REQUEST_MODEL`) are 64 bits and entity
+references (`Entity`, `Ped`, `Vehicle`, `Object`, `Pickup`) 128 bits in two cells. `Hash` is a
+32-bit hash anyway. Strings and the buffers natives write into are ROME VI's own pointers,
+made for the call; they are not script numbers.
+
+**Below 4 GiB nothing is there to reach.** When the framework attaches, before the game's
+threads start, it reserves every free region below 4 GiB, no-access, for the rest of the game
+(`romevi-game/src/memory.rs`), and logs what it reserved and what was already there. Nothing
+mapped afterwards (by the game, Windows or a driver) lands below 4 GiB. What was mapped there
+before cannot be taken back, so in the game each number is checked before the call: one that
+points into committed memory is refused, with an error naming the native, the parameter and
+the resource that asked. A region freed since the start is reserved when a number first
+points into it. On Windows the only memory below 4 GiB at that point is the shared user data
+(two pages at `0x7FFE0000`); in a test process 4,095.9 MiB were reserved. A native that reads
+or writes through a number that passed therefore faults, and the guard ends the call.
+
+**A call's memory is its own, fixed, and given back.** Everything ROME VI makes for a call
+(the argument and result cells, the strings, the buffers) is taken from one arena of
+128 KiB, above 4 GiB, that ends at a page nothing may read or write, and the arena is wiped
+and emptied when the call ends. It is sized for the largest call the table allows (every
+string at 4,096 bytes: 86,992 bytes, checked against every native that can run by a test), so a
+long session never creeps towards a limit: a million calls of every shape use exactly the
+memory of the first thousand (`romevi-session/tests/flat_memory.rs`). A native that writes
+past the end of the arena faults on that page and the guard catches it. If the arena ever
+ran out anyway, or could not be had, that would be a bug in ROME VI, and the game does not go
+on dropping calls: it logs the reason, tells the server which resource and native it was
+running (`game.ended`, if the connection allows), leaves the server, and closes with exit
+code 70 (`romevi-client/src/fatal.rs`).
+
+What this does not cover:
+
+- **Under Wine or Proton** much of the low 4 GiB is mapped or reserved before the framework
+  starts. Committed memory there is refused as above; regions Wine reserved without
+  committing are left to it, and a number pointing into one is accepted, since it faults
+  today. If Wine later commits memory there, a number could reach it. The log lists those
+  regions.
+- **`Hash` values are not checked** against what is mapped: hashes are spread over all
+  32 bits, and refusing one that happens to match mapped memory would refuse real model
+  names at random. A native that read a `Hash` as an address, against its type, could reach
+  memory mapped below 4 GiB before the framework started (none on Windows but the shared
+  user data; more under Wine).
+- **Model keys and entity references** go through whole. Their types were checked; a native
+  that nonetheless read one as an address would read where it points.
+- **Within the arena** a native that writes past its own buffer into the next string or
+  buffer of the same call is not stopped; only the end of the arena is guarded, and the next
+  call starts from zeros.
+- **Something in the game that needs memory below 4 GiB** (asking Windows for it on purpose)
+  no longer gets it. Nothing in the supported build is known to; this has not been tried in
+  the game.
+- **The guard's own limits** above still apply to the fault a bad number causes.
 
 ## What the game sends
 
 Only these, and nothing a server did not set up:
 
 - its player's motion, and that it reached free roam;
+- that it is ending itself because its memory for natives ran out, with the resource and
+  native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;
 - that it carried out a spawn the server ordered (the spawn's one-time token);
 - what the player did in a page: a callback the resource registered, at most 60 a second;

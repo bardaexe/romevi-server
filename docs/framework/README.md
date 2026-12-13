@@ -70,16 +70,26 @@ for the next frame.
 ## Natives the server runs
 
 A server script's `InvokeNative(player, native, ...)` reaches the game as a packet
-(`ToClient::Native`, the native by its hash). The session thread queues it
-(`romevi-client/src/natives.rs`); the frame tick runs the queue inside the framework's script
-scope, at most 256 a frame: the native is looked up in the build's table
+(`ToClient::Native`, the native by its hash, with the resource that asked). The session
+thread queues it (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the
+framework's script scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
-table refuses it (a native with no name there, or one known to crash), its arguments laid out as the script VM lays them out (an entity and a vector
-two cells each; a pointer parameter only ever a string or a buffer made here, never a number the
-server sent), its handler checked to identify itself, and called under a guard
-(`romevi-game/src/guard.rs`): a native that faults ends its call with an error instead of the
-game. What it returned, or why it failed, goes back with the next `PUSH` when the server asked
-for an answer.
+table refuses it (a native with no name there, or one known to crash), its arguments laid out
+as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
+ever a string or a buffer made here, never a number the server sent; a number for a one-cell
+`int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
+handler checked to identify itself, and called under a guard (`romevi-game/src/guard.rs`): a
+native that faults ends its call with an error instead of the game. What it returned, or why
+it failed, goes back with the next `PUSH` when the server asked for an answer.
+
+The memory involved is fixed. When the framework attaches, before the game's threads start,
+it reserves every free region below 4 GiB, no-access (`romevi-game/src/memory.rs`, logged in
+`framework.log`), so a 32-bit number can only point at that reservation or at what was mapped
+before it. Each call, the server's, the Lua scripts' and the framework's own, is laid out in
+one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
+(`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
+out anyway, the game tells the server which resource and native it was running (`game.ended`),
+leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/fatal.rs`).
 
 ## In-game functions
 
