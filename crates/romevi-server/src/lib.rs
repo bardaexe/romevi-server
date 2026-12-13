@@ -32,6 +32,7 @@ pub mod log;
 pub mod console;
 mod resources;
 pub use resources::Assets;
+mod blasts;
 pub mod config;
 mod datagrams;
 pub mod discovery;
@@ -161,6 +162,8 @@ struct Shared {
     blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// What resources set for fights (`fights::Rules`).
     rules: Mutex<fights::Rules>,
+    /// Explosions, projectiles and fire: the resources' rules, launches in flight, fires.
+    blasts: Mutex<blasts::Book>,
     /// Each player's push stream: the connection it was opened on, and where its frames go.
     /// The server's own orders (the fight's) go here; the resources hold their own sender.
     streams: Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -216,6 +219,7 @@ impl Server {
             presence: Default::default(),
             blobs: Default::default(),
             rules: Mutex::new(fights::Rules::default()),
+            blasts: Mutex::new(blasts::Book::default()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
             address: listener.local_addr()?,
@@ -598,8 +602,8 @@ impl Shared {
                         return Ok(());
                     }
                     let packet = wire.read_bytes(length)?;
-                    // Fights and vehicles are the server's own packets; the rest are the
-                    // resources'.
+                    // Fights, vehicles, explosions, projectiles and fire are the server's own
+                    // packets; the rest are the resources'.
                     let requester = Requester {
                         id: member.id,
                         connection: member.connection,
@@ -630,11 +634,14 @@ impl Shared {
         }
     }
 
-    /// A packet that is the server's own (a shot, a vehicle's), handled: none when it is the
-    /// resources'.
+    /// A packet that is the server's own (a shot, a vehicle's, a blast claim), handled: none
+    /// when it is the resources'.
     fn own_packet(&self, member: &Requester, packet: &[u8]) -> Option<Result<(), Error>> {
         use romevi_session::packet::ToServer;
         Some(match ToServer::decode(packet).ok()? {
+            claim @ (ToServer::Explosion(_) | ToServer::Projectile(_) | ToServer::Fire(_)) => {
+                return self.blast_claim(member, &claim);
+            }
             ToServer::Shot {
                 seen,
                 weapon,
@@ -1250,6 +1257,8 @@ impl Shared {
         if let Some(death) = died {
             self.reported_death(member.id, death);
         }
+        // Fire near them, and their burn.
+        self.exposure(member.id);
         Ok(view)
     }
 }

@@ -21,9 +21,9 @@ use crate::fights::{self, Death, Fighter, Refusal, Shot};
 use crate::resources::Outgoing;
 use crate::{Requester, Shared};
 
-const DAMAGE: &str = "romevi:damage";
+pub(crate) const DAMAGE: &str = "romevi:damage";
 const REFUSED: &str = "romevi:refused";
-const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
+pub(crate) const PLAYER_DAMAGED: &str = "romevi:playerDamaged";
 const PLAYER_DIED: &str = "romevi:playerDied";
 
 /// What one fight decision sends: orders to games, events to resources.
@@ -220,7 +220,7 @@ impl Shared {
 }
 
 /// Who is told about `target`: its own game, `other`'s, and every game that has it in view.
-fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<PlayerId> {
+pub(crate) fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<PlayerId> {
     let mut watchers = vec![target, other];
     watchers.extend(
         lobby
@@ -236,7 +236,7 @@ fn watchers(lobby: &crate::Lobby, target: PlayerId, other: PlayerId) -> Vec<Play
 
 /// The decisions a death makes: the order to the games (when `watchers` are given: a death
 /// the referee declared was ordered with its damage) and the resources' event.
-fn died(
+pub(crate) fn died(
     decisions: &mut Decisions,
     player: PlayerId,
     death: Death,

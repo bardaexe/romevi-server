@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::decode::{Damage, Explosion, Fire};
+use super::decode::{Damage, EntityKind, Explosion, Fire};
 
 /// What to do with every call of one kind that nothing more specific decides.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +83,16 @@ pub struct Policy {
     /// Stand-ins also deal no damage, start no blamed explosion: whatever they do in this game is
     /// only a picture of what their player did in theirs.
     pub harmless_stand_ins: bool,
+    /// Damage to the local player from explosions and fire is withheld: the server computes it
+    /// and orders it (phase 3). Such damage is known by its weapon ([`Policy::blast_weapons`]),
+    /// or by coming soon after an explosion or fire near the player ([`Policy::blast_near`]) from
+    /// no other ped.
+    pub withhold_blasts: bool,
+    /// The weapon keys the game gives explosion and fire damage: withheld whenever they hurt the
+    /// local player.
+    pub blast_weapons: BTreeSet<u32>,
+    /// Until this frame an explosion or fire near the local player is recent.
+    blast_until: u64,
     stand_ins: BTreeSet<u64>,
     passes: Vec<Pass>,
 }
@@ -95,6 +105,9 @@ impl Default for Policy {
             fire: Rule::Allow,
             observe: Observe::default(),
             harmless_stand_ins: true,
+            withhold_blasts: false,
+            blast_weapons: BTreeSet::new(),
+            blast_until: 0,
             stand_ins: BTreeSet::new(),
             passes: Vec::new(),
         }
@@ -151,6 +164,27 @@ impl Policy {
         true
     }
 
+    /// An explosion or fire went off near the local player: until frame `until`, damage to
+    /// them that no other ped deals is taken for its doing (and withheld with
+    /// [`Policy::withhold_blasts`]).
+    pub fn blast_near(&mut self, until: u64) {
+        self.blast_until = self.blast_until.max(until);
+    }
+
+    /// Whether this damage is an explosion's or a fire's to the local player, withheld.
+    fn withholds(&self, damage: &Damage, cx: &Context) -> bool {
+        let victim = damage.victim.address;
+        if !self.withhold_blasts || cx.local_player == 0 || victim != cx.local_player {
+            return false;
+        }
+        let inflictor = damage.inflictor;
+        let another_ped = inflictor.kind == Some(EntityKind::Ped)
+            && inflictor.address != 0
+            && inflictor.address != cx.local_player;
+        self.blast_weapons.contains(&damage.weapon)
+            || (cx.frame <= self.blast_until && !another_ped)
+    }
+
     /// Drop passes that ran out of time.
     pub fn expire(&mut self, frame: u64) {
         self.passes.retain(|p| p.until >= frame);
@@ -184,7 +218,10 @@ impl Policy {
         let stand_in = victim_stand_in || self.is_stand_in(inflictor);
         let verdict = if cx.ordered || self.take_pass(victim, cx.frame) {
             Verdict::Allow
-        } else if victim_stand_in || (self.harmless_stand_ins && stand_in) {
+        } else if victim_stand_in
+            || (self.harmless_stand_ins && stand_in)
+            || self.withholds(damage, cx)
+        {
             Verdict::Block
         } else {
             apply(self.damage, damage.amount)
@@ -405,6 +442,48 @@ mod tests {
             Verdict::Amount(0.0),
             "never negative"
         );
+    }
+
+    #[test]
+    fn the_local_player_s_blast_damage_is_withheld_for_the_server() {
+        const LAUNCHER: u32 = 0x9C77_67FE;
+        const BLAST: u32 = 0x2024_F4E8;
+        let mut p = Policy::default();
+        let mut mine = damage(ME, 0, 40.0);
+        mine.weapon = BLAST;
+        assert_eq!(
+            p.decide_damage(&mine, &cx()).verdict,
+            Verdict::Allow,
+            "off by default"
+        );
+        p.withhold_blasts = true;
+        p.blast_weapons.insert(BLAST);
+        // By its weapon, at any time.
+        assert_eq!(p.decide_damage(&mine, &cx()).verdict, Verdict::Block);
+        // By its timing: soon after a blast near the player, from nobody, oneself or a vehicle;
+        // never another ped's.
+        let mut unknown = damage(ME, 0, 40.0);
+        unknown.weapon = LAUNCHER;
+        assert_eq!(p.decide_damage(&unknown, &cx()).verdict, Verdict::Allow);
+        p.blast_near(12);
+        assert_eq!(p.decide_damage(&unknown, &cx()).verdict, Verdict::Block);
+        let own = damage(ME, ME, 40.0);
+        assert_eq!(p.decide_damage(&own, &cx()).verdict, Verdict::Block);
+        let shot = damage(ME, STRANGER, 40.0);
+        assert_eq!(p.decide_damage(&shot, &cx()).verdict, Verdict::Allow);
+        let later = Context { frame: 13, ..cx() };
+        assert_eq!(p.decide_damage(&unknown, &later).verdict, Verdict::Allow);
+        // Others' damage is not the local player's, and the server's orders go through.
+        let mut theirs = damage(STRANGER, 0, 40.0);
+        theirs.weapon = BLAST;
+        assert_eq!(p.decide_damage(&theirs, &cx()).verdict, Verdict::Allow);
+        let ordered = Context {
+            ordered: true,
+            ..cx()
+        };
+        assert_eq!(p.decide_damage(&mine, &ordered).verdict, Verdict::Allow);
+        assert!(p.pass(ME, 1, 99));
+        assert_eq!(p.decide_damage(&mine, &cx()).verdict, Verdict::Allow);
     }
 
     #[test]

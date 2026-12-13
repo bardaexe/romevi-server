@@ -188,10 +188,22 @@ impl Standing {
         weapon: u32,
         now: Instant,
     ) -> (f32, bool) {
+        self.harm(amount, Some(attacker), weapon, now)
+    }
+
+    /// Take `amount` as [`Standing::hurt`] does, blamed on `attacker` or, with none, on nobody
+    /// (an explosion or fire of the world's): a death that follows is then nobody's kill.
+    pub(crate) fn harm(
+        &mut self,
+        amount: f32,
+        attacker: Option<PlayerId>,
+        weapon: u32,
+        now: Instant,
+    ) -> (f32, bool) {
         let (health, _) = self.health();
         let left = (health - amount).max(0.0);
         self.health = Some(left);
-        self.last_hurt = Some((attacker, weapon, now));
+        self.last_hurt = attacker.map(|attacker| (attacker, weapon, now));
         let killed = left <= 0.0 && !self.dead;
         if killed {
             self.dead = true;
@@ -304,13 +316,13 @@ impl Rules {
             .unwrap_or_else(|| weapons::class(weapon).damage())
     }
 
-    fn safe(&self, at: [f32; 3]) -> bool {
+    pub(crate) fn safe(&self, at: [f32; 3]) -> bool {
         self.zones
             .values()
             .any(|zone| (at[0] - zone.center[0]).hypot(at[1] - zone.center[1]) <= zone.radius)
     }
 
-    fn teammates(&self, a: PlayerId, b: PlayerId) -> bool {
+    pub(crate) fn teammates(&self, a: PlayerId, b: PlayerId) -> bool {
         self.teams
             .get(&a)
             .is_some_and(|team| self.teams.get(&b) == Some(team))

@@ -197,6 +197,46 @@ All of it was found statically. GAME-HOOKS.md section 7 lists what the game must
 Telemetry records the shots and hits the game reports, the damage it takes and gives, its
 deaths, and the server's decisions (damage, death, refused hits).
 
+## Explosions, projectiles and fire
+
+The server decides them (`romevi-server/src/blasts.rs`, `blasts/orders.rs`); the DLL's side is
+`romevi-client/src/blasts.rs`, fed by the game hooks (so only with `ROMEVI_GAME_HOOKS=1`):
+
+- **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is
+  claimed (`PUSH`, `blast.explosion`, with the server's time of what the game was showing),
+  except one within 5 m and 2 s of an explosion the game already had (its chain). A projectile
+  set up with the local player as owner is followed: two frames' places give its velocity (or,
+  after 10 frames, the camera's direction at 30 m/s), and it is claimed (`blast.projectile`)
+  with the game's own number for it; its detonation's claim names that number. A fire is
+  claimed (`blast.fire`) unless it is within 10 m and 20 s of a fire or explosion the game
+  already had, or near a copy in flight: fire spreads in each game by itself. The game shows
+  its own at once.
+- **Orders.** `romevi:explosion` `{kind, at, scale, owner, weapon, projectile}`:
+  `ADD_OWNED_EXPLOSION` from the blamed player's stand-in (`ADD_EXPLOSION` without one; scale 0
+  when the hooks are off, so it only shows), and the copy of the projectile it detonates goes
+  (`_REMOVE_ALL_PROJECTILES_OWNED_BY_PED`, when that thrower has no other copy in flight).
+  `romevi:projectile` `{id, owner, weapon, at, velocity}`: a copy from the thrower's stand-in
+  (`SHOOT_SINGLE_BULLET_BETWEEN_COORDS`, no damage); none when the thrower has no stand-in
+  here, since a copy without an owner could not be told from a projectile of this game's.
+  `romevi:fire` `{at, owner, player, vehicle, weapon}`: `START_ENTITY_FIRE` on the local
+  player or the stand-in, `START_SCRIPT_FIRE` on the ground. `romevi:blastRefused`
+  `{claim, code, id}` tells the claimer what was not taken. All of it runs in `hooks::ordered`.
+- **Damage** to players is the server's: it orders it as `romevi:damage` (with `cause`), and
+  the local player's own explosion and fire damage is withheld (`Policy::withhold_blasts`):
+  damage whose weapon is one the game may give explosions and fire (`WEAPON_EXPLOSION`,
+  `WEAPON_FIRE`, `WEAPONSPEC_EXPLOSION`, `WEAPONSPEC_FIRE`), or that comes within 90 frames of
+  an explosion within 30 m or a fire within 8 m of the player, or while the player is on fire
+  (`IS_ENTITY_ON_FIRE`), and that no other ped dealt. Which weapon the game really gives is to
+  be confirmed in the game (GAME-HOOKS.md section 7).
+- **Shared vehicles** are not named yet: until the vehicle registry maps them, a vehicle's
+  explosion or fire is claimed as the game's own thing at its place.
+
+Telemetry records the claims as actions (15 a launch, `arg` its speed; 16 an explosion, `arg`
+its type; 17 a fire, `arg` 0 the ground, 1 the player, 3 anything else) and the orders as
+decisions (11 an explosion shown, 12 a projectile copy, 13 a fire, 14 to 16 an explosion,
+launch or fire refused, `code` the reason). These are new codes in the existing record kinds,
+which the portal takes without a change to the batch format.
+
 ## The server's world
 
 The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push

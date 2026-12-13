@@ -168,6 +168,8 @@ pub enum Outbound {
         /// The resource whose script asked.
         resource: String,
     },
+    /// A rule or an order for explosions, projectiles and fire (`crate::blasts`).
+    Blast(crate::blasts::Blast),
     /// What a `RegisterNUICallback` handler answered the page with.
     NuiReply {
         player: u64,

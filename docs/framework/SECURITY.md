@@ -143,6 +143,12 @@ Only these to the server, and nothing a server did not set up:
   its player left one (`vehicle.leave`). The server decides each; a proposal or a seat is
   refused unless the player is in the world and within 10 m, a game brings in at most 4
   vehicles, and resources may refuse any of them;
+- what exploded, was launched by its player or caught fire in it, and was not the server's
+  order (`blast.explosion`, `blast.projectile`, `blast.fire`): the type, the place, the
+  velocity of a launch, whether its player is to blame, at most 20 a second. The server
+  decides each, orders the other games in range to show it, and computes any damage to players
+  itself from distance; a game names no amount, and its own explosion and fire damage to its
+  player is withheld for the server's orders;
 - that it is ending itself because its memory for natives ran out, with the resource and
   native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;

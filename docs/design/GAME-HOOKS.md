@@ -213,17 +213,17 @@ natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-N
 | --- | --- |
 | `install(&Image) -> Result<Report, Error>` | Patch everything above, once, during attach. `Report` counts the patches and lists any the runtime refused (it refuses when the bytes are not exactly what was expected, and then changes nothing). |
 | `enable(bool)` | Installed hooks pass every call through, unseen, until enabled. |
-| `with_policy(\|p\| ...)` | Change the `Policy`: per kind a `Rule` (`Allow`, `Block`, `Scale(f)`), what to `Observe`, the stand-ins (`add_stand_in`, `set_stand_ins`, ...), `harmless_stand_ins`, `pass`. The default allows everything and records nothing. |
+| `with_policy(\|p\| ...)` | Change the `Policy`: per kind a `Rule` (`Allow`, `Block`, `Scale(f)`), what to `Observe`, the stand-ins (`add_stand_in`, `set_stand_ins`, ...), `harmless_stand_ins`, `pass`, and `withhold_blasts` with `blast_weapons` and `blast_near` (phase 3: the local player's explosion and fire damage is the server's). The default allows everything and records nothing. |
 | `ordered(\|\| ...)` | Server orders. |
 | `next_frame()`, `frame()` | The frame count passes run on. |
-| `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion`, `Fire`, `Projectile`, `Shot`. At most 1024 wait. |
+| `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion` and `Fire` (each with `ordered`: made inside `ordered`), `Projectile`, `Shot`. At most 1024 wait. |
 | `entity_address(&Image, value: u128)` | A script entity value to the entity's address, through the game's own lookup (`+0x7BA630`, used by `GET_ENTITY_HEALTH`); main thread only. |
 
 Decisions, in order:
 
 | Call | Rule |
 | --- | --- |
-| Damage | ordered or passed → allow. Victim a stand-in → block. Inflictor a stand-in with `harmless_stand_ins` (the default) → block. Otherwise the damage rule. |
+| Damage | ordered or passed → allow. Victim a stand-in → block. Inflictor a stand-in with `harmless_stand_ins` (the default) → block. With `withhold_blasts`, the local player hurt by a weapon in `blast_weapons`, or before the frame `blast_near` set and by no other ped → block. Otherwise the damage rule. |
 | Explosion | ordered → allow. Owner a stand-in with `harmless_stand_ins` → block. Otherwise the rule; `Scale` multiplies the damage scale. |
 | Fire | ordered → allow. On a stand-in → block. Otherwise the rule (`Scale(0)` blocks; any other scale allows). |
 | Projectile, shot | observed only |
@@ -267,3 +267,15 @@ Where things happen:
 7. Projectile launch: that `+0x3B01160` sees every launched projectile and that its fifth argument
    is the owner.
 8. That `+0x7BA630` returns the entity's address for a stand-in's script value.
+9. Phase 3: which weapon key explosion and fire damage carries in `DamageInfo` (`+0x7C`), so the
+   local player's can be withheld by it rather than by timing (`blast_weapons`; the client
+   guesses `WEAPON_EXPLOSION`, `WEAPON_FIRE` and their `WEAPONSPEC_` names). That
+   `player::position_of` (the ped's pose block at `+0x30`) holds for vehicles, objects and
+   projectiles. That a projectile set-up's entity (`component+8`) is what `CreateExplosion`
+   gets as its projectile, or as `ExplosionArgs+0x20`, so a detonation finds its launch. That
+   `SHOOT_SINGLE_BULLET_BETWEEN_COORDS` with a launcher or thrown weapon makes a projectile
+   owned by the stand-in, and that its blocked detonation leaves nothing behind; that
+   `_REMOVE_ALL_PROJECTILES_OWNED_BY_PED` removes it. The arguments of `START_SCRIPT_FIRE`
+   (`p4`, the sound set, `p7`, `p8`) and `START_ENTITY_FIRE` (intensity, bone, flags), which
+   the client fills with 1, "", 1, 0 and 1, 0, 0. And this build's explosion type numbers, which
+   the server's table takes as the previous game's.

@@ -402,6 +402,7 @@ fn apply(server: &Shared, host: &mut host::Host) {
     let actions = host.outgoing();
     let mut confirmations = Vec::new();
     let mut moderation = Vec::new();
+    let mut blasts = Vec::new();
     let mut lobby = server.lobby.lock().unwrap_or_else(|e| e.into_inner());
     for action in actions {
         match action {
@@ -454,6 +455,8 @@ fn apply(server: &Shared, host: &mut host::Host) {
                     rules.change(rule);
                 }
             }
+            // Decided once the lobby is free (the blast referee takes it itself).
+            host::WorldAction::Blast(blast) => blasts.push(blast),
             host::WorldAction::Teleport(id, coords) => {
                 let id = PlayerId::new(id);
                 let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
@@ -475,6 +478,9 @@ fn apply(server: &Shared, host: &mut host::Host) {
         }
     }
     drop(lobby);
+    for blast in blasts {
+        server.blast_order(blast);
+    }
     for command in moderation {
         let source = command.source;
         match server.moderate(command) {

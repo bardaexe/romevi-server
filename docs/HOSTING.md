@@ -244,10 +244,69 @@ resource's storage, `/lock` locks it to its owner (a refused `romevi:enteringVeh
 `/ghost` ghosts it, and no cars may be brought in near the spawn (a refused
 `romevi:vehicleProposed`).
 
+### Explosions, projectiles and fire
+
+The server decides these too. The game where something explodes (a grenade, a rocket, a car, a
+gas pump, a legacy client script), where a player launches a rocket or throws a grenade, or
+where a fire starts, reports it. The server checks it (the player is in the world, the place is
+near them, a detonation is no farther from its launch than the projectile could fly, at most 20
+reports a second), applies your rules, and orders every other game in range to show it:
+explosions within 400 m, launches to the games near the projectile's path (which fly a copy),
+fires within 250 m. Each game spreads its own fire.
+
+**Damage is the server's, from distance.** Each explosion type has a damage at its centre (in
+points of a 100-point bar, scaled to the victim's maximum), done in full within an inner radius
+and falling to nothing at its outer radius: a grenade 100 within 2 m and nothing past 8, a
+rocket 100 within 3 m and nothing past 10, a car 80 within 2.5 m and nothing past 9, a molotov
+15 within 1 m and nothing past 4; smoke, flares and extinguishers none. A type the table does
+not know does 50 within 2 m and nothing past 8. Distances are judged where each player was when
+the reporting game saw the explosion (within `hit_rewind_ms`), and walls do not count: a
+player behind cover near a blast is still hurt. A fire is kept 20 s; a player who comes within
+3.5 m of one catches fire and burns for 6 s, 12 points a second. The player whose grenade,
+rocket or fire it was is blamed for the damage; nobody is for a car or gas pump going off by
+itself. Safe zones protect the players in them from all of it, and with friendly fire off
+teammates spare each other (a player's own grenade still hurts them). The damage goes out as
+the same orders and events as a hit, with `cause` `explosion` or `fire`.
+
+The types are numbered as the previous game's `explosionType` (0 grenade, 1 grenade launcher, 2
+sticky bomb, 3 molotov, 4 rocket, 5 tank shell, 7 car, 9 petrol pump, 21 tear gas, 23 gas
+canister, ...): this build's own list has not been checked yet.
+
+What resources set and do, from a server script:
+
+| Function | Does |
+|---|---|
+| `SetExplosionAllowed(type, allowed)` | An explosion type allowed or not; `'all'` for every type (and forgets each type's own setting) |
+| `SetExplosionDamage(type, points, radius)` | A type's damage at the centre (0 to 1000 points) and the radius it reaches (0.5 to 100 m, `nil` keeps the table's); `nil` points goes back to the table |
+| `SetProjectileAllowed(weapon, allowed)` | A launcher or thrown weapon (its key or `WEAPONSPEC_` name, or `'all'`) allowed or not |
+| `SetFireAllowed(allowed)` | Fires players' games start |
+| `AddNoBlastZone(name, x, y, z, radius)` | A circle on the ground (any height) where no explosion, launch or fire is taken |
+| `RemoveNoBlastZone(name)` | Removes it |
+| `AddExplosion(x, y, z, type[, scale[, owner]])` | An explosion of the server's (scale 0 to 4, 1 by default), shown in every game in range and hurting as any other; `owner` is the player blamed |
+| `StartFire(x, y, z[, owner])` | A fire on the ground |
+| `SetPlayerOnFire(player[, owner])` | Sets a player alight |
+
+A report that is refused is shown only in the game that made it, and hurts no player. What
+resources hear, with `source` the player whose game reported it (0 for the server's own):
+
+| Event | Data |
+|---|---|
+| `romevi:explosion` | `{type, x, y, z, scale, owner, weapon, projectile, vehicle}`; `owner` the player blamed or `nil`; `projectile` true when it was a launch's detonation |
+| `romevi:projectile` | `{id, weapon, x, y, z, vx, vy, vz}`: the launch, its place and velocity |
+| `romevi:fire` | `{x, y, z, owner, player, vehicle, weapon}`; `player` the player set alight, or `nil` for a fire on the ground |
+
+`romevi:playerDamaged` carries `cause` (`explosion` or `fire`; absent for a hit), and its
+`attacker` is `nil` when nobody is blamed. The arena example keeps its spawns free of all of
+it, weakens grenades, forbids tear gas, and drops a rocket in the middle every two minutes.
+
+Shared vehicles (a later phase) are not decided yet: a report may name one, and it is passed on
+as it came.
+
 **Which games and servers talk.** A game and a server talk only when both speak the same
 protocol: this server speaks protocol 15 (players' state and shared vehicles as binary views,
-`romevi:world` schema 2). Protocols 12, 13 and 14 never shipped; a game of protocol 14 or older
-is refused at the join with `ERROR version`, and so is a newer one.
+`romevi:world` schema 2, fights, explosions, projectiles and fire). Protocols 12, 13 and 14
+never shipped; a game of protocol 14 or older is refused at the join with `ERROR version`, and
+so is a newer one.
 
 ## On a Linux machine (systemd)
 

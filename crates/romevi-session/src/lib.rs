@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub mod blast;
 pub mod resource;
 
 mod inspect;
@@ -89,6 +90,9 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// proposes its own vehicle for the shared world (`vehicle.propose`), asks for seats
 /// (`vehicle.seat`) and says when its player left one (`vehicle.leave`); the server answers on
 /// the push stream (`romevi:proposal`, `romevi:seat`) and orders seats (`romevi:seatOrder`).
+/// It also adds explosions, projectiles and fire: a game claims them ([`blast`]:
+/// `blast.explosion`, `blast.projectile`, `blast.fire`), the server orders them
+/// (`romevi:explosion`, `romevi:projectile`, `romevi:fire`, `romevi:blastRefused`).
 /// Protocols 12, 13 and 14 never shipped: a game and a server talk only when both are 15.
 pub const VERSION: &str = "15";
 pub mod datagram;

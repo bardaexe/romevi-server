@@ -45,13 +45,16 @@ pub enum Event {
         damage: Damage,
         decision: DamageDecision,
     },
+    /// `ordered`: made by the framework carrying out a server order ([`ordered`]).
     Explosion {
         explosion: Explosion,
         verdict: Verdict,
+        ordered: bool,
     },
     Fire {
         fire: Fire,
         verdict: Verdict,
+        ordered: bool,
     },
     Projectile(Projectile),
     Shot(Shot),
@@ -310,12 +313,14 @@ fn on_explosion(image: &Image, args: u64, projectile: u64) -> bool {
         return true;
     };
     let cx = context(image);
+    let near = near_local_player(image, Some(explosion.position), 0, BLAST_NEAR);
     let (verdict, observe) = {
-        let policy = policy();
-        (
-            policy.decide_explosion(&explosion, &cx),
-            policy.observe.explosion,
-        )
+        let mut policy = policy();
+        let verdict = policy.decide_explosion(&explosion, &cx);
+        if verdict != Verdict::Block && near {
+            policy.blast_near(cx.frame + BLAST_FRAMES);
+        }
+        (verdict, policy.observe.explosion)
     };
     if let Verdict::Amount(scale) = verdict {
         // SAFETY: the args just read, which the game is about to use.
@@ -324,7 +329,11 @@ fn on_explosion(image: &Image, args: u64, projectile: u64) -> bool {
         };
     }
     if observe {
-        record(Event::Explosion { explosion, verdict });
+        record(Event::Explosion {
+            explosion,
+            verdict,
+            ordered: cx.ordered,
+        });
     }
     verdict != Verdict::Block
 }
@@ -354,12 +363,21 @@ fn on_fire(image: &Image, target: FireTarget, params: u64) -> bool {
         return true;
     };
     let cx = context(image);
+    let near = near_local_player(image, fire.position, fire.entity, FIRE_NEAR);
     let (verdict, observe) = {
-        let policy = policy();
-        (policy.decide_fire(&fire, &cx), policy.observe.fire)
+        let mut policy = policy();
+        let verdict = policy.decide_fire(&fire, &cx);
+        if verdict != Verdict::Block && near {
+            policy.blast_near(cx.frame + BLAST_FRAMES);
+        }
+        (verdict, policy.observe.fire)
     };
     if observe {
-        record(Event::Fire { fire, verdict });
+        record(Event::Fire {
+            fire,
+            verdict,
+            ordered: cx.ordered,
+        });
     }
     verdict != Verdict::Block
 }
@@ -438,6 +456,32 @@ pub unsafe fn entity_address(image: &Image, value: u128) -> Option<u64> {
 }
 
 // --- helpers --------------------------------------------------------------------------------
+
+/// Metres from the local player within which an explosion, and a fire, is near them.
+const BLAST_NEAR: f32 = 30.0;
+const FIRE_NEAR: f32 = 8.0;
+/// Frames after an explosion or fire near the local player in which their damage is its doing.
+const BLAST_FRAMES: u64 = 90;
+
+/// Whether `at` (or else `entity`'s place) is within `reach` of the local player, or `entity` is
+/// the local player. Only when the policy withholds blast damage: otherwise nothing is read.
+fn near_local_player(image: &Image, at: Option<[f32; 3]>, entity: u64, reach: f32) -> bool {
+    if !policy().withhold_blasts {
+        return false;
+    }
+    let Some(me) = crate::player::local(image) else {
+        return false;
+    };
+    let local = image.read_u64(image.at(LOCAL_PLAYER)).unwrap_or(0);
+    if entity != 0 && entity == local {
+        return true;
+    }
+    let Some(at) = at.or_else(|| crate::player::position_of(image, entity)) else {
+        return false;
+    };
+    let d: f32 = (0..3).map(|i| (at[i] - me.position[i]).powi(2)).sum();
+    d.sqrt() <= reach
+}
 
 /// Whether a replaced call goes ahead: yes while the hooks are off, and when deciding panics.
 fn go_ahead(decide: impl FnOnce() -> bool + std::panic::UnwindSafe) -> bool {
