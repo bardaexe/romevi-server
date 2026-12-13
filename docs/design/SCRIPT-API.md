@@ -1710,15 +1710,15 @@ class files.
 | What | Action |
 | --- | --- |
 | `tools/convert-fivem.py`, `tools/test_convert_fivem.py` | Deleted. |
-| `tools/skills/port-fivem-resource/` | Deleted. |
+| `tools/skills/port-fivem-resource/` | **Kept** (owner's decision, 2026-12-14), rewritten to port a resource written for another platform to this API: it maps old calls to their new homes (section 2) and never suggests a compatibility layer. |
 | `docs/api/lua/legacy.lua` (and its copy under `tools/vscode/data`) | Deleted; no longer generated. |
-| `docs/PORTING.md`, `docs/site/developers/porting.md`, the "Moving over" section of `docs/site/_nav.yml` | Deleted. |
+| `docs/PORTING.md`, `docs/site/developers/porting.md`, the "Moving over" section of `docs/site/_nav.yml` | **Kept** (owner's decision, 2026-12-14), rewritten for this API: how to port a resource written for another platform, with a table from its calls to their new homes. |
 | `docs/HOSTING.md`, section "Legacy client scripts" | Deleted. |
-| `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | The lines that ship the converter and the porting skill. |
+| `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | The lines that ship the converter (the porting skill still ships). |
 | `tools/vscode` | The legacy environment in `luals/plugin.lua`, legacy data and tests, old snippets. |
 | `README.md`, `tools/README.md`, `permissions.cfg.example`, `docs/framework/*.md`, `docs/design/*.md` (not this file), every `*.api.toml` description, every code comment | Every mention of another platform reworded or removed. 109 tracked files have one today. |
 | Example manifests | `fx_version`, `game` lines removed; `server_script` becomes `script`. |
-| Portal (`romevi-portal`) | The porting prompt of the MCP, the `legacy` reference kind, search by another platform's spelling, and the same words in its pages. |
+| Portal (`romevi-portal`) | The MCP's porting prompt is kept and rewritten for this API; the `legacy` reference kind, search by another platform's spelling, and the same words in its pages. |
 
 After this, a check fails the build when a tracked file contains the name of another platform
 (section 8.5). This file is the one exception: it has to name what it deletes.
@@ -1865,7 +1865,7 @@ pages and its MCP always answer from the same file.
    Lua 5.4 that parses; every API name and native name in it exists in the reference on the side
    where it is used; a native is called with the right number of arguments; and each server
    example starts as a resource in the test host without an error.
-5. **Words.** No tracked file names another platform. Code blocks in `docs/site` and in the skills
+5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md`, `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
    pass the same name check as examples, so an old name cannot come back in prose.
 6. **Nothing drifted.** Every generated file equals what would be generated now.
 7. **The natives table and the domains agree**: every callable native is in exactly one domain,
@@ -1912,10 +1912,10 @@ no page about moving from one. Every code block is in the new API and passes the
 | `routing-buckets.md` | Rewritten | `Bucket`: separate worlds, their weather and time, closing. |
 | `security.md` | Rewritten | What the sandbox allows, why the server decides, what never to trust from a page or a report. |
 | `telemetry.md` | Edited | Wording only. |
-| `porting.md` | **Deleted** | |
+| `porting.md` | Rewritten | Porting a resource written for another platform: what changes, a table from its calls to their new homes, a short before-and-after. The one page that names another platform. |
 
 Navigation (`docs/site/_nav.yml`): Getting started, Scripting, In players' games, The shared world,
-Going further. The section "Moving over" is deleted.
+Going further. The section "Moving over" stays, with `porting.md` only.
 
 The reference section is generated, not written: one page per class and group (its functions,
 methods, properties and hooks, each with its example), the natives by domain, the manifest, the
@@ -1943,7 +1943,7 @@ settings, the commands and the permissions.
 | --- | --- |
 | `README.md`, `tools/README.md` | Edited: the API in one paragraph, no converter, no porting. |
 | `docs/HOSTING.md` | Edited: the client-scripts section deleted, examples in the new API. |
-| `docs/PORTING.md` | Deleted. |
+| `docs/PORTING.md` | Rewritten for this API, like `porting.md`. |
 | `tools/skills/romevi-resources/SKILL.md` | Rewritten around classes; its class list is generated (8.4). |
 | `tools/vscode/README.md`, snippets | Rewritten: `romevi-manifest`, `romevi-hook`, `romevi-command`, `romevi-page`, `romevi-ingame`, `romevi-native`. |
 | Portal `web/docs-pages/ai.md`, the MCP's instructions and its "write a new resource" prompt | Rewritten. |
@@ -2105,7 +2105,13 @@ Notes:
 
 ---
 
-## 12. Open questions
+## 12. Decided (2026-12-14)
+
+The owner approved this spec with every recommendation below, and one change: the porting skill
+and the porting docs are kept and rewritten for this API (sections 7.3, 8.5, 9). The converter
+(`tools/convert-fivem.py`) is still deleted.
+
+## 12.1 The questions as they were asked
 
 Each has a recommendation; the design above already follows it.
 
