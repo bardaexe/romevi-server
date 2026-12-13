@@ -155,6 +155,49 @@ reading a simulated vehicle's state, `_SET_ENTITY_GHOSTED`, and wrecking a copy 
 around it). Copies are placed with their
 heading only (pitch and roll come from the game's physics).
 
+## Peds and objects
+
+Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `npcs.rs`, `props.rs`).
+Resources create shared peds and objects on the server; views carry them like vehicles, with a
+detail part each (a ped's weapon, relationship group, maximum health, flags and task with its
+number; an object's role, prop, door or pickup, and flags: frozen, locked, hidden).
+
+- **Peds.** Every listed ped gets a copy (the game's ped creation, as for stand-ins). A copy
+  this game does not simulate is put where the views have it each frame, is invincible, blocks
+  the world's events, and is a stand-in of the hooks' policy; it dies when the server says so.
+  A ped this game simulates takes the server's state up on a new generation (place, health,
+  armour), starts each new task number once (`TASK_STAND_STILL`, `TASK_WANDER_STANDARD`,
+  `TASK_GO_TO_COORD_ANY_MEANS`, `TASK_FOLLOW_TO_OFFSET_OF_ENTITY`, `TASK_ENTER_VEHICLE`,
+  `TASK_LEAVE_VEHICLE`, `TASK_COMBAT_PED`; a target out of this game's reach waits), says when
+  a go-to, getting in or getting out ended (`ped.task`), and reports position, heading,
+  velocity, health and death. Weapon (`SET_CURRENT_PED_WEAPON`), group
+  (`SET_PED_RELATIONSHIP_GROUP_HASH`), maximum health and freezing are applied to every copy;
+  the server's relationship table (`romevi:relationships`) with `SET_RELATIONSHIP_BETWEEN_GROUPS`.
+  A ped seated by the server is put in the vehicle's copy (`SET_PED_INTO_VEHICLE`).
+- **Hits.** The hooks' policy knows the peds this game simulates: the local player's damage to
+  one, and one's damage to the local player, a stand-in or another shared ped, is blocked and
+  claimed (`crate::hits`); a ped's claim goes out as `fight.shot` with `shooter`, from where the
+  ped was. A `romevi:damage` whose target is a ped's id sets that ped's health here, or kills it.
+- **Objects.** A prop's copy is made with `CREATE_OBJECT`; a physical one this game simulates is
+  reported, the others are put where the views have them. A door's lock is applied with
+  `_GET_DOOR_FROM_HASH` and `_SET_DOOR_LOCK_STATE`. A pickup in reach (1.5 m, on foot, alive)
+  is claimed (`pickup.take`, again after 2 s without an answer); `romevi:pickup`
+  `{entity, granted, code}` answers; a taken one is hidden (`SET_ENTITY_VISIBLE`,
+  `SET_ENTITY_COLLISION`).
+- **Reports.** Vehicles, peds and props this game simulates share a sync's 16 reports; when
+  there are more, they take turns.
+
+Not tried in the game yet: any of it. In particular: making ped copies and object copies
+(`CREATE_OBJECT`'s arguments in this build are inferred), placing ped copies by teleport each
+frame (they do not walk), the tasks' natives and their arguments, whether a simulated ped's
+fights reach the hooks as damage with the ped as inflictor, `GET_ENTITY_HEALTH` on peds, weapons
+(no native to give one is traced; the one named is selected only if the ped has it), animations
+(no script native to play one by name in this build: the task ends at once), relationship groups
+(`ADD_RELATIONSHIP_GROUP` takes its name as a number in the table, so groups are not added; the
+table is applied between groups the game has), doors (`_GET_DOOR_FROM_HASH`,
+`_SET_DOOR_LOCK_STATE` and `_GET_DOOR_OPEN_RATIO` are named from the binary and unchecked), and
+hiding pickups.
+
 ## Fights
 
 The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL's side is
@@ -292,7 +335,15 @@ when it is shared (0 when it is not); moving to another seat is recorded as leav
 and entering the other. Decision codes: 1 damage, 2 death, 3 respawn, 4 hit refused, 5 seat
 granted, 6 seat refused, 7 position set, 11 to 16 the blasts' (above), 17 a vehicle brought in
 (accepted), 18 one refused (`code` the reason), 19 a seat ordered by a resource (`value` the
-seat, -2 out), 20 a vehicle's simulation taken (`value` 1) or given up (`value` 0). A
+seat, -2 out), 20 a vehicle's simulation taken (`value` 1) or given up (`value` 0), 21 a
+pickup granted, 22 a pickup refused (`code` the reason), 23 a door's lock applied by the
+server's word (`value` 1 locked, 0 unlocked), 24 a shared ped's simulation taken or given up,
+25 a task started on a shared ped this game simulates (`value` its number, `code` the task: 0
+stand, 1 wander, 2 go to, 3 follow, 4 enter a vehicle, 5 leave one, 6 animation, 7 combat), 26
+a shared object's simulation taken or given up. Action codes beyond the portal's: 18 a pickup
+claimed, 19 a shared door opened near the player (`arg` 1 when it was locked here). Shared peds
+and objects are named by the server's id (`entity_kind` 2 and 4); a hit on a shared ped, and
+the damage and death the server orders for it, name the ped. A
 background thread makes a batch about every minute, compresses it
 (zstd) and sends it with a telemetry token it asks the launcher for (`{"op":"telemetry"}` on
 the launcher's pipe); it keeps at most 10 unsent batches. The batches name the server by its portal

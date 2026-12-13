@@ -143,6 +143,17 @@ Only these to the server, and nothing a server did not set up:
   its player left one (`vehicle.leave`). The server decides each; a proposal or a seat is
   refused unless the player is in the world and within 10 m, a game brings in at most 4
   vehicles, and resources may refuse any of them;
+- with each state, the state of the shared peds and physical props the server gave its game to
+  simulate (place, heading, velocity; a ped's health and death), in the same 16. A ped's
+  health in a report can only lower what the server keeps; an invincible or dead ped's is not
+  taken; a prop's report moves it only;
+- that a shared ped it simulates finished the task the server gave it (`ped.task`: the ped and
+  the task's number), taken only from the simulating game and for the current task;
+- the hits of the shared peds it simulates, in `fight.shot` with the ped as `shooter`: taken
+  only from the game that simulates that ped, at most 30 a second per ped, and judged as the
+  player's own are;
+- that its player reached a shared pickup (`pickup.take`): the server gives it only to a player
+  in the world, alive and within 3 m, once, and resources may refuse it;
 - what exploded, was launched by its player or caught fire in it, and was not the server's
   order (`blast.explosion`, `blast.projectile`, `blast.fire`): the type, the place, the
   velocity of a launch, whether its player is to blame, at most 20 a second. The server
@@ -171,10 +182,11 @@ player's position ten times a second, their actions, shots, and the server's ord
 carried out, as the portal's `docs/telemetry.md` sets out. A server can turn it off for itself;
 it cannot read it, redirect it or add to it.
 
-What the server sends of other players and shared vehicles (their state in views) only moves
+What the server sends of other players and shared vehicles, peds and objects (their state in
+views) only moves
 the framework's own stand-ins and copies; a server's numbers never reach a native as an
-address. A native call may name a shared vehicle by its server id: the game replaces it with
-its own copy of that vehicle, and refuses the call when it has none. That reaches only the
+address. A native call may name a shared vehicle, ped or object by its server id: the game
+replaces it with its own copy of that entity, and refuses the call when it has none. That reaches only the
 copies the framework made, and the cars the player brought into the shared world.
 
 The game does not ask for a native, a function or a file to be run. It downloads what the

@@ -471,9 +471,9 @@ impl Registry {
                 body,
                 seats: BTreeMap::new(),
                 locked: false,
-                // What a resource places stays until it is deleted; peds and vehicles follow
-                // FiveM's default.
-                orphan: if kind == Kind::Object {
+                // Peds and objects stay until deleted or their resource stops (a guard far from
+                // every player is still there when one comes); vehicles follow FiveM's default.
+                orphan: if kind != Kind::Vehicle {
                     Orphan::Keep
                 } else {
                     Orphan::WhenAbandoned

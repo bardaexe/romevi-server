@@ -427,6 +427,75 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_has_its_range_and_its_share_of_a_full_view() {
+        use romevi_session::entity::{Detail, ObjectDetail, PedDetail, Role};
+        let mut registry = Registry::default();
+        let make = |registry: &mut Registry, kind: Kind, x: f32| {
+            let detail = match kind {
+                Kind::Vehicle => Detail::None,
+                Kind::Ped => Detail::Ped(PedDetail::default()),
+                Kind::Object => Detail::Object(ObjectDetail {
+                    role: Role::Prop,
+                    flags: 0,
+                }),
+            };
+            registry
+                .create_with(
+                    kind,
+                    7,
+                    &Body::at([x, 0.0, 0.0], 0.0),
+                    Origin::Resource("test".into()),
+                    detail,
+                )
+                .unwrap()
+        };
+        // At 220 m: a vehicle is in range, a ped and an object are not.
+        let far: Vec<EntityId> = [Kind::Vehicle, Kind::Ped, Kind::Object]
+            .into_iter()
+            .map(|kind| make(&mut registry, kind, 220.0))
+            .collect();
+        // Many of each nearby: more than one view carries.
+        let mut near = BTreeMap::new();
+        for n in 0..40 {
+            for kind in [Kind::Vehicle, Kind::Ped, Kind::Object] {
+                near.insert(make(&mut registry, kind, n as f32), kind);
+            }
+        }
+        let mut viewer = Viewer::default();
+        let mut game = Game::default();
+        let bytes = viewer.view(ME, at(0.0), (&[], &registry), HEADER, 0);
+        assert!(bytes.len() <= datagram::CHUNK, "{}", bytes.len());
+        let view = game.read(&bytes);
+        let count = |kind: Kind| {
+            view.entities
+                .iter()
+                .filter(|(id, _)| near.get(id) == Some(&kind))
+                .count()
+        };
+        // Each kind gets some of a full view, though the nearest of all are of every kind.
+        let (cars, peds, objects) = (count(Kind::Vehicle), count(Kind::Ped), count(Kind::Object));
+        assert!(
+            cars > 0 && peds > 0 && objects > 0,
+            "{cars} {peds} {objects}"
+        );
+        assert!(cars >= objects, "vehicles have the larger share");
+        let mut ack = view.number;
+        for _ in 0..20 {
+            let bytes = viewer.view(ME, at(0.0), (&[], &registry), HEADER, ack);
+            ack = game.read(&bytes).number;
+        }
+        let known = game.known();
+        assert!(known.entities.contains_key(&far[0]), "a vehicle at 220 m");
+        assert!(!known.entities.contains_key(&far[1]), "not a ped");
+        assert!(!known.entities.contains_key(&far[2]), "not an object");
+        assert_eq!(
+            known.entities.len(),
+            near.len() + 1,
+            "everything near, in turn"
+        );
+    }
+
+    #[test]
     fn a_view_takes_what_fits_the_most_pressing_first_and_the_rest_in_turn() {
         let mut registry = Registry::default();
         let mut cars: Vec<EntityId> = (0..40).map(|n| car(&mut registry, n as f32)).collect();

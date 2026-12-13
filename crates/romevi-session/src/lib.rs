@@ -94,6 +94,11 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// `blast.explosion`, `blast.projectile`, `blast.fire`, and `blast.burning` while its player
 /// burns), says whether its game hooks are on (`game.hooks`), and the server orders them
 /// (`romevi:explosion`, `romevi:projectile`, `romevi:fire`, `romevi:blastRefused`).
+/// Phase 4, still 15 (nothing of it had shipped): views carry peds and objects resources create
+/// (with a detail part, which vehicles use for their seats), a game's reports their state, a
+/// shot may name the shared ped that fired it (`shooter`), a game says when a ped's task ended
+/// (`ped.task`) and claims pickups (`pickup.take`); the server answers `romevi:pickup` and pushes
+/// `romevi:relationships`.
 /// Protocols 12, 13 and 14 never shipped: a game and a server talk only when both are 15.
 pub const VERSION: &str = "15";
 pub mod datagram;

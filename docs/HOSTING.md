@@ -329,10 +329,117 @@ id as `vehicle`. A vehicle that is wrecked in its simulating game without a repo
 (its game's reports show it wrecked) raises `romevi:vehicleDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 15 (players' state and shared vehicles as binary views,
-`romevi:world` schema 2, fights, explosions, projectiles and fire). Protocols 12, 13 and 14
+protocol: this server speaks protocol 15 (players' state and shared vehicles, peds and objects
+as binary views, `romevi:world` schema 2, fights, explosions, projectiles and fire). Protocols 12, 13 and 14
 never shipped; a game of protocol 14 or older is refused at the join with `ERROR version`, and
 so is a newer one.
+
+### Peds and objects
+
+Resources create peds (NPCs) and objects (props, doors, pickups) on the server, and every player
+shares them: they live in the same registry as vehicles, with ids from 1048576, a simulating
+game, generations and removal. There is no shared street population: only what resources make.
+
+**Peds.** The game of the nearest player within 150 m simulates a ped and keeps it until that
+player is 80 m away; a ped in a vehicle goes with the vehicle's game. That game moves it, runs
+the task its resource gave, and reports where it is, its health and its death; the other games
+show a copy that cannot be hurt there. Each game hears of the peds within 200 m (objects within
+150 m, vehicles 250 m); when more change than one view can carry, each kind keeps its share
+(vehicles 40 %, peds 35 %, objects 25 %).
+
+The server keeps a ped's health (its simulating game's reports can only lower it). A player's
+hit on a ped, and a ped's hit on a player or another shared ped (claimed by the game that
+simulates the ped), are judged as hits between players are (see
+[Fights between players](#fights-between-players)), against where the ped was: the weapon
+table's points of a 100-point bar, scaled to the ped's maximum health. Safe zones, friendly fire
+and the shot rate apply; an invincible ped refuses every hit (code 10). Its death, by a hit, in
+its own game (a fall, a fight between peds) or by `SetEntityHealth(ped, 0)`, is told to
+resources. A dead ped stays (as a body) until deleted. A ped's own game decides how it fights
+(aim, cover, when to shoot); the server decides what its hits do.
+
+**Objects.** A prop is physical (the nearest game simulates it) or frozen
+(`FreezeEntityPosition`; nobody simulates it). A door is a door of the map, named by the game's
+hash for it near a point; the server keeps whether it is locked and every game applies it. A
+pickup is an object a player takes by walking to it: their game claims it, the server checks
+they are in the world, alive and within 3 m, puts it to the resources (`romevi:pickingUp`,
+refused with `CancelEvent()`), and the first player it accepts has it. It is hidden for everyone
+and comes back after its respawn time, or leaves the world without one. What a pickup gives is
+the resource's to decide (`romevi:pickupCollected`).
+
+**Limits.** A resource has at most `resource_entity_limit` entities (vehicles, peds and objects;
+1024 by default) and `resource_ped_limit` peds (128) at once; the server at most 4096 in all.
+Peds and objects stay until a resource deletes them (`SetEntityOrphanMode` works on them as on
+vehicles); when a resource stops, the peds and objects it made leave the world (its vehicles
+stay).
+
+```cfg
+set resource_entity_limit 1024
+set resource_ped_limit 128
+```
+
+| Function | Does |
+|---|---|
+| `CreatePed(type, model, x, y, z, heading)` | A ped with all its health; its id (`type`, `isNetwork` and the rest are ignored) |
+| `CreatePedInsideVehicle(vehicle, type, model, seat)` | A ped seated in a shared vehicle |
+| `GetAllPeds()` / `GetAllObjects()` | The ids of every shared ped / object |
+| `GetEntityType(entity)` | 1 a ped, 2 a vehicle, 3 an object |
+| `GetEntityHealth(entity)` / `SetEntityHealth(ped, health)` | A ped's health (a player's for a player's id); setting it is the server's word, 0 kills (nobody's kill), above 0 brings a dead ped back |
+| `GetEntityMaxHealth(ped)` / `SetPedMaxHealth(ped, max)` | Its maximum (200 by default, at most 1000) |
+| `GetPedArmour(ped)` / `SetPedArmour(ped, armour)` | Its armour (0 to 1000) |
+| `SetEntityInvincible(ped, on)` / `GetEntityInvincible(ped)` | No hit is taken on it |
+| `IsPedDeadOrDying(entity)` / `IsEntityDead(entity)` | Dead (a ped, or a player by id) |
+| `GiveWeaponToPed(ped, weapon)` / `RemoveAllPedWeapons(ped)` / `RemoveWeaponFromPed(ped, weapon)` / `GetSelectedPedWeapon(ped)` | The weapon it holds (one; ammunition arguments are ignored) |
+| `FreezeEntityPosition(entity, on)` / `IsEntityPositionFrozen(entity)` | A ped that does not move, or a prop nobody simulates |
+| `AddRelationshipGroup(name)` | `true` and the group's hash (`GetHashKey(name)`) |
+| `SetRelationshipBetweenGroups(relation, group, other)` / `ClearRelationshipBetweenGroups(relation, group, other)` / `GetRelationshipBetweenGroups(group, other)` | How `group` feels about `other`: 0 companion, 1 respect, 2 like, 3 neutral, 4 dislike, 5 hate (255 none); players are in `GetHashKey('PLAYER')` |
+| `SetPedRelationshipGroupHash(ped, group)` / `GetPedRelationshipGroupHash(ped)` | Its group |
+| `ClearPedTasks(ped)` / `TaskStandStill(ped, time)` | It stands |
+| `TaskWanderStandard(ped)` | It wanders |
+| `TaskGoToCoordAnyMeans(ped, x, y, z, speed)` (also `TaskGoStraightToCoord`, `TaskFollowNavMeshToCoord`) | It goes to a point (speed 1 walks, 2 runs) |
+| `TaskFollowToOffsetOfEntity(ped, entity, x, y, z, speed)` / `TaskGoToEntity(ped, entity, duration, distance, speed)` | It follows a player (by id), a ped or a vehicle |
+| `TaskEnterVehicle(ped, vehicle, timeout, seat)` | The seat is its at once (refused when taken); it gets in |
+| `TaskLeaveVehicle(ped, vehicle, flags)` | It gives the seat up and gets out (a player's id: as for vehicles) |
+| `SetPedIntoVehicle(ped, vehicle, seat)` | Seated at once (a player's id: as for vehicles) |
+| `TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags)` | An animation (see below) |
+| `TaskCombatPed(ped, target)` | It fights a player (by id) or a ped |
+| `GetPedTask(ped)` | Its task's name, number, and whether it ended |
+| `CreateObject(model, x, y, z)` / `CreateObjectNoOffset(...)` | A physical prop |
+| `CreateDoor(doorHash, x, y, z, locked)` | A map door the server keeps locked or not |
+| `DoorSystemSetDoorState(door, state)` / `DoorSystemGetDoorState(door)` | 1 locked, 0 unlocked |
+| `CreatePickup(model, x, y, z, respawnSeconds)` | A pickup; without a respawn (or 0) it goes once taken |
+| `IsPickupAvailable(pickup)` | It is there to take |
+
+`DeleteEntity`, `DoesEntityExist`, `GetEntityModel`, `GetEntityCoords`, `GetEntityHeading`,
+`SetEntityCoords`, `SetEntityHeading`, `GetPedInVehicleSeat`, `NetworkGetEntityOwner` and
+`GetEntityCreator` take peds and objects as they take vehicles. A task's end is said by the
+ped's simulating game for the tasks that end (going to a point, getting in or out); standing,
+wandering, following and fighting go on until another task. A new simulator starts the task
+again unless it ended.
+
+| Event | `source` | Data |
+|---|---|---|
+| `romevi:entityCreated` | `0` | `{entity, kind, model, creator}`; `kind` `ped` or `object` |
+| `romevi:pedDamaged` | the player who hit it, or `0` (a ped) | `{ped, attacker, weapon, damage, health, bone}`; `attacker` a player's id or a ped's |
+| `romevi:pedDied` | the killer if a player, else `0` | `{ped, killer, weapon}`; `killer` a player's id, a ped's, or `nil` |
+| `romevi:pedTaskEnded` | `0` | `{ped, task, number}`; `task` `goTo`, `enterVehicle`, `leaveVehicle`, `animation`... |
+| `romevi:pedLeftVehicle` | `0` | `{ped, vehicle, seat}` |
+| `romevi:pickingUp` | the player | `{pickup, model}`: cancellable |
+| `romevi:pickupCollected` | the player | `{pickup, model}` |
+| `romevi:pickupRespawned` | `0` | `{pickup}` |
+| `romevi:entityRemoved` | `0` | `{entity, reason}`; also `resource-stopped`, and `collected` for a pickup without a respawn |
+| `romevi:entitySimulatorChanged` | the new simulator, or `0` | as for vehicles |
+
+`examples/resources/[examples]/compound` puts three guards on patrol in their own group (they
+hate players), a door locked until the last guard falls, and two pickups nobody can take while
+a guard stands; `/compound` sets it up again. Its coordinates and the door's hash are
+placeholders: set them for a place in the map.
+
+**What is not done in the game yet.** This build's table has no native to give a ped a weapon
+(the weapon is selected only if the ped has it), none a script can start an animation with by
+name (an animation task ends at once in the game), and relationship groups are applied between
+existing groups only (the game's `ADD_RELATIONSHIP_GROUP` takes its name in a form the framework
+cannot pass). Doors are found by `_GET_DOOR_FROM_HASH` and locked by `_SET_DOOR_LOCK_STATE`,
+both named from the binary and unchecked. None of this has been tried in the game.
 
 ## On a Linux machine (systemd)
 
