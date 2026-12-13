@@ -1,0 +1,81 @@
+# The sidebar: audiences, their sections in order, and each section's pages in order.
+# Paths are relative to docs/site/. Each page's own front matter (title, section, order)
+# agrees with this file; this file decides the order of sections.
+- title: Home
+  path: index.md
+
+- title: Server owners
+  audience: owners
+  sections:
+    - title: Getting started
+      pages:
+        - owners/index.md
+        - owners/install.md
+    - title: Configuration
+      pages:
+        - owners/server-cfg.md
+        - owners/resources.md
+        - owners/permissions.md
+    - title: Running a server
+      pages:
+        - owners/console.md
+        - owners/moderation.md
+        - owners/updating.md
+        - owners/troubleshooting.md
+
+- title: Script developers
+  audience: developers
+  sections:
+    - title: Getting started
+      pages:
+        - developers/index.md
+        - developers/first-resource.md
+    - title: Scripting
+      pages:
+        - developers/manifest.md
+        - developers/server-scripts.md
+        - developers/events.md
+        - developers/commands.md
+    - title: In players' games
+      pages:
+        - developers/in-game-functions.md
+        - developers/pages.md
+        - developers/natives.md
+    - title: The shared world
+      pages:
+        - developers/players.md
+        - developers/fights.md
+        - developers/vehicles.md
+        - developers/peds-and-objects.md
+        - developers/explosions-and-fire.md
+        - developers/streets.md
+    - title: Moving over
+      pages:
+        - developers/porting.md
+    - title: Going further
+      pages:
+        - developers/security.md
+        - developers/telemetry.md
+        - developers/debugging.md
+        - developers/discord-presence.md
+        - developers/example-game-mode.md
+
+- title: Players
+  audience: players
+  sections:
+    - title: Getting started
+      pages:
+        - players/index.md
+        - players/launcher.md
+        - players/builds-and-channels.md
+    - title: Playing
+      pages:
+        - players/joining.md
+        - players/developer-mode.md
+        - players/settings.md
+    - title: Your data
+      pages:
+        - players/privacy.md
+    - title: Help
+      pages:
+        - players/troubleshooting.md
