@@ -1,7 +1,8 @@
 //! Shared objects, this game's side (phase 4): props, doors and pickups resources create on the
 //! server (`romevi-server` `props.rs`).
 //!
-//! - **Props.** Every shared prop the views list gets a copy here ([`create`]). A frozen one
+//! - **Props.** Every shared prop the views list gets a copy here, made with the game's own
+//!   object creation (`romevi_game::spawn`, a task polled each frame). A frozen one
 //!   stays where the server has it; a physical one is the simulating game's to move, which
 //!   reports it with each sync, and every other game puts its copy where the views have it.
 //! - **Doors.** A door of the map, FiveM's way: the resource names it by its model and
@@ -16,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use romevi_game::spawn::{Creation, Progress};
 use romevi_session::PlayerId;
 use romevi_session::entity::{
     self, Body as State, EntityId, ObjectDetail, PackedBody, Report, Role, object_flag,
@@ -42,6 +44,8 @@ const DOOR_NEAR: f32 = 3.0;
 const DOOR_SEARCH: f32 = 2.0;
 /// Frames a model may take to load.
 const LOAD_FRAMES: u32 = 300;
+/// Object creations started in one frame.
+const STARTS_PER_FRAME: usize = 1;
 /// Answers kept between frames.
 const KEPT: usize = 64;
 
@@ -68,6 +72,8 @@ pub(crate) fn read(event: &Event) -> Option<Answer> {
 /// This game's copy of a shared object.
 enum Body {
     Loading(u32),
+    /// The game's creation task, polled each frame.
+    Creating(Creation),
     Live(u128),
     /// A door: the game's own, found by its hash.
     Door,
@@ -206,17 +212,33 @@ fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value> {
     found(game.call("_GET_DOOR_FROM_ENTITY", &[object]))
 }
 
-/// A prop's copy, by its model key. None yet: in this build `CREATE_OBJECT` (and
-/// `VI_CREATE_OBJECT_ASYNC`) start a script task that needs the calling program's task-type
-/// token, and never give the object themselves; called without a token they may crash the game.
-/// Props wait for `romevi_game::spawn` to make objects as it makes peds
-/// (docs/design/NATIVES-TRACED.md).
-fn create(_game: &Game, _model: &Value, _position: [f32; 3]) -> Option<u128> {
-    None
+/// Start a prop's copy of `model` (its 64-bit key) at `position`: `VI_CREATE_OBJECT_ASYNC`
+/// with the calling program's token for the object task type, as `romevi_game::spawn` makes
+/// peds and vehicles (docs/design/NATIVES-TRACED.md). The object is in the task some frames
+/// later ([`made`]).
+fn create(game: &Game, model: u64, position: [f32; 3]) -> Body {
+    // SAFETY: `Game` is only made inside the script scope on the main thread.
+    match unsafe { Creation::object(game.image(), model, position) } {
+        Ok(creation) => Body::Creating(creation),
+        Err(error) => {
+            tracing::warn!("a shared object could not be made: {error}");
+            Body::Failed
+        }
+    }
+}
+
+/// A prop's copy just made: the framework's own, where the views have it.
+fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
+    let object = handle(guid);
+    game.run(
+        "SET_ENTITY_AS_MISSION_ENTITY",
+        &[object.clone(), json!(true), json!(true)],
+    );
+    others::put(game, &object, position, heading);
 }
 
 /// Apply what the server decided of a copy: frozen, hidden, a door's lock. False when a door is
-/// not found yet (it is tried again).
+/// not found yet, or the prop's copy is not made yet (it is tried again).
 fn apply(
     game: &Game,
     id: EntityId,
@@ -253,7 +275,7 @@ fn apply(
                 );
             }
         }
-        Body::Loading(_) | Body::Failed => {}
+        Body::Loading(_) | Body::Creating(_) | Body::Failed => return false,
     }
     true
 }
@@ -321,6 +343,7 @@ pub(crate) fn tick(
     }
     let now = Instant::now();
     let mut reports = Vec::new();
+    let mut starts = 0;
     for shared in entities.iter().filter(|e| e.kind == entity::Kind::Object) {
         let Some(detail) = shared.detail.object() else {
             continue;
@@ -336,28 +359,38 @@ pub(crate) fn tick(
             applied: None,
             open: false,
         });
-        if let Body::Loading(frames) = &mut copy.body {
-            let key = json!(shared.model as i64);
-            game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
-            if game.bool("HAS_MODEL_LOADED", std::slice::from_ref(&key)) {
-                copy.body =
-                    create(game, &key, shared.body.position).map_or(Body::Failed, Body::Live);
-                if let Body::Live(guid) = copy.body {
-                    let object = handle(guid);
-                    game.run(
-                        "SET_ENTITY_AS_MISSION_ENTITY",
-                        &[object.clone(), json!(true), json!(true)],
-                    );
-                    others::put(game, &object, shared.body.position, shared.body.heading());
+        match &mut copy.body {
+            Body::Loading(frames) => {
+                let key = json!(shared.model as i64);
+                game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
+                if game.bool("HAS_MODEL_LOADED", std::slice::from_ref(&key)) {
+                    if starts < STARTS_PER_FRAME {
+                        starts += 1;
+                        copy.body = create(game, shared.model, shared.body.position);
+                    }
                 } else {
-                    tracing::debug!("shared object {} could not be made", shared.id);
-                }
-            } else {
-                *frames += 1;
-                if *frames > LOAD_FRAMES {
-                    copy.body = Body::Failed;
+                    *frames += 1;
+                    if *frames > LOAD_FRAMES {
+                        tracing::debug!("shared object {}: its model did not load", shared.id);
+                        copy.body = Body::Failed;
+                    }
                 }
             }
+            Body::Creating(creation) => {
+                // SAFETY: as in `create`.
+                match unsafe { creation.poll(game.image()) } {
+                    Progress::Waiting => {}
+                    Progress::Done(guid) => {
+                        made(game, guid, shared.body.position, shared.body.heading());
+                        copy.body = Body::Live(guid);
+                    }
+                    Progress::Failed(error) => {
+                        tracing::warn!("shared object {} could not be made: {error}", shared.id);
+                        copy.body = Body::Failed;
+                    }
+                }
+            }
+            Body::Live(_) | Body::Door | Body::Failed => {}
         }
         if copy.applied.as_ref() != Some(detail)
             && apply(
@@ -435,7 +468,7 @@ pub(crate) fn tick(
                     copy.open = open;
                 }
             }
-            Body::Loading(_) | Body::Failed => {}
+            Body::Loading(_) | Body::Creating(_) | Body::Failed => {}
         }
         // A pickup in reach, on foot and alive: claimed.
         let available = detail.role == Role::Pickup && detail.flags & object_flag::HIDDEN == 0;

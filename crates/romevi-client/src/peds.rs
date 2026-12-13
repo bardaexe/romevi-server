@@ -12,7 +12,11 @@
 //!   and reports position, heading, speed, health and death with each sync. Its fights with
 //!   players and shared peds go through the hooks' policy as claims (`crate::hits`).
 //! - **Detail.** Weapon, relationship group, maximum health, invincibility and freezing are the
-//!   server's word, applied to every copy.
+//!   server's word, applied to every copy. A weapon is given with the game's own give task
+//!   (`romevi_game::spawn`, `VI_GIVE_ITEM_TO_PED_ASYNC`), then selected.
+//! - **Animations.** `PLAY_ENTITY_SCRIPTED_ANIM` with the block `romevi_game::spawn` lays out,
+//!   once the dictionary is loaded; it ends when the game no longer runs it, or after its
+//!   duration.
 //! - **Relationship groups.** The server's table (`romevi:relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
@@ -21,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use romevi_game::spawn::{AnimFlags, Creation, Progress, ScriptedAnim};
 use romevi_session::PlayerId;
 use romevi_session::entity::{
     self, Body as State, EntityId, PackedBody, PedDetail, Report, Task, ped, ped_flag,
@@ -42,6 +47,8 @@ const SETTLE: Duration = Duration::from_millis(500);
 const GO_TO_TASK: i32 = 0x51;
 /// `GET_SCRIPT_TASK_STATUS`: the ped is not running that script task.
 const NO_TASK: i64 = 7;
+/// Weapon gives started in one frame.
+const GIVES_PER_FRAME: usize = 1;
 
 /// The server's relationship table: its groups' hashes, and `(relation, group, other)`.
 type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
@@ -60,6 +67,22 @@ struct Copy {
     dead: bool,
     /// The vehicle copy and seat it was put in.
     seated: Option<(u128, i8)>,
+    /// The server's weapon, given to this game's ped or being given.
+    armed: Armed,
+}
+
+/// Giving a copy the server's weapon: which weapon, to which of this game's peds.
+#[derive(Default)]
+enum Armed {
+    #[default]
+    Unarmed,
+    Giving {
+        weapon: u32,
+        ped: u128,
+        give: Creation,
+    },
+    /// Given, or refused (then it is not asked again for that ped).
+    Done { weapon: u32, ped: u128 },
 }
 
 #[derive(Default)]
@@ -252,9 +275,10 @@ fn target(game: &Game, me: Option<PlayerId>, id: u64) -> Option<Value> {
     }
 }
 
-/// Start `task` on `ped`; whether it could start now (a target out of reach waits).
-fn start(game: &Game, me: Option<PlayerId>, ped: &Value, task: &Task) -> bool {
-    let ped = ped.clone();
+/// Start `task` on `ped` (this game's `guid`); whether it could start now (a target out of
+/// reach, or an animation's dictionary, waits).
+fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) -> bool {
+    let ped = handle(guid);
     match task {
         Task::Stand => {
             game.run(
@@ -326,10 +350,12 @@ fn start(game: &Game, me: Option<PlayerId>, ped: &Value, task: &Task) -> bool {
                 &[ped, handle(car), json!(0), json!(0), json!(0), json!(0)],
             )
         }
-        // This build has no TASK_PLAY_ANIM: its one animation task is
-        // `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a struct not mapped yet
-        // (docs/design/NATIVES-TRACED.md). The task is told ended at once (`ended`).
-        Task::Animation { .. } => true,
+        Task::Animation {
+            dictionary,
+            name,
+            flags,
+            ..
+        } => animate(game, guid, dictionary, name, *flags),
         Task::Combat { target: id } => {
             let Some(other) = target(game, me, *id) else {
                 return false;
@@ -342,12 +368,72 @@ fn start(game: &Game, me: Option<PlayerId>, ped: &Value, task: &Task) -> bool {
     }
 }
 
+/// The block an animation of `dictionary` and `name` with GTA V's `flags` is played with.
+fn animation(dictionary: &str, name: &str, flags: i32) -> ScriptedAnim {
+    ScriptedAnim::new(
+        romevi_session::natives::joaat(dictionary),
+        romevi_session::natives::joaat(name),
+        AnimFlags::from_gta5(flags as u32),
+    )
+}
+
+/// Play an animation on `ped` (this build has no `TASK_PLAY_ANIM`: its one animation native is
+/// `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block, docs/design/NATIVES-TRACED.md). Whether it
+/// could start now: false while the dictionary loads. A dictionary the game does not have is
+/// not waited for; the task then ends as one the ped does not run.
+fn animate(game: &Game, guid: u128, dictionary: &str, name: &str, flags: i32) -> bool {
+    let block = animation(dictionary, name, flags);
+    let hash = json!(romevi_session::natives::joaat(dictionary));
+    if !game.bool("DOES_ANIM_DICT_EXIST", std::slice::from_ref(&hash)) {
+        tracing::debug!("no animation dictionary {dictionary}");
+        return true;
+    }
+    game.run("REQUEST_ANIM_DICT", std::slice::from_ref(&hash));
+    if !game.bool("HAS_ANIM_DICT_LOADED", &[hash]) {
+        return false;
+    }
+    // SAFETY: the entity's two cells, then the address of the framework's own block, which
+    // lives on this frame through the call and is as large as the native reads (the task copies
+    // what it keeps).
+    unsafe {
+        game.raw(
+            "PLAY_ENTITY_SCRIPTED_ANIM",
+            &[guid as u64, (guid >> 64) as u64, (&raw const block) as u64],
+        )
+    };
+    true
+}
+
 /// Whether `task`, started `since`, has ended on `ped`. Standing, wandering, following and
 /// fighting go on until another task.
 fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) -> bool {
     match task {
-        // Not played in this build (`start`): ended at once.
-        Task::Animation { .. } => true,
+        Task::Animation {
+            dictionary,
+            name,
+            flags,
+            duration,
+        } => {
+            let block = animation(dictionary, name, *flags);
+            // A duration ends it here (the game plays the clip's own length).
+            if *duration > 0 && since.elapsed().as_millis() >= u128::from(duration.unsigned_abs()) {
+                if block.secondary() {
+                    game.run("CLEAR_PED_SECONDARY_TASK", std::slice::from_ref(ped));
+                } else {
+                    game.run(
+                        "CLEAR_PED_TASKS",
+                        &[ped.clone(), json!(false), json!(false)],
+                    );
+                }
+                return true;
+            }
+            // Or the game no longer runs it: played out, interrupted, or never started.
+            since.elapsed() >= SETTLE
+                && game.int(
+                    "GET_SCRIPT_TASK_STATUS",
+                    &[ped.clone(), json!(block.task_id())],
+                ) == Some(NO_TASK)
+        }
         _ if since.elapsed() < SETTLE => false,
         Task::GoTo { to, .. } => {
             let to = to.map(f32::from_bits);
@@ -377,7 +463,76 @@ fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) ->
     }
 }
 
-/// Apply what the server decided of a copy (weapon, group, health's maximum, flags).
+/// Select `weapon` on `ped` (`SET_CURRENT_PED_WEAPON` selects only a weapon the ped has).
+fn select(game: &Game, ped: &Value, weapon: u32) {
+    game.run(
+        "SET_CURRENT_PED_WEAPON",
+        &[
+            ped.clone(),
+            json!(weapon),
+            json!(true),
+            json!(0),
+            json!(false),
+            json!(false),
+            json!(0),
+        ],
+    );
+}
+
+/// Once a frame: give the copy `guid` the server's `weapon` (a `WEAPONSPEC_` key) and select
+/// it. This build gives a weapon only by a script task, `VI_GIVE_ITEM_TO_PED_ASYNC`
+/// (`romevi_game::spawn`); a weapon the game refuses is selected all the same, in case the ped
+/// has it, and not asked for again. A weapon taken away (0) stays with the ped: this build has
+/// no native that removes one weapon by its key.
+fn arm(game: &Game, guid: u128, weapon: u32, armed: &mut Armed, gives: &mut usize) {
+    match armed {
+        Armed::Giving {
+            weapon: giving,
+            ped: to,
+            give,
+        } if *giving == weapon && *to == guid => {
+            // SAFETY: `Game` is only made inside the script scope on the main thread.
+            match unsafe { give.poll(game.image()) } {
+                Progress::Waiting => return,
+                Progress::Done(_) => {}
+                Progress::Failed(error) => {
+                    tracing::debug!("weapon {weapon:08X} not given: {error}");
+                }
+            }
+            select(game, &handle(guid), weapon);
+            *armed = Armed::Done { weapon, ped: guid };
+        }
+        Armed::Done {
+            weapon: done,
+            ped: to,
+        } if *done == weapon && *to == guid => {}
+        _ if weapon == 0 => *armed = Armed::Unarmed,
+        _ => {
+            // A give still running for another weapon or ped is left to the game (it stays
+            // held, as a creation that never ends does).
+            if *gives >= GIVES_PER_FRAME {
+                return;
+            }
+            *gives += 1;
+            // SAFETY: as above; `guid` is this game's ped.
+            *armed = match unsafe { Creation::give(game.image(), guid, weapon) } {
+                Ok(give) => Armed::Giving {
+                    weapon,
+                    ped: guid,
+                    give,
+                },
+                Err(error) => {
+                    tracing::debug!("weapon {weapon:08X} not given: {error}");
+                    select(game, &handle(guid), weapon);
+                    Armed::Done { weapon, ped: guid }
+                }
+            };
+        }
+    }
+}
+
+/// Apply what the server decided of a copy (group, health's maximum, flags; the weapon is
+/// [`arm`]'s).
 fn apply(
     game: &Game,
     ped: &Value,
@@ -398,23 +553,6 @@ fn apply(
         game.run(
             "SET_PED_RELATIONSHIP_GROUP_HASH",
             &[ped.clone(), json!(detail.group)],
-        );
-    }
-    if detail.weapon != 0 && before.is_none_or(|b| b.weapon != detail.weapon) {
-        // This build gives a weapon only by a script task (`VI_GIVE_ITEM_TO_PED_ASYNC`, with a
-        // task-type token, docs/design/NATIVES-TRACED.md), which `romevi_game::spawn` does not
-        // run yet: the one the ped holds is selected if it has it.
-        game.run(
-            "SET_CURRENT_PED_WEAPON",
-            &[
-                ped.clone(),
-                json!(detail.weapon),
-                json!(true),
-                json!(0),
-                json!(false),
-                json!(false),
-                json!(0),
-            ],
         );
     }
     let frozen = detail.flags & ped_flag::FROZEN != 0;
@@ -480,6 +618,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
         }
     }
     let mut starts = 0;
+    let mut gives = 0;
     let mut reports = Vec::new();
     for shared in entities.iter().filter(|e| e.kind == entity::Kind::Ped) {
         let Some(detail) = shared.detail.ped() else {
@@ -497,6 +636,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             task: None,
             dead: false,
             seated: None,
+            armed: Armed::Unarmed,
         });
         if matches!(copy.body, Body::Resting(0)) {
             copy.body = Body::Loading {
@@ -543,6 +683,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             apply(game, &ped, detail, copy.applied.as_ref(), simulating);
             copy.applied = Some(detail.clone());
         }
+        arm(game, guid, detail.weapon, &mut copy.armed, &mut gives);
         let dead = shared.body.flags & ped::DEAD != 0;
         // Its seat, as the server has it: a copy is put there; a simulated ped gets in by its
         // task, or is put there when no task takes it.
@@ -602,7 +743,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
                         }
                     }
                     _ => {
-                        if start(game, me, &ped, &detail.task) {
+                        if start(game, me, guid, &detail.task) {
                             copy.task = Some((number, Instant::now(), false));
                             record(
                                 decision::PED_TASK,
