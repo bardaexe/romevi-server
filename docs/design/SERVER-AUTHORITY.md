@@ -449,9 +449,19 @@ while the server remembered all it listed, so past 64 near players the deltas br
 dropped the connection), now a view lists the 64 nearest.
 
 Not done: interest between players is still pair by pair (at 128 players it is 16 thousand
-distances a round, cheap beside the views); a crowd's streets are simulated by the one game that
-populates them (its reports take turns, 16 a sync); the game side is untried, in particular how
-a game finds its own population.
+distances a round, cheap beside the views); the game side is untried, in particular how a game
+finds its own population.
+
+Phase 5 follow-ups. **A crowd's streets are spread over its games** (`Registry::choose`): one
+of the streets' own goes from its game to a game within `SIMULATE_RADIUS` that simulates at
+least `SPREAD_MARGIN` (4) fewer entities and is under its `street_player_*` limit for the kind
+(a car with its driver counts both), at most `SPREAD_PER_ROUND` (16) such hand-overs a round.
+The margin is the hysteresis: a hand-over narrows the gap by one or two, so it never reverses
+the next round. One whose simulator is gone or out of reach goes to the least-loaded game near
+it (the cell's populator when as loaded, then the nearest); when every game near is at its
+limit, to the nearest as before. Each game of a crowd now reports its share, not one game all
+of them 16 a sync. Only populating stays with one game a cell. Finding the players near an
+entity uses a grid of the players for the round instead of walking them all.
 
 Order: phase 0 comes first because nothing else can be seen without it. Fighting needs no
 registry, since players are the only entities, and it puts decisions-as-orders in place.

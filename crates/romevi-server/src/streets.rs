@@ -16,8 +16,9 @@
 //!   cells others populate: there, it shows the others' copies. The server answers
 //!   `romevi:street` `{accepted: [[reference, entity], ...], refused: [[reference, code],
 //!   ...]}`, and an accepted one is an entity like any other ([`Origin::Street`]), simulated by
-//!   the game that proposed it until the registry's rules hand it over (the cell's populator
-//!   first).
+//!   the game that proposed it until the registry's rules hand it over: where games stand
+//!   together, to the least loaded of them ([`entities::SPREAD_MARGIN`]), so that one game does
+//!   not simulate a whole crowd's streets.
 //! - **Acceptance.** A proposal is refused ([`Refusal`] codes) unless: the game's player is in
 //!   the world and within [`REACH`] of it ([`Refusal::TooFar`]); the cell is the game's
 //!   ([`Refusal::NotYours`]); its state is one ([`Refusal::State`]); no entity of its kind is

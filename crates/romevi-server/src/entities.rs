@@ -30,13 +30,17 @@
 //!   resource keeps it ([`Orphan::Keep`]). Saving across restarts is the resources' business.
 //! - **Streets** (phase 5, `crate::streets`): pedestrians and traffic a game's own population
 //!   made, in a cell the server gave that game to populate ([`Origin::Street`]). Their
-//!   simulator is kept as any entity's, and taken over first by the game that populates the
-//!   cell they are in. Nobody near them for [`crate::streets::GRACE`]: they leave the world. A
+//!   simulator is kept as any entity's, but one is handed to a game near it that simulates
+//!   [`SPREAD_MARGIN`] fewer (under its limits, [`SPREAD_PER_ROUND`] a round), so a crowd's
+//!   streets are spread over its games; one whose simulator is gone goes to the least-loaded
+//!   game near it, the cell's populator when as loaded. Nobody near them for
+//!   [`crate::streets::GRACE`]: they leave the world. A
 //!   player who takes the wheel of one makes it theirs, as a car they brought in.
 //!
 //! Interest uses a grid of [`CELL`]-metre squares, so finding what is near a player does not
 //! walk every entity.
 
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
@@ -80,6 +84,37 @@ pub(crate) const DEFAULT_RESOURCE_LIMIT: usize = 1024;
 pub(crate) const DEFAULT_RESOURCE_PEDS: usize = 128;
 /// The side of a grid cell, in metres.
 pub(crate) const CELL: f32 = 128.0;
+/// A game hands one of the streets' own to a game near it that simulates at least this many
+/// fewer entities: a crowd's streets spread over its games, and nothing flips back and forth.
+pub(crate) const SPREAD_MARGIN: usize = 4;
+/// The most of the streets' own handed over in one round only to spread them.
+pub(crate) const SPREAD_PER_ROUND: usize = 16;
+
+/// A player in the world and where they are.
+type Placed = (PlayerId, [f32; 3]);
+
+/// What one game simulates, as a round of [`Registry::maintain`] counts it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Load {
+    all: usize,
+    peds: usize,
+    vehicles: usize,
+}
+
+impl Load {
+    /// Count `entity` in (`by` 1) or out (`by` -1).
+    fn add(&mut self, entity: &Entity, by: isize) {
+        let step = |n: &mut usize| *n = n.saturating_add_signed(by);
+        step(&mut self.all);
+        if entity.ambient() {
+            match entity.kind {
+                Kind::Ped => step(&mut self.peds),
+                Kind::Vehicle => step(&mut self.vehicles),
+                Kind::Object => {}
+            }
+        }
+    }
+}
 
 /// How long what nobody uses stays, and how full the streets may be: the owner's convars.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1067,59 +1102,171 @@ impl Registry {
     }
 
     /// Who should simulate each entity now (see the module's rules). `players` is everyone on
-    /// the server.
-    fn choose(&self, players: &[Presence]) -> BTreeMap<EntityId, Option<PlayerId>> {
+    /// the server; `limits` are the streets' (what one game may simulate of them).
+    fn choose(
+        &self,
+        players: &[Presence],
+        limits: crate::streets::Limits,
+    ) -> BTreeMap<EntityId, Option<PlayerId>> {
+        // Where each player in the world is, and who is in each cell, so that finding the players
+        // near an entity does not walk every player.
+        let positions: BTreeMap<PlayerId, [f32; 3]> = players
+            .iter()
+            .filter(|p| p.active)
+            .filter_map(|p| Some((p.id, p.position?)))
+            .collect();
+        let mut by_cell: HashMap<(i32, i32), Vec<Placed>> = HashMap::new();
+        for (id, at) in &positions {
+            by_cell.entry(cell(*at)).or_default().push((*id, *at));
+        }
+        let distance_of = |id: PlayerId, at: [f32; 3]| positions.get(&id).map(|p| distance(*p, at));
+        // The players within `radius` of `at`, with how far each is.
+        let near = |at: [f32; 3], radius: f32| -> Vec<(PlayerId, f32)> {
+            let (low, high) = (
+                cell([at[0] - radius, at[1] - radius, 0.0]),
+                cell([at[0] + radius, at[1] + radius, 0.0]),
+            );
+            let mut found = Vec::new();
+            for x in low.0..=high.0 {
+                for y in low.1..=high.1 {
+                    for (id, position) in by_cell.get(&(x, y)).into_iter().flatten() {
+                        let d = distance(*position, at);
+                        if d <= radius {
+                            found.push((*id, d));
+                        }
+                    }
+                }
+            }
+            found
+        };
+        // What each game simulates, kept up to date as this round decides.
+        let loads: RefCell<BTreeMap<PlayerId, Load>> = RefCell::new(
+            self.simulating
+                .iter()
+                .map(|(player, ids)| {
+                    let mut load = Load::default();
+                    for entity in ids.iter().filter_map(|id| self.entities.get(id)) {
+                        load.add(entity, 1);
+                    }
+                    (*player, load)
+                })
+                .collect(),
+        );
+        let spread_moves = Cell::new(0usize);
+        let mut chosen = BTreeMap::new();
+        let decide = |chosen: &mut BTreeMap<EntityId, Option<PlayerId>>,
+                      entity: &Entity,
+                      to: Option<PlayerId>| {
+            if entity.simulator != to {
+                let mut loads = loads.borrow_mut();
+                if let Some(from) = entity.simulator {
+                    loads.entry(from).or_default().add(entity, -1);
+                }
+                if let Some(to) = to {
+                    loads.entry(to).or_default().add(entity, 1);
+                }
+            }
+            chosen.insert(entity.id, to);
+        };
+        // Any entity but the streets' own: its simulator keeps it while within `keep`; then the
+        // nearest player within SIMULATE_RADIUS takes it.
         let rule = |entity: &Entity, keep: f32| -> Option<PlayerId> {
             let at = entity.position();
-            let distance_of = |id: PlayerId| {
-                players
-                    .iter()
-                    .find(|p| p.id == id && p.active)
-                    .and_then(|p| p.position)
-                    .map(|position| distance(position, at))
-            };
-            // The streets' own go first to the game that populates where they are.
-            let populator = || {
-                entity
-                    .ambient()
-                    .then(|| self.streets.populator(entity.cell))
-                    .flatten()
-                    .filter(|p| distance_of(*p).is_some_and(|d| d <= SIMULATE_RADIUS))
-            };
             entity
                 .simulator
-                .filter(|current| distance_of(*current).is_some_and(|d| d <= keep))
-                .or_else(populator)
+                .filter(|current| distance_of(*current, at).is_some_and(|d| d <= keep))
                 .or_else(|| {
-                    players
-                        .iter()
-                        .filter(|p| p.active)
-                        .filter_map(|p| Some((p.id, distance(p.position?, at))))
-                        .filter(|(_, d)| *d <= SIMULATE_RADIUS)
+                    near(at, SIMULATE_RADIUS)
+                        .into_iter()
                         .min_by(|a, b| a.1.total_cmp(&b.1))
                         .map(|(id, _)| id)
                 })
         };
-        let mut chosen = BTreeMap::new();
+        // The streets' own (with what goes with them, `unit`): kept as any entity, but handed to a
+        // nearby game that simulates SPREAD_MARGIN fewer, within its limits, so that a crowd's
+        // streets are spread over its games instead of all in the one that populates them. One
+        // whose simulator is gone goes to the least-loaded game near it (the cell's populator
+        // when as loaded, then the nearest).
+        let spread = |entity: &Entity, keep: f32, unit: &[Kind]| -> Option<PlayerId> {
+            let at = entity.position();
+            let loads = loads.borrow();
+            let load = |id: PlayerId| loads.get(&id).copied().unwrap_or_default();
+            let room = |id: PlayerId| {
+                let load = load(id);
+                !limits.on()
+                    || unit.iter().all(|kind| match kind {
+                        Kind::Ped => load.peds < usize::from(limits.player_peds),
+                        _ => load.vehicles < usize::from(limits.player_vehicles),
+                    })
+            };
+            let populator = self.streets.populator(entity.cell);
+            let candidates = near(at, SIMULATE_RADIUS);
+            let lightest = |except: Option<PlayerId>| {
+                candidates
+                    .iter()
+                    .filter(|(id, _)| Some(*id) != except && room(*id))
+                    .min_by(|a, b| {
+                        load(a.0)
+                            .all
+                            .cmp(&load(b.0).all)
+                            .then((Some(a.0) != populator).cmp(&(Some(b.0) != populator)))
+                            .then(a.1.total_cmp(&b.1))
+                    })
+                    .map(|(id, _)| *id)
+            };
+            match entity
+                .simulator
+                .filter(|current| distance_of(*current, at).is_some_and(|d| d <= keep))
+            {
+                Some(current) => {
+                    if spread_moves.get() < SPREAD_PER_ROUND
+                        && let Some(other) = lightest(Some(current))
+                        && load(other).all + SPREAD_MARGIN <= load(current).all
+                    {
+                        spread_moves.set(spread_moves.get() + 1);
+                        Some(other)
+                    } else {
+                        Some(current)
+                    }
+                }
+                // Every game near is at its limit: the nearest, as before the limits.
+                None => lightest(None).or_else(|| {
+                    candidates
+                        .iter()
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .map(|(id, _)| *id)
+                }),
+            }
+        };
         // Vehicles a player drives, then vehicles a ped drives (with their driver), then the
         // other vehicles; then peds, a seated one with its vehicle; then objects.
         for entity in self.entities.values().filter(|e| e.kind == Kind::Vehicle) {
             if let Some(driver) = entity.player_driver() {
-                chosen.insert(entity.id, Some(driver));
+                decide(&mut chosen, entity, Some(driver));
             } else if let Some(ped) = entity
                 .driver()
                 .and_then(|driver| EntityId::new(driver.get()))
                 .and_then(|id| self.entities.get(&id))
             {
-                let simulator = rule(ped, PED_KEEP);
-                chosen.insert(ped.id, simulator);
-                chosen.insert(entity.id, simulator);
+                let simulator = if ped.ambient() {
+                    spread(ped, PED_KEEP, &[Kind::Ped, Kind::Vehicle])
+                } else {
+                    rule(ped, PED_KEEP)
+                };
+                decide(&mut chosen, ped, simulator);
+                decide(&mut chosen, entity, simulator);
             }
         }
         for entity in self.entities.values().filter(|e| e.kind == Kind::Vehicle) {
-            chosen
-                .entry(entity.id)
-                .or_insert_with(|| rule(entity, HANDOVER_DISTANCE));
+            if chosen.contains_key(&entity.id) {
+                continue;
+            }
+            let simulator = if entity.ambient() {
+                spread(entity, HANDOVER_DISTANCE, &[Kind::Vehicle])
+            } else {
+                rule(entity, HANDOVER_DISTANCE)
+            };
+            decide(&mut chosen, entity, simulator);
         }
         for entity in self.entities.values() {
             if chosen.contains_key(&entity.id) {
@@ -1129,12 +1276,13 @@ impl Registry {
                 Kind::Vehicle => continue,
                 Kind::Ped => match self.occupants.get(&holder(entity.id)) {
                     Some(seat) => chosen.get(&seat.entity).copied().flatten(),
+                    None if entity.ambient() => spread(entity, PED_KEEP, &[Kind::Ped]),
                     None => rule(entity, PED_KEEP),
                 },
                 Kind::Object if entity.simulated() => rule(entity, HANDOVER_DISTANCE),
                 Kind::Object => None,
             };
-            chosen.insert(entity.id, simulator);
+            decide(&mut chosen, entity, simulator);
         }
         chosen
     }
@@ -1173,7 +1321,7 @@ impl Registry {
                 });
             }
         }
-        let chosen = self.choose(players);
+        let chosen = self.choose(players, streets);
         let mut removed = Vec::new();
         // Hand-overs of the streets' own are not told to the resources: there are many.
         let mut hushed = Vec::new();

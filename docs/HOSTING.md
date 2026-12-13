@@ -471,9 +471,13 @@ server shares them, so two players standing together see one crowd, not two.
   scaled by `population_crowd` and `population_traffic`; `street_player_peds` (48) and
   `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0 turns
   the sharing off: each game's streets are its own again, as before.
-- **Who simulates them.** The game that proposed one, then, by the usual rules, the game that
-  populates the cell it is in. Cars come with their drivers, and the simulating game has a
-  driver drive about.
+- **Who simulates them.** The game that proposed one at first. Where players stand together,
+  the server spreads them over the crowd's games: one goes to a game within 150 m that
+  simulates at least 4 fewer entities, still under its `street_player_*` limits, 16 at most
+  every 100 ms, so each game of a crowd simulates about as many as the others and nothing flips
+  back and forth. One whose game went away (or more than 80 m from a pedestrian, 200 m from a
+  car) goes to the least-loaded game near it, the cell's populator first when as loaded. Cars
+  come with their drivers, and the simulating game has a driver drive about.
 - **Gone.** One of them leaves the world 5 seconds after no player in the world is within 250 m
   (pedestrians) or 300 m (cars), and a dead pedestrian or a wreck after `ped_dead_remove_seconds`.
 - **Players and the streets.** A player who takes a street car's wheel pulls its driver out, and
