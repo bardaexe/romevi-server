@@ -1,10 +1,11 @@
 //! Shared objects, this game's side (phase 4): props, doors and pickups resources create on the
 //! server (`romevi-server` `props.rs`).
 //!
-//! - **Props.** Every shared prop the views list gets a copy here (`CREATE_OBJECT`). A frozen one
+//! - **Props.** Every shared prop the views list gets a copy here ([`create`]). A frozen one
 //!   stays where the server has it; a physical one is the simulating game's to move, which
 //!   reports it with each sync, and every other game puts its copy where the views have it.
-//! - **Doors.** A door of the map, named by the game's hash for it: its lock is applied here
+//! - **Doors.** A door of the map, FiveM's way: the resource names it by its model and
+//!   position (or by the game's own hash for it), and its lock is applied here
 //!   (`_SET_DOOR_LOCK_STATE`) whenever the server's word changes. The player opening one near
 //!   them is recorded for telemetry.
 //! - **Pickups.** A copy like a frozen prop, hidden while taken. The local player within
@@ -37,6 +38,8 @@ const CLAIM_AGAIN: Duration = Duration::from_secs(2);
 const OPENED: f32 = 0.1;
 /// Doors are watched for the player opening them within this.
 const DOOR_NEAR: f32 = 3.0;
+/// A door's object is looked for within this of the door's position.
+const DOOR_SEARCH: f32 = 2.0;
 /// Frames a model may take to load.
 const LOAD_FRAMES: u32 = 300;
 /// Answers kept between frames.
@@ -171,23 +174,65 @@ fn state(game: &Game, object: &Value) -> Option<State> {
     state.valid().then_some(state)
 }
 
-/// The door the game has for `hash`.
-fn door(game: &Game, hash: u64) -> Option<Value> {
-    game.call("_GET_DOOR_FROM_HASH", &[json!(hash as u32 as i32)])?
-        .into_iter()
-        .next()
-        .filter(|door| !door.is_null() && door.as_i64() != Some(0))
+/// The game's door (its 64-bit handle) for a shared one, FiveM's way: `model` is the door's
+/// model key, and the door is the object of that model nearest `position`. A 32-bit `model` may
+/// instead be the game's own hash for a door of the map (`_GET_DOOR_FROM_HASH`).
+fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value> {
+    let found = |door: Option<Vec<Value>>| {
+        door?
+            .into_iter()
+            .next()
+            .filter(|door| !door.is_null() && door.as_i64() != Some(0))
+    };
+    let hash = u32::try_from(model)
+        .ok()
+        .or_else(|| i32::try_from(model as i64).ok().map(|hash| hash as u32));
+    if let Some(door) =
+        hash.and_then(|hash| found(game.call("_GET_DOOR_FROM_HASH", &[json!(hash)])))
+    {
+        return Some(door);
+    }
+    let object = game.entity(
+        "GET_CLOSEST_OBJECT_OF_TYPE",
+        &[
+            others::vector(position),
+            json!(DOOR_SEARCH),
+            json!(model as i64),
+            json!(false),
+            json!(false),
+            json!(false),
+        ],
+    )?;
+    found(game.call("_GET_DOOR_FROM_ENTITY", &[object]))
 }
 
-/// Apply what the server decided of a copy: frozen, hidden, a door's lock.
-fn apply(game: &Game, id: EntityId, copy: &Copy, model: u64, detail: &ObjectDetail) {
+/// A prop's copy, by its model key. None yet: in this build `CREATE_OBJECT` (and
+/// `VI_CREATE_OBJECT_ASYNC`) start a script task that needs the calling program's task-type
+/// token, and never give the object themselves; called without a token they may crash the game.
+/// Props wait for `romevi_game::spawn` to make objects as it makes peds
+/// (docs/design/NATIVES-TRACED.md).
+fn create(_game: &Game, _model: &Value, _position: [f32; 3]) -> Option<u128> {
+    None
+}
+
+/// Apply what the server decided of a copy: frozen, hidden, a door's lock. False when a door is
+/// not found yet (it is tried again).
+fn apply(
+    game: &Game,
+    id: EntityId,
+    copy: &Copy,
+    model: u64,
+    position: [f32; 3],
+    detail: &ObjectDetail,
+) -> bool {
     let before = copy.applied.as_ref();
     let changed = |flag: u8| before.is_none_or(|b| (b.flags ^ detail.flags) & flag != 0);
     match copy.body {
         Body::Door => {
-            if changed(object_flag::LOCKED)
-                && let Some(door) = door(game, model)
-            {
+            if changed(object_flag::LOCKED) {
+                let Some(door) = door(game, model, position) else {
+                    return false;
+                };
                 let locked = detail.flags & object_flag::LOCKED != 0;
                 game.run("_SET_DOOR_LOCK_STATE", &[door, json!(i32::from(locked))]);
                 record(decision::DOOR_STATE, id, if locked { 1.0 } else { 0.0 }, 0);
@@ -210,6 +255,7 @@ fn apply(game: &Game, id: EntityId, copy: &Copy, model: u64, detail: &ObjectDeta
         }
         Body::Loading(_) | Body::Failed => {}
     }
+    true
 }
 
 /// Once a frame: the copies of the shared objects in `entities`, what this game simulates read
@@ -294,24 +340,8 @@ pub(crate) fn tick(
             let key = json!(shared.model as i64);
             game.run("REQUEST_MODEL", &[key.clone(), json!(false)]);
             if game.bool("HAS_MODEL_LOADED", std::slice::from_ref(&key)) {
-                copy.body = game
-                    .entity(
-                        "CREATE_OBJECT",
-                        &[
-                            key,
-                            others::vector(shared.body.position),
-                            json!(false),
-                            json!(true),
-                            json!(0),
-                            json!(true),
-                            json!(0),
-                            json!(0),
-                            json!(0),
-                        ],
-                    )
-                    .and_then(|object| u128::from_str_radix(object.as_str()?, 16).ok())
-                    .filter(|guid| *guid != 0)
-                    .map_or(Body::Failed, Body::Live);
+                copy.body =
+                    create(game, &key, shared.body.position).map_or(Body::Failed, Body::Live);
                 if let Body::Live(guid) = copy.body {
                     let object = handle(guid);
                     game.run(
@@ -329,8 +359,16 @@ pub(crate) fn tick(
                 }
             }
         }
-        if copy.applied.as_ref() != Some(detail) {
-            apply(game, shared.id, copy, shared.model, detail);
+        if copy.applied.as_ref() != Some(detail)
+            && apply(
+                game,
+                shared.id,
+                copy,
+                shared.model,
+                shared.body.position,
+                detail,
+            )
+        {
             copy.applied = Some(*detail);
         }
         match copy.body {
@@ -382,7 +420,7 @@ pub(crate) fn tick(
                 // The player opening a door near them.
                 let near = reading
                     .is_some_and(|me| distance(me.position, shared.body.position) <= DOOR_NEAR);
-                if near && let Some(door) = door(game, shared.model) {
+                if near && let Some(door) = door(game, shared.model, shared.body.position) {
                     let open = game
                         .float("_GET_DOOR_OPEN_RATIO", &[door])
                         .is_some_and(|ratio| ratio.abs() > OPENED);

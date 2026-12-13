@@ -1133,7 +1133,9 @@ mod tests {
             .iter()
             .filter(|n| n.parameters.iter().any(|p| p.kind == Kind::Hash64))
             .count();
-        assert_eq!(keyed, 17);
+        // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
+        // natives take a door's 64-bit handle, three a model key.
+        assert_eq!(keyed, 26);
         // GET_ENTITY_MODEL gives a key back whole, for the next native.
         let get = table.find("GET_ENTITY_MODEL").unwrap();
         let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
