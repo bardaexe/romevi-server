@@ -1,9 +1,88 @@
+# ROME VI server configuration. Every setting is a line here; the console takes the same
+# commands while the server runs. Lines starting with # are comments.
+# The full list, with every value each setting takes: https://portal.romevi.net/docs/owners/server-cfg
+
+# --- Identity ---------------------------------------------------------------------------
+
+# The server's name on the console and in `status`. The page in the server list is set in the
+# portal.
 sv_hostname "My ROME VI server"
 
+# The server's key from the portal (Servers > New server). The server does not start without
+# one.
+set license_key ""
+
+# --- Network ----------------------------------------------------------------------------
+
+# Where players connect. Use "0.0.0.0:46060" to accept players from other machines, and open
+# the port (TCP and UDP) in your firewall and router.
 endpoint_add_tcp "127.0.0.1:46060"
+# Players' movement goes as datagrams on this port; without it everything goes over TCP.
 endpoint_add_udp "127.0.0.1:46060"
 
+# Another server list to advertise to, besides the portal's.
+# set directory_endpoint "203.0.113.10:30110"
+
+# --- Players ----------------------------------------------------------------------------
+
+# Player slots, 2 to 128. Your license's plan may allow fewer.
 sv_maxclients 8
-exec permissions.cfg
+
+# Words no player's name may contain, besides the server's short default list.
+# add_blocked_name admin
+
+# How far voices carry, in metres (1 to 100). Leave it out to turn voice off.
 set voice_radius 30
-set license_key ""
+
+# How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
+# so a player on a slow connection is not punished.
+set hit_rewind_ms 200
+
+# --- World ------------------------------------------------------------------------------
+
+# The weather when the server starts: a weather type's hash. Leave it out for the game's own.
+# set world_weather "669657108"
+
+# How many pedestrians and cars the streets have: 1 is the game's own density, 0 none,
+# up to 1.5.
+set population_crowd 1
+set population_traffic 1
+
+# Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
+# most one player's game simulates. Set both cell values to 0 to stop sharing the streets.
+set street_cell_peds 12
+set street_cell_vehicles 8
+set street_player_peds 48
+set street_player_vehicles 32
+
+# How long a dead ped or a street wreck stays, and how long a vehicle nobody uses (no player
+# within 300 m) stays, in seconds. 0 keeps them for ever.
+set ped_dead_remove_seconds 60
+set vehicle_abandon_seconds 600
+
+# --- Resources --------------------------------------------------------------------------
+
+# How many vehicles, peds and objects one resource may have at once, and how many of them
+# may be peds (0 to 4096 each).
+set resource_entity_limit 1024
+set resource_ped_limit 128
+
+# Resources start in the order listed. `ensure [category]` starts every resource in a
+# [category] folder.
+# ensure my-resource
+
+# --- Privacy ----------------------------------------------------------------------------
+
+# Players' games record what they do and send it to ROME VI for anti-cheat work, kept for
+# 90 days; your server never sees it. It needs both your yes here and the player's in their
+# launcher. "off" turns it off for your server.
+set telemetry on
+
+# --- Logging ----------------------------------------------------------------------------
+
+# How much the log shows: error, warn, info, debug or trace.
+set verbosity info
+
+# --- Permissions ------------------------------------------------------------------------
+
+exec permissions.cfg

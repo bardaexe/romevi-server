@@ -53,19 +53,21 @@ the examples. It never overwrites files that are already there.
 ./romevi-server init --directory .
 ```
 
-You now have this `server.cfg`:
+You now have a `server.cfg` with every setting in it, at its default, grouped by topic and
+explained in a comment above each line. The lines that matter first:
 
 ```cfg
 sv_hostname "My ROME VI server"
+set license_key ""
 
 endpoint_add_tcp "127.0.0.1:46060"
 endpoint_add_udp "127.0.0.1:46060"
 
 sv_maxclients 8
-exec permissions.cfg
-set voice_radius 30
-set license_key ""
 ```
+
+The rest (voice, population, shared streets, resource limits, telemetry, logging) works as it
+is. [server.cfg explained](server-cfg.md) goes through every line.
 
 ## 3. Get a license key
 

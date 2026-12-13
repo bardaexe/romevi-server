@@ -45,3 +45,63 @@ fn docs_api_is_what_the_code_makes() {
         assert!(ids.insert(id.to_owned()), "`{id}` names two entries");
     }
 }
+
+/// The starter server.cfg (`server.cfg.example`, written on a server's first run) shows every
+/// setting a server reads, so an owner sees each one in their own file.
+#[test]
+fn the_starter_server_cfg_has_every_setting() {
+    let root = romevi_api::root();
+    let files = romevi_api::generate(&root).unwrap_or_else(|error| panic!("{error:#}"));
+    let api: serde_json::Value = serde_json::from_str(&files["romevi-api.json"]).unwrap();
+    let starter = std::fs::read_to_string(root.join("server.cfg.example")).unwrap();
+    let lines: Vec<&str> = starter
+        .lines()
+        .map(|line| line.trim_start_matches('#').trim())
+        .collect();
+    let shows = |words: &[&str]| {
+        lines.iter().any(|line| {
+            let mut tokens = line.split_whitespace();
+            words.iter().all(|word| tokens.next() == Some(word))
+        })
+    };
+    let mut missing = Vec::new();
+    for setting in api["settings"].as_array().unwrap() {
+        if setting["status"] != "active" {
+            continue;
+        }
+        let name = setting["id"]
+            .as_str()
+            .unwrap()
+            .trim_start_matches("ref:setting/");
+        if !shows(&["set", name]) {
+            missing.push(format!("set {name}"));
+        }
+    }
+    for command in api["commands"].as_array().unwrap() {
+        let name = command["id"]
+            .as_str()
+            .unwrap()
+            .trim_start_matches("ref:command/");
+        let in_cfg = command["contexts"]
+            .as_array()
+            .is_some_and(|contexts| contexts.iter().any(|c| c == "server.cfg"));
+        // Settings are shown as `set <name>`; the ACE commands belong to permissions.cfg.
+        let elsewhere = [
+            "set",
+            "add_ace",
+            "remove_ace",
+            "add_principal",
+            "remove_principal",
+            "start",
+        ];
+        if in_cfg && command["status"] == "active" && !elsewhere.contains(&name) && !shows(&[name])
+        {
+            missing.push(name.to_owned());
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "server.cfg.example does not show: {}",
+        missing.join(", ")
+    );
+}

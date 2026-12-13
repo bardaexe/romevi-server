@@ -441,6 +441,20 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
     #[test]
+    fn the_starter_server_cfg_loads_with_the_defaults() {
+        let mut random = [0; 8];
+        getrandom::fill(&mut random).unwrap();
+        let root = std::env::temp_dir().join(format!("romevi-cfg-{}", u64::from_le_bytes(random)));
+        Settings::initialize(&root).unwrap();
+        let settings = Settings::load(&root.join("server.cfg")).unwrap();
+        assert_eq!(settings.hostname.as_deref(), Some("My ROME VI server"));
+        assert_eq!(settings.capacity, Some(8));
+        assert_eq!(settings.voice_radius, Some(30.0));
+        assert_eq!(settings.world_weather, None);
+        assert!(settings.starts.is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+    #[test]
     fn initialization_preserves_owner_files_and_include_cycles_fail() {
         let mut random = [0; 8];
         getrandom::fill(&mut random).unwrap();
