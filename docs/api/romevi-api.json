@@ -74,6 +74,27 @@
           "optional": false,
           "variadic": false,
           "doc": ""
+        },
+        {
+          "name": "p5",
+          "type": "boolean",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored (FiveM)."
+        },
+        {
+          "name": "scriptDoor",
+          "type": "boolean",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored (FiveM)."
+        },
+        {
+          "name": "isLocal",
+          "type": "boolean",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored (FiveM)."
         }
       ],
       "returns": [],
@@ -2737,6 +2758,27 @@
           "optional": false,
           "variadic": false,
           "doc": "The weapon's hash."
+        },
+        {
+          "name": "ammoCount",
+          "type": "integer",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored: FiveM's ammunition count."
+        },
+        {
+          "name": "isHidden",
+          "type": "boolean",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored (FiveM)."
+        },
+        {
+          "name": "forceInHand",
+          "type": "boolean",
+          "optional": true,
+          "variadic": false,
+          "doc": "Ignored (FiveM)."
         }
       ],
       "returns": [],

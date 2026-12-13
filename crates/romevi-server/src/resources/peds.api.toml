@@ -149,6 +149,9 @@ The game knows a weapon by its `WEAPONSPEC_` name's hash
 params = [
   { name = "ped", type = "integer", doc = "The ped's id." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
+  { name = "ammoCount", type = "integer", optional = true, doc = "Ignored: FiveM's ammunition count." },
+  { name = "isHidden", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
+  { name = "forceInHand", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
 ]
 
 [[function]]

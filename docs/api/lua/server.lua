@@ -8,7 +8,7 @@
 ---Calling it directly is an error. Inside another in-game function of the same resource it is
 ---called by the global name that holds it on the server.
 ---@class InGameFunction
-local InGameFunction = {}
+local InGameFunction_class = {}
 
 ---One run of an in-game function in one player's game. It always ends: with what the function returned, or failed.
 ---
@@ -17,11 +17,11 @@ local InGameFunction = {}
 ---@class Task
 ---@field player integer The player whose game runs it.
 ---@field state 'running'|'done'|'failed'
-local Task = {}
+local Task_class = {}
 
 ---A run for everyone (`fn:run(-1, ...)`): in every player's game, and in each that joins later.
 ---@class TaskGroup
-local TaskGroup = {}
+local TaskGroup_class = {}
 
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2
@@ -33,7 +33,7 @@ local TaskGroup = {}
 ---@operator div(number): vector2
 ---@operator unm: vector2
 ---@operator len: number
-local vector2 = {}
+local vector2_class = {}
 
 ---Three numbers: a place, an offset or a velocity. Made by `vector3` and `vec3`, and returned by natives.
 ---@class vector3
@@ -47,7 +47,7 @@ local vector2 = {}
 ---@operator div(number): vector3
 ---@operator unm: vector3
 ---@operator len: number
-local vector3 = {}
+local vector3_class = {}
 
 ---Four numbers. Made by `vector4`, `vec4` and `quat`.
 ---@class vector4
@@ -63,7 +63,7 @@ local vector3 = {}
 ---@operator div(number): vector4
 ---@operator unm: vector4
 ---@operator len: number
-local vector4 = {}
+local vector4_class = {}
 
 ---Adds the map's door of a model near a point to the door system, unlocked, under a hash the resource picks.
 ---
@@ -82,7 +82,10 @@ local vector4 = {}
 ---@param x number
 ---@param y number
 ---@param z number
-function AddDoorToSystem(doorHash, model, x, y, z) end
+---@param p5? boolean Ignored (FiveM).
+---@param scriptDoor? boolean Ignored (FiveM).
+---@param isLocal? boolean Ignored (FiveM).
+function AddDoorToSystem(doorHash, model, x, y, z, p5, scriptDoor, isLocal) end
 
 ---Calls a function each time an event of this name is raised.
 ---
@@ -678,7 +681,10 @@ function GetVehiclePedIsIn(player, lastVehicle) end
 ---(`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`), not by GTA V's `WEAPON_` names.
 ---@param ped integer The ped's id.
 ---@param weapon integer The weapon's hash.
-function GiveWeaponToPed(ped, weapon) end
+---@param ammoCount? integer Ignored: FiveM's ammunition count.
+---@param isHidden? boolean Ignored (FiveM).
+---@param forceInHand? boolean Ignored (FiveM).
+function GiveWeaponToPed(ped, weapon, ammoCount, isHidden, forceInHand) end
 
 ---Defines Lua that runs in players' games when the server says so; returns its handle.
 ---
@@ -722,7 +728,7 @@ function InGameFunction(fn) end
 ---@param player integer The player's server id, or -1 for everyone.
 ---@param ... any The function's arguments.
 ---@return Task|TaskGroup
-function InGameFunction:run(player, ...) end
+function InGameFunction_class:run(player, ...) end
 
 ---Runs a game native in a player's game: natives run in players' games, never on the server.
 ---
@@ -1331,25 +1337,25 @@ function StartFire(x, y, z, owner) end
 
 ---Inside a thread: waits for the run to end and returns what the function returned; an error when it failed.
 ---@return any
-function Task:await() end
+function Task_class:await() end
 
 ---Stops the run; the task fails with `cancelled`.
-function Task:cancel() end
+function Task_class:cancel() end
 
 ---Calls a function once the run ends: `true` and what it returned, or `false` and why.
 ---@param callback fun(ok: boolean, ...: any)
 ---@return Task # The task, to chain.
-function Task:onDone(callback) end
+function Task_class:onDone(callback) end
 
 ---Calls a function with each `Report(data)` the run makes: the player's word.
 ---@param callback fun(data: any)
 ---@return Task
-function Task:onReport(callback) end
+function Task_class:onReport(callback) end
 
 ---Hands the running function `data`: its `OnMessage` handler gets it.
 ---@param data any Sent as JSON.
 ---@return Task
-function Task:send(data) end
+function Task_class:send(data) end
 
 ---The ped fights a player or another ped. Its game decides how; the server decides what its hits do.
 ---@param ped integer The ped's id.
@@ -1407,17 +1413,17 @@ function TaskGoToCoordAnyMeans(ped, x, y, z, speed) end
 function TaskGoToEntity(ped, target, duration, distance, speed) end
 
 ---Stops it in every game, and for players who join later.
-function TaskGroup:cancel() end
+function TaskGroup_class:cancel() end
 
 ---Calls a function with each report any player's run makes, and the player.
 ---@param callback fun(player: integer, data: any)
 ---@return TaskGroup
-function TaskGroup:onReport(callback) end
+function TaskGroup_class:onReport(callback) end
 
 ---Hands every player's run `data`.
 ---@param data any
 ---@return TaskGroup
-function TaskGroup:send(data) end
+function TaskGroup_class:send(data) end
 
 ---Takes a player or a ped out of a vehicle; their game does it.
 ---@param ped integer A player's server id or a ped's id.

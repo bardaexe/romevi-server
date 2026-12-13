@@ -13,7 +13,7 @@
 ---@operator div(number): vector2
 ---@operator unm: vector2
 ---@operator len: number
-local vector2 = {}
+local vector2_class = {}
 
 ---Three numbers: a place, an offset or a velocity. Made by `vector3` and `vec3`, and returned by natives.
 ---@class vector3
@@ -27,7 +27,7 @@ local vector2 = {}
 ---@operator div(number): vector3
 ---@operator unm: vector3
 ---@operator len: number
-local vector3 = {}
+local vector3_class = {}
 
 ---Four numbers. Made by `vector4`, `vec4` and `quat`.
 ---@class vector4
@@ -43,7 +43,7 @@ local vector3 = {}
 ---@operator div(number): vector4
 ---@operator unm: vector4
 ---@operator len: number
-local vector4 = {}
+local vector4_class = {}
 
 ---FiveM's `Citizen` table: the same functions under other names.
 Citizen = {}

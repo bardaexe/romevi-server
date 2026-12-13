@@ -66,6 +66,9 @@ params = [
   { name = "x", type = "number" },
   { name = "y", type = "number" },
   { name = "z", type = "number" },
+  { name = "p5", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
+  { name = "scriptDoor", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
+  { name = "isLocal", type = "boolean", optional = true, doc = "Ignored (FiveM)." },
 ]
 examples = [
   { title = "A door that stays locked", lua = '''

@@ -137,7 +137,11 @@ fn function(out: &mut String, function: &Function) {
         }
         _ => {
             let args = signature(out, function);
-            let _ = writeln!(out, "function {}({args}) end\n", function.name);
+            let _ = writeln!(
+                out,
+                "function {}({args}) end\n",
+                method_on_table(&function.name)
+            );
         }
     }
 }
@@ -163,7 +167,22 @@ fn class(out: &mut String, class: &Class) {
         out.push_str(extra.trim_end());
         out.push('\n');
     }
-    let _ = writeln!(out, "local {} = {{}}\n", class.name);
+    let _ = writeln!(out, "local {} = {{}}\n", class_table(&class.name));
+}
+
+/// The local table a class's methods hang on. It is not the class's own name: a global
+/// function may have that name (`InGameFunction`, `vector3`), and a `local` of the same name
+/// above it would hide the global from the language server.
+fn class_table(class: &str) -> String {
+    format!("{class}_class")
+}
+
+/// `Task:await` is defined on the class's table, `Task_class:await`.
+fn method_on_table(name: &str) -> String {
+    match name.split_once(':') {
+        Some((class, method)) => format!("{}:{method}", class_table(class)),
+        None => name.to_owned(),
+    }
 }
 
 const SIDE_TITLES: [(&str, &str); 3] = [
