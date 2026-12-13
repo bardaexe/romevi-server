@@ -805,8 +805,6 @@ no other files. The console takes the same commands while the server runs, where
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8) | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
-| `set master_directory on\|off` | The central host only: run the server list on this server too (off) | restart |
-| `set launcher_files "folder"`, `set game_files "folder"` | The central host only: the release files it serves, folders beside server.cfg ([Discovery](#discovery-and-launcher-downloads)) | restart |
 | `set name "value"` | Any other name is a variable for resources (`GetConvar`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -818,14 +816,13 @@ server.cfg from the folder it runs in, else from next to the program; `romevi-se
 --config <file>` runs another .cfg file instead (FiveM's `+exec <file>`), and that file's folder holds `resources`
 and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
 writes starter files, `auth-key` and `profiles` read the account database, `inspect --server
-<ip:port>` lists who is on a server, and `directory --listen <ip:port>` runs a server list on its
-own (a separate service with no server.cfg). Earlier builds also took `--listen`,
-`--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory`,
-`--blocked-names`, `--master-directory`, `--launcher-files` and `--game-files`: they are gone,
-and each is the server.cfg command above (`endpoint_add_tcp`, `endpoint_add_udp`,
-`sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
-`set directory_endpoint`, `add_blocked_name`, `set master_directory`, `set launcher_files`,
-`set game_files`).
+<ip:port>` lists who is on a server. Earlier builds also took `--listen`,
+`--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory` and
+`--blocked-names`: they are gone, and each is the server.cfg command above (`endpoint_add_tcp`,
+`endpoint_add_udp`, `sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
+`set directory_endpoint`, `add_blocked_name`). The central host's `--master-directory`,
+`--launcher-files` and `--game-files`, and the `directory` tool, are gone with no replacement:
+see [Discovery](#discovery).
 
 ## The console
 
@@ -1378,21 +1375,14 @@ What a character looks like is a ped model your resources choose; no ped (Jason,
 Lucia or any other) is special to the server. Native model switching is still
 being repaired.
 
-## Discovery and launcher downloads
+## Discovery
 
-Set `directory_endpoint` to advertise an account-backed
-server. The directory verifies the public game endpoint before listing it and
-removes expired registrations. A central account server can enable the embedded
-directory with `set master_directory on`. Every server signs players in with
-their portal account; characters and each server's economy remain separate.
+The portal runs the server list and hands out the launcher and the game: a licensed server
+is listed there through its license heartbeat. Set `directory_endpoint` to also advertise an
+account-backed server to another directory; the directory verifies the public game endpoint
+before listing it. Every server signs players in with their portal account; characters and
+each server's economy remain separate.
 
-On the central host, set both `launcher_files` and `game_files` (folders beside
-server.cfg) to enable read-only release downloads on the game TCP port. The launcher checks signed
-`/Launcher/latest.json` and `/GameFile/latest.json` manifests and verifies artifact
-hashes. Upload versioned artifacts first and their signed manifests last.
-Keep the publishing private key off the host and outside source repositories.
-Only release manifests, versioned installers/runtime ZIPs and
-`/GameFile/release-notes.txt` are served. Directory listings and arbitrary files
-are inaccessible. Edit that UTF-8 text file to update the launcher's public
-release notes. Game archives contain runtime files and dependency notices;
-each player selects their own local game files in the launcher.
+A server no longer runs a server list for others or hands out downloads. The central host's
+`set master_directory`, `set launcher_files` and `set game_files` lines are ignored with a
+warning (`server.cfg: master_directory was removed ...`); remove them.

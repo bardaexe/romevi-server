@@ -48,7 +48,6 @@ mod referee;
 mod streets;
 #[doc(hidden)]
 pub mod surface;
-mod updates;
 mod views;
 mod voice;
 mod world;
@@ -134,8 +133,6 @@ pub struct Server {
 }
 
 struct Shared {
-    downloads: std::sync::OnceLock<updates::Paths>,
-    directory: std::sync::OnceLock<Mutex<discovery::Listings>>,
     /// The name players see; the console may change it.
     public_name: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
@@ -212,8 +209,6 @@ impl Server {
         }
         let listener = TcpListener::bind(options.listen)?;
         let shared = Shared {
-            downloads: std::sync::OnceLock::new(),
-            directory: std::sync::OnceLock::new(),
             public_name: Default::default(),
             account_only: AtomicBool::new(account_only),
             datagram_port: std::sync::OnceLock::new(),
@@ -522,24 +517,9 @@ impl Shared {
         }
     }
     fn serve(&self, socket: TcpStream) -> Result<(), Error> {
-        let peer_address = socket.peer_addr()?;
-        let peer = peer_address.ip();
+        let peer = socket.peer_addr()?.ip();
         let mut wire = Wire::new(socket)?;
         let hello = wire.read()?;
-        if matches!(hello.split_whitespace().next(), Some("GET" | "HEAD")) {
-            let mut socket = wire.into_inner();
-            return match self.downloads.get() {
-                Some(paths) => paths.answer(socket, &hello),
-                None => updates::status(&mut socket, "404 Not Found"),
-            }
-            .map_err(Error::from);
-        }
-        if matches!(hello.split_whitespace().next(), Some("BROWSE" | "ANNOUNCE")) {
-            if let Some(directory) = self.directory.get() {
-                return discovery::answer_wire(wire, peer_address, &hello, directory, false);
-            }
-            return wire.write("ERROR discovery-off");
-        }
         if hello == "PUBLIC 1" {
             return wire.write(&format!(
                 "SERVER 1 {}",

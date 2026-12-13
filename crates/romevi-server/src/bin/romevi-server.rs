@@ -18,13 +18,6 @@ struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 enum Command {
-    /// Run the public metadata directory. No game keys or profiles are stored.
-    Directory {
-        #[arg(long, default_value = "0.0.0.0:46059")]
-        listen: SocketAddr,
-        #[arg(long, hide = true)]
-        allow_local: bool,
-    },
     /// Generate server.cfg and permissions.cfg without overwriting existing files.
     Init {
         #[arg(long, default_value = ".")]
@@ -65,14 +58,6 @@ struct ServeOptions {
 
 fn main() -> Result<()> {
     match Cli::parse().command {
-        Some(Command::Directory {
-            listen,
-            allow_local,
-        }) => {
-            let directory = romevi_server::discovery::Directory::bind(listen, allow_local)?;
-            println!("ROME VI server directory on {}", directory.local_addr()?);
-            directory.run().context("running server directory")
-        }
         Some(Command::Init { directory }) => {
             for path in romevi_server::config::Settings::initialize(&directory)? {
                 println!("Created {}", path.display());
@@ -174,14 +159,6 @@ fn serve(options: ServeOptions) -> Result<()> {
     })
     .with_context(|| format!("starting the dedicated server at {listen}"))?;
     server.set_name(name.as_deref().unwrap_or("ROME VI dedicated server"))?;
-    if settings.master_directory {
-        server.enable_directory()?;
-    }
-    match (settings.launcher_files.take(), settings.game_files.take()) {
-        (Some(launcher), Some(game)) => server.set_downloads(&launcher, &game)?,
-        (None, None) => {}
-        _ => anyhow::bail!("launcher_files and game_files must be configured together"),
-    }
     server.set_world(&world_database, world_weather)?;
     server.set_slot_limit(lease.max_players);
     // Who may do what, before any resource asks. The license's owner is always an admin;

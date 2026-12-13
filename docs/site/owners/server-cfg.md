@@ -80,10 +80,6 @@ server with `multiple TCP endpoints are not supported`.
 Without `endpoint_add_udp` the server works over TCP alone. With it, the game asks for the
 UDP lane over TCP, and falls back to TCP by itself after three seconds without UDP.
 
-Three more settings exist only for ROME VI's own central host, which serves the server list
-and the launcher's downloads: `set master_directory on|off`, `set launcher_files "folder"` and
-`set game_files "folder"`. A community server does not need them.
-
 ## Players
 
 | Command | What it does | Console |
@@ -254,6 +250,11 @@ These once did something and now stop the server with
 
 `set world_population` is ignored with a warning: the old shared population left with
 protocol 12. Remove the line.
+
+`set master_directory`, `set launcher_files` and `set game_files` are ignored with a warning
+(`server.cfg: master_directory was removed (the portal runs the server list and the downloads
+now); remove the line`). They made a server a central host, with a server list for others and
+the launcher's and the game's downloads; the portal does all of that now. Remove the lines.
 
 Earlier builds of the program also took options such as `--listen`, `--capacity` or
 `--name`. They are gone: each is a `server.cfg` command above.

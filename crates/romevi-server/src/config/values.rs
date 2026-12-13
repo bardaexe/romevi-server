@@ -39,30 +39,12 @@ impl Settings {
                     .context("verbosity is error, warn, info, debug or trace")?;
                 crate::log::set_level(level);
             }
-            // The central host's: the server list, and the release files the launcher fetches.
-            "master_directory" => {
-                self.master_directory =
-                    switch(value).context("master_directory must be on or off")?
-            }
-            "launcher_files" | "game_files" => {
-                let folder = std::path::Path::new(value.trim());
-                if value.trim().is_empty()
-                    || folder.is_absolute()
-                    || folder
-                        .components()
-                        .any(|part| !matches!(part, std::path::Component::Normal(_)))
-                {
-                    bail!(
-                        "{key} must be a folder inside server.cfg's folder, such as \"releases/launcher\""
-                    );
-                }
-                let folder = Some(folder.to_path_buf());
-                if key == "launcher_files" {
-                    self.launcher_files = folder;
-                } else {
-                    self.game_files = folder;
-                }
-            }
+            // The central host's (a server list for others, and the launcher's and the game's
+            // downloads) left: the portal does all of it. An old server.cfg still starts.
+            "master_directory" | "launcher_files" | "game_files" => warn!(
+                "setting",
+                "server.cfg: {key} was removed (the portal runs the server list and the downloads now); remove the line"
+            ),
             // Settings older servers had; set elsewhere now, so a line for them is a mistake.
             "portal_url"
             | "public_game_port"

@@ -7,8 +7,6 @@ use std::{
     net::{SocketAddr, TcpStream},
     time::{Duration, Instant},
 };
-pub const PAGE: usize = 16;
-pub const MAX_SERVERS: usize = 256;
 const TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -39,18 +37,6 @@ impl Info {
                     key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit())
                 }))
     }
-}
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct Entry {
-    pub address: SocketAddr,
-    pub info: Info,
-}
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Page {
-    pub servers: Vec<Entry>,
-    pub next: Option<SocketAddr>,
 }
 pub fn encode<T: Serialize>(value: &T) -> Result<String, Error> {
     let bytes = serde_json::to_vec(value).map_err(|_| Error::BadFrame)?;
@@ -97,60 +83,6 @@ pub fn exchange(address: SocketAddr, line: &str) -> Result<String, Error> {
         if end.is_some() {
             return String::from_utf8(result).map_err(|_| Error::BadFrame);
         }
-    }
-}
-pub fn query(address: SocketAddr) -> Result<Info, Error> {
-    let answer = exchange(address, "PUBLIC 1")?;
-    let info: Info = decode(answer.strip_prefix("SERVER 1 ").ok_or(Error::BadFrame)?)?;
-    if !info.valid() {
-        return Err(Error::BadFrame);
-    }
-    Ok(info)
-}
-pub fn browse(address: SocketAddr) -> Result<Vec<Entry>, Error> {
-    let mut servers = Vec::new();
-    let mut cursor = None;
-    loop {
-        let answer = exchange(
-            address,
-            &format!(
-                "BROWSE 1 {}",
-                cursor.map_or_else(|| "-".into(), |address: SocketAddr| address.to_string())
-            ),
-        )?;
-        let page: Page = decode(answer.strip_prefix("SERVERS 1 ").ok_or(Error::BadFrame)?)?;
-        if page.servers.len() > PAGE
-            || page.servers.iter().any(|entry| {
-                !entry.info.valid()
-                    || entry.address.port() == 0
-                    || entry.address.ip().is_unspecified()
-                    || entry.address.ip().is_multicast()
-                    || cursor.is_some_and(|last| entry.address <= last)
-            })
-            || page
-                .servers
-                .windows(2)
-                .any(|pair| pair[0].address >= pair[1].address)
-        {
-            return Err(Error::BadFrame);
-        }
-        if page.next.is_some()
-            && (page.servers.is_empty()
-                || page.next != page.servers.last().map(|entry| entry.address))
-        {
-            return Err(Error::BadFrame);
-        }
-        servers.extend(page.servers);
-        if servers.len() > MAX_SERVERS {
-            return Err(Error::BadFrame);
-        }
-        let Some(next) = page.next else {
-            return Ok(servers);
-        };
-        if cursor.is_some_and(|last| next <= last) {
-            return Err(Error::BadFrame);
-        }
-        cursor = Some(next);
     }
 }
 #[cfg(test)]

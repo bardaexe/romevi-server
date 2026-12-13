@@ -84,7 +84,6 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'add_blocked_name "two words"',
     'add_blocked_name abcdefghijklmnopqrstuvwxyz',
     'set master_directory maybe',
-    'set game_files "../elsewhere"',
   ].join('\n');
   const findings = check(text);
   assert.deepEqual(findings.map((f) => f.message), [
@@ -102,11 +101,13 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'license_key must be the key from the portal (romevi_sk_...)',
     'add_blocked_name takes one word, without spaces',
     'add_blocked_name takes one word of up to 20 characters',
-    'master_directory must be one of `on`, `off`, not `maybe`',
-    "game_files takes a folder under server.cfg's folder, quoted",
+    findings[14]!.message,
   ]);
   assert.equal(findings[9]!.code, 'ignored-setting');
-  assert.deepEqual(check('sv_maxclients 32\nset population_crowd 0.5\nset telemetry off\nset voice_radius 30\nset verbosity debug\nset my_var "anything"\nadd_blocked_name admin\nset master_directory on\nset game_files "releases/game"'), []);
+  // The central host's settings left: whatever the value, a warning and nothing else.
+  assert.equal(findings[14]!.code, 'ignored-setting');
+  assert.equal(findings[14]!.severity, 'warning');
+  assert.deepEqual(check('sv_maxclients 32\nset population_crowd 0.5\nset telemetry off\nset voice_radius 30\nset verbosity debug\nset my_var "anything"\nadd_blocked_name admin'), []);
 });
 
 test('ensure and start: resources and [categories] from the resources folder', () => {

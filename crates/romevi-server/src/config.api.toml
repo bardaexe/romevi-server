@@ -220,25 +220,21 @@ see = ["ref:command/endpoint_add_tcp"]
 
 [[setting]]
 name = "launcher_files"
-summary = "A folder of launcher downloads this server hands out, for a central host."
-description = "Relative to server.cfg's folder. Changing it needs a restart."
-takes = "a folder under server.cfg's folder, quoted"
+status = "ignored"
+summary = "Skipped with a note: the central host's launcher downloads were removed; the portal hands them out."
 example = '"files/launcher"'
 
 [[setting]]
 name = "game_files"
-summary = "A folder of game downloads this server hands out, for a central host."
-description = "Relative to server.cfg's folder. Changing it needs a restart."
-takes = "a folder under server.cfg's folder, quoted"
+status = "ignored"
+summary = "Skipped with a note: the central host's game downloads were removed; the portal hands them out."
 example = '"files/game"'
 
 [[setting]]
 name = "master_directory"
-summary = "Whether this server also runs a server list for others (a central host)."
-description = "Off by default. Changing it needs a restart."
-takes = "`on` or `off`"
+status = "ignored"
+summary = "Skipped with a note: the central host's server list was removed; the portal runs the server list."
 example = "on"
-see = ["ref:setting/directory_endpoint"]
 
 [[setting]]
 name = "resources_path"

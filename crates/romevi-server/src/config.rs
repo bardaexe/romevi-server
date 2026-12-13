@@ -32,12 +32,6 @@ pub struct Settings {
     pub voice_radius: Option<f32>,
     /// More words player names may not contain (`add_blocked_name`), beside the defaults.
     pub blocked_names: Vec<String>,
-    /// The central host only: run the server list here too (`set master_directory on`).
-    pub master_directory: bool,
-    /// The central host only: the launcher's and the game's release files it serves
-    /// (`set launcher_files`, `set game_files`), folders beside server.cfg.
-    pub launcher_files: Option<PathBuf>,
-    pub game_files: Option<PathBuf>,
     /// From the portal (Servers → your server); never logged.
     pub license_key: Option<String>,
     /// Who may do what: `add_ace`, `remove_ace`, `add_principal` and `remove_principal`
@@ -81,8 +75,6 @@ impl Settings {
         let root = path.parent().context("server.cfg directory")?;
         let mut settings = Self::default();
         settings.file(root, &path, &mut Vec::new())?;
-        settings.launcher_files = settings.launcher_files.map(|folder| root.join(folder));
-        settings.game_files = settings.game_files.map(|folder| root.join(folder));
         settings.config_directory = root.to_path_buf();
         settings.resources = root.join("resources");
         let db = root.join("db");
@@ -335,32 +327,24 @@ mod tests {
             )
             .unwrap();
         assert!(settings.license_key.is_none());
-        // What the command line once set: each a server.cfg command now.
+        // The central host's settings left (the portal does it): a line for one, whatever its
+        // value, is skipped with a warning and the server still starts.
         for line in [
             ["set", "master_directory", "on"],
+            ["set", "master_directory", "maybe"],
             ["set", "launcher_files", "releases/launcher"],
-            ["set", "game_files", "releases/game"],
+            ["set", "game_files", "../elsewhere"],
+            ["set", "launcher_files", ""],
         ] {
             let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
             settings.directive(root, &line, &mut stack).unwrap();
         }
-        assert!(settings.master_directory);
-        assert_eq!(
-            settings.launcher_files.as_deref(),
-            Some(Path::new("releases/launcher"))
+        assert!(
+            !settings
+                .convars
+                .iter()
+                .any(|(k, _)| k.ends_with("_files") || k == "master_directory")
         );
-        for bad in [
-            ["set", "master_directory", "maybe"],
-            ["set", "game_files", "../elsewhere"],
-            ["set", "game_files", "/elsewhere"],
-            ["set", "launcher_files", ""],
-        ] {
-            let line: Vec<String> = bad.iter().map(|w| w.to_string()).collect();
-            assert!(
-                settings.directive(root, &line, &mut stack).is_err(),
-                "{bad:?}"
-            );
-        }
         for word in ["badword", "other"] {
             settings
                 .directive(root, &["add_blocked_name".into(), word.into()], &mut stack)

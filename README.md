@@ -8,8 +8,7 @@ It needs a license key from the ROME VI portal to start.
 
 ROME VI accounts and live launcher sessions control online access. Movement and
 shared-world updates use authenticated UDP; reliable control, resources and
-economy operations use TCP. The host can also serve the server directory and
-signed launcher/runtime downloads on its game TCP endpoint.
+economy operations use TCP.
 
 Protocol 11 adds resources' pages (NUI) and needs a game client built from the same framework commit or newer; a protocol-10 client is refused at JOIN, and the launcher itself needs no update. Character entry requires native application and server confirmation. No account,
 character, economy or world database reset is needed. Complete shared traffic
