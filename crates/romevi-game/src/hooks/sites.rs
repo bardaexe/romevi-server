@@ -1,0 +1,230 @@
+//! Where the game damages, explodes, burns and shoots: the functions and every direct call to them
+//! in the supported build. Offsets from the image base; `docs/design/GAME-HOOKS.md` gives the
+//! evidence for each.
+//!
+//! Every site listed is a 5-byte `call rel32` (`E8`) to its target; the runtime checks that before
+//! patching and refuses otherwise. Sites that reach a target by a tail jump (`E9`) cannot be
+//! replaced and are listed in the notes of the target they reach instead.
+
+/// A function the hooks reach, and the direct calls to it that they patch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target {
+    pub name: &'static str,
+    pub offset: u64,
+    pub sites: &'static [u64],
+}
+
+/// `DamageInfo::Compute(info, response) -> bool`: every damage the game applies passes through it
+/// (from `DamageApply`, `+0x1F9ED70`, and two more paths, one of them a tail jump). Hooked at its
+/// entry, so no caller is missed.
+pub const DAMAGE: u64 = 0x172_B5C0;
+/// Its first bytes: eight pushes, whole instructions, position independent.
+pub const DAMAGE_PROLOGUE: [u8; 12] = [
+    0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53,
+];
+
+/// `AddExplosion(args, u8, u32)`: queues an explosion request (8 slots) for the explosion manager,
+/// or creates it at once when the queue is full (a tail jump to [`EXPLOSION_CREATE`]). The return
+/// value is unused at every site below.
+pub const EXPLOSION_REQUEST: Target = Target {
+    name: "explosion request",
+    offset: 0x1C5_81A0,
+    sites: &[
+        0x115_928D, 0x120_78D3, 0x189_7038, 0x18C_F453, 0x251_C6C9, 0x251_C951, 0x251_D08D,
+        0x2B8_83C9, 0x2B8_8BD0, 0x335_F03A, 0x339_0E3E, 0x3AF_D665, 0x3C3_86DE, 0x3C3_8A63,
+        0x411_C375, 0x411_C7C2, 0x411_D2C4, 0x464_78ED, 0x49E_BCBF, 0x4BB_8202, 0x593_BE83,
+    ],
+};
+
+/// `CreateExplosion(args, projectile, force) -> bool`. The direct calls that do not come from a
+/// queued request: projectiles detonating (`+0x3B03343`) and three others. The job that runs queued
+/// requests (`+0x2518FC2`) and the full-queue tail jump (`+0x1C5846F`) are left alone, so each
+/// explosion is seen once, at its request.
+pub const EXPLOSION_CREATE: Target = Target {
+    name: "explosion create",
+    offset: 0x251_8FE0,
+    sites: &[0x254_5699, 0x3AF_2150, 0x3B0_3343, 0x3C0_0805],
+};
+
+/// The four fire creators: one parameter block in, the new fire out (0 when none was made).
+pub const FIRE_WORLD: Target = Target {
+    name: "fire (world)",
+    offset: 0x5AF_A990,
+    sites: &[
+        0x0B6_ADCF, 0x10C_E817, 0x10C_E848, 0x197_DB2B, 0x251_D571, 0x3A1_2066,
+    ],
+};
+pub const FIRE_PED: Target = Target {
+    name: "fire (ped)",
+    offset: 0x3A1_0980,
+    sites: &[
+        0x140_1F70, 0x140_2268, 0x1A6_B1E7, 0x1A6_B619, 0x251_CDF5, 0x3A1_1FC6, 0x3A1_2C49,
+        0x466_80A4, 0x5E6_BEB6,
+    ],
+};
+pub const FIRE_VEHICLE: Target = Target {
+    name: "fire (vehicle)",
+    offset: 0x0B6_F7E0,
+    sites: &[0x0B6_D201, 0x176_42B0, 0x197_D7A4, 0x252_1045, 0x3A1_20F3],
+};
+pub const FIRE_OBJECT: Target = Target {
+    name: "fire (object)",
+    offset: 0x176_7760,
+    sites: &[
+        0x176_5A73, 0x197_DE88, 0x250_4A75, 0x251_DC4E, 0x2FC_CB1D, 0x3A1_1EFD,
+    ],
+};
+pub const FIRES: [Target; 4] = [FIRE_WORLD, FIRE_PED, FIRE_VEHICLE, FIRE_OBJECT];
+
+/// Projectile set-up: owner, weapon and fuse written into a new projectile's component. Observed
+/// only (a call-site before-hook), never blocked.
+pub const PROJECTILE: Target = Target {
+    name: "projectile set-up",
+    offset: 0x3B0_1160,
+    sites: &[0x252_402D, 0x252_69A8, 0x2C3_743E],
+};
+
+/// `CWeapon::Fire(weapon, params, _, _)`: a weapon firing once (guns, and the script natives that
+/// shoot). Observed only.
+pub const SHOT: Target = Target {
+    name: "weapon fire",
+    offset: 0x0E0_A0A0,
+    sites: &[
+        0x0C0_77B8, 0x0C0_788B, 0x0E0_9D05, 0x0E0_9DFD, 0x0E0_A041, 0x14F_BBA5, 0x250_DD6B,
+        0x254_B856, 0x255_8AA9, 0x2C2_C65B, 0x2C2_C7D1, 0x2C3_46D8, 0x2C3_916B, 0x2C4_C064,
+        0x3C6_DF14, 0x3EB_3FA0, 0x4BD_EFD2, 0x4C7_9687,
+    ],
+};
+
+/// Every call-site target, for checks.
+pub const ALL: [Target; 8] = [
+    EXPLOSION_REQUEST,
+    EXPLOSION_CREATE,
+    FIRE_WORLD,
+    FIRE_PED,
+    FIRE_VEHICLE,
+    FIRE_OBJECT,
+    PROJECTILE,
+    SHOT,
+];
+
+/// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
+pub const POOLS: u64 = 0xABB_E7C0;
+
+/// Fields of the structures the hooks read, as offsets into them.
+pub mod field {
+    /// `DamageInfo`.
+    pub mod damage {
+        pub const FLAGS: u64 = 0x10;
+        pub const VICTIM: u64 = 0x20;
+        /// Bit 0: cancelled. The consequences (`+0x1C06840`) and `+0x161DAD0` return at once.
+        pub const STATE: u64 = 0x58;
+        /// The inflictor as a pool handle.
+        pub const INFLICTOR: u64 = 0x60;
+        pub const COMPONENT: u64 = 0x68;
+        pub const AMOUNT: u64 = 0x70;
+        pub const WEAPON: u64 = 0x7C;
+    }
+    /// The damage response the caller passes. Bit 0 of the byte at 8 set on entry makes `Compute`
+    /// cancel the damage and return false; the game clears the byte itself otherwise.
+    pub mod response {
+        pub const FLAGS: u64 = 0x08;
+    }
+    /// `ExplosionArgs` (0x140 bytes).
+    pub mod explosion {
+        pub const KIND: u64 = 0x00;
+        pub const POSITION: u64 = 0x10;
+        pub const SOURCE: u64 = 0x20;
+        pub const OWNER: u64 = 0x28;
+        pub const DAMAGE_SCALE: u64 = 0x3C;
+        pub const CAMERA_SHAKE: u64 = 0x48;
+        pub const AUDIBLE: u64 = 0x54;
+        pub const INVISIBLE: u64 = 0x55;
+    }
+    /// The fire creators' parameter blocks: where the burning entity is.
+    pub mod fire {
+        pub const WORLD_POSITION: u64 = 0x00;
+        pub const PED_ENTITY: u64 = 0x40;
+        pub const VEHICLE_ENTITY: u64 = 0x50;
+        pub const OBJECT_ENTITY: u64 = 0x50;
+    }
+    /// `CWeapon::Fire`'s parameter block.
+    pub mod shot {
+        pub const SHOOTER: u64 = 0x50;
+        pub const MUZZLE: u64 = 0x70;
+        pub const END: u64 = 0x78;
+    }
+    /// Any entity.
+    pub mod entity {
+        /// 2 vehicle, 3 ped, 4 object.
+        pub const KIND: u64 = 0x30;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::image::MIN_IMAGE_SIZE;
+
+    fn offsets() -> Vec<u64> {
+        // The pool table has a pointer for each of the 32 entity types.
+        let mut all = vec![DAMAGE, POOLS, POOLS + 31 * 8];
+        for target in ALL {
+            all.push(target.offset);
+            all.extend(target.sites);
+        }
+        all
+    }
+
+    #[test]
+    fn every_address_is_inside_the_image() {
+        for offset in offsets() {
+            assert!(
+                offset > 0x1000 && offset + 8 <= MIN_IMAGE_SIZE,
+                "{offset:#x}"
+            );
+        }
+    }
+
+    #[test]
+    fn sites_are_sorted_unique_and_not_targets() {
+        let targets: Vec<u64> = ALL.iter().map(|t| t.offset).chain([DAMAGE]).collect();
+        let mut all = Vec::new();
+        for target in ALL {
+            assert!(!target.sites.is_empty(), "{}", target.name);
+            assert!(
+                target.sites.windows(2).all(|w| w[0] < w[1]),
+                "{}",
+                target.name
+            );
+            for &site in target.sites {
+                // A site is a call inside some other function, never a function start here.
+                assert!(!targets.contains(&site), "{site:#x}");
+                // Nor inside the damage prologue that is rewritten.
+                assert!(!(DAMAGE..DAMAGE + 12).contains(&site), "{site:#x}");
+                all.push(site);
+            }
+        }
+        all.sort_unstable();
+        // Each call is five bytes: no two listed sites overlap (or repeat).
+        assert!(all.windows(2).all(|w| w[1] - w[0] >= 5));
+    }
+
+    #[test]
+    fn site_counts_match_the_study() {
+        let counts: Vec<usize> = ALL.iter().map(|t| t.sites.len()).collect();
+        assert_eq!(counts, [21, 4, 6, 9, 5, 6, 3, 18]);
+        assert_eq!(FIRES.iter().map(|t| t.sites.len()).sum::<usize>(), 26);
+    }
+
+    #[test]
+    fn the_damage_prologue_is_eight_pushes() {
+        // push r15, r14, r13, r12 (REX.B 41 5x), then push rsi, rdi, rbp, rbx (5x).
+        assert_eq!(
+            &DAMAGE_PROLOGUE[..8],
+            &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54]
+        );
+        assert_eq!(&DAMAGE_PROLOGUE[8..], &[0x56, 0x57, 0x55, 0x53]);
+        assert!(DAMAGE_PROLOGUE.len() >= 5 && DAMAGE_PROLOGUE.len() <= 64);
+    }
+}

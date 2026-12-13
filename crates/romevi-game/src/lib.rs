@@ -7,6 +7,7 @@
 
 pub mod frame;
 pub mod guard;
+pub mod hooks;
 pub mod image;
 pub mod natives;
 pub mod player;
