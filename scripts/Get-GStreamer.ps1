@@ -19,8 +19,10 @@ backend. This script:
    (licenses\gstreamer\). Put romevi-nui.exe in the same folder.
 
 Only open codecs are shipped: VP8, VP9 and AV1 video; Opus, Vorbis, MP3, FLAC and WAV sound.
-H.264 and AAC are decoded by Windows' own Media Foundation decoders (gstmediafoundation), so
-ROME VI ships no patented codec: no gst-libav (FFmpeg), no openh264, no fdk-aac.
+AAC and H.264 are decoded by Windows' own Media Foundation decoders (AAC through
+gstmediafoundation; H.264 through romevi-nui.exe's own element, which needs only h264parse from
+videoparsersbad), so ROME VI ships no patented codec: no gst-libav (FFmpeg), no openh264, no
+fdk-aac.
 
 .PARAMETER Sdk
 Where the downloads and the unpacked SDK go. Default: target\gstreamer in this repository.
@@ -63,7 +65,7 @@ $plugins = @(
     'isomp4', 'matroska', 'ogg', 'wavparse', 'id3demux',             # containers: MP4, WebM/MKV, Ogg, WAV, MP3 tags
     'audioparsers', 'videoparsersbad', 'opusparse',                 # stream parsers (no decoding)
     'vpx', 'dav1d', 'opus', 'vorbis', 'mpg123', 'flac',              # open decoders: VP8/VP9, AV1, Opus, Vorbis, MP3, FLAC
-    'mediafoundation'                                               # Windows' own H.264 and AAC decoders
+    'mediafoundation'                                               # Windows' own AAC decoder (H.264: romevi-nui's)
 )
 # Everything those plugins and romevi-nui.exe load from the SDK's bin\ (worked out with
 # `objdump -p` over the plugins above and Servo's GStreamer libraries, for this version).

@@ -1,0 +1,269 @@
+# Game hooks: damage, explosions, projectiles, fire
+
+What the game executable does when something is hurt, explodes, is launched or burns, where the
+framework hooks it, and what is proven so far. Code: `crates/romevi-game/src/hooks/` (addresses
+in `sites.rs`, decoding in `decode.rs`, the policy in `policy.rs`) and
+`crates/romevi-client/src/hits.rs` (the fight's use of them).
+
+Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1 (the one `image::SUPPORTED_BLAKE3`
+names). Offsets are from the image base (`0x140000000` in the file). Every function was found in
+the stripped executable by its callers, its callees and the script natives that reach it; names
+are ours.
+
+**Status.** All of this was found and checked statically: disassembly, decompilation and the call
+graph of the executable. None of it has run in the game. Section 6 lists what the game must
+confirm.
+
+## 1. Damage
+
+Every damage goes the same way, whatever caused it:
+
+```
+cause ── DamageInfo ctor +0x1F9DE60 (17 sites, each followed by DamageApply)
+      └─ DamageApply(info, victim, response, flags, amount, ...) +0x1F9ED70
+            SetVictim(info, victim, ...)                +0x172B3D0
+            if (!Compute(info, response)) return;       +0x172B5C0   <- hooked (entry)
+            +0x161DAD0(info, response)                  (skips when cancelled)
+            jmp Consequences(info, response)            +0x1C06840   (events, AI, stats, death)
+```
+
+`Compute` (`+0x172B5C0`) has three callers: `DamageApply` (`+0x1F9EDF8`), `+0x4BBDD54`, and a tail
+jump (`E9`) at `+0x172B321`. Each path reaches `Consequences` only after `Compute`. The tail jump
+means the call sites cannot all be replaced, so the hook sits at the entry of `Compute`. Its
+prologue is eight pushes (`41 57 41 56 41 55 41 54 56 57 55 53`), all whole instructions and
+position independent. Confidence: **high** that every damage the game applies passes through
+here. **Medium** that vehicles and objects use it too; the callers found are mostly peds.
+
+`DamageInfo` fields the hook reads (constructor `+0x1F9DE60`, init `+0x172B330`):
+
+| Offset | Field | Evidence |
+| --- | --- | --- |
+| `+0x10` | flags (u64) | init |
+| `+0x20` | victim entity | written by `SetVictim` |
+| `+0x58` | bit 0: cancelled | `Consequences` and `+0x161DAD0` return at once when set |
+| `+0x60` | inflictor, as a pool handle | from the constructor's inflictor argument |
+| `+0x68` | the body part hit (the game's own reference, from `+0x16A100(entity, boneHash)`; default bone `0x8133DE19`) | constructor |
+| `+0x70` | amount (f32) | passed by pointer to `+0x3BA4E60`, which computes and applies |
+| `+0x7C` | weapon hash | the 24-byte weapon block at `+0x78` |
+
+`Compute` starts:
+
+```
+mov  rsi, rdx                 ; response
+mov  rbx, rcx                 ; info
+test byte [rsi+8], 1
+je   go_on
+or   byte [rbx+0x58], 1       ; cancelled
+jmp  return_false
+go_on: ... mov byte [rsi+8], 0 ...
+```
+
+**Blocking.** The hook sets bit 0 of `response+8` on entry. `Compute` then takes the game's own
+cancel path: it marks the info cancelled and returns false, so health is untouched,
+`+0x161DAD0` is skipped and `Consequences` never runs. Otherwise the game clears that byte
+itself.
+
+**Changing the amount.** The hook writes the new f32 to `info+0x70` before `Compute` reads it.
+
+The inflictor handle is decoded the way the game encodes it (`+0x3B01160`):
+
+```
+pool       = *(POOLS + type * 8)        ; POOLS = +0xABBE7C0
+slot       = ((entity - pool->base) / pool->stride) & 0x1FFFF
+generation = pool->generations[slot] & 0x7FE0000
+handle     = (type & 0x1F) << 17 | slot | generation << 5
+```
+
+The hook turns it back into an address only when the slot still holds that generation.
+
+The entity type byte is at `+0x30` (2 vehicle, 3 ped, 4 object). The local player's ped is
+`*(+0xAB56E38)`; `PLAYER_PED_ID` reads that same pointer (`+0x5172940`).
+
+### 1.1 Callers worth knowing
+
+| Address | What | Confidence |
+| --- | --- | --- |
+| `+0x2B836F0` | `ApplyDamageToPed(ped, inflictor, f32 amount, weaponHash, component, bool)`: behind `APPLY_DAMAGE_TO_PED` (`+0x4BD88B0` → `+0x4BE15B0`) and `SET_ENTITY_HEALTH` when lowering with a killer (`+0x3C13BE0` → `+0x3C273D0` → `+0x4BEFAE0`, weapon `0xBC06B800`) | high |
+| `+0x1CA4000` | Damage event constructor (vtable `+0x6209CE0`); event path `+0x1CA3F70` → `+0x1CA4220` → `DamageApply` | medium |
+| `+0x1B90140` | Physics contact / collision damage | medium |
+| `+0x283BE30` | Weapon exhaustion damage (`0x364A29EC`) | medium |
+| `+0x3BA7F60` | Continuous damage, rate × time step (fire, gas) | medium |
+| `+0x4BE85F0` | `EXPLODE_PED_HEAD` (amount 1000) | high |
+| `+0x191D9B0` | Ped health setter (stored encrypted, `+0x186A850`) | high |
+| `+0x0E0A0A0` | `CWeapon::Fire(weapon, params, _, _)`, 18 direct calls, including `SHOOT_SINGLE_BULLET` (`+0x3E844A0` → `+0x3EB4010` → `+0x3EB3A90`) | high |
+
+Bullets and blows: the function that resolves a bullet's ray into a hit was **not** pinned down.
+It does not need to be. A hit becomes damage only through `Compute`, and the info there holds
+the inflictor, the victim, the weapon, the body part and the amount. So the hit claim is made
+there: the local player is the inflictor and the victim is a stand-in. `CWeapon::Fire` gives the
+shot itself:
+
+| Field of its parameter block | Meaning |
+| --- | --- |
+| `+0x50` | the shooter, checked as a ped (`[+0x30] == 3`) |
+| `+0x68` | pointer to a matrix |
+| `+0x70` | pointer to the muzzle |
+| `+0x78` | pointer to the end point |
+| `+0xE8` | range |
+
+## 2. Explosions
+
+```
+ADD_EXPLOSION        +0x3C04930 → +0x593BE00 ┐
+ADD_OWNED_EXPLOSION  +0x3C04BB0 → +0x3C38540 ┤
+vehicles, projectiles, the explosion manager ┴→ AddExplosion(args, u8, u32)  +0x1C581A0
+        queues into 8 slots (+0x76458C0); a job (+0x2518FB0) runs them →
+        CreateExplosion(args, projectile, force) -> bool  +0x2518FE0
+        (queue full: tail jump at +0x1C5846F straight to CreateExplosion)
+```
+
+The hooks replace **all 21 direct calls to `AddExplosion`**. They also replace the **4 direct calls
+to `CreateExplosion`** that do not come from a request: `+0x2545699`, `+0x3AF2150`, `+0x3C00805`,
+and `+0x3B03343`, a projectile detonating with its projectile in `rdx`. The job's call
+(`+0x2518FC2`) and the tail jump are left alone, so each explosion is seen once.
+
+`AddExplosion`'s result is unused at every site. A blocked request returns 0. A blocked
+`CreateExplosion` returns false, as when the game could not make one; the callers at
+`+0x3B03343` and `+0x3C00805` test it.
+
+`ExplosionArgs` (0x140 bytes, constructors `+0x1C58060` / `+0x1C58180`), mapped from the natives'
+arguments:
+
+| Offset | Field | Confidence |
+| --- | --- | --- |
+| `+0x00` | type (u32) | high |
+| `+0x10` | position | high |
+| `+0x20` | what exploded | medium |
+| `+0x28` | the owner (who is blamed) | medium |
+| `+0x3C` | damage scale (f32) | medium |
+| `+0x48` | camera shake | medium |
+| `+0x54` | audible | medium |
+| `+0x55` | invisible | medium |
+
+Explosion damage reaches entities through the damage funnel (section 1), so stand-ins are
+protected there as well.
+
+## 3. Projectiles
+
+| Address | What | Confidence |
+| --- | --- | --- |
+| `+0x3B01160` | Projectile set-up `(component, _, weaponHash?, _, owner entity, ...)`: writes the owner's handle (`+0x2C`), fuse and flags. Called from `+0x2523F50` (thrown / converted weapon objects, `_SHIFT_WEAPON_OBJECT_TO_PROJECTILE` via `+0x4A9AEA0`), `+0x2526520` and `+0x2C372B0`. **Observed, not blocked.** | medium |
+| `+0x3B02E80` | Projectile detonation: builds the explosion and calls `CreateExplosion` at `+0x3B03343` (hooked as an explosion, with the projectile) | high |
+| `+0x3B02C10` | Trigger detonation; `EXPLODE_PROJECTILES` (`+0x4A81580` → `+0x4AB5F80` → `+0x2568280`) walks the projectile pool (`+0x99AAF70`) and calls it | high |
+
+Launch: rockets and grenades fired from a weapon go through `CWeapon::Fire` (observed). Whether
+every launched projectile also passes through `+0x3B01160` must be checked in the game.
+
+## 4. Fire
+
+```
+START_SCRIPT_FIRE  +0x3C170A0 → +0x3C22D80 ┐
+START_ENTITY_FIRE  +0x3C16D70 → +0x3C231A0 ┴→ StartFire(desc) +0x3A11DD0
+      desc+0x10: the entity (type 2..4), or none: a fire in the world
+      → one of four creators, each (params) -> fire, or 0 when none was made
+```
+
+| Creator | Target | Burning entity in params | Direct calls (all hooked) |
+| --- | --- | --- | --- |
+| `+0x5AFA990` | the world | position at `+0x00` | 6 |
+| `+0x3A10980` | a ped | `+0x40` | 9 |
+| `+0x0B6F7E0` | a vehicle | `+0x50` | 5 |
+| `+0x1767760` | an object | `+0x50` | 6 |
+
+The parameter offsets come from `StartFire`'s construction of each block. Other callers build
+the blocks with the same constructors (`+0x5CAFB00`, `+0x50E1440`, `+0x56F18B0`, `+0x57BD760`).
+`+0x197D2A0` calls three of the creators and is most likely the fire manager's spread. Spread is
+caught by the same hooks.
+
+A blocked creator returns 0. `StartFire` turns that into its own failure value
+(`cmp rax,1; sbb eax,eax; or eax,ebp`).
+
+## 5. Damage and death by order
+
+Script natives suffice; no engine function needs calling directly:
+
+| Native | Handler | Use |
+| --- | --- | --- |
+| `SET_ENTITY_HEALTH` | `+0x3C13BE0` | the server's health; with a killer and a lower value it goes through `ApplyDamageToPed` and the funnel, so a death has a cause |
+| `APPLY_DAMAGE_TO_PED` | `+0x4BD88B0` | an amount, through the funnel |
+| `SET_ENTITY_INVINCIBLE` | `+0x3C14370` | stand-ins |
+| `NETWORK_RESURRECT_LOCAL_PLAYER` | `+0x4C15360` | see below |
+
+These pass through the hooked funnel, so the policy has to let orders through:
+
+- `hooks::ordered(|| ...)` allows everything caused on that thread while it runs;
+- `Policy::pass(victim, count, until_frame)` lets the next damages to that victim through, in
+  case the game applies an order's damage a few frames later (queued events).
+
+`fight::tick` runs inside `ordered`, and each `romevi:damage` order grants a pass to its target
+first.
+
+**`NETWORK_RESURRECT_LOCAL_PLAYER`: both addresses are right.** `+0x4C15360` is the native's
+handler: it takes the native lock (`+0x4B40` on `+0xAAD44E0`), writes its own hash
+`0x557C530415DC3B61` when asked, and calls `+0x4C1DAD0` at `+0x4C153AF` with the arguments
+unpacked. `+0x4C1DAD0` is the worker; that handler is its only caller. The framework calls
+natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-NETWORK.md's
+`+0x4C1DAD0` names the worker behind it.
+
+## 6. The hook interface
+
+`romevi_game::hooks`:
+
+| Item | What |
+| --- | --- |
+| `install(&Image) -> Result<Report, Error>` | Patch everything above, once, during attach. `Report` counts the patches and lists any the runtime refused (it refuses when the bytes are not exactly what was expected, and then changes nothing). |
+| `enable(bool)` | Installed hooks pass every call through, unseen, until enabled. |
+| `with_policy(\|p\| ...)` | Change the `Policy`: per kind a `Rule` (`Allow`, `Block`, `Scale(f)`), what to `Observe`, the stand-ins (`add_stand_in`, `set_stand_ins`, ...), `harmless_stand_ins`, `pass`. The default allows everything and records nothing. |
+| `ordered(\|\| ...)` | Server orders. |
+| `next_frame()`, `frame()` | The frame count passes run on. |
+| `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion`, `Fire`, `Projectile`, `Shot`. At most 1024 wait. |
+| `entity_address(&Image, value: u128)` | A script entity value to the entity's address, through the game's own lookup (`+0x7BA630`, used by `GET_ENTITY_HEALTH`); main thread only. |
+
+Decisions, in order:
+
+| Call | Rule |
+| --- | --- |
+| Damage | ordered or passed → allow. Victim a stand-in → block. Inflictor a stand-in with `harmless_stand_ins` (the default) → block. Otherwise the damage rule. |
+| Explosion | ordered → allow. Owner a stand-in with `harmless_stand_ins` → block. Otherwise the rule; `Scale` multiplies the damage scale. |
+| Fire | ordered → allow. On a stand-in → block. Otherwise the rule (`Scale(0)` blocks; any other scale allows). |
+| Projectile, shot | observed only |
+
+A scale that is not a finite number of zero or more, or that overflows, leaves the game's amount
+as it was. An amount is never negative.
+
+Where things happen:
+
+- The hooks run on whichever game thread makes the call.
+- They read through the runtime's guarded read, decide under a short lock and never call the game
+  while holding it.
+- A panic in a hook is caught, and the call goes ahead.
+
+**In the client** (`hits.rs`), with `ROMEVI_GAME_HOOKS=1` (default `0`: nothing is patched):
+
+- the policy observes damage and shots;
+- each frame the stand-ins' addresses become the policy's stand-ins;
+- the local player's shots and the damage they did to stand-ins become `fight::report`s: the
+  ray from the muzzle to the end point, or the camera when the shot did not say; the weapon; the
+  stand-in's player and position. Damage to a stand-in with no shot that frame (a blow) is
+  reported from the player toward the stand-in. The game's own amount is never sent. The body
+  part is sent as 0: the game's reference is not a bone id the server knows.
+
+## 7. What the game must confirm
+
+1. That blocking through `response+8` stops everything: no health change, no hit reaction, no
+   damage event, no death. And that leaving the bit set does not upset the caller.
+2. That gunshots, blows, explosions, falls and vehicle impacts all reach `Compute`, and with what
+   inflictor. That vehicles and objects reach it too.
+3. That damage to an invincible stand-in still reaches `Compute`. If the game drops it earlier,
+   the hit claim needs the shot's ray alone, or the stand-ins must not be invincible and rely on
+   the hook instead.
+4. That `CWeapon::Fire`'s `+0x50` is the shooter for the local player's shots, and that `+0x70`
+   and `+0x78` are the muzzle and the end of the ray.
+5. The `ExplosionArgs` fields at `+0x20` to `+0x55`, and that a blocked `CreateExplosion` (false) and a
+   blocked fire (0) leave their callers in order. That includes the queued-job path, which still
+   runs requests the hooks allowed.
+6. Which threads call each hook, and that `SET_ENTITY_HEALTH` with a killer applies its damage on
+   the calling thread (otherwise the pass covers it).
+7. Projectile launch: that `+0x3B01160` sees every launched projectile and that its fifth argument
+   is the owner.
+8. That `+0x7BA630` returns the entity's address for a stand-in's script value.

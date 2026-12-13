@@ -11,11 +11,16 @@
 //! The game starts the program locked down ([`launch`]).
 //!
 //! The engine is Servo, behind the `engine` feature; nothing else here depends on it. Its sound
-//! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]).
+//! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]);
+//! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
+//! GStreamer's Ogg demuxer ([`ogg`]).
 pub mod audio;
+#[cfg(all(windows, feature = "media"))]
+pub mod h264;
 pub mod ipc;
 #[cfg(windows)]
 pub mod launch;
+pub mod ogg;
 #[cfg(windows)]
 pub mod shm;
 pub mod web;

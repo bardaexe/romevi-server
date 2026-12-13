@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 9] = [
+pub const SWITCHES: [(&str, &str); 10] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -19,7 +19,12 @@ pub const SWITCHES: [(&str, &str); 9] = [
     ("ROMEVI_COMPANION_VOICE", "1"),
     ("ROMEVI_SCRIPTS", "1"),
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
+    // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
+    (GAME_HOOKS, "0"),
 ];
+
+/// The switch that installs the game hooks. Off unless the launcher turns it on.
+pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
 
 /// Local voice settings `client-settings.json` may hold.
 pub const VOICE: [&str; 6] = [
@@ -124,6 +129,10 @@ mod tests {
         assert!(!out.contains_key("ROMEVI_COOP_WALK"));
         assert_eq!(out["ROMEVI_SCRIPTS"], "1");
         assert_eq!(out["ROMEVI_SHARED_WORLD_PEDS"], "0");
+        assert_eq!(
+            out[GAME_HOOKS], "0",
+            "the game hooks are off unless turned on"
+        );
         assert!(out["ROMEVI_SCRIPT_PLUGIN"].ends_with(LUA_PLUGIN));
 
         let launcher_chose_plugin =

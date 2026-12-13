@@ -6,7 +6,7 @@ executable's image base. They hold only for the executable whose BLAKE3 is
 
 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`
 
-and whose mapped image is at least `0xABB6921` bytes. The framework refuses any other build.
+and whose mapped image is at least `0xABBE8C0` bytes (it maps `0xB06D000`). The framework refuses any other build.
 
 Checked against that executable on 2026-12-11: all 80 natives identify themselves at their
 offsets, the three hook sites hold the expected bytes, and the replaced call at `+0x29ED097`

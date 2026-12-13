@@ -5419,6 +5419,8 @@ version = "0.1.0"
 dependencies = [
  "dpi",
  "getrandom 0.3.4",
+ "gstreamer",
+ "gstreamer-video",
  "hex",
  "http",
  "romevi-session",
