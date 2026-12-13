@@ -80,6 +80,9 @@ pub struct Lease {
     /// The portal account that owns the license: always an admin on this server. Older
     /// portals do not say.
     pub owner: Option<String>,
+    /// The server's id on the portal (a lowercase UUID): `PUBLIC 1` names it, so the launcher on
+    /// the same PC can show the server's page. Older portals do not say.
+    pub server_id: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -382,6 +385,11 @@ fn lease(reply: &Value) -> Result<Lease, PortalError> {
                         .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
             })
             .map(str::to_owned),
+        server_id: reply
+            .get("server_id")
+            .and_then(Value::as_str)
+            .map(str::to_ascii_lowercase)
+            .filter(|id| romevi_session::discovery::portal_id(id)),
     })
 }
 
@@ -467,6 +475,9 @@ impl Server {
                 };
                 match result {
                     Ok(fresh) => {
+                        if let Some(shared) = weak.upgrade() {
+                            shared.set_portal_id(fresh.server_id.clone());
+                        }
                         debug!(
                             "portal",
                             "heartbeat · {players}/{capacity} players · {} signed in",
@@ -601,6 +612,24 @@ mod tests {
             ),
             PortalError::Refused { status: 401, .. }
         ));
+    }
+
+    #[test]
+    fn the_lease_names_the_server_id_when_it_is_one() {
+        let base = json!({ "max_players": 8, "owner_id": "0193b3f2-7c1a-7d2e-9f00-1234567890ab" });
+        let with = |id: Value| {
+            let mut reply = base.clone();
+            reply["server_id"] = id;
+            lease(&reply).unwrap().server_id
+        };
+        assert_eq!(lease(&base).unwrap().server_id, None);
+        assert_eq!(
+            with(json!("0193B3F2-7C1A-7D2E-9F00-1234567890AB")).as_deref(),
+            Some("0193b3f2-7c1a-7d2e-9f00-1234567890ab")
+        );
+        for bad in [json!("not-a-uuid"), json!(""), json!(7), json!(null)] {
+            assert_eq!(with(bad.clone()), None, "{bad}");
+        }
     }
 
     #[test]

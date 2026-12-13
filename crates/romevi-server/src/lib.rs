@@ -136,6 +136,8 @@ pub struct Server {
 struct Shared {
     /// The name players see; the console may change it.
     public_name: std::sync::RwLock<Option<String>>,
+    /// The server's id on the portal, from its license lease (`PUBLIC 1` names it).
+    portal_id: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
     datagram_port: std::sync::OnceLock<u16>,
     world: std::sync::OnceLock<world::Service>,
@@ -211,6 +213,7 @@ impl Server {
         let listener = TcpListener::bind(options.listen)?;
         let shared = Shared {
             public_name: Default::default(),
+            portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
             datagram_port: std::sync::OnceLock::new(),
             world: std::sync::OnceLock::new(),

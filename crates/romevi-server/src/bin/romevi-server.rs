@@ -165,6 +165,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     // permissions.cfg names any others.
     server.set_permissions(std::mem::take(&mut settings.permissions));
     server.set_owner(lease.owner.clone());
+    server.set_portal_id(lease.server_id.clone());
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {

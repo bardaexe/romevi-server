@@ -157,7 +157,10 @@ why (`timed out`, `refused`, `private address`, ...). Fix the ports (step 4), an
 listed within a minute.
 
 To play on a server on your own PC without opening ports, the launcher's **Server list** shows
-it under **On this PC** (port 46060) while it runs; Join connects to `127.0.0.1`.
+it under **On this PC** (port 46060) while it runs; Join connects to `127.0.0.1`. Once the
+server holds its lease it tells the launcher its portal id, so if it is listed on the portal,
+**On this PC** shows its logo, name, description and tags from the portal and opens its page,
+and your online saves are the same as when you join it from the list.
 
 **What players see is set on the portal, not in server.cfg.** Open your server on the portal
 to set its name in the list, description, tags, country, extra details (such as a Discord
