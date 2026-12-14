@@ -36,6 +36,48 @@
 ---@field choices? string[] The only words it takes.
 ---@field help? string
 
+---A button on a player's Discord profile.
+---@class DiscordButton
+---@field label string Its text, 1 to 32 characters.
+---@field url string Where it goes: an `https://` address of up to 512 characters.
+
+---What a player's Discord shows: every field optional.
+---
+---A field left out, or an empty string, is not set. Texts have no control characters.
+---@class DiscordPresence
+---@field appId? string Your own Discord application's id, 17 to 20 digits: its name shows as "Playing ...", and the images name its assets.
+---@field details? string The first line, 2 to 128 characters.
+---@field state? string The second line, 2 to 128 characters.
+---@field largeImage? string The large image: an asset name of the application (letters, digits, `_`, `-`, `.`) or an `https://` address, up to 256 characters.
+---@field largeText? string The large image's hover text, 2 to 128 characters.
+---@field smallImage? string The small image, as `largeImage`.
+---@field smallText? string The small image's hover text, 2 to 128 characters.
+---@field buttons? DiscordButton[] Up to two buttons.
+
+---What `Http.Request` sends.
+---@class HttpRequestOptions
+---@field url string An `http://` or `https://` address.
+---@field method? string `'GET'` if left out; any method, such as `'PUT'` or `'DELETE'`.
+---@field body? string|table A string is sent as it is, a table as JSON.
+---@field headers? table<string, string|number> Request headers, by name.
+---@field followRedirects? boolean `false` answers a redirect instead of following it; true if left out.
+
+---What a request of `Http` got back.
+---
+---The body is there whatever the status: an answer of 404 or 500 has its body too. Only a request
+---that got no answer has none, and then `status` is 0 and `error` says why.
+---@class HttpResponse
+---@field status integer The HTTP status; 0 when there was no answer.
+---@field ok boolean True for a status of 200 to 299.
+---@field body? string The body, whatever the status. Nil only when there was no answer.
+---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
+---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
+
+---What `player:GetProfile` gets: the fields shared, and those refused.
+---@class Profile
+---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
+---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
 ---Commands the console and players run.
 ---@class Command
 Command = {}
@@ -57,6 +99,38 @@ function Command.Register(name, handler, options) end
 ---@param line string One line of up to 1023 characters.
 ---@return boolean # True: it will run.
 function Command.Run(line) end
+
+---What a player's Discord profile shows while they play here.
+---
+---A presence is one table (`DiscordPresence`). A resource sets one for everyone and one per player;
+---for each player the server shows everyone's first and the player's own over it, field by field.
+---Between resources, the later name in alphabetical order wins a field both set. A field nobody
+---sets shows ROME VI's own: the server's name, its player count, the time played and a button to
+---view the server.
+---
+---The ROME VI launcher updates Discord at most every 15 seconds, the latest presence winning, so
+---setting one often costs nothing. What a resource set goes when it stops, and a player's when they
+---leave. A value that breaks one of Discord's limits is an error that names the field.
+---@class Discord
+Discord = {}
+
+---Sets this resource's presence for one player; it replaces what the resource set for them before.
+---@param player Player|integer The player, or their id.
+---@param presence DiscordPresence
+---@return boolean # False when the player is not here.
+function Discord.SetPresence(player, presence) end
+
+---Sets this resource's presence for everyone, now and later; a player's own fields win over it.
+---@param presence DiscordPresence
+function Discord.SetDefaultPresence(presence) end
+
+---Removes what this resource set for one player.
+---@param player Player|integer The player, or their id.
+---@return boolean # False when the player is not here.
+function Discord.ClearPresence(player) end
+
+---Removes what this resource set for everyone.
+function Discord.ClearDefaultPresence() end
 
 ---A resource's own events, between resources on the server.
 ---
@@ -107,6 +181,54 @@ function Hash.Of(name) end
 ---@return integer
 function Hash.Model(name) end
 
+---Requests from the server to the web.
+---
+---Each function returns a promise of an `HttpResponse`, and the promise never rejects: a request that
+---got no answer is a response too, with `status` 0 and the reason in `error`. Await it in a thread
+---(`local response = Http.Get(url):Await()`), or use `promise:Then` without waiting.
+---
+---Only `http://` and `https://` addresses. A request has 30 seconds from sending to the last byte of
+---the answer, an answer body up to 16 MiB, and up to 5 redirects. A resource has 32 requests going
+---at once and 256 more waiting for a turn; one more is an error in the script. A request still out
+---when its resource stops is forgotten.
+---
+---An address that is not `http://` or `https://`, a method that is not one word, or a header HTTP
+---cannot carry is an error in the script.
+---@class Http
+Http = {}
+
+---Sends a `GET` request.
+---
+---See: ref:shape/HttpResponse
+---@param url string An `http://` or `https://` address.
+---@param headers? table<string, string|number> Request headers, by name.
+---@return Promise # Resolves with an `HttpResponse`; never rejects.
+function Http.Get(url, headers) end
+
+---Sends a `POST` request.
+---
+---A string body is sent as it is. A table body is sent as JSON, with `Content-Type:
+---application/json` unless the headers name a content type; vectors become objects of their
+---fields, and an API object in it is an error.
+---
+---See: ref:shape/HttpResponse
+---@param url string An `http://` or `https://` address.
+---@param body string|table What to send.
+---@param headers? table<string, string|number> Request headers, by name.
+---@return Promise # Resolves with an `HttpResponse`; never rejects.
+function Http.Post(url, body, headers) end
+
+---Sends any request: a method, a body, headers, and whether to follow redirects.
+---
+---`method` is `'GET'` if left out. A table body is sent as JSON, as `Http.Post` does. With
+---`followRedirects = false` a redirect is answered as it is (its status and `location` header)
+---instead of being followed. A key the options do not have is an error that names the closest one.
+---
+---See: ref:shape/HttpResponse
+---@param options HttpRequestOptions
+---@return Promise # Resolves with an `HttpResponse`; never rejects.
+function Http.Request(options) end
+
 ---Values as JSON text, and back.
 ---@class Json
 Json = {}
@@ -126,6 +248,62 @@ function Json.Encode(value) end
 ---@return any
 function Json.Decode(text) end
 
+---A resource's page in a player's game: messages to it, and its calls to the server.
+---
+---A resource names its page with `ui_page` in its manifest, and every player's game shows it. The
+---server sends the page messages, which its `Nui.onMessage` handler gets, and answers the page's
+---`Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.
+---
+---What a page sends is the player's word: check it on the server before acting on it.
+---@class Nui
+Nui = {}
+
+---Sends a player's page a message: its `Nui.onMessage` handler gets `data`.
+---
+---Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
+---their fields; an API object in it is an error (send its id). A page hears messages once it has
+---loaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.
+---
+---See: ref:page/onMessage, ref:function/Nui.SendAll
+---@param player Player|integer The player, or their id.
+---@param data any What the page's handler gets.
+---@return boolean # False when the player is not here.
+function Nui.Send(player, data) end
+
+---Sends the page of every player here now a message.
+---
+---As `Nui.Send`, to everyone in the server's world.
+---
+---See: ref:function/Nui.Send
+---@param data any What each page's handler gets.
+function Nui.SendAll(data) end
+
+---Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game.
+---
+---While the page has the keyboard the game gets none. The page keeps it until the server gives it
+---back, so always give the player a way out (a Close button, or Escape) that calls the server.
+---@param player Player|integer The player, or their id.
+---@param focus boolean True gives the page the keyboard; false gives it back to the game.
+---@param cursor? boolean Show a cursor and give the page the mouse too. False if left out.
+---@return boolean # False when the player is not here.
+function Nui.SetFocus(player, focus, cursor) end
+
+---Answers the page's `Nui.call(name, data)`.
+---
+---The handler gets the player whose page called and the data the page sent. What it returns is the
+---answer the page's promise resolves with, sent as JSON. It runs as a thread, so it may wait (an
+---HTTP request, a timer) before it answers. A handler that fails answers the page with a failure,
+---and its error is logged with the resource. A call nobody answers fails in the page.
+---
+---Names are 1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/`. With two handlers for one name, the
+---first to finish answers.
+---
+---See: ref:page/call
+---@param name string The name the page calls.
+---@param fn fun(player: Player, data: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Nui.OnCallback(name, fn) end
+
 ---Asks the server's ACE lists.
 ---
 ---The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
@@ -138,6 +316,38 @@ Permission = {}
 ---@param object string What is asked for: `command.kick`.
 ---@return boolean
 function Permission.IsAllowed(principal, object) end
+
+---A player connected to the server.
+---@class Player
+---@field Id integer The server's id for this connection.
+local Player_methods = {}
+
+---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
+---
+---The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
+---and `about`. The values come from the ROME VI portal, never from the player's PC. The player
+---decides field by field for this server: a field they have not decided yet is asked in their
+---launcher and in their game, at most once per field in a play session, and they have two minutes
+---to answer; a field they do not answer is refused. A shared field they left empty is `''`, and
+---`email` is shared only while it is verified on the portal.
+---
+---The promise resolves with a `Profile`. A player without a ROME VI account, or a server without a
+---license, gets every field refused at once. The promise rejects only when the portal cannot be
+---reached. A name that is not a field is an error in the script.
+---
+---See: ref:shape/Profile
+---@param fields ('avatar'|'username'|'nickname'|'email'|'about')[] The fields wanted; one name alone is taken too.
+---@return Promise # Resolves with a `Profile`.
+function Player_methods:GetProfile(fields) end
+
+---A player connected to the server.
+---@class romevi.class.Player
+Player = {}
+
+---The player with this id.
+---@param id integer
+---@return Player? # Nil when there is none.
+function Player.Get(id) end
 
 ---A value that arrives later.
 ---

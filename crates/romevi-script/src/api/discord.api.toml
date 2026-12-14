@@ -1,0 +1,62 @@
+[[class]]
+name = "Discord"
+kind = "group"
+summary = "What a player's Discord profile shows while they play here."
+description = """
+A presence is one table (`DiscordPresence`). A resource sets one for everyone and one per player;
+for each player the server shows everyone's first and the player's own over it, field by field.
+Between resources, the later name in alphabetical order wins a field both set. A field nobody
+sets shows ROME VI's own: the server's name, its player count, the time played and a button to
+view the server.
+
+The ROME VI launcher updates Discord at most every 15 seconds, the latest presence winning, so
+setting one often costs nothing. What a resource set goes when it stops, and a player's when they
+leave. A value that breaks one of Discord's limits is an error that names the field.
+"""
+
+[[class.function]]
+name = "SetPresence"
+summary = "Sets this resource's presence for one player; it replaces what the resource set for them before."
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "presence", type = "DiscordPresence" },
+]
+returns = [{ type = "boolean", doc = "False when the player is not here." }]
+
+[[class.function]]
+name = "SetDefaultPresence"
+summary = "Sets this resource's presence for everyone, now and later; a player's own fields win over it."
+params = [{ name = "presence", type = "DiscordPresence" }]
+
+[[class.function]]
+name = "ClearPresence"
+summary = "Removes what this resource set for one player."
+params = [{ name = "player", type = "Player|integer", doc = "The player, or their id." }]
+returns = [{ type = "boolean", doc = "False when the player is not here." }]
+
+[[class.function]]
+name = "ClearDefaultPresence"
+summary = "Removes what this resource set for everyone."
+
+[[shape]]
+name = "DiscordPresence"
+summary = "What a player's Discord shows: every field optional."
+description = "A field left out, or an empty string, is not set. Texts have no control characters."
+fields = [
+  { name = "appId", type = "string", optional = true, doc = "Your own Discord application's id, 17 to 20 digits: its name shows as \"Playing ...\", and the images name its assets." },
+  { name = "details", type = "string", optional = true, doc = "The first line, 2 to 128 characters." },
+  { name = "state", type = "string", optional = true, doc = "The second line, 2 to 128 characters." },
+  { name = "largeImage", type = "string", optional = true, doc = "The large image: an asset name of the application (letters, digits, `_`, `-`, `.`) or an `https://` address, up to 256 characters." },
+  { name = "largeText", type = "string", optional = true, doc = "The large image's hover text, 2 to 128 characters." },
+  { name = "smallImage", type = "string", optional = true, doc = "The small image, as `largeImage`." },
+  { name = "smallText", type = "string", optional = true, doc = "The small image's hover text, 2 to 128 characters." },
+  { name = "buttons", type = "DiscordButton[]", optional = true, doc = "Up to two buttons." },
+]
+
+[[shape]]
+name = "DiscordButton"
+summary = "A button on a player's Discord profile."
+fields = [
+  { name = "label", type = "string", doc = "Its text, 1 to 32 characters." },
+  { name = "url", type = "string", doc = "Where it goes: an `https://` address of up to 512 characters." },
+]

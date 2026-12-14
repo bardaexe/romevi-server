@@ -1,0 +1,17 @@
+# STAND-IN for the reference of Player until stream 3a's file replaces this one (see player.lua).
+
+[[class]]
+name = "Player"
+kind = "class"
+summary = "A player connected to the server."
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for this connection."
+
+[[class.function]]
+name = "Get"
+summary = "The player with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Player?", doc = "Nil when there is none." }]

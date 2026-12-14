@@ -72,6 +72,54 @@
     carry({ set: function (name, value) { xhr.setRequestHeader(name, value); } }, body);
     return send.call(this, null);
   };
+  // The page's object `Nui`: its resource's name, calls to the resource's server callbacks
+  // (`Nui.OnCallback` in Lua) and the messages the resource sends (`Nui.Send`).
+  var callFetch = window.fetch, listeners = [];
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !listeners.length) return;
+    var data = event.data;
+    // The holder's own messages (ping, stop) are not the resource's.
+    if (data && typeof data === 'object' && typeof data.__nui === 'string') return;
+    listeners.slice().forEach(function (fn) {
+      try { fn(data); } catch (error) { setTimeout(function () { throw error; }); }
+    });
+  });
+  function call(name, data) {
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_.:\/-]{1,64}$/.test(name)) {
+      return Promise.reject(new TypeError('Nui.call(name, data): name is 1 to 64 letters, digits, _ - . : or /'));
+    }
+    var body = JSON.stringify(data === undefined ? null : data);
+    return callFetch.call(window, 'https://' + resource + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body,
+    }).then(function (response) {
+      return response.text().then(function (text) {
+        var value = null;
+        if (text) {
+          try { value = JSON.parse(text); } catch (error) { value = text; }
+        }
+        if (!response.ok) {
+          var why = value && typeof value === 'object' && value.error ? value.error : 'status ' + response.status;
+          var failed = new Error("Nui.call('" + name + "'): " + why);
+          failed.status = response.status;
+          throw failed;
+        }
+        return value;
+      });
+    });
+  }
+  function onMessage(fn) {
+    if (typeof fn !== 'function') throw new TypeError('Nui.onMessage(fn): fn is a function');
+    listeners.push(fn);
+  }
+  // Writable and configurable, so that a page with a `Nui` of its own still loads.
+  Object.defineProperty(window, 'Nui', {
+    value: Object.freeze({ resource: resource, call: call, onMessage: onMessage }),
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 })();
 // Sound and video in this engine (Servo with GStreamer): an element that has played to its end
 // does not play again, and an MP3 that reaches its end with `loop` set ends the page host. So

@@ -8,10 +8,15 @@
 //!
 //! In a player's game (legacy client scripts, [`install_local`]) they are FiveM's own, without
 //! the player: the page is this game's.
-use crate::runtime::{Outbound, Resource};
-use mlua::{Function, LuaSerdeExt, Value};
+//!
+//! The new API's `Nui` group (`api/nui.lua`) builds on [`primitives`] and [`Runtime::nui_hook`].
+use crate::runtime::{Outbound, Resource, Runtime, State};
+use mlua::{Function, LuaSerdeExt, MultiValue, Table, Value};
 use romevi_session::packet::{MAX_PACKET, ToClient};
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 /// The most callbacks one resource registers.
 const CALLBACKS: usize = 256;
@@ -116,6 +121,164 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
     })?;
     globals.set("RegisterNUICallback", register.clone())?;
     globals.set("RegisterNuiCallback", register)
+}
+
+/// Whether player `id` is in the server's world now (the list the server last gave the runtime).
+pub(crate) fn here(state: &State, id: i64) -> bool {
+    state
+        .players
+        .iter()
+        .any(|player| i64::try_from(player.id) == Ok(id))
+}
+
+/// The primitives of `Nui` (`api/nui.lua`):
+///
+/// - `nuiSend(target, json)`: hands the JSON text to the resource's page of player `target`
+///   (-1: everyone here). False when the player is not here; an error text when it is too large.
+/// - `nuiFocus(target, focus, cursor)`: the page gets the keyboard, and the mouse. False when the
+///   player is not here.
+///
+/// A page's call reaches `Nui.OnCallback` through [`Runtime::nui_hook`].
+pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let owner: String = p.get("name")?;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "nuiSend",
+        lua.create_function(move |_, (target, text): (i64, String)| {
+            let data: serde_json::Value = match serde_json::from_str(&text) {
+                Ok(data) => data,
+                Err(error) => return Ok((false, Some(error.to_string()))),
+            };
+            let packet = ToClient::NuiMessage {
+                resource: owner.clone(),
+                data,
+            };
+            if packet.encode().is_err() {
+                return Ok((
+                    false,
+                    Some(format!(
+                        "the data is too large: at most {} KiB as JSON",
+                        MAX_PACKET / 1024
+                    )),
+                ));
+            }
+            let ToClient::NuiMessage { resource, data } = packet else {
+                unreachable!()
+            };
+            let mut state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if target != -1 && !here(&state, target) {
+                return Ok((false, None));
+            }
+            if state.outgoing.len() >= 256 {
+                return Ok((
+                    false,
+                    Some("too much waits to go out; send less at once".to_owned()),
+                ));
+            }
+            state.outgoing.push_back(Outbound::NuiMessage {
+                target,
+                resource,
+                data,
+            });
+            Ok((true, None))
+        })?,
+    )?;
+    let owner: String = p.get("name")?;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "nuiFocus",
+        lua.create_function(move |_, (target, focus, cursor): (i64, bool, bool)| {
+            let mut state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if !here(&state, target) {
+                return Ok((false, None));
+            }
+            if state.outgoing.len() >= 256 {
+                return Ok((
+                    false,
+                    Some("too much waits to go out; send less at once".to_owned()),
+                ));
+            }
+            state.outgoing.push_back(Outbound::NuiFocus {
+                target,
+                resource: owner.clone(),
+                focus,
+                cursor,
+            });
+            Ok((true, None))
+        })?,
+    )
+}
+
+impl Runtime {
+    /// A player's page called `name` and resource `resource` hears it with `Nui.OnCallback`:
+    /// its handlers run as threads, and the first to finish answers the page (200 with what it
+    /// returned, 500 when it failed). False when the resource has no such handler, so that the
+    /// old `RegisterNUICallback` may answer.
+    pub(crate) fn nui_hook(
+        &mut self,
+        resource: &str,
+        name: &str,
+        (player, id): (u64, u64),
+        body: &serde_json::Value,
+    ) -> bool {
+        let hook = format!("Nui.OnCallback {name}");
+        let Some(running) = self.resources.get(resource) else {
+            return false;
+        };
+        if !running
+            .state
+            .lock()
+            .is_ok_and(|state| state.listening.contains_key(&hook))
+        {
+            return false;
+        }
+        let state = Arc::clone(&running.state);
+        let answered = Arc::new(AtomicBool::new(false));
+        self.fire_with(&hook, |target, lua| {
+            // Only the resource whose page called: the others' `from` skips them.
+            if target != resource {
+                return Ok(MultiValue::new());
+            }
+            let (state, once) = (Arc::clone(&state), Arc::clone(&answered));
+            let reply = lua.create_function(move |_, (ok, text): (bool, Option<String>)| {
+                if once.swap(true, Ordering::AcqRel) {
+                    return Ok(());
+                }
+                let (status, body) = if ok {
+                    let body = text
+                        .and_then(|text| serde_json::from_str(&text).ok())
+                        .unwrap_or(serde_json::Value::Null);
+                    (200, body)
+                } else {
+                    (500, serde_json::json!({"error": "the callback failed"}))
+                };
+                let mut state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                if state.outgoing.len() < 256 {
+                    state.outgoing.push_back(Outbound::NuiReply {
+                        player,
+                        id,
+                        status,
+                        body,
+                    });
+                }
+                Ok(())
+            })?;
+            Ok(MultiValue::from_vec(vec![
+                Value::String(lua.create_string(resource)?),
+                Value::Integer(i64::try_from(player).map_err(mlua::Error::external)?),
+                crate::api::to_lua(lua, body)?,
+                Value::Function(reply),
+            ]))
+        });
+        true
+    }
 }
 
 /// The page functions of a legacy client script: the resource's page in this game.

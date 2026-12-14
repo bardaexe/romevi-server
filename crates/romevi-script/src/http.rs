@@ -57,6 +57,9 @@ struct Job {
     body: Vec<u8>,
     headers: Vec<(String, String)>,
     follow: bool,
+    /// `Http`'s requests keep the body of an answer of 400 or more; `PerformHttpRequest` turns
+    /// it into the error, as FiveM does.
+    keep: bool,
 }
 
 /// What came back, or why nothing did.
@@ -195,6 +198,7 @@ pub(crate) fn install(resource: &Resource, limits: Limits) -> mlua::Result<()> {
             body,
             headers,
             follow,
+            keep: false,
         };
         match check(&job) {
             Err(why) => {
@@ -234,6 +238,68 @@ pub(crate) fn install(resource: &Resource, limits: Limits) -> mlua::Result<()> {
     state.http.agents = Some((agent(&limits, limits.redirects), agent(&limits, 0)));
     state.http.deliver = Some(deliver);
     Ok(())
+}
+
+/// The primitive of `Http` (`api/http.lua`): `httpRequest(url, method, body, headers, follow,
+/// callback)` sends a request whose answer `callback(status, body, headers, why)` gets at a later
+/// tick, the body kept whatever the status. Returns why it cannot be sent, for the script's error:
+/// an address that is not http or https, a bad method or header, or too many requests at once.
+pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "httpRequest",
+        lua.create_function(
+            move |_,
+                  (url, method, body, list, follow, callback): (
+                String,
+                String,
+                Option<mlua::String>,
+                Option<Table>,
+                bool,
+                Function,
+            )| {
+                let headers = match list.as_ref().map(headers).transpose() {
+                    Ok(headers) => headers.unwrap_or_default(),
+                    Err(error) => return Ok(Some(crate::failure::message(&error))),
+                };
+                let mut job = Job {
+                    id: 0,
+                    url,
+                    method: method.to_ascii_uppercase(),
+                    body: body
+                        .map(|body| body.as_bytes().to_vec())
+                        .unwrap_or_default(),
+                    headers,
+                    follow,
+                    keep: true,
+                };
+                if let Err(why) = check(&job) {
+                    return Ok(Some(why));
+                }
+                let mut state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                let requests = &mut state.http;
+                let limits = requests.limits;
+                if requests.waiting.len() >= limits.running + limits.queued {
+                    return Ok(Some(format!(
+                        "a resource has at most {} requests going and {} waiting; await some first",
+                        limits.running, limits.queued
+                    )));
+                }
+                requests.next += 1;
+                job.id = requests.next;
+                requests.waiting.insert(job.id, Some(callback));
+                if requests.running < limits.running {
+                    requests.start(job);
+                } else {
+                    requests.queue.push_back(job);
+                }
+                Ok(None)
+            },
+        )?,
+    )
 }
 
 /// A script's header table as name and value pairs.
@@ -412,7 +478,7 @@ fn perform(agent: &ureq::Agent, limits: &Limits, mut job: Job) -> Answer {
         Ok(body) => body,
         Err(error) => return Answer::failed(&job, true, why(&error, limits)),
     };
-    let (body, error) = if status >= 400 {
+    let (body, error) = if status >= 400 && !job.keep {
         let text = String::from_utf8_lossy(&body);
         (None, Some(format!("HTTP {status}: {text}")))
     } else {

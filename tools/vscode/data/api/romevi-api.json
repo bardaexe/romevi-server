@@ -27,21 +27,21 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 14,
+    "classes": 18,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 63,
+    "members": 77,
     "natives": 6829,
     "old_classes": 7,
-    "page": 0,
+    "page": 3,
     "principals": 7,
     "reasons": 9,
     "settings": 36,
-    "shapes": 3
+    "shapes": 8
   },
   "classes": [
     {
@@ -135,6 +135,138 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:class/Discord",
+      "name": "Discord",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "What a player's Discord profile shows while they play here.",
+      "description": "A presence is one table (`DiscordPresence`). A resource sets one for everyone and one per player;\nfor each player the server shows everyone's first and the player's own over it, field by field.\nBetween resources, the later name in alphabetical order wins a field both set. A field nobody\nsets shows ROME VI's own: the server's name, its player count, the time played and a button to\nview the server.\n\nThe ROME VI launcher updates Discord at most every 15 seconds, the latest presence winning, so\nsetting one often costs nothing. What a resource set goes when it stops, and a player's when they\nleave. A value that breaks one of Discord's limits is an error that names the field.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Discord.SetPresence",
+          "name": "SetPresence",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets this resource's presence for one player; it replaces what the resource set for them before.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "presence",
+              "type": "DiscordPresence",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the player is not here."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+        },
+        {
+          "id": "ref:function/Discord.SetDefaultPresence",
+          "name": "SetDefaultPresence",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets this resource's presence for everyone, now and later; a player's own fields win over it.",
+          "description": "",
+          "params": [
+            {
+              "name": "presence",
+              "type": "DiscordPresence",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+        },
+        {
+          "id": "ref:function/Discord.ClearPresence",
+          "name": "ClearPresence",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes what this resource set for one player.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the player is not here."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+        },
+        {
+          "id": "ref:function/Discord.ClearDefaultPresence",
+          "name": "ClearDefaultPresence",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes what this resource set for everyone.",
+          "description": "",
+          "params": [],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/discord.api.toml"
     },
     {
       "id": "ref:class/Event",
@@ -357,6 +489,146 @@
       "defined_in": "crates/romevi-script/src/api/hash.api.toml"
     },
     {
+      "id": "ref:class/Http",
+      "name": "Http",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Requests from the server to the web.",
+      "description": "Each function returns a promise of an `HttpResponse`, and the promise never rejects: a request that\ngot no answer is a response too, with `status` 0 and the reason in `error`. Await it in a thread\n(`local response = Http.Get(url):Await()`), or use `promise:Then` without waiting.\n\nOnly `http://` and `https://` addresses. A request has 30 seconds from sending to the last byte of\nthe answer, an answer body up to 16 MiB, and up to 5 redirects. A resource has 32 requests going\nat once and 256 more waiting for a turn; one more is an error in the script. A request still out\nwhen its resource stops is forgotten.\n\nAn address that is not `http://` or `https://`, a method that is not one word, or a header HTTP\ncannot carry is an error in the script.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Http.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends a `GET` request.",
+          "description": "",
+          "params": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "An `http://` or `https://` address."
+            },
+            {
+              "name": "headers",
+              "type": "table<string, string|number>",
+              "optional": true,
+              "variadic": false,
+              "doc": "Request headers, by name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with an `HttpResponse`; never rejects."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:shape/HttpResponse"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/http.api.toml"
+        },
+        {
+          "id": "ref:function/Http.Post",
+          "name": "Post",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends a `POST` request.",
+          "description": "A string body is sent as it is. A table body is sent as JSON, with `Content-Type:\napplication/json` unless the headers name a content type; vectors become objects of their\nfields, and an API object in it is an error.",
+          "params": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "An `http://` or `https://` address."
+            },
+            {
+              "name": "body",
+              "type": "string|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            },
+            {
+              "name": "headers",
+              "type": "table<string, string|number>",
+              "optional": true,
+              "variadic": false,
+              "doc": "Request headers, by name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with an `HttpResponse`; never rejects."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:shape/HttpResponse"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/http.api.toml"
+        },
+        {
+          "id": "ref:function/Http.Request",
+          "name": "Request",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends any request: a method, a body, headers, and whether to follow redirects.",
+          "description": "`method` is `'GET'` if left out. A table body is sent as JSON, as `Http.Post` does. With\n`followRedirects = false` a redirect is answered as it is (its status and `location` header)\ninstead of being followed. A key the options do not have is an error that names the closest one.",
+          "params": [
+            {
+              "name": "options",
+              "type": "HttpRequestOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with an `HttpResponse`; never rejects."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:shape/HttpResponse"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/http.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/http.api.toml"
+    },
+    {
       "id": "ref:class/Json",
       "name": "Json",
       "kind": "group",
@@ -440,6 +712,182 @@
       "defined_in": "crates/romevi-script/src/api/json.api.toml"
     },
     {
+      "id": "ref:class/Nui",
+      "name": "Nui",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's page in a player's game: messages to it, and its calls to the server.",
+      "description": "A resource names its page with `ui_page` in its manifest, and every player's game shows it. The\nserver sends the page messages, which its `Nui.onMessage` handler gets, and answers the page's\n`Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.\n\nWhat a page sends is the player's word: check it on the server before acting on it.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Nui.Send",
+          "name": "Send",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends a player's page a message: its `Nui.onMessage` handler gets `data`.",
+          "description": "Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of\ntheir fields; an API object in it is an error (send its id). A page hears messages once it has\nloaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the page's handler gets."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the player is not here."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:page/onMessage",
+            "ref:function/Nui.SendAll"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
+        {
+          "id": "ref:function/Nui.SendAll",
+          "name": "SendAll",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends the page of every player here now a message.",
+          "description": "As `Nui.Send`, to everyone in the server's world.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What each page's handler gets."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Nui.Send"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
+        {
+          "id": "ref:function/Nui.SetFocus",
+          "name": "SetFocus",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game.",
+          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "focus",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True gives the page the keyboard; false gives it back to the game."
+            },
+            {
+              "name": "cursor",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Show a cursor and give the page the mouse too. False if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the player is not here."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Nui.OnCallback",
+          "name": "OnCallback",
+          "sides": [
+            "server"
+          ],
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The name the page calls."
+            }
+          ],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player whose page called."
+            },
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the page sent; nil when it sent nothing."
+            }
+          ],
+          "asks": false,
+          "summary": "Answers the page's `Nui.call(name, data)`.",
+          "description": "The handler gets the player whose page called and the data the page sent. What it returns is the\nanswer the page's promise resolves with, sent as JSON. It runs as a thread, so it may wait (an\nHTTP request, a timer) before it answers. A handler that fails answers the page with a failure,\nand its error is logged with the resource. A call nobody answers fails in the page.\n\nNames are 1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/`. With two handlers for one name, the\nfirst to finish answers.",
+          "since": null,
+          "see": [
+            "ref:page/call"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
       "id": "ref:class/Permission",
       "name": "Permission",
       "kind": "group",
@@ -498,6 +946,107 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/permission.api.toml"
+    },
+    {
+      "id": "ref:class/Player",
+      "name": "Player",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A player connected to the server.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Player.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for this connection.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Player.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when there is none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Player:GetProfile",
+          "name": "GetProfile",
+          "sides": [
+            "server"
+          ],
+          "summary": "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.",
+          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`. The values come from the ROME VI portal, never from the player's PC. The player\ndecides field by field for this server: a field they have not decided yet is asked in their\nlauncher and in their game, at most once per field in a play session, and they have two minutes\nto answer; a field they do not answer is refused. A shared field they left empty is `''`, and\n`email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
+          "params": [
+            {
+              "name": "fields",
+              "type": "('avatar'|'username'|'nickname'|'email'|'about')[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "The fields wanted; one name alone is taken too."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `Profile`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:shape/Profile"
+          ],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/profile.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
       "id": "ref:class/Promise",
@@ -2328,6 +2877,193 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/DiscordButton",
+      "name": "DiscordButton",
+      "summary": "A button on a player's Discord profile.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "Its text, 1 to 32 characters."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": false,
+          "doc": "Where it goes: an `https://` address of up to 512 characters."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+    },
+    {
+      "id": "ref:shape/DiscordPresence",
+      "name": "DiscordPresence",
+      "summary": "What a player's Discord shows: every field optional.",
+      "description": "A field left out, or an empty string, is not set. Texts have no control characters.",
+      "fields": [
+        {
+          "name": "appId",
+          "type": "string",
+          "optional": true,
+          "doc": "Your own Discord application's id, 17 to 20 digits: its name shows as \"Playing ...\", and the images name its assets."
+        },
+        {
+          "name": "details",
+          "type": "string",
+          "optional": true,
+          "doc": "The first line, 2 to 128 characters."
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "optional": true,
+          "doc": "The second line, 2 to 128 characters."
+        },
+        {
+          "name": "largeImage",
+          "type": "string",
+          "optional": true,
+          "doc": "The large image: an asset name of the application (letters, digits, `_`, `-`, `.`) or an `https://` address, up to 256 characters."
+        },
+        {
+          "name": "largeText",
+          "type": "string",
+          "optional": true,
+          "doc": "The large image's hover text, 2 to 128 characters."
+        },
+        {
+          "name": "smallImage",
+          "type": "string",
+          "optional": true,
+          "doc": "The small image, as `largeImage`."
+        },
+        {
+          "name": "smallText",
+          "type": "string",
+          "optional": true,
+          "doc": "The small image's hover text, 2 to 128 characters."
+        },
+        {
+          "name": "buttons",
+          "type": "DiscordButton[]",
+          "optional": true,
+          "doc": "Up to two buttons."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/discord.api.toml"
+    },
+    {
+      "id": "ref:shape/HttpRequestOptions",
+      "name": "HttpRequestOptions",
+      "summary": "What `Http.Request` sends.",
+      "description": "",
+      "fields": [
+        {
+          "name": "url",
+          "type": "string",
+          "optional": false,
+          "doc": "An `http://` or `https://` address."
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "optional": true,
+          "doc": "`'GET'` if left out; any method, such as `'PUT'` or `'DELETE'`."
+        },
+        {
+          "name": "body",
+          "type": "string|table",
+          "optional": true,
+          "doc": "A string is sent as it is, a table as JSON."
+        },
+        {
+          "name": "headers",
+          "type": "table<string, string|number>",
+          "optional": true,
+          "doc": "Request headers, by name."
+        },
+        {
+          "name": "followRedirects",
+          "type": "boolean",
+          "optional": true,
+          "doc": "`false` answers a redirect instead of following it; true if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/http.api.toml"
+    },
+    {
+      "id": "ref:shape/HttpResponse",
+      "name": "HttpResponse",
+      "summary": "What a request of `Http` got back.",
+      "description": "The body is there whatever the status: an answer of 404 or 500 has its body too. Only a request\nthat got no answer has none, and then `status` is 0 and `error` says why.",
+      "fields": [
+        {
+          "name": "status",
+          "type": "integer",
+          "optional": false,
+          "doc": "The HTTP status; 0 when there was no answer."
+        },
+        {
+          "name": "ok",
+          "type": "boolean",
+          "optional": false,
+          "doc": "True for a status of 200 to 299."
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "optional": true,
+          "doc": "The body, whatever the status. Nil only when there was no answer."
+        },
+        {
+          "name": "headers",
+          "type": "table<string, string|string[]>",
+          "optional": false,
+          "doc": "The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true,
+          "doc": "Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/http.api.toml"
+    },
+    {
+      "id": "ref:shape/Profile",
+      "name": "Profile",
+      "summary": "What `player:GetProfile` gets: the fields shared, and those refused.",
+      "description": "",
+      "fields": [
+        {
+          "name": "shared",
+          "type": "table<string, string>",
+          "optional": false,
+          "doc": "Each field the player shares, with its value: `{ username = 'ana' }`."
+        },
+        {
+          "name": "refused",
+          "type": "string[]",
+          "optional": false,
+          "doc": "Every other field asked for: `{ 'avatar' }`."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/profile.api.toml"
     }
   ],
   "reasons": [
@@ -2387,7 +3123,74 @@
     }
   ],
   "globals": [],
-  "page": [],
+  "page": [
+    {
+      "id": "ref:page/call",
+      "name": "call",
+      "kind": "function",
+      "type": "Promise<any>",
+      "summary": "Calls the resource's server callback `name` (`Nui.OnCallback`) with `data`; a promise of the answer, already parsed.",
+      "description": "`data` is sent as JSON. The promise resolves with what the server's handler returned, and rejects\nwhen the resource has no callback of that name, or its handler failed.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "variadic": false,
+          "doc": "The callback's name."
+        },
+        {
+          "name": "data",
+          "type": "any",
+          "optional": true,
+          "variadic": false,
+          "doc": "What the handler gets."
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:hook/Nui.OnCallback"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
+      "id": "ref:page/onMessage",
+      "name": "onMessage",
+      "kind": "function",
+      "type": "void",
+      "summary": "`fn(data)` gets each message the resource sends the page (`Nui.Send`).",
+      "description": "Each handler given gets every message, in the order they were sent.",
+      "params": [
+        {
+          "name": "fn",
+          "type": "(data: any) => void",
+          "optional": false,
+          "variadic": false,
+          "doc": "Gets the message's data, already parsed."
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:function/Nui.Send"
+      ],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    },
+    {
+      "id": "ref:page/resource",
+      "name": "resource",
+      "kind": "property",
+      "type": "string",
+      "summary": "The name of the resource whose page this is.",
+      "description": "",
+      "params": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+    }
+  ],
   "functions": [
     {
       "id": "ref:function/AddDoorToSystem",

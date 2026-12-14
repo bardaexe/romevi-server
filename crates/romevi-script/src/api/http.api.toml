@@ -1,0 +1,81 @@
+[[class]]
+name = "Http"
+kind = "group"
+summary = "Requests from the server to the web."
+description = """
+Each function returns a promise of an `HttpResponse`, and the promise never rejects: a request that
+got no answer is a response too, with `status` 0 and the reason in `error`. Await it in a thread
+(`local response = Http.Get(url):Await()`), or use `promise:Then` without waiting.
+
+Only `http://` and `https://` addresses. A request has 30 seconds from sending to the last byte of
+the answer, an answer body up to 16 MiB, and up to 5 redirects. A resource has 32 requests going
+at once and 256 more waiting for a turn; one more is an error in the script. A request still out
+when its resource stops is forgotten.
+
+An address that is not `http://` or `https://`, a method that is not one word, or a header HTTP
+cannot carry is an error in the script.
+"""
+
+[[class.function]]
+name = "Get"
+summary = "Sends a `GET` request."
+params = [
+  { name = "url", type = "string", doc = "An `http://` or `https://` address." },
+  { name = "headers", type = "table<string, string|number>", optional = true, doc = "Request headers, by name." },
+]
+returns = [{ type = "Promise", doc = "Resolves with an `HttpResponse`; never rejects." }]
+see = ["ref:shape/HttpResponse"]
+
+[[class.function]]
+name = "Post"
+summary = "Sends a `POST` request."
+description = """
+A string body is sent as it is. A table body is sent as JSON, with `Content-Type:
+application/json` unless the headers name a content type; vectors become objects of their
+fields, and an API object in it is an error.
+"""
+params = [
+  { name = "url", type = "string", doc = "An `http://` or `https://` address." },
+  { name = "body", type = "string|table", doc = "What to send." },
+  { name = "headers", type = "table<string, string|number>", optional = true, doc = "Request headers, by name." },
+]
+returns = [{ type = "Promise", doc = "Resolves with an `HttpResponse`; never rejects." }]
+see = ["ref:shape/HttpResponse"]
+
+[[class.function]]
+name = "Request"
+summary = "Sends any request: a method, a body, headers, and whether to follow redirects."
+description = """
+`method` is `'GET'` if left out. A table body is sent as JSON, as `Http.Post` does. With
+`followRedirects = false` a redirect is answered as it is (its status and `location` header)
+instead of being followed. A key the options do not have is an error that names the closest one.
+"""
+params = [{ name = "options", type = "HttpRequestOptions" }]
+returns = [{ type = "Promise", doc = "Resolves with an `HttpResponse`; never rejects." }]
+see = ["ref:shape/HttpResponse"]
+
+[[shape]]
+name = "HttpRequestOptions"
+summary = "What `Http.Request` sends."
+fields = [
+  { name = "url", type = "string", doc = "An `http://` or `https://` address." },
+  { name = "method", type = "string", optional = true, doc = "`'GET'` if left out; any method, such as `'PUT'` or `'DELETE'`." },
+  { name = "body", type = "string|table", optional = true, doc = "A string is sent as it is, a table as JSON." },
+  { name = "headers", type = "table<string, string|number>", optional = true, doc = "Request headers, by name." },
+  { name = "followRedirects", type = "boolean", optional = true, doc = "`false` answers a redirect instead of following it; true if left out." },
+]
+
+[[shape]]
+name = "HttpResponse"
+summary = "What a request of `Http` got back."
+description = """
+The body is there whatever the status: an answer of 404 or 500 has its body too. Only a request
+that got no answer has none, and then `status` is 0 and `error` says why.
+"""
+fields = [
+  { name = "status", type = "integer", doc = "The HTTP status; 0 when there was no answer." },
+  { name = "ok", type = "boolean", doc = "True for a status of 200 to 299." },
+  { name = "body", type = "string", optional = true, doc = "The body, whatever the status. Nil only when there was no answer." },
+  { name = "headers", type = "table<string, string|string[]>", doc = "The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list." },
+  { name = "error", type = "string", optional = true, doc = "Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects." },
+]

@@ -735,6 +735,10 @@ impl Runtime {
         (player, id): (u64, u64),
         body: &serde_json::Value,
     ) {
+        // `Nui.OnCallback` first (nui.rs), then the old `RegisterNUICallback`.
+        if self.nui_hook(resource, name, (player, id), body) {
+            return;
+        }
         let Some(running) = self.resources.get(resource) else {
             return;
         };

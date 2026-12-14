@@ -296,8 +296,14 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
         host.runtime.tick(start.elapsed(), Duration::from_millis(5));
         // What the portal answered the scripts' `GetPlayerProfile` calls (profiles.rs).
         for answer in server.profiles.take_done() {
-            host.runtime
-                .profile_result(answer.player, answer.id, &answer.profile);
+            match &answer.unreachable {
+                Some(why) => host
+                    .runtime
+                    .profile_unreachable(answer.player, answer.id, why),
+                None => host
+                    .runtime
+                    .profile_result(answer.player, answer.id, &answer.profile),
+            };
         }
         let requests = receive.recv_timeout(Duration::from_millis(10));
         let mut batch = Vec::new();

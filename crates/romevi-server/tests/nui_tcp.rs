@@ -61,6 +61,27 @@ impl Fixture {
         .unwrap();
         // Never sent: not named by `files`.
         std::fs::write(hud.join("ui/notes.md"), "private").unwrap();
+        // The same page on the new API: `Nui.OnCallback` answers with what its handler returns.
+        let shop = root.join("shop");
+        std::fs::create_dir_all(shop.join("ui")).unwrap();
+        std::fs::write(
+            shop.join("manifest.lua"),
+            "server_script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html' }",
+        )
+        .unwrap();
+        std::fs::write(
+            shop.join("server.lua"),
+            r#"
+            Nui.OnCallback('ready', function(player, data)
+                Nui.Send(player, { action = 'open', echo = data.hello })
+                Nui.SetFocus(player, true, true)
+                Thread.Wait(0)
+                return { ok = true, player = player.Id }
+            end)
+            "#,
+        )
+        .unwrap();
+        std::fs::write(shop.join("ui/index.html"), "<html><body>shop</body></html>").unwrap();
         std::fs::create_dir_all(root.join("plain")).unwrap();
         std::fs::write(
             root.join("plain/manifest.lua"),
@@ -79,7 +100,7 @@ impl Fixture {
             .set_resource_list(
                 root.clone(),
                 root.join("framework.sqlite"),
-                vec!["hud".into(), "plain".into()],
+                vec!["hud".into(), "plain".into(), "shop".into()],
             )
             .unwrap();
         let (input, console) = std::io::pipe().unwrap();
@@ -235,6 +256,39 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
         }),
         Err(Error::Resource)
     ));
+
+    // The new API's page callback: it talks to the page, waits a tick, then answers.
+    a.push(&ToServer::NuiCallback {
+        resource: "shop".into(),
+        name: "ready".into(),
+        id: 12,
+        body: json!({"hello": "shop"}),
+    })
+    .unwrap();
+    let mut received = packets(&heard_a);
+    while received.len() < 3 {
+        received.extend(packets(&heard_a));
+    }
+    assert_eq!(
+        received,
+        [
+            ToClient::NuiMessage {
+                resource: "shop".into(),
+                data: json!({"action": "open", "echo": "shop"}),
+            },
+            ToClient::NuiFocus {
+                resource: "shop".into(),
+                focus: true,
+                cursor: true,
+            },
+            ToClient::NuiReply {
+                id: 12,
+                status: 200,
+                body: json!({"ok": true, "player": id}),
+            },
+        ]
+    );
+    assert!(no_packets(&heard_b));
 
     // To everyone.
     fixture.console.write_all(b"announce hello\n").unwrap();
