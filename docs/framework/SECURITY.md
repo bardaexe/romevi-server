@@ -24,8 +24,7 @@ Inside the game it is in charge: that is the point of rule 1. A server can
 - place and move the player, and decide when others see them;
 - run any named script native of the game with any arguments, as often as it likes;
 - show its resources' pages over the game and take the keyboard and mouse for them;
-- run its resources' in-game functions (Lua the server script wrote) in the game;
-- with `legacy_client_scripts 'yes'`, run its Lua scripts in the game.
+- run its resources' in-game functions (Lua the server script wrote) in the game.
 
 So a server can make its own session unpleasant or pointless (kill the player, cover the
 screen). The player's answer to that is to leave; the framework's job is that leaving is
@@ -41,7 +40,7 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | Crash the game with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native ends that call with an error. See the limits below |
 | Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_session::natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
 | Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
-| Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all client Lua together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
+| Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all in-game functions together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
 | Let one resource read another's state | One Lua state a resource; a page is a site of its own (per server and resource) and a callback needs its page's own secret |
 | Reach the player's files, devices, clipboard or network through a page | The page program runs locked down ([Pages](#pages)): an AppContainer without the player's files or devices, a job without the clipboard, the engine refusing every site the page's manifest does not list |
 | Keep anything after the player leaves | Pages, queued natives, orders and Lua states are dropped when the session ends; the page cache holds files by their hash only |
@@ -65,7 +64,7 @@ reviewed one by one; the two known to crash are refused, and the list of refused
 
 A native reads its arguments as the game's script VM wrote them, and some natives read a
 number as an address. So that no number a script gives can be one, three things hold for
-every call: the server's, the Lua scripts' in the game and the framework's own.
+every call: the server's, the in-game functions' and the framework's own.
 
 **Numbers are 32 bits.** A number for a one-cell `int`, `Any` (1,192 parameters) or handle
 (`Cam`, `Blip`, `Volume`, `Prompt`, `ScrHandle`, `Interior`, `ItemSet`, `AnimScene`) is cut to
@@ -174,13 +173,12 @@ Only these to the server, and nothing a server did not set up:
   native it was running, once, before it leaves (which should never happen; see above);
 - the answer to a native the server ran, once, to the server that asked;
 - that it carried out a spawn the server ordered (the spawn's one-time token);
-- what the player did in a page: a callback the resource registered, at most 60 a second;
+- what the player did in a page: a callback the resource registered (`Nui.OnCallback`), at most
+  60 a second;
 - what an in-game function the server ran gave back (its results, or its error), once, to
-  the server that ran it, and what it reported while running (`Report`): at most 30 reports
-  a second and 16 KiB each, dropped past that. A server takes a report as the player's
-  word, never as a request to run something;
-- with legacy client scripts: events the resource's server script registered to take from
-  games (`RegisterNetEvent`), at most 20 a second, and commands the player runs.
+  the server that ran it, and what it reported while running (`Server.Report`): at most 30
+  reports a second and 16 KiB each, dropped past that. A server takes a report as the player's
+  word, never as a request to run something.
 
 To the portal, not through the server, unless the server's owner turned it off: telemetry, the
 player's position ten times a second, their actions, shots, and the server's orders the game
@@ -189,22 +187,21 @@ and the player for themselves in the launcher (it needs both); a server cannot r
 it or add to it.
 
 What the server sends of other players and shared vehicles, peds and objects (their state in
-views) only moves
-the framework's own stand-ins and copies; a server's numbers never reach a native as an
-address. A native call may name a shared vehicle, ped or object by its server id: the game
-replaces it with its own copy of that entity, and refuses the call when it has none. That reaches only the
-copies the framework made, and the cars the player brought into the shared world.
+views) only moves the framework's own stand-ins and copies; a server's numbers never reach a
+native as an address. A native call may name a shared vehicle, ped or object by its server id,
+or a player by theirs: the game replaces it with its own copy of that entity (for a player,
+their ped here: the local player's own, or the stand-in of another), and refuses the call when
+it has none. That reaches only the local player, the copies the framework made, and the cars
+the player brought into the shared world.
 
 The game does not ask for a native, a function or a file to be run. It downloads what the
-server lists (a legacy resource's scripts, a page's files), each checked against its hash
-and the size limits before use, and compiles the in-game functions the server defines, as
-text.
+server lists (a page's files), each checked against its hash and the size limits before use,
+and compiles the in-game functions the server defines, as text.
 
-## The Lua sandbox (in-game functions, legacy client scripts)
+## The Lua sandbox (in-game functions)
 
-`romevi-lua.dll` is loaded when the server first sends an in-game function, and when it has
-a resource with `legacy_client_scripts 'yes'` (a second instance: the two never share a
-state). For each resource with Lua in the game:
+`romevi-lua.dll` is loaded when the server first sends an in-game function. For each resource
+with in-game functions:
 
 - a Lua 5.4 state of its own, with `table`, `string`, `math`, `utf8` and `coroutine`;
 - no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`,
@@ -213,22 +210,22 @@ state). For each resource with Lua in the game:
 - 16 MiB of memory. Running out stops the thread that did it even when the script catches
   the error (`pcall`, `xpcall`, `coroutine.resume` and `coroutine.close` hand every other
   error back, not that one); an in-game function's run then fails;
-- 100,000 instructions for each run of a thread, an event handler or a script's top level,
-  after which that thread is discarded (the hook yields, which `pcall` cannot hold back);
-  2 ms a frame for all resources' threads together, the rest waiting for the next frame;
+- 100,000 instructions for each run of a thread or a handler (`Nui.OnCallback`,
+  `Server.OnMessage`), after which that thread is discarded (the hook yields, which `pcall`
+  cannot hold back); 2 ms a frame for all resources' threads together, the rest waiting for
+  the next frame;
 - `string.find`, `match`, `gmatch` and `gsub` run on a matcher of ROME VI's own
   (`romevi-script/src/pattern.rs`, Lua 5.4's, step for step) that counts each step
   against the same instruction budget: any pattern runs, none can hold the game, and one
   that would is stopped with the thread;
 - natives through the same checks as the server's, by name only.
 
-What a resource's code can reach there, and nothing else: an in-game function has natives,
-the keys held (`IsKeyDown` and the like, nothing while a page has the keyboard), its
-resource's page in this game (`SendNUIMessage`, `SetNuiFocus`, `RegisterNUICallback`),
-`Wait`, `OnMessage` and `Report`, and the resource's other in-game functions. No events, no
-files, no network, no other resource's state. A legacy script has those natives and page
-functions, its events, its own files (`LoadResourceFile`) and other legacy resources'
-`exports`.
+What a resource's code can reach there, and nothing else: an in-game function has natives
+(`Native.<Domain>.<NAME>(...)`), the keys held (`Key.IsDown` and the like, nothing while a page
+has the keyboard), its resource's page in this game (`Nui.Send`, `Nui.SetFocus`,
+`Nui.OnCallback`), `Thread.Wait`, `Timer.Now`, `Server.OnMessage` and `Server.Report`, `Json`,
+`Hash`, the vectors, `Resource.Name`, and the resource's other in-game functions. No players, no
+entities, no hooks, no events, no files, no network, no storage, no other resource's state.
 
 ## Pages
 

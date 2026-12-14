@@ -2,10 +2,26 @@
 
 ## skills
 
-`skills/port-fivem-resource` is a Claude Code skill that ports a FiveM resource with
-[docs/PORTING.md](../docs/PORTING.md): copy the folder into `.claude/skills/` of the folder
-you work in; the server package has it there already.
+Skills for AI assistants (Claude Code): copy a folder into `.claude/skills/` of the folder you
+work in; the server package has them there already. `mcp.json` connects the assistant to the
+ROME VI portal's MCP server, which answers from the same reference as the portal's pages.
+
+- `skills/romevi-resources`: writes ROME VI resources in the scripting API: a `manifest.lua`
+  that lists the scripts, and server scripts made of the API's classes, groups and hooks
+  (`Player.OnSpawned(function(player) ... end)`), natives run in a player's game
+  (`player.Native.<Domain>.<NAME>(...)`), in-game functions and pages.
+- `skills/port-fivem-resource`: ports a resource written for another platform to this API,
+  call by call, and lists what has no equivalent.
+
+## vscode
+
+The VS Code extension for resources: completion and checking of the API and the natives from
+the reference (`docs/api`), the manifest's keys, and snippets. See `vscode/README.md`.
 
 ## framework-re
 
 Scripts used to study the previous, source-less client DLL; see docs/framework/README.md.
+
+## natives
+
+Scripts that build and check the natives table.

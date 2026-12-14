@@ -8,10 +8,10 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions) and legacy client Lua, draws the in-game UI. |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI. |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
-| `crates/romevi-script-plugin` | `romevi-lua.dll` | The client Lua runtime (C ABI 2, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function, and when the server has a resource with `legacy_client_scripts 'yes'` (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
+| `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 3, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
 
 `GAME.md` describes the game build and every address the framework uses; `natives.md` lists the
@@ -38,16 +38,16 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 ## Push stream
 
 Two connections carry a session (protocol 15, `romevi-session/src/lib.rs`). On the first the
-session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`,
-over UDP when the server offers it) and gets back the players near them (`VIEW`, see
-[Other players](#other-players)); it also reads the roster (`POLL`), and sends events, packets
-and page downloads. On the second, the push stream (`LISTEN`, opened right after the join and
-again after the seat is taken back), the server sends the player what it has for it the moment
-it has it: resource events (`EVENTS`) and packets (`DATA`), and `PING` every 2 seconds when
-there is nothing else. Between two synchronisations the session thread waits on that stream
-instead of sleeping, so an order or a page message is handled as soon as it arrives, not at the
-next poll. On a local server a server event reaches the game in about 0.3 ms; the frame tick
-then acts on it at its next frame.
+session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`, over
+UDP when the server offers it) and gets back the players near them (`VIEW`, see [Other
+players](#other-players)); it also reads the roster (`POLL`), and sends the framework's events,
+packets and page downloads. On the second, the push stream (`LISTEN`, opened right after the join
+and again after the seat is taken back), the server sends the player what it has for it the
+moment it has it: the framework's events (`EVENTS`) and packets (`DATA`), and `PING` every 2
+seconds when there is nothing else. Between two synchronisations the session thread waits on that
+stream instead of sleeping, so an order or a page message is handled as soon as it arrives, not
+at the next poll. On a local server a server event reaches the game in about 0.3 ms; the frame
+tick then acts on it at its next frame.
 
 The stream ends when the seat is taken back on another connection or freed; the game opens it
 again (at most once a second). Nothing on it is asked for, so a server cannot make the game
@@ -65,8 +65,8 @@ rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 
 ## Orders for the player
 
-`SpawnPlayer` and `SetEntityCoords(player, ...)` on the server reach the game as the events
-`romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
+`player:Spawn(position, heading)` and `player:SetPosition(position)` on the server reach the game
+as the events `romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
 (`romevi-client/src/world.rs`). The frame tick puts the player's ped there with the game's
 natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
 then does the server show the player. An order that arrives before the player has a ped waits
@@ -131,7 +131,7 @@ and which game simulates each; the games simulate and show (`romevi-server/src/e
   one.
 - **Bringing a car in.** At the wheel of a car that is not shared (one from traffic), the game
   proposes it (`vehicle.propose`: model, state, the driver's seat). The server, and the
-  resources through `romevi:vehicleProposed`, decide; `romevi:proposal`
+  resources through their `Vehicle.OnProposed` hook, decide; `romevi:proposal`
   `{reference, entity, code}` answers. Accepted, the car itself becomes the shared vehicle
   (this game simulates it); refused, it stays the player's own, is not proposed again, and the
   others see it as before shared vehicles (a private copy each).
@@ -140,12 +140,15 @@ and which game simulates each; the games simulate and show (`romevi-server/src/e
   is stopped (`CLEAR_PED_TASKS`) or taken out (`TASK_LEAVE_VEHICLE`). Out of the vehicle the
   server still seats them in for half a second, the game says so (`vehicle.leave`); the server
   also gives the seat up on its own when the player's state shows them in no vehicle for a
-  second (after 5 seconds of grace from the grant). A resource's `romevi:seatOrder`
-  `{entity, seat}` puts the player in that seat, or out when `seat` is null.
-- **Natives.** A resource's native call may name a shared vehicle by its id; the game runs it on
-  its copy (`romevi_session::natives::resolve_entities`), and refuses the call when it has none.
+  second (after 5 seconds of grace from the grant). `romevi:seatOrder` `{entity, seat}`, sent
+  when a resource calls `player:PutInVehicle(vehicle, seat)` or `player:LeaveVehicle()`, puts the
+  player in that seat, or out when `seat` is null.
+- **Natives.** A resource's native call (`player.Native.<Domain>.<NAME>(...)`) may name a shared
+  vehicle (a `Vehicle` object, sent as its id); the game runs it on its copy
+  (`romevi_session::natives::resolve_handles`), and refuses the call when it has none.
 - **Collisions** are the game's: copies collide with each other and with the local player.
-  Resources turn that off per vehicle with `_SET_ENTITY_GHOSTED` (see HOSTING.md).
+  Resources turn that off per vehicle with the native `_SET_ENTITY_GHOSTED`, in each player's game
+  (`player.Native.Entity._SET_ENTITY_GHOSTED(vehicle, true)`; see HOSTING.md).
 
 Refusal codes: 1 no such vehicle, 2 seat taken, 3 locked, 4 a resource refused, 5 too many
 vehicles (4 brought in per player, 4096 in all), 6 not in the world, 7 too far (10 m), 8 no
@@ -192,9 +195,9 @@ in the door system).
 - **Objects.** A prop's copy is made with the game's object creation (`VI_CREATE_OBJECT_ASYNC`
   through `romevi-game/src/spawn.rs`, as stand-ins are); a physical one this game simulates is
   reported, the others are put where the views have them. A door is the door system's: views
-  carry the hash its resource chose (FiveM's `AddDoorToSystem(hash, model, x, y, z)`) beside
-  its model and place. This build has no door system of its own, so the game finds the door by
-  model and place (`GET_CLOSEST_OBJECT_OF_TYPE`, then `_GET_DOOR_FROM_ENTITY`; a 32-bit model may
+  carry the server's hash for it (of its resource's name and the name the resource gave it in
+  `Door.Add(name, model, position)`) beside its model and place. This build has no door system
+  of its own, so the game finds the door by model and place (`GET_CLOSEST_OBJECT_OF_TYPE`, then `_GET_DOOR_FROM_ENTITY`; a 32-bit model may
   be the game's own hash for a map door, `_GET_DOOR_FROM_HASH`; see
   [NATIVES-TRACED.md](../design/NATIVES-TRACED.md)) and applies its lock with
   `_SET_DOOR_LOCK_STATE`. A pickup in reach (1.5 m, on foot, alive)
@@ -348,9 +351,9 @@ The server decides them (`romevi-server/src/blasts.rs`, `blasts/orders.rs`); the
 - **Shared vehicles.** The vehicles this game simulates are named by the server's id: an
   explosion whose source (or owner) is one claims it (`vehicle`), never as another's chain,
   and a fire on one is claimed on it (`on` `vehicle`). The server takes them only from the
-  simulating game; the vehicle's explosion makes it a wreck (resources hear
-  `romevi:vehicleDestroyed`), and its health is that game's word. `romevi:fire` naming a
-  vehicle starts the fire on this game's copy of it.
+  simulating game; the vehicle's explosion makes it a wreck (resources' `Vehicle.OnDestroyed`
+  hooks run), and its health is that game's word. `romevi:fire` naming a vehicle starts the fire
+  on this game's copy of it.
 
 Telemetry records the claims as actions (15 a launch, `arg` its speed; 16 an explosion, `arg`
 its type; 17 a fire, `arg` 0 the ground, 1 the player, 2 a shared vehicle, 3 anything else;
@@ -375,17 +378,17 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 The natives it uses are the table's (`romevi-session/data/natives.tsv`), each run under the
 fault guard; a native that fails is logged once by name (`... failed in this game`).
 
-**Routing buckets.** A resource may put the player in another routing bucket (a world of its
-own on the same server). `romevi:world` is then the bucket's: it names it (`bucket`, absent for
-0), its clock and weather (`frozen` when its clock stands still: the DLL holds it at `seconds`),
-and densities of 0 when the bucket has no population. The server sends it again at once when the
-player changes bucket or a resource changes the bucket's settings; a new bucket or weather is set
-in the same frame, not at the next second. On a change of bucket (`session.rs` compares the
-`bucket` before and after) the DLL leaves the old bucket's world: the views stop listing its
-players and entities, so their stand-ins and copies go as anything out of range; the cars the
-player brought in, which a copy keeps when they leave the view, are not kept
-(`vehicles::moved`: copies are marked not the player's own, and those let go of in the 2 s
-before the change are deleted); and the streets forget what they kept of the old bucket
+**Routing buckets.** A resource may put the player in another routing bucket (a world of its own
+on the same server: `player:SetBucket(bucket)`). `romevi:world` is then the bucket's: it names it
+(`bucket`, absent for 0), its clock and weather (`frozen` when its clock stands still: the DLL
+holds it at `seconds`), and densities of 0 when the bucket has no population. The server sends it
+again at once when the player changes bucket or a resource changes the bucket's settings; a new
+bucket or weather is set in the same frame, not at the next second. On a change of bucket
+(`session.rs` compares the `bucket` before and after) the DLL leaves the old bucket's world: the
+views stop listing its players and entities, so their stand-ins and copies go as anything out of
+range; the cars the player brought in, which a copy keeps when they leave the view, are not kept
+(`vehicles::moved`: copies are marked not the player's own, and those let go of in the 2 s before
+the change are deleted); and the streets forget what they kept of the old bucket
 (`streets::moved`: the game's own refused population, the drivers told to drive, the street
 entities dealt with). The server sends the new bucket's cells.
 
@@ -437,8 +440,9 @@ sent.
 
 ## Natives the server runs
 
-A server script's `InvokeNative(player, native, ...)` reaches the game as a packet
-(`ToClient::Native`, the native by its hash, with the resource that asked). The session
+A server script's `player.Native.<Domain>.<NAME>(...)` (or
+`player.Native.Await.<Domain>.<NAME>(...)`, which waits for the answer) reaches the game as a
+packet (`ToClient::Native`, the native by its hash, with the resource that asked). The session
 thread queues it (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the
 framework's script scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
@@ -453,35 +457,38 @@ it failed, goes back with the next `PUSH` when the server asked for an answer.
 The memory involved is fixed. A 32-bit number can only point below 4 GiB, and before each call
 the game asks Windows whether it points into memory in use there, and refuses it if so
 (`romevi-game/src/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
-there itself. Each call, the server's, the Lua scripts' and the framework's own, is laid out in
-one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
+there itself. Each call, the server's, the in-game functions' and the framework's own, is laid
+out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call
 (`romevi_session::natives::Scratch`); it fits the largest call the table allows. Should it run
 out anyway, the game tells the server which resource and native it was running (`game.ended`),
 leaves, and closes with exit code 70, rather than drop calls (`romevi-client/src/fatal.rs`).
 
 ## In-game functions
 
-A server resource's `InGameFunction(function(...) ... end)` (`romevi-script/src/ingame/`)
-reaches every game at join, and when the resource starts, as a `fn.define` packet: the
-function's source text, the server script's file and the line it starts on, the globals of
-the server script that hold it, and a hash of the three. The server takes the text out of the
-script and checks it: compiled on its own it must make the same code, and a function that
-uses a local variable of the server script is refused with the variable's name. A run
-(`fn.run`: the hash, a task id, the arguments as JSON) is queued by the session thread
-(`romevi-client/src/ingame.rs`) for the frame tick, which hands everything to `romevi-lua.dll`
-through `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
-(`Sandbox::for_game`); the function is compiled from its text on its own line under the
-script's name, so an error names the server script's file and line, and runs as a thread:
-`Wait(0)` is the next frame, and all runs together get 2 ms a frame. What it returns goes back
-as `fn.done`, an error or a limit as `fn.failed`, and `Report(data)` as `fn.report`, all
-with the next `PUSH`. `fn.send` gives a running function data for its `OnMessage` handler;
-`fn.cancel` stops it; `fn.forget` (the resource stopped) drops the resource's state.
+A server resource's `InGameFunction(function(...) ... end)` (`romevi-script/src/ingame/`) reaches
+every game at join, and when the resource starts, as a `fn.define` packet: the function's source
+text, the server script's file and the line it starts on, the globals of the server script that
+hold it, and a hash of the three. The server takes the text out of the script and checks it:
+compiled on its own it must make the same code, and a function that uses a local variable of the
+server script is refused with the variable's name. A run (`fn.run`, from `fn:Run(player, ...)` or
+`fn:RunForAll(...)`: the hash, a task id, the arguments as JSON) is queued by the session thread
+(`romevi-client/src/ingame.rs`) for the frame tick, which turns the API objects among the
+arguments into this game's handles for them (`romevi_session::natives::resolve_arguments`; nil
+when the game does not have one) and hands everything to `romevi-lua.dll` through
+`romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
+(`Sandbox::for_game`); the function is compiled from its text on its own line under the script's
+name, so an error names the server script's file and line, and runs as a thread: `Thread.Wait(0)`
+is the next frame, and all runs together get 2 ms a frame. What it returns goes back as
+`fn.done`, an error or a limit as `fn.failed`, and `Server.Report(data)` as `fn.report`, all with
+the next `PUSH`; on the server they end or feed the run's `Task`. `fn.send` (`task:Send(data)`)
+gives a running function data for its `Server.OnMessage` handler; `fn.cancel` (`task:Cancel()`)
+stops it; `fn.forget` (the resource stopped) drops the resource's state.
 
-The keys an in-game function reads come from the runtime's input poll (`romevi_input_v1`),
-nothing while the game is not in front, its menu is open or a page has the keyboard. Its
-page calls go to the page directly from the game, and a page call it registered for
-(`RegisterNUICallback` in the game, also in legacy scripts) is answered in the game instead
-of being sent to the server.
+The keys an in-game function reads (`Key.IsDown`, `Key.WasPressed`, `Key.WasReleased`) come from
+the runtime's input poll (`romevi_input_v1`), nothing while the game is not in front, its menu is
+open or a page has the keyboard. Its page calls (`Nui.Send`, `Nui.SetFocus`) go to the page
+directly from the game, and a page call it registered for (`Nui.OnCallback` in the game) is
+answered in the game instead of being sent to the server.
 
 ## Pages (NUI)
 
@@ -506,17 +513,17 @@ server ── UI / BLOB (files by hash) ─────────────�
    mitigations (`romevi-nui/src/launch.rs`; `docs/framework/SECURITY.md` says what each holds,
    and what Wine and Proton lose). It is handed two anonymous pipes and the unnamed shared
    picture, nothing else, and ends with the game. Each page is a frame of one off-screen view,
-   as on FiveM, at an address of its own, `https://<resource>.<server>/`. There is no web
+   at an address of its own, `https://<resource>.<server>/`. There is no web
    server: the engine asks the host about every request (`romevi-nui/src/web.rs`), the host asks
    the DLL for a page's file (`FromHost::Read`), and the DLL reads it from the cache if the page
    lists it, checked against its hash. Every other address is refused but for the sites a
    page's manifest lists (`ui_sites`). The DLL restarts a host that stops saying it runs, ends,
    or has a page that stopped answering (left out until its resource sends it again).
-3. **Talk.** `SendNUIMessage` reaches the page as `postMessage`; the page's
-   `fetch('https://<resource>/<name>')` is rerouted by a small script put first in every HTML
-   file to its own address (with a secret only that page has, its body in a header), held by
-   the host until the server answers, and travels as a packet (`PUSH`). Packets from the
-   server come over the player's push stream (`DATA`) the moment the server has them; see "Push
+3. **Talk.** `Nui.Send` reaches the page as `postMessage`, which the page's `Nui.onMessage`
+   handlers get; the page's `Nui.call(name, data)`, from a small script put first in every HTML
+   file (`assets/bridge.js`), goes to its own address (with a secret only that page has, its body
+   in a header), is held by the host until the server's `Nui.OnCallback` handler answers, and
+   travels as a packet (`PUSH`). Packets from the server come over the player's push stream (`DATA`) the moment the server has them; see "Push
    stream" below.
 4. **Picture and input.** The runtime knows nothing of pages. It calls two hooks of the DLL
    (its seam table: `docs/UPDATING-BASE.md` in romevi-client-artifacts). `romevi_present_v1`,
@@ -528,8 +535,8 @@ server ── UI / BLOB (files by hash) ─────────────�
    transparent and none has the focus, and the objects the list uses go to the runtime's `keep`,
    which holds them until the list has run. `romevi_input_v1`, on every input poll, gives the
    keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
-   answers who has them: `SetNuiFocus(player, true, false)` gives the keyboard, `true, true` the
-   mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
+   answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
+   `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
    focus. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
 
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a

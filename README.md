@@ -1,6 +1,6 @@
 # ROME VI dedicated server (Rage Online Modding Engine VI)
 
-Dedicated multiplayer server, using protocol **11**. There is one mode, free roam:
+Dedicated multiplayer server, using protocol **16**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
 resources the server owner adds. A server owns its world, characters, balances and
 resource databases (in `db/`), separately from players' single-player saves.
@@ -10,27 +10,38 @@ ROME VI accounts and live launcher sessions control online access. Movement and
 shared-world updates use authenticated UDP; reliable control, resources and
 economy operations use TCP.
 
-Protocol 11 adds resources' pages (NUI) and needs a game client built from the same framework commit or newer; a protocol-10 client is refused at JOIN, and the launcher itself needs no update. Character entry requires native application and server confirmation. No account,
-character, economy or world database reset is needed. Complete shared traffic
-and character model switching remain unfinished.
+Protocol 16 comes with the scripting API of this version, and a client and a server talk
+only when their protocols match: players need the game client built from the same framework
+commit. Resources written for the previous scripting API do not start, or stop with errors, and
+must be updated by their authors. No account, character, economy or world database reset is
+needed. Complete shared traffic and character model switching remain unfinished.
+
+Resources are Lua 5.4 and run on the server. A resource is a folder with a `manifest.lua` that
+lists its scripts (`scripts { 'server.lua' }`); its scripts use the API's classes and groups
+(`Player`, `Vehicle`, `Bucket`, `Http`, `Storage`...), hooks on them
+(`Player.OnSpawned(function(player) ... end)`), the game's natives in a player's game
+(`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)`), in-game functions for what must run every
+frame there, and an HTML page (`ui_page`). The developer guides and the reference are on the
+ROME VI portal; the reference is generated from the code into `docs/api`.
 
 - `crates/romevi-server`: dedicated server, authentication and resources.
 - `crates/romevi-session`: shared wire format and client connection.
 - `crates/romevi-client`, `romevi-game`, `romevi-abi`: the in-game client DLL the game runtime
   loads (`romevi-client.dll`), built from the same crates as the server. See
   [the framework](docs/framework/README.md).
+- `crates/romevi-script`: the sandboxed Lua runtime of the server's resources and the classes
+  and groups of the scripting API.
 - `crates/romevi-script-plugin`, `romevi-script-loader`: the Lua runtime for a player's game
-  (`romevi-lua.dll`): resources' in-game functions, and the client scripts of resources with
-  `legacy_client_scripts 'yes'`.
+  (`romevi-lua.dll`), which runs resources' in-game functions.
+- `crates/romevi-api`: the developer reference (`docs/api`), generated from the code.
 - `crates/romevi-nui`: the program that runs resources' pages beside the game (`romevi-nui.exe`).
 - `crates/romevi-voice`: proximity voice.
 - `resources/`: your Lua 5.4 resources (not tracked by git). Each has a `manifest.lua`; a broken
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): authenticated administrator commands.
-- [Porting](docs/PORTING.md): how a FiveM resource becomes a ROME VI one.
 - [Security](docs/framework/SECURITY.md): what a server can and cannot do to a player's game.
-- [Tools](tools/README.md): `convert-fivem.py` writes a FiveM resource's `manifest.lua`.
+- [Tools](tools/README.md): the skills for AI assistants and the VS Code extension.
 
 Movement is validated strictly. These checks do not establish complete client tamper or native weapon
 detection. Full character appearance remains unverified. The client supports

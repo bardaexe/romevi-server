@@ -217,7 +217,7 @@ spine bones and both clavicles torso; `SKEL_Pelvis` pelvis; upper arm, forearm a
 bones the side's arm; hand, `FingerBase` and the fingers the side's hand; thigh, calf and the
 thigh roll the side's leg; foot, `ToeBase`, `Toe0`, `Toe1` the side's foot.
 
-To confirm in the game: shoot a stand-in or shared ped in the head, chest, a hand and a foot,
-and read `bone`/`part` on `romevi:playerDamaged` / `romevi:pedDamaged`. A hit that gives
-`bone` 0 means the reference did not resolve (an instance kind not followed, or a component the
-game left unset); a nonzero tag with `part` nil is a bone missing from the table.
+To confirm in the game: shoot a stand-in or shared ped in the head, chest, a hand and a foot, and
+read `hit.bone`/`hit.part` in a resource's `Player.OnDamaged` / `Ped.OnDamaged` hook. A hit that
+gives `bone` 0 means the reference did not resolve (an instance kind not followed, or a component
+the game left unset); a nonzero tag with `part` nil is a bone missing from the table.
