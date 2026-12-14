@@ -217,6 +217,113 @@ fn edit(
     Ok(())
 }
 
+/// What a value is, in an error: `a number`, `a table`.
+fn what(value: &mlua::Value) -> String {
+    match value {
+        mlua::Value::Integer(_) | mlua::Value::Number(_) => "a number".into(),
+        other => format!("a {}", other.type_name()),
+    }
+}
+
+/// A presence as `Discord.SetPresence` takes it: one table, its fields in the API's casing.
+/// The table's keys are checked by `api/discord.lua`; here each value.
+fn read(table: &mlua::Table) -> Result<Presence, String> {
+    let mut presence = Presence::default();
+    let text = |key: &str| -> Result<Option<String>, String> {
+        match table
+            .raw_get::<mlua::Value>(key)
+            .map_err(|e| e.to_string())?
+        {
+            mlua::Value::Nil => Ok(None),
+            mlua::Value::String(text) => Ok(given(Some(text.to_string_lossy()))),
+            other => Err(format!("{key} is a string, not {}", what(&other))),
+        }
+    };
+    for (key, field) in [
+        ("appId", Field::AppId),
+        ("details", Field::Details),
+        ("state", Field::State),
+        ("largeImage", Field::LargeImage),
+        ("largeText", Field::LargeText),
+        ("smallImage", Field::SmallImage),
+        ("smallText", Field::SmallText),
+    ] {
+        if let Some(value) = text(key)? {
+            field.check(&value).map_err(|why| format!("{key}: {why}"))?;
+            *field.of(&mut presence) = Some(value);
+        }
+    }
+    match table
+        .raw_get::<mlua::Value>("buttons")
+        .map_err(|e| e.to_string())?
+    {
+        mlua::Value::Nil => {}
+        mlua::Value::Table(list) => {
+            if list.raw_len() > 2 {
+                return Err("buttons: at most two".into());
+            }
+            for (slot, button) in list.sequence_values::<mlua::Value>().enumerate() {
+                let mlua::Value::Table(button) = button.map_err(|e| e.to_string())? else {
+                    return Err("buttons: each is a table { label = ..., url = ... }".into());
+                };
+                let part = |key: &str| match button.raw_get::<mlua::Value>(key) {
+                    Ok(mlua::Value::String(text)) => Ok(text.to_string_lossy().trim().to_owned()),
+                    _ => Err(format!("buttons: each has a {key}, a string")),
+                };
+                let (label, url) = (part("label")?, part("url")?);
+                rules::label(&label)
+                    .and_then(|()| rules::url(&url))
+                    .map_err(|why| format!("buttons: {why}"))?;
+                presence.buttons[slot] = Some((label, url));
+            }
+        }
+        other => {
+            return Err(format!(
+                "buttons is a list of up to two {{ label, url }}, not {}",
+                what(&other)
+            ));
+        }
+    }
+    Ok(presence)
+}
+
+/// The primitive of `Discord` (`api/discord.lua`): `presence(target, table)` sets this
+/// resource's presence for player `target` (-1: everyone), replacing what it set before; nil
+/// removes it. Returns whether the player is here, and why the table is refused.
+pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "presence",
+        lua.create_function(move |_, (target, table): (i64, Option<mlua::Table>)| {
+            let presence = match table.as_ref().map(read).transpose() {
+                Ok(presence) => presence.unwrap_or_default(),
+                Err(why) => return Ok((false, Some(why))),
+            };
+            let mut state = state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            if target != EVERYONE && !crate::nui::here(&state, target) {
+                return Ok((false, None));
+            }
+            if presence.is_empty() {
+                state.presence.remove(&target);
+            } else {
+                if state.presence.len() >= TARGETS && !state.presence.contains_key(&target) {
+                    return Ok((
+                        false,
+                        Some(format!(
+                            "a resource keeps presences for at most {TARGETS} players"
+                        )),
+                    ));
+                }
+                state.presence.insert(target, presence);
+            }
+            Ok((true, None))
+        })?,
+    )
+}
+
 /// The server scripts' functions.
 pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
     let lua = &resource.vm.lua;

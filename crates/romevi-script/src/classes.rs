@@ -175,6 +175,11 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     )?;
     threads(resource, &p)?;
     server(resource, &p, &context)?;
+    // Web, pages, presence and profiles (stream 3d).
+    crate::http::primitives(resource, &p)?;
+    crate::nui::primitives(resource, &p)?;
+    crate::presence::primitives(resource, &p)?;
+    crate::profiles::primitives(resource, &p)?;
     crate::exports::primitives(
         &p,
         lua,

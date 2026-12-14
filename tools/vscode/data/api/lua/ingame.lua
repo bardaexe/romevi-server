@@ -41,6 +41,48 @@
 ---@field sql string The statement, with `?` for each value.
 ---@field params? any[] The values for the `?`s, in order.
 
+---A button on a player's Discord profile.
+---@class DiscordButton
+---@field label string Its text, 1 to 32 characters.
+---@field url string Where it goes: an `https://` address of up to 512 characters.
+
+---What a player's Discord shows: every field optional.
+---
+---A field left out, or an empty string, is not set. Texts have no control characters.
+---@class DiscordPresence
+---@field appId? string Your own Discord application's id, 17 to 20 digits: its name shows as "Playing ...", and the images name its assets.
+---@field details? string The first line, 2 to 128 characters.
+---@field state? string The second line, 2 to 128 characters.
+---@field largeImage? string The large image: an asset name of the application (letters, digits, `_`, `-`, `.`) or an `https://` address, up to 256 characters.
+---@field largeText? string The large image's hover text, 2 to 128 characters.
+---@field smallImage? string The small image, as `largeImage`.
+---@field smallText? string The small image's hover text, 2 to 128 characters.
+---@field buttons? DiscordButton[] Up to two buttons.
+
+---What `Http.Request` sends.
+---@class HttpRequestOptions
+---@field url string An `http://` or `https://` address.
+---@field method? string `'GET'` if left out; any method, such as `'PUT'` or `'DELETE'`.
+---@field body? string|table A string is sent as it is, a table as JSON.
+---@field headers? table<string, string|number> Request headers, by name.
+---@field followRedirects? boolean `false` answers a redirect instead of following it; true if left out.
+
+---What a request of `Http` got back.
+---
+---The body is there whatever the status: an answer of 404 or 500 has its body too. Only a request
+---that got no answer has none, and then `status` is 0 and `error` says why.
+---@class HttpResponse
+---@field status integer The HTTP status; 0 when there was no answer.
+---@field ok boolean True for a status of 200 to 299.
+---@field body? string The body, whatever the status. Nil only when there was no answer.
+---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
+---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
+
+---What `player:GetProfile` gets: the fields shared, and those refused.
+---@class Profile
+---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
+---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2
 ---@field x number

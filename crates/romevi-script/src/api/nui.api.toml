@@ -1,0 +1,95 @@
+[[class]]
+name = "Nui"
+kind = "group"
+summary = "A resource's page in a player's game: messages to it, and its calls to the server."
+description = """
+A resource names its page with `ui_page` in its manifest, and every player's game shows it. The
+server sends the page messages, which its `Nui.onMessage` handler gets, and answers the page's
+`Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.
+
+What a page sends is the player's word: check it on the server before acting on it.
+"""
+
+[[class.function]]
+name = "Send"
+summary = "Sends a player's page a message: its `Nui.onMessage` handler gets `data`."
+description = """
+Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
+their fields; an API object in it is an error (send its id). A page hears messages once it has
+loaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "data", type = "any", doc = "What the page's handler gets." },
+]
+returns = [{ type = "boolean", doc = "False when the player is not here." }]
+see = ["ref:page/onMessage", "ref:function/Nui.SendAll"]
+
+[[class.function]]
+name = "SendAll"
+summary = "Sends the page of every player here now a message."
+description = "As `Nui.Send`, to everyone in the server's world."
+params = [{ name = "data", type = "any", doc = "What each page's handler gets." }]
+see = ["ref:function/Nui.Send"]
+
+[[class.function]]
+name = "SetFocus"
+summary = "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game."
+description = """
+While the page has the keyboard the game gets none. The page keeps it until the server gives it
+back, so always give the player a way out (a Close button, or Escape) that calls the server.
+"""
+params = [
+  { name = "player", type = "Player|integer", doc = "The player, or their id." },
+  { name = "focus", type = "boolean", doc = "True gives the page the keyboard; false gives it back to the game." },
+  { name = "cursor", type = "boolean", optional = true, doc = "Show a cursor and give the page the mouse too. False if left out." },
+]
+returns = [{ type = "boolean", doc = "False when the player is not here." }]
+
+[[class.hook]]
+name = "OnCallback"
+asks = false
+summary = "Answers the page's `Nui.call(name, data)`."
+description = """
+The handler gets the player whose page called and the data the page sent. What it returns is the
+answer the page's promise resolves with, sent as JSON. It runs as a thread, so it may wait (an
+HTTP request, a timer) before it answers. A handler that fails answers the page with a failure,
+and its error is logged with the resource. A call nobody answers fails in the page.
+
+Names are 1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/`. With two handlers for one name, the
+first to finish answers.
+"""
+params = [{ name = "name", type = "string", doc = "The name the page calls." }]
+args = [
+  { name = "player", type = "Player", doc = "The player whose page called." },
+  { name = "data", type = "any", doc = "What the page sent; nil when it sent nothing." },
+]
+see = ["ref:page/call"]
+
+[[page]]
+name = "resource"
+kind = "property"
+type = "string"
+summary = "The name of the resource whose page this is."
+
+[[page]]
+name = "call"
+summary = "Calls the resource's server callback `name` (`Nui.OnCallback`) with `data`; a promise of the answer, already parsed."
+description = """
+`data` is sent as JSON. The promise resolves with what the server's handler returned, and rejects
+when the resource has no callback of that name, or its handler failed.
+"""
+type = "Promise<any>"
+params = [
+  { name = "name", type = "string", doc = "The callback's name." },
+  { name = "data", type = "any", optional = true, doc = "What the handler gets." },
+]
+see = ["ref:hook/Nui.OnCallback"]
+
+[[page]]
+name = "onMessage"
+summary = "`fn(data)` gets each message the resource sends the page (`Nui.Send`)."
+description = "Each handler given gets every message, in the order they were sent."
+type = "void"
+params = [{ name = "fn", type = "(data: any) => void", doc = "Gets the message's data, already parsed." }]
+see = ["ref:function/Nui.Send"]

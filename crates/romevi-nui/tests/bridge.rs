@@ -1,0 +1,95 @@
+//! The page's `Nui` object (the bridge every page is given), run in Node with a stand-in for the
+//! browser: `Nui.resource`, `Nui.call` through the bridge's own routing to the page's address,
+//! and `Nui.onMessage`. Skipped, with a note, where `node` is not installed.
+use std::{path::PathBuf, process::Command};
+
+const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/bridge.js"));
+
+/// A browser's window, as far as the bridge and the page need one.
+const BEFORE: &str = r#"
+const assert = require('node:assert');
+globalThis.window = globalThis;
+const parent = { posted: [], postMessage(data) { this.posted.push(data); } };
+window.parent = parent;
+window.location = { href: 'https://hud.server.romevi/ui/index.html' };
+const heard = [];
+window.addEventListener = (type, fn) => { if (type === 'message') heard.push(fn); };
+function deliver(data, source = parent) {
+  const event = { source, data, stopImmediatePropagation() {} };
+  heard.forEach((fn) => fn(event));
+}
+globalThis.XMLHttpRequest = function () {};
+XMLHttpRequest.prototype.open = function () {};
+XMLHttpRequest.prototype.send = function () {};
+// The page's host: what the bridge sends to its own address, answered as the server would.
+const sent = [];
+window.fetch = async (url, init) => {
+  const body = decodeURIComponent(init.headers.get('X-Nui-Body') || '');
+  sent.push({ url, method: init.method, token: init.headers.get('X-Nui-Token'), body });
+  if (url === '/__nui/callback/buy') {
+    return new Response(JSON.stringify({ paid: true, item: JSON.parse(body).item }), { status: 200 });
+  }
+  if (url === '/__nui/callback/nothing') return new Response('null', { status: 200 });
+  if (url === '/__nui/callback/broken') {
+    return new Response(JSON.stringify({ error: 'the callback failed' }), { status: 500 });
+  }
+  return new Response(JSON.stringify({ error: 'no such callback' }), { status: 404 });
+};
+"#;
+
+const AFTER: &str = r#"
+(async () => {
+  assert.strictEqual(Nui.resource, 'hud');
+  assert.ok(Object.isFrozen(Nui));
+
+  // A call goes to the page's own address with its secret, its data as JSON.
+  assert.deepStrictEqual(await Nui.call('buy', { item: 'water' }), { paid: true, item: 'water' });
+  assert.deepStrictEqual(sent[0], {
+    url: '/__nui/callback/buy', method: 'POST', token: 'secret', body: '{"item":"water"}',
+  });
+  assert.strictEqual(await Nui.call('nothing'), null);
+  assert.strictEqual(sent[1].body, 'null');
+  await assert.rejects(Nui.call('missing', {}), /Nui\.call\('missing'\): no such callback/);
+  await assert.rejects(Nui.call('broken'), (error) => error.status === 500);
+  await assert.rejects(Nui.call('bad name'), TypeError);
+
+  // Messages from the resource reach every handler; the holder's own do not, nor other windows'.
+  const got = [], again = [];
+  Nui.onMessage((data) => got.push(data));
+  Nui.onMessage((data) => again.push(data));
+  deliver({ action: 'open', items: [1, 2] });
+  deliver('hello');
+  deliver({ __nui: 'ping' });
+  deliver({ text: 'elsewhere' }, {});
+  assert.deepStrictEqual(got, [{ action: 'open', items: [1, 2] }, 'hello']);
+  assert.deepStrictEqual(again, got);
+  assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }]);
+  assert.throws(() => Nui.onMessage('not a function'), TypeError);
+  console.log('page ok');
+})().catch((error) => { console.error(error); process.exit(1); });
+"#;
+
+#[test]
+fn the_page_object_calls_the_server_and_hears_its_messages() {
+    let quote = |text: &str| serde_json::to_string(text).unwrap();
+    let bridge = BRIDGE
+        .replace("__RESOURCE__", &quote("hud"))
+        .replace("__TOKEN__", &quote("secret"));
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let script = dir.join("nui-bridge-page.js");
+    std::fs::write(&script, format!("{BEFORE}\n{bridge}\n{AFTER}")).unwrap();
+    let output = match Command::new("node").arg(&script).output() {
+        Ok(output) => output,
+        Err(error) => {
+            eprintln!("skipped: node is not installed ({error})");
+            return;
+        }
+    };
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "page ok");
+}

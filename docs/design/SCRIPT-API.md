@@ -1937,6 +1937,7 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
+<<<<<<< HEAD
 Stream 3c (`Bucket`, `Storage`, `Database`) took these:
 
 - `Bucket.Get(n)` gives the same object for a number always, before the bucket opens and after it
@@ -1964,6 +1965,39 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
   100 ms.
 - `Storage` keeps its values in the same table as the old key-value calls, so a value saved
   before the port is still there: one that is not JSON reads as its text. A key is 1 to 128 bytes.
+=======
+Stream 3d (web, pages, presence, profiles) took these:
+
+- An argument that takes a player takes a `Player` or a player's id (a whole number of 1 or
+  more), and reads the id with `player.Id`.
+- `Http`: an address that is not `http://` or `https://`, a method that is not one word, a
+  header HTTP cannot carry, or one request past the limits is an error in the script. Everything
+  that happens after sending (no such host, refused, timed out, too large, too many redirects) is
+  a response with `status` 0 and `error`. An answer with an empty body has `body = ''`.
+- `Http.Request` sends a table body as JSON too, as `Http.Post` does. A `Content-Type` the
+  headers name, in any case, is kept.
+- `Nui.Send`, `Nui.SetFocus`, `Discord.SetPresence` and `Discord.ClearPresence` return false
+  when the player is not in the server's world. `Nui.SendAll` sends to every player's page.
+- `Nui.OnCallback` names are 1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/` (they are a path
+  of the page's address). With two handlers of one name in a resource, the first to finish
+  answers. A handler that fails, or whose answer is not JSON, answers the page with a failure and
+  is logged. A name with a `Nui.OnCallback` handler is answered by it, before an old
+  `RegisterNUICallback` of the same name.
+- The page's `Nui` is a frozen object on `window`, itself writable and configurable so that a page
+  with a `Nui` of its own still loads. `Nui.call` rejects with an `Error` whose `status` is the
+  answer's HTTP status (404: no such callback, 500: its handler failed). `Nui.onMessage` takes
+  any number of handlers; the holder's own messages never reach them.
+- `Discord`: a field left out or `''` is not set; a key the presence does not have is an error
+  naming the closest; a value that breaks Discord's limits is an error naming the field.
+- `player:GetProfile` also takes one field name as a string. Its promise rejects only when the
+  portal gives no answer to the server's question (the network, or an outage), with the server's
+  text (`the portal is unreachable: ...`). No license, no account, a refusal by the portal or a
+  poll that never settles is every field refused, as before; the old `GetPlayerProfile` gets
+  every field refused in all of these.
+- `Nui` in an in-game function (`Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`,
+  `Nui.OnCallback(name, fn)`) is stream 3f's, in the in-game files; stream 3d's `Nui` is the
+  server's. 3f adds `"ingame"` to the class's sides and its members with `side = "ingame"`.
+>>>>>>> api-3d
 
 ### 8.4 What is generated
 

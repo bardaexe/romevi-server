@@ -81,6 +81,9 @@ pub(crate) struct Answer {
     pub player: u64,
     pub id: u64,
     pub profile: Map<String, Value>,
+    /// The portal could not be reached, and why: `player:GetProfile`'s promise rejects
+    /// (`GetPlayerProfile` gets everything refused, as for any other failure).
+    pub unreachable: Option<String>,
 }
 
 struct Waiting {
@@ -140,6 +143,7 @@ impl Broker {
                 player: call.player,
                 id: call.id,
                 profile: Map::new(),
+                unreachable: None,
             });
             return;
         }
@@ -153,6 +157,7 @@ impl Broker {
                 player: call.player,
                 id: call.id,
                 profile: Map::new(),
+                unreachable: None,
             });
             return;
         }
@@ -229,10 +234,13 @@ impl Broker {
                         "asking the portal for player {}'s profile failed: {error}", call.player
                     ),
                 }
+                let unreachable =
+                    matches!(error, PortalError::Unavailable(_)).then(|| error.to_string());
                 book.done.push(Answer {
                     player: call.player,
                     id: call.id,
                     profile: Map::new(),
+                    unreachable,
                 });
                 return;
             }
@@ -273,6 +281,7 @@ impl Broker {
                 player: call.player,
                 id: call.id,
                 profile: shared(&reply["profile"]),
+                unreachable: None,
             }),
         }
     }
@@ -295,6 +304,7 @@ impl Broker {
                         player: waiting.call.player,
                         id: waiting.call.id,
                         profile: Map::new(),
+                        unreachable: None,
                     });
                 }
             }
@@ -336,6 +346,7 @@ impl Broker {
                         player: waiting.call.player,
                         id: waiting.call.id,
                         profile,
+                        unreachable: None,
                     });
                 }
             }
@@ -424,6 +435,7 @@ mod tests {
             player,
             id,
             profile: profile.as_object().unwrap().clone(),
+            unreachable: None,
         }
     }
 
@@ -440,6 +452,35 @@ mod tests {
             ..call(2, 11, &["nickname"])
         });
         assert_eq!(broker.take_done(), [answer(2, 11, json!({}))]);
+    }
+
+    #[test]
+    fn an_unreachable_portal_says_so_and_a_refusal_does_not() {
+        let broker = Broker::default();
+        broker.go_online();
+        let portal = Fake::default();
+        portal
+            .asks
+            .lock()
+            .unwrap()
+            .push_back(Err(PortalError::Refused {
+                status: 403,
+                code: "not_on_server".into(),
+                message: "not here".into(),
+            }));
+        broker.ask(call(1, 10, &["email"]));
+        broker.step(&portal, Instant::now());
+        assert_eq!(broker.take_done(), [answer(1, 10, json!({}))]);
+        // No answer queued: the fake is unreachable.
+        broker.ask(call(2, 11, &["email"]));
+        broker.step(&portal, Instant::now());
+        let done = broker.take_done();
+        assert_eq!(done.len(), 1);
+        assert!(done[0].profile.is_empty());
+        assert_eq!(
+            done[0].unreachable.as_deref(),
+            Some("the portal is unreachable: no answer")
+        );
     }
 
     #[test]
