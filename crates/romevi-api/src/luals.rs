@@ -597,5 +597,133 @@ pub fn natives(api: &Api) -> String {
     {
         native(&mut out, entry);
     }
+    domains(&mut out, api);
     tidy(out)
+}
+
+/// A parameter's type as the scripting API takes it (4.4).
+fn new_param_type(param: &crate::model::NativeParam) -> &'static str {
+    match param.kind.as_str() {
+        "Hash64" if param.name == "modelKey" => "integer|string",
+        "Vector3" => "Vector3",
+        "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => "romevi.native.Entity",
+        "Any" => "number|boolean|romevi.native.Handle",
+        other if other.ends_with('*') => "romevi.native.Out",
+        other => lua_type(other),
+    }
+}
+
+/// A result's type as the scripting API gives it.
+fn new_result_type(written: &str) -> &'static str {
+    match written {
+        "Vector3" => "Vector3",
+        "Entity" | "Ped" | "Vehicle" | "Object" | "Pickup" => "romevi.native.Handle?",
+        "Hash" | "Hash32" => "integer",
+        "Any" => "number",
+        other => lua_type(other),
+    }
+}
+
+/// The scripting API's natives (4.7): one class per domain, every native a typed function
+/// (`Native.Ped.NAME` in an in-game function, `player.Native.Await.Ped.NAME` on the server),
+/// and a compact second set without results for `player.Native.Ped.NAME`.
+fn domains(out: &mut String, api: &Api) {
+    out.push_str(
+        "-- The scripting API: Native.<Domain>.<NAME>(...) in an in-game function, \
+         player.Native.<Domain>.<NAME>(...) and player.Native.Await.<Domain>.<NAME>(...) on the server.\n\n\
+         ---The game's own value for an entity, which its natives return: it means something only in the \
+         game it came from, while the entity lives.\n---@class romevi.native.Handle\n\n\
+         ---What a native takes for an entity: a handle of that game, or an API object (a player is their ped).\n\
+         ---@alias romevi.native.Entity romevi.native.Handle|Player|Ped|Vehicle|Object|Pickup\n\n\
+         ---Room for a native to write into: `Native.Out(kind)`. What it wrote comes back after the native's result.\n\
+         ---@class romevi.native.Out\n\n",
+    );
+    let callable: Vec<&Native> = api
+        .natives
+        .entries
+        .iter()
+        .filter(|n| n.refused.is_none())
+        .collect();
+    let mut names: Vec<&str> = callable.iter().map(|n| n.domain.as_str()).collect();
+    names.sort_unstable();
+    names.dedup();
+    for domain in &names {
+        let _ = writeln!(
+            out,
+            "---The game's natives of its {} namespace.\n---@class romevi.native.domain.{domain}\nlocal Native_{domain} = {{}}\n",
+            domain.to_ascii_uppercase()
+        );
+        for native in callable.iter().filter(|n| n.domain == *domain) {
+            let _ = writeln!(
+                out,
+                "---`{}`. Name known: {}.",
+                native.hash, native.confidence
+            );
+            let params = native_params(native);
+            for (name, kind, written) in &params {
+                let _ = writeln!(out, "---@param {name} {kind} {written}");
+            }
+            if native.returns != "void" {
+                let returns = native.returns.split('/').next().unwrap_or_default();
+                let _ = writeln!(
+                    out,
+                    "---@return {} # {}",
+                    new_result_type(returns),
+                    native.returns
+                );
+            }
+            let list: Vec<&str> = params.iter().map(|(name, _, _)| name.as_str()).collect();
+            let _ = writeln!(
+                out,
+                "function Native_{domain}.{}({}) end\n",
+                native.name,
+                list.join(", ")
+            );
+        }
+        let _ = writeln!(
+            out,
+            "---{} natives sent to a player's game: nothing comes back.\n---@class romevi.native.send.{domain}",
+            domain.to_ascii_uppercase()
+        );
+        for native in callable.iter().filter(|n| n.domain == *domain) {
+            let params: Vec<String> = native_params(native)
+                .into_iter()
+                .map(|(name, kind, _)| format!("{name}: {kind}"))
+                .collect();
+            let _ = writeln!(out, "---@field {} fun({})", native.name, params.join(", "));
+        }
+        out.push('\n');
+    }
+    out.push_str(
+        "---Every native, by domain: in an in-game function they run in that game, now.\n---@class Native\n",
+    );
+    for domain in &names {
+        let _ = writeln!(out, "---@field {domain} romevi.native.domain.{domain}");
+    }
+    out.push_str(
+        "\n---Natives run in this player's game: sent, and nothing comes back. `.Await` waits for the result.\n\
+         ---@class romevi.native.Player\n---@field Await romevi.native.Await\n",
+    );
+    for domain in &names {
+        let _ = writeln!(out, "---@field {domain} romevi.native.send.{domain}");
+    }
+    out.push_str(
+        "\n---Natives run in this player's game, waiting in the thread for each result.\n---@class romevi.native.Await\n",
+    );
+    for domain in &names {
+        let _ = writeln!(out, "---@field {domain} romevi.native.domain.{domain}");
+    }
+}
+
+/// A native's parameters for the scripting API: name, type, the table's type.
+fn native_params(native: &Native) -> Vec<(String, &'static str, String)> {
+    let mut list: Vec<(String, &'static str, String)> = Vec::new();
+    for param in &native.params {
+        let mut name = identifier(&param.name);
+        while list.iter().any(|(other, _, _)| *other == name) {
+            name.push('_');
+        }
+        list.push((name, new_param_type(param), param.kind.clone()));
+    }
+    list
 }

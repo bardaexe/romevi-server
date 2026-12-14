@@ -170,7 +170,7 @@ pub(crate) fn keep_waiting(
 
 /// Where a script called an API function from: the first frame that is not one of the API's own
 /// files, as `resource/file.lua:3: `; empty when there is none.
-fn caller(lua: &Lua, (): ()) -> mlua::Result<String> {
+pub(crate) fn caller(lua: &Lua, (): ()) -> mlua::Result<String> {
     for level in 1..64 {
         let found = lua.inspect_stack(level, |debug| {
             let source = debug.source();
@@ -225,8 +225,16 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             lua.set_named_registry_value(INWARD, inward)
         })?,
     )?;
+    p.set("quiet", crate::failure::QUIET)?;
     part(lua, "the core's threads", || threads(resource, &p))?;
     part(lua, "the core's server", || server(resource, &p, &context))?;
+    // Natives and in-game functions (streams 3e and 3f).
+    part(lua, "natives.rs", || {
+        crate::natives::primitives(resource, &p, context.name)
+    })?;
+    part(lua, "ingame/server.rs", || {
+        crate::ingame::server::primitives(resource, &p, context.name)
+    })?;
     // Web, pages, presence and profiles (stream 3d).
     part(lua, "http.rs", || crate::http::primitives(resource, &p))?;
     part(lua, "nui.rs", || crate::nui::primitives(resource, &p))?;
@@ -471,6 +479,11 @@ fn server(resource: &Resource, p: &Table, context: &Context) -> mlua::Result<()>
             Ok((true, None))
         })?,
     )?;
+    pure(lua, p)
+}
+
+/// JSON and hashes, on both sides.
+fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
     p.set(
         "jsonEncode",
         lua.create_function(|lua, value: Value| {
@@ -507,9 +520,73 @@ fn server(resource: &Resource, p: &Table, context: &Context) -> mlua::Result<()>
     )
 }
 
+/// The class files a player's game runs too: the in-game API (5.2) is built on them and on
+/// `ingame/api.lua`.
+const IN_GAME_FILES: [&str; 5] = [
+    "class.lua",
+    "handler.lua",
+    "hash.lua",
+    "json.lua",
+    "vectors.lua",
+];
+
+/// The in-game API's own file.
+const IN_GAME_API: &str = include_str!("ingame/api.lua");
+
+/// The primitives of a resource's Lua state in a player's game, for the in-game API: what the
+/// helper needs, JSON, hashes and natives' names. `ingame/game.rs` adds the game's own.
+pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Table> {
+    let lua = &resource.vm.lua;
+    let p = lua.create_table()?;
+    lua.set_named_registry_value(PRIMITIVES, &p)?;
+    // Every thread of an in-game function may wait; a handler that does is stopped there.
+    let waiting = lua.create_table()?;
+    let always = lua.create_table()?;
+    always.set("__index", lua.create_function(|_, _: MultiValue| Ok(true))?)?;
+    waiting.set_metatable(Some(always))?;
+    p.set("waiting", waiting)?;
+    p.set("scheduled", lua.create_table()?)?;
+    let mark = lua.create_table()?;
+    lua.set_named_registry_value(MARK, &mark)?;
+    p.set("mark", mark)?;
+    let hooks = lua.create_table()?;
+    lua.set_named_registry_value(HOOKS, &hooks)?;
+    p.set("hooks", hooks)?;
+    p.set("name", name)?;
+    p.set("stopping", false)?;
+    p.set("quiet", crate::failure::QUIET)?;
+    p.set("where", lua.create_function(caller)?)?;
+    p.set("transfer", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    p.set("listen", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
+    let state = Arc::clone(&resource.state);
+    p.set(
+        "now",
+        lua.create_function(move |_, ()| {
+            i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
+        })?,
+    )?;
+    pure(lua, &p)?;
+    crate::natives::common(lua, &p)?;
+    Ok(p)
+}
+
+/// Run the in-game API's files in a game's Lua state, then the helper's `finish`.
+pub(crate) fn load_game(resource: &Resource) -> mlua::Result<()> {
+    let files: Vec<(&str, &str)> = IN_GAME_FILES
+        .iter()
+        .filter_map(|wanted| API_FILES.iter().find(|(name, _)| name == wanted).copied())
+        .chain(std::iter::once(("ingame.lua", IN_GAME_API)))
+        .collect();
+    load_files(resource, &files)
+}
+
 /// Run the class files and the helper's `finish`: the classes become globals, and the record is
 /// kept for [`Runtime::records`].
 pub(crate) fn load(resource: &Resource) -> mlua::Result<()> {
+    load_files(resource, API_FILES)
+}
+
+fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let p = primitives(lua)?;
     let api = lua.create_table()?;
@@ -521,7 +598,7 @@ pub(crate) fn load(resource: &Resource) -> mlua::Result<()> {
         }
         Ok(values)
     };
-    for (name, source) in API_FILES {
+    for (name, source) in files {
         let function = lua
             .load(*source)
             .set_name(format!("=api/{name}"))
@@ -566,7 +643,12 @@ pub(crate) fn exec(resource: &Resource, bytes: &[u8], name: &str) -> mlua::Resul
 
 /// Run the handlers of hook `id` in one resource with `args`. Whether one refused (a hook that
 /// asks), and the errors to log.
-fn fire_hook(resource: &Resource, owner: &str, id: &str, args: MultiValue) -> (bool, Vec<String>) {
+pub(crate) fn fire_hook(
+    resource: &Resource,
+    owner: &str,
+    id: &str,
+    args: MultiValue,
+) -> (bool, Vec<String>) {
     let mut errors = Vec::new();
     match fire_in(resource, owner, id, args, &mut errors) {
         Ok(refused) => (refused, errors),

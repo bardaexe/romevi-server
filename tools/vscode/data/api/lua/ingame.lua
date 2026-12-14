@@ -122,6 +122,13 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `player:Preload` loads.
+---@class PreloadOptions
+---@field models? (string|integer)[] Models, by name or 64-bit key.
+---@field animDicts? (string|integer)[] Animation dictionaries, by name or hash.
+---@field collision? Vector3 A position whose collision to load.
+---@field timeout? integer Milliseconds before it fails; 10000 when left out.
+
 ---What `player:GetProfile` gets: the fields shared, and those refused.
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
@@ -165,6 +172,366 @@
 ---@field weapon integer The weapon's 32-bit hash.
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
+
+---What registering a hook or an event handler returns.
+---
+---A resource's handlers go when it stops. A resource has at most 256.
+---@class Handler
+local Handler_methods = {}
+
+---Takes the handler off.
+---@return boolean # False when it already was.
+function Handler_methods:Remove() end
+
+---The game's numbers for names.
+---@class Hash
+Hash = {}
+
+---The game's 32-bit hash of a name: weapons, relationship groups, controls, weather.
+---@param name string
+---@return integer
+function Hash.Of(name) end
+
+---A model's 64-bit key: vehicles, peds, objects.
+---
+---Not the same number as `Hash.Of`.
+---@param name string
+---@return integer
+function Hash.Model(name) end
+
+---Values as JSON text, and back.
+---@class Json
+Json = {}
+
+---A value as JSON.
+---
+---A vector becomes an object of its fields: `{ "x": 1.0, "y": 2.0, "z": 3.0 }`. An API object, a
+---function or a table that contains itself raises.
+---@param value any
+---@return string
+function Json.Encode(value) end
+
+---The value of JSON text.
+---
+---JSON's `null` is nil. Text that is not JSON raises.
+---@param text string
+---@return any
+function Json.Decode(text) end
+
+---The keys of a player's keyboard and mouse.
+---
+---A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
+---`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
+---(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard
+---or the game is not in front.
+---
+---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
+---in the game of each player who joins later. In an in-game function, `Key.IsDown`,
+---`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---@class Key
+Key = {}
+
+---Whether the key is held now.
+---@param key string|integer The key.
+---@return boolean
+function Key.IsDown(key) end
+
+---Whether the key went down since the frame before.
+---@param key string|integer The key.
+---@return boolean
+function Key.WasPressed(key) end
+
+---Whether the key went up since the frame before.
+---@param key string|integer The key.
+---@return boolean
+function Key.WasReleased(key) end
+
+---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
+---
+---A native is one of the game's script functions, called by the game's name for it in one of 58
+---domains: `Native.Ped.SET_PED_ARMOUR`, `Native.Entity.GET_ENTITY_COORDS`. A domain is one of the
+---game's namespaces, its first letter upper case and the rest lower case. Only a native's one
+---current name can be called; a wrong name raises an error that names the closest one, or the
+---domain the native is in.
+---
+---Inside an in-game function `Native.<Domain>.<NAME>(...)` runs in that game, in the frame, and
+---returns the result. On the server the global `Native` has only `Native.Out`: a native runs in one
+---player's game, so it hangs off the player, as `player.Native.<Domain>.<NAME>(...)`.
+---
+---Arguments are checked against the native's signature before anything runs or is sent: a wrong
+---count or type raises. A number or a boolean is given as itself; a hash as the number or the name
+---it is the hash of; a model key as the number or the model's name; a position as a `Vector3`. For
+---an entity, give a handle a native of the same game returned, or an API object: a `Vehicle`, `Ped`,
+---`Object` or `Pickup` is that game's entity for the shared one, and a `Player` is that player's ped
+---in that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an
+---entity: the game's own value for it, which means something only in that game while the entity
+---lives, and which can be given back to that game's natives.
+---@class Native
+Native = {}
+
+---Room for a native to write into, given in place of a parameter it fills.
+---
+---What the native wrote comes back after its own result, in the order of the parameters. `kind` is
+---`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a
+---number of 8-byte cells from 1 to 32 (a list of whole numbers comes back).
+---@param kind? 'int'|'float'|'bool'|'vector3'|'entity'|integer What the native writes; 'int' when left out.
+---@return romevi.native.Out
+function Native.Out(kind) end
+
+---A resource's page in a player's game: messages to it, and its calls to the server.
+---
+---A resource names its page with `ui_page` in its manifest, and every player's game shows it. The
+---server sends the page messages, which its `Nui.onMessage` handler gets, and answers the page's
+---`Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.
+---
+---What a page sends is the player's word: check it on the server before acting on it.
+---
+---Inside an in-game function the page is the one in that player's game, so its members there take
+---no player.
+---@class Nui
+Nui = {}
+
+---Sends the page a message: its `Nui.onMessage` handler gets `data`.
+---
+---Sent as JSON. At most 256 messages and focus changes a frame, all together.
+---@param data any What to send.
+function Nui.Send(data) end
+
+---Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game.
+---@param focus boolean Whether the page has the keyboard.
+---@param cursor? boolean Whether it has the mouse too.
+function Nui.SetFocus(focus, cursor) end
+
+---Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer.
+---
+---The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64
+---names in one game; names are 1 to 64 characters.
+---@param name string The callback's name.
+---@param fn fun(data: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Nui.OnCallback(name, fn) end
+
+---This resource, and its dealings with the others.
+---
+---Exports are called with a dot, with no `self` and no resource name. Arguments and results cross
+---between the two resources: numbers, strings, booleans, vectors and tables are copied, functions
+---can be called back, and promises arrive as promises of the other side. An export runs in the
+---caller's thread, so it may wait, and the caller waits with it. Name the resources you import
+---under `dependencies` in the manifest so they start first.
+---
+---In an in-game function only `Resource.Name` is there.
+---@class Resource
+---@field Name string This resource's name.
+Resource = {}
+
+---The server's settings and its tick; in an in-game function, the way to and from the server.
+---
+---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
+---carry values between the run in the player's game and its `Task` on the server.
+---@class Server
+Server = {}
+
+---Sends the server a value from the run: its task's `OnReport` handlers get it.
+---
+---The value goes as JSON, up to 16 KiB: tables, strings, numbers, booleans and vectors. A handle
+---cannot be sent; it means nothing outside this game. At most 30 reports a second leave one game,
+---all functions together: past that the report is dropped and this returns false.
+---@param data any What to send.
+---@return boolean # False when the report was dropped.
+function Server.Report(data) end
+
+---What the server sends this run with `task:Send(data)`.
+---
+---Messages that arrive while the run waits are handed over at its next frame, before it goes on.
+---A handler cannot wait. The handlers go when the run ends.
+---@param fn fun(data: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Server.OnMessage(fn) end
+
+---A resource's own threads, and waiting in them.
+---
+---Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the
+---top level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all
+---of them. A thread may run 100,000 instructions between two waits; a loop that never waits is
+---stopped with an error that says so.
+---
+---In an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0
+---waits for the next frame. A run that never waits is stopped.
+---@class Thread
+Thread = {}
+
+---Pauses this thread.
+---@param ms? integer Milliseconds; 0 or nothing waits for the next tick.
+function Thread.Wait(ms) end
+
+---Calls a function after a delay, or every so often.
+---
+---The function runs as a thread. A timer counts as one of the resource's threads, of which it has
+---at most 128.
+---
+---In an in-game function only `Timer.Now` is there.
+---@class Timer
+local Timer_methods = {}
+
+---Calls a function after a delay, or every so often.
+---@class romevi.class.Timer
+Timer = {}
+
+---Milliseconds since the server started; in an in-game function, the game's timer.
+---@return integer
+function Timer.Now() end
+
+---2 numbers: x, y.
+---
+---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+---`Vector2(1.0, 1.0)`.
+---@class Vector2
+---@field x number Its x.
+---@field y number Its y.
+---@operator add(Vector2): Vector2
+---@operator sub(Vector2): Vector2
+---@operator mul(number): Vector2
+---@operator div(number): Vector2
+---@operator unm: Vector2
+local Vector2_methods = {}
+
+---Its length.
+---@return number
+function Vector2_methods:Length() end
+
+---The same direction, length 1.
+---@return Vector2
+function Vector2_methods:Normalized() end
+
+---The distance between two points.
+---@param other Vector2
+---@return number
+function Vector2_methods:Distance(other) end
+
+---The dot product.
+---@param other Vector2
+---@return number
+function Vector2_methods:Dot(other) end
+
+---Its numbers, as separate values.
+---@return number
+---@return number
+function Vector2_methods:Unpack() end
+
+---2 numbers: x, y.
+---@class romevi.class.Vector2
+---@overload fun(x: number, y: number): Vector2
+Vector2 = {}
+
+---3 numbers: x, y, z.
+---
+---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+---`Vector3(1.0, 1.0, 1.0)`.
+---@class Vector3
+---@field x number Its x.
+---@field y number Its y.
+---@field z number Its z.
+---@operator add(Vector3): Vector3
+---@operator sub(Vector3): Vector3
+---@operator mul(number): Vector3
+---@operator div(number): Vector3
+---@operator unm: Vector3
+local Vector3_methods = {}
+
+---Its length.
+---@return number
+function Vector3_methods:Length() end
+
+---The same direction, length 1.
+---@return Vector3
+function Vector3_methods:Normalized() end
+
+---The distance between two points.
+---@param other Vector3
+---@return number
+function Vector3_methods:Distance(other) end
+
+---The dot product.
+---@param other Vector3
+---@return number
+function Vector3_methods:Dot(other) end
+
+---The cross product.
+---@param other Vector3
+---@return Vector3
+function Vector3_methods:Cross(other) end
+
+---Its first two numbers.
+---@return Vector2
+function Vector3_methods:ToVector2() end
+
+---Its numbers, as separate values.
+---@return number
+---@return number
+---@return number
+function Vector3_methods:Unpack() end
+
+---3 numbers: x, y, z.
+---@class romevi.class.Vector3
+---@overload fun(x: number, y: number, z: number): Vector3
+Vector3 = {}
+
+---4 numbers: x, y, z, w.
+---
+---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
+---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
+---`Vector4(1.0, 1.0, 1.0, 1.0)`. `w` is a heading, in degrees, where one follows a position.
+---@class Vector4
+---@field x number Its x.
+---@field y number Its y.
+---@field z number Its z.
+---@field w number Its w.
+---@operator add(Vector4): Vector4
+---@operator sub(Vector4): Vector4
+---@operator mul(number): Vector4
+---@operator div(number): Vector4
+---@operator unm: Vector4
+local Vector4_methods = {}
+
+---Its length.
+---@return number
+function Vector4_methods:Length() end
+
+---The same direction, length 1.
+---@return Vector4
+function Vector4_methods:Normalized() end
+
+---The distance between two points.
+---@param other Vector4
+---@return number
+function Vector4_methods:Distance(other) end
+
+---The dot product.
+---@param other Vector4
+---@return number
+function Vector4_methods:Dot(other) end
+
+---Its first two numbers.
+---@return Vector2
+function Vector4_methods:ToVector2() end
+
+---Its first three numbers.
+---@return Vector3
+function Vector4_methods:ToVector3() end
+
+---Its numbers, as separate values.
+---@return number
+---@return number
+---@return number
+---@return number
+function Vector4_methods:Unpack() end
+
+---4 numbers: x, y, z, w.
+---@class romevi.class.Vector4
+---@overload fun(x: number, y: number, z: number, w: number): Vector4
+Vector4 = {}
 
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2

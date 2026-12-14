@@ -1,6 +1,7 @@
 [[class]]
 name = "Json"
 kind = "group"
+sides = ["server", "ingame"]
 summary = "Values as JSON text, and back."
 
 [[class.function]]

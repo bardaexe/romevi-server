@@ -2097,6 +2097,91 @@ Tying streams 3a to 3d together took these (they replace what the streams above 
   (`Runtime::configure`, `also_configure`). In debug builds, and so in every test, a part that
   replaces another part's name fails the resource's start naming both (`classes::part`).
 
+Stream 3e (natives) took these:
+
+- **Arguments, shared by natives and in-game functions.** A `Player` crosses as
+  `{"player": id}` (a native's argument) or `{"romevi:player": id}` (an in-game function's, at
+  any depth); a `Vehicle`, `Ped`, `Object` or `Pickup` (anything built on `Entity`, read through
+  its public `Id`) as `{"entity": id}` or `{"romevi:entity": id}`; a `Vector3` or `Vector4` as
+  `{x, y, z}`; `Native.Out(kind)` as `{"out": kind}`; a handle as its 32 hex digits (in-game
+  argument: `{"romevi:handle": hex}`), and only to the game it came from. Any other API object
+  raises. A script's own table that uses a `romevi:` key raises. The game turns a player into
+  `PLAYER_PED_ID` in their own game and the ped it shows for them in another; a native naming one
+  the game lacks is not made (the sending form logs it in the game's debug log, the awaiting form
+  raises), an in-game argument arrives as nil.
+- A handle is an opaque table, one per entity and game (per player and guid on the server), so
+  that `==` and table keys work. A native's string results are always entity guids (the table's
+  `const char*` results come back as booleans), so every string result is a handle.
+- The scripting API needs every argument: `prepare_exact` refuses a short call, where the old
+  `InvokeNative` fills the rest with nothing.
+- Only the native's exact current name in its own domain is callable. The error names the
+  closest name in the domain, the domain the native is in, or its current name when an older
+  name or the other spelling was used.
+- The awaiting form's thread ends quietly when the player leaves: the error it raises starts with
+  a marker (`api.Quiet`) that the runtime logs as one debug line instead of an error. Wherever a
+  thread raises it (a hook, a timer, a command), the same.
+- `class.lua` has one option more, `missing = function(key, object)`, which a class may give for
+  names it does not have: `Native.Ped` on the server raises through it.
+- `player.Native`'s type in the reference is `romevi.native.Player`, a name that the generated
+  `natives.lua` declares (the checker accepts names that start with `romevi.native.`). The
+  natives' parameters take `romevi.native.Entity` (a handle, a `Player`, `Ped`, `Vehicle`,
+  `Object` or `Pickup`), so the editor needs the classes of stream 3b for those names.
+- Until stream 3a's `Player` arrives, `api/player.lua` is a stand-in with `Player.Get` and
+  `player.Id` only (a player is there while their game is ready for in-game functions). The
+  merge takes 3a's files of the same names.
+
+Stream 3f (in-game functions) took these:
+
+- `InGameFunction` is a class global. The old `fn:run(player, ...)` still works on its objects
+  (through `missing`) until the old API is deleted; the old prelude no longer defines the global
+  when the class did, and names the new objects too.
+- A run of `fn:Run` or `fn:RunForAll` has bit 62 set in its id. The game then hands the function
+  the new API's values (`Vector3`, handles) and takes its results and reports the same way; the
+  packets do not change. ROME VI's own functions (`player:Preload`, `player:DisableControls`, the
+  key watchers) keep the old values, but their tasks are the new API's.
+- Every run the new API started settles through its `Task`. A run for a player who is not in the
+  server, a player who leaves, and a resource that stops reject the task, and a thread awaiting
+  it ends quietly (`task:Await` raises the quiet marker; `task:Then`'s second function gets the
+  reason). A failure in the game rejects it with the game's message and is also on the console.
+- `task:OnReport` and `group:OnReport` handlers run as threads that may wait. A run's reports
+  reach the server before its end: the game sends a run's reports ahead of its result in the
+  same frame (the old API's runs gain this too).
+- `task:Cancel()` and `group:Cancel()` return false when there was nothing to stop.
+  `group:GetTask(player)` gives the same `Task` each time while the run goes on.
+- `Key.OnPressed` and `Key.OnReleased` start one watcher per key and resource (ROME VI's
+  `romevi:keys`, for everyone) at the first handler; it runs until the resource stops, even when
+  every handler is removed.
+- In a game the class helper runs `class.lua`, `handler.lua`, `hash.lua`, `json.lua`,
+  `vectors.lua` and `ingame/api.lua`, and its record is the reference's `ingame` side. The old
+  in-game globals stay beside them. `Timer` is a class there too, with only `Timer.Now`, so that
+  both sides declare the same kind.
+- In a game `Server.OnMessage(fn)` registers for the running function only; its handlers go when
+  the run ends and cannot wait. `Nui.OnCallback(name, fn)`: the first handler's return value is
+  the answer; it cannot wait. Both return a `Handler`.
+- The in-game `Nui` is described in `ingame/nui.api.toml` as a class of the `ingame` side. When
+  stream 3d's `Nui` arrives, that file becomes an `[[extend]]` of it, and 3d's class gains the
+  `ingame` side.
+- Outside their own files, streams 3e and 3f touched `romevi-client/src/scripts.rs` (an in-game
+  run's API objects are found before the run starts), `classes.rs`, `class.lua`, `failure.rs`,
+  `runtime.rs`, `surface.rs`, the phase-2 class files' tomls (their in-game members),
+  `manifest.api.toml` (a link), and `romevi-api`'s `facts.rs`, `model.rs`, `classes.rs` and
+  `luals.rs`.
+
+Merging streams 3e and 3f with the others took these:
+
+- `Player` is 3a's. `Player.Get(id)` and `api.Player(id)` find a player the resources were told
+  of (listed), not one whose game is ready for in-game functions (`P.fnJoined`, 3e's stand-in): a
+  run or a native for a listed player whose game is not ready yet fails as before.
+  `player.Native` (`natives.lua`), `player:Preload` and `player:DisableControls`
+  (`ingamefunction.lua`) attach with `api.Extend('Player')`, which works before `player.lua`
+  loads.
+- The entity classes are 3b's `Entity`, `Vehicle`, `Ped`, `Object` and `Pickup`, all built on
+  `Entity`, so `api.Is(v, 'Entity')` takes each of them as a native's or a run's argument.
+- There is one `Nui` in the reference: 3d's class has the sides `server` and `ingame`, its
+  members are `side = "server"`, and `ingame/nui.api.toml` is an `[[extend]]` with the in-game
+  members (`Send`, `SetFocus`, `OnCallback` there take no player).
+- `Server.GetSetting` is `side = "server"` and describes the shared world's settings too.
+
 ### 8.4 What is generated
 
 | Output | From | For |

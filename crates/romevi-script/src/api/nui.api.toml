@@ -1,6 +1,7 @@
 [[class]]
 name = "Nui"
 kind = "group"
+sides = ["server", "ingame"]
 summary = "A resource's page in a player's game: messages to it, and its calls to the server."
 description = """
 A resource names its page with `ui_page` in its manifest, and every player's game shows it. The
@@ -8,10 +9,14 @@ server sends the page messages, which its `Nui.onMessage` handler gets, and answ
 `Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.
 
 What a page sends is the player's word: check it on the server before acting on it.
+
+Inside an in-game function the page is the one in that player's game, so its members there take
+no player.
 """
 
 [[class.function]]
 name = "Send"
+side = "server"
 summary = "Sends a player's page a message: its `Nui.onMessage` handler gets `data`."
 description = """
 Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
@@ -27,6 +32,7 @@ see = ["ref:page/onMessage", "ref:function/Nui.SendAll"]
 
 [[class.function]]
 name = "SendAll"
+side = "server"
 summary = "Sends the page of every player here now a message."
 description = "As `Nui.Send`, to everyone in the server's world."
 params = [{ name = "data", type = "any", doc = "What each page's handler gets." }]
@@ -34,6 +40,7 @@ see = ["ref:function/Nui.Send"]
 
 [[class.function]]
 name = "SetFocus"
+side = "server"
 summary = "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game."
 description = """
 While the page has the keyboard the game gets none. The page keeps it until the server gives it
@@ -48,6 +55,7 @@ returns = [{ type = "boolean", doc = "False when the player is not here." }]
 
 [[class.hook]]
 name = "OnCallback"
+side = "server"
 asks = false
 summary = "Answers the page's `Nui.call(name, data)`."
 description = """

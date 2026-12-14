@@ -1,0 +1,278 @@
+-- The scripting API inside an in-game function (5.2): Native, Thread.Wait, Timer.Now, Key,
+-- Nui, Server.Report and Server.OnMessage, and Resource.Name, beside Json, Hash and the vectors
+-- (their own files, which the server runs too). It runs in each resource's Lua state in a
+-- player's game, after class.lua and those files; classes.rs (`load_game`) runs it.
+--
+-- The game's primitives (ingame/game.rs): nativeInvoke(hash, ...) -> true, results... or
+-- false, why; keyCode(key) -> code or nil, why; keyState(which, code); report(data) -> boolean;
+-- currentTask(); onMessage(task, fn); nuiSend(data); nuiFocus(focus, cursor);
+-- nuiCallback(name, fn). The runner calls P.inward and P.outward on what crosses (5.4), and
+-- P.runEnded(task) when a run ends.
+local api, P = ...
+local type, select, next, ipairs, tostring, setmetatable, rawequal, error = type, select, next,
+    ipairs, tostring, setmetatable, rawequal, error
+local pack, unpack, mathtype = table.pack, table.unpack, math.type
+
+-- Handles: the game's own values for its entities, one per entity, so that == works.
+local HANDLE = { __name = 'handle' }
+local guids = setmetatable({}, { __mode = 'k' })   -- handle -> guid
+local byGuid = setmetatable({}, { __mode = 'v' })  -- guid -> handle
+HANDLE.__tostring = function(handle) return 'Handle ' .. guids[handle] end
+HANDLE.__index = function()
+    api.Fail("a handle is the game's own value for an entity: give it to a native")
+end
+HANDLE.__newindex = HANDLE.__index
+
+local function handle(guid)
+    local found = byGuid[guid]
+    if not found then
+        found = setmetatable({}, HANDLE)
+        guids[found] = guid
+        byGuid[guid] = found
+    end
+    return found
+end
+
+-- What crosses from the server (arguments, Server.OnMessage data, page calls): a handle the
+-- game made of an API object, and vectors.
+local function inward(value, depth)
+    if type(value) ~= 'table' or depth > 32 or api.ClassOf(value) then return value end
+    local guid = value['romevi:handle']
+    if type(guid) == 'string' and next(value, next(value)) == nil then return handle(guid) end
+    local x, y, z, w = value.x, value.y, value.z, value.w
+    if type(x) == 'number' and type(y) == 'number' then
+        local count = 0
+        for _ in next, value do count = count + 1 end
+        if count == 2 then return api.Vector(2, x, y) end
+        if count == 3 and type(z) == 'number' then return api.Vector(3, x, y, z) end
+        if count == 4 and type(z) == 'number' and type(w) == 'number' then
+            return api.Vector(4, x, y, z, w)
+        end
+    end
+    local copy = {}
+    for k, v in next, value do copy[k] = inward(v, depth + 1) end
+    return copy
+end
+
+-- What crosses to the server (results, Server.Report, the page): JSON's values and vectors.
+local function outward(value, where, depth, seen)
+    local kind = type(value)
+    if kind == 'table' then
+        if guids[value] then
+            api.Fail("%s: a handle means nothing outside this game; send what you need of it, such as a position", where)
+        end
+        local name = api.ClassOf(value)
+        if name then
+            local convert = api.ToJson[name]
+            if convert then return convert(value) end
+            api.Fail('%s: a %s cannot be sent', where, name)
+        end
+        if depth > 32 then api.Fail('%s: tables nest more than 32 deep', where) end
+        if seen[value] then api.Fail('%s: a table that contains itself cannot be sent', where) end
+        seen[value] = true
+        local copy = {}
+        for k, v in next, value do
+            copy[outward(k, where, depth + 1, seen)] = outward(v, where, depth + 1, seen)
+        end
+        seen[value] = nil
+        return copy
+    elseif kind == 'function' or kind == 'thread' or kind == 'userdata' then
+        api.Fail('%s: a %s cannot be sent', where, kind)
+    end
+    return value
+end
+
+function P.inward(value) return inward(value, 0) end
+function P.outward(value) return outward(value, "the function's results", 0, {}) end
+
+-- Native (4.6) -----------------------------------------------------------------------------
+
+local OUT = { __name = 'Native.Out' }
+OUT.__tostring = function(out) return ("Native.Out('%s')"):format(tostring(out[1])) end
+local KINDS = { int = true, float = true, bool = true, vector3 = true, entity = true }
+local outs = setmetatable({}, { __mode = 'k' })
+
+local function argument(value, where, index)
+    if type(value) ~= 'table' then return value end
+    local kind = outs[value]
+    if kind then return { out = kind } end
+    local guid = guids[value]
+    if guid then return guid end
+    if api.Is(value, 'Vector3') or api.Is(value, 'Vector4') then
+        return { x = value.x, y = value.y, z = value.z }
+    end
+    local name = api.ClassOf(value)
+    if name then api.Fail('%s: argument %d: a %s cannot be given to a native', where, index, name) end
+    return value
+end
+
+local function result(value)
+    if type(value) == 'string' then return handle(value) end
+    if type(value) == 'table' and type(value.x) == 'number' and type(value.y) == 'number'
+        and type(value.z) == 'number' then
+        return api.Vector(3, value.x, value.y, value.z)
+    end
+    return value
+end
+
+local function call(hash, where, ...)
+    local n = select('#', ...)
+    local args = { ... }
+    for i = 1, n do args[i] = argument(args[i], where, i) end
+    local answer = pack(P.nativeInvoke(hash, unpack(args, 1, n)))
+    if not answer[1] then api.Fail('%s', answer[2]) end
+    for i = 2, answer.n do answer[i] = result(answer[i]) end
+    return unpack(answer, 2, answer.n)
+end
+
+local domains = {}
+
+local function domain(name)
+    local found = domains[name]
+    if found then return found end
+    local functions = {}
+    local view = {}
+    setmetatable(view, {
+        __index = function(_, key)
+            if type(key) ~= 'string' then api.Fail('Native.%s has no %s', name, tostring(key)) end
+            local fn = functions[key]
+            if fn then return fn end
+            local hash, native = P.nativeFind(name, key)
+            if not hash then api.Fail('%s', native) end
+            local where = 'Native.' .. name .. '.' .. native
+            fn = function(...)
+                if rawequal((...), view) then
+                    api.Fail('%s: natives are called with a dot: %s(...)', where, where)
+                end
+                return call(hash, native, ...)
+            end
+            functions[key] = fn
+            return fn
+        end,
+        __newindex = function() api.Fail('Native.%s cannot be changed', name) end,
+        __tostring = function() return 'Native.' .. name end,
+    })
+    domains[name] = view
+    return view
+end
+
+local Native = api.Group('Native', {
+    missing = function(key)
+        if type(key) ~= 'string' or key:lower() == 'out' then return nil end
+        if P.nativeDomain(key) then return domain(key) end
+        api.Fail('%s', P.noDomain(key))
+    end,
+})
+
+Native:Function('Out', function(kind)
+    if kind == nil then kind = 'int' end
+    if mathtype(kind) == 'float' and kind == math.floor(kind) then kind = math.tointeger(kind) end
+    if not (KINDS[kind] or (mathtype(kind) == 'integer' and kind >= 1 and kind <= 32)) then
+        api.Fail("Native.Out: argument 1 (kind) must be 'int', 'float', 'bool', 'vector3', 'entity' or a number of cells from 1 to 32, not %s", tostring(kind))
+    end
+    local out = setmetatable({ kind }, OUT)
+    outs[out] = kind
+    return out
+end)
+
+-- Thread, Timer, Resource ------------------------------------------------------------------
+
+local Thread = api.Group('Thread')
+
+Thread:Function('Wait', function(ms)
+    ms = api.Arg('Thread.Wait', 1, ms, 'integer?', 'ms') or 0
+    if ms < 0 then api.Fail('Thread.Wait: argument 1 (ms) must be 0 or more, not %d', ms) end
+    api.Wait(ms, 'Thread.Wait')
+end)
+
+-- A class on the server; in a game it has only Now.
+local Timer = api.Class('Timer', { var = 'timer' })
+Timer:Function('Now', function() return P.now() end)
+
+local Resource = api.Group('Resource')
+Resource:Property('Name', function() return P.name end)
+
+-- Key (3.28) -------------------------------------------------------------------------------
+
+local Key = api.Group('Key')
+
+local function key(where, value)
+    local code, why = P.keyCode(value)
+    if not code then api.Fail('%s: %s', where, why) end
+    return code
+end
+
+Key:Function('IsDown', function(value) return P.keyState(0, key('Key.IsDown', value)) end)
+Key:Function('WasPressed', function(value) return P.keyState(1, key('Key.WasPressed', value)) end)
+Key:Function('WasReleased', function(value) return P.keyState(2, key('Key.WasReleased', value)) end)
+
+-- Server (5.3) -----------------------------------------------------------------------------
+
+local Server = api.Group('Server')
+
+local function current(where)
+    local task = P.currentTask()
+    if not task then api.Fail("%s works inside an in-game function's run", where) end
+    return task
+end
+
+Server:Function('Report', function(data)
+    current('Server.Report')
+    return P.report(outward(data, 'Server.Report', 0, {}))
+end)
+
+-- A run's messages go to the handlers it registered; they cannot wait.
+local function deliver(task, data)
+    local spec = P.hooks['Server.OnMessage ' .. task]
+    if not spec then return end
+    data = inward(data, 0)
+    for _, entry in ipairs(spec.entries) do
+        if not entry.removed then entry.fn(data) end
+    end
+end
+
+Server:Hook('OnMessage', {
+    key = function()
+        local task = current('Server.OnMessage')
+        P.onMessage(task, function(data) deliver(task, data) end)
+        return tostring(task)
+    end,
+})
+
+function P.runEnded(task)
+    api.UnlistenAll('Server.OnMessage ' .. tostring(task))
+end
+
+-- Nui (3.26) -------------------------------------------------------------------------------
+
+local Nui = api.Group('Nui')
+
+Nui:Function('Send', function(data)
+    P.nuiSend(outward(data, 'Nui.Send', 0, {}))
+end)
+
+Nui:Function('SetFocus', function(focus, cursor)
+    api.Arg('Nui.SetFocus', 1, focus, 'boolean', 'focus')
+    api.Arg('Nui.SetFocus', 2, cursor, 'boolean?', 'cursor')
+    P.nuiFocus(focus, cursor == true)
+end)
+
+-- The page's call `name`: the first handler's answer.
+local function answer(name, body, reply)
+    local spec = P.hooks['Nui.OnCallback ' .. name]
+    for _, entry in ipairs(spec and spec.entries or {}) do
+        if not entry.removed then
+            reply(outward(entry.fn(inward(body, 0)), 'Nui.OnCallback', 0, {}))
+            return
+        end
+    end
+    reply(nil)
+end
+
+Nui:Hook('OnCallback', {
+    key = function(name)
+        api.Arg('Nui.OnCallback', 1, name, 'string', 'name')
+        P.nuiCallback(name, function(body, reply) answer(name, body, reply) end)
+        return name
+    end,
+})

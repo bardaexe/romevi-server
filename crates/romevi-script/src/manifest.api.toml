@@ -81,4 +81,4 @@ takes = "list"
 summary = "Refused unless `legacy_client_scripts 'yes'`: ROME VI resources run on the server, which tells each player's game what to do."
 description = "With `legacy_client_scripts 'yes'`, the FiveM-style client scripts run in each player's game, in this order."
 example = "client_scripts { 'client/main.lua' }"
-see = ["ref:manifest/legacy_client_scripts", "ref:function/InGameFunction"]
+see = ["ref:manifest/legacy_client_scripts", "ref:class/InGameFunction"]

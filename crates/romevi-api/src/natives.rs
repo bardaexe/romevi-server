@@ -85,6 +85,7 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                 id: format!("ref:native/{}", native.name),
                 name: native.name.to_owned(),
                 namespace: native.namespace.to_owned(),
+                domain: natives::domain_name(native.namespace),
                 hash: format!("0x{:016X}", native.hash),
                 params: native
                     .parameters

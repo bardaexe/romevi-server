@@ -160,6 +160,15 @@ impl Runner {
         crate::surface::list(&space.resource.vm.lua)
     }
 
+    /// What the class helper recorded in `resource`'s space here (`crate::surface`).
+    pub(crate) fn records(
+        &mut self,
+        resource: &str,
+    ) -> mlua::Result<Vec<crate::surface::ClassRecord>> {
+        let space = self.space(resource).map_err(mlua::Error::runtime)?;
+        crate::classes::record(&space.resource.vm.lua)
+    }
+
     /// The space of `resource`, made the first time it is needed.
     fn space(&mut self, resource: &str) -> Result<&mut Space, String> {
         if !self.spaces.contains_key(resource) {
@@ -220,6 +229,10 @@ impl Runner {
             .load(BUILT_INS)
             .set_name("=romevi")
             .eval::<BTreeMap<String, Function>>()?;
+        // The scripting API (5.2), beside the old globals until those are deleted.
+        let p = crate::classes::install_game(&resource, name)?;
+        self.install_api(&p, &shared, &resource, name)?;
+        crate::classes::load_game(&resource)?;
         Ok(Space {
             resource,
             shared,
@@ -289,6 +302,91 @@ impl Runner {
                 shared.packets.push(ToServer::Report { task, data });
                 Ok(true)
             })?,
+        )
+    }
+
+    /// The game's primitives of the in-game API (`ingame/api.lua` says what each does).
+    fn install_api(
+        &self,
+        p: &mlua::Table,
+        shared: &Arc<Mutex<Shared>>,
+        resource: &Resource,
+        name: &str,
+    ) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
+        let globals = lua.globals();
+        let (game, owner) = (self.game.clone(), name.to_owned());
+        p.set(
+            "nativeInvoke",
+            lua.create_function(move |lua, (hash, args): (i64, MultiValue)| {
+                let fail = |why: String| -> mlua::Result<MultiValue> {
+                    Ok(MultiValue::from_iter([
+                        Value::Boolean(false),
+                        Value::String(lua.create_string(why)?),
+                    ]))
+                };
+                let (native, wire) = match crate::natives::wire(lua, hash, args) {
+                    Ok(found) => found,
+                    Err(why) => return fail(why),
+                };
+                let Some(game) = &game else {
+                    return fail(format!("{}: natives do not run here", native.name));
+                };
+                match game.invoke(&owner, native.hash, wire) {
+                    Ok(results) => {
+                        let mut values = MultiValue::from_iter([Value::Boolean(true)]);
+                        for value in &results {
+                            values.push_back(crate::api::to_lua(lua, value)?);
+                        }
+                        Ok(values)
+                    }
+                    // The game's own reasons name the native already.
+                    Err(error) if error.starts_with(&format!("{}:", native.name)) => fail(error),
+                    Err(error) => fail(format!("{}: {error}", native.name)),
+                }
+            })?,
+        )?;
+        p.set(
+            "keyCode",
+            lua.create_function(|_, key: Value| {
+                Ok(match keys::from_lua(&key) {
+                    Ok(code) => (Some(code), None),
+                    Err(error) => (None, Some(crate::failure::message(&error))),
+                })
+            })?,
+        )?;
+        let state = Arc::clone(&self.keys);
+        p.set(
+            "keyState",
+            lua.create_function(move |_, (which, code): (u8, u32)| {
+                let keys = locked(&state)?;
+                let list = match which {
+                    0 => &keys.held,
+                    1 => &keys.pressed,
+                    _ => &keys.released,
+                };
+                Ok(list.iter().any(|got| same_key(code, *got)))
+            })?,
+        )?;
+        p.set("report", globals.get::<Function>("Report")?)?;
+        let current = Arc::clone(shared);
+        p.set(
+            "currentTask",
+            lua.create_function(move |_, ()| Ok(locked(&current)?.current))?,
+        )?;
+        let on = Arc::clone(shared);
+        p.set(
+            "onMessage",
+            lua.create_function(move |_, (task, handler): (u64, Function)| {
+                locked(&on)?.handlers.insert(task, handler);
+                Ok(())
+            })?,
+        )?;
+        p.set("nuiSend", globals.get::<Function>("SendNUIMessage")?)?;
+        p.set("nuiFocus", globals.get::<Function>("SetNuiFocus")?)?;
+        p.set(
+            "nuiCallback",
+            globals.get::<Function>("RegisterNUICallback")?,
         )
     }
 
@@ -438,11 +536,10 @@ impl Runner {
 
     /// `fn.cancel`: stop a run; nothing is answered.
     pub fn cancel(&mut self, resource: &str, task: u64) {
-        if let Some(space) = self.spaces.get_mut(resource) {
-            space.runs.remove(&task);
-            if let Ok(mut shared) = space.shared.lock() {
-                shared.handlers.remove(&task);
-            }
+        if let Some(space) = self.spaces.get_mut(resource)
+            && space.runs.remove(&task).is_some()
+        {
+            space.ended(task);
         }
     }
 
@@ -587,8 +684,10 @@ impl Space {
             let outcome = self.turn(task, now);
             if let Some(outcome) = outcome {
                 self.runs.remove(&task);
+                self.ended(task);
+                // What the run reported goes first: the server forgets a run once it ended.
                 if let Ok(mut shared) = self.shared.lock() {
-                    shared.handlers.remove(&task);
+                    packets.append(&mut shared.packets);
                 }
                 packets.push(match outcome {
                     Ok(results) => ToServer::Done { task, results },
@@ -615,10 +714,15 @@ impl Space {
                     let handled = (|| {
                         let thread = lua.create_thread(handler.clone())?;
                         self.set_current(Some(task));
+                        let data = if task & super::MODERN == 0 {
+                            to_lua(&lua, &message)?
+                        } else {
+                            crate::api::to_lua(&lua, &message)?
+                        };
                         let result = self
                             .resource
                             .vm
-                            .resume(&thread, MultiValue::from_iter([to_lua(&lua, &message)?]));
+                            .resume(&thread, MultiValue::from_iter([data]));
                         self.set_current(None);
                         result?;
                         if thread.status() == ThreadStatus::Resumable {
@@ -636,10 +740,11 @@ impl Space {
         if run.due > now {
             return None;
         }
-        let args = match run.args.take() {
+        let args = run.args.take();
+        let args = match args {
             Some(args) => match args
                 .iter()
-                .map(|value| to_lua(&lua, value))
+                .map(|value| self.arriving(task, value))
                 .collect::<mlua::Result<MultiValue>>()
             {
                 Ok(args) => args,
@@ -647,7 +752,7 @@ impl Space {
             },
             None => MultiValue::new(),
         };
-        let thread = run.thread.clone();
+        let thread = self.runs.get(&task).map(|run| run.thread.clone())?;
         self.set_current(Some(task));
         let result = self.resource.vm.resume(&thread, args);
         self.set_current(None);
@@ -669,7 +774,7 @@ impl Space {
                 }
             }
             Ok(values) => Some(
-                super::to_json(&lua, values)
+                self.leaving(task, values)
                     .map_err(|error| format!("its results cannot be sent: {}", describe(&error)))
                     .and_then(|results| {
                         let size = serde_json::to_vec(&results).map_or(usize::MAX, |b| b.len());
@@ -682,6 +787,49 @@ impl Space {
             ),
             Err(error) => Some(Err(describe(&error))),
         }
+    }
+
+    /// Run `task` is over: its message handlers go.
+    fn ended(&self, task: u64) {
+        if let Ok(mut shared) = self.shared.lock() {
+            shared.handlers.remove(&task);
+        }
+        let lua = &self.resource.vm.lua;
+        if let Ok(p) = crate::classes::primitives(lua)
+            && let Ok(Some(ended)) = p.get::<Option<Function>>("runEnded")
+            && let Ok(thread) = lua.create_thread(ended)
+        {
+            let _ = self.resource.vm.resume(
+                &thread,
+                MultiValue::from_iter([Value::Integer(task as i64)]),
+            );
+        }
+    }
+
+    /// A value from the server as the run's code sees it: the scripting API's (`P.inward`:
+    /// vectors, handles) for a run of `fn:Run`, the old API's otherwise.
+    fn arriving(&self, task: u64, value: &serde_json::Value) -> mlua::Result<Value> {
+        let lua = &self.resource.vm.lua;
+        if task & super::MODERN == 0 {
+            return to_lua(lua, value);
+        }
+        let plain = crate::api::to_lua(lua, value)?;
+        let inward: Function = crate::classes::primitives(lua)?.get("inward")?;
+        inward.call(plain)
+    }
+
+    /// What a run returned, as JSON: the scripting API's values go through `P.outward`, which
+    /// refuses handles.
+    fn leaving(&self, task: u64, values: MultiValue) -> mlua::Result<Vec<serde_json::Value>> {
+        let lua = &self.resource.vm.lua;
+        if task & super::MODERN == 0 {
+            return super::to_json(lua, values);
+        }
+        let outward: Function = crate::classes::primitives(lua)?.get("outward")?;
+        values
+            .into_iter()
+            .map(|value| lua.from_value(outward.call::<Value>(value)?))
+            .collect()
     }
 
     fn set_current(&self, task: Option<u64>) {

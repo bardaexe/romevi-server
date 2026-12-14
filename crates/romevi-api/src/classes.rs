@@ -652,7 +652,8 @@ fn check_type(
         Err(why) => problems.add(format!("{}: type `{text}` does not read: {why}", place())),
         Ok(names) => {
             for name in names {
-                if !known.contains(&name) {
+                // natives.lua declares the natives' own types (4.7).
+                if !known.contains(&name) && !name.starts_with("romevi.native.") {
                     problems.add(format!(
                         "{}: type `{text}` names `{name}`, which is no basic type, class or shape",
                         place()

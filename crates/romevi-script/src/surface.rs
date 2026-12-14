@@ -93,10 +93,21 @@ pub(crate) fn list(lua: &Lua) -> mlua::Result<Vec<Global>> {
     let mut list = Vec::new();
     for (name, value) in members(&lua.globals())? {
         if let Some((_, class)) = HANDLES.iter().find(|(global, _)| *global == name) {
-            if let Value::Table(handle) = &value
-                && let Some(meta) = handle.metatable()
-                && let Ok(Value::Table(methods)) = meta.raw_get::<Value>("__index")
-            {
+            // The scripting API's InGameFunction keeps the old `run` (ingame/server.rs).
+            let legacy = (*class == "InGameFunction")
+                .then(|| {
+                    lua.named_registry_value::<Option<Table>>(crate::ingame::server::LEGACY_HANDLE)
+                })
+                .transpose()?
+                .flatten();
+            let methods = match (&value, legacy) {
+                (_, Some(legacy)) => Some(legacy),
+                (Value::Table(handle), None) => handle
+                    .metatable()
+                    .and_then(|meta| meta.raw_get::<Option<Table>>("__index").ok().flatten()),
+                _ => None,
+            };
+            if let Some(methods) = methods {
                 for (method, value) in members(&methods)? {
                     if !method.starts_with("__") {
                         list.push(Global {
@@ -191,6 +202,11 @@ pub fn legacy_client() -> mlua::Result<Vec<Global>> {
 /// used, so they are not among these.
 pub fn in_game() -> mlua::Result<Vec<Global>> {
     crate::ingame::Runner::new(Some(Arc::new(NoGame))).surface(PROBE)
+}
+
+/// The classes of the in-game API, as the class helper recorded them in a player's game (5.2).
+pub fn in_game_records() -> mlua::Result<Vec<ClassRecord>> {
+    crate::ingame::Runner::new(Some(Arc::new(NoGame))).records(PROBE)
 }
 
 impl Runtime {

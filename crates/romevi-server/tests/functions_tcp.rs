@@ -44,14 +44,48 @@ RegisterCommand('hud', function(_, args)
 end, true)
 "#;
 
+/// The scripting API's way: `fn:Run`, a task's messages and reports, and a key watched in every
+/// game. What the games answer comes back as natives the test can see.
+const MODERN: &str = r#"
+local Show = InGameFunction(function(player, at)
+    Server.OnMessage(function(data) Server.Report(data) end)
+    Thread.Wait(0)
+    return at
+end)
+Key.OnPressed('E', function(player)
+    Thread.Wait(10)
+    player.Native.Entity.SET_ENTITY_HEADING(player, 5)
+end)
+Command.Register('show', function(_, args)
+    local player = Player.Get(tonumber(args[1]))
+    local task = Show:Run(player, player, Vector3(1, 2, 3))
+    task:OnReport(function(data)
+        Thread.Wait(10)
+        player.Native.Entity.SET_ENTITY_HEADING(player, data.n)
+    end)
+    task:Send({ n = 7 })
+    local at = task:Await()
+    player.Native.Entity.SET_ENTITY_HEADING(player, at.z)
+end, { restricted = true })
+"#;
+
 impl Fixture {
     fn start() -> Self {
-        let root =
-            std::env::temp_dir().join(format!("romevi-functions-tcp-{}", std::process::id()));
+        Self::with(SCRIPT)
+    }
+
+    fn with(script: &str) -> Self {
+        // One folder per fixture: the tests of this file run at the same time.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "romevi-functions-tcp-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
         std::fs::write(game.join("manifest.lua"), "server_script 'server.lua'").unwrap();
-        std::fs::write(game.join("server.lua"), SCRIPT).unwrap();
+        std::fs::write(game.join("server.lua"), script).unwrap();
         let server = Server::bind(ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
             capacity: 4,
@@ -209,4 +243,80 @@ fn a_server_script_runs_in_game_functions_and_hears_what_the_games_answer() {
     })
     .unwrap();
     assert_eq!(heading(&packets(&heard_a)[0]), -1.0);
+}
+
+#[test]
+fn the_scripting_api_runs_a_function_and_hears_its_reports_its_result_and_keys() {
+    let mut fixture = Fixture::with(MODERN);
+    let mut a = Connection::join(fixture.address, "alice", "").unwrap();
+    let heard_a = a.listen().unwrap();
+    let me = a.player_id.get();
+
+    // At join: the definition, then the key's watcher (ROME VI's own function) for everyone.
+    let joined = packets(&heard_a);
+    let keys = joined
+        .iter()
+        .find_map(|packet| match packet {
+            ToClient::Run {
+                task,
+                function,
+                args,
+                ..
+            } if function == "romevi:keys" => {
+                assert_eq!(args, &[json!({ "key": 0x45 })]);
+                Some(*task)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{joined:?}"));
+
+    // A run of the scripting API: its id says so, the player goes as itself for the game to
+    // find, a vector as its fields; the message follows it.
+    writeln!(fixture.console, "show {me}").unwrap();
+    let ran = packets(&heard_a);
+    let task = match ran.as_slice() {
+        [
+            ToClient::Run { task, args, .. },
+            ToClient::Send { task: to, data, .. },
+        ] => {
+            assert_eq!(*task & (1 << 62), 1 << 62);
+            assert_eq!(
+                args,
+                &[
+                    json!({ "romevi:player": me }),
+                    json!({ "x": 1.0, "y": 2.0, "z": 3.0 })
+                ]
+            );
+            assert_eq!((*to, data), (*task, &json!({ "n": 7 })));
+            *task
+        }
+        other => panic!("{other:?}"),
+    };
+    // The report reaches a handler that waits; then the result, a Vector3 again.
+    a.push(&ToServer::Report {
+        task,
+        data: json!({ "n": 7 }),
+    })
+    .unwrap();
+    let said = packets(&heard_a);
+    match said.as_slice() {
+        [ToClient::Native { args, .. }] => {
+            assert_eq!(args, &[json!({ "player": me }), json!(7.0)]);
+        }
+        other => panic!("{other:?}"),
+    }
+    a.push(&ToServer::Done {
+        task,
+        results: vec![json!({ "x": 1.0, "y": 2.0, "z": 3.0 })],
+    })
+    .unwrap();
+    assert_eq!(heading(&packets(&heard_a)[0]), 3.0);
+
+    // The key: the watcher reports a press; the hook's handler waits, then answers.
+    a.push(&ToServer::Report {
+        task: keys,
+        data: json!(true),
+    })
+    .unwrap();
+    assert_eq!(heading(&packets(&heard_a)[0]), 5.0);
 }

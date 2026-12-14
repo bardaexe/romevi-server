@@ -122,6 +122,13 @@
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 ---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
 
+---What `player:Preload` loads.
+---@class PreloadOptions
+---@field models? (string|integer)[] Models, by name or 64-bit key.
+---@field animDicts? (string|integer)[] Animation dictionaries, by name or hash.
+---@field collision? Vector3 A position whose collision to load.
+---@field timeout? integer Milliseconds before it fails; 10000 when left out.
+
 ---What `player:GetProfile` gets: the fields shared, and those refused.
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
@@ -709,6 +716,47 @@ function Http.Post(url, body, headers) end
 ---@return Promise # Resolves with an `HttpResponse`; never rejects.
 function Http.Request(options) end
 
+---Code of the resource that runs in players' games.
+---
+---For what must happen in a player's game frame by frame: a HUD, a marker, a key. Make one only
+---while the resource loads, at the top of a server script, and only of a function written in the
+---resource's scripts: its text is what the games get. The function cannot use a local variable of
+---the server script; one that does is refused when the resource starts, naming the variable, so
+---pass values as arguments.
+---
+---In the game it runs as a thread and sees only the in-game API: `Native`, `Thread.Wait`,
+---`Timer.Now`, `Key`, `Nui`, `Server.Report` and `Server.OnMessage`, `Json`, `Hash`, the vectors,
+---`Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or
+---network: those are the server's. A run that never calls `Thread.Wait` is stopped.
+---
+---Arguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,
+---`Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's
+---handle for it, ready for natives (a player as their ped there), or as nil when the game does not
+---have it. A handle does not cross back: one in a result or a report is an error. A resource
+---defines at most 256 in-game functions, of 64 KiB each and 1 MiB together, and has at most 64 runs
+---going in one game and 4096 in all.
+---@class InGameFunction
+local InGameFunction_methods = {}
+
+---Runs it in one player's game, as a thread there, with these arguments.
+---
+---The task fails at once when the player is not in the server, and when the player leaves while it
+---runs; a thread awaiting it then ends quietly.
+---@param player Player|integer The player, or their id.
+---@param ... any The function's arguments.
+---@return Task
+function InGameFunction_methods:Run(player, ...) end
+
+---Runs it in every player's game, and in the game of each player who joins later.
+---@param ... any The function's arguments.
+---@return TaskGroup
+function InGameFunction_methods:RunForAll(...) end
+
+---Code of the resource that runs in players' games.
+---@class romevi.class.InGameFunction
+---@overload fun(fn: function): InGameFunction
+InGameFunction = {}
+
 ---Values as JSON text, and back.
 ---@class Json
 Json = {}
@@ -728,6 +776,63 @@ function Json.Encode(value) end
 ---@return any
 function Json.Decode(text) end
 
+---The keys of a player's keyboard and mouse.
+---
+---A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
+---`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
+---(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard
+---or the game is not in front.
+---
+---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
+---in the game of each player who joins later. In an in-game function, `Key.IsDown`,
+---`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---@class Key
+Key = {}
+
+---A player pressed the key.
+---@param key string|integer The key.
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Key.OnPressed(key, fn) end
+
+---A player let the key go.
+---@param key string|integer The key.
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Key.OnReleased(key, fn) end
+
+---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
+---
+---A native is one of the game's script functions, called by the game's name for it in one of 58
+---domains: `Native.Ped.SET_PED_ARMOUR`, `Native.Entity.GET_ENTITY_COORDS`. A domain is one of the
+---game's namespaces, its first letter upper case and the rest lower case. Only a native's one
+---current name can be called; a wrong name raises an error that names the closest one, or the
+---domain the native is in.
+---
+---Inside an in-game function `Native.<Domain>.<NAME>(...)` runs in that game, in the frame, and
+---returns the result. On the server the global `Native` has only `Native.Out`: a native runs in one
+---player's game, so it hangs off the player, as `player.Native.<Domain>.<NAME>(...)`.
+---
+---Arguments are checked against the native's signature before anything runs or is sent: a wrong
+---count or type raises. A number or a boolean is given as itself; a hash as the number or the name
+---it is the hash of; a model key as the number or the model's name; a position as a `Vector3`. For
+---an entity, give a handle a native of the same game returned, or an API object: a `Vehicle`, `Ped`,
+---`Object` or `Pickup` is that game's entity for the shared one, and a `Player` is that player's ped
+---in that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an
+---entity: the game's own value for it, which means something only in that game while the entity
+---lives, and which can be given back to that game's natives.
+---@class Native
+Native = {}
+
+---Room for a native to write into, given in place of a parameter it fills.
+---
+---What the native wrote comes back after its own result, in the order of the parameters. `kind` is
+---`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a
+---number of 8-byte cells from 1 to 32 (a list of whole numbers comes back).
+---@param kind? 'int'|'float'|'bool'|'vector3'|'entity'|integer What the native writes; 'int' when left out.
+---@return romevi.native.Out
+function Native.Out(kind) end
+
 ---A resource's page in a player's game: messages to it, and its calls to the server.
 ---
 ---A resource names its page with `ui_page` in its manifest, and every player's game shows it. The
@@ -735,6 +840,9 @@ function Json.Decode(text) end
 ---`Nui.call(name, data)` with `Nui.OnCallback`. Messages and answers travel as JSON.
 ---
 ---What a page sends is the player's word: check it on the server before acting on it.
+---
+---Inside an in-game function the page is the one in that player's game, so its members there take
+---no player.
 ---@class Nui
 Nui = {}
 
@@ -1140,6 +1248,7 @@ function Pickup.OnRespawned(fn) end
 ---@field Id integer The server's id for this player.
 ---@field Name string Their name.
 ---@field Account string? Their portal account (`account:3f2a-77`): the same on every server and across name changes.
+---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
 local Player_methods = {}
 
 ---Whether they are still on the server.
@@ -1282,6 +1391,20 @@ function Player_methods:GetTeam() end
 ---@return boolean
 ---@return reason?
 function Player_methods:SetOnFire(owner) end
+
+---Loads in the player's game what is about to be used.
+---
+---The task ends when everything is loaded, and fails after the timeout, naming what did not load,
+---or at once for a model or dictionary the game does not have.
+---@param what PreloadOptions What to load.
+---@return Task
+function Player_methods:Preload(what) end
+
+---Disables game controls in the player's game, every frame, until `task:Cancel()`.
+---@param controls (string|integer)[] The controls, by name or hash.
+---@param pad? integer The pad; 0 when left out.
+---@return Task
+function Player_methods:DisableControls(controls, pad) end
 
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---
@@ -1457,6 +1580,8 @@ function RelationshipGroup.Get(name) end
 ---can be called back, and promises arrive as promises of the other side. An export runs in the
 ---caller's thread, so it may wait, and the caller waits with it. Name the resources you import
 ---under `dependencies` in the manifest so they start first.
+---
+---In an in-game function only `Resource.Name` is there.
 ---@class Resource
 ---@field Name string This resource's name.
 Resource = {}
@@ -1498,7 +1623,10 @@ function Resource.OnStarted(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Resource.OnStopping(fn) end
 
----The server's settings, and its tick.
+---The server's settings and its tick; in an in-game function, the way to and from the server.
+---
+---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
+---carry values between the run in the player's game and its `Task` on the server.
 ---@class Server
 Server = {}
 
@@ -1575,12 +1703,74 @@ function Streets.SetModelAllowed(model, allowed) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Streets.OnProposed(fn) end
 
+---One run of an in-game function in one player's game: a promise that can also be sent messages and cancelled.
+---
+---It resolves with what the function returned and rejects with its error, or with why the run
+---ended: the player left, the resource stopped, or it was cancelled. A run that failed in the game
+---is said on the console too.
+---@class Task : Promise
+---@field Player Player? The player whose game runs it; nil once they left.
+local Task_methods = {}
+
+---Waits until the function ends in the game; returns what it returned.
+---
+---Raises the function's error when it failed. When the player left or the resource stopped, the
+---waiting thread ends quietly, with one line in the debug log.
+---@return any ___ # What the function returned.
+function Task_methods:Await() end
+
+---`fn(data)` gets each `Server.Report(data)` of the run.
+---
+---Each call runs as a thread, so it may wait.
+---@param fn fun(data: any) The handler.
+---@return Task
+function Task_methods:OnReport(fn) end
+
+---Hands the running function `data`: its `Server.OnMessage` handlers get it.
+---
+---As JSON, like the arguments. Nothing is sent once the run ended.
+---@param data any What to send.
+---@return Task
+function Task_methods:Send(data) end
+
+---Stops the run in the game; the task rejects with 'cancelled'.
+---@return boolean # False when it had ended already.
+function Task_methods:Cancel() end
+
+---The runs of one in-game function in everyone's games, now and later. It has no end.
+---@class TaskGroup
+local TaskGroup_methods = {}
+
+---`fn(player, data)` gets each report of the runs, with the player it came from.
+---
+---Each call runs as a thread, so it may wait.
+---@param fn fun(player: Player, data: any) The handler.
+---@return TaskGroup
+function TaskGroup_methods:OnReport(fn) end
+
+---Sends `data` to every run.
+---@param data any What to send.
+---@return TaskGroup
+function TaskGroup_methods:Send(data) end
+
+---Stops every run, and stops starting it for players who join.
+---@return boolean # False when it was cancelled already.
+function TaskGroup_methods:Cancel() end
+
+---The run in one player's game, or nil when there is none.
+---@param player Player|integer The player, or their id.
+---@return Task?
+function TaskGroup_methods:GetTask(player) end
+
 ---A resource's own threads, and waiting in them.
 ---
 ---Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the
 ---top level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all
 ---of them. A thread may run 100,000 instructions between two waits; a loop that never waits is
 ---stopped with an error that says so.
+---
+---In an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0
+---waits for the next frame. A run that never waits is stopped.
 ---@class Thread
 Thread = {}
 
@@ -1599,6 +1789,8 @@ function Thread.Wait(ms) end
 ---
 ---The function runs as a thread. A timer counts as one of the resource's threads, of which it has
 ---at most 128.
+---
+---In an in-game function only `Timer.Now` is there.
 ---@class Timer
 local Timer_methods = {}
 
@@ -1631,7 +1823,7 @@ function Timer.After(ms, fn) end
 ---@return Timer
 function Timer.Every(ms, fn) end
 
----Milliseconds since the server started.
+---Milliseconds since the server started; in an in-game function, the game's timer.
 ---@return integer
 function Timer.Now() end
 
@@ -1986,8 +2178,9 @@ function World.OnFire(fn) end
 
 ---What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`.
 ---
----Calling it directly is an error. Inside another in-game function of the same resource it is
----called by the global name that holds it on the server.
+---The old way to run an in-game function, kept until the old API is deleted: `fn:Run(player, ...)`
+---and `fn:RunForAll(...)` are the new one. Calling it directly is an error. Inside another in-game
+---function of the same resource it is called by the global name that holds it on the server.
 ---@class InGameFunction
 local InGameFunction_class = {}
 
@@ -2819,40 +3012,6 @@ function GetVehiclePedIsIn(player, lastVehicle) end
 ---@param isHidden? boolean Ignored (FiveM).
 ---@param forceInHand? boolean Ignored (FiveM).
 function GiveWeaponToPed(ped, weapon, ammoCount, isHidden, forceInHand) end
-
----Defines Lua that runs in players' games when the server says so; returns its handle.
----
----For what must happen in the player's game, frame by frame: a HUD, a marker, a key. Only while the
----resource loads (at the top of a server script), and only a function written in the resource's
----scripts: its text is what the game gets. One that uses a local variable of the server script is
----refused when the resource starts, naming the variable: pass values to `run` instead. It runs like
----a thread there (loop with `Wait`), with natives, keys, the resource's page, `Report` and
----`OnMessage`, and nothing else: no events, files or network. A resource defines at most 256 (1 MiB
----of text together, 64 KiB each).
----
----**A HUD fed by an in-game function**
----```lua
----local Hud = InGameFunction(function(every)
----    local last
----    while true do
----        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())
----        if health ~= last then
----            last = health
----            SendNUIMessage({ action = 'health', value = health })
----        end
----        Wait(every)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    Hud:run(source, 250)
----end)
----```
----
----See: ref:old_class/InGameFunction, ref:old_class/Task
----@param fn fun(...: any): any What runs in the game, with the arguments `run` is given.
----@return InGameFunction
-function InGameFunction(fn) end
 
 ---Runs the function in a player's game, as a thread there, with these arguments; returns a task.
 ---

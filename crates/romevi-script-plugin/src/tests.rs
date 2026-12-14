@@ -163,6 +163,45 @@ fn an_in_game_function_runs_through_the_abi_and_answers_for_the_server() {
 }
 
 #[test]
+fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vectors() {
+    let handle = romevi_script_create(Some(game));
+    let source = "function(ped, at)\n  local mine = Native.Player.PLAYER_PED_ID()\n  Nui.Send({ same = mine == ped })\n  Server.Report({ at = at })\n  Thread.Wait(0)\n  return Native.Entity.GET_ENTITY_COORDS(ped, true) + at\nend";
+    let function = Function {
+        hash: Function::hash_of("hud/server.lua", 2, source),
+        source: source.into(),
+        file: "hud/server.lua".into(),
+        line: 2,
+        names: Vec::new(),
+    };
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    assert_eq!(submit(handle, &define.to_string()).0, 0);
+    // A run of `fn:Run` (its id says so): the player arrives as the game's handle for their ped.
+    let task = (1u64 << 62) | 9;
+    let run = serde_json::json!({"op": "run", "resource": "hud", "task": task,
+        "function": function.hash,
+        "args": [{"romevi:handle": "000000000000000000000000000000A1"}, {"x": 1.0, "y": 2.0, "z": 3.0}]});
+    assert_eq!(submit(handle, &run.to_string()).0, 0);
+    let frame = |milliseconds: u64| {
+        serde_json::json!({"op": "frame", "milliseconds": milliseconds, "keys": {}}).to_string()
+    };
+    let (_, output) = submit(handle, &frame(16));
+    assert_eq!(
+        output["pages"],
+        serde_json::json!([{"t": "message", "resource": "hud", "data": {"same": true}}])
+    );
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([{"t": "fn.report", "task": task, "data": {"at": {"x": 1.0, "y": 2.0, "z": 3.0}}}])
+    );
+    let (_, output) = submit(handle, &frame(32));
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([{"t": "fn.done", "task": task, "results": [{"x": 11.0, "y": 22.0, "z": 33.0}]}])
+    );
+    romevi_script_destroy(handle);
+}
+
+#[test]
 fn a_legacy_script_drives_its_own_page_in_the_game() {
     let handle = romevi_script_create(None);
     let request = serde_json::json!({"op":"start","name":"menu","files":{

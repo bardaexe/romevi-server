@@ -1,16 +1,21 @@
 [[class]]
 name = "Thread"
 kind = "group"
+sides = ["server", "ingame"]
 summary = "A resource's own threads, and waiting in them."
 description = """
 Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the
 top level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all
 of them. A thread may run 100,000 instructions between two waits; a loop that never waits is
 stopped with an error that says so.
+
+In an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0
+waits for the next frame. A run that never waits is stopped.
 """
 
 [[class.function]]
 name = "Create"
+side = "server"
 summary = "Runs a function as a new thread, from the next server tick."
 description = "A resource has at most 128 threads; handlers that are waiting and timers count."
 params = [

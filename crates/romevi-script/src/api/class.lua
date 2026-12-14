@@ -16,7 +16,10 @@
 --   local X = api.Extend('Player')                        -- add members to a class declared
 --                                                         -- elsewhere (or later)
 --   options: extends = 'Entity' (a class of the same kind), var = the word for one in errors
---   ('player' gives "call it on a player, with a colon: player:Spawn(...)").
+--   ('player' gives "call it on a player, with a colon: player:Spawn(...)"), missing =
+--   function(key, object) called for a name the class does not have, on the class (object nil)
+--   or on one of its objects, before the error that names the closest one: what it returns
+--   (not nil) is the value, and it may raise an error of its own (Native.Ped on the server).
 --
 --   C:Function('Get', function(id) ... end)        -- Promise.Get(...), called with a dot
 --   C:Method('Spawn', function(self, ...) ... end)  -- promise:Spawn(...), called with a colon;
@@ -78,6 +81,10 @@ function api.Fail(message, ...)
     error(P.where() .. message, 0)
 end
 local fail = api.Fail
+
+-- The message of an error that ends the thread that raised it with only a line in the debug log
+-- (1.8): the player it waited on left. `error(api.Quiet(why), 0)`.
+function api.Quiet(text) return P.quiet .. tostring(text) end
 
 -- Edits from one name to the other: a letter added, removed or changed, or two swapped.
 local function distance(a, b)
@@ -245,7 +252,7 @@ local function declare(kind, name, options)
     local C = builder(name)
     if C.kind then error('api: ' .. name .. ' is declared twice') end
     options = options or {}
-    C.kind, C.extends = kind, options.extends
+    C.kind, C.extends, C.missing = kind, options.extends, options.missing
     local var = options.var or (name:sub(1, 1):lower() .. name:sub(2))
     C.var = var
     C.noun = options.noun or var
@@ -393,6 +400,20 @@ function api.Unlisten(handler)
     return true
 end
 
+-- Take every handler of hook `id` off (an in-game run's Server.OnMessage handlers when it ends).
+function api.UnlistenAll(id)
+    local found = hooks[id]
+    if not found then return end
+    for _, entry in ipairs(found.entries) do
+        if not entry.removed then
+            entry.removed = true
+            count = count - 1
+            P.listen(id, -1)
+        end
+    end
+    hooks[id] = nil
+end
+
 function Builder:Hook(name, options)
     self:add('hooks', name)
     options = options or {}
@@ -468,6 +489,10 @@ local function close(C)
             if method then return method end
             local getter = lookup(C, 'properties', key)
             if getter then return getter(object) end
+            if C.missing then
+                local found = C.missing(key, object)
+                if found ~= nil then return found end
+            end
             api.Unknown(C.name, key, names(C))
         end
         meta.__newindex = function(_, key)
@@ -490,6 +515,10 @@ local function close(C)
             if getter then return getter() end
         elseif type(key) == 'string' and lookup(C, 'methods', key) then
             fail('%s.%s: call it on %s, with a colon: %s:%s(...)', C.name, key, article(C.noun), C.var, key)
+        end
+        if C.missing then
+            local found = C.missing(key)
+            if found ~= nil then return found end
         end
         api.Unknown(C.name, key, staticNames(C))
     end

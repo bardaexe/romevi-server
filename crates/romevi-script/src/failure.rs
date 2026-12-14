@@ -1,6 +1,10 @@
 //! A script's failure in words for its author: which file, which line, what went wrong.
 use mlua::Error;
 
+/// What starts an error that ends a waiting thread quietly (1.8): the player it waited on left,
+/// or the resource is stopping. [`crate::Runtime`] logs it as a debug line, not as an error.
+pub(crate) const QUIET: &str = "(ended quietly) ";
+
 /// `error`, raised while `resource` ran, as `server.lua line 3: attempt to index a nil value`.
 pub fn describe(resource: &str, error: &Error) -> String {
     let (text, syntax) = match error {

@@ -15,7 +15,7 @@
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
 //! | `Hash64` (model keys, door handles, IPL keys) | an integer, all 64 bits (for a model key a script may give the model's name: it is turned into its key, [`model_key`]) |
-//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id ([`crate::entity::EntityId`]), which the game turns into its own entity for it ([`resolve_entities`]) |
+//! | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | 32 hex digits, or `null` for none; or a shared entity's id (`{"entity": id}`, [`crate::entity::EntityId`]), or a player (`{"player": id}`): the game turns either into its own entity for it ([`resolve_handles`]) |
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | any other pointer | a string, or `{"out":"int"}`: room for the native to write into |
@@ -180,6 +180,55 @@ pub struct Table {
     natives: Vec<Native>,
     by_hash: HashMap<u64, usize>,
     by_name: HashMap<String, usize>,
+    /// The callable natives by their one name, exactly as the table writes it.
+    by_exact: HashMap<&'static str, usize>,
+    /// The domains: the namespace's Lua name (`Ped`), the namespace (`PED`), and its callable
+    /// natives, in the table's order.
+    domains: Vec<Domain>,
+}
+
+/// One of the game's namespaces as scripts name it: `Native.Ped`.
+pub struct Domain {
+    /// `Ped`: the namespace with its first letter in upper case and the rest in lower case.
+    pub name: String,
+    /// `PED`, as the table writes it.
+    pub namespace: &'static str,
+    natives: Vec<usize>,
+}
+
+/// The Lua name of a namespace: `PED` is `Ped`, `SHAPETEST` is `Shapetest`.
+pub fn domain_name(namespace: &str) -> String {
+    let lower = namespace.to_ascii_lowercase();
+    let mut chars = lower.chars();
+    match chars.next() {
+        Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+/// Edits from one name to the other: a letter added, removed or changed.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut previous = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let here = row[j + 1];
+            row[j + 1] = (row[j + 1] + 1)
+                .min(row[j] + 1)
+                .min(previous + usize::from(ca != *cb));
+            previous = here;
+        }
+    }
+    row[b.len()]
+}
+
+impl Domain {
+    /// Its callable natives.
+    pub fn natives<'a>(&'a self, table: &'a Table) -> impl Iterator<Item = &'a Native> + 'a {
+        self.natives.iter().map(|index| &table.natives[*index])
+    }
 }
 
 static SOURCE: &str = include_str!("../data/natives.tsv");
@@ -206,6 +255,8 @@ impl Table {
             natives: Vec::new(),
             by_hash: HashMap::new(),
             by_name: HashMap::new(),
+            by_exact: HashMap::new(),
+            domains: Vec::new(),
         };
         for (number, line) in source.lines().enumerate() {
             if line.starts_with('#') || line.is_empty() {
@@ -275,7 +326,107 @@ impl Table {
                 denied: flags == "deny",
             });
         }
+        for (index, native) in table.natives.iter().enumerate() {
+            if native.refusal().is_some() {
+                continue;
+            }
+            if table.by_exact.insert(native.name, index).is_some() {
+                return Err(format!(
+                    "natives.tsv: two natives are named {}",
+                    native.name
+                ));
+            }
+            let name = domain_name(native.namespace);
+            if let Some(domain) = table
+                .domains
+                .iter_mut()
+                .find(|d| d.namespace == native.namespace)
+            {
+                domain.natives.push(index);
+            } else if table.domains.iter().any(|d| d.name == name) {
+                return Err(format!("natives.tsv: two namespaces are called {name}"));
+            } else {
+                table.domains.push(Domain {
+                    name,
+                    namespace: native.namespace,
+                    natives: vec![index],
+                });
+            }
+        }
+        table.domains.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(table)
+    }
+
+    /// The domains, by name.
+    pub fn domains(&self) -> &[Domain] {
+        &self.domains
+    }
+
+    /// The domain scripts call `Native.<name>`.
+    pub fn domain(&self, name: &str) -> Option<&Domain> {
+        self.domains.iter().find(|d| d.name == name)
+    }
+
+    /// Why `Native.<name>` is no domain, with the closest one.
+    pub fn no_domain(&self, name: &str) -> String {
+        let upper = name.to_ascii_uppercase();
+        if let Some(domain) = self.domains.iter().find(|d| d.namespace == upper) {
+            return format!("Native has no {name}. Did you mean {}?", domain.name);
+        }
+        let best = self
+            .domains
+            .iter()
+            .map(|d| (distance(&d.name, name), &d.name))
+            .min();
+        match best {
+            Some((edits, closest)) if edits <= name.len() / 3 + 1 => {
+                format!("Native has no {name}. Did you mean {closest}?")
+            }
+            _ => format!(
+                "Native has no {name}: a domain is one of the game's namespaces, such as Ped, Entity or Vehicle"
+            ),
+        }
+    }
+
+    /// The native scripts call `Native.<domain>.<name>`: its one name, exactly, in its own
+    /// domain. An error that helps when it is not: the closest name in the domain, the domain
+    /// it is in, or the name an older one became.
+    pub fn callable(&self, domain: &str, name: &str) -> Result<&Native, String> {
+        let Some(found) = self.domain(domain) else {
+            return Err(self.no_domain(domain));
+        };
+        if let Some(native) = self.by_exact.get(name).map(|index| &self.natives[*index]) {
+            if native.namespace == found.namespace {
+                return Ok(native);
+            }
+            return Err(format!(
+                "{name} is in Native.{}, not in Native.{domain}",
+                domain_name(native.namespace)
+            ));
+        }
+        if let Some(native) = self.find(name) {
+            if let Some(refusal) = native.refusal() {
+                return Err(refusal);
+            }
+            if native.name != name {
+                return Err(format!(
+                    "Native.{domain} has no {name}: the native's name is {} (Native.{}.{})",
+                    native.name,
+                    domain_name(native.namespace),
+                    native.name
+                ));
+            }
+        }
+        let closest = found
+            .natives(self)
+            .map(|native| (distance(native.name, name), native.name))
+            .min();
+        match closest {
+            Some((edits, closest)) if edits <= name.len() / 4 + 1 => Err(format!(
+                "Native.{domain} has no {name}. Did you mean {closest}?"
+            )),
+            _ => Err(format!("Native.{domain} has no {name}")),
+        }
     }
 
     pub fn all(&self) -> &[Native] {
@@ -420,12 +571,38 @@ fn shared_entity(value: &Value) -> Option<crate::entity::EntityId> {
     crate::entity::EntityId::new(number)
 }
 
+/// A player named by the server's id, standing for their ped (`{"player": id}`).
+fn player_of(value: &Value) -> Option<u64> {
+    match value {
+        Value::Object(fields) if fields.len() == 1 => fields
+            .get(PLAYER)?
+            .as_u64()
+            .filter(|id| *id > 0 && *id < u64::from(crate::entity::ENTITY_BASE)),
+        _ => None,
+    }
+}
+
+/// The key of the wire form of a player as a native's entity argument: `{"player": id}`.
+pub const PLAYER: &str = "player";
+
 /// In a game: turn the shared entities a server's call names (`{"entity": id}`, as [`prepare`]
 /// writes them) into the game's own entities for them; `local` finds one. A call naming an
 /// entity the game does not have is refused.
 pub fn resolve_entities(
     args: &mut [Value],
     local: impl Fn(crate::entity::EntityId) -> Option<u128>,
+) -> Result<(), String> {
+    resolve_handles(args, local, |_| None)
+}
+
+/// In a game: turn the shared entities (`{"entity": id}`) and the players (`{"player": id}`) a
+/// server's call names into the game's own entities for them: `local` finds a shared entity's,
+/// `ped` a player's ped (their own in their own game, the one shown for them in another). A
+/// call naming one the game does not have is refused.
+pub fn resolve_handles(
+    args: &mut [Value],
+    local: impl Fn(crate::entity::EntityId) -> Option<u128>,
+    ped: impl Fn(u64) -> Option<u128>,
 ) -> Result<(), String> {
     for arg in args {
         if let Value::Object(fields) = arg
@@ -436,9 +613,80 @@ pub fn resolve_entities(
             let guid =
                 local(id).ok_or_else(|| format!("shared entity {id} is not in this game"))?;
             *arg = json!(format!("{guid:032X}"));
+        } else if let Value::Object(fields) = arg
+            && fields.len() == 1
+            && fields.contains_key(PLAYER)
+        {
+            let id = player_of(arg).ok_or("not a player's id")?;
+            let guid = ped(id).ok_or_else(|| format!("player {id} is not in this game"))?;
+            *arg = json!(format!("{guid:032X}"));
         }
     }
     Ok(())
+}
+
+/// How an API object crosses as an in-game function's argument (at any depth): a shared entity
+/// `{"romevi:entity": id}`, a player `{"romevi:player": id}`, and once the game has found it,
+/// its handle there `{"romevi:handle": "<32 hex digits>"}` ([`resolve_arguments`]). A
+/// script's own table never has these keys: the server refuses one that does.
+pub const ARG_ENTITY: &str = "romevi:entity";
+pub const ARG_PLAYER: &str = "romevi:player";
+pub const ARG_HANDLE: &str = "romevi:handle";
+
+/// Whether `value` is one of the reserved forms of [`ARG_ENTITY`].
+pub fn reserved(fields: &serde_json::Map<String, Value>) -> bool {
+    [ARG_ENTITY, ARG_PLAYER, ARG_HANDLE]
+        .iter()
+        .any(|key| fields.contains_key(*key))
+}
+
+/// In a game: the API objects among an in-game function's arguments, at any depth, become this
+/// game's handles for them (`{"romevi:handle": …}`), or `null` when the game does not have
+/// them.
+pub fn resolve_arguments(
+    args: &mut [Value],
+    local: &impl Fn(crate::entity::EntityId) -> Option<u128>,
+    ped: &impl Fn(u64) -> Option<u128>,
+) {
+    fn one(
+        value: &mut Value,
+        local: &impl Fn(crate::entity::EntityId) -> Option<u128>,
+        ped: &impl Fn(u64) -> Option<u128>,
+        depth: usize,
+    ) {
+        match value {
+            Value::Object(fields) if fields.len() == 1 && reserved(fields) => {
+                let guid = if let Some(id) = fields.get(ARG_ENTITY) {
+                    id.as_u64()
+                        .and_then(crate::entity::EntityId::new)
+                        .and_then(local)
+                } else if let Some(id) = fields.get(ARG_PLAYER) {
+                    id.as_u64().and_then(ped)
+                } else {
+                    // A handle the server had from this game already.
+                    return;
+                };
+                *value = match guid {
+                    Some(guid) if guid != 0 => json!({ ARG_HANDLE: format!("{guid:032X}") }),
+                    _ => Value::Null,
+                };
+            }
+            Value::Object(fields) if depth < 32 => {
+                for item in fields.values_mut() {
+                    one(item, local, ped, depth + 1);
+                }
+            }
+            Value::Array(items) if depth < 32 => {
+                for item in items {
+                    one(item, local, ped, depth + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    for arg in args {
+        one(arg, local, ped, 0);
+    }
 }
 
 fn guid(value: &Value) -> Option<u128> {
@@ -512,6 +760,24 @@ fn mistake(native: &Native, index: usize, expected: &str) -> String {
 /// Arguments left off the end are zero: `0`, `false`, no entity, the origin, an empty string,
 /// and for a pointer parameter a buffer the game makes.
 pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
+    prepare_with(native, given, false)
+}
+
+/// [`prepare`] for the scripting API's `Native.<Domain>.<NAME>`: every parameter must be given
+/// (a `Vector3` as a vector or as three numbers); one left off or one too many is a mistake.
+pub fn prepare_exact(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
+    prepare_with(native, given, true)
+}
+
+fn prepare_with(native: &Native, given: &[Value], exact: bool) -> Result<Vec<Value>, String> {
+    let count = || {
+        format!(
+            "{} takes {} arguments: {}",
+            native.name,
+            native.parameters.len(),
+            native.signature()
+        )
+    };
     if let Some(refusal) = native.refusal() {
         return Err(refusal);
     }
@@ -530,6 +796,7 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
                 }
                 json!({"x": parts[0], "y": parts[1], "z": parts[2]})
             }
+            (_, None) if exact => return Err(count()),
             // Left off the end: each kind's zero.
             (kind, None) => match kind {
                 Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(0),
@@ -591,6 +858,8 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
             Kind::Guid => match shared_entity(&value) {
                 // A shared entity, by the server's id: the game has its own entity for it.
                 Some(id) => json!({ "entity": id.get() }),
+                // A player: their ped in the game that runs the call.
+                None if player_of(&value).is_some() => value,
                 None => {
                     let guid = guid(&value).ok_or_else(|| {
                         mistake(
@@ -628,12 +897,7 @@ pub fn prepare(native: &Native, given: &[Value]) -> Result<Vec<Value>, String> {
         });
     }
     if given.next().is_some() {
-        return Err(format!(
-            "{} takes {} arguments: {}",
-            native.name,
-            native.parameters.len(),
-            native.signature()
-        ));
+        return Err(count());
     }
     Ok(args)
 }
@@ -959,6 +1223,82 @@ fn read(kind: Kind, cells: &[u64]) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scripting_api_calls_a_native_by_its_domain_and_one_name() {
+        let table = table();
+        assert_eq!(table.domains().len(), 58);
+        assert_eq!(domain_name("UIEVENTS"), "Uievents");
+        assert_eq!(
+            table.callable("Ped", "SET_PED_ARMOUR").unwrap().hash,
+            0x3447_39AA_F8F2_9535
+        );
+        for (domain, name, expected) in [
+            ("Ped", "SET_PED_ARMOR", "Did you mean SET_PED_ARMOUR?"),
+            (
+                "Ped",
+                "GET_ENTITY_COORDS",
+                "GET_ENTITY_COORDS is in Native.Entity",
+            ),
+            ("Ped", "SetPedArmour", "the native's name is SET_PED_ARMOUR"),
+            ("Debug", "VI_CRASH_NOW_INT", "crashes the game"),
+            (
+                "PED",
+                "SET_PED_ARMOUR",
+                "Native has no PED. Did you mean Ped?",
+            ),
+            ("Pedd", "SET_PED_ARMOUR", "Did you mean Ped?"),
+        ] {
+            let error = table.callable(domain, name).unwrap_err();
+            assert!(error.contains(expected), "{domain}.{name}: {error}");
+        }
+        // Every argument is given: the scripting API has no defaults.
+        let armour = table.callable("Ped", "SET_PED_ARMOUR").unwrap();
+        assert!(prepare(armour, &[json!(null)]).is_ok());
+        assert!(
+            prepare_exact(armour, &[json!(null)])
+                .unwrap_err()
+                .contains("takes 2")
+        );
+    }
+
+    #[test]
+    fn a_player_is_their_ped_in_the_game_that_runs_the_call() {
+        let armour = table().find("SET_PED_ARMOUR").unwrap();
+        let mut wire = prepare_exact(armour, &[json!({ "player": 4 }), json!(50)]).unwrap();
+        assert_eq!(wire[0], json!({ "player": 4 }));
+        let ped = |player: u64| (player == 4).then_some(0xAB_u128);
+        resolve_handles(&mut wire, |_| None, ped).unwrap();
+        assert_eq!(wire[0], json!(format!("{:032X}", 0xAB)));
+        let mut absent = prepare_exact(armour, &[json!({ "player": 5 }), json!(50)]).unwrap();
+        assert_eq!(
+            resolve_handles(&mut absent, |_| None, ped).unwrap_err(),
+            "player 5 is not in this game"
+        );
+    }
+
+    #[test]
+    fn api_objects_among_in_game_arguments_arrive_as_handles_or_nil() {
+        let id = u64::from(crate::entity::ENTITY_BASE) + 7;
+        let mut args = vec![
+            json!({ ARG_PLAYER: 4 }),
+            json!({ "list": [{ ARG_ENTITY: id }, { ARG_PLAYER: 9 }], "n": 1 }),
+            json!({ ARG_HANDLE: "000000000000000000000000000000CD" }),
+        ];
+        let local =
+            |entity: crate::entity::EntityId| (u64::from(entity.get()) == id).then_some(0xEF);
+        let ped = |player: u64| (player == 4).then_some(0xAB_u128);
+        resolve_arguments(&mut args, &local, &ped);
+        assert_eq!(args[0], json!({ ARG_HANDLE: format!("{:032X}", 0xAB) }));
+        assert_eq!(
+            args[1],
+            json!({ "list": [{ ARG_HANDLE: format!("{:032X}", 0xEF) }, null], "n": 1 })
+        );
+        assert_eq!(
+            args[2],
+            json!({ ARG_HANDLE: "000000000000000000000000000000CD" })
+        );
+    }
 
     #[test]
     fn shared_entities_are_named_by_id_and_found_in_the_game() {
