@@ -67,11 +67,34 @@ functions['romevi:preload'] = function(what)
 end
 
 -- Key.OnPressed and Key.OnReleased: report each press (true) and release (false) of the key.
+-- Each press and release since the run's last frame is reported in the order it came; one over
+-- the game's rate of reports waits for the next frame, so that none is lost.
 functions['romevi:keys'] = function(mapping)
     local key = mapping.key
+    local waiting, first, last = {}, 1, 0
+    local function add(down)
+        -- A key pressed and let go time and again faster than reports may go: the oldest go.
+        if last - first >= 15 then
+            waiting[first] = nil
+            first = first + 1
+        end
+        last = last + 1
+        waiting[last] = down
+    end
     while true do
-        if Key.WasPressed(key) then Server.Report(true) end
-        if Key.WasReleased(key) then Server.Report(false) end
+        local pressed, released = Key.WasPressed(key), Key.WasReleased(key)
+        if pressed and released and Key.IsDown(key) then
+            -- Let go, then pressed again.
+            add(false)
+            add(true)
+        else
+            if pressed then add(true) end
+            if released then add(false) end
+        end
+        while first <= last and Server.Report(waiting[first]) do
+            waiting[first] = nil
+            first = first + 1
+        end
         Thread.Wait(0)
     end
 end

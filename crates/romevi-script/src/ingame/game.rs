@@ -58,12 +58,18 @@ pub struct Runner {
     budget: Arc<AtomicUsize>,
     game: Option<Arc<dyn Game>>,
     now: Duration,
-    keys: Arc<Mutex<Keys>>,
+    keys: Arc<Mutex<Keyboard>>,
     /// When the last reports were made, all resources together.
     reports: Arc<Mutex<VecDeque<Duration>>>,
     turn: Turn,
     cursor: usize,
+    /// Frames counted, and how many of them ran out of time with runs left to resume: said in
+    /// the log every [`SHORT_EVERY`] frames when any did.
+    short: (u32, u32),
 }
+
+/// How many frames the runner counts before it says how many ran out of time.
+const SHORT_EVERY: u32 = 600;
 
 /// One resource's in-game functions in this game.
 struct Space {
@@ -74,6 +80,11 @@ struct Space {
     broken: BTreeMap<String, String>,
     built_in: BTreeMap<String, Function>,
     runs: BTreeMap<u64, Run>,
+    /// The keys, as [`Runner`] has them.
+    keys: Arc<Mutex<Keyboard>>,
+    /// The run to resume first next frame: the first the budget left out this frame, so that
+    /// runs later in the list are not the ones always left out.
+    resume_from: u64,
 }
 
 struct Run {
@@ -82,6 +93,52 @@ struct Run {
     /// Its arguments, until it first runs.
     args: Option<Vec<serde_json::Value>>,
     inbox: VecDeque<serde_json::Value>,
+    /// The last frame whose keys it has seen ([`Keyboard`]).
+    seen: u64,
+}
+
+/// The keys as in-game functions read them: what is held now, and the frame each key last went
+/// down and up in. A run sees every press and release since its own last turn: one the budget
+/// left out of a frame, or that waited, misses none.
+#[derive(Default)]
+struct Keyboard {
+    /// Frames so far.
+    frame: u64,
+    held: Vec<u32>,
+    pressed: BTreeMap<u32, u64>,
+    released: BTreeMap<u32, u64>,
+    /// Edges after this frame count for the code running now: the run's last turn, or for
+    /// other code (a message handler, a page callback) the frame before this one.
+    since: u64,
+}
+
+impl Keyboard {
+    /// A new frame's keys.
+    fn next(&mut self, keys: Keys) {
+        self.frame += 1;
+        self.held = keys.held;
+        for code in keys.pressed {
+            self.pressed.insert(code, self.frame);
+        }
+        for code in keys.released {
+            self.released.insert(code, self.frame);
+        }
+        self.since = self.frame - 1;
+    }
+
+    /// 0: held now; 1: pressed since [`Self::since`]; 2: released since then.
+    fn state(&self, which: u8, code: u32) -> bool {
+        let edge = |edges: &BTreeMap<u32, u64>| {
+            edges
+                .iter()
+                .any(|(got, at)| *at > self.since && same_key(code, *got))
+        };
+        match which {
+            0 => self.held.iter().any(|got| same_key(code, *got)),
+            1 => edge(&self.pressed),
+            _ => edge(&self.released),
+        }
+    }
 }
 
 /// What the in-game API's functions reach, from inside Lua.
@@ -129,6 +186,7 @@ impl Runner {
             reports: Arc::default(),
             turn: Turn::default(),
             cursor: 0,
+            short: (0, 0),
         }
     }
 
@@ -210,6 +268,8 @@ impl Runner {
             broken: BTreeMap::new(),
             built_in,
             runs: BTreeMap::new(),
+            keys: Arc::clone(&self.keys),
+            resume_from: 0,
         })
     }
 
@@ -266,13 +326,7 @@ impl Runner {
         p.set(
             "keyState",
             lua.create_function(move |_, (which, code): (u8, u32)| {
-                let keys = locked(&state)?;
-                let list = match which {
-                    0 => &keys.held,
-                    1 => &keys.pressed,
-                    _ => &keys.released,
-                };
-                Ok(list.iter().any(|got| same_key(code, *got)))
+                Ok(locked(&state)?.state(which, code))
             })?,
         )?;
         let (out, reports, clock) = (
@@ -392,6 +446,8 @@ impl Runner {
     /// `fn.run`: start a run, resumed from the next frame on.
     pub fn run(&mut self, resource: &str, task: u64, function: &str, args: Vec<serde_json::Value>) {
         let now = self.now;
+        // It sees the keys from its first turn on.
+        let seen = self.keys.lock().map_or(0, |keys| keys.frame);
         let started = self.space(resource).and_then(|space| {
             let compiled = space
                 .built_in
@@ -426,6 +482,7 @@ impl Runner {
                     due: now,
                     args: Some(args),
                     inbox: VecDeque::new(),
+                    seen,
                 },
             );
             Ok(())
@@ -539,16 +596,17 @@ impl Runner {
     pub fn frame(&mut self, now: Duration, keys: Keys, budget: Duration) {
         let deadline = Instant::now() + budget;
         self.now = now;
-        if let Ok(mut held) = self.keys.lock() {
-            *held = keys;
+        if let Ok(mut keyboard) = self.keys.lock() {
+            keyboard.next(keys);
         }
         let names: Vec<String> = self.spaces.keys().cloned().collect();
         if names.is_empty() {
             return;
         }
-        let mut done = 0;
+        let (mut done, mut cut) = (0, false);
         for offset in 0..names.len() {
             if Instant::now() >= deadline {
+                cut = true;
                 break;
             }
             let name = &names[(self.cursor + offset) % names.len()];
@@ -556,11 +614,24 @@ impl Runner {
                 if let Ok(mut state) = space.resource.state.lock() {
                     state.now = now;
                 }
-                space.step(now, deadline, &mut self.turn.packets);
+                cut |= space.step(now, deadline, &mut self.turn.packets);
             }
             done += 1;
         }
         self.cursor = (self.cursor + done.max(1)) % names.len();
+        self.short.0 += 1;
+        self.short.1 += u32::from(cut);
+        if self.short.0 >= SHORT_EVERY {
+            if self.short.1 > 0 {
+                self.turn.errors.push(format!(
+                    "in-game functions had more to do than their {} ms a frame in {} of the \
+                     last {SHORT_EVERY} frames: the runs left out of a frame went on in the next",
+                    budget.as_millis(),
+                    self.short.1
+                ));
+            }
+            self.short = (0, 0);
+        }
     }
 }
 
@@ -589,12 +660,20 @@ impl Space {
         Ok(compiled)
     }
 
-    /// Deliver messages, then resume the runs that are due.
-    fn step(&mut self, now: Duration, deadline: Instant, packets: &mut Vec<ToServer>) {
-        let ids: Vec<u64> = self.runs.keys().copied().collect();
+    /// Deliver messages, then resume the runs that are due. `true` when the time ran out
+    /// before every run had its turn.
+    fn step(&mut self, now: Duration, deadline: Instant, packets: &mut Vec<ToServer>) -> bool {
+        let ids: Vec<u64> = self
+            .runs
+            .range(self.resume_from..)
+            .chain(self.runs.range(..self.resume_from))
+            .map(|(task, _)| *task)
+            .collect();
+        self.resume_from = 0;
         for task in ids {
             if Instant::now() >= deadline {
-                break;
+                self.resume_from = task;
+                return true;
             }
             let outcome = self.turn(task, now);
             if let Some(outcome) = outcome {
@@ -610,6 +689,7 @@ impl Space {
                 });
             }
         }
+        false
     }
 
     /// One run's frame. `Some` when it ended.
@@ -665,10 +745,24 @@ impl Space {
             },
             None => MultiValue::new(),
         };
-        let thread = self.runs.get(&task).map(|run| run.thread.clone())?;
+        let (thread, seen) = self
+            .runs
+            .get(&task)
+            .map(|run| (run.thread.clone(), run.seen))?;
+        // The keys since its last turn; after it, this frame's for any other code.
+        let frame = self.keys.lock().map_or(0, |mut keys| {
+            keys.since = seen;
+            keys.frame
+        });
         self.set_current(Some(task));
         let result = self.resource.vm.resume(&thread, args);
         self.set_current(None);
+        if let Ok(mut keys) = self.keys.lock() {
+            keys.since = frame.saturating_sub(1);
+        }
+        if let Some(run) = self.runs.get_mut(&task) {
+            run.seen = frame;
+        }
         match result {
             Ok(values) if thread.status() == ThreadStatus::Resumable => {
                 let delay = match values.front() {

@@ -277,16 +277,21 @@ end)
 
 A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
 `'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
-(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard or
-the game is not in front.
+(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard,
+the game's settings menu is open, or the game is not in front.
 
-In an in-game function, every frame:
+In an in-game function:
 
 | Function | Returns | What it says |
 | --- | --- | --- |
 | [`Key.IsDown(key)`](ref:function/Key.IsDown@ingame) | `boolean` | Whether it is held now. |
-| [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame) | `boolean` | Whether it went down since the frame before. |
-| [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | `boolean` | Whether it went up since the frame before. |
+| [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame) | `boolean` | Whether it went down since the function's last frame. |
+| [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | `boolean` | Whether it went up since the function's last frame. |
+
+A function that waits a frame at a time (`Thread.Wait(0)`) sees each press in the frame after it
+happened. One that waited longer, or whose frame the game was too busy to give it, sees the presses
+made meanwhile when it runs again: none is missed. A key pressed and let go between two frames is
+both pressed and released in the next.
 
 On the server, without writing an in-game function:
 
@@ -302,7 +307,26 @@ end)
 ```
 
 The first handler of a key starts one watcher for it in every game; it runs until the resource
-stops, even when every handler is removed.
+stops, even when every handler is removed. Every press and release is reported once, in the order
+it came, even when the game's reports to the server are at their limit (they wait their turn).
+
+### Keys the game keeps
+
+Some keys do something in every player's game, whatever the resources:
+
+| Key | What the game does with it | Reaches scripts |
+| --- | --- | --- |
+| F9 | Shows or hides the performance panel. | Never. |
+| F10 | Opens or closes the settings menu. While it is open, no key reaches scripts. | The press that opens it. |
+| F7 | Switches the first-person view. | Yes. |
+| F5 | Switches the on-foot mode (mouse and keyboard). | Yes. |
+| F6 | Frees or catches the cursor (mouse and keyboard). | Yes. |
+| F8 | Changes how the steering centres itself, while driving (mouse and keyboard). | Yes. |
+| `[` and `]` | Lower and raise the aim's sensitivity, while the mouse looks around. | Yes. |
+
+Watch other keys for a resource's own actions: a player who presses one of these gets the game's
+action as well as the resource's. F1 to F4, F11 and F12 are free; the letters and digits are too,
+though the player's controls for walking, driving and fighting use some of them.
 
 ## The page from a function
 

@@ -70,6 +70,8 @@ struct World {
     now: Duration,
     logs: Vec<String>,
     pages: Vec<Page>,
+    /// The game's time for in-game functions each frame.
+    budget: Duration,
 }
 
 impl World {
@@ -87,6 +89,7 @@ impl World {
             now: Duration::ZERO,
             logs: Vec::new(),
             pages: Vec::new(),
+            budget: Duration::from_millis(50),
         }
     }
 
@@ -133,7 +136,7 @@ impl World {
                 other => others.push(other),
             }
         }
-        self.game.frame(self.now, keys, Duration::from_millis(50));
+        self.game.frame(self.now, keys, self.budget);
         let turn = self.game.take();
         for (_, message) in turn.logs {
             self.logs.push(format!("game: {message}"));
@@ -570,6 +573,58 @@ fn the_scripting_api_s_groups_messages_reports_and_key_hooks() {
     assert_eq!(cancelled, [true, false, true]);
     // Only the key's watcher is left in the game.
     assert_eq!(world.game.spaces["hud"].runs.len(), 1);
+    assert!(world.errors().is_empty());
+}
+
+/// A server's keys as `Key.OnPressed` watches them, in a game whose frames are sometimes too
+/// full for the watchers to run, beside a function that reports as often as the game lets it.
+#[test]
+fn a_press_is_reported_once_even_in_a_frame_the_watchers_missed_or_past_the_report_rate() {
+    let mut world = World::new(
+        r#"
+        Presses, Releases = {}, {}
+        for _, key in ipairs({ 'F1', '1', '2', '3', '4', 'X', 'Z', 'F9', 'F11' }) do
+            Presses[key], Releases[key] = 0, 0
+            Key.OnPressed(key, function() Presses[key] = Presses[key] + 1 end)
+            Key.OnReleased(key, function() Releases[key] = Releases[key] + 1 end)
+        end
+        local Chatty = InGameFunction(function()
+            while true do
+                Server.Report(1)
+                Thread.Wait(0)
+            end
+        end)
+        Timer.After(0, function() Chatty:Run(1) end)
+        "#,
+    );
+    world.frames(4);
+    let keys = |held: &[u32], pressed: &[u32], released: &[u32]| Keys {
+        held: held.to_vec(),
+        pressed: pressed.to_vec(),
+        released: released.to_vec(),
+    };
+    // F1 and F11 go down and up in two frames in which no in-game function gets to run.
+    world.budget = Duration::ZERO;
+    world.frame(keys(&[0x70, 0x7A], &[0x70, 0x7A], &[]));
+    world.frame(keys(&[], &[], &[0x70, 0x7A]));
+    // F9 is tapped within one frame (down and up between two of the game's frames).
+    world.budget = Duration::from_millis(50);
+    world.frame(keys(&[], &[0x78], &[0x78]));
+    // The reports wait their turn behind the chatty function's.
+    world.frames(150);
+    let count =
+        |table: &str, key: &str| -> i64 { world.global::<mlua::Table>(table).get(key).unwrap() };
+    for key in ["F1", "F11", "F9"] {
+        assert_eq!(
+            (count("Presses", key), count("Releases", key)),
+            (1, 1),
+            "{key}: {:?}",
+            world.logs
+        );
+    }
+    for key in ["1", "2", "3", "4", "X", "Z"] {
+        assert_eq!((count("Presses", key), count("Releases", key)), (0, 0));
+    }
     assert!(world.errors().is_empty());
 }
 
