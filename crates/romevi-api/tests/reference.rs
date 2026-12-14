@@ -1,4 +1,4 @@
-//! The reference in `docs/api` is what the code makes: every Lua function, event, command,
+//! The reference in `docs/api` is what the code makes: every class, member, event, command,
 //! setting and manifest key the code has is described and nothing described is gone (the
 //! generator fails otherwise), every example compiles, and the committed files match.
 
@@ -22,9 +22,22 @@ fn docs_api_is_what_the_code_makes() {
     );
     let kinds = api["id_kinds"].as_object().unwrap();
     let mut ids = std::collections::BTreeSet::new();
+    let members: Vec<&serde_json::Value> = api["classes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|class| {
+            ["functions", "methods", "properties", "hooks"]
+                .into_iter()
+                .map(move |list| &class[list])
+        })
+        .collect();
     let lists = [
-        &api["functions"],
         &api["classes"],
+        &api["shapes"],
+        &api["reasons"],
+        &api["globals"],
+        &api["page"],
         &api["events"],
         &api["commands"],
         &api["settings"],
@@ -34,7 +47,11 @@ fn docs_api_is_what_the_code_makes() {
         &api["principals"],
         &api["natives"]["entries"],
     ];
-    for entry in lists.iter().flat_map(|list| list.as_array().unwrap()) {
+    for entry in lists
+        .iter()
+        .chain(&members)
+        .flat_map(|list| list.as_array().unwrap())
+    {
         let id = entry["id"].as_str().unwrap();
         let kind = id
             .strip_prefix("ref:")

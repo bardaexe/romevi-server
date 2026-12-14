@@ -16,7 +16,7 @@ summary = "A player's ROME VI profile, as `GetPlayerIdentifiers` gives it."
 
 [[principal]]
 name = "resource.<name>"
-summary = "A resource: what its `ExecuteCommand` runs as."
+summary = "A resource: what its `Command.Run` runs as."
 
 [[principal]]
 name = "group.<name>"

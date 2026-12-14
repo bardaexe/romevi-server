@@ -1,7 +1,7 @@
 //! In-game functions end to end: a server resource defines and runs them, a game runs them, and
 //! what the game answers reaches the server's script.
 use super::*;
-use crate::{Outbound, Runtime, Side};
+use crate::{Outbound, Runtime};
 use romevi_session::resource::{ResourceInfo, cache::CachedResource};
 use serde_json::json;
 use std::time::Duration;
@@ -74,9 +74,9 @@ struct World {
 
 impl World {
     fn new(script: &str) -> Self {
-        let mut server = Runtime::new(Side::Server);
+        let mut server = Runtime::new();
         server.player_joined(1);
-        server.start(&bundle("hud", script), None).unwrap();
+        server.start(&bundle("hud", script)).unwrap();
         // Player.Get finds only the players the running resources were told of.
         server.set_players(&[listed(1)]);
         let natives = Arc::new(FakeGame::default());
@@ -353,15 +353,12 @@ fn a_run_for_everyone_reaches_players_who_join_later_and_leaving_fails_a_run() {
 
 #[test]
 fn definitions_are_checked_where_they_are_written() {
-    let mut server = Runtime::new(Side::Server);
+    let mut server = Runtime::new();
     let error = server
-        .start(
-            &bundle(
-                "hud",
-                "local limit = 3\nlocal F = InGameFunction(function() return limit end)\n",
-            ),
-            None,
-        )
+        .start(&bundle(
+            "hud",
+            "local limit = 3\nlocal F = InGameFunction(function() return limit end)\n",
+        ))
         .unwrap_err()
         .to_string();
     assert!(error.contains("hud/server.lua:2"), "{error}");
@@ -372,9 +369,7 @@ fn definitions_are_checked_where_they_are_written() {
                 "late",
                 "F = InGameFunction(function() return Config.value, Native.Entity.GET_ENTITY_COORDS(0) end)\n\
                  Thread.Create(function() Late = tostring(select(2, pcall(InGameFunction, function() end))) end)\n",
-            ),
-            None,
-        )
+            ))
         .unwrap();
     server.tick(Duration::from_millis(1), Duration::from_millis(50));
     let late: String = server.resources["late"]

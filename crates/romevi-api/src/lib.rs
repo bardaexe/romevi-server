@@ -1,12 +1,12 @@
-//! ROME VI's developer reference, generated from the code: the Lua API of server scripts,
-//! in-game functions and legacy client scripts, the events, the console's commands and
+//! ROME VI's developer reference, generated from the code: the Lua API of server scripts and
+//! in-game functions (its classes and groups), the events, the console's commands and
 //! server.cfg's lines, the settings, the manifest's keys, the convars, the ACEs and the natives.
 //!
-//! What only a person can say (what a function is for, its parameters' meaning) is written in
+//! What only a person can say (what a member is for, its parameters' meaning) is written in
 //! `*.api.toml` files beside the code that registers it, and examples in `*.examples.toml`
 //! files keyed by id; everything else is read from the code. The two are checked against each
-//! other on every run: a function, event, command, setting or manifest key the code has and no
-//! file describes, or one a file describes that the code no longer has, fails the run.
+//! other on every run: a class, member, event, command, setting or manifest key the code has
+//! and no file describes, or one a file describes that the code no longer has, fails the run.
 //!
 //! `cargo run -p romevi-api` writes `docs/api`; `cargo run -p romevi-api -- --check` (and the
 //! crate's test) fails when what is there is not what the code makes.
@@ -49,7 +49,6 @@ pub fn generate(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
         ),
         ("lua/server.lua".to_owned(), luals::side(&api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(&api, "ingame")),
-        ("lua/legacy.lua".to_owned(), luals::side(&api, "legacy")),
         ("lua/natives.lua".to_owned(), luals::natives(&api)),
     ]))
 }

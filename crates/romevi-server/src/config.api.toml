@@ -41,7 +41,7 @@ args = [
   { name = "allow", type = "'allow'|'deny'" },
 ]
 example = "add_ace group.mod command.kick allow"
-see = ["ref:ace/command", "ref:function/IsPlayerAceAllowed"]
+see = ["ref:ace/command", "ref:method/Player:IsAllowed"]
 
 [[directive]]
 name = "remove_ace"
@@ -112,7 +112,7 @@ example = "sv_maxclients 32"
 
 [[directive]]
 name = "set"
-summary = "Sets one of the server's own settings, or a variable resources read with `GetConvar`."
+summary = "Sets one of the server's own settings, or a variable resources read with `Server.GetSetting`."
 description = """
 Any name that is not one of the server's settings is a variable: up to 64 letters, digits, `_`
 `-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them. A variable whose
@@ -123,7 +123,7 @@ args = [
   { name = "value", type = "string", doc = "Quoted when it has spaces." },
 ]
 example = 'set shop_currency "EUR"'
-see = ["ref:function/GetConvar"]
+see = ["ref:function/Server.GetSetting"]
 
 [[directive]]
 name = "sets"
@@ -304,7 +304,7 @@ example = "200"
 name = "vehicle_abandon_seconds"
 summary = "How long a vehicle nobody sits in, with no player within 300 m, stays before it leaves the world; 0 for ever."
 example = "600"
-see = ["ref:function/SetEntityOrphanMode"]
+see = ["ref:method/Entity:SetLifetime"]
 
 [[setting]]
 name = "ped_dead_remove_seconds"
@@ -313,9 +313,9 @@ example = "60"
 
 [[setting]]
 name = "routing_bucket_idle_seconds"
-summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `DeleteRoutingBucket` closes it (its entities leave the world). 0: only resources close buckets."
+summary = "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets."
 example = "300"
-see = ["ref:function/DeleteRoutingBucket", "ref:event/routingBucketClosed"]
+see = ["ref:method/Bucket:Close", "ref:hook/Bucket.OnClosed"]
 
 [[setting]]
 name = "resource_entity_limit"

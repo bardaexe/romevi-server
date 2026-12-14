@@ -72,7 +72,8 @@ pub(crate) const DEFAULT_PLAYER_PEDS: u16 = 48;
 pub(crate) const DEFAULT_PLAYER_VEHICLES: u16 = 32;
 
 const STREETS: &str = "romevi:streets";
-/// Put to the resources for each proposal, cancellable: `{model, kind, position}`.
+/// Put to the resources for each proposal (`Streets.OnProposed`, which may refuse it):
+/// `{model, kind, position}`.
 pub(crate) const STREET_ENTITY: &str = "romevi:streetEntity";
 const ANSWER: &str = "romevi:street";
 
@@ -499,7 +500,7 @@ impl Shared {
     }
 
     /// `street.propose` from `member`'s game: put to the resources (`romevi:streetEntity`, each
-    /// cancellable), then settled and answered `romevi:street`.
+    /// one a hook may refuse), then settled and answered `romevi:street`.
     pub(crate) fn propose_street(
         &self,
         member: &Requester,

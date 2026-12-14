@@ -367,6 +367,7 @@ impl Shared {
     }
 
     /// Every entity of `kind`, by id.
+    #[cfg(test)]
     pub(crate) fn entities_of(&self, kind: Kind) -> Vec<EntityId> {
         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby

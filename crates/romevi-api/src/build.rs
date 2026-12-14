@@ -13,7 +13,7 @@ use std::{
     path::Path,
 };
 
-const SIDES: [&str; 3] = ["server", "ingame", "legacy"];
+const SIDES: [&str; 2] = ["server", "ingame"];
 
 /// The kinds of id, and what each names.
 pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
@@ -24,7 +24,7 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         ),
         (
             "function",
-            "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait. Until the old API is deleted, also one of its globals: ref:function/SpawnPlayer, ref:function/Citizen.Wait, ref:function/Task:await",
+            "A function of a class or a group, called with a dot: ref:function/Player.Get, ref:function/Thread.Wait",
         ),
         (
             "method",
@@ -49,20 +49,8 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         ),
         ("page", "A member of a page's `Nui` object: ref:page/call"),
         (
-            "old_class",
-            "A type of value of the old API, until it is deleted: ref:old_class/Task, ref:old_class/vector3",
-        ),
-        (
-            "ingame",
-            "A Lua global of in-game functions that server scripts do not have, or have with other arguments: ref:ingame/Report",
-        ),
-        (
-            "legacy",
-            "A Lua global only legacy client scripts have, or have with other arguments: ref:legacy/ExecuteCommand",
-        ),
-        (
             "event",
-            "An event: ref:event/romevi:playerDied, ref:event/playerJoining",
+            "A message between the server and players' games, or one the server hands the resources' hooks: ref:event/romevi:playerDied",
         ),
         (
             "command",
@@ -74,7 +62,7 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         ),
         (
             "convar",
-            "A variable resources read with GetConvar that the server itself uses: ref:convar/hit_rewind_ms",
+            "A setting resources read with Server.GetSetting that the server itself uses: ref:convar/hit_rewind_ms",
         ),
         ("manifest", "A manifest.lua key: ref:manifest/ui_page"),
         (
@@ -108,14 +96,6 @@ fn internal(name: &str) -> bool {
     name.split(['.', ':']).any(|part| part.starts_with("__"))
 }
 
-fn kind_matches(doc: &str, lua: &str) -> bool {
-    match doc {
-        "function" | "method" => lua == "function",
-        "table" | "callable" => lua == "table",
-        _ => !matches!(lua, "function" | "table"),
-    }
-}
-
 /// Every Lua example must compile.
 pub fn check_lua(lua: &romevi_script::mlua::Lua, code: &str) -> Result<(), String> {
     lua.load(code)
@@ -147,14 +127,7 @@ fn assemble(
         mut globals,
         mut page,
     } = crate::classes::assemble(&facts.records, files, &mut problems);
-    let recorded: BTreeSet<&str> = facts
-        .records
-        .values()
-        .flatten()
-        .map(|record| record.name.as_str())
-        .collect();
-    let mut functions = functions(facts, files, &recorded, &mut problems);
-    let old_classes = old_classes(files, &functions, &mut problems);
+    surface(facts, &globals, &mut problems);
     let events = events(facts, files, &mut problems);
     let commands = commands(facts, files, &mut problems);
     let (settings, convars) = settings(facts, files, &mut problems);
@@ -174,9 +147,6 @@ fn assemble(
             into.extend(more);
         }
     };
-    for function in &mut functions {
-        take(&function.id, &mut function.examples);
-    }
     for class in &mut classes {
         take(&class.id, &mut class.examples);
         for member in class.functions.iter_mut().chain(&mut class.methods) {
@@ -209,20 +179,15 @@ fn assemble(
             ));
         } else {
             problems.add(format!(
-                "{file}: `{id}` is not the id of a class, a member, a Lua function, a page \
-                 member or a native"
+                "{file}: `{id}` is not the id of a class, a member, a Lua global, a page member \
+                 or a native"
             ));
         }
     }
-    let mut all_examples: Vec<(&String, &Example)> = functions
+    let mut all_examples: Vec<(&String, &Example)> = natives
+        .entries
         .iter()
-        .flat_map(|f| f.examples.iter().map(move |e| (&f.id, e)))
-        .chain(
-            natives
-                .entries
-                .iter()
-                .flat_map(|n| n.examples.iter().map(move |e| (&n.id, e))),
-        )
+        .flat_map(|n| n.examples.iter().map(move |e| (&n.id, e)))
         .chain(
             globals
                 .iter()
@@ -259,8 +224,6 @@ fn assemble(
 
     // Every `see` names an id that exists.
     let mut ids: BTreeSet<&str> = BTreeSet::new();
-    ids.extend(functions.iter().map(|x| x.id.as_str()));
-    ids.extend(old_classes.iter().map(|x| x.id.as_str()));
     for class in &classes {
         ids.insert(&class.id);
         ids.extend(class.functions.iter().map(|x| x.id.as_str()));
@@ -280,10 +243,9 @@ fn assemble(
     ids.extend(aces.iter().map(|x| x.id.as_str()));
     ids.extend(principals.iter().map(|x| x.id.as_str()));
     ids.extend(natives.entries.iter().map(|x| x.id.as_str()));
-    let mut sees: Vec<(&String, &Vec<String>)> = functions
+    let mut sees: Vec<(&String, &Vec<String>)> = events
         .iter()
         .map(|x| (&x.id, &x.see))
-        .chain(events.iter().map(|x| (&x.id, &x.see)))
         .chain(commands.iter().map(|x| (&x.id, &x.see)))
         .chain(settings.iter().map(|x| (&x.id, &x.see)))
         .chain(manifest.iter().map(|x| (&x.id, &x.see)))
@@ -329,8 +291,6 @@ fn assemble(
         ("reasons", reasons.len()),
         ("globals", globals.len()),
         ("page", page.len()),
-        ("functions", functions.len()),
-        ("old_classes", old_classes.len()),
         ("events", events.len()),
         ("commands", commands.len()),
         ("settings", settings.len()),
@@ -352,8 +312,6 @@ fn assemble(
         reasons,
         globals,
         page,
-        functions,
-        old_classes,
         events,
         commands,
         settings,
@@ -365,167 +323,55 @@ fn assemble(
     })
 }
 
-/// The old API's globals (`[[function]]`), checked against the globals scripts find. The globals
-/// of the classes and groups (`recorded`) are checked against `[[class]]` instead.
-fn functions(
-    facts: &Facts,
-    files: &[Loaded],
-    recorded: &BTreeSet<&str>,
-    problems: &mut Problems,
-) -> Vec<model::Function> {
-    let mut list = Vec::new();
-    let mut covered: BTreeMap<(String, String), String> = BTreeMap::new();
-    for file in files {
-        for doc in &file.doc.function {
-            let kind = if doc.name.contains(':') {
-                "method".to_owned()
-            } else {
-                doc.kind.clone()
-            };
-            if !["function", "method", "table", "callable", "variable"].contains(&kind.as_str()) {
-                problems.add(format!("{}: `{}` has kind `{kind}`", file.path, doc.name));
-            }
-            if doc.sides.is_empty() || doc.sides.iter().any(|s| !SIDES.contains(&s.as_str())) {
-                problems.add(format!(
-                    "{}: `{}` has sides {:?}; they are server, ingame, legacy",
-                    file.path, doc.name, doc.sides
-                ));
-            }
-            if doc.summary.trim().is_empty() {
-                problems.add(format!("{}: `{}` has no summary", file.path, doc.name));
-            }
-            let prefix = if doc.sides.iter().any(|s| s == "server") {
-                "function"
-            } else if doc.sides.iter().any(|s| s == "ingame") {
-                "ingame"
-            } else {
-                "legacy"
-            };
-            let id = format!("ref:{prefix}/{}", doc.name);
-            for side in &doc.sides {
-                let key = (side.clone(), doc.name.clone());
-                if let Some(other) = covered.insert(key, id.clone()) {
-                    problems.add(format!(
-                        "{}: `{}` is described twice for {side} ({other})",
-                        file.path, doc.name
-                    ));
-                }
-                if doc.dynamic || !SIDES.contains(&side.as_str()) {
-                    continue;
-                }
-                let (surface, _) = facts.side(side);
-                match surface.iter().find(|g| g.name == doc.name) {
-                    None => problems.add(format!(
-                        "{}: `{}` is described for {side}, but {side} scripts do not have it \
-                         (remove it, or fix its sides)",
-                        file.path, doc.name
-                    )),
-                    Some(global) if !kind_matches(&kind, global.kind) => problems.add(format!(
-                        "{}: `{}` is described as a {kind}, but {side} scripts have a {}",
-                        file.path, doc.name, global.kind
-                    )),
-                    Some(_) => {}
-                }
-            }
-            for param in &doc.params {
-                if param.kind.trim().is_empty() || param.name.trim().is_empty() {
-                    problems.add(format!(
-                        "{}: a parameter of `{}` has no name or type",
-                        file.path, doc.name
-                    ));
-                }
-            }
-            list.push(model::Function {
-                id,
-                name: doc.name.clone(),
-                kind,
-                sides: SIDES
-                    .iter()
-                    .filter(|s| doc.sides.iter().any(|d| d == *s))
-                    .map(|s| (*s).to_owned())
-                    .collect(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                params: doc.params.clone(),
-                returns: doc.returns.clone(),
-                overloads: doc.overloads.clone(),
-                value_type: doc.kind_of_value.clone(),
-                since: doc.since.clone(),
-                see: doc.see.clone(),
-                examples: doc.examples.clone(),
-                defined_in: file.path.clone(),
-                luals_override: doc.luals.clone(),
-            });
-        }
-    }
+/// Rule 1 of the reference, for the globals: on each side, scripts have the classes and groups
+/// the runtime recorded (checked against `[[class]]` in `classes.rs`), the `[[global]]` names,
+/// and Lua's own that the sandbox keeps. Any other global is a problem.
+fn surface(facts: &Facts, globals: &[model::Global], problems: &mut Problems) {
     for side in SIDES {
         let (surface, baseline) = facts.side(side);
+        let recorded: BTreeSet<&str> = facts
+            .records
+            .get(side)
+            .into_iter()
+            .flatten()
+            .map(|record| record.name.as_str())
+            .collect();
         for global in surface {
             let root = global.name.split(['.', ':']).next().unwrap_or_default();
+            let described = globals
+                .iter()
+                .any(|g| g.name == global.name && g.sides.iter().any(|s| s == side));
             if internal(&global.name)
                 || recorded.contains(root)
+                || described
                 || baseline.iter().any(|b| b.name == global.name)
-                || covered.contains_key(&(side.to_owned(), global.name.clone()))
             {
                 continue;
             }
             problems.add(format!(
-                "{side} scripts have `{}` ({}), which no *.api.toml describes: add a \
-                 [[function]] with sides including \"{side}\" beside the code that registers it",
+                "{side} scripts have `{}` ({}), which is not part of the API: scripts have only \
+                 its classes and groups, the [[global]] names and Lua's own",
                 global.name, global.kind
             ));
         }
+        for global in globals.iter().filter(|g| g.sides.iter().any(|s| s == side)) {
+            if !surface.iter().any(|g| g.name == global.name) {
+                problems.add(format!(
+                    "{}: [[global]] `{}` is described for {side}, but {side} scripts do not \
+                     have it",
+                    global.defined_in, global.name
+                ));
+            }
+        }
     }
-    let mut seen = BTreeSet::new();
-    for function in &list {
-        if !seen.insert(function.id.clone()) {
+    for global in globals {
+        if global.sides.is_empty() || global.sides.iter().any(|s| !SIDES.contains(&s.as_str())) {
             problems.add(format!(
-                "`{}` is the id of two descriptions: give one of them other sides",
-                function.id
+                "{}: [[global]] `{}` has sides {:?}; they are server and ingame",
+                global.defined_in, global.name, global.sides
             ));
         }
     }
-    list.sort_by(|a, b| a.id.cmp(&b.id));
-    list
-}
-
-fn old_classes(
-    files: &[Loaded],
-    functions: &[model::Function],
-    problems: &mut Problems,
-) -> Vec<model::OldClass> {
-    let mut list: Vec<model::OldClass> = files
-        .iter()
-        .flat_map(|file| {
-            file.doc.old_class.iter().map(|doc| model::OldClass {
-                id: format!("ref:old_class/{}", doc.name),
-                name: doc.name.clone(),
-                sides: doc.sides.clone(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                fields: doc.fields.clone(),
-                methods: functions
-                    .iter()
-                    .filter(|f| f.name.split_once(':').is_some_and(|(c, _)| c == doc.name))
-                    .map(|f| f.id.clone())
-                    .collect(),
-                defined_in: file.path.clone(),
-                luals: doc.luals.clone(),
-            })
-        })
-        .collect();
-    for function in functions {
-        if let Some((class, _)) = function.name.split_once(':')
-            && !list.iter().any(|c| c.name == class)
-        {
-            problems.add(format!(
-                "`{}` is a method of `{class}`, which no [[old_class]] describes",
-                function.name
-            ));
-        }
-    }
-    list.sort_by(|a, b| a.id.cmp(&b.id));
-    list
 }
 
 fn events(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model::Event> {
@@ -540,20 +386,6 @@ fn events(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model
                 problems.add(format!(
                     "{}: event `{}` is described, but no code raises or hears it",
                     file.path, doc.name
-                ));
-            }
-            let cancellable = facts.cancellable.contains(&doc.name.as_str());
-            if doc.cancellable != cancellable {
-                problems.add(format!(
-                    "{}: event `{}` says cancellable = {}, but the code {} it with `CancelEvent()`",
-                    file.path,
-                    doc.name,
-                    doc.cancellable,
-                    if cancellable {
-                        "lets a handler refuse"
-                    } else {
-                        "lets no handler refuse"
-                    }
                 ));
             }
             if !["resources", "game", "internal"].contains(&doc.audience.as_str()) {
@@ -571,7 +403,6 @@ fn events(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<model
                 source: doc.source.clone(),
                 args: doc.args.clone(),
                 fields: doc.fields.clone(),
-                cancellable: doc.cancellable,
                 since: doc.since.clone(),
                 see: doc.see.clone(),
                 defined_in: file.path.clone(),
@@ -949,7 +780,7 @@ fn manifest(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mod
         for doc in &file.doc.manifest {
             for name in std::iter::once(&doc.name).chain(&doc.aliases) {
                 covered.insert(name.clone());
-                if !facts.manifest_read.contains(name) {
+                if !facts.manifest_keys.contains(&name.as_str()) {
                     problems.add(format!(
                         "{}: manifest key `{name}` is described, but manifests do not read it",
                         file.path
@@ -970,43 +801,13 @@ fn manifest(facts: &Facts, files: &[Loaded], problems: &mut Problems) -> Vec<mod
             });
         }
     }
-    for name in &facts.manifest_read {
-        if !covered.contains(name) {
+    for name in &facts.manifest_keys {
+        if !covered.contains(*name) {
             problems.add(format!(
                 "manifests read `{name}`, which no [[manifest]] describes: add it to \
                  crates/romevi-script/src/manifest.api.toml"
             ));
         }
-    }
-    let code = "crates/romevi-script/src/manifest.rs".to_owned();
-    for name in &facts.manifest_quiet {
-        list.push(model::ManifestKey {
-            id: format!("ref:manifest/{name}"),
-            name: (*name).to_owned(),
-            aliases: Vec::new(),
-            status: "ignored".into(),
-            summary: "A FiveM key that changes nothing here: read and ignored without a word."
-                .into(),
-            description: String::new(),
-            takes: "anything".into(),
-            example: None,
-            see: Vec::new(),
-            defined_in: code.clone(),
-        });
-    }
-    for (name, why) in &facts.manifest_skipped {
-        list.push(model::ManifestKey {
-            id: format!("ref:manifest/{name}"),
-            name: (*name).to_owned(),
-            aliases: Vec::new(),
-            status: "ignored-with-note".into(),
-            summary: format!("Ignored, with a warning: {why}."),
-            description: String::new(),
-            takes: "anything".into(),
-            example: None,
-            see: Vec::new(),
-            defined_in: code.clone(),
-        });
     }
     list.sort_by(|a, b| a.id.cmp(&b.id));
     list
@@ -1041,7 +842,7 @@ fn permissions(
             allowed_by_default: allowed(&object),
             object,
             summary: format!(
-                "Run the console command `{}` from a resource's ExecuteCommand{}.",
+                "Run the console command `{}` from a resource's `Command.Run`{}.",
                 command.name,
                 if facts.player_commands.contains(&command.name) {
                     ", or as a player"
@@ -1091,7 +892,7 @@ mod tests {
     #[test]
     fn internal_names_are_left_out() {
         assert!(super::internal("__resourceName"));
-        assert!(super::internal("Citizen.__x"));
-        assert!(!super::internal("Citizen.Wait"));
+        assert!(super::internal("Thread.__x"));
+        assert!(!super::internal("Thread.Wait"));
     }
 }

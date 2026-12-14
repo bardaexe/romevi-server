@@ -1134,7 +1134,7 @@ and for resources; `args` the words after the name; `raw` the whole line; `optio
 | --- | --- |
 | `restricted` | `true`: only for those allowed `command.<name>` (admins are). False if left out. |
 | `help` | What it does, for `help` and the console. |
-| `params` | A list of `{ name, type, optional, choices, help }`. `type` is `'string'` (the default), `'number'`, `'player'`, `'resource'`, `'boolean'` or `'text'` (the rest of the line, last only). A `'player'` param arrives as a `Player`. Wrong input is refused with the usage before the handler runs. |
+| `params` | A list of `{ name, type, optional, choices, help }`. `type` is `'string'` (the default), `'number'`, `'integer'`, `'player'`, `'resource'`, `'boolean'` or `'text'` (the rest of the line, last only). A `'number'` or `'integer'` param arrives as a number, a `'boolean'` as a boolean and a `'player'` as a `Player`. Wrong input is refused with the usage before the handler runs. |
 | `options` | A list of `{ name, value, help }`: `--name` flags, or `--name value` when `value` is set. |
 
 | Hook | Handler | When |

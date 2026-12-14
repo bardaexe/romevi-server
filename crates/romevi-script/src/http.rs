@@ -1,14 +1,7 @@
-//! Outgoing HTTP from server scripts, in FiveM's words:
-//!
-//! - `PerformHttpRequest(url, callback, method, data, headers, options)`: send a request; the
-//!   callback gets `(statusCode, body, responseHeaders, errorData)` later, on the resource's
-//!   script thread, in a server tick, as timers and events run. Never on a network thread.
-//! - `PerformHttpRequestAwait(url, method, data, headers, options)`: the same inside a thread;
-//!   returns what the callback would get.
-//!
-//! As FiveM does: an answer under 400 gives its body and headers and no `errorData`; one of 400
-//! or more gives a nil body and `errorData` `HTTP <status>: <body>`; a request that got no
-//! answer gives status 0, a nil body and the reason in `errorData`.
+//! Outgoing HTTP from server scripts: `Http.Get`, `Http.Post` and `Http.Request` (`api/http.lua`)
+//! send a request whose answer reaches the script later, on the resource's script thread, in a
+//! server tick, as timers and events run. Never on a network thread. The body is kept whatever
+//! the status; a request that got no answer gives status 0 and the reason.
 //!
 //! Each request runs on a thread of its own, up to [`Limits::running`] at a time per resource;
 //! more wait their turn. A request still out when its resource stops is forgotten: its answer
@@ -57,9 +50,6 @@ struct Job {
     body: Vec<u8>,
     headers: Vec<(String, String)>,
     follow: bool,
-    /// `Http`'s requests keep the body of an answer of 400 or more; `PerformHttpRequest` turns
-    /// it into the error, as FiveM does.
-    keep: bool,
 }
 
 /// What came back, or why nothing did.
@@ -82,8 +72,8 @@ pub(crate) struct Requests {
     /// One agent that follows redirects, one that does not.
     agents: Option<(ureq::Agent, ureq::Agent)>,
     next: u64,
-    /// Requests whose callback has not run, by id; `None`: no callback.
-    waiting: BTreeMap<u64, Option<Function>>,
+    /// Requests whose callback has not run, by id.
+    waiting: BTreeMap<u64, Function>,
     queue: VecDeque<Job>,
     running: usize,
     /// Where the request threads put answers. Only the resource holds it: once it stops, the
@@ -93,27 +83,15 @@ pub(crate) struct Requests {
     deliver: Option<Function>,
 }
 
+/// What hands an answer to its callback: header names come lower case, and a script may ask in
+/// any case (`headers['Content-Type']`).
 const LUA: &str = r#"
-local perform, waitable, new, await, pack, unpack, setmetatable, type, error = ...
-
--- Header names come lower case; a script may ask in any case (`headers['Content-Type']`).
+local setmetatable, type, rawget = setmetatable, type, rawget
 local Headers = {
     __index = function(headers, name)
         if type(name) == 'string' then return rawget(headers, name:lower()) end
     end,
 }
-
-function PerformHttpRequestAwait(url, method, data, headers, options)
-    if not waitable() then
-        error('PerformHttpRequestAwait waits for the answer, so it runs only in a thread: '
-            .. 'CreateThread(function() local status, body = PerformHttpRequestAwait(url) end)', 2)
-    end
-    local answer = new()
-    perform(url, function(...) answer:resolve(pack(...)) end, method, data, headers, options)
-    local got = await(answer)
-    return unpack(got, 1, 4)
-end
-
 return function(callback, status, body, headers, why)
     callback(status, body, setmetatable(headers, Headers), why)
 end
@@ -131,105 +109,9 @@ fn agent(limits: &Limits, redirects: u32) -> ureq::Agent {
         .new_agent()
 }
 
-fn usage(what: &str) -> mlua::Error {
-    mlua::Error::runtime(format!(
-        "PerformHttpRequest(url, callback, method, data, headers, options): {what}"
-    ))
-}
-
-/// `PerformHttpRequest` and `PerformHttpRequestAwait`, for server scripts.
-pub(crate) fn install(resource: &Resource, limits: Limits) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    let state = Arc::clone(&resource.state);
-    let perform = lua.create_function(move |_, args: MultiValue| {
-        let mut args = args.into_iter();
-        let url = match args.next() {
-            Some(Value::String(url)) => url.to_str()?.to_owned(),
-            _ => return Err(usage("the URL is a string")),
-        };
-        let callback = match args.next() {
-            None | Some(Value::Nil) => None,
-            Some(Value::Function(callback)) => Some(callback),
-            Some(_) => return Err(usage("the callback is a function")),
-        };
-        let method = match args.next() {
-            None | Some(Value::Nil) => "GET".to_owned(),
-            Some(Value::String(method)) => method.to_str()?.to_ascii_uppercase(),
-            Some(_) => return Err(usage("the method is a string, such as 'POST'")),
-        };
-        let body = match args.next() {
-            None | Some(Value::Nil) => Vec::new(),
-            Some(Value::String(data)) => data.as_bytes().to_vec(),
-            Some(_) => {
-                return Err(usage(
-                    "the data is a string: json.encode(table) for a table",
-                ));
-            }
-        };
-        let headers = match args.next() {
-            None | Some(Value::Nil) => Vec::new(),
-            Some(Value::Table(table)) => headers(&table)?,
-            Some(_) => return Err(usage("the headers are a table of names and values")),
-        };
-        let follow = match args.next() {
-            None | Some(Value::Nil) => true,
-            Some(Value::Table(options)) => options
-                .get::<Option<bool>>("followLocation")?
-                .unwrap_or(true),
-            Some(_) => return Err(usage("the options are a table: { followLocation = false }")),
-        };
-        let mut state = state
-            .lock()
-            .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-        let requests = &mut state.http;
-        if requests.waiting.len() >= requests.limits.running + requests.limits.queued {
-            return Err(mlua::Error::runtime(format!(
-                "too many HTTP requests at once: {} wait for an answer",
-                requests.waiting.len()
-            )));
-        }
-        requests.next += 1;
-        let id = requests.next;
-        requests.waiting.insert(id, callback);
-        let job = Job {
-            id,
-            url,
-            method,
-            body,
-            headers,
-            follow,
-            keep: false,
-        };
-        match check(&job) {
-            Err(why) => {
-                let answer = Answer::failed(&job, false, why);
-                requests
-                    .inbox
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                    .push(answer);
-            }
-            Ok(()) if requests.running < requests.limits.running => requests.start(job),
-            Ok(()) => requests.queue.push_back(job),
-        }
-        Ok(())
-    })?;
-    let waitable: Function = lua.named_registry_value(crate::scheduler::WAITABLE)?;
-    let promise: Table = lua.globals().get("promise")?;
-    let citizen: Table = lua.globals().get("Citizen")?;
-    let table: Table = lua.globals().get("table")?;
-    let deliver: Function = lua.load(LUA).set_name("=http").call((
-        perform.clone(),
-        waitable,
-        promise.get::<Function>("new")?,
-        citizen.get::<Function>("Await")?,
-        table.get::<Function>("pack")?,
-        table.get::<Function>("unpack")?,
-        lua.globals().get::<Function>("setmetatable")?,
-        lua.globals().get::<Function>("type")?,
-        lua.globals().get::<Function>("error")?,
-    ))?;
-    lua.globals().set("PerformHttpRequest", perform)?;
+/// Set a resource's requests up: their limits, and what hands an answer to its callback.
+pub(crate) fn setup(resource: &Resource, limits: Limits) -> mlua::Result<()> {
+    let deliver: Function = resource.vm.lua.load(LUA).set_name("=http").call(())?;
     let mut state = resource
         .state
         .lock()
@@ -272,7 +154,6 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
                         .unwrap_or_default(),
                     headers,
                     follow,
-                    keep: true,
                 };
                 if let Err(why) = check(&job) {
                     return Ok(Some(why));
@@ -290,7 +171,7 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
                 }
                 requests.next += 1;
                 job.id = requests.next;
-                requests.waiting.insert(job.id, Some(callback));
+                requests.waiting.insert(job.id, callback);
                 if requests.running < limits.running {
                     requests.start(job);
                 } else {
@@ -300,6 +181,10 @@ pub(crate) fn primitives(resource: &Resource, p: &Table) -> mlua::Result<()> {
             },
         )?,
     )
+}
+
+fn usage(what: &str) -> mlua::Error {
+    mlua::Error::runtime(format!("Http.Request: headers: {what}"))
 }
 
 /// A script's header table as name and value pairs.
@@ -478,19 +363,13 @@ fn perform(agent: &ureq::Agent, limits: &Limits, mut job: Job) -> Answer {
         Ok(body) => body,
         Err(error) => return Answer::failed(&job, true, why(&error, limits)),
     };
-    let (body, error) = if status >= 400 && !job.keep {
-        let text = String::from_utf8_lossy(&body);
-        (None, Some(format!("HTTP {status}: {text}")))
-    } else {
-        (Some(body), None)
-    };
     Answer {
         id: job.id,
         ran: true,
         status,
-        body,
+        body: Some(body),
         headers,
-        error,
+        error: None,
         label: label(&job),
     }
 }
@@ -527,7 +406,7 @@ impl Runtime {
                 if answer.ran {
                     requests.running = requests.running.saturating_sub(1);
                 }
-                let callback = requests.waiting.remove(&answer.id).flatten();
+                let callback = requests.waiting.remove(&answer.id);
                 if let Some(why) = &answer.error
                     && state.outgoing.len() < 256
                 {
@@ -584,12 +463,7 @@ impl Runtime {
                         },
                     ]),
                 )?;
-                if thread.status() == mlua::ThreadStatus::Resumable {
-                    return Err(mlua::Error::runtime(
-                        "an HTTP callback must schedule Wait in CreateThread",
-                    ));
-                }
-                Ok(())
+                Ok::<(), mlua::Error>(())
             })();
             if let Err(error) = result {
                 errors.push(crate::failure::in_handler(&name, "http callback", &error));

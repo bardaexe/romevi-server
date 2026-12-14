@@ -70,8 +70,12 @@ pub(super) enum LoadError {
         .0.display()
     )]
     Escapes(PathBuf),
-    #[error("{} has no manifest.lua{}", .0.display(), no_manifest_advice(*.1))]
-    NoManifest(PathBuf, bool),
+    #[error(
+        "{} has no manifest.lua; every resource needs one, listing its scripts \
+         (scripts {{ 'server.lua' }})",
+        .0.display()
+    )]
+    NoManifest(PathBuf),
     #[error("{0}")]
     Manifest(ManifestError),
     #[error("`{list}` names {path}, which does not exist in {folder}")]
@@ -123,16 +127,6 @@ pub(super) enum LoadError {
         resource::MAX_RESOURCES
     )]
     Limit,
-}
-
-fn no_manifest_advice(fxmanifest: bool) -> &'static str {
-    if fxmanifest {
-        "; it has FiveM's fxmanifest.lua instead: convert the resource with \
-         tools/convert-fivem.py, or rename the file to manifest.lua and check what the server \
-         reports about it"
-    } else {
-        "; every resource needs one, listing its scripts (server_script 'server.lua')"
-    }
 }
 
 impl From<NameProblem> for LoadError {
@@ -455,9 +449,9 @@ impl Source<'_> {
 
     fn manifest(&self) -> Result<Vec<u8>, LoadError> {
         match self {
-            Source::Folder(folder, shown) if !folder.join(manifest::FILE).is_file() => Err(
-                LoadError::NoManifest(shown.clone(), folder.join("fxmanifest.lua").is_file()),
-            ),
+            Source::Folder(folder, shown) if !folder.join(manifest::FILE).is_file() => {
+                Err(LoadError::NoManifest(shown.clone()))
+            }
             _ => self.read("manifest", manifest::FILE),
         }
     }
@@ -527,18 +521,13 @@ fn load_one(
             }
         }
     }
-    let server_files: BTreeSet<_> = manifest.server_scripts.iter().collect();
+    let server_files: BTreeSet<_> = manifest.scripts.iter().collect();
     let mut all = BTreeMap::new();
-    for (list, paths) in [
-        ("shared_scripts", &manifest.shared_scripts),
-        ("files", &manifest.files),
-    ] {
-        for path in paths {
-            if path == manifest::FILE {
-                return Err(LoadError::ManifestListed(list));
-            }
-            all.insert(path.clone(), folder.read(list, path)?);
+    for path in &manifest.files {
+        if path == manifest::FILE {
+            return Err(LoadError::ManifestListed("files"));
         }
+        all.insert(path.clone(), folder.read("files", path)?);
     }
     let ui = match &manifest.ui_page {
         Some(page) => Some(load_ui(
@@ -551,7 +540,7 @@ fn load_one(
         None => None,
     };
     all.insert(manifest::FILE.into(), source);
-    for path in &manifest.server_scripts {
+    for path in &manifest.scripts {
         if path == manifest::FILE {
             return Err(LoadError::ManifestListed("scripts"));
         }
@@ -616,7 +605,7 @@ fn load_ui(
             folder: source.shown(),
         });
     }
-    // FiveM wants the page in `files` too; here naming it once is enough.
+    // The page need not be in `files` too: naming it once is enough.
     paths.insert(page.to_owned());
     // A pattern never hands players the server's scripts or the manifest.
     paths.retain(|path| !server_files.contains(path) && path != manifest::FILE);

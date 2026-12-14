@@ -1,92 +1,14 @@
 use crate::runtime::Resource;
-use mlua::{Function, MultiValue, Thread, ThreadStatus, Value};
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use mlua::{MultiValue, Thread, ThreadStatus, Value};
+use std::time::{Duration, Instant};
 
 pub(crate) struct Task {
     pub thread: Thread,
     pub due: Duration,
 }
 
-/// The scheduler's threads (`CreateThread`, `SetTimeout`), as keys of a table with weak keys:
-/// only they may wait for a promise (`Citizen.Await`).
-pub(crate) const THREADS: &str = "romevi.threads";
-/// A function that says whether the running code is one of those threads.
-pub(crate) const WAITABLE: &str = "romevi.waitable";
-
-pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    let threads = lua.create_table()?;
-    let weak = lua.create_table()?;
-    weak.set("__mode", "k")?;
-    threads.set_metatable(Some(weak))?;
-    lua.set_named_registry_value(THREADS, &threads)?;
-    for name in ["CreateThread", "SetTimeout"] {
-        let state = Arc::clone(&resource.state);
-        let threads = threads.clone();
-        lua.globals().set(
-            name,
-            lua.create_function(move |lua, mut args: MultiValue| {
-                let delay = if name == "SetTimeout" {
-                    match args.pop_front() {
-                        Some(Value::Integer(ms)) => {
-                            u64::try_from(ms).map_err(mlua::Error::external)?
-                        }
-                        _ => return Err(mlua::Error::runtime("timeout milliseconds required")),
-                    }
-                } else {
-                    0
-                };
-                let function = match args.pop_front() {
-                    Some(Value::Function(f)) => f,
-                    _ => return Err(mlua::Error::runtime("thread function required")),
-                };
-                let mut state = state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                if state.tasks.len() >= 128 {
-                    return Err(mlua::Error::runtime("thread limit"));
-                }
-                let due = state.now.saturating_add(Duration::from_millis(delay));
-                let thread = lua.create_thread(function)?;
-                threads.raw_set(&thread, true)?;
-                state.tasks.push(Task { thread, due });
-                Ok(())
-            })?,
-        )?;
-    }
-    let wait: Function = lua
-        .load("return function(ms) return coroutine.yield(ms or 0) end")
-        .eval()?;
-    lua.globals().set("Wait", wait.clone())?;
-    let citizen: mlua::Table = lua.globals().get("Citizen")?;
-    citizen.set("Wait", wait)?;
-    citizen.set(
-        "CreateThread",
-        lua.globals().get::<Function>("CreateThread")?,
-    )?;
-    // The rest of FiveM's `Citizen` table, made of the above.
-    lua.load(
-        r#"
-        SetTimeout = SetTimeout or function(ms, callback)
-            CreateThread(function() Wait(ms) callback() end)
-        end
-        Citizen.SetTimeout = SetTimeout
-        Citizen.Trace = function(text) print((tostring(text):gsub('\n$', ''))) end
-        "#,
-    )
-    .set_name("=citizen")
-    .exec()?;
-    // `promise` and `Citizen.Await`.
-    let waitable = lua
-        .load(include_str!("promise.lua"))
-        .set_name("=promise")
-        .call::<Function>(threads)?;
-    lua.set_named_registry_value(WAITABLE, waitable)
-}
-
+/// Resume the threads of `resource` whose wait is over (`Thread.Wait`, handlers, timers), until
+/// `clock.1`; each goes on waiting for what it yields next. The errors of those that failed.
 pub(crate) fn tick(resource: &Resource, clock: (Duration, Instant)) -> Vec<mlua::Error> {
     let tasks = match resource.state.lock() {
         Ok(mut state) => {
@@ -141,7 +63,7 @@ pub(crate) fn tick(resource: &Resource, clock: (Duration, Instant)) -> Vec<mlua:
 
 #[cfg(test)]
 mod tests {
-    use crate::{Outbound, Runtime, Side};
+    use crate::{Outbound, Runtime};
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
     use std::{collections::BTreeMap, time::Duration};
 
@@ -150,18 +72,15 @@ mod tests {
             ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
-            .start(
-                &CachedResource {
-                    info: ResourceInfo {
-                        name: "promises".into(),
-                        version_hash: version_hash(&files),
-                    },
-                    files,
+            .start(&CachedResource {
+                info: ResourceInfo {
+                    name: "promises".into(),
+                    version_hash: version_hash(&files),
                 },
-                None,
-            )
+                files,
+            })
             .unwrap();
         runtime
     }

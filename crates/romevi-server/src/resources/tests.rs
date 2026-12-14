@@ -1,5 +1,5 @@
 use super::{host::Host, storage};
-use romevi_script::{Runtime, ScriptPlayer, Side};
+use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::{
     Error,
     resource::{self, Event},
@@ -26,12 +26,6 @@ impl Fixture {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("manifest.lua"), manifest).unwrap();
         std::fs::write(root.join("server.lua"), format!("{SEEN}{server}")).unwrap();
-        // phase 6: delete with the old API (only a legacy resource's manifest lists it)
-        std::fs::write(
-            root.join("client.lua"),
-            b"RegisterNetEvent('pong',function() end)",
-        )
-        .unwrap();
     }
     fn host(&self, starts: &[&str]) -> Host {
         Host::with_starts(
@@ -254,7 +248,7 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it() {
 #[test]
 fn events_are_rate_limited_queued_once_and_frame_bounded() {
     // No script hears a player's game: what waits for the game is the server's own (a spawn,
-    // a command's reply...), put in its queue here.
+    // an order...), put in its queue here.
     let fixture = Fixture::new();
     fixture.resource("chat", "script 'server.lua'", "");
     let mut host = fixture.host(&["chat"]);
@@ -310,7 +304,10 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
     }
     // A stream whose receiver is gone is dropped.
     drop(pushed);
-    host.reply(1, "after");
+    host.queues
+        .get_mut(&1)
+        .unwrap()
+        .push_back(Event::new("after", vec![]).unwrap());
     host.flush();
     assert!(host.listeners.is_empty());
 }
@@ -363,7 +360,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     assert!(host.runtime.errors.is_empty());
     drop(host);
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     storage::install(&mut runtime, db, None);
     let mut bundles = super::catalog::load_selected(&fixture.0, &["a".into(), "b".into()]).bundles;
     let a = bundles.remove(0);
@@ -372,7 +369,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
         "server.lua".into(),
         b"assert(Storage.Get('state')=='saved')".to_vec(),
     );
-    runtime.start(&scripts, None).unwrap();
+    runtime.start(&scripts).unwrap();
 }
 
 #[test]
@@ -480,7 +477,8 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         "
         Command.Register('heal', function(player) seen('healed') end, { restricted = true })
         Command.Register('wave', function(player) seen('waved') end)
-        Command.Register('whoami', function(player) seen('admin', player:IsAdmin()) end)",
+        Command.Register('whoami', function(player) seen('admin', player:IsAdmin()) end)
+        Command.OnReply(function(player, text) seen('reply', text) end)",
     );
     let mut host = fixture.host(&["tools"]);
     // Player 2 is in group.admin, which may run every command (`group.admin command allow`).
@@ -509,7 +507,9 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         heard
     };
     let player_one = run(&mut host, 1, "/heal");
-    assert_eq!(player_one[0].0, "romevi:commandReply");
+    // The answer is the resources' to show: `Command.OnReply`.
+    assert!(player_one.iter().any(|(name, _)| name == "reply"));
+    assert!(!player_one.iter().any(|(name, _)| name == "healed"));
     assert!(player_one.contains(&("admin".into(), Some(serde_json::json!(false)))));
     assert!(
         run(&mut host, 1, "/wave")
@@ -520,7 +520,11 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
     assert!(admin.iter().any(|(name, _)| name == "healed"));
     assert!(admin.contains(&("admin".into(), Some(serde_json::json!(true)))));
     // Kicking is an admin command too.
-    assert_eq!(run(&mut host, 1, "/kick 2 no")[0].0, "romevi:commandReply");
+    assert!(
+        run(&mut host, 1, "/kick 2 no")
+            .iter()
+            .any(|(name, _)| name == "reply")
+    );
 }
 
 #[test]
@@ -573,12 +577,8 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     fixture.resource("needs_web", "dependency 'web_page'", "");
     fixture.resource("loop_a", "dependency 'loop_b'", "");
     fixture.resource("loop_b", "dependency 'loop_a'", "");
-    std::fs::create_dir_all(fixture.0.join("fivem")).unwrap();
-    std::fs::write(
-        fixture.0.join("fivem/fxmanifest.lua"),
-        "fx_version 'cerulean'",
-    )
-    .unwrap();
+    std::fs::create_dir_all(fixture.0.join("no_manifest")).unwrap();
+    std::fs::write(fixture.0.join("no_manifest/server.lua"), "print('hi')").unwrap();
     let host = fixture.host(&[
         "bad_script",
         "bad_syntax",
@@ -586,7 +586,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         "web_page",
         "needs_web",
         "loop_a",
-        "fivem",
+        "no_manifest",
         "absent",
         "Upper",
     ]);
@@ -614,14 +614,14 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua line 2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
+            "manifest.lua:2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
         ),
         "{}",
         why("web_page")
     );
     assert!(
         why("needs_web")
-            .starts_with("it depends on `web_page`, which did not load: manifest.lua line 2"),
+            .starts_with("it depends on `web_page`, which did not load: manifest.lua:2:"),
         "{}",
         why("needs_web")
     );
@@ -630,11 +630,10 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         "{}",
         why("loop_a")
     );
-    // phase 6: delete with the old API (the search for other manifest names)
     assert!(
-        why("fivem").contains("has no manifest.lua; it has FiveM's fxmanifest.lua instead"),
+        why("no_manifest").ends_with("has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })"),
         "{}",
-        why("fivem")
+        why("no_manifest")
     );
     assert_eq!(
         why("absent"),
@@ -750,7 +749,8 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
         "tools",
         "script 'server.lua'",
         "Command.Register('secret', function() seen('secret') end, { restricted = true })
-         Command.Register('wave', function() seen('waved') end)",
+         Command.Register('wave', function() seen('waved') end)
+         Command.OnReply(function() seen('reply') end)",
     );
     let mut host = fixture.host(&["oxlib", "tools"]);
     host.players(vec![player(1)]);
@@ -850,7 +850,7 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     grant(&host, "add_ace player.1 command.secret allow");
     assert!(command(&mut host, "/secret").contains(&"secret".to_owned()));
     grant(&host, "add_ace builtin.everyone command.secret deny");
-    assert_eq!(command(&mut host, "/secret"), ["romevi:commandReply"]);
+    assert_eq!(command(&mut host, "/secret"), ["reply"]);
 }
 
 /// The example the package ships (`examples/resources/[examples]/nui-demo`) starts as it is, and
@@ -1668,7 +1668,7 @@ fn resources_open_set_and_delete_routing_buckets() {
     })
     .unwrap();
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     storage::install(
         &mut runtime,
         db,
@@ -1716,7 +1716,7 @@ fn resources_open_set_and_delete_routing_buckets() {
         "#,
     );
     let bundles = super::catalog::load_selected(&fixture.0, &["instances".into()]).bundles;
-    runtime.start(&bundles[0].scripts, None).unwrap();
+    runtime.start(&bundles[0].scripts).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     assert!(server.shared.vehicles().is_empty());
 }
@@ -1908,7 +1908,7 @@ fn resources_create_and_command_peds_and_objects() {
         .unwrap()
         .insert("resource_ped_limit".into(), "2".into());
     let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     storage::install(
         &mut runtime,
         db,
@@ -1991,7 +1991,7 @@ fn resources_create_and_command_peds_and_objects() {
         "#,
     );
     let bundles = super::catalog::load_selected(&fixture.0, &["guards".into()]).bundles;
-    runtime.start(&bundles[0].scripts, None).unwrap();
+    runtime.start(&bundles[0].scripts).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     let shared = &server.shared;
     assert_eq!(
@@ -2126,131 +2126,6 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
             .iter()
             .find(|event| event.name == crate::referee::DAMAGE)
             .map(|event| event.args[0]["health"].clone()),
-        Some(serde_json::json!(120.0))
-    );
-}
-
-/// A player's id where a ped's is taken (`GetPlayerPed(player)` is the player's id): health
-/// and its maximum, the weapon in hand, and giving a weapon and armour, which are orders to the
-/// player's game. The calls the server cannot do for a player say so, naming the id as a
-/// player's.
-// phase 6: delete with the old API (the new API's are
-// `a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage` and the players'
-// tests)
-#[test]
-fn ped_functions_take_a_player_s_id_where_the_server_can_do_it() {
-    let fixture = Fixture::new();
-    let server = crate::Server::bind(crate::ServerOptions {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        capacity: 4,
-        key: String::new(),
-    })
-    .unwrap();
-    let shared = &server.shared;
-    // A player in free roam whose game reported a pose: a weapon in hand, 150 of 200 health.
-    let (member, _) = shared
-        .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
-        .unwrap();
-    let id = member.id;
-    shared.request(&member, "LOADED 0 free-roam").unwrap();
-    let pose = romevi_session::Transform::new([1.0, 2.0, 3.0], 0.0)
-        .unwrap()
-        .with_combat(Some(romevi_session::Combat {
-            weapon: 0x1B06_D571,
-            health: 150,
-            max_health: 200,
-            aim: None,
-        }))
-        .unwrap();
-    let sync = romevi_session::state::Sync {
-        epoch: 0,
-        sequence: 1,
-        ack: 0,
-        base: 0,
-        sample: Some(romevi_session::state::Packed::pack(pose)),
-        reports: Vec::new(),
-    }
-    .encode(None);
-    shared
-        .sync(
-            &crate::Requester {
-                id,
-                connection: member.connection,
-            },
-            &sync,
-        )
-        .unwrap();
-    // Its push stream: where the orders to its game go.
-    let (stream, orders) = std::sync::mpsc::channel();
-    shared
-        .streams
-        .lock()
-        .unwrap()
-        .insert(id, (member.connection, stream));
-    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server);
-    storage::install(
-        &mut runtime,
-        db,
-        Some(std::sync::Arc::downgrade(&server.shared)),
-    );
-    fixture.resource(
-        "mode",
-        "server_script 'server.lua'",
-        &format!(
-            r#"
-        local ped = GetPlayerPed({id})
-        assert(ped == {id})
-        assert(GetEntityMaxHealth(ped) == 200)
-        assert(GetSelectedPedWeapon(ped) == 0x1B06D571)
-        GiveWeaponToPed(ped, GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'), 250, false, true)
-        SetPedArmour(ped, 100)
-        SetEntityHealth(ped, 120)
-        -- What the server does not keep or do for a player is named as such.
-        for _, call in ipairs({{
-            function() return GetPedArmour(ped) end,
-            function() SetPedMaxHealth(ped, 300) end,
-            function() SetEntityInvincible(ped, true) end,
-            function() RemoveAllPedWeapons(ped) end,
-            function() TaskPlayAnim(ped, 'amb@world', 'idle', 8.0, 8.0, -1, 1) end,
-        }}) do
-            local ok, why = pcall(call)
-            assert(not ok and tostring(why):find("is a player's id"), tostring(why))
-        end
-        -- A shared ped's call on nothing says it is not one.
-        local ok, why = pcall(SetPedArmour, 1048576 + 77, 10)
-        assert(not ok and tostring(why):find('is not a shared ped'), tostring(why))
-        -- Nor are orders sent for a player who is not there.
-        assert(not pcall(GiveWeaponToPed, 999, 1))
-        "#,
-            id = id.get()
-        ),
-    );
-    let bundles = super::catalog::load_selected(&fixture.0, &["mode".into()]).bundles;
-    runtime.start(&bundles[0].scripts, None).unwrap();
-    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
-    let ordered: Vec<Event> = orders
-        .try_iter()
-        .flat_map(|outgoing| match outgoing {
-            super::Outgoing::Events(tokens) => tokens,
-            super::Outgoing::Packets(_) | super::Outgoing::World => Vec::new(),
-        })
-        .map(|token| Event::parse(&token).unwrap())
-        .collect();
-    let named = |name: &str| ordered.iter().find(|event| event.name == name);
-    assert_eq!(
-        named("romevi:giveWeapon").map(|event| event.args.clone()),
-        Some(vec![serde_json::json!(romevi_session::natives::joaat(
-            "WEAPONSPEC_PISTOL_SERVICE_DEFAULT"
-        ))])
-    );
-    assert_eq!(
-        named("romevi:armour").map(|event| event.args.clone()),
-        Some(vec![serde_json::json!(100)])
-    );
-    // The health is the server's word, ordered as damage is.
-    assert_eq!(
-        named(crate::referee::DAMAGE).map(|event| event.args[0]["health"].clone()),
         Some(serde_json::json!(120.0))
     );
 }

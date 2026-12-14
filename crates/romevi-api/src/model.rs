@@ -5,8 +5,8 @@ use crate::docs::{Example, Field, Operator, Param, Return};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// 2: classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`) beside the old
-/// API's `functions` and `old_classes`, which go when the old API is deleted.
+/// 2: classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`); nothing lives
+/// outside a class.
 pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Serialize)]
@@ -27,10 +27,6 @@ pub struct Api {
     pub reasons: Vec<Reason>,
     pub globals: Vec<Global>,
     pub page: Vec<PageMember>,
-    /// The old API's globals.
-    pub functions: Vec<Function>,
-    /// The old API's types of value.
-    pub old_classes: Vec<OldClass>,
     pub events: Vec<Event>,
     pub commands: Vec<Command>,
     pub settings: Vec<Setting>,
@@ -39,48 +35,6 @@ pub struct Api {
     pub aces: Vec<Ace>,
     pub principals: Vec<Principal>,
     pub natives: Natives,
-}
-
-#[derive(Serialize)]
-pub struct Function {
-    pub id: String,
-    pub name: String,
-    /// `function`, `method`, `table`, `callable`, `variable`.
-    pub kind: String,
-    /// `server` (server scripts), `ingame` (in-game functions), `legacy` (legacy client
-    /// scripts).
-    pub sides: Vec<String>,
-    pub summary: String,
-    pub description: String,
-    pub params: Vec<Param>,
-    pub returns: Vec<Return>,
-    pub overloads: Vec<String>,
-    /// A variable's type.
-    #[serde(rename = "type")]
-    pub value_type: Option<String>,
-    pub since: Option<String>,
-    pub see: Vec<String>,
-    pub examples: Vec<Example>,
-    /// The doc file that describes it.
-    pub defined_in: String,
-    /// The LuaLS definition the doc file gives, when the generated one cannot say it.
-    #[serde(skip)]
-    pub luals_override: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct OldClass {
-    pub id: String,
-    pub name: String,
-    pub sides: Vec<String>,
-    pub summary: String,
-    pub description: String,
-    pub fields: Vec<Param>,
-    /// The ids of its methods.
-    pub methods: Vec<String>,
-    pub defined_in: String,
-    #[serde(skip)]
-    pub luals: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -223,11 +177,10 @@ pub struct Event {
     pub audience: String,
     pub summary: String,
     pub description: String,
-    /// What `source` is in a handler.
+    /// Who it is about, as the hooks hand it over.
     pub source: String,
     pub args: Vec<Param>,
     pub fields: Vec<Field>,
-    pub cancellable: bool,
     pub since: Option<String>,
     pub see: Vec<String>,
     pub defined_in: String,
@@ -302,7 +255,7 @@ pub struct Setting {
     pub default: Option<String>,
     pub live: bool,
     pub console: Option<String>,
-    /// Resources read it with `GetConvar`.
+    /// Resources read it with `Server.GetSetting`.
     pub convar: bool,
     pub status: String,
     pub example: String,
@@ -326,7 +279,7 @@ pub struct ManifestKey {
     pub id: String,
     pub name: String,
     pub aliases: Vec<String>,
-    /// `read`, `ignored` (silently) or `ignored-with-note` (a warning saying why).
+    /// `read`: every key the reference lists is read; any other is an error.
     pub status: String,
     pub summary: String,
     pub description: String,
@@ -400,8 +353,6 @@ pub struct Native {
     /// The source's own word for how the name is known.
     pub confidence: String,
     pub aliases: Vec<String>,
-    /// FiveM's spelling (`SetEntityHealth`), which works too.
-    pub pascal_name: Option<String>,
     /// Why it never runs (`crash`: it crashes the game; `unnamed`), or none.
     pub refused: Option<String>,
     pub fully_documented: bool,

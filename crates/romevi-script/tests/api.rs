@@ -1,6 +1,6 @@
 //! The scripting API's core (docs/design/SCRIPT-API.md, phase 2), as resources use it: real
 //! resources started in a runtime, ticked by hand.
-use romevi_script::{Outbound, Runtime, Side};
+use romevi_script::{Outbound, Runtime};
 use romevi_session::resource::{self, cache::CachedResource};
 use std::{collections::BTreeMap, time::Duration};
 
@@ -20,9 +20,9 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 }
 
 fn started(scripts: &[(&str, &str)]) -> Runtime {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     for (name, script) in scripts {
-        runtime.start(&bundle(name, script), None).unwrap();
+        runtime.start(&bundle(name, script)).unwrap();
     }
     runtime
 }
@@ -79,7 +79,7 @@ fn hook_handlers_run_as_threads_and_may_wait() {
 
     // An event emitted by another resource, heard at the next tick; its handler awaits.
     runtime
-        .start(&bundle("caller", "Event.Emit('ticker:ping', 'hi')"), None)
+        .start(&bundle("caller", "Event.Emit('ticker:ping', 'hi')"))
         .unwrap();
     assert_eq!(printed(&mut runtime), ["started caller"]);
     tick(&mut runtime, 200);
@@ -104,12 +104,14 @@ fn the_top_level_may_wait_while_the_resource_loads() {
     assert_eq!(printed(&mut runtime), ["before"]);
     tick(&mut runtime, 100);
     assert_eq!(printed(&mut runtime), ["after"]);
-    // The old Wait keeps its old rule. phase 6: delete with the old API
-    let error = Runtime::new(Side::Server)
-        .start(&bundle("old", "Wait(10)"), None)
+    // A bare yield is not a wait.
+    let error = Runtime::new()
+        .start(&bundle("yield", "coroutine.yield(10)"))
         .unwrap_err();
     assert!(
-        error.to_string().contains("top-level scripts cannot Wait"),
+        error
+            .to_string()
+            .contains("only Thread.Wait and promise:Await"),
         "{error}"
     );
     clean(&runtime);
@@ -423,7 +425,7 @@ fn mistakes_say_what_to_write() {
 
 #[test]
 fn groups_for_settings_permissions_files_json_and_hashes() {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.convars().write().unwrap().extend([
         ("max".to_owned(), "48".to_owned()),
         ("ratio".to_owned(), "0.5".to_owned()),
@@ -454,9 +456,7 @@ fn groups_for_settings_permissions_files_json_and_hashes() {
                 assert(not pcall(Json.Decode, '{'))
                 print('ok')
                 "#,
-            ),
-            None,
-        )
+            ))
         .unwrap();
     assert_eq!(printed(&mut runtime), ["ok"]);
     let record = runtime.records("groups").unwrap().unwrap();
@@ -556,7 +556,7 @@ fn no_part_of_the_api_takes_another_parts_name_on_p() {
     let mut runtime = started(&[("plain", "print('started')")]);
     assert_eq!(printed(&mut runtime), ["started"]);
     // A server initializer that sets a name a stream set (3a's playerIds) stops the start.
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.also_configure(|_, lua| {
         romevi_script::primitives(lua)?.set(
             "playerIds",
@@ -564,7 +564,7 @@ fn no_part_of_the_api_takes_another_parts_name_on_p() {
         )
     });
     let error = runtime
-        .start(&bundle("taker", "print('never')"), None)
+        .start(&bundle("taker", "print('never')"))
         .unwrap_err()
         .to_string();
     assert!(
@@ -574,15 +574,13 @@ fn no_part_of_the_api_takes_another_parts_name_on_p() {
         "{error}"
     );
     // Between initializers too: each adds names of its own, and none takes an earlier one's.
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.configure(|_, lua| romevi_script::primitives(lua)?.set("mine", 1));
     runtime.also_configure(|_, lua| romevi_script::primitives(lua)?.set("yours", 2));
-    runtime
-        .start(&bundle("sharing", "print('ok')"), None)
-        .unwrap();
+    runtime.start(&bundle("sharing", "print('ok')")).unwrap();
     runtime.also_configure(|_, lua| romevi_script::primitives(lua)?.set("mine", 3));
     let error = runtime
-        .start(&bundle("taking", "print('never')"), None)
+        .start(&bundle("taking", "print('never')"))
         .unwrap_err()
         .to_string();
     assert!(

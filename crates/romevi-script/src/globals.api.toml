@@ -1,0 +1,28 @@
+# Lua's own names whose behaviour ROME VI defines. Everything else a script names is a class or a
+# group of the API, or Lua's own library as the sandbox keeps it.
+
+[[global]]
+name = "print"
+sides = ["server", "ingame"]
+summary = "Writes its arguments to the log, after the resource's name."
+description = """
+The values are joined with spaces. Text, numbers, booleans and `nil` are written as they are; a
+table, a function or a thread is written as `<table>`, `<function>` or `<thread>`. Use
+`Json.Encode` to see what a table holds.
+
+On the server it goes to the server's console. In an in-game function it goes to the log of the
+player's game, not to the server: use `Server.Report` to tell the server something."""
+params = [{ name = "...", type = "any", variadic = true, doc = "What to write." }]
+
+[[global]]
+name = "require"
+sides = ["server"]
+summary = "Runs another of the resource's scripts once and gives what it returns."
+description = """
+`require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the same file. Only the
+scripts the manifest lists in `scripts` can be required. The file runs the first time it is
+required; later calls give the same value without running it again. A script that returns
+nothing gives `true`."""
+params = [{ name = "name", type = "string", doc = "The script, as a module name (`lib.util`) or its path (`lib/util.lua`)." }]
+returns = [{ type = "any", doc = "What the script returned, or `true`." }]
+see = ["ref:manifest/scripts"]

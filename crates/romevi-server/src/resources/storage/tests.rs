@@ -277,7 +277,7 @@ fn hook_handlers_wait_and_await_around_the_database() {
 #[test]
 fn without_the_server_the_groups_say_so() {
     // The runtime alone has the classes but not the server's primitives.
-    let mut runtime = romevi_script::Runtime::new(romevi_script::Side::Server);
+    let mut runtime = romevi_script::Runtime::new();
     let files = std::collections::BTreeMap::from([
         ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         (
@@ -301,6 +301,6 @@ fn without_the_server_the_groups_say_so() {
         },
         files,
     };
-    runtime.start(&bundle, None).unwrap();
+    runtime.start(&bundle).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }

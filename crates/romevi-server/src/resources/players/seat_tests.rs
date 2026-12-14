@@ -2,7 +2,7 @@
 //! real game on loopback TCP is in the server's world, and a resource seats it in shared
 //! vehicles and takes it out again.
 use super::super::{players, storage};
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
+use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::{Connection, Pushed};
 use std::{
     path::PathBuf,
@@ -47,7 +47,7 @@ impl World {
             }
         });
         let world = Some(Arc::downgrade(&server.shared));
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         storage::install(
             &mut runtime,
             storage::open(&root.join("framework.sqlite")).unwrap(),
@@ -74,9 +74,7 @@ impl World {
         std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(folder.join("server.lua"), script).unwrap();
         let loaded = super::super::catalog::load_selected(&self.root, &["seats".to_owned()]);
-        self.runtime
-            .start(&loaded.bundles[0].scripts, None)
-            .unwrap();
+        self.runtime.start(&loaded.bundles[0].scripts).unwrap();
         self.clean();
     }
 
@@ -248,10 +246,10 @@ fn without_the_server_s_world_a_player_sits_in_nothing() {
         "#,
     )
     .unwrap();
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     players::install(&mut runtime, players::Players::default(), None);
     let loaded = super::super::catalog::load_selected(&root, &["bare".to_owned()]);
-    runtime.start(&loaded.bundles[0].scripts, None).unwrap();
+    runtime.start(&loaded.bundles[0].scripts).unwrap();
     runtime.set_players(&[listed(1)]);
     runtime.command(0, "try", true).unwrap();
     runtime.tick(Duration::from_millis(1), Duration::from_millis(100));

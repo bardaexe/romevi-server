@@ -1,39 +1,10 @@
 # Every event the server raises or hears. crates/romevi-api finds the names in the code
 # (romevi-server and romevi-script); a name the code has and this file does not describe, or one
-# described here that the code no longer has, fails the check, and so does a wrong
-# `cancellable` (the code's list is driving.rs `CANCELLABLE`).
+# described here that the code no longer has, fails the check.
 #
-# audience: `resources` (handlers in server scripts hear it), `game` (the server tells players'
-# games), `internal` (between a player's game and the server: not for scripts).
-
-[[event]]
-name = "onResourceStart"
-summary = "A resource started: every resource hears it, the one that started included."
-source = "0"
-args = [{ name = "resource", type = "string", doc = "The resource's name." }]
-
-[[event]]
-name = "onResourceStop"
-summary = "A resource is stopping: every running resource hears it, the one stopping included, before its scripts end."
-description = "Save what must be kept here. A handler may not wait."
-source = "0"
-args = [{ name = "resource", type = "string", doc = "The resource's name." }]
-
-[[event]]
-name = "playerJoining"
-summary = "A player is in the server's world: their game reached free roam. Spawn them from here."
-description = """
-They are hidden until a resource spawns them (`SpawnPlayer`). A player whose game reconnects is
-dropped (`reconnected`) and joins again.
-"""
-source = "the player"
-see = ["ref:function/SpawnPlayer"]
-
-[[event]]
-name = "playerDropped"
-summary = "A player left the world."
-source = "the player"
-args = [{ name = "reason", type = "string", doc = "`disconnected`, or `reconnected` when their game connected again (a `playerJoining` follows)." }]
+# Scripts never handle these by name: they hear them through the hooks of the API, which `see`
+# names. audience: `resources` (the server hands it to the resources' hooks), `game` (the server
+# tells players' games), `internal` (between a player's game and the server).
 
 [[event]]
 name = "romevi:playerSpawned"
@@ -41,7 +12,7 @@ summary = "A player's game put them where a resource spawned them: they are show
 description = "Their own game hears it too."
 source = "the player"
 args = [{ name = "token", type = "integer", doc = "The spawn's one-time token: of no use to resources." }]
-see = ["ref:function/SpawnPlayer"]
+see = ["ref:hook/Player.OnSpawned", "ref:method/Player:Spawn"]
 
 [[event]]
 name = "romevi:playerDamaged"
@@ -56,12 +27,13 @@ fields = [
   { name = "part", type = "string?", doc = "The body part that bone belongs to, named by the server from the tag: `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`, `leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` or `rightFoot`; nil when the bone is unknown." },
   { name = "cause", type = "string", optional = true, doc = "`explosion` or `fire`; absent for a hit." },
 ]
-see = ["ref:function/SetWeaponDamage", "ref:function/AddSafeZone"]
+see = ["ref:hook/Player.OnDamaged", "ref:function/Fight.SetWeaponDamage", "ref:function/Fight.AddSafeZone"]
 
 [[event]]
 name = "romevi:playerDied"
 summary = "A player died. They stay dead until a resource spawns them again."
 source = "the player who died"
+see = ["ref:hook/Player.OnDied"]
 fields = [
   { name = "killer", type = "integer?", doc = "The last player who hit them in the 10 seconds before; nil when their own world killed them (a fall, drowning)." },
   { name = "weapon", type = "integer?", doc = "The killer's weapon." },
@@ -70,57 +42,43 @@ fields = [
 ]
 
 [[event]]
-name = "romevi:commandReply"
-summary = "The server's answer to a player's command (refused, its usage, a moderation result): a chat resource shows it."
-description = "The player's game hears it too, with the text alone."
-source = "0"
-args = [
-  { name = "player", type = "integer", doc = "The player who ran the command." },
-  { name = "text", type = "string", doc = "The answer." },
-]
-see = ["ref:function/ExecuteCommand"]
-
-[[event]]
 name = "romevi:vehicleProposed"
-summary = "A player's game wants to share a car from the streets it drove off in. `CancelEvent()` refuses it."
+summary = "A player's game wants to share a car from the streets it drove off in. A hook that returns false refuses it."
 description = "A player brings in at most 4 at a time; the player's game is told why it was refused."
 source = "the player"
-cancellable = true
 fields = [
-  { name = "model", type = "integer", doc = "The car's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
+  { name = "model", type = "integer", doc = "The car's 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
   { name = "position", type = "number[]", doc = "`{x, y, z}`." },
   { name = "heading", type = "number" },
 ]
-see = ["ref:function/CancelEvent", "ref:event/romevi:entityCreated"]
+see = ["ref:hook/Vehicle.OnProposed", "ref:event/romevi:entityCreated"]
 
 [[event]]
 name = "romevi:streetEntity"
-summary = "A player's game proposes one of the streets' own pedestrians or cars. `CancelEvent()` keeps it out."
+summary = "A player's game proposes one of the streets' own pedestrians or cars. A hook that returns false keeps it out."
 description = """
 Raised only when a resource handles it, for each proposal whose model no resource keeps out with
-`SetStreetModelAllowed`. A car refused takes its people with it, and the other way round; the
+`Streets.SetModelAllowed`. A car refused takes its people with it, and the other way round; the
 game deletes what was refused.
 """
 source = "the player"
-cancellable = true
 fields = [
-  { name = "model", type = "integer", doc = "Its 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
+  { name = "model", type = "integer", doc = "Its 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
   { name = "kind", type = "string", doc = "`vehicle` or `ped`." },
   { name = "position", type = "number[]", doc = "`{x, y, z}`." },
 ]
-see = ["ref:function/CancelEvent", "ref:function/SetStreetModelAllowed"]
+see = ["ref:hook/Streets.OnProposed", "ref:function/Streets.SetModelAllowed"]
 
 [[event]]
 name = "romevi:enteringVehicle"
-summary = "A player asks for a seat in a shared vehicle. `CancelEvent()` refuses it."
+summary = "A player asks for a seat in a shared vehicle. A hook that returns false refuses it."
 description = "Asked after the server's own checks: the seat is free, the doors unlocked, the player within 10 m."
 source = "the player"
-cancellable = true
 fields = [
   { name = "vehicle", type = "integer", doc = "The vehicle's id." },
   { name = "seat", type = "integer", doc = "-1 the driver's, 0 and up the passengers'." },
 ]
-see = ["ref:function/CancelEvent", "ref:function/SetVehicleDoorsLocked"]
+see = ["ref:hook/Vehicle.OnEntering", "ref:method/Vehicle:SetLocked"]
 
 [[event]]
 name = "romevi:entityCreated"
@@ -129,9 +87,10 @@ source = "the player who brought it in, or 0"
 fields = [
   { name = "entity", type = "integer", doc = "Its id." },
   { name = "kind", type = "string", doc = "`vehicle`, `ped` or `object`." },
-  { name = "model", type = "integer", doc = "Its 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
+  { name = "model", type = "integer", doc = "Its 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
   { name = "creator", type = "integer|string", doc = "The player, or the resource's name." },
 ]
+see = ["ref:hook/Entity.OnCreated"]
 
 [[event]]
 name = "romevi:enteredVehicle"
@@ -142,6 +101,7 @@ fields = [
   { name = "seat", type = "integer" },
   { name = "from", type = "integer", optional = true, doc = "The seat they moved from in the same vehicle, if any." },
 ]
+see = ["ref:hook/Vehicle.OnEntered"]
 
 [[event]]
 name = "romevi:leftVehicle"
@@ -151,6 +111,7 @@ fields = [
   { name = "vehicle", type = "integer" },
   { name = "seat", type = "integer" },
 ]
+see = ["ref:hook/Vehicle.OnLeft"]
 
 [[event]]
 name = "romevi:entitySimulatorChanged"
@@ -162,14 +123,14 @@ fields = [
   { name = "previous", type = "integer?" },
   { name = "generation", type = "integer", doc = "Counts the changes of simulator." },
 ]
-see = ["ref:function/NetworkGetEntityOwner"]
+see = ["ref:hook/Entity.OnSimulatorChanged", "ref:method/Entity:GetSimulator"]
 
 [[event]]
 name = "romevi:vehicleDestroyed"
 summary = "A shared vehicle is a wreck: it exploded in its simulating game, or a resource wrecked it."
 source = "0"
 fields = [{ name = "vehicle", type = "integer" }]
-see = ["ref:function/WreckVehicle"]
+see = ["ref:hook/Vehicle.OnDestroyed", "ref:method/Vehicle:Destroy"]
 
 [[event]]
 name = "romevi:entityRemoved"
@@ -179,19 +140,21 @@ fields = [
   { name = "entity", type = "integer" },
   { name = "reason", type = "string", doc = "`deleted`, `abandoned`, `owner-left`, `resource-stopped`, `dead`, `collected` (a pickup without a respawn), `unseen` (one of the streets' own nobody was near) or `bucket-closed` (its routing bucket was deleted, or closed with nobody in it)." },
 ]
+see = ["ref:hook/Entity.OnRemoved"]
 
 [[event]]
 name = "routingBucketClosed"
-summary = "A routing bucket closed: a resource deleted it (`DeleteRoutingBucket`), or nobody was in it for `routing_bucket_idle_seconds`."
+summary = "A routing bucket closed: a resource closed it (`bucket:Close`), or nobody was in it for `routing_bucket_idle_seconds`."
 description = "Its players are in bucket 0 now and its entities left the world (`romevi:entityRemoved`, reason `bucket-closed`)."
 source = "0"
 args = [{ name = "bucket", type = "integer", doc = "The bucket's number." }]
-see = ["ref:function/DeleteRoutingBucket", "ref:setting/routing_bucket_idle_seconds"]
+see = ["ref:hook/Bucket.OnClosed", "ref:method/Bucket:Close", "ref:setting/routing_bucket_idle_seconds"]
 
 [[event]]
 name = "romevi:pedDamaged"
 summary = "The server took a hit on a shared ped and lowered its health."
 source = "the player who hit it, or 0 (a ped did)"
+see = ["ref:hook/Ped.OnDamaged"]
 fields = [
   { name = "ped", type = "integer" },
   { name = "attacker", type = "integer?", doc = "A player's id or a ped's." },
@@ -213,7 +176,7 @@ fields = [
   { name = "bone", type = "integer", doc = "The tag of the bone the killing blow hit; 0 when no hit killed (a fall, a fight in its own game, health set to 0) or the game could not tell." },
   { name = "part", type = "string?", doc = "The body part of that bone, named by the server (see `romevi:pedDamaged`); nil when unknown." },
 ]
-see = ["ref:setting/ped_dead_remove_seconds"]
+see = ["ref:hook/Ped.OnDied", "ref:setting/ped_dead_remove_seconds"]
 
 [[event]]
 name = "romevi:pedTaskEnded"
@@ -222,9 +185,9 @@ source = "0"
 fields = [
   { name = "ped", type = "integer" },
   { name = "task", type = "string", doc = "`goTo`, `enterVehicle`, `leaveVehicle`, `animation`..." },
-  { name = "number", type = "integer", doc = "The task's number, as `GetPedTask` gives it." },
+  { name = "number", type = "integer", doc = "The task's number, as `ped:GetTask` gives it." },
 ]
-see = ["ref:function/GetPedTask"]
+see = ["ref:hook/Ped.OnTaskEnded", "ref:method/Ped:GetTask"]
 
 [[event]]
 name = "romevi:pedLeftVehicle"
@@ -235,17 +198,17 @@ fields = [
   { name = "vehicle", type = "integer" },
   { name = "seat", type = "integer" },
 ]
+see = ["ref:hook/Vehicle.OnPedLeft"]
 
 [[event]]
 name = "romevi:pickingUp"
-summary = "A player reached a pickup and their game claims it. `CancelEvent()` refuses it."
+summary = "A player reached a pickup and their game claims it. A hook that returns false refuses it."
 source = "the player"
-cancellable = true
 fields = [
   { name = "pickup", type = "integer" },
-  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
+  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
 ]
-see = ["ref:function/CreatePickup", "ref:function/CancelEvent"]
+see = ["ref:hook/Pickup.OnPickingUp", "ref:function/Pickup.Create"]
 
 [[event]]
 name = "romevi:pickupCollected"
@@ -253,18 +216,20 @@ summary = "A player took a pickup: what it gives is the resource's to decide."
 source = "the player"
 fields = [
   { name = "pickup", type = "integer" },
-  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `GetEntityModel` and `GetModelKey(name)` give it." },
+  { name = "model", type = "integer", doc = "The pickup's 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
 ]
+see = ["ref:hook/Pickup.OnCollected"]
 
 [[event]]
 name = "romevi:pickupRespawned"
 summary = "A taken pickup is back."
 source = "0"
 fields = [{ name = "pickup", type = "integer" }]
+see = ["ref:hook/Pickup.OnRespawned"]
 
 [[event]]
 name = "romevi:explosion"
-summary = "The server took an explosion: a game reported it, or a resource made one (`AddExplosion`)."
+summary = "The server took an explosion: a game reported it, or a resource made one (`World.CreateExplosion`)."
 description = "The same name is the server's order to the games in range to show it."
 source = "the player whose game reported it, or 0"
 fields = [
@@ -278,7 +243,7 @@ fields = [
   { name = "projectile", type = "boolean", doc = "true when it was a launch's detonation." },
   { name = "vehicle", type = "integer?", doc = "The shared vehicle that exploded." },
 ]
-see = ["ref:function/SetExplosionAllowed"]
+see = ["ref:hook/World.OnExplosion", "ref:function/World.SetExplosionAllowed"]
 
 [[event]]
 name = "romevi:projectile"
@@ -294,7 +259,7 @@ fields = [
   { name = "vy", type = "number" },
   { name = "vz", type = "number" },
 ]
-see = ["ref:function/SetProjectileAllowed"]
+see = ["ref:hook/World.OnProjectile", "ref:function/World.SetProjectileAllowed"]
 
 [[event]]
 name = "romevi:fire"
@@ -309,7 +274,7 @@ fields = [
   { name = "vehicle", type = "integer?" },
   { name = "weapon", type = "integer?" },
 ]
-see = ["ref:function/SetFireAllowed"]
+see = ["ref:hook/World.OnFire", "ref:function/World.SetFireAllowed"]
 
 [[event]]
 name = "romevi:world"
@@ -328,22 +293,22 @@ fields = [
   { name = "bucket", type = "integer?", doc = "The player's routing bucket; absent for 0." },
   { name = "frozen", type = "boolean?", doc = "The bucket's clock stands still; absent when it runs." },
 ]
-see = ["ref:setting/population_crowd", "ref:setting/world_weather", "ref:function/SetPlayerRoutingBucket"]
+see = ["ref:setting/population_crowd", "ref:setting/world_weather", "ref:method/Player:SetBucket"]
 
 [[event]]
 name = "romevi:teleport"
 audience = "game"
-summary = "To a player's game: a resource moved them (`SetEntityCoords`) to `{x, y, z}`."
+summary = "To a player's game: a resource moved them (`player:SetPosition`) to `{x, y, z}`."
 
 [[event]]
 name = "romevi:giveWeapon"
 audience = "internal"
-summary = "To a player's game: give its player this weapon and put it in hand (`GiveWeaponToPed` with the player's id)."
+summary = "To a player's game: give its player this weapon and put it in hand (`player:GiveWeapon`)."
 
 [[event]]
 name = "romevi:armour"
 audience = "internal"
-summary = "To a player's game: set its player's armour to this (`SetPedArmour` with the player's id)."
+summary = "To a player's game: set its player's armour to this (`player:SetArmour`)."
 
 [[event]]
 name = "romevi:spawn"
@@ -405,20 +370,14 @@ name = "romevi:street"
 audience = "internal"
 summary = "To a game: which of the pedestrians and cars it proposed for the shared streets were taken."
 
-[[event]]
-name = "romevi:command"
-audience = "internal"
-summary = "From a player's game: a command line a legacy client script ran with `ExecuteCommand`."
-see = ["ref:legacy/ExecuteCommand"]
-
 [[not_event]]
 name = "romevi:preload"
-why = "The name of ROME VI's own in-game function behind `Preload`."
+why = "The name of ROME VI's own in-game function behind `player:Preload`."
 
 [[not_event]]
 name = "romevi:keys"
-why = "The name of ROME VI's own in-game function behind `RegisterKeyMapping`."
+why = "The name of ROME VI's own in-game function behind `Key.OnPressed`."
 
 [[not_event]]
 name = "romevi:controls"
-why = "The name of ROME VI's own in-game function behind `DisableControls`."
+why = "The name of ROME VI's own in-game function behind `player:DisableControls`."

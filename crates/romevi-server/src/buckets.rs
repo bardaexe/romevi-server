@@ -388,11 +388,6 @@ impl Routing {
     }
 }
 
-/// A bucket's number as a script gives it: 0 to 4294967295.
-pub(crate) fn number(value: i64) -> Option<u32> {
-    u32::try_from(value).ok()
-}
-
 impl Shared {
     /// Bucket 0's sky now: the server's clock and weather.
     pub(crate) fn zero_sky(&self) -> Sky {

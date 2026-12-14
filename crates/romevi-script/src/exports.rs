@@ -45,99 +45,23 @@ impl ExportRegistry {
         Ok(())
     }
 }
-pub(crate) fn install(
+/// Register resource `name`'s Lua state: its exports (`Resource.Export`) are found by name.
+pub(crate) fn register(
     resource: &Resource,
     name: &str,
-    registry: ExportRegistry,
+    registry: &ExportRegistry,
 ) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    registry
-        .0
-        .lock()
-        .map_err(|e| mlua::Error::runtime(e.to_string()))?
-        .insert(
-            name.into(),
-            Endpoint {
-                lua: lua.weak(),
-                functions: BTreeMap::new(),
-                alive: Arc::new(AtomicBool::new(true)),
-                waiting: BTreeMap::new(),
-                next: 0,
-            },
-        );
-    let owner = name.to_owned();
-    let register = registry.clone();
-    lua.globals().set(
-        "__registerExport",
-        lua.create_function(move |_, (name, function): (String, Function)| {
-            let mut resources = register
-                .0
-                .lock()
-                .map_err(|e| mlua::Error::runtime(e.to_string()))?;
-            let endpoint = resources
-                .get_mut(&owner)
-                .ok_or_else(|| mlua::Error::runtime("resource stopped"))?;
-            if endpoint.functions.len() >= 128 {
-                return Err(mlua::Error::runtime("export limit"));
-            }
-            endpoint.functions.insert(name, function);
-            Ok(())
-        })?,
-    )?;
-    lua.globals().set(
-        "__callExport",
-        lua.create_function(
-            move |lua, (resource, name, values): (String, String, MultiValue)| {
-                let (target, function, alive) = {
-                    let resources = registry
-                        .0
-                        .lock()
-                        .map_err(|e| mlua::Error::runtime(e.to_string()))?;
-                    let endpoint = resources
-                        .get(&resource)
-                        .ok_or_else(|| mlua::Error::runtime("export resource unavailable"))?;
-                    (
-                        endpoint
-                            .lua
-                            .try_upgrade()
-                            .ok_or_else(|| mlua::Error::runtime("export resource stopped"))?,
-                        endpoint
-                            .functions
-                            .get(&name)
-                            .cloned()
-                            .ok_or_else(|| mlua::Error::runtime("export unavailable"))?,
-                        Arc::clone(&endpoint.alive),
-                    )
-                };
-                if lua.globals().get::<String>("__resourceName")? == resource {
-                    return function.call::<MultiValue>(values);
-                }
-                let transfer = Transfer {
-                    origin: lua,
-                    target: &target,
-                    alive: Arc::clone(&alive),
-                };
-                let args = values
-                    .into_iter()
-                    .map(|v| transfer.value(v, 0))
-                    .collect::<mlua::Result<MultiValue>>()?;
-                let result = function.call::<MultiValue>(args)?;
-                let transfer = Transfer {
-                    origin: &target,
-                    target: lua,
-                    alive,
-                };
-                result
-                    .into_iter()
-                    .map(|v| transfer.value(v, 0))
-                    .collect::<mlua::Result<MultiValue>>()
-            },
-        )?,
-    )?;
-    lua.globals().set("__resourceName", name)?;
-    resource
-        .vm
-        .exec(include_bytes!("exports.lua"), "@romevi/exports.lua")
+    registry.lock()?.insert(
+        name.into(),
+        Endpoint {
+            lua: resource.vm.lua.weak(),
+            functions: BTreeMap::new(),
+            alive: Arc::new(AtomicBool::new(true)),
+            waiting: BTreeMap::new(),
+            next: 0,
+        },
+    );
+    Ok(())
 }
 
 /// Values crossing from one resource's Lua state to another's: numbers, strings and booleans as

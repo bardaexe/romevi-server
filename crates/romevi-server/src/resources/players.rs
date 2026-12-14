@@ -324,7 +324,7 @@ fn seats(
                 player(id),
                 u64::try_from(vehicle)
                     .ok()
-                    .and_then(super::vehicles::entity),
+                    .and_then(super::entity_api::entity),
                 w.upgrade(),
             ) else {
                 return Ok(gone);
@@ -410,17 +410,12 @@ pub(super) fn reply(runtime: &mut Runtime, player: u64, text: &str) {
 
 /// Whether anything listens to a street proposal.
 pub(super) fn street_heard(runtime: &Runtime) -> bool {
-    runtime.listens(crate::streets::STREET_ENTITY) || runtime.listens_to("Streets.OnProposed")
+    runtime.listens_to("Streets.OnProposed")
 }
 
-/// Put one street proposal of `player`'s game to the resources: the old event, which a handler
-/// may cancel, and `Streets.OnProposed`, which a handler may refuse. Whether it was refused.
+/// Put one street proposal of `player`'s game to the resources: `Streets.OnProposed`, which a
+/// handler may refuse. Whether it was refused.
 pub(super) fn street(runtime: &mut Runtime, event: &Event, player: u64) -> bool {
-    let mut refused = false;
-    if runtime.listens(crate::streets::STREET_ENTITY) {
-        refused |= runtime.lifecycle_cancellable(event, player);
-    }
     let proposal = event.args.first().cloned().unwrap_or(Value::Null);
-    refused |= !hook(runtime, "Streets.OnProposed", &[json!(player), proposal]);
-    refused
+    !hook(runtime, "Streets.OnProposed", &[json!(player), proposal])
 }

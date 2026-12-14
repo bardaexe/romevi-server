@@ -2,7 +2,7 @@
 //! functions (docs/design/SCRIPT-API.md, 8.3.2, phase 5 part B): what is sent to that game
 //! waits for it, in order, and what waits for an answer gets it once the game is ready. A
 //! player who leaves first takes the waiting with them, quietly.
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
+use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::resource::{self, cache::CachedResource};
 use serde_json::json;
 use std::{collections::BTreeMap, time::Duration};
@@ -104,8 +104,8 @@ end)
 
 #[test]
 fn what_is_sent_to_a_game_that_is_not_ready_waits_for_it() {
-    let mut runtime = Runtime::new(Side::Server);
-    runtime.start(&bundle(SCRIPT), None).unwrap();
+    let mut runtime = Runtime::new();
+    runtime.start(&bundle(SCRIPT)).unwrap();
     // Players 3 to 5 are told of; their games are not ready for in-game functions yet.
     runtime.set_players(&listed(&[3, 4, 5]));
     runtime.drain();

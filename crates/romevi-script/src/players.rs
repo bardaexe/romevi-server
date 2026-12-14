@@ -1,7 +1,7 @@
 //! The primitives of `Player`, `Fight` and `World` that read or change a resource's own state
 //! (`api/player.lua`, `api/fight.lua`, `api/world.lua`): the players as the server last told the
 //! runtime ([`crate::Runtime::set_players`]), and orders that leave through the resource's
-//! outgoing queue, as the old globals' do, for the server to carry out.
+//! outgoing queue, for the server to carry out.
 //!
 //! What only the server knows (whether a player is spawned, their team, weapon and armour, the
 //! world's settings) is added by the server's own initializer.
@@ -9,7 +9,7 @@ use crate::runtime::{Outbound, Resource, State};
 use mlua::{Lua, LuaSerdeExt, Table, Value};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// The most a resource's outgoing queue holds, as for the old globals.
+/// The most a resource's outgoing queue holds.
 const OUTGOING: usize = 256;
 
 fn lock(state: &Arc<Mutex<State>>) -> mlua::Result<MutexGuard<'_, State>> {

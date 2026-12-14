@@ -132,10 +132,6 @@ fn lockdown_modes_and_bucket_numbers_are_read_as_fivem_s() {
     routing.set_lockdown(2, Lockdown::Strict, ZERO, Instant::now());
     assert_eq!(routing.lockdown(2), Lockdown::Strict);
     assert_eq!(routing.lockdown(0), Lockdown::Inactive);
-    assert_eq!(number(0), Some(0));
-    assert_eq!(number(4_294_967_295), Some(u32::MAX));
-    assert_eq!(number(-1), None);
-    assert_eq!(number(4_294_967_296), None);
 }
 
 // --- on a server -----------------------------------------------------------------------------

@@ -143,8 +143,8 @@ fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vecto
     };
     let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
     assert_eq!(submit(handle, &define.to_string()).0, 0);
-    // A run of `fn:Run` (its id says so): the player arrives as the game's handle for their ped.
-    let task = (1u64 << 62) | 9;
+    // A run of `fn:Run`: the player arrives as the game's handle for their ped.
+    let task = 9;
     let run = serde_json::json!({"op": "run", "resource": "hud", "task": task,
         "function": function.hash,
         "args": [{"romevi:handle": "000000000000000000000000000000A1"}, {"x": 1.0, "y": 2.0, "z": 3.0}]});

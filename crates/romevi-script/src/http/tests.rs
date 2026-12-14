@@ -1,6 +1,6 @@
 //! `Http` against a small HTTP server on 127.0.0.1.
 use super::Limits;
-use crate::{Outbound, Runtime, Side};
+use crate::{Outbound, Runtime};
 use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
 use std::{
     collections::BTreeMap,
@@ -144,9 +144,9 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 }
 
 fn started(limits: Limits, script: &str) -> Runtime {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.http_limits = limits;
-    runtime.start(&bundle("web", script), None).unwrap();
+    runtime.start(&bundle("web", script)).unwrap();
     runtime
 }
 
@@ -379,18 +379,15 @@ fn a_stopped_resource_hears_nothing_back() {
         "a request out kept the stopped resource's Lua alive"
     );
     runtime
-        .start(
-            &bundle(
-                "other",
-                &format!(
-                    r#"
+        .start(&bundle(
+            "other",
+            &format!(
+                r#"
         Http.Get('{}/hold'):Then(function(r) print('other ' .. r.body) end)
         "#,
-                    server.base
-                ),
+                server.base
             ),
-            None,
-        )
+        ))
         .unwrap();
     runtime.drain();
     let seen = run(&mut runtime, 1);
@@ -433,34 +430,4 @@ fn a_thread_awaits_an_answer() {
         ]
     );
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
-}
-
-// phase 6: delete with the old API (`Http` has no callbacks: a `Then` handler's error rejects
-// the promise it returns)
-#[test]
-fn a_callback_that_waits_or_fails_is_the_script_s_error() {
-    let server = serve();
-    let mut runtime = started(
-        Limits::default(),
-        &format!(
-            r#"
-        PerformHttpRequest('{base}/hello', function() Wait(10) end)
-        PerformHttpRequest('{base}/hello', function() error('boom') end)
-        "#,
-            base = server.base
-        ),
-    );
-    let started = Instant::now();
-    while runtime.errors.len() < 2 && started.elapsed() < Duration::from_secs(10) {
-        runtime.tick(started.elapsed(), Duration::from_millis(50));
-        thread::sleep(Duration::from_millis(5));
-    }
-    let errors: Vec<_> = runtime.errors.iter().cloned().collect();
-    assert!(
-        errors
-            .iter()
-            .any(|e| e.contains("web/http callback") && e.contains("schedule Wait in CreateThread")),
-        "{errors:?}"
-    );
-    assert!(errors.iter().any(|e| e.contains("boom")), "{errors:?}");
 }

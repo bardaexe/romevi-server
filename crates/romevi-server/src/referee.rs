@@ -50,14 +50,6 @@ pub(crate) fn part(tag: u32) -> serde_json::Value {
     bones::part_name(tag).map_or(serde_json::Value::Null, serde_json::Value::from)
 }
 
-/// What the server keeps of a player for the ped functions ([`Shared::player_state`]).
-pub(crate) struct PlayerState {
-    /// In the game's units.
-    pub(crate) max_health: f32,
-    /// The weapon in hand as their game last reported it; 0 for none or unknown.
-    pub(crate) weapon: u32,
-}
-
 /// What one fight decision sends: orders to games, events to resources.
 #[derive(Default)]
 pub(crate) struct Decisions {
@@ -282,42 +274,9 @@ impl Shared {
         Ok(decisions)
     }
 
-    /// A resource's `SetPlayerHealth`: player `id`'s health is `health` (the game's units, at
+    /// A resource sets player `id`'s health (`player.Health`) to `health` (the game's units, at
     /// most their maximum), ordered to the games that see them as damage is; at 0 they die,
     /// nobody's kill, and resources hear of it. Refused for a player not here or dead.
-    /// What the server keeps of player `id` that the ped functions read for a player's id; none
-    /// for no such player.
-    pub(crate) fn player_state(&self, id: PlayerId) -> Option<PlayerState> {
-        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-        let seat = lobby.seats.get(&id).filter(|seat| seat.left.is_none())?;
-        let weapon = lobby
-            .players
-            .get(&id)
-            .and_then(|player| player.motion)
-            .and_then(|motion| motion.transform)
-            .and_then(|pose| pose.combat())
-            .map_or(0, |combat| combat.weapon);
-        Some(PlayerState {
-            max_health: seat.standing.health().1,
-            weapon,
-        })
-    }
-
-    /// Order player `id`'s game to do `event` to its own character, on its push stream.
-    pub(crate) fn order_player(&self, id: PlayerId, event: &Event) -> Result<(), &'static str> {
-        if self.player_state(id).is_none() {
-            return Err("no such player");
-        }
-        let token = event.token().map_err(|_| "the order is too large")?;
-        let streams = self.streams.lock().map_err(|_| "the server is closing")?;
-        let (_, stream) = streams
-            .get(&id)
-            .ok_or("the player's game is not connected yet")?;
-        stream
-            .send(Outgoing::Events(vec![token]))
-            .map_err(|_| "the player's game is not connected")
-    }
-
     pub(crate) fn set_player_health(&self, id: PlayerId, health: f32) -> Result<(), &'static str> {
         let mut decisions = Decisions::default();
         {
@@ -330,7 +289,7 @@ impl Shared {
             let (health, killed) = seat
                 .standing
                 .set(health, Instant::now())
-                .ok_or("dead (SpawnPlayer brings them back), or not a number")?;
+                .ok_or("dead (player:Spawn brings them back), or not a number")?;
             let watchers = watchers(&lobby, id, id);
             if let Ok(event) = Event::new(
                 DAMAGE,

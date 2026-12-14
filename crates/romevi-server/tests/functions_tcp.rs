@@ -42,9 +42,9 @@ Command.Register('hud', function(_, args)
 end, { restricted = true })
 "#;
 
-/// The scripting API's way: `fn:Run`, a task's messages and reports, and a key watched in every
+/// `fn:Run`, a task's messages and reports, and a key watched in every
 /// game. What the games answer comes back as natives the test can see.
-const MODERN: &str = r#"
+const TASKS: &str = r#"
 local Show = InGameFunction(function(player, at)
     Server.OnMessage(function(data) Server.Report(data) end)
     Thread.Wait(0)
@@ -245,7 +245,7 @@ fn a_server_script_runs_in_game_functions_and_hears_what_the_games_answer() {
 
 #[test]
 fn the_scripting_api_runs_a_function_and_hears_its_reports_its_result_and_keys() {
-    let mut fixture = Fixture::with(MODERN);
+    let mut fixture = Fixture::with(TASKS);
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
     let heard_a = a.listen().unwrap();
     let me = a.player_id.get();
@@ -268,8 +268,8 @@ fn the_scripting_api_runs_a_function_and_hears_its_reports_its_result_and_keys()
         })
         .unwrap_or_else(|| panic!("{joined:?}"));
 
-    // A run of the scripting API: its id says so, the player goes as itself for the game to
-    // find, a vector as its fields; the message follows it.
+    // A run: the player goes as itself for the game to find, a vector as its fields; the
+    // message follows it.
     writeln!(fixture.console, "show {me}").unwrap();
     let ran = packets(&heard_a);
     let task = match ran.as_slice() {
@@ -277,7 +277,6 @@ fn the_scripting_api_runs_a_function_and_hears_its_reports_its_result_and_keys()
             ToClient::Run { task, args, .. },
             ToClient::Send { task: to, data, .. },
         ] => {
-            assert_eq!(*task & (1 << 62), 1 << 62);
             assert_eq!(
                 args,
                 &[

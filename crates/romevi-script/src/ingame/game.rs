@@ -8,8 +8,9 @@
 use super::{
     MAX_FUNCTIONS, describe,
     keys::{self, Keys},
-    source, to_lua,
+    source,
 };
+use crate::to_lua;
 use crate::{
     runtime::{Game, Outbound, Resource},
     sandbox::Sandbox,
@@ -26,7 +27,7 @@ use std::{
 pub const MAX_RUNS: usize = 64;
 /// The most resources with in-game functions a game runs.
 const MAX_RESOURCES: usize = 64;
-/// Messages (`task:send`) a run has not taken yet; the oldest go first.
+/// Messages (`task:Send`) a run has not taken yet; the oldest go first.
 const MAX_INBOX: usize = 64;
 /// Page callbacks one resource takes in the game.
 const MAX_CALLBACKS: usize = 64;
@@ -88,12 +89,12 @@ struct Run {
 struct Shared {
     /// The run being resumed (or whose message is being handled).
     current: Option<u64>,
-    /// `OnMessage` handlers, by run.
+    /// `Server.OnMessage` handlers, by run.
     handlers: BTreeMap<u64, Function>,
     packets: Vec<ToServer>,
     pages: Vec<Page>,
-    /// `RegisterNUICallback` in the game, by name, with the run that registered it (its
-    /// `Report` goes to that run's task while the run is going).
+    /// `Nui.OnCallback` in the game, by name, with the run that registered it (its
+    /// `Server.Report` goes to that run's task while the run is going).
     callbacks: BTreeMap<String, (Function, Option<u64>)>,
 }
 
@@ -190,51 +191,18 @@ impl Runner {
         let vm = Sandbox::for_game(Arc::clone(&self.budget))?;
         let resource = Resource::bare(vm);
         let lua = &resource.vm.lua;
-        let globals = lua.globals();
-        globals.set("Citizen", lua.create_table()?)?;
         crate::output::install(&resource, name)?;
-        crate::natives::install_hash(&resource)?;
-        lua.load(include_str!("../vectors.lua"))
-            .set_name("=vectors")
-            .exec()?;
-        crate::api::install_json(lua)?;
-        if let Some(game) = &self.game {
-            crate::natives::install_client(&resource, name, Arc::clone(game))?;
-        }
-        let owner = name.to_owned();
-        globals.set(
-            "GetCurrentResourceName",
-            lua.create_function(move |_, ()| Ok(owner.clone()))?,
-        )?;
-        let clock = Arc::clone(&resource.state);
-        globals.set(
-            "GetGameTimer",
-            lua.create_function(move |_, ()| {
-                i64::try_from(locked(&clock)?.now.as_millis()).map_err(mlua::Error::external)
-            })?,
-        )?;
-        let wait: Function = lua
-            .load("return function(ms) return coroutine.yield(ms or 0) end")
-            .set_name("=wait")
-            .eval()?;
-        globals.set("Wait", wait.clone())?;
-        lua.globals()
-            .get::<mlua::Table>("Citizen")?
-            .set("Wait", wait)?;
         let shared = Arc::new(Mutex::new(Shared::default()));
-        self.install_runs(lua, &shared, &resource)?;
-        self.install_keys(lua)?;
-        install_page(lua, &shared, name)?;
+        let p = crate::classes::install_game(&resource, name)?;
+        crate::classes::part(lua, "ingame/game.rs", || {
+            self.install_api(&p, &shared, &resource, name)?;
+            install_page(lua, &p, &shared, name)
+        })?;
+        crate::classes::load_game(&resource)?;
         let built_in = lua
             .load(BUILT_INS)
             .set_name("=romevi")
             .eval::<BTreeMap<String, Function>>()?;
-        // The scripting API (5.2), beside the old globals until those are deleted.
-        let p = crate::classes::install_game(&resource, name)?;
-        crate::classes::part(&resource.vm.lua, "ingame/game.rs", || {
-            self.install_api(&p, &shared, &resource, name)
-        })?;
-        crate::classes::load_game(&resource)?;
         Ok(Space {
             resource,
             shared,
@@ -243,68 +211,6 @@ impl Runner {
             built_in,
             runs: BTreeMap::new(),
         })
-    }
-
-    /// `OnMessage(handler)` and `Report(data)`.
-    fn install_runs(
-        &self,
-        lua: &mlua::Lua,
-        shared: &Arc<Mutex<Shared>>,
-        resource: &Resource,
-    ) -> mlua::Result<()> {
-        let globals = lua.globals();
-        let on = Arc::clone(shared);
-        globals.set(
-            "OnMessage",
-            lua.create_function(move |_, handler: Function| {
-                let mut shared = locked(&on)?;
-                let task = shared.current.ok_or_else(|| {
-                    mlua::Error::runtime("OnMessage works inside an in-game function's run")
-                })?;
-                shared.handlers.insert(task, handler);
-                Ok(())
-            })?,
-        )?;
-        let (out, reports, clock) = (
-            Arc::clone(shared),
-            Arc::clone(&self.reports),
-            Arc::clone(&resource.state),
-        );
-        globals.set(
-            "Report",
-            lua.create_function(move |lua, data: Value| {
-                let data: serde_json::Value = lua.from_value(data)?;
-                let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
-                if size > packet::MAX_REPORT {
-                    return Err(mlua::Error::runtime(format!(
-                        "Report: at most {} KiB of data",
-                        packet::MAX_REPORT / 1024
-                    )));
-                }
-                let mut shared = locked(&out)?;
-                let task = shared.current.ok_or_else(|| {
-                    mlua::Error::runtime(
-                        "Report works inside an in-game function's run (or a page callback it \
-                         registered, while it runs)",
-                    )
-                })?;
-                let now = locked(&clock)?.now;
-                let mut recent = locked(&reports)?;
-                while recent
-                    .front()
-                    .is_some_and(|at| now.saturating_sub(*at) >= Duration::from_secs(1))
-                {
-                    recent.pop_front();
-                }
-                // Over the rate the report is dropped; the function is told, and goes on.
-                if recent.len() >= packet::MAX_REPORTS_PER_SECOND {
-                    return Ok(false);
-                }
-                recent.push_back(now);
-                shared.packets.push(ToServer::Report { task, data });
-                Ok(true)
-            })?,
-        )
     }
 
     /// The game's primitives of the in-game API (`ingame/api.lua` says what each does).
@@ -316,7 +222,6 @@ impl Runner {
         name: &str,
     ) -> mlua::Result<()> {
         let lua = &resource.vm.lua;
-        let globals = lua.globals();
         let (game, owner) = (self.game.clone(), name.to_owned());
         p.set(
             "nativeInvoke",
@@ -338,7 +243,7 @@ impl Runner {
                     Ok(results) => {
                         let mut values = MultiValue::from_iter([Value::Boolean(true)]);
                         for value in &results {
-                            values.push_back(crate::api::to_lua(lua, value)?);
+                            values.push_back(crate::to_lua(lua, value)?);
                         }
                         Ok(values)
                     }
@@ -370,7 +275,46 @@ impl Runner {
                 Ok(list.iter().any(|got| same_key(code, *got)))
             })?,
         )?;
-        p.set("report", globals.get::<Function>("Report")?)?;
+        let (out, reports, clock) = (
+            Arc::clone(shared),
+            Arc::clone(&self.reports),
+            Arc::clone(&resource.state),
+        );
+        p.set(
+            "report",
+            lua.create_function(move |lua, data: Value| {
+                let data: serde_json::Value = lua.from_value(data)?;
+                let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
+                if size > packet::MAX_REPORT {
+                    return Err(mlua::Error::runtime(format!(
+                        "Server.Report: at most {} KiB of data",
+                        packet::MAX_REPORT / 1024
+                    )));
+                }
+                let mut shared = locked(&out)?;
+                let task = shared.current.ok_or_else(|| {
+                    mlua::Error::runtime(
+                        "Server.Report works inside an in-game function's run (or a page \
+                         callback it registered, while it runs)",
+                    )
+                })?;
+                let now = locked(&clock)?.now;
+                let mut recent = locked(&reports)?;
+                while recent
+                    .front()
+                    .is_some_and(|at| now.saturating_sub(*at) >= Duration::from_secs(1))
+                {
+                    recent.pop_front();
+                }
+                // Over the rate the report is dropped; the function is told, and goes on.
+                if recent.len() >= packet::MAX_REPORTS_PER_SECOND {
+                    return Ok(false);
+                }
+                recent.push_back(now);
+                shared.packets.push(ToServer::Report { task, data });
+                Ok(true)
+            })?,
+        )?;
         let current = Arc::clone(shared);
         p.set(
             "currentTask",
@@ -383,38 +327,7 @@ impl Runner {
                 locked(&on)?.handlers.insert(task, handler);
                 Ok(())
             })?,
-        )?;
-        p.set("nuiSend", globals.get::<Function>("SendNUIMessage")?)?;
-        p.set("nuiFocus", globals.get::<Function>("SetNuiFocus")?)?;
-        p.set(
-            "nuiCallback",
-            globals.get::<Function>("RegisterNUICallback")?,
         )
-    }
-
-    /// `IsKeyDown(key)`, `IsKeyJustPressed(key)`, `IsKeyJustReleased(key)`.
-    fn install_keys(&self, lua: &mlua::Lua) -> mlua::Result<()> {
-        for (name, which) in [
-            ("IsKeyDown", 0),
-            ("IsKeyJustPressed", 1),
-            ("IsKeyJustReleased", 2),
-        ] {
-            let state = Arc::clone(&self.keys);
-            lua.globals().set(
-                name,
-                lua.create_function(move |_, key: Value| {
-                    let code = keys::from_lua(&key)?;
-                    let keys = locked(&state)?;
-                    let list = match which {
-                        0 => &keys.held,
-                        1 => &keys.pressed,
-                        _ => &keys.released,
-                    };
-                    Ok(list.iter().any(|got| same_key(code, *got)))
-                })?,
-            )?;
-        }
-        Ok(())
     }
 
     /// `fn.define`: compile the function, under the globals that hold it on the server.
@@ -522,7 +435,7 @@ impl Runner {
         }
     }
 
-    /// `fn.send`: data for a run's `OnMessage`.
+    /// `fn.send`: data for a run's `Server.OnMessage`.
     pub fn send(&mut self, resource: &str, task: u64, data: serde_json::Value) {
         if let Some(run) = self
             .spaces
@@ -602,7 +515,7 @@ impl Runner {
             space.set_current(None);
             result?;
             if thread.status() == ThreadStatus::Resumable {
-                return Err(mlua::Error::runtime("a page callback cannot Wait"));
+                return Err(mlua::Error::runtime("a page callback cannot wait"));
             }
             Ok(())
         })();
@@ -716,11 +629,7 @@ impl Space {
                     let handled = (|| {
                         let thread = lua.create_thread(handler.clone())?;
                         self.set_current(Some(task));
-                        let data = if task & super::MODERN == 0 {
-                            to_lua(&lua, &message)?
-                        } else {
-                            crate::api::to_lua(&lua, &message)?
-                        };
+                        let data = to_lua(&lua, &message)?;
                         let result = self
                             .resource
                             .vm
@@ -728,7 +637,9 @@ impl Space {
                         self.set_current(None);
                         result?;
                         if thread.status() == ThreadStatus::Resumable {
-                            return Err(mlua::Error::runtime("an OnMessage handler cannot Wait"));
+                            return Err(mlua::Error::runtime(
+                                "a Server.OnMessage handler cannot wait",
+                            ));
                         }
                         Ok(())
                     })();
@@ -746,7 +657,7 @@ impl Space {
         let args = match args {
             Some(args) => match args
                 .iter()
-                .map(|value| self.arriving(task, value))
+                .map(|value| self.arriving(value))
                 .collect::<mlua::Result<MultiValue>>()
             {
                 Ok(args) => args,
@@ -772,11 +683,13 @@ impl Space {
                         }
                         None
                     }
-                    None => Some(Err("Wait takes whole milliseconds, 0 or more".to_owned())),
+                    None => Some(Err(
+                        "Thread.Wait takes whole milliseconds, 0 or more".to_owned()
+                    )),
                 }
             }
             Ok(values) => Some(
-                self.leaving(task, values)
+                self.leaving(values)
                     .map_err(|error| format!("its results cannot be sent: {}", describe(&error)))
                     .and_then(|results| {
                         let size = serde_json::to_vec(&results).map_or(usize::MAX, |b| b.len());
@@ -808,25 +721,17 @@ impl Space {
         }
     }
 
-    /// A value from the server as the run's code sees it: the scripting API's (`P.inward`:
-    /// vectors, handles) for a run of `fn:Run`, the old API's otherwise.
-    fn arriving(&self, task: u64, value: &serde_json::Value) -> mlua::Result<Value> {
+    /// A value from the server as the run's code sees it (`P.inward`: vectors, handles).
+    fn arriving(&self, value: &serde_json::Value) -> mlua::Result<Value> {
         let lua = &self.resource.vm.lua;
-        if task & super::MODERN == 0 {
-            return to_lua(lua, value);
-        }
-        let plain = crate::api::to_lua(lua, value)?;
+        let plain = to_lua(lua, value)?;
         let inward: Function = crate::classes::primitives(lua)?.get("inward")?;
         inward.call(plain)
     }
 
-    /// What a run returned, as JSON: the scripting API's values go through `P.outward`, which
-    /// refuses handles.
-    fn leaving(&self, task: u64, values: MultiValue) -> mlua::Result<Vec<serde_json::Value>> {
+    /// What a run returned, as JSON: its values go through `P.outward`, which refuses handles.
+    fn leaving(&self, values: MultiValue) -> mlua::Result<Vec<serde_json::Value>> {
         let lua = &self.resource.vm.lua;
-        if task & super::MODERN == 0 {
-            return super::to_json(lua, values);
-        }
         let outward: Function = crate::classes::primitives(lua)?.get("outward")?;
         values
             .into_iter()
@@ -841,16 +746,20 @@ impl Space {
     }
 }
 
-/// The resource's own page, here in the game: `SendNUIMessage`, `SetNuiFocus` and
-/// `RegisterNUICallback`.
-fn install_page(lua: &mlua::Lua, shared: &Arc<Mutex<Shared>>, name: &str) -> mlua::Result<()> {
-    let globals = lua.globals();
+/// The resource's own page, here in the game: the primitives of `Nui.Send`, `Nui.SetFocus` and
+/// `Nui.OnCallback`.
+fn install_page(
+    lua: &mlua::Lua,
+    p: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    name: &str,
+) -> mlua::Result<()> {
     let (out, owner) = (Arc::clone(shared), name.to_owned());
     let page = move |page: Page| -> mlua::Result<()> {
         let mut shared = locked(&out)?;
         if shared.pages.len() >= MAX_PAGES {
             return Err(mlua::Error::runtime(
-                "too much said to the page at once: spread it over Wait(0)",
+                "too much said to the page at once: spread it over Thread.Wait(0)",
             ));
         }
         shared.pages.push(page);
@@ -858,8 +767,8 @@ fn install_page(lua: &mlua::Lua, shared: &Arc<Mutex<Shared>>, name: &str) -> mlu
     };
     let message = page.clone();
     let resource = owner.clone();
-    globals.set(
-        "SendNUIMessage",
+    p.set(
+        "nuiSend",
         lua.create_function(move |lua, data: Value| {
             message(Page::Message {
                 resource: resource.clone(),
@@ -869,8 +778,8 @@ fn install_page(lua: &mlua::Lua, shared: &Arc<Mutex<Shared>>, name: &str) -> mlu
     )?;
     let focus = page.clone();
     let resource = owner.clone();
-    globals.set(
-        "SetNuiFocus",
+    p.set(
+        "nuiFocus",
         lua.create_function(move |_, (has_focus, has_cursor): (bool, Option<bool>)| {
             focus(Page::Focus {
                 resource: resource.clone(),
@@ -880,8 +789,8 @@ fn install_page(lua: &mlua::Lua, shared: &Arc<Mutex<Shared>>, name: &str) -> mlu
         })?,
     )?;
     let (registry, resource) = (Arc::clone(shared), owner);
-    globals.set(
-        "RegisterNUICallback",
+    p.set(
+        "nuiCallback",
         lua.create_function(move |_, (name, handler): (String, Function)| {
             crate::nui::callback_name(&name)?;
             let mut shared = locked(&registry)?;

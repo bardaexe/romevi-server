@@ -7,8 +7,8 @@
 -- have it); a handle a native of that same game gave goes as itself. A table of the script's
 -- own may not use those keys.
 --
--- The primitives (ingame/server.rs): fnDefine(fn) -> hash; fnStart(modern, player, function,
--- ...) -> task id, why; fnEveryone(modern, function, ...) -> group id; fnSend(id, data);
+-- The primitives (ingame/server.rs): fnDefine(fn) -> hash; fnStart(player, function, ...) ->
+-- task id, why; fnEveryone(function, ...) -> group id; fnSend(id, data);
 -- fnCancel(id); fnGroupTask(group, player) -> task id; fnJoined(player); keyCode(key). The
 -- runtime calls back P.fnSettle(id, status, ...) and P.fnReport(task, group, player, data),
 -- which returns what to run: { fn = handler, n, ... } or { hook = id, n, ... }.
@@ -193,15 +193,13 @@ end)
 
 -- Running -----------------------------------------------------------------------------------
 
--- Start `function` (a hash, or one of ROME VI's own) in one game. `modern`: the game hands the
--- function the arguments as the scripting API has them (vectors and handles); ROME VI's own
--- functions take them as they always have.
-local function start(where, modern, function_, player, ...)
+-- Start `function` (a hash, or one of ROME VI's own) in one game.
+local function start(where, function_, player, ...)
     local id, object = playerOf(where, player)
     local n = select('#', ...)
     local args = { ... }
     for i = 1, n do args[i] = outward(args[i], id, where, 0, {}) end
-    local task, why = P.fnStart(modern, id, function_, unpack(args, 1, n))
+    local task, why = P.fnStart(id, function_, unpack(args, 1, n))
     local made = newTask(task, object, id, nil)
     if why then settleTask(made, 'left', pack(why)) end
     return made
@@ -211,12 +209,6 @@ api.StartInGame = start
 local InGameFunction = api.Class('InGameFunction', {
     var = 'fn',
     noun = 'in-game function',
-    -- The old API's `fn:run(player, ...)`, until it is deleted.
-    missing = function(key, object)
-        if key == 'run' and object then
-            return function(self, ...) return P.legacyRun(api.Data(self).hash, ...) end
-        end
-    end,
 })
 
 InGameFunction:Call(function(fn)
@@ -226,20 +218,21 @@ InGameFunction:Call(function(fn)
     return InGameFunction:New({ hash = hash })
 end)
 
--- The hash of an in-game function, for the old API's names (nil: not one).
+-- The hash of an in-game function (nil: not one): ingame/server.rs names each by the globals
+-- that hold it, so that the resource's in-game functions reach each other in the game.
 function P.fnHashOf(value)
     if api.Is(value, 'InGameFunction') then return api.Data(value).hash end
 end
 
 InGameFunction:Method('Run', function(self, player, ...)
-    return start('fn:Run', true, api.Data(self).hash, player, ...)
+    return start('fn:Run', api.Data(self).hash, player, ...)
 end)
 
 InGameFunction:Method('RunForAll', function(self, ...)
     local n = select('#', ...)
     local args = { ... }
     for i = 1, n do args[i] = outward(args[i], nil, 'fn:RunForAll', 0, {}) end
-    local id = P.fnEveryone(true, api.Data(self).hash, unpack(args, 1, n))
+    local id = P.fnEveryone(api.Data(self).hash, unpack(args, 1, n))
     local group = TaskGroup:New({ id = id, running = true, reports = {} })
     groups[id] = group
     return group
@@ -321,7 +314,7 @@ PlayerX:Method('Preload', function(self, what)
             api.Fail("%s: argument 1 (what) has no field '%s': models, animDicts, collision, timeout", where, tostring(key))
         end
     end
-    return start(where, false, 'romevi:preload', self, wire)
+    return start(where, 'romevi:preload', self, wire)
 end)
 
 PlayerX:Method('DisableControls', function(self, controls, pad)
@@ -329,5 +322,5 @@ PlayerX:Method('DisableControls', function(self, controls, pad)
     api.Arg(where, 1, controls, 'table', 'controls')
     local wire = list(where, 1, controls, 'controls')
     pad = api.Arg(where, 2, pad, 'integer?', 'pad') or 0
-    return start(where, false, 'romevi:controls', self, wire, pad)
+    return start(where, 'romevi:controls', self, wire, pad)
 end)

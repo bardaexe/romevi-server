@@ -20,11 +20,8 @@ pub fn describe(resource: &str, error: &Error) -> String {
     };
     if text.contains("resource instruction limit") {
         return "a script ran too long without returning (100,000 Lua instructions); \
-                move long work into CreateThread and Wait between steps"
+                move long work into Thread.Create and Thread.Wait between steps"
             .to_owned();
-    }
-    if text.contains("top-level scripts cannot Wait") {
-        return "a script called Wait outside CreateThread; only threads can wait".to_owned();
     }
     let first = text.lines().next().unwrap_or_default();
     let prefix = format!("{resource}/");
@@ -108,7 +105,7 @@ mod tests {
         );
         assert!(
             describe("chat", &mlua::Error::runtime("resource instruction limit"))
-                .contains("CreateThread")
+                .contains("Thread.Create")
         );
         assert_eq!(describe("chat", &mlua::Error::runtime("plain")), "plain");
     }

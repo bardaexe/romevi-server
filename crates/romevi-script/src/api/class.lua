@@ -205,12 +205,12 @@ end
 -- Waiting -------------------------------------------------------------------------------------
 
 -- Threads the runtime made (handlers, timers, commands, Thread.Create, the top level while
--- loading), and the old scheduler's: the only ones that may wait.
-local waiting, scheduled, MARK = P.waiting, P.scheduled, P.mark
+-- loading): the only ones that may wait.
+local waiting, MARK = P.waiting, P.mark
 
 function api.CanWait()
     local thread, main = running()
-    return not main and (waiting[thread] == true or scheduled[thread] == true)
+    return not main and waiting[thread] == true
 end
 
 local THREADS = 'a handler, a command, a timer, Thread.Create or the top level of a script'

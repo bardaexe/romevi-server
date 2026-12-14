@@ -1,22 +1,12 @@
-//! A player's ROME VI profile, as they choose to share it: `GetPlayerProfile(player, fields,
-//! function(profile, refused) end)`.
+//! A player's ROME VI profile, as they choose to share it: `player:GetProfile(fields)`
+//! (`api/profile.lua`), a promise of `{ shared, refused }`.
 //!
 //! The values come from the portal, never from the player's PC. The server asks it with its
 //! license; the portal answers from the player's own decisions for this server, field by field,
 //! and asks the player (in the launcher and in the game) about a field they have not decided yet.
-//! The callback gets `profile`, the fields the player shares with their values, and `refused`,
-//! the other fields asked for. It is called once, within about two and a half minutes: a player
-//! who does not answer in two refuses what they had not decided.
-//!
-//! An unknown field is an error in the script; everything else (no portal, a player without a
-//! ROME VI account, an old launcher) is an answer with the fields refused.
-//!
-//! The callback form is the one a promise wraps (`promise.new`, `Citizen.Await`): a call
-//! without a callback will return one where promises exist.
-//!
-//! The new API's `player:GetProfile(fields)` (`api/profile.lua`) asks through the same queue
-//! ([`primitives`]) and gets a promise: of `{ shared, refused }`, rejected only when the portal
-//! could not be reached ([`Runtime::profile_unreachable`]).
+//! The answer comes once, within about two and a half minutes: a player who does not answer in
+//! two refuses what they had not decided. The promise rejects only when the portal could not be
+//! reached ([`Runtime::profile_unreachable`]).
 
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, Value};
@@ -44,119 +34,12 @@ pub(crate) struct Asking {
     pub handler: Function,
     pub fields: Vec<&'static str>,
     pub due: Duration,
-    /// `player:GetProfile`: the handler is `handler(true, shared, refused)`, or
-    /// `handler(false, why)` when the portal could not be reached; it runs without `source`.
-    pub modern: bool,
-}
-
-/// The fields named by `given` (a list of names, or one name), each once, in [`FIELDS`] order.
-fn fields(given: &Value) -> mlua::Result<Vec<&'static str>> {
-    let mut names = Vec::new();
-    match given {
-        Value::String(name) => names.push(name.to_str()?.to_owned()),
-        Value::Table(list) => {
-            for value in list.clone().sequence_values::<Value>() {
-                match value? {
-                    Value::String(name) => names.push(name.to_str()?.to_owned()),
-                    other => {
-                        return Err(mlua::Error::runtime(format!(
-                            "GetPlayerProfile: a field is a name, not a {}",
-                            other.type_name()
-                        )));
-                    }
-                }
-            }
-        }
-        other => {
-            return Err(mlua::Error::runtime(format!(
-                "GetPlayerProfile(player, fields, callback): fields is a list of names, not a {}",
-                other.type_name()
-            )));
-        }
-    }
-    if let Some(unknown) = names.iter().find(|n| !FIELDS.contains(&n.as_str())) {
-        return Err(mlua::Error::runtime(format!(
-            "GetPlayerProfile: `{unknown}` is not a profile field (avatar, username, nickname, email, about)"
-        )));
-    }
-    if names.is_empty() {
-        return Err(mlua::Error::runtime(
-            "GetPlayerProfile: ask for one or more of avatar, username, nickname, email, about",
-        ));
-    }
-    Ok(FIELDS
-        .into_iter()
-        .filter(|f| names.iter().any(|n| n == f))
-        .collect())
-}
-
-pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
-    let owner = name.to_owned();
-    let lua = &resource.vm.lua;
-    let state = Arc::clone(&resource.state);
-    lua.globals().set(
-        "GetPlayerProfile",
-        lua.create_function(
-            move |_, (player, given, handler): (Value, Value, Value)| {
-                let player = match player {
-                    Value::Integer(id) if id > 0 => id as u64,
-                    Value::Number(id) if id > 0.0 && id.fract() == 0.0 => id as u64,
-                    Value::String(ref text) => text
-                        .to_str()?
-                        .trim()
-                        .parse::<u64>()
-                        .ok()
-                        .filter(|id| *id > 0)
-                        .ok_or_else(|| {
-                            mlua::Error::runtime("GetPlayerProfile: the first argument is a player's id")
-                        })?,
-                    _ => {
-                        return Err(mlua::Error::runtime(
-                            "GetPlayerProfile: the first argument is a player's id",
-                        ));
-                    }
-                };
-                let fields = fields(&given)?;
-                let Value::Function(handler) = handler else {
-                    return Err(mlua::Error::runtime(
-                        "GetPlayerProfile(player, fields, function(profile, refused) end): the answer comes to a function",
-                    ));
-                };
-                let mut state = state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                if state.profiles.len() >= WAITING {
-                    return Err(mlua::Error::runtime(
-                        "GetPlayerProfile: too many calls are waiting for an answer",
-                    ));
-                }
-                let id = NEXT.fetch_add(1, Ordering::Relaxed);
-                let due = state.now.saturating_add(PATIENCE);
-                state.profiles.insert(
-                    id,
-                    Asking {
-                        player,
-                        handler,
-                        fields: fields.clone(),
-                        due,
-                        modern: false,
-                    },
-                );
-                state.outgoing.push_back(Outbound::Profile {
-                    player,
-                    id,
-                    fields: fields.iter().map(|f| (*f).to_owned()).collect(),
-                    resource: owner.clone(),
-                });
-                Ok(())
-            },
-        )?,
-    )
 }
 
 /// The primitives of `player:GetProfile` (`api/profile.lua`): `profileFields`, the field names,
 /// and `profile(player, fields, handler)`, which asks for `fields` (names of `profileFields`,
-/// each once) of player `player`'s profile; `handler` gets the answer (see [`Asking::modern`]).
+/// each once) of player `player`'s profile. `handler` gets `(true, shared, refused)`, or
+/// `(false, why)` when the portal could not be reached.
 pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     p.set("profileFields", FIELDS)?;
@@ -192,7 +75,6 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<(
                         handler,
                         fields: fields.clone(),
                         due,
-                        modern: true,
                     },
                 );
                 state.outgoing.push_back(Outbound::Profile {
@@ -209,8 +91,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<(
 
 impl Runtime {
     /// The portal could not be reached for call `id` of `player`: `player:GetProfile`'s promise
-    /// rejects with `why`; `GetPlayerProfile`'s callback gets every field refused, as before.
-    /// Returns whether a script was waiting for it.
+    /// rejects with `why`. Returns whether a script was waiting for it.
     pub fn profile_unreachable(&mut self, player: u64, id: u64, why: &str) -> bool {
         let found = self.resources.iter().find_map(|(name, resource)| {
             let mut state = resource.state.lock().ok()?;
@@ -225,7 +106,7 @@ impl Runtime {
         let Some((name, asking)) = found else {
             return false;
         };
-        if asking.modern {
+        {
             let Some(resource) = self.resources.get(&name) else {
                 return true;
             };
@@ -248,8 +129,6 @@ impl Runtime {
                     &error,
                 ));
             }
-        } else {
-            self.answer_profile(&name, asking, &serde_json::Map::new());
         }
         true
     }
@@ -313,7 +192,6 @@ impl Runtime {
             return;
         };
         let lua = &resource.vm.lua;
-        let modern = asking.modern;
         let result = (|| {
             let shared = lua.create_table()?;
             let refused = lua.create_table()?;
@@ -323,46 +201,30 @@ impl Runtime {
                     None => refused.push(*field)?,
                 }
             }
-            if modern {
-                let thread = lua.create_thread(asking.handler)?;
-                resource.vm.resume(
-                    &thread,
-                    mlua::MultiValue::from_vec(vec![
-                        Value::Boolean(true),
-                        Value::Table(shared),
-                        Value::Table(refused),
-                    ]),
-                )?;
-                return Ok(());
-            }
-            lua.globals().set("source", asking.player)?;
             let thread = lua.create_thread(asking.handler)?;
             resource.vm.resume(
                 &thread,
-                mlua::MultiValue::from_vec(vec![Value::Table(shared), Value::Table(refused)]),
+                mlua::MultiValue::from_vec(vec![
+                    Value::Boolean(true),
+                    Value::Table(shared),
+                    Value::Table(refused),
+                ]),
             )?;
-            if thread.status() == mlua::ThreadStatus::Resumable {
-                return Err(mlua::Error::runtime(
-                    "GetPlayerProfile's callback must schedule Wait in CreateThread",
-                ));
-            }
-            Ok(())
+            Ok::<(), mlua::Error>(())
         })();
-        let reset = lua.globals().set("source", 0);
-        if let Err(error) = result.and(reset) {
-            let what = if modern {
-                "player:GetProfile"
-            } else {
-                "GetPlayerProfile"
-            };
-            self.record(crate::failure::in_handler(name, what, &error));
+        if let Err(error) = result {
+            self.record(crate::failure::in_handler(
+                name,
+                "player:GetProfile",
+                &error,
+            ));
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{Outbound, Runtime, Side};
+    use crate::{Outbound, Runtime};
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
     use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
@@ -372,18 +234,15 @@ mod tests {
             ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
-            .start(
-                &CachedResource {
-                    info: ResourceInfo {
-                        name: "profiles".into(),
-                        version_hash: version_hash(&files),
-                    },
-                    files,
+            .start(&CachedResource {
+                info: ResourceInfo {
+                    name: "profiles".into(),
+                    version_hash: version_hash(&files),
                 },
-                None,
-            )
+                files,
+            })
             .unwrap();
         runtime
     }
@@ -480,49 +339,5 @@ mod tests {
             Duration::from_millis(5),
         );
         assert_eq!(drained(&mut runtime).1, ["nil|about"]);
-    }
-
-    // phase 6: delete with the old API (player:GetProfile's mistakes are tested in tests/web.rs)
-    #[test]
-    fn mistakes_are_errors_in_the_script() {
-        for (call, error) in [
-            (
-                "GetPlayerProfile(1, { 'password' }, function() end)",
-                "`password` is not a profile field",
-            ),
-            ("GetPlayerProfile(1, {}, function() end)", "one or more of"),
-            (
-                "GetPlayerProfile(1, { 3 }, function() end)",
-                "a field is a name",
-            ),
-            (
-                "GetPlayerProfile(0, { 'email' }, function() end)",
-                "a player's id",
-            ),
-            (
-                "GetPlayerProfile(1, { 'email' })",
-                "the answer comes to a function",
-            ),
-        ] {
-            let mut runtime = Runtime::new(Side::Server);
-            let files = BTreeMap::from([
-                ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
-                ("main.lua".into(), call.as_bytes().to_vec()),
-            ]);
-            let failed = runtime.start(
-                &CachedResource {
-                    info: ResourceInfo {
-                        name: "profiles".into(),
-                        version_hash: version_hash(&files),
-                    },
-                    files,
-                },
-                None,
-            );
-            let message = failed
-                .map(|_| String::new())
-                .unwrap_or_else(|e| e.to_string());
-            assert!(message.contains(error), "{call}: {message}");
-        }
     }
 }

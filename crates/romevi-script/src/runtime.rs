@@ -1,6 +1,6 @@
 use crate::{exports::ExportRegistry, manifest::Manifest, sandbox::Sandbox, scheduler::Task};
-use mlua::{Function, LuaSerdeExt, MultiValue, Value};
-use romevi_session::resource::{Event, cache::CachedResource};
+use mlua::{Function, Value};
+use romevi_session::resource::cache::CachedResource;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{Arc, Mutex, RwLock},
@@ -8,14 +8,12 @@ use std::{
 };
 
 /// Variables the server sets (server.cfg `set`, the console) and resources read with
-/// `GetConvar`. One store for every resource.
+/// `Server.GetSetting`. One store for every resource.
 pub type Convars = Arc<RwLock<BTreeMap<String, String>>>;
 
-/// What a resource hooked into: an event handler, a network event or a command.
+/// What a resource hooked into: a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HookKind {
-    Event,
-    NetEvent,
     Command,
 }
 
@@ -24,14 +22,6 @@ pub struct Hook {
     pub resource: String,
     pub kind: HookKind,
     pub name: String,
-}
-
-/// An event the runtime handed to resources, and how many handlers took it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Dispatched {
-    pub event: String,
-    pub source: Option<u64>,
-    pub handlers: usize,
 }
 
 /// A command a running resource registered.
@@ -46,12 +36,6 @@ pub struct CommandInfo {
 
 /// The most hooks or events kept until the server reads them.
 const RECORD_LIMIT: usize = 256;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Side {
-    Client,
-    Server,
-}
 
 #[derive(Clone, Debug)]
 pub struct ScriptPlayer {
@@ -72,9 +56,8 @@ pub struct ScriptPlayer {
 }
 
 impl ScriptPlayer {
-    /// What `GetPlayerIdentifiers` returns: `account:<portal id>`, then `romevi:<profile>`.
-    /// The account comes first, so that `GetPlayerIdentifier(player, 0)` is the one to save
-    /// data under.
+    /// What `player:GetIdentifiers()` returns: `account:<portal id>`, then `romevi:<profile>`.
+    /// The account comes first: the one to save data under.
     pub fn identifiers(&self) -> Vec<String> {
         self.account
             .iter()
@@ -115,12 +98,6 @@ pub enum Outbound {
         resource: String,
         message: String,
     },
-    Server(Event),
-    Client {
-        target: i64,
-        event: Event,
-    },
-    Local(Event),
     Drop {
         player: u64,
         reason: String,
@@ -146,27 +123,27 @@ pub enum Outbound {
         resource: String,
         rule: FightRule,
     },
-    /// A server resource's `ExecuteCommand`: run as `resource.<name>`, if its ACEs allow;
-    /// with a `player`, run as that player (what they typed in the resource's page).
+    /// `Command.Run`: run as `resource.<name>`, if its ACEs allow; with a `player`, run as
+    /// that player (what they typed in the resource's page).
     Command {
         resource: String,
         line: String,
         player: Option<u64>,
     },
-    /// `SendNUIMessage`: hand `data` to the resource's page in the player's game (-1: all).
+    /// `Nui.Send`: hand `data` to the resource's page in the player's game (-1: all).
     NuiMessage {
         target: i64,
         resource: String,
         data: serde_json::Value,
     },
-    /// `SetNuiFocus`: give the resource's page the player's keyboard, and mouse.
+    /// `Nui.SetFocus`: give the resource's page the player's keyboard, and mouse.
     NuiFocus {
         target: i64,
         resource: String,
         focus: bool,
         cursor: bool,
     },
-    /// `InvokeNative`: run the native `hash` in the player's game (-1: everyone's). `id` 0:
+    /// `player.Native`: run the native `hash` in the player's game (-1: everyone's). `id` 0:
     /// no answer is wanted; otherwise `Runtime::native_result` takes it.
     Native {
         target: i64,
@@ -181,18 +158,12 @@ pub enum Outbound {
         resource: String,
         blast: crate::blasts::Blast,
     },
-    /// What a `RegisterNUICallback` handler answered the page with.
+    /// What a `Nui.OnCallback` handler answered the page with.
     NuiReply {
         player: u64,
         id: u64,
         status: u16,
         body: serde_json::Value,
-    },
-    /// In a game: a script took its page's callback `name` (`RegisterNUICallback`), so the
-    /// page's calls to it are the game's to answer.
-    NuiCallback {
-        resource: String,
-        name: String,
     },
     /// Give the player's game an in-game function of the resource.
     Define {
@@ -212,20 +183,20 @@ pub enum Outbound {
         function: String,
         args: Vec<serde_json::Value>,
     },
-    /// `task:send(data)`.
+    /// `task:Send(data)`.
     Send {
         player: u64,
         resource: String,
         task: u64,
         data: serde_json::Value,
     },
-    /// `task:cancel()`.
+    /// `task:Cancel()`.
     Cancel {
         player: u64,
         resource: String,
         task: u64,
     },
-    /// `GetPlayerProfile`: ask the portal for these fields of the player's profile;
+    /// `player:GetProfile`: ask the portal for these fields of the player's profile;
     /// `Runtime::profile_result` takes the answer for `id`.
     Profile {
         player: u64,
@@ -236,7 +207,7 @@ pub enum Outbound {
     },
 }
 
-/// The game a client-side script runs in: how its natives get there.
+/// The game an in-game function runs in: how its natives get there.
 pub trait Game: Send + Sync {
     /// Run the native registered as `hash` with arguments in the wire's form
     /// (`romevi_session::natives::prepare`), for a script of `resource`; what it returned.
@@ -250,8 +221,6 @@ pub trait Game: Send + Sync {
 
 #[derive(Default)]
 pub(crate) struct State {
-    pub handlers: BTreeMap<String, Vec<Function>>,
-    pub net: BTreeSet<String>,
     pub tasks: Vec<Task>,
     pub outgoing: VecDeque<Outbound>,
     pub players: Vec<ScriptPlayer>,
@@ -262,11 +231,9 @@ pub(crate) struct State {
     pub hooks: Vec<Hook>,
     /// The Discord presence this resource set, by player (`-1`: everyone; presence.rs).
     pub presence: BTreeMap<i64, crate::Presence>,
-    /// What the resource's page may call (`RegisterNUICallback`), by name.
-    pub nui: BTreeMap<String, Function>,
     /// Natives sent to a player's game whose answer a script waits for, by call id.
     pub natives: BTreeMap<u64, crate::natives::Waiting>,
-    /// `GetPlayerProfile` calls waiting for the portal's answer, by call id (profiles.rs).
+    /// `player:GetProfile` calls waiting for the portal's answer, by call id (profiles.rs).
     pub profiles: BTreeMap<u64, crate::profiles::Asking>,
     /// The resource's in-game functions and their runs (server), ingame/server.rs.
     pub functions: crate::ingame::server::Functions,
@@ -279,8 +246,6 @@ pub(crate) struct State {
     pub emitted: VecDeque<(String, mlua::Table)>,
     /// How many handlers the resource has, by hook id (`Player.OnDied`, `event bank:paid`).
     pub listening: BTreeMap<String, i64>,
-    /// The commands `Command.Register` registered (their handlers run as threads).
-    pub modern: BTreeSet<String>,
 }
 
 impl State {
@@ -310,35 +275,12 @@ impl Resource {
     }
 }
 
-/// `CancelEvent()`: a handler refuses what the event it handles announces (the server events
-/// that ask, such as `romevi:enteringVehicle`); `WasEventCanceled()`: whether one did.
-fn install_cancel(
-    lua: &mlua::Lua,
-    canceled: &Arc<std::sync::atomic::AtomicBool>,
-) -> mlua::Result<()> {
-    use std::sync::atomic::Ordering;
-    let flag = Arc::clone(canceled);
-    lua.globals().set(
-        "CancelEvent",
-        lua.create_function(move |_, ()| {
-            flag.store(true, Ordering::Release);
-            Ok(())
-        })?,
-    )?;
-    let flag = Arc::clone(canceled);
-    lua.globals().set(
-        "WasEventCanceled",
-        lua.create_function(move |_, ()| Ok(flag.load(Ordering::Acquire)))?,
-    )
-}
-
 /// What prepares each resource's Lua before its scripts run ([`Runtime::also_configure`]).
 type Initializer = Arc<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>;
 
 pub struct Runtime {
     pub(crate) resources: BTreeMap<String, Resource>,
     pub(crate) exports: ExportRegistry,
-    side: Side,
     budget: Arc<std::sync::atomic::AtomicUsize>,
     initializer: Option<Initializer>,
     /// More initializers, run after it in the order they were added ([`Runtime::also_configure`]).
@@ -347,14 +289,10 @@ pub struct Runtime {
     stopped_outgoing: Vec<Outbound>,
     pub errors: VecDeque<String>,
     convars: Convars,
-    /// Who may do what (ACEs), for `IsPlayerAceAllowed` and the like.
+    /// Who may do what (ACEs), for `player:IsAllowed` and the like.
     aces: crate::ace::Aces,
-    /// Events handed to resources since the server last read them (the newest kept).
-    dispatched: VecDeque<Dispatched>,
     /// Players whose games take in-game functions (ingame/server.rs).
     pub(crate) joined: BTreeSet<u64>,
-    /// A handler of the event being handed out called `CancelEvent()`.
-    canceled: Arc<std::sync::atomic::AtomicBool>,
     /// What server scripts' HTTP requests may do (http.rs).
     pub(crate) http_limits: crate::http::Limits,
     /// The running resources in the order they started: the order hooks run in.
@@ -369,11 +307,10 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    pub fn new(side: Side) -> Self {
+    pub fn new() -> Self {
         Self {
             resources: BTreeMap::new(),
             exports: ExportRegistry::default(),
-            side,
             budget: Arc::new(std::sync::atomic::AtomicUsize::new(
                 crate::sandbox::INSTRUCTIONS,
             )),
@@ -384,9 +321,7 @@ impl Runtime {
             errors: VecDeque::new(),
             convars: Convars::default(),
             aces: crate::ace::Aces::default(),
-            dispatched: VecDeque::new(),
             joined: BTreeSet::new(),
-            canceled: Arc::default(),
             http_limits: crate::http::Limits::default(),
             order: Vec::new(),
             now: Duration::ZERO,
@@ -444,11 +379,6 @@ impl Runtime {
         list
     }
 
-    /// The events handed out since the last call.
-    pub fn dispatched(&mut self) -> Vec<Dispatched> {
-        self.dispatched.drain(..).collect()
-    }
-
     pub fn configure(
         &mut self,
         initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static,
@@ -465,11 +395,7 @@ impl Runtime {
         self.initializers.push(Arc::new(initialize));
     }
 
-    pub fn start(
-        &mut self,
-        bundle: &CachedResource,
-        game: Option<Arc<dyn Game>>,
-    ) -> mlua::Result<()> {
+    pub fn start(&mut self, bundle: &CachedResource) -> mlua::Result<()> {
         let name = &bundle.info.name;
         romevi_session::resource::check_name(name).map_err(mlua::Error::external)?;
         if self.resources.contains_key(name) {
@@ -482,55 +408,36 @@ impl Runtime {
                 .ok_or_else(|| mlua::Error::runtime("the resource has no manifest.lua"))?,
         )
         .map_err(mlua::Error::external)?;
-        let resource = Resource::bare(match self.side {
-            Side::Server => Sandbox::with_budget(Arc::clone(&self.budget))?,
-            // A server's code in a player's game: the narrow sandbox.
-            Side::Client => Sandbox::for_game(Arc::clone(&self.budget))?,
-        });
+        let resource = Resource::bare(Sandbox::with_budget(Arc::clone(&self.budget))?);
         let initialized = (|| {
-            // Who is here, before any of its scripts runs.
-            resource
-                .state
-                .lock()
-                .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                .players
-                .clone_from(
+            {
+                // Who is here, and the time, before any of its scripts runs.
+                let mut state = resource
+                    .state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                state.players.clone_from(
                     &*self
                         .players
                         .lock()
                         .map_err(|error| mlua::Error::runtime(error.to_string()))?,
                 );
-            crate::api::install(
+                state.now = self.now;
+            }
+            crate::output::install(&resource, name)?;
+            crate::exports::register(&resource, name, &self.exports)?;
+            crate::http::setup(&resource, self.http_limits)?;
+            crate::classes::install(
                 &resource,
-                (name, self.side),
-                game,
-                Arc::clone(&self.convars),
-                Arc::clone(&self.aces),
+                crate::classes::Context {
+                    name,
+                    bundle,
+                    convars: Arc::clone(&self.convars),
+                    aces: Arc::clone(&self.aces),
+                    exports: self.exports.clone(),
+                    budget: Arc::clone(&self.budget),
+                },
             )?;
-            crate::exports::install(&resource, name, self.exports.clone())?;
-            crate::scheduler::install(&resource)?;
-            if self.side == Side::Server {
-                crate::http::install(&resource, self.http_limits)?;
-            }
-            install_cancel(&resource.vm.lua, &self.canceled)?;
-            if self.side == Side::Server {
-                resource
-                    .state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                    .now = self.now;
-                crate::classes::install(
-                    &resource,
-                    crate::classes::Context {
-                        name,
-                        bundle,
-                        convars: Arc::clone(&self.convars),
-                        aces: Arc::clone(&self.aces),
-                        exports: self.exports.clone(),
-                        budget: Arc::clone(&self.budget),
-                    },
-                )?;
-            }
             // Each initializer is one part of `P`: none may replace another's names.
             let lua = &resource.vm.lua;
             if let Some(initialize) = &self.initializer {
@@ -542,61 +449,41 @@ impl Runtime {
                 let owner = format!("Runtime::also_configure's initializer {}", i + 1);
                 crate::classes::part(lua, &owner, || initialize(name, lua))?;
             }
-            if self.side == Side::Server {
-                crate::classes::load(&resource)?;
-            }
-            // `require` is the server's: in a game a resource runs the scripts its
-            // manifest lists and nothing else.
-            if self.side == Side::Server {
-                install_require(&resource, (&manifest, bundle))?;
-                let scripts = manifest
-                    .shared_scripts
-                    .iter()
-                    .chain(&manifest.server_scripts)
-                    .chain(&manifest.client_scripts)
-                    .filter_map(|path| {
-                        let bytes = bundle.files.get(path)?;
-                        let text = String::from_utf8(source(&manifest, bytes).into_owned()).ok()?;
-                        Some((path.clone(), text))
-                    })
-                    .collect();
-                crate::ingame::server::install(&resource, name, scripts)?;
-                resource
-                    .state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?
-                    .functions
-                    .joined
-                    .clone_from(&self.joined);
-            }
-            install_files(&resource, name, bundle)?;
-            let scripts = manifest.shared_scripts.iter().chain(match self.side {
-                Side::Client => &manifest.client_scripts,
-                Side::Server => &manifest.server_scripts,
-            });
-            for path in scripts {
+            crate::classes::load(&resource)?;
+            install_require(&resource, (&manifest, bundle))?;
+            let scripts = manifest
+                .scripts
+                .iter()
+                .filter_map(|path| {
+                    let text = String::from_utf8(bundle.files.get(path)?.clone()).ok()?;
+                    Some((path.clone(), text))
+                })
+                .collect();
+            crate::ingame::server::open(&resource, scripts)?;
+            resource
+                .state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .functions
+                .joined
+                .clone_from(&self.joined);
+            for path in &manifest.scripts {
                 let bytes = bundle
                     .files
                     .get(path)
                     .ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
-                let (text, chunk) = (source(&manifest, bytes), format!("@{name}/{path}"));
-                match self.side {
-                    Side::Server => crate::classes::exec(&resource, &text, &chunk)?,
-                    Side::Client => resource.vm.exec(&text, &chunk)?,
-                }
+                crate::classes::exec(&resource, bytes, &format!("@{name}/{path}"))?;
             }
-            if self.side == Side::Server {
-                let warnings = crate::ingame::server::finish(&resource, name)?;
-                let mut state = resource
-                    .state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                for warning in warnings {
-                    state.outgoing.push_back(Outbound::Log {
-                        resource: name.clone(),
-                        message: format!("warning: {warning}"),
-                    });
-                }
+            let warnings = crate::ingame::server::finish(&resource, name)?;
+            let mut state = resource
+                .state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+            for warning in warnings {
+                state.outgoing.push_back(Outbound::Log {
+                    resource: name.clone(),
+                    message: format!("warning: {warning}"),
+                });
             }
             Ok::<(), mlua::Error>(())
         })();
@@ -608,11 +495,6 @@ impl Runtime {
         }
         self.resources.insert(name.clone(), resource);
         self.order.push(name.clone());
-        self.dispatch(
-            &Event::new("onResourceStart", vec![serde_json::json!(name)])
-                .map_err(mlua::Error::external)?,
-            None,
-        );
         self.started(name);
         Ok(())
     }
@@ -622,11 +504,6 @@ impl Runtime {
             return Err(mlua::Error::runtime("resource is not running"));
         }
         self.stopping(name);
-        self.dispatch(
-            &Event::new("onResourceStop", vec![serde_json::json!(name)])
-                .map_err(mlua::Error::external)?,
-            None,
-        );
         self.stop_functions(name);
         self.order.retain(|running| running != name);
         let drained: mlua::Result<()> = (|| {
@@ -687,91 +564,9 @@ impl Runtime {
         (!merged.is_empty()).then_some(merged)
     }
 
-    pub fn dispatch(&mut self, event: &Event, source: Option<u64>) {
-        self.emit(event, source, source.is_some());
-    }
-
-    pub fn lifecycle(&mut self, event: &Event, source: u64) {
-        self.emit(event, Some(source), false);
-    }
-
-    /// Hand a server event to the resources' handlers as [`Runtime::lifecycle`] does, where a
-    /// handler may refuse what it announces with `CancelEvent()`; whether one did.
-    /// Whether any running resource handles event `name`: a cancellable event nobody listens
-    /// to need not be raised.
-    pub fn listens(&self, name: &str) -> bool {
-        self.resources.values().any(|resource| {
-            resource
-                .state
-                .lock()
-                .is_ok_and(|state| state.handlers.get(name).is_some_and(|h| !h.is_empty()))
-        })
-    }
-
-    pub fn lifecycle_cancellable(&mut self, event: &Event, source: u64) -> bool {
-        use std::sync::atomic::Ordering;
-        self.canceled.store(false, Ordering::Release);
-        self.emit(event, Some(source), false);
-        self.canceled.swap(false, Ordering::AcqRel)
-    }
-
-    fn emit(&mut self, event: &Event, source: Option<u64>, network: bool) {
-        let mut errors = Vec::new();
-        let mut handled = 0;
-        for (name, resource) in &self.resources {
-            let handlers = match resource.state.lock() {
-                Ok(state) if !network || state.net.contains(&event.name) => {
-                    state.handlers.get(&event.name).cloned().unwrap_or_default()
-                }
-                _ => continue,
-            };
-            handled += handlers.len();
-            for handler in handlers {
-                let result = (|| {
-                    resource
-                        .vm
-                        .lua
-                        .globals()
-                        .set("source", source.unwrap_or(0))?;
-                    let args = event
-                        .args
-                        .iter()
-                        .map(|arg| crate::api::to_lua(&resource.vm.lua, arg))
-                        .collect::<mlua::Result<MultiValue>>()?;
-                    let thread = resource.vm.lua.create_thread(handler)?;
-                    resource.vm.resume(&thread, args)?;
-                    if thread.status() == mlua::ThreadStatus::Resumable {
-                        return Err(mlua::Error::runtime(
-                            "event handlers must schedule Wait in CreateThread",
-                        ));
-                    }
-                    Ok(())
-                })();
-                // Clear source even when the handler errors.
-                if let Err(error) = resource.vm.lua.globals().set("source", 0) {
-                    errors.push(format!("{name}: {error}"));
-                }
-                if let Err(error) = result {
-                    errors.push(crate::failure::in_handler(name, &event.name, &error));
-                }
-            }
-        }
-        if self.dispatched.len() == RECORD_LIMIT {
-            self.dispatched.pop_front();
-        }
-        self.dispatched.push_back(Dispatched {
-            event: event.name.clone(),
-            source,
-            handlers: handled,
-        });
-        for error in errors {
-            self.record(error);
-        }
-    }
-
-    /// A player's page called `fetch('https://<resource>/<name>')`: run the resource's
-    /// callback with the body and a function that answers. A page that calls what nobody
-    /// registered is answered 404, and one whose handler fails, 500.
+    /// A player's page called `Nui.call(name, body)`: the resource's `Nui.OnCallback` handler
+    /// answers. A page that calls what nobody registered is answered 404, and one whose
+    /// handler fails, 500 (nui.rs).
     pub fn nui_callback(
         &mut self,
         resource: &str,
@@ -779,86 +574,19 @@ impl Runtime {
         (player, id): (u64, u64),
         body: &serde_json::Value,
     ) {
-        // `Nui.OnCallback` first (nui.rs), then the old `RegisterNUICallback`.
         if self.nui_hook(resource, name, (player, id), body) {
             return;
         }
-        let Some(running) = self.resources.get(resource) else {
-            return;
-        };
-        let handler = running
-            .state
-            .lock()
-            .ok()
-            .and_then(|state| state.nui.get(name).cloned());
-        let answer = |status: u16, body: serde_json::Value| {
-            if let Ok(mut state) = running.state.lock()
-                && state.outgoing.len() < 256
-            {
-                state.outgoing.push_back(Outbound::NuiReply {
-                    player,
-                    id,
-                    status,
-                    body,
-                });
-            }
-        };
-        let Some(handler) = handler else {
-            answer(404, serde_json::json!({"error": "no such callback"}));
-            return;
-        };
-        let lua = &running.vm.lua;
-        let answered = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let result = (|| {
-            let state = Arc::clone(&running.state);
-            let once = Arc::clone(&answered);
-            let reply = lua.create_function(move |lua, value: Value| {
-                if once.swap(true, std::sync::atomic::Ordering::AcqRel) {
-                    return Ok(());
-                }
-                let body: serde_json::Value = lua.from_value(value)?;
-                let mut state = state
-                    .lock()
-                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                if state.outgoing.len() >= 256 {
-                    return Err(mlua::Error::runtime("outgoing limit"));
-                }
-                state.outgoing.push_back(Outbound::NuiReply {
-                    player,
-                    id,
-                    status: 200,
-                    body,
-                });
-                Ok(())
-            })?;
-            lua.globals().set("source", player)?;
-            let thread = lua.create_thread(handler)?;
-            let args =
-                MultiValue::from_iter([crate::api::to_lua(lua, body)?, Value::Function(reply)]);
-            running.vm.resume(&thread, args)?;
-            if thread.status() == mlua::ThreadStatus::Resumable {
-                return Err(mlua::Error::runtime(
-                    "NUI callbacks must schedule Wait in CreateThread (and may answer from there)",
-                ));
-            }
-            Ok(())
-        })();
-        let mut errors = Vec::new();
-        if let Err(error) = lua.globals().set("source", 0) {
-            errors.push(format!("{resource}: {error}"));
-        }
-        if let Err(error) = result {
-            if !answered.swap(true, std::sync::atomic::Ordering::AcqRel) {
-                answer(500, serde_json::json!({"error": "the callback failed"}));
-            }
-            errors.push(crate::failure::in_handler(
-                resource,
-                &format!("nui callback {name}"),
-                &error,
-            ));
-        }
-        for error in errors {
-            self.record(error);
+        if let Some(running) = self.resources.get(resource)
+            && let Ok(mut state) = running.state.lock()
+            && state.outgoing.len() < 256
+        {
+            state.outgoing.push_back(Outbound::NuiReply {
+                player,
+                id,
+                status: 404,
+                body: serde_json::json!({"error": "no such callback"}),
+            });
         }
     }
 
@@ -939,53 +667,13 @@ impl Drop for Runtime {
     }
 }
 
-/// A script as it is compiled: a legacy resource's may be written in CfxLua.
-fn source<'a>(manifest: &Manifest, bytes: &'a [u8]) -> std::borrow::Cow<'a, [u8]> {
-    match std::str::from_utf8(bytes) {
-        Ok(text) if manifest.legacy_client_scripts => {
-            std::borrow::Cow::Owned(crate::cfxlua::preprocess(text).into_bytes())
-        }
-        _ => std::borrow::Cow::Borrowed(bytes),
-    }
-}
-
-/// `LoadResourceFile(resource, path)`: a file of this resource as text, or nil. Only the
-/// resource's own files, and on a player's game only the ones it was sent.
-fn install_files(resource: &Resource, name: &str, bundle: &CachedResource) -> mlua::Result<()> {
-    let files = bundle.files.clone();
-    let owner = name.to_owned();
-    resource.vm.lua.globals().set(
-        "LoadResourceFile",
-        resource
-            .vm
-            .lua
-            .create_function(move |lua, (resource, path): (String, String)| {
-                if resource != owner {
-                    return Ok(Value::Nil);
-                }
-                let path = path.trim_start_matches("./").replace('\\', "/");
-                match files.get(&path) {
-                    Some(bytes) => Ok(Value::String(lua.create_string(bytes)?)),
-                    None => Ok(Value::Nil),
-                }
-            })?,
-    )
-}
-
+/// `require(name)`: one of the resource's scripts, run once; what it returned.
 fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> mlua::Result<()> {
     let files: BTreeMap<String, Vec<u8>> = input
         .0
-        .shared_scripts
+        .scripts
         .iter()
-        .chain(&input.0.client_scripts)
-        .chain(&input.0.server_scripts)
-        .filter_map(|path| {
-            input
-                .1
-                .files
-                .get(path)
-                .map(|bytes| (path.clone(), source(input.0, bytes).into_owned()))
-        })
+        .filter_map(|path| input.1.files.get(path).map(|b| (path.clone(), b.clone())))
         .collect();
     let cache = resource.vm.lua.create_table()?;
     resource.vm.lua.globals().set(
@@ -1052,45 +740,9 @@ mod lifecycle_tests {
             health: None,
         }
     }
-    // phase 6: delete with the old API (a hook that asks, such as `Vehicle.OnEntering`, refuses
-    // by returning false: romevi-server's resources tests)
-    #[test]
-    fn a_handler_may_cancel_what_an_event_asks() {
-        let mut runtime = Runtime::new(Side::Server);
-        runtime
-            .start(
-                &bundle(
-                    "garage",
-                    r#"
-            AddEventHandler('romevi:enteringVehicle', function(data)
-                if data.seat == -1 and source == 2 then CancelEvent() end
-            end)
-            AddEventHandler('romevi:enteringVehicle', function(data)
-                seen = WasEventCanceled()
-            end)
-        "#,
-                ),
-                None,
-            )
-            .unwrap();
-        let asking = |seat: i64| {
-            Event::new(
-                "romevi:enteringVehicle",
-                vec![serde_json::json!({"vehicle": 1048576, "seat": seat})],
-            )
-            .unwrap()
-        };
-        assert!(runtime.lifecycle_cancellable(&asking(-1), 2));
-        assert!(!runtime.lifecycle_cancellable(&asking(0), 2));
-        assert!(!runtime.lifecycle_cancellable(&asking(-1), 3));
-        // A cancellation does not outlive its event.
-        runtime.lifecycle(&asking(-1), 2);
-        assert!(!runtime.lifecycle_cancellable(&asking(0), 2));
-    }
-
     #[test]
     fn identifiers_put_the_portal_account_first() {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         let player = |id, profile: Option<&str>, account: Option<&str>| ScriptPlayer {
             id,
             name: "Ana".into(),
@@ -1112,10 +764,9 @@ mod lifecycle_tests {
             ]
         );
         runtime
-            .start(
-                &bundle(
-                    "probe",
-                    r#"
+            .start(&bundle(
+                "probe",
+                r#"
             Event.On('check', function()
             local all = Player.Get(3):GetIdentifiers()
             assert(#all == 2 and all[1] == 'account:3f2a' and all[2] == 'romevi:77')
@@ -1126,9 +777,7 @@ mod lifecycle_tests {
             print('checked')
             end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         runtime.set_players(&[both, player(4, Some("78"), None), player(5, None, None)]);
         assert!(runtime.fire("event check", &[]));
@@ -1140,7 +789,7 @@ mod lifecycle_tests {
 
     #[test]
     fn a_json_null_is_nil_in_the_api_s_events_page_callbacks_and_exports() {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
             .start(
                 &bundle(
@@ -1148,9 +797,7 @@ mod lifecycle_tests {
                     r#"
             Resource.Export('Nothing', function(given, inside) return NULL, { inner = NULL, seen = given == nil and inside.inner == nil } end)
         "#,
-                ),
-                None,
-            )
+                ))
             .unwrap();
         // mlua's `null` placeholder, as a value could still carry it into a script.
         runtime.resources["provider"]
@@ -1160,10 +807,9 @@ mod lifecycle_tests {
             .set("NULL", Value::NULL)
             .unwrap();
         runtime
-            .start(
-                &bundle(
-                    "feed",
-                    r#"
+            .start(&bundle(
+                "feed",
+                r#"
             Event.On('feed:relayed', function(first, rest)
                 relayed = first == nil and rest.inner == nil and rest.kept == 1
             end)
@@ -1177,9 +823,7 @@ mod lifecycle_tests {
                 exported = value == nil and table.inner == nil and table.seen
             end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         runtime.resources["feed"]
             .vm
@@ -1211,116 +855,13 @@ mod lifecycle_tests {
         }
     }
 
-    // phase 6: delete with the old API (the API's form is the test above; a hook's null
-    // fields are romevi-server's)
-    #[test]
-    fn a_json_null_is_nil_in_events_callbacks_and_exports() {
-        let mut runtime = Runtime::new(Side::Server);
-        runtime
-            .start(
-                &bundle(
-                    "provider",
-                    r#"
-            exports('nothing', function(given, inside) return NULL, { inner = NULL, seen = given == nil and inside.inner == nil } end)
-        "#,
-                ),
-                None,
-            )
-            .unwrap();
-        // mlua's `null` placeholder, as a value could still carry it into a script.
-        runtime.resources["provider"]
-            .vm
-            .lua
-            .globals()
-            .set("NULL", Value::NULL)
-            .unwrap();
-        runtime
-            .start(
-                &bundle(
-                    "feed",
-                    r#"
-            AddEventHandler('romevi:playerDied', function(death)
-                died = {
-                    killer = death.killer == nil,
-                    truthy = death.killer and true or false,
-                    inner = death.extra.inner == nil,
-                    third = death.extra.list[3],
-                }
-            end)
-            AddEventHandler('relayed', function(first, rest)
-                relayed = first == nil and rest.inner == nil and rest.kept == 1
-            end)
-            RegisterNUICallback('picked', function(body, reply)
-                picked = body.choice == nil
-                reply({})
-            end)
-            RegisterCommand('relay', function()
-                TriggerEvent('relayed', nil, { inner = nil, kept = 1 })
-                local value, table = exports.provider:nothing(NULL, { inner = NULL })
-                exported = value == nil and table.inner == nil and table.seen
-            end, false)
-        "#,
-                ),
-                None,
-            )
-            .unwrap();
-        runtime.resources["feed"]
-            .vm
-            .lua
-            .globals()
-            .set("NULL", Value::NULL)
-            .unwrap();
-        runtime.lifecycle(
-            &Event::new(
-                "romevi:playerDied",
-                vec![serde_json::json!({
-                    "killer": null,
-                    "weapon": 5,
-                    "extra": {"inner": null, "list": [1, null, 3]},
-                })],
-            )
-            .unwrap(),
-            1,
-        );
-        runtime.nui_callback(
-            "feed",
-            "picked",
-            (1, 7),
-            &serde_json::json!({"choice": null}),
-        );
-        runtime.command(0, "relay", true).unwrap();
-        // A local event goes out with the rest, and the host hands it to the resources.
-        for outbound in runtime.drain() {
-            if let Outbound::Local(event) = outbound {
-                runtime.dispatch(&event, None);
-            }
-        }
-        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
-        let lua = &runtime.resources["feed"].vm.lua;
-        let read = |code: &str| lua.load(code).eval::<Value>().unwrap();
-        assert_eq!(
-            lua.load("return died.killer, died.truthy, died.inner, died.third")
-                .eval::<(bool, bool, bool, i64)>()
-                .unwrap(),
-            (true, false, true, 3)
-        );
-        for global in [
-            "return relayed",
-            "return picked",
-            "return exported",
-            "return GetPlayerName(99) == nil",
-        ] {
-            assert_eq!(read(global), Value::Boolean(true), "{global}");
-        }
-    }
     #[test]
     fn runtime_drop_releases_cross_vm_export_callbacks() {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
-            .start(
-                &bundle(
-                    "provider",
-                    r#"
+            .start(&bundle(
+                "provider",
+                r#"
             local callback
             Resource.Export('Object',function() return {
                 add=function(a,b) return a+b end,
@@ -1328,23 +869,18 @@ mod lifecycle_tests {
                 fire=function(value) return callback(value) end
             } end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         runtime
-            .start(
-                &bundle(
-                    "consumer",
-                    r#"
+            .start(&bundle(
+                "consumer",
+                r#"
             local object=Resource.Import('provider').Object()
             object.register(function(value) return object.add(value,1) end)
             assert(object.fire(4)==5)
             Resource.Export('Call',function() return object.fire(10) end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         let weak = runtime
             .resources
@@ -1359,7 +895,7 @@ mod lifecycle_tests {
     }
     #[test]
     fn the_api_s_described_commands_options_and_settings() {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
             .convars()
             .write()
@@ -1383,9 +919,7 @@ mod lifecycle_tests {
             })
             Command.Register('plain', function() end)
         "#,
-                ),
-                None,
-            )
+                ))
             .unwrap();
         let hooks = runtime.hooks();
         assert_eq!(
@@ -1420,133 +954,30 @@ mod lifecycle_tests {
                     "probe",
                     r#"
             local got = Resource.Import('core').Got()
-            -- The player as a Player; the other words as written.
-            assert(got[1] == 3 and got[2] == '40', 'args without options')
+            -- The player as a Player; a number as a number.
+            assert(got[1] == 3 and got[2] == 40 and math.type(got[2]) == 'integer', 'args without options')
             assert(got[3] == true and got[4] == 'fell', 'options')
             assert(got[5] == 'hi' and got[6] == 'fallback' and got[7] == 7, 'settings')
             assert(got[8], 'the console is no player')
         "#,
-                ),
-                None,
-            )
+                ))
             .unwrap();
         assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     }
 
-    // phase 6: delete with the old API (the API's form is the test above)
-    #[test]
-    fn described_commands_options_convars_and_hooks() {
-        let mut runtime = Runtime::new(Side::Server);
-        runtime
-            .convars()
-            .write()
-            .unwrap()
-            .insert("greeting".into(), "hi".into());
-        runtime
-            .start(
-                &bundle(
-                    "core",
-                    r#"
-            AddEventHandler('ping', function() end)
-            RegisterNetEvent('core:hello')
-            got = nil
-            RegisterCommand('heal', function(source, args, raw, options)
-                got = { args[1], args[2], options.silent, options.reason, GetConvar('greeting', 'x'),
-                        GetConvar('missing', 'fallback'), GetConvarInt('missing', 7) }
-                exports('got', function() return got end)
-            end, true, {
-                help = 'Heal a player',
-                params = { { name = 'player', type = 'player' }, { name = 'amount', type = 'number', optional = true } },
-                options = { { name = 'silent' }, { name = 'reason', value = 'text' } },
-            })
-            RegisterCommand('plain', function() end, false)
-        "#,
-                ),
-                None,
-            )
-            .unwrap();
-        let hooks = runtime.hooks();
-        assert_eq!(
-            hooks
-                .iter()
-                .map(|h| (h.kind, h.name.as_str()))
-                .collect::<Vec<_>>(),
-            [
-                (HookKind::Event, "ping"),
-                (HookKind::NetEvent, "core:hello"),
-                (HookKind::Command, "heal"),
-                (HookKind::Command, "plain")
-            ]
-        );
-        assert!(runtime.hooks().is_empty(), "read once");
-        let commands = runtime.commands();
-        assert_eq!(commands.len(), 2);
-        assert_eq!(
-            commands[0].spec.as_ref().unwrap().usage("heal"),
-            "heal <player> [amount] [--silent] [--reason <text>]"
-        );
-        assert!(commands[0].restricted && commands[1].spec.is_none());
-        runtime.set_players(&[ScriptPlayer {
-            id: 3,
-            name: "Ana".into(),
-            identifier: None,
-            coords: None,
-            dead: None,
-            admin: false,
-            account: None,
-            health: None,
-        }]);
-        let refused = runtime.command(0, "heal 9", true).unwrap_err();
-        assert!(
-            crate::refusal(&refused).is_some_and(|t| t.contains("usage: heal <player>")),
-            "{refused}"
-        );
-        assert!(crate::refusal(&mlua::Error::runtime("restricted command")).is_none());
-        runtime
-            .command(0, "/heal 3 --silent 40 --reason fell", true)
-            .unwrap();
-        runtime
-            .start(
-                &bundle(
-                    "probe",
-                    r#"
-            local got = exports.core:got()
-            assert(got[1] == '3' and got[2] == '40', 'args without options')
-            assert(got[3] == true and got[4] == 'fell', 'options')
-            assert(got[5] == 'hi' and got[6] == 'fallback' and got[7] == 7, 'convars')
-        "#,
-                ),
-                None,
-            )
-            .unwrap();
-        runtime.dispatched();
-        runtime.dispatch(&Event::new("ping", vec![]).unwrap(), None);
-        assert_eq!(
-            runtime.dispatched(),
-            [Dispatched {
-                event: "ping".into(),
-                source: None,
-                handlers: 1
-            }]
-        );
-    }
     #[test]
     fn provider_stop_releases_vm_and_cached_proxy_returns_error() {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime
-            .start(
-                &bundle(
-                    "provider",
-                    "Resource.Export('Object',function() return {value=function() return 7 end} end)",
-                ),
-                None,
-            )
+            .start(&bundle(
+                "provider",
+                "Resource.Export('Object',function() return {value=function() return 7 end} end)",
+            ))
             .unwrap();
         runtime
-            .start(
-                &bundle(
-                    "consumer",
-                    r#"
+            .start(&bundle(
+                "consumer",
+                r#"
             local p=Resource.Import('provider').Object()
             Resource.Export('Check',function()
                 local ok,err=pcall(p.value)
@@ -1554,9 +985,7 @@ mod lifecycle_tests {
                 return ok
             end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         let weak = runtime.resources["provider"].vm.lua.weak();
         runtime.stop("provider").unwrap();
@@ -1565,22 +994,22 @@ mod lifecycle_tests {
             "consumer's cached export kept stopped provider alive"
         );
         runtime
-            .start(
-                &bundle("probe", "assert(not Resource.Import('consumer').Check())"),
-                None,
-            )
+            .start(&bundle(
+                "probe",
+                "assert(not Resource.Import('consumer').Check())",
+            ))
             .unwrap();
     }
     #[test]
     fn failed_initializer_unregisters_and_releases_vm() {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let capture = Arc::clone(&seen);
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime.configure(move |_, lua| {
             capture.lock().unwrap().push(lua.weak());
             Err(mlua::Error::runtime("fixture initialization failure"))
         });
-        assert!(runtime.start(&bundle("failed", ""), None).is_err());
+        assert!(runtime.start(&bundle("failed", "")).is_err());
         assert!(runtime.names().is_empty());
         assert!(
             seen.lock()
@@ -1591,17 +1020,17 @@ mod lifecycle_tests {
         );
         runtime.configure(|_, _| Ok(()));
         runtime
-            .start(
-                &bundle("failed", "Resource.Export('Value',function() return 1 end)"),
-                None,
-            )
+            .start(&bundle(
+                "failed",
+                "Resource.Export('Value',function() return 1 end)",
+            ))
             .unwrap();
     }
     #[test]
     fn stopping_local_handlers_and_tasks_releases_vm_after_stop_event() {
         let stopped = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let capture = Arc::clone(&stopped);
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         runtime.configure(move |_, lua| {
             let capture = Arc::clone(&capture);
             lua.globals().set(
@@ -1613,31 +1042,25 @@ mod lifecycle_tests {
             )
         });
         runtime
-            .start(
-                &bundle(
-                    "local_handlers",
-                    r#"
+            .start(&bundle(
+                "local_handlers",
+                r#"
             Resource.OnStopping(function(name) if name=='local_handlers' then record_stop() end end)
             Event.On('unused',function() return true end)
             Thread.Create(function() while true do Thread.Wait(1000) end end)
             Command.Register('unused',function() end)
         "#,
-                ),
-                None,
-            )
+            ))
             .unwrap();
         let weak = runtime.resources["local_handlers"].vm.lua.weak();
         runtime.stop("local_handlers").unwrap();
         assert_eq!(stopped.load(std::sync::atomic::Ordering::SeqCst), 1);
         assert!(weak.try_upgrade().is_none());
         runtime
-            .start(
-                &bundle(
-                    "local_handlers",
-                    "Resource.OnStopping(function() record_stop() end)",
-                ),
-                None,
-            )
+            .start(&bundle(
+                "local_handlers",
+                "Resource.OnStopping(function() record_stop() end)",
+            ))
             .unwrap();
         drop(runtime);
         assert_eq!(

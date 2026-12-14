@@ -3,7 +3,7 @@
 //! same code. A game is only ever sent source text, never bytecode.
 
 use super::dump::{self, Globals};
-use crate::cfxlua::{Kind, tokens};
+use crate::lex::{Kind, tokens};
 use std::collections::BTreeMap;
 
 /// The longest script an in-game function is looked for in.

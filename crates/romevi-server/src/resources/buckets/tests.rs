@@ -308,8 +308,6 @@ fn players_and_entities_move_between_buckets_as_objects() {
             assert(player:GetBucket() == Bucket.Get(0), tostring(player:GetBucket()))
             assert(player:SetBucket(Bucket.Get(4)) == true)
             assert(player:GetBucket() == Bucket.Get(4) and Bucket.Get(4):IsOpen())
-            -- phase 6: delete with the old API
-            assert(GetPlayerRoutingBucket(player.Id) == 4, 'the old call agrees')
             assert(Bucket.Get(4):GetPlayers()[1] == player and #Bucket.Get(0):GetPlayers() == 0)
             assert(player:SetBucket(0) == true and player:GetBucket().Id == 0)
             fails('player:SetBucket: argument 1 %(bucket%) is a number from 0 to 4294967295, not %-1',
@@ -321,8 +319,6 @@ fn players_and_entities_move_between_buckets_as_objects() {
             assert(car:GetBucket() == Bucket.Get(0))
             assert(car:SetBucket(Bucket.Get(4)) == true)
             assert(car:GetBucket() == Bucket.Get(4))
-            -- phase 6: delete with the old API
-            assert(GetEntityRoutingBucket(car.Id) == 4, 'the old call agrees')
             assert(car:SetBucket(7) == true and car:GetBucket() == Bucket.Get(7))
             fails('entity:SetBucket: argument 1 %(bucket%) is a number from 0 to 4294967295',
                 car.SetBucket, car, 4294967296)

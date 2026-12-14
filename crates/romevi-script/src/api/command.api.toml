@@ -53,7 +53,7 @@ name = "CommandParam"
 summary = "One argument of a command."
 fields = [
   { name = "name", type = "string" },
-  { name = "type", type = "'string'|'number'|'player'|'resource'|'boolean'|'text'", optional = true, doc = "`'string'` if left out; `'text'` is the rest of the line, last only; a `'player'` arrives as the player." },
+  { name = "type", type = "'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text'", optional = true, doc = "`'string'` if left out; `'text'` is the rest of the line, last only. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run." },
   { name = "optional", type = "boolean", optional = true },
   { name = "choices", type = "string[]", optional = true, doc = "The only words it takes." },
   { name = "help", type = "string", optional = true },

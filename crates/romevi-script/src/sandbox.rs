@@ -165,7 +165,7 @@ impl Sandbox {
         let thread = self.lua.create_thread(function)?;
         self.resume(&thread, mlua::MultiValue::new())?;
         if thread.status() == mlua::ThreadStatus::Resumable {
-            return Err(mlua::Error::runtime("top-level scripts cannot Wait"));
+            return Err(mlua::Error::runtime("top-level code cannot yield"));
         }
         Ok(())
     }

@@ -4,7 +4,7 @@
 //! helper (`api/class.lua`) that records them. That record is what the reference is checked
 //! against (`Runtime::records`).
 //!
-//! A server resource starts in this order: the old globals; the core primitives below
+//! A server resource starts in this order: `print`; the core primitives below
 //! ([`install`]); the server's initializer, which may add primitives of its own through
 //! [`primitives`]; the class files and the helper's `finish` ([`load`]); then the resource's
 //! scripts, each top level as a thread that may wait ([`exec`]).
@@ -34,7 +34,7 @@ const API: &str = "romevi.api";
 /// Threads that may wait: keys of a table with weak keys.
 const WAITING: &str = "romevi.waiting";
 /// What `Thread.Wait` yields after the milliseconds, so the top level of a script can tell it
-/// from the old `Wait`.
+/// from a bare `coroutine.yield`.
 const MARK: &str = "romevi.mark";
 /// Hooks by id: `{ asks, from, single, nowait, entries = { { fn = handler }... } }`.
 const HOOKS: &str = "romevi.hooks";
@@ -205,10 +205,6 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     waiting.set_metatable(Some(weak))?;
     lua.set_named_registry_value(WAITING, &waiting)?;
     p.set("waiting", waiting)?;
-    p.set(
-        "scheduled",
-        lua.named_registry_value::<Table>(crate::scheduler::THREADS)?,
-    )?;
     let mark = lua.create_table()?;
     lua.set_named_registry_value(MARK, &mark)?;
     p.set("mark", mark)?;
@@ -450,7 +446,6 @@ fn server(resource: &Resource, p: &Table, context: &Context) -> mlua::Result<()>
                     Some(spec) => state.specs.insert(name.clone(), spec),
                     None => state.specs.remove(&name),
                 };
-                state.modern.insert(name.clone());
                 state.commands.insert(name, (handler, restricted));
                 Ok((true, None))
             },
@@ -501,7 +496,7 @@ fn pure(lua: &Lua, p: &Table) -> mlua::Result<()> {
         "jsonDecode",
         lua.create_function(|lua, text: mlua::String| {
             match serde_json::from_slice::<serde_json::Value>(&text.as_bytes()) {
-                Ok(value) => Ok((true, crate::api::to_lua(lua, &value)?)),
+                Ok(value) => Ok((true, crate::to_lua(lua, &value)?)),
                 Err(error) => Ok((false, Value::String(lua.create_string(error.to_string())?))),
             }
         })?,
@@ -545,7 +540,6 @@ pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Tabl
     always.set("__index", lua.create_function(|_, _: MultiValue| Ok(true))?)?;
     waiting.set_metatable(Some(always))?;
     p.set("waiting", waiting)?;
-    p.set("scheduled", lua.create_table()?)?;
     let mark = lua.create_table()?;
     lua.set_named_registry_value(MARK, &mark)?;
     p.set("mark", mark)?;
@@ -617,8 +611,8 @@ fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
 }
 
 /// Run a script's top level as a thread. It may wait with `Thread.Wait` and `promise:Await`
-/// (1.9): it goes on from the next tick while the resource's next script starts. The old `Wait`
-/// at the top level stays an error.
+/// (1.9): it goes on from the next tick while the resource's next script starts. Any other yield
+/// at the top level is an error.
 pub(crate) fn exec(resource: &Resource, bytes: &[u8], name: &str) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let function = lua
@@ -637,7 +631,9 @@ pub(crate) fn exec(resource: &Resource, bytes: &[u8], name: &str) -> mlua::Resul
         Some(Value::Table(table)) if *table == mark => {
             keep_waiting(&resource.state, thread, &values)
         }
-        _ => Err(mlua::Error::runtime("top-level scripts cannot Wait")),
+        _ => Err(mlua::Error::runtime(
+            "the top level of a script yielded: only Thread.Wait and promise:Await pause it",
+        )),
     }
 }
 
@@ -854,7 +850,7 @@ impl Runtime {
     pub fn fire(&mut self, id: &str, args: &[serde_json::Value]) -> bool {
         self.fire_with(id, |_, lua| {
             args.iter()
-                .map(|arg| crate::api::to_lua(lua, arg))
+                .map(|arg| crate::to_lua(lua, arg))
                 .collect::<mlua::Result<MultiValue>>()
         })
     }
@@ -978,20 +974,17 @@ impl Runtime {
 #[cfg(test)]
 mod tests {
     use super::{API, HOOKS};
-    use crate::{Outbound, Runtime, Side, surface::bundle};
+    use crate::{Outbound, Runtime, surface::bundle};
     use mlua::Table;
 
     fn runtime(scripts: &[(&str, &str)]) -> Runtime {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         for (name, script) in scripts {
             runtime
-                .start(
-                    &bundle(
-                        name,
-                        &[("manifest.lua", "script 'main.lua'"), ("main.lua", script)],
-                    ),
-                    None,
-                )
+                .start(&bundle(
+                    name,
+                    &[("manifest.lua", "script 'main.lua'"), ("main.lua", script)],
+                ))
                 .unwrap();
         }
         runtime

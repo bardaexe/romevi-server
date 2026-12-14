@@ -15,7 +15,7 @@ local function watch(where, value)
     local code, why = P.keyCode(value)
     if not code then api.Fail('%s: %s', where, why) end
     if not watched[code] then
-        local group = P.fnEveryone(false, 'romevi:keys', { key = code })
+        local group = P.fnEveryone('romevi:keys', { key = code })
         watched[code] = group
         api.KeyGroups[group] = code
     end

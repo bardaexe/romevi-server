@@ -7,15 +7,14 @@
 //! (the server's name, its player count, the time played, a "View server" button). A resource's
 //! fields go when it stops, a player's when they leave.
 //!
-//! The functions keep FiveM's client names for familiarity, with the player first because they
-//! run in server scripts: `SetRichPresence(source, "Downtown")`, `-1` for everyone. Each checks
-//! Discord's limits and raises an error naming the one broken. Updates are cheap here; the
-//! launcher sends a change to Discord at most once per 15 seconds, the latest one winning.
+//! Scripts set it with `Discord.SetPresence(player, presence)` (`api/discord.lua`), which checks
+//! Discord's limits and names the one broken. Updates are cheap here; the launcher sends a change
+//! to Discord at most once per 15 seconds, the latest one winning.
 
 use crate::runtime::Resource;
 use std::sync::Arc;
 
-/// The target meaning every player, as `TriggerClientEvent` has it.
+/// The target meaning every player.
 pub const EVERYONE: i64 = -1;
 /// The most targets (players, or everyone) one resource keeps a presence for.
 const TARGETS: usize = 256;
@@ -147,7 +146,8 @@ pub mod rules {
     }
 }
 
-/// Which field a setter changes.
+/// Text given for a field: nil or "" leaves it unset.
+/// Which field of a presence a key sets.
 #[derive(Clone, Copy)]
 enum Field {
     AppId,
@@ -181,40 +181,8 @@ impl Field {
     }
 }
 
-/// The player a function is for: `-1` (everyone) or a player's id.
-fn target(player: i64, name: &str) -> mlua::Result<i64> {
-    if player == EVERYONE || player > 0 {
-        Ok(player)
-    } else {
-        Err(mlua::Error::runtime(format!(
-            "{name}: the first argument is a player's id, or -1 for everyone"
-        )))
-    }
-}
-
-/// Text given to a setter: nil or "" clears the field.
 fn given(text: Option<String>) -> Option<String> {
     text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
-}
-
-/// Changes the resource's presence for `player` with `change`; an emptied one is dropped.
-fn edit(
-    resource: &Arc<std::sync::Mutex<crate::runtime::State>>,
-    player: i64,
-    change: impl FnOnce(&mut Presence),
-) -> mlua::Result<()> {
-    let mut state = resource
-        .lock()
-        .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-    if state.presence.len() >= TARGETS && !state.presence.contains_key(&player) {
-        return Err(mlua::Error::runtime("presence limit"));
-    }
-    let presence = state.presence.entry(player).or_default();
-    change(presence);
-    if presence.is_empty() {
-        state.presence.remove(&player);
-    }
-    Ok(())
 }
 
 /// What a value is, in an error: `a number`, `a table`.
@@ -320,75 +288,6 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table) -> mlua::Result<(
                 state.presence.insert(target, presence);
             }
             Ok((true, None))
-        })?,
-    )
-}
-
-/// The server scripts' functions.
-pub(crate) fn install(resource: &Resource) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    let globals = lua.globals();
-    for (name, field) in [
-        ("SetDiscordAppId", Field::AppId),
-        ("SetDiscordRichPresenceDetails", Field::Details),
-        ("SetRichPresence", Field::State),
-        ("SetDiscordRichPresenceAsset", Field::LargeImage),
-        ("SetDiscordRichPresenceAssetText", Field::LargeText),
-        ("SetDiscordRichPresenceAssetSmall", Field::SmallImage),
-        ("SetDiscordRichPresenceAssetSmallText", Field::SmallText),
-    ] {
-        let state = Arc::clone(&resource.state);
-        globals.set(
-            name,
-            lua.create_function(move |_, (player, text): (i64, Option<String>)| {
-                let player = target(player, name)?;
-                let text = given(text);
-                if let Some(text) = &text {
-                    field
-                        .check(text)
-                        .map_err(|why| mlua::Error::runtime(format!("{name}: {why}")))?;
-                }
-                edit(&state, player, |presence| *field.of(presence) = text)
-            })?,
-        )?;
-    }
-    let state = Arc::clone(&resource.state);
-    globals.set(
-        "SetDiscordRichPresenceAction",
-        lua.create_function(
-            move |_, (player, index, label, url): (i64, i64, Option<String>, Option<String>)| {
-                const NAME: &str = "SetDiscordRichPresenceAction";
-                let player = target(player, NAME)?;
-                let slot = usize::try_from(index)
-                    .ok()
-                    .filter(|i| *i < 2)
-                    .ok_or_else(|| {
-                        mlua::Error::runtime(format!("{NAME}: the button's index is 0 or 1"))
-                    })?;
-                let button = match (given(label), given(url)) {
-                    (None, None) => None,
-                    (Some(label), Some(url)) => {
-                        rules::label(&label)
-                            .and_then(|()| rules::url(&url))
-                            .map_err(|why| mlua::Error::runtime(format!("{NAME}: {why}")))?;
-                        Some((label, url))
-                    }
-                    _ => {
-                        return Err(mlua::Error::runtime(format!(
-                            "{NAME}: a button needs a label and an address (both nil remove it)"
-                        )));
-                    }
-                };
-                edit(&state, player, |presence| presence.buttons[slot] = button)
-            },
-        )?,
-    )?;
-    let state = Arc::clone(&resource.state);
-    globals.set(
-        "ClearDiscordRichPresence",
-        lua.create_function(move |_, player: i64| {
-            let player = target(player, "ClearDiscordRichPresence")?;
-            edit(&state, player, |presence| *presence = Presence::default())
         })?,
     )
 }

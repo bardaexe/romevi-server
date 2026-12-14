@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://romevi.dev/schemas/romevi-api.schema.json",
   "title": "ROME VI developer reference",
-  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it. Schema 2 holds the API's classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`) beside the old API's `functions` and `old_classes`, which go when the old API is deleted.",
+  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it. Schema 2 holds the API's classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`): nothing a script names lives outside them.",
   "type": "object",
   "required": [
     "schema_version",
@@ -16,8 +16,6 @@
     "reasons",
     "globals",
     "page",
-    "functions",
-    "old_classes",
     "events",
     "commands",
     "settings",
@@ -51,16 +49,6 @@
     "reasons": { "type": "array", "items": { "$ref": "#/$defs/reason" } },
     "globals": { "type": "array", "items": { "$ref": "#/$defs/global" } },
     "page": { "type": "array", "items": { "$ref": "#/$defs/pageMember" } },
-    "functions": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/function" },
-      "description": "The old API's globals."
-    },
-    "old_classes": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/oldClass" },
-      "description": "The old API's types of value."
-    },
     "events": { "type": "array", "items": { "$ref": "#/$defs/event" } },
     "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } },
     "settings": { "type": "array", "items": { "$ref": "#/$defs/setting" } },
@@ -74,7 +62,7 @@
   "$defs": {
     "id": {
       "type": "string",
-      "pattern": "^ref:(class|function|method|property|hook|shape|reason|global|page|old_class|ingame|legacy|event|command|setting|convar|manifest|ace|principal|native)/.+$"
+      "pattern": "^ref:(class|function|method|property|hook|shape|reason|global|page|event|command|setting|convar|manifest|ace|principal|native)/.+$"
     },
     "see": {
       "type": "array",
@@ -84,10 +72,6 @@
     "definedIn": {
       "type": "string",
       "description": "The file of the repository the entry's words come from."
-    },
-    "side": {
-      "enum": ["server", "ingame", "legacy"],
-      "description": "server: server scripts. ingame: in-game functions, in players' games. legacy: legacy client scripts, in players' games."
     },
     "param": {
       "type": "object",
@@ -133,59 +117,29 @@
       },
       "additionalProperties": false
     },
-    "function": {
-      "type": "object",
-      "description": "A Lua global, a member of a global table (`Citizen.Wait`), or a method (`Task:await`).",
-      "required": ["id", "name", "kind", "sides", "summary", "description", "params", "returns", "overloads", "type", "since", "see", "examples", "defined_in"],
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "kind": {
-          "enum": ["function", "method", "table", "callable", "variable"],
-          "description": "table: a table of functions (`json`). callable: a table that is also called (`exports`, `MySQL.query`). variable: a value (`source`)."
-        },
-        "sides": { "type": "array", "items": { "$ref": "#/$defs/side" }, "minItems": 1 },
-        "summary": { "type": "string", "minLength": 1 },
-        "description": { "type": "string" },
-        "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
-        "returns": { "type": "array", "items": { "$ref": "#/$defs/return" } },
-        "overloads": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Other signatures, as LuaLS `fun(...)` types."
-        },
-        "type": { "type": ["string", "null"], "description": "A variable's type." },
-        "since": { "type": ["string", "null"], "description": "Where known: `protocol 13`." },
-        "see": { "$ref": "#/$defs/see" },
-        "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } },
-        "defined_in": { "$ref": "#/$defs/definedIn" }
-      },
-      "additionalProperties": false
-    },
     "event": {
       "type": "object",
-      "required": ["id", "name", "audience", "summary", "description", "source", "args", "fields", "cancellable", "since", "see", "defined_in"],
+      "required": ["id", "name", "audience", "summary", "description", "source", "args", "fields", "since", "see", "defined_in"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
         "audience": {
           "enum": ["resources", "game", "internal"],
-          "description": "resources: server scripts' handlers hear it. game: the server tells players' games. internal: between a game and the server, not for scripts."
+          "description": "resources: the server hands it to the resources' hooks. game: the server tells players' games. internal: between a game and the server."
         },
         "summary": { "type": "string" },
         "description": { "type": "string" },
-        "source": { "type": "string", "description": "What `source` is in a handler." },
+        "source": { "type": "string", "description": "Who it is about." },
         "args": {
           "type": "array",
           "items": { "$ref": "#/$defs/param" },
-          "description": "The handler's arguments, when they are not one table."
+          "description": "What it carries, when it is not one table."
         },
         "fields": {
           "type": "array",
           "items": { "$ref": "#/$defs/field" },
           "description": "The fields of the one table argument."
         },
-        "cancellable": { "type": "boolean", "description": "A handler refuses what it announces with `CancelEvent()`." },
         "since": { "type": ["string", "null"] },
         "see": { "$ref": "#/$defs/see" },
         "defined_in": { "$ref": "#/$defs/definedIn" }
@@ -203,7 +157,7 @@
         "contexts": {
           "type": "array",
           "items": { "enum": ["server.cfg", "console", "resource", "player"] },
-          "description": "server.cfg: a line of server.cfg or a file it execs. console: the server's console. resource: a resource's `ExecuteCommand(line)`, with `ace` allowed. player: `ExecuteCommand(line, player)`, with `ace` allowed."
+          "description": "server.cfg: a line of server.cfg or a file it execs. console: the server's console. resource: a resource's `Command.Run(line)`, with `ace` allowed. player: `player:RunCommand(line)`, with `ace` allowed."
         },
         "group": { "type": ["string", "null"], "description": "The console's group for it." },
         "summary": { "type": "string" },
@@ -278,7 +232,7 @@
         "default": { "type": ["string", "null"] },
         "live": { "type": "boolean" },
         "console": { "type": ["string", "null"] },
-        "convar": { "type": "boolean", "description": "Resources read it with `GetConvar` too." },
+        "convar": { "type": "boolean", "description": "Resources read it with `Server.GetSetting` too." },
         "status": { "enum": ["active", "ignored", "refused"] },
         "example": { "type": "string" },
         "see": { "$ref": "#/$defs/see" },
@@ -288,7 +242,7 @@
     },
     "convar": {
       "type": "object",
-      "description": "A variable resources read with GetConvar that the server itself uses.",
+      "description": "A setting resources read with Server.GetSetting that the server itself uses.",
       "required": ["id", "name", "summary", "type", "default", "setting"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
@@ -308,8 +262,8 @@
         "name": { "type": "string" },
         "aliases": { "type": "array", "items": { "type": "string" } },
         "status": {
-          "enum": ["read", "ignored", "ignored-with-note"],
-          "description": "ignored: FiveM's key, read and ignored silently. ignored-with-note: ignored with a warning saying why."
+          "enum": ["read"],
+          "description": "Every key listed is read; any other key in a manifest is an error."
         },
         "summary": { "type": "string" },
         "description": { "type": "string" },
@@ -374,7 +328,7 @@
     },
     "native": {
       "type": "object",
-      "required": ["id", "name", "namespace", "domain", "hash", "params", "returns", "confidence", "aliases", "pascal_name", "refused", "fully_documented", "docs_page", "examples"],
+      "required": ["id", "name", "namespace", "domain", "hash", "params", "returns", "confidence", "aliases", "refused", "fully_documented", "docs_page", "examples"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
@@ -396,10 +350,6 @@
         "returns": { "type": "string" },
         "confidence": { "type": "string", "description": "How the name is known, as the natives table says: traced, corroborated, ..." },
         "aliases": { "type": "array", "items": { "type": "string" } },
-        "pascal_name": {
-          "type": ["string", "null"],
-          "description": "FiveM's spelling, which scripts may use too."
-        },
         "refused": {
           "enum": ["crash", "unnamed", null],
           "description": "Why it never runs, or null."
@@ -409,22 +359,6 @@
         "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }
       },
       "additionalProperties": false
-    },
-    "oldClass": {
-      "type": "object",
-      "required": ["id", "name", "sides", "summary", "description", "fields", "methods", "defined_in"],
-      "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
-        "sides": { "type": "array", "items": { "$ref": "#/$defs/side" } },
-        "summary": { "type": "string" },
-        "description": { "type": "string" },
-        "fields": { "type": "array", "items": { "$ref": "#/$defs/param" } },
-        "methods": { "type": "array", "items": { "$ref": "#/$defs/id" } },
-        "defined_in": { "$ref": "#/$defs/definedIn" }
-      },
-      "additionalProperties": false,
-      "description": "A type of value of the old API."
     },
     "memberSides": {
       "type": "array",

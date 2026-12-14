@@ -1,13 +1,15 @@
-//! What a command takes, as `RegisterCommand`'s optional fourth argument describes it: a line of
-//! help, its arguments in order and its `--options`. The server console shows it in completion
-//! and `help`, and the command is refused with its usage when the words do not fit.
+//! What a command takes, as `Command.Register`'s options describe it: a line of help, its
+//! arguments in order and its `--options`. The server console shows it in completion and
+//! `help`, and the command is refused with its usage when the words do not fit; the handler
+//! gets each argument as its param's type declares (`commands.rs`).
 //!
 //! ```lua
-//! RegisterCommand('heal', function(source, args, raw, options) ... end, true, {
+//! Command.Register('heal', function(player, args, raw, options) ... end, {
+//!     restricted = true,
 //!     help = 'Heal a player',
 //!     params = {
 //!         { name = 'player', type = 'player', help = 'Who to heal' },
-//!         { name = 'amount', type = 'number', optional = true },
+//!         { name = 'amount', type = 'integer', optional = true },
 //!     },
 //!     options = {
 //!         { name = 'silent', help = 'Do not tell them' },
@@ -58,7 +60,10 @@ pub enum ParamKind {
     String,
     /// The rest of the line, spaces and all (last only).
     Text,
+    /// A number: an integer when the word is a whole one.
     Number,
+    /// A whole number.
+    Integer,
     /// A connected player's id.
     Player,
     /// A resource's name.
@@ -231,6 +236,7 @@ impl CommandSpec {
         for (param, arg) in self.params.iter().zip(&parsed.args) {
             let fits = match param.kind {
                 ParamKind::Number => arg.parse::<f64>().is_ok_and(f64::is_finite),
+                ParamKind::Integer => arg.parse::<i64>().is_ok(),
                 ParamKind::Player => arg.parse::<u64>().is_ok_and(&is_player),
                 ParamKind::Boolean => matches!(
                     arg.to_ascii_lowercase().as_str(),
@@ -241,6 +247,7 @@ impl CommandSpec {
             if !fits {
                 let what = match param.kind {
                     ParamKind::Number => "a number",
+                    ParamKind::Integer => "a whole number",
                     ParamKind::Player => "a connected player's id",
                     _ => "true or false",
                 };

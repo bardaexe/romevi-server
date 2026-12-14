@@ -37,25 +37,16 @@ pub(crate) struct Functions {
     held: Vec<Outbound>,
     /// Players whose games have the definitions.
     pub joined: BTreeSet<u64>,
-    /// What the scripting API ran for a player the resources are told of but whose game is not
-    /// ready for in-game functions yet: their runs and what was sent to them, in order, until
-    /// the game is ([`Runtime::player_joined`]) or the player leaves.
+    /// What was run for a player the resources are told of but whose game is not ready for
+    /// in-game functions yet: their runs and what was sent to them, in order, until the game is
+    /// ([`Runtime::player_joined`]) or the player leaves.
     waiting: Vec<(u64, Outbound)>,
-    /// Events raised for players by key mappings: name, player.
-    pub raised: Vec<(String, u64)>,
-    /// The prelude's: settle(id, ok, ...), report(id, player, data), names().
-    pub settle: Option<Function>,
-    pub report: Option<Function>,
-    names: Option<Function>,
     /// The resource ran something in a game: when it stops, the games are told.
     pub used: bool,
 }
 
 pub(crate) struct Run {
     pub player: u64,
-    /// Started by the scripting API (`fn:Run`, `player:Preload`...): it settles and reports
-    /// through the class files (`P.fnSettle`, `P.fnReport`), not the old prelude.
-    pub api: bool,
     /// The run for everyone this is a part of.
     pub group: Option<u64>,
     /// What was run (a part of a run for everyone has it in its group): sent again once, after
@@ -69,138 +60,7 @@ pub(crate) struct Run {
 pub(crate) struct Group {
     pub function: String,
     pub args: Vec<serde_json::Value>,
-    /// As [`Run::api`].
-    pub api: bool,
-    /// Its runs' ids carry [`super::MODERN`].
-    pub modern: bool,
 }
-
-const PRELUDE: &str = r#"
-local define, start, everyone, send, cancel, raise, key, hashOf = ...
-local pack, unpack, error, type, setmetatable, getmetatable, pairs, rawget = table.pack, table.unpack, error, type, setmetatable, getmetatable, pairs, rawget
-local tasks, groups = {}, {}
-
-local Task = {}
-Task.__index = Task
-local function finish(task, ok, ...)
-    if task.state ~= 'running' then return end
-    tasks[task.id] = nil
-    task.state = ok and 'done' or 'failed'
-    task.results = pack(...)
-    local callbacks = task.callbacks
-    task.callbacks = nil
-    for i = 1, #callbacks do callbacks[i](ok, ...) end
-end
-function Task:await()
-    while self.state == 'running' do Wait(0) end
-    if self.state == 'failed' then error(self.results[1], 2) end
-    return unpack(self.results, 1, self.results.n)
-end
-function Task:onDone(callback)
-    if self.state == 'running' then
-        self.callbacks[#self.callbacks + 1] = callback
-    else
-        callback(self.state == 'done', unpack(self.results, 1, self.results.n))
-    end
-    return self
-end
-function Task:onReport(callback) self.reported = callback return self end
-function Task:send(data)
-    if self.state == 'running' then send(self.id, data) end
-    return self
-end
-function Task:cancel()
-    if self.state == 'running' then
-        cancel(self.id)
-        finish(self, false, 'cancelled')
-    end
-end
-
-local Everyone = {}
-Everyone.__index = Everyone
-function Everyone:onReport(callback) self.reported = callback return self end
-function Everyone:send(data)
-    if self.running then send(self.id, data) end
-    return self
-end
-function Everyone:cancel()
-    if self.running then
-        self.running = false
-        groups[self.id] = nil
-        cancel(self.id)
-    end
-end
-
-local function run(name, player, ...)
-    if player == -1 then
-        local group = setmetatable({ id = everyone(name, ...), running = true }, Everyone)
-        groups[group.id] = group
-        return group
-    end
-    local id, why = start(player, name, ...)
-    local task = setmetatable({ id = id, player = player, state = 'running', callbacks = {} }, Task)
-    tasks[id] = task
-    if why then finish(task, false, why) end
-    return task
-end
-
-local Handle = {}
-Handle.__index = Handle
-Handle.__call = function()
-    error("an in-game function runs in a player's game: fn:run(player, ...)", 2)
-end
-function Handle:run(player, ...) return run(self.hash, player, ...) end
-
--- The scripting API's InGameFunction is the global when the class files made it.
-if rawget(_G, 'InGameFunction') == nil then
-    function InGameFunction(fn)
-        if type(fn) ~= 'function' then error('InGameFunction(function(...) ... end)', 2) end
-        return setmetatable({ hash = define(fn) }, Handle)
-    end
-end
-function Preload(player, what) return run('romevi:preload', player, what) end
-function DisableControls(player, controls, pad)
-    return run('romevi:controls', player, controls, pad or 0)
-end
-function RegisterKeyMapping(name, description, mapper, default)
-    key(name, mapper, default)
-    local group = run('romevi:keys', -1, { mapper = mapper, key = default })
-    group:onReport(function(player, down)
-        if name:sub(1, 1) == '+' then
-            raise((down and '+' or '-') .. name:sub(2), player)
-        elseif down then
-            raise(name, player)
-        end
-    end)
-    return group
-end
-
-local function settle(id, ok, ...)
-    local task = tasks[id]
-    if task then finish(task, ok, ...) end
-end
-local function report(id, player, data)
-    local task = tasks[id] or groups[id]
-    if task and task.reported then
-        if task.player then task.reported(data) else task.reported(player, data) end
-    end
-end
-local function names()
-    local found = {}
-    for name, value in pairs(_G) do
-        if type(name) == 'string' and type(value) == 'table' then
-            local hash = getmetatable(value) == Handle and value.hash or (hashOf and hashOf(value))
-            if hash then found[#found + 1] = { name, hash } end
-        end
-    end
-    return found
-end
-return settle, report, names, run, Handle
-"#;
-
-/// The old API's methods of an in-game function (`fn:run`), which the scripting API's objects
-/// keep until the old API is deleted: for the reference's lists (surface.rs).
-pub(crate) const LEGACY_HANDLE: &str = "romevi.legacy.handle";
 
 fn locked(
     state: &std::sync::Mutex<crate::runtime::State>,
@@ -217,7 +77,7 @@ fn queue(state: &mut crate::runtime::State, packet: Outbound) -> mlua::Result<()
     } else {
         if state.outgoing.len() >= QUEUED {
             return Err(mlua::Error::runtime(
-                "too many in-game runs at once: spread them over Wait(0)",
+                "too many in-game runs at once: spread them over Thread.Wait(0)",
             ));
         }
         state.outgoing.push_back(packet);
@@ -307,19 +167,6 @@ fn define(
     Ok(hash)
 }
 
-/// How a run is started: by the old API or the scripting API, and whether the game hands it
-/// the scripting API's values ([`super::MODERN`]).
-#[derive(Clone, Copy)]
-struct How {
-    api: bool,
-    modern: bool,
-}
-
-const OLD: How = How {
-    api: false,
-    modern: false,
-};
-
 /// Start `function` in `player`'s game: the run's id, and why it ended at once (the player is
 /// not in the server).
 fn start(
@@ -328,18 +175,13 @@ fn start(
     player: u64,
     function: String,
     args: Vec<serde_json::Value>,
-    how: How,
 ) -> mlua::Result<(u64, Option<String>)> {
     known(state, &function)?;
-    let id = if how.modern {
-        next_id() | super::MODERN
-    } else {
-        next_id()
-    };
-    // A player the resources are told of whose game is not ready yet: the scripting API's run
-    // waits for the game. Anyone else is not in the server.
+    let id = next_id();
+    // A player the resources are told of whose game is not ready yet: the run waits for the
+    // game. Anyone else is not in the server.
     let ready = state.functions.joined.contains(&player);
-    if !ready && !(how.api && state.players.iter().any(|p| p.id == player)) {
+    if !ready && !state.players.iter().any(|p| p.id == player) {
         return Ok((id, Some(format!("player {player} is not in the server"))));
     }
     if state.functions.runs.len() >= MAX_RUNS {
@@ -365,7 +207,6 @@ fn start(
         id,
         Run {
             player,
-            api: how.api,
             group: None,
             again,
             resent: false,
@@ -381,20 +222,14 @@ fn everyone(
     owner: &str,
     function: String,
     args: Vec<serde_json::Value>,
-    how: How,
 ) -> mlua::Result<u64> {
     known(state, &function)?;
     let group = next_id();
     state.functions.used = true;
-    state.functions.groups.insert(
-        group,
-        Group {
-            function,
-            args,
-            api: how.api,
-            modern: how.modern,
-        },
-    );
+    state
+        .functions
+        .groups
+        .insert(group, Group { function, args });
     let players: Vec<u64> = state.functions.joined.iter().copied().collect();
     for player in players {
         begin(state, owner, player, group)?;
@@ -451,7 +286,7 @@ fn cancel(state: &mut crate::runtime::State, owner: &str, id: u64) {
     }
 }
 
-/// What the scripting API's in-game functions are built on, in `P` (`api/ingamefunction.lua`
+/// What in-game functions are built on, in `P` (`api/ingamefunction.lua`
 /// says what each does).
 pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
@@ -476,36 +311,19 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
     p.set(
         "fnStart",
         lua.create_function(
-            move |lua, (modern, player, function, args): (bool, u64, String, MultiValue)| {
+            move |lua, (player, function, args): (u64, String, MultiValue)| {
                 let args = to_wire(lua, args)?;
-                let mut state = locked(&state)?;
-                start(
-                    &mut state,
-                    &owner,
-                    player,
-                    function,
-                    args,
-                    How { api: true, modern },
-                )
+                start(&mut *locked(&state)?, &owner, player, function, args)
             },
         )?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
     p.set(
         "fnEveryone",
-        lua.create_function(
-            move |lua, (modern, function, args): (bool, String, MultiValue)| {
-                let args = to_wire(lua, args)?;
-                let mut state = locked(&state)?;
-                everyone(
-                    &mut state,
-                    &owner,
-                    function,
-                    args,
-                    How { api: true, modern },
-                )
-            },
-        )?,
+        lua.create_function(move |lua, (function, args): (String, MultiValue)| {
+            let args = to_wire(lua, args)?;
+            everyone(&mut *locked(&state)?, &owner, function, args)
+        })?,
     )?;
     let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
     p.set(
@@ -547,7 +365,7 @@ pub(crate) fn primitives(resource: &Resource, p: &mlua::Table, name: &str) -> ml
     )
 }
 
-/// What a script of the scripting API hands a game, as JSON: an empty table is an empty list.
+/// What a script hands a game, as JSON: an empty table is an empty list.
 fn one_to_wire(lua: &mlua::Lua, value: Value) -> mlua::Result<serde_json::Value> {
     lua.from_value(value)
         .map_err(|error| mlua::Error::runtime(crate::failure::message(&error)))
@@ -560,103 +378,12 @@ fn to_wire(lua: &mlua::Lua, values: MultiValue) -> mlua::Result<Vec<serde_json::
         .collect()
 }
 
-/// `InGameFunction` and the rest, in a server resource. `scripts` are its scripts as compiled.
-pub(crate) fn install(
-    resource: &Resource,
-    name: &str,
-    scripts: BTreeMap<String, String>,
-) -> mlua::Result<()> {
-    let lua = &resource.vm.lua;
-    {
-        let mut state = locked(&resource.state)?;
-        state.functions.open = true;
-        state.functions.scripts = Arc::new(scripts);
-    }
-    let (owner, shared) = (name.to_owned(), Arc::clone(&resource.state));
-    let define = lua
-        .create_function(move |lua, function: Function| define(lua, &shared, &owner, &function))?;
-    let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    let start = lua.create_function(
-        move |lua, (player, function, args): (i64, String, MultiValue)| {
-            let args = super::to_json(lua, args)?;
-            let mut state = locked(&state)?;
-            known(&state, &function)?;
-            let Some(player) = u64::try_from(player).ok().filter(|player| *player > 0) else {
-                return Err(mlua::Error::runtime(
-                    "a player is required: fn:run(player, ...); -1 runs it for everyone",
-                ));
-            };
-            start(&mut state, &owner, player, function, args, OLD)
-        },
-    )?;
-    let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    let everyone = lua.create_function(move |lua, (function, args): (String, MultiValue)| {
-        let args = super::to_json(lua, args)?;
-        everyone(&mut *locked(&state)?, &owner, function, args, OLD)
-    })?;
-    let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    let send = lua.create_function(move |lua, (id, data): (u64, Value)| {
-        let data: serde_json::Value = lua.from_value(data)?;
-        send(&mut *locked(&state)?, &owner, id, &data)
-    })?;
-    let (owner, state) = (name.to_owned(), Arc::clone(&resource.state));
-    let cancel = lua.create_function(move |_, id: u64| {
-        cancel(&mut *locked(&state)?, &owner, id);
-        Ok(())
-    })?;
-    let state = Arc::clone(&resource.state);
-    let raise = lua.create_function(move |_, (event, player): (String, u64)| {
-        let mut state = locked(&state)?;
-        if state.functions.raised.len() < 256 {
-            state.functions.raised.push((event, player));
-        }
-        Ok(())
-    })?;
-    let key = lua.create_function(
-        |_, (name, mapper, key): (String, String, Value)| -> mlua::Result<()> {
-            let word = name.strip_prefix('+').unwrap_or(&name);
-            if word.is_empty()
-                || word.len() > 64
-                || !word
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-' | b'.'))
-            {
-                return Err(mlua::Error::runtime(
-                    "RegisterKeyMapping: the command is 1 to 64 letters, digits, `:`, `_`, `-` \
-                     or `.`, with a `+` first for a press and release pair",
-                ));
-            }
-            if !matches!(mapper.as_str(), "keyboard" | "mouse_button") {
-                return Err(mlua::Error::runtime(
-                    "RegisterKeyMapping: the mapper is 'keyboard' or 'mouse_button'",
-                ));
-            }
-            super::keys::from_lua(&key).map(|_| ())
-        },
-    )?;
-    // The class files' way to tell their in-game functions from other values, when they ran.
-    let p = crate::classes::primitives(lua).ok();
-    let hash_of = p
-        .as_ref()
-        .and_then(|p| p.get::<Option<Function>>("fnHashOf").ok().flatten());
-    let (settle, report, names, run, handle): (
-        Function,
-        Function,
-        Function,
-        Function,
-        mlua::Table,
-    ) = lua
-        .load(PRELUDE)
-        .set_name("=ingame")
-        .call((define, start, everyone, send, cancel, raise, key, hash_of))?;
-    lua.set_named_registry_value(LEGACY_HANDLE, handle)?;
-    if let Some(p) = p {
-        p.set("legacyRun", run)?;
-    }
+/// The resource starts loading: in-game functions may be defined from `scripts` (its scripts as
+/// compiled) until [`finish`].
+pub(crate) fn open(resource: &Resource, scripts: BTreeMap<String, String>) -> mlua::Result<()> {
     let mut state = locked(&resource.state)?;
-    state.functions.settle = Some(settle);
-    state.functions.report = Some(report);
-    state.functions.names = Some(names);
+    state.functions.open = true;
+    state.functions.scripts = Arc::new(scripts);
     Ok(())
 }
 
@@ -681,13 +408,7 @@ fn begin(
     player: u64,
     group: u64,
 ) -> mlua::Result<()> {
-    let Some(Group {
-        function,
-        args,
-        api,
-        modern,
-    }) = state.functions.groups.get(&group).cloned()
-    else {
+    let Some(Group { function, args }) = state.functions.groups.get(&group).cloned() else {
         return Ok(());
     };
     if state.functions.runs.len() >= MAX_RUNS {
@@ -695,16 +416,11 @@ fn begin(
             "a resource has at most {MAX_RUNS} in-game runs going at a time"
         )));
     }
-    let task = if modern {
-        next_id() | super::MODERN
-    } else {
-        next_id()
-    };
+    let task = next_id();
     state.functions.runs.insert(
         task,
         Run {
             player,
-            api,
             group: Some(group),
             again: None,
             resent: false,
@@ -725,8 +441,8 @@ fn begin(
     Ok(())
 }
 
-/// Names a game knows besides natives and the resource's own: Lua's and the in-game API's.
-const IN_GAME: [&str; 54] = [
+/// Names a game knows besides natives and the resource's own: the in-game API's and Lua's.
+const IN_GAME: [&str; 37] = [
     "Native",
     "Thread",
     "Timer",
@@ -739,13 +455,13 @@ const IN_GAME: [&str; 54] = [
     "Vector3",
     "Vector4",
     "Resource",
+    "print",
     "assert",
     "error",
     "ipairs",
     "next",
     "pairs",
     "pcall",
-    "print",
     "rawequal",
     "rawget",
     "rawlen",
@@ -764,35 +480,23 @@ const IN_GAME: [&str; 54] = [
     "math",
     "utf8",
     "coroutine",
-    "json",
-    "Wait",
-    "Citizen",
-    "OnMessage",
-    "Report",
-    "IsKeyDown",
-    "IsKeyJustPressed",
-    "IsKeyJustReleased",
-    "SendNUIMessage",
-    "SetNuiFocus",
-    "RegisterNUICallback",
-    "GetGameTimer",
-    "GetHashKey",
-    "GetModelKey",
-    "GetCurrentResourceName",
-    "vector3",
-    "vector2",
 ];
 
 /// The resource finished loading: name the functions by the globals that hold them, give the
 /// games that have joined the definitions, and send what was run meanwhile. Warnings for the
 /// console come back: globals a function reads that the game will not have.
 pub(crate) fn finish(resource: &Resource, name: &str) -> mlua::Result<Vec<String>> {
-    let names = locked(&resource.state)?.functions.names.clone();
+    let lua = &resource.vm.lua;
     let mut held: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    if let Some(names) = names {
-        for pair in names.call::<Vec<Vec<String>>>(())? {
-            if let [name, hash] = pair.as_slice() {
-                held.entry(hash.clone()).or_default().push(name.clone());
+    if let Some(hash_of) = crate::classes::primitives(lua)?.get::<Option<Function>>("fnHashOf")? {
+        for pair in lua.globals().pairs::<Value, Value>() {
+            let (Value::String(global), value @ Value::Table(_)) = pair? else {
+                continue;
+            };
+            if let Some(hash) = hash_of.call::<Option<String>>(value)? {
+                held.entry(hash)
+                    .or_default()
+                    .push(global.to_str()?.to_owned());
             }
         }
     }
@@ -822,7 +526,6 @@ pub(crate) fn finish(resource: &Resource, name: &str) -> mlua::Result<Vec<String
     for (place, globals) in &functions.globals {
         for read in globals.reads.keys() {
             if known.contains(read.as_str())
-                || read.starts_with("vector")
                 || natives::table().find(read).is_some()
                 || !warned.insert(read.clone())
             {
@@ -903,7 +606,7 @@ impl Runtime {
         self.joined.remove(&player);
         let names: Vec<String> = self.resources.keys().cloned().collect();
         for name in names {
-            let tasks: Vec<(u64, Option<u64>, bool)> = match self.resources.get(&name) {
+            let tasks: Vec<u64> = match self.resources.get(&name) {
                 Some(resource) => match resource.state.lock() {
                     Ok(mut state) => {
                         state.functions.joined.remove(&player);
@@ -911,14 +614,14 @@ impl Runtime {
                             .functions
                             .waiting
                             .retain(|(target, _)| *target != player);
-                        let tasks: Vec<(u64, Option<u64>, bool)> = state
+                        let tasks: Vec<u64> = state
                             .functions
                             .runs
                             .iter()
                             .filter(|(_, run)| run.player == player)
-                            .map(|(task, run)| (*task, run.group, run.api))
+                            .map(|(task, _)| *task)
                             .collect();
-                        for (task, _, _) in &tasks {
+                        for task in &tasks {
                             state.functions.runs.remove(task);
                         }
                         tasks
@@ -927,13 +630,9 @@ impl Runtime {
                 },
                 None => continue,
             };
-            for (task, group, api) in tasks {
+            for task in tasks {
                 let why = format!("player {player} left");
-                if api {
-                    self.settle_api(&name, task, "left", &[serde_json::Value::String(why)]);
-                } else if group.is_none() {
-                    self.settle(&name, task, Err(&why));
-                }
+                self.settle_api(&name, task, "left", &[serde_json::Value::String(why)]);
             }
         }
         self.natives_left(player);
@@ -941,10 +640,8 @@ impl Runtime {
 
     /// A run in `player`'s game ended with `results`.
     pub fn function_done(&mut self, player: u64, task: u64, results: &[serde_json::Value]) {
-        match self.take_run(player, task) {
-            Some((name, _, true)) => self.settle_api(&name, task, "ok", results),
-            Some((name, None, false)) => self.settle(&name, task, Ok(results)),
-            _ => {}
+        if let Some(name) = self.take_run(player, task) {
+            self.settle_api(&name, task, "ok", results);
         }
     }
 
@@ -954,7 +651,7 @@ impl Runtime {
         if error.starts_with(super::LOST) && self.define_again(player, task) {
             return;
         }
-        let Some((name, group, api)) = self.take_run(player, task) else {
+        let Some(name) = self.take_run(player, task) else {
             return;
         };
         let error: String = error
@@ -965,74 +662,18 @@ impl Runtime {
         self.record(format!(
             "{name}: an in-game function failed in player {player}'s game: {error}"
         ));
-        if api {
-            self.settle_api(&name, task, "failed", &[serde_json::Value::String(error)]);
-        } else if group.is_none() {
-            self.settle(&name, task, Err(&error));
-        }
+        self.settle_api(&name, task, "failed", &[serde_json::Value::String(error)]);
     }
 
-    /// `Report(data)` in `player`'s game: the player's word, for the task's `onReport`.
+    /// `Server.Report(data)` in `player`'s game: the player's word, for the task's `OnReport`.
     pub fn function_report(&mut self, player: u64, task: u64, data: &serde_json::Value) {
         let found = self.resources.iter().find_map(|(name, resource)| {
             let state = resource.state.lock().ok()?;
             let run = state.functions.runs.get(&task)?;
-            (run.player == player).then(|| {
-                (
-                    name.clone(),
-                    run.group,
-                    run.api,
-                    state.functions.report.clone(),
-                )
-            })
+            (run.player == player).then(|| (name.clone(), run.group))
         });
-        let Some((name, group, api, report)) = found else {
-            return;
-        };
-        if api {
+        if let Some((name, group)) = found {
             self.report_api(&name, (task, group, player), data);
-            return;
-        }
-        let (id, Some(report)) = (group.unwrap_or(task), report) else {
-            return;
-        };
-        let Some(resource) = self.resources.get(&name) else {
-            return;
-        };
-        let lua = &resource.vm.lua;
-        let result = (|| {
-            let data = super::to_lua(lua, data)?;
-            let thread = lua.create_thread(report)?;
-            resource.vm.resume(
-                &thread,
-                MultiValue::from_iter([
-                    Value::Integer(id as i64),
-                    Value::Integer(player as i64),
-                    data,
-                ]),
-            )?;
-            if thread.status() == mlua::ThreadStatus::Resumable {
-                return Err(mlua::Error::runtime(
-                    "onReport handlers must schedule Wait in CreateThread",
-                ));
-            }
-            Ok(())
-        })();
-        let raised = resource
-            .state
-            .lock()
-            .map(|mut state| std::mem::take(&mut state.functions.raised))
-            .unwrap_or_default();
-        if let Err(error) = result {
-            self.record(crate::failure::in_handler(&name, "onReport", &error));
-        }
-        for (name, player) in raised {
-            // Raised here on the server, never sent: `+name` is a fine name for it.
-            let event = romevi_session::resource::Event {
-                name,
-                args: Vec::new(),
-            };
-            self.lifecycle(&event, player);
         }
     }
 
@@ -1046,23 +687,13 @@ impl Runtime {
                 let runs = std::mem::take(&mut state.functions.runs);
                 state.functions.groups.clear();
                 let used = state.functions.used || !state.functions.defined.is_empty();
-                (
-                    runs.into_iter()
-                        .filter(|(_, run)| run.api || run.group.is_none())
-                        .map(|(task, run)| (task, run.api))
-                        .collect::<Vec<_>>(),
-                    used,
-                )
+                (runs.into_keys().collect::<Vec<_>>(), used)
             }
             Err(_) => return,
         };
-        for (task, api) in tasks {
-            if api {
-                let why = serde_json::Value::String("the resource stopped".to_owned());
-                self.settle_api(name, task, "stopped", &[why]);
-            } else {
-                self.settle(name, task, Err("the resource stopped"));
-            }
+        for task in tasks {
+            let why = serde_json::Value::String("the resource stopped".to_owned());
+            self.settle_api(name, task, "stopped", &[why]);
         }
         if used
             && let Some(resource) = self.resources.get(name)
@@ -1123,14 +754,14 @@ impl Runtime {
         found.is_some()
     }
 
-    fn take_run(&mut self, player: u64, task: u64) -> Option<(String, Option<u64>, bool)> {
+    fn take_run(&mut self, player: u64, task: u64) -> Option<String> {
         self.resources.iter().find_map(|(name, resource)| {
             let mut state = resource.state.lock().ok()?;
             if state.functions.runs.get(&task)?.player != player {
                 return None;
             }
-            let run = state.functions.runs.remove(&task)?;
-            Some((name.clone(), run.group, run.api))
+            state.functions.runs.remove(&task)?;
+            Some(name.clone())
         })
     }
 
@@ -1151,7 +782,7 @@ impl Runtime {
                 Value::String(lua.create_string(status)?),
             ]);
             for value in values {
-                args.push_back(crate::api::to_lua(lua, value)?);
+                args.push_back(crate::to_lua(lua, value)?);
             }
             let thread = lua.create_thread(settle)?;
             resource.vm.resume(&thread, args)?;
@@ -1192,7 +823,7 @@ impl Runtime {
                     task as i64,
                     group.map(|group| group as i64),
                     player as i64,
-                    crate::api::to_lua(lua, data)?,
+                    crate::to_lua(lua, data)?,
                 )
                     .into_lua_multi(lua)?,
             )?;
@@ -1234,48 +865,6 @@ impl Runtime {
         }
         for error in errors {
             self.record(error);
-        }
-    }
-
-    /// Settle task `task` of resource `name`: its `await` returns, its `onDone` callbacks run.
-    fn settle(&mut self, name: &str, task: u64, outcome: Result<&[serde_json::Value], &str>) {
-        let Some(resource) = self.resources.get(name) else {
-            return;
-        };
-        let Some(settle) = resource
-            .state
-            .lock()
-            .ok()
-            .and_then(|state| state.functions.settle.clone())
-        else {
-            return;
-        };
-        let lua = &resource.vm.lua;
-        let result = (|| {
-            let mut args = MultiValue::from_iter([Value::Integer(task as i64)]);
-            match outcome {
-                Ok(results) => {
-                    args.push_back(Value::Boolean(true));
-                    for value in results {
-                        args.push_back(super::to_lua(lua, value)?);
-                    }
-                }
-                Err(error) => {
-                    args.push_back(Value::Boolean(false));
-                    args.push_back(Value::String(lua.create_string(error)?));
-                }
-            }
-            let thread = lua.create_thread(settle)?;
-            resource.vm.resume(&thread, args)?;
-            if thread.status() == mlua::ThreadStatus::Resumable {
-                return Err(mlua::Error::runtime(
-                    "onDone callbacks must schedule Wait in CreateThread",
-                ));
-            }
-            Ok(())
-        })();
-        if let Err(error) = result {
-            self.record(crate::failure::in_handler(name, "onDone", &error));
         }
     }
 }

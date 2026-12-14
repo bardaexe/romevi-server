@@ -4,7 +4,7 @@
 //! runtime ticked by hand so handlers that wait go on.
 use super::{entity_api::EntityHooks, storage};
 use crate::entities::Removal;
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
+use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::{
     PlayerId,
     entity::{EntityId, Kind},
@@ -41,7 +41,7 @@ impl World {
         })
         .unwrap();
         let db = storage::open(&root.join("framework.sqlite")).unwrap();
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         storage::install(
             &mut runtime,
             db,
@@ -70,7 +70,7 @@ impl World {
                 .iter()
                 .find(|bundle| &bundle.scripts.info.name == name)
                 .unwrap();
-            self.runtime.start(&bundle.scripts, None).unwrap();
+            self.runtime.start(&bundle.scripts).unwrap();
         }
         self.clean();
     }
@@ -706,7 +706,7 @@ fn entity_handlers_come_off_and_entities_need_the_server() {
     world.clean();
     assert_eq!(world.printed(), [format!("destroyed {}", car.get())]);
 
-    let mut bare = Runtime::new(Side::Server);
+    let mut bare = Runtime::new();
     let files = std::collections::BTreeMap::from([
         ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
         (
@@ -726,6 +726,6 @@ fn entity_handlers_come_off_and_entities_need_the_server() {
         },
         files,
     };
-    bare.start(&bundle, None).unwrap();
+    bare.start(&bundle).unwrap();
     assert!(bare.errors.is_empty(), "{:?}", bare.errors);
 }

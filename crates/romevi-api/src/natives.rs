@@ -53,21 +53,6 @@ pub fn fully_documented(native: &natives::Native) -> bool {
             .all(|p| !placeholder(p.name) && !unknown(p.written))
 }
 
-/// FiveM's spelling: `SET_ENTITY_HEALTH` is `SetEntityHealth` (the runtime ignores `_` and case).
-pub fn pascal(name: &str) -> String {
-    name.split('_')
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            let lower = word.to_ascii_lowercase();
-            let mut chars = lower.chars();
-            match chars.next() {
-                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
-                None => String::new(),
-            }
-        })
-        .collect()
-}
-
 pub fn read(root: &Path) -> anyhow::Result<Natives> {
     let table = natives::table();
     let entries: Vec<Native> = table
@@ -98,7 +83,6 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                 returns: native.returns.to_owned(),
                 confidence: native.confidence.to_owned(),
                 aliases: native.aliases.iter().map(|a| (*a).to_owned()).collect(),
-                pascal_name: native.named().then(|| pascal(native.name)),
                 fully_documented: fully_documented(native),
                 refused,
                 docs_page: format!("docs/natives/{}.md", native.namespace),
@@ -140,9 +124,7 @@ fn refused_names(root: &Path) -> anyhow::Result<Vec<RefusedName>> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn names_and_placeholders() {
-        assert_eq!(super::pascal("SET_ENTITY_HEALTH"), "SetEntityHealth");
-        assert_eq!(super::pascal("_GET_DOOR_FROM_HASH"), "GetDoorFromHash");
+    fn placeholders() {
         assert!(super::placeholder("p5") && super::placeholder("any0"));
         assert!(!super::placeholder("group1") && !super::placeholder("ped"));
     }

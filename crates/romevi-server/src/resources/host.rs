@@ -2,7 +2,7 @@ use super::{
     catalog::{self, Bundle},
     players, storage,
 };
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side, ace};
+use romevi_script::{Outbound, Runtime, ScriptPlayer, ace};
 use romevi_session::{
     Error, FRAME_LIMIT,
     packet::{self, ToClient, ToServer},
@@ -26,8 +26,6 @@ pub(crate) enum Outgoing {
     World,
 }
 
-/// To a player: the answer to their command, as text.
-const COMMAND_REPLY: &str = "romevi:commandReply";
 /// To a player: a resource moved them to `[x, y, z]`.
 const TELEPORT: &str = "romevi:teleport";
 const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
@@ -113,7 +111,7 @@ impl Host {
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         // The server's variables (server.cfg `set`, the console), for GetConvar.
         if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
             runtime.use_convars(std::sync::Arc::clone(&shared.convars));
@@ -167,13 +165,12 @@ impl Host {
                 }
                 None => self
                     .runtime
-                    .start(&bundle.scripts, None)
+                    .start(&bundle.scripts)
                     .map_err(|error| romevi_script::describe_failure(&name, &error)),
             };
             match started {
                 Ok(()) => {
                     info!("resource", "{name} started{}", describe(&bundle));
-                    warn_legacy(&name, &bundle);
                     self.bundles.push(bundle);
                 }
                 Err(reason) => self.failed.push((name, reason)),
@@ -205,9 +202,10 @@ impl Host {
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
             if folders.iter().any(|folder| {
-                ["manifest.lua", "fxmanifest.lua", "__resource.lua"]
-                    .iter()
-                    .any(|file| self.root.join(folder).join(file).is_file())
+                self.root
+                    .join(folder)
+                    .join(romevi_script::manifest::FILE)
+                    .is_file()
             }) {
                 names.insert(name.clone());
             }
@@ -247,13 +245,6 @@ impl Host {
         for (id, gone) in self.players.iter().filter(|(id, _)| !next.contains_key(id)) {
             self.runtime.player_left(*id);
             self.reports.remove(id);
-            self.runtime.lifecycle(
-                &Event {
-                    name: "playerDropped".into(),
-                    args: vec![serde_json::json!("disconnected")],
-                },
-                *id,
-            );
             let reason = if players::left(&self.book, *id) {
                 "kicked"
             } else {
@@ -279,13 +270,6 @@ impl Host {
         for id in joining {
             self.queues.entry(id).or_default();
             self.runtime.player_joined(id);
-            self.runtime.lifecycle(
-                &Event {
-                    name: "playerJoining".into(),
-                    args: Vec::new(),
-                },
-                id,
-            );
             players::joining(&mut self.runtime, id);
         }
     }
@@ -312,25 +296,11 @@ impl Host {
             // Its in-game functions' runs are gone with the old game: they fail, and the new
             // game gets the definitions again.
             self.runtime.player_left(source);
-            self.runtime.lifecycle(
-                &Event {
-                    name: "playerDropped".into(),
-                    args: vec![serde_json::json!("reconnected")],
-                },
-                source,
-            );
             players::reconnected(&self.book, source);
             if let Some(player) = self.players.get(&source).cloned() {
                 players::leaving(&mut self.runtime, &player, "reconnected");
             }
             self.runtime.player_joined(source);
-            self.runtime.lifecycle(
-                &Event {
-                    name: "playerJoining".into(),
-                    args: Vec::new(),
-                },
-                source,
-            );
             players::joining(&mut self.runtime, source);
         }
     }
@@ -404,10 +374,9 @@ impl Host {
         players::street(&mut self.runtime, event, player)
     }
 
-    /// What the server tells the resources about `source` (`romevi:playerDamaged`...): to the
-    /// old events' handlers, then as the new hooks (`Player.OnDamaged`...).
+    /// What the server tells the resources about `source` (`romevi:playerDamaged`...), as the
+    /// API's hooks (`Player.OnDamaged`...).
     pub fn lifecycle(&mut self, event: &Event, source: u64) {
-        self.runtime.lifecycle(event, source);
         players::fire(&mut self.runtime, &self.book, event, source);
     }
 
@@ -795,18 +764,6 @@ impl Host {
             }
             for event in events {
                 match event {
-                    Outbound::Local(event) => self.runtime.dispatch(&event, None),
-                    Outbound::Client { target, event } => {
-                        let ids: Vec<u64> = self
-                            .queues
-                            .keys()
-                            .copied()
-                            .filter(|id| target == -1 || u64::try_from(target).ok() == Some(*id))
-                            .collect();
-                        for id in ids {
-                            self.enqueue(id, event.clone());
-                        }
-                    }
                     Outbound::Drop { player, reason } => {
                         let Some(connection) = self
                             .connections
@@ -931,7 +888,6 @@ impl Host {
                             drops.push(WorldAction::Blast(resource, blast));
                         }
                     }
-                    Outbound::Server(_) => {}
                     Outbound::NuiMessage {
                         target,
                         resource,
@@ -1013,8 +969,6 @@ impl Host {
                     Outbound::Debug { resource, message } => {
                         debug!("script", "{resource} · {message}")
                     }
-                    // Only a game's own scripts take its page's callbacks.
-                    Outbound::NuiCallback { .. } => {}
                     Outbound::Define {
                         target,
                         resource,
@@ -1096,33 +1050,10 @@ impl Host {
         }
         for hook in self.runtime.hooks() {
             match hook.kind {
-                romevi_script::HookKind::Event => {
-                    debug!("hook", "{} handles event {}", hook.resource, hook.name)
-                }
-                romevi_script::HookKind::NetEvent => {
-                    debug!(
-                        "hook",
-                        "{} takes net event {} from players", hook.resource, hook.name
-                    )
-                }
                 romevi_script::HookKind::Command => {
                     debug!("hook", "{} registered command {}", hook.resource, hook.name)
                 }
             }
-        }
-        for event in self.runtime.dispatched() {
-            let from = event
-                .source
-                .filter(|s| *s != 0)
-                .map(|s| format!(" from #{s}"))
-                .unwrap_or_default();
-            trace!(
-                "event",
-                "{}{from} · {} handler{}",
-                event.event,
-                event.handlers,
-                if event.handlers == 1 { "" } else { "s" }
-            );
         }
         self.publish_presence();
         self.publish_pages();
@@ -1196,20 +1127,12 @@ impl Host {
                     }
                 }
                 self.start_loaded(loaded);
-                // The players stay, and every resource saw them from its first line. The old
-                // `playerJoining` is handed out again for each of them; `Player.OnJoining` is
-                // not: it is for a player who arrives, and a script that wants those already
-                // here loops `Player.All()`.
+                // The players stay, and every resource saw them from its first line.
+                // `Player.OnJoining` is not fired again: it is for a player who arrives, and a
+                // script that wants those already here loops `Player.All()`.
                 let here: Vec<u64> = self.players.keys().copied().collect();
                 for id in here {
                     self.runtime.player_joined(id);
-                    self.runtime.lifecycle(
-                        &Event {
-                            name: "playerJoining".into(),
-                            args: Vec::new(),
-                        },
-                        id,
-                    );
                 }
             }
             _ => {
@@ -1342,14 +1265,13 @@ impl Host {
                 )),
                 None => self
                     .runtime
-                    .start(&bundle.scripts, None)
+                    .start(&bundle.scripts)
                     .map_err(|error| romevi_script::describe_failure(&name, &error)),
             };
             self.failed.retain(|(n, _)| *n != name);
             match started {
                 Ok(()) => {
                     info!("resource", "{name} started{}", describe(&bundle));
-                    warn_legacy(&name, &bundle);
                     self.bundles.retain(|b| b.info.name != name);
                     self.bundles.push(bundle);
                 }
@@ -1578,7 +1500,7 @@ impl Host {
         {
             anyhow::bail!("{name} depends on `{missing}`, which is not running; start it first");
         }
-        self.runtime.start(&bundle.scripts, None).map_err(|error| {
+        self.runtime.start(&bundle.scripts).map_err(|error| {
             anyhow::anyhow!(
                 "{name} did not start: {}",
                 romevi_script::describe_failure(name, &error)
@@ -1587,7 +1509,6 @@ impl Host {
         self.runtime
             .set_players(&self.players.values().cloned().collect::<Vec<_>>());
         info!("resource", "{name} started{}", describe(&bundle));
-        warn_legacy(name, &bundle);
         self.failed.retain(|(n, _)| n != name);
         self.bundles.retain(|b| b.info.name != name);
         self.bundles.push(bundle);
@@ -1605,27 +1526,13 @@ impl Host {
         self.actions.push(WorldAction::Moderate(command));
     }
 
-    /// The answer to a player's command (the server console prints it). A resource shows it.
+    /// The answer to a player's command (the server console prints it). A resource shows it
+    /// (`Command.OnReply`): a chat resource, in its page.
     pub(super) fn reply(&mut self, player: u64, text: &str) {
         if player == 0 {
             info!("admin", "{text}");
             return;
         }
-        self.enqueue(
-            player,
-            Event {
-                name: COMMAND_REPLY.into(),
-                args: vec![serde_json::json!(text)],
-            },
-        );
-        // Server scripts hear it too, with the player: a chat resource shows it in its page.
-        self.runtime.dispatch(
-            &Event {
-                name: COMMAND_REPLY.into(),
-                args: vec![serde_json::json!(player), serde_json::json!(text)],
-            },
-            None,
-        );
         players::reply(&mut self.runtime, player, text);
     }
 }
@@ -1658,22 +1565,9 @@ fn warn_duplicates(root: &std::path::Path) {
     }
 }
 
-/// Say that a resource runs client scripts: allowed, and not how resources are meant to be.
-fn warn_legacy(name: &str, bundle: &Bundle) {
-    if bundle.manifest.legacy_client_scripts {
-        let scripts = bundle.manifest.client_scripts.len();
-        warn!(
-            "resource",
-            "{name} runs {scripts} client script{} in players' games (legacy_client_scripts): compatibility mode for FiveM resources. ROME VI resources run on the server; docs/PORTING.md shows how to move them",
-            if scripts == 1 { "" } else { "s" }
-        );
-    }
-}
-
 /// " · 2 scripts": what a started resource runs, for the log.
 fn describe(bundle: &Bundle) -> String {
-    let scripts = match bundle.manifest.server_scripts.len() + bundle.manifest.shared_scripts.len()
-    {
+    let scripts = match bundle.manifest.scripts.len() {
         0 => String::new(),
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),

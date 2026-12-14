@@ -1,5 +1,5 @@
 //! Discord presence set by server scripts (presence.rs).
-use romevi_script::{Runtime, ScriptPlayer, Side};
+use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::resource::{self, cache::CachedResource};
 use std::collections::BTreeMap;
 
@@ -32,13 +32,12 @@ fn player(id: u64) -> ScriptPlayer {
 
 #[test]
 fn everyones_presence_then_the_players_own_across_resources() {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.set_players(&[player(1), player(2)]);
     runtime
-        .start(
-            &server(
-                "a-base",
-                r#"
+        .start(&server(
+            "a-base",
+            r#"
         Discord.SetDefaultPresence({
             appId = "123456789012345678",
             details = "Vice Nights RP",
@@ -48,9 +47,7 @@ fn everyones_presence_then_the_players_own_across_resources() {
             buttons = { { label = "Join our Discord", url = "https://discord.gg/vice" } },
         })
     "#,
-            ),
-            None,
-        )
+        ))
         .unwrap();
     runtime
         .start(
@@ -61,9 +58,7 @@ fn everyones_presence_then_the_players_own_across_resources() {
             Discord.SetPresence(Player.Get(id), { state = "On duty", smallImage = "cop", smallText = "Police" })
         end)
     "#,
-            ),
-            None,
-        )
+            ))
         .unwrap();
     // A running resource is told of the players; then it sets player 2's own.
     runtime.set_players(&[player(1), player(2)]);
@@ -99,21 +94,18 @@ fn everyones_presence_then_the_players_own_across_resources() {
 
 #[test]
 fn a_new_table_replaces_the_old_empty_text_clears_and_clear_takes_only_its_own() {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     runtime.set_players(&[player(3)]);
     runtime
-        .start(
-            &server(
-                "hud",
-                r#"
+        .start(&server(
+            "hud",
+            r#"
         Event.On('hud:go', function()
             Discord.SetPresence(3, { state = "Fishing", largeText = "Rod" })
             Discord.SetPresence(3, { state = "", details = "At the pier" })
         end)
     "#,
-            ),
-            None,
-        )
+        ))
         .unwrap();
     runtime.set_players(&[player(3)]);
     runtime.fire("event hud:go", &[]);
@@ -124,15 +116,12 @@ fn a_new_table_replaces_the_old_empty_text_clears_and_clear_takes_only_its_own()
     );
     assert_eq!(presence.details.as_deref(), Some("At the pier"));
     runtime
-        .start(
-            &server(
-                "hud2",
-                r#"Event.On('hud2:go', function()
+        .start(&server(
+            "hud2",
+            r#"Event.On('hud2:go', function()
                     assert(Discord.SetPresence(3, { details = "" }) and Discord.ClearPresence(3))
                 end)"#,
-            ),
-            None,
-        )
+        ))
         .unwrap();
     runtime.set_players(&[player(3)]);
     runtime.fire("event hud2:go", &[]);
@@ -174,9 +163,9 @@ fn values_that_break_discords_rules_raise_an_error() {
             r#"Discord.SetPresence(0, { state = "Downtown" })"#,
         ),
     ] {
-        let mut runtime = Runtime::new(Side::Server);
+        let mut runtime = Runtime::new();
         let error = runtime
-            .start(&server(name, script), None)
+            .start(&server(name, script))
             .expect_err(name)
             .to_string();
         assert!(
@@ -184,28 +173,4 @@ fn values_that_break_discords_rules_raise_an_error() {
             "{name}: {error}"
         );
     }
-}
-
-// phase 6: delete with the old API (client scripts go as a whole)
-#[test]
-fn client_scripts_have_no_presence_functions() {
-    let mut runtime = Runtime::new(Side::Client);
-    let files = BTreeMap::from([
-        (
-            "manifest.lua".into(),
-            b"client_script 'main.lua'\nlegacy_client_scripts 'yes'".to_vec(),
-        ),
-        (
-            "main.lua".into(),
-            b"assert(SetRichPresence == nil)".to_vec(),
-        ),
-    ]);
-    let bundle = CachedResource {
-        info: resource::ResourceInfo {
-            name: "client".into(),
-            version_hash: resource::cache::version_hash(&files),
-        },
-        files,
-    };
-    runtime.start(&bundle, None).unwrap();
 }

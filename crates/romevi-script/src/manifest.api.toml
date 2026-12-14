@@ -1,49 +1,31 @@
 # manifest.lua: every key manifest.rs reads. crates/romevi-api lists the keys from the code
-# (`Manifest::keys`): a key it reads and this file does not describe, or one described here it
-# no longer reads, fails the check. Keys read and ignored come from the code as they are.
+# (`manifest::KEYS`): a key it reads and this file does not describe, or one described here it
+# no longer reads, fails the check. Any other key in a manifest is an error.
 
 [[manifest]]
 name = "scripts"
 aliases = ["script"]
 takes = "list"
-summary = "The resource's scripts, run in this order when it starts."
-description = """
-They run on the server. Paths are written out in full from the resource's folder: no wildcards and
-no other resource's files (depend on that resource and use what it exports instead).
-"""
-example = "scripts { 'config.lua', 'server.lua' }"
-
-[[manifest]]
-name = "server_scripts"
-aliases = ["server_script"]
-takes = "list"
-summary = "The resource's server scripts, run in this order when it starts."
+summary = "The resource's scripts, run on the server in this order when it starts."
 description = """
 Paths are written out in full from the resource's folder: no wildcards and no other resource's
-files (`@ox_lib/init.lua`: depend on it and use its exports).
+files (depend on that resource and use what it exports instead). `require` finds these.
 """
-example = "server_scripts { 'server/main.lua', 'server/db.lua' }"
-
-[[manifest]]
-name = "shared_scripts"
-aliases = ["shared_script"]
-takes = "list"
-summary = "Scripts run before the server scripts; with `legacy_client_scripts`, in players' games too."
-example = "shared_script 'config.lua'"
+example = "scripts { 'config.lua', 'server.lua' }"
+see = ["ref:global/require"]
 
 [[manifest]]
 name = "files"
 aliases = ["file"]
 takes = "list"
-summary = "Data the scripts read with `LoadResourceFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind."
+summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json and .txt only; with `ui_page`, the page's files of any kind."
 description = """
 With `ui_page`, entries may be patterns (`*` inside one folder name, `**` across folders), and
-the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. Server scripts
-and the manifest are never sent, whatever a pattern matches. With `legacy_client_scripts`, the
-files are sent to players too.
+the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
+and the manifest are never sent, whatever a pattern matches.
 """
 example = "files { 'data/items.json' }"
-see = ["ref:function/LoadResourceFile"]
+see = ["ref:function/Resource.LoadFile"]
 
 [[manifest]]
 name = "dependencies"
@@ -51,7 +33,7 @@ aliases = ["dependency"]
 takes = "list"
 summary = "Resources that must start first, exactly once. One that fails keeps this one from starting."
 example = "dependency 'base'"
-see = ["ref:function/exports"]
+see = ["ref:function/Resource.Import"]
 
 [[manifest]]
 name = "ui_page"
@@ -59,7 +41,7 @@ takes = "string"
 summary = "An HTML page drawn over each player's game: a HUD, a menu, a shop. Its other end is the server script."
 description = "The page need not be listed in `files` again. Its background is transparent: the game shows through."
 example = "ui_page 'ui/index.html'"
-see = ["ref:function/SendNUIMessage", "ref:function/RegisterNUICallback", "ref:manifest/ui_sites"]
+see = ["ref:function/Nui.Send", "ref:hook/Nui.OnCallback", "ref:manifest/ui_sites"]
 
 [[manifest]]
 name = "ui_sites"
@@ -74,22 +56,19 @@ player's own network. A request anywhere else fails as if the site were down.
 example = "ui_sites { 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com' }"
 
 [[manifest]]
-name = "legacy_client_scripts"
-takes = "yes/no"
-summary = "`'yes'` lets the resource run FiveM-style client scripts in players' games while it is ported: a compatibility mode."
-description = """
-What runs in a player's game can be read and changed by that player: nothing there can be
-trusted. The server warns each time such a resource starts. CfxLua syntax (`` `hash` ``, `+=`,
-`?.`) is then accepted in all its scripts.
-"""
-example = "legacy_client_scripts 'yes'"
-see = ["ref:manifest/client_scripts"]
+name = "description"
+takes = "string"
+summary = "What the resource is, for people: the console's `resources` shows it."
+example = "description 'A HUD that shows your health'"
 
 [[manifest]]
-name = "client_scripts"
-aliases = ["client_script"]
-takes = "list"
-summary = "Refused unless `legacy_client_scripts 'yes'`: ROME VI resources run on the server, which tells each player's game what to do."
-description = "With `legacy_client_scripts 'yes'`, the FiveM-style client scripts run in each player's game, in this order."
-example = "client_scripts { 'client/main.lua' }"
-see = ["ref:manifest/legacy_client_scripts", "ref:class/InGameFunction"]
+name = "author"
+takes = "string"
+summary = "Who made the resource."
+example = "author 'Ana'"
+
+[[manifest]]
+name = "version"
+takes = "string"
+summary = "The resource's version."
+example = "version '1.0.0'"

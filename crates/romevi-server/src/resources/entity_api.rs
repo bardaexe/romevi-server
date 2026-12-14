@@ -13,7 +13,7 @@
 //! entity as a reference `{ id, kind, model }` that stays readable after the entity is gone.
 
 use std::collections::HashMap;
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use romevi_script::Runtime;
@@ -27,7 +27,28 @@ use serde_json::{Value as Json, json};
 use crate::Shared;
 use crate::entities::{self, Entity, Orphan, Refusal};
 
-use super::vehicles::{entity, server};
+/// The server, while it runs.
+pub(super) fn server(world: &Weak<Shared>) -> mlua::Result<Arc<Shared>> {
+    world
+        .upgrade()
+        .ok_or_else(|| mlua::Error::runtime("the server is closing"))
+}
+
+/// An id that names a shared entity (not a player).
+pub(super) fn entity(id: u64) -> Option<EntityId> {
+    (id >= u64::from(romevi_session::entity::ENTITY_BASE))
+        .then(|| EntityId::new(id))
+        .flatten()
+}
+
+/// Turn `bit` of `flags` on or off.
+fn flag(flags: &mut u8, bit: u8, on: bool) {
+    if on {
+        *flags |= bit;
+    } else {
+        *flags &= !bit;
+    }
+}
 
 /// A word for a refusal: a reason of the API, or one the class file raises for.
 fn word(refusal: Refusal) -> &'static str {
@@ -601,9 +622,9 @@ fn peds(name: &str, lua: &Lua, t: &Table, world: &Weak<Shared>) -> mlua::Result<
             setter,
             lua.create_function(move |_, (id, on): (i64, bool)| {
                 let Some(id) = id_of(id) else { return Ok(GONE) };
-                Ok(answer(server(&w)?.set_ped(id, |ped| {
-                    super::peds::flag(&mut ped.flags, bit, on)
-                })))
+                Ok(answer(
+                    server(&w)?.set_ped(id, |ped| flag(&mut ped.flags, bit, on)),
+                ))
             })?,
         )?;
     }

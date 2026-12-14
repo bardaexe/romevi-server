@@ -3,7 +3,7 @@
 //!
 //! `Player.Get(id)` finds only the players the runtime was told of (`set_players`), and only
 //! running resources are told: the tests list them after the resources start, as the server does.
-use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
+use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::resource::{self, cache::CachedResource};
 use serde_json::json;
 use std::{
@@ -29,9 +29,9 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 }
 
 fn started(scripts: &[(&str, &str)]) -> Runtime {
-    let mut runtime = Runtime::new(Side::Server);
+    let mut runtime = Runtime::new();
     for (name, script) in scripts {
-        runtime.start(&bundle(name, script), None).unwrap();
+        runtime.start(&bundle(name, script)).unwrap();
     }
     runtime
 }
@@ -298,26 +298,6 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
     clean(&runtime);
 }
 
-// phase 6: delete with the old API (the new call's unreachable portal is tested above)
-#[test]
-fn the_old_profile_call_still_refuses_everything_when_the_portal_is_unreachable() {
-    let mut runtime = started(&[(
-        "old",
-        "GetPlayerProfile(3, { 'email' }, function(profile, refused) print(tostring(next(profile)) .. '|' .. table.concat(refused, ',')) end)",
-    )]);
-    let id = runtime
-        .drain()
-        .into_iter()
-        .find_map(|out| match out {
-            Outbound::Profile { id, .. } => Some(id),
-            _ => None,
-        })
-        .unwrap();
-    assert!(runtime.profile_unreachable(3, id, "down"));
-    assert_eq!(printed(&runtime.drain()), ["nil|email"]);
-    clean(&runtime);
-}
-
 fn replies(out: &[Outbound]) -> Vec<(u64, u64, u16, serde_json::Value)> {
     out.iter()
         .filter_map(|out| match out {
@@ -349,8 +329,6 @@ fn page_messages_go_both_ways() {
             Nui.OnCallback('object', function(player) return { player } end)
             local handler = Nui.OnCallback('gone', function() return 'never' end)
             handler:Remove()
-            -- phase 6: delete with the old API
-            RegisterNUICallback('old', function(data, cb) cb({ old = source }) end)
             Event.On('hud:all', function()
                 Nui.SendAll({ text = 'hello' })
                 print(tostring(Nui.Send(9, 'x')) .. ' ' .. tostring(Nui.SetFocus(9, true)) .. ' '
@@ -420,8 +398,6 @@ fn page_messages_go_both_ways() {
     runtime.nui_callback("hud", "broken", (3, 13), &json!(null));
     runtime.nui_callback("hud", "object", (3, 14), &json!(null));
     runtime.nui_callback("hud", "gone", (3, 15), &json!(null));
-    // phase 6: delete with the old API
-    runtime.nui_callback("hud", "old", (3, 16), &json!(null));
     let answered = replies(&runtime.drain());
     assert_eq!(
         answered,
@@ -430,8 +406,6 @@ fn page_messages_go_both_ways() {
             (3, 13, 500, json!({"error": "the callback failed"})),
             (3, 14, 500, json!({"error": "the callback failed"})),
             (3, 15, 404, json!({"error": "no such callback"})),
-            // phase 6: delete with the old API
-            (3, 16, 200, json!({"old": 3})),
         ]
     );
     assert_eq!(runtime.errors.len(), 2, "{:#?}", runtime.errors);

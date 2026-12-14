@@ -1,6 +1,6 @@
 use romevi_script::{
     Runtime,
-    mlua::{self, Function, LuaSerdeExt, Value},
+    mlua::{self, LuaSerdeExt, Value},
 };
 use rusqlite::{Connection, params_from_iter, types::Value as SqlValue};
 use std::{
@@ -34,7 +34,8 @@ pub(super) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
     Ok(Arc::new(Mutex::new(db)))
 }
 
-/// Install storage (KVP, MySQL) in every resource, and, with a server, its entity API.
+/// The primitives of `Storage` and `Database` in every resource, and, with a server, those of
+/// the entity classes and `Bucket`.
 pub(super) fn install(
     runtime: &mut Runtime,
     db: Arc<Mutex<Connection>>,
@@ -42,63 +43,10 @@ pub(super) fn install(
 ) {
     runtime.configure(move |name, lua| {
         if let Some(world) = &world {
-            super::vehicles::install(name, lua, world)?;
+            super::entity_api::install(name, lua, world)?;
             super::buckets::primitives(lua, world)?;
         }
-        primitives(name, lua, &db)?;
-        lua.globals().set("GetGameMode", lua.create_function(|_, ()| Ok(romevi_session::MODE))?)?;
-        let owner = name.to_owned();
-        let kvp = Arc::clone(&db);
-        lua.globals().set("SetResourceKvp", lua.create_function(move |_, (key, value): (String, String)| {
-            if key.len() > 128 || value.len() > 65536 { return Err(mlua::Error::runtime("KVP size limit")); }
-            kvp.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.execute("INSERT INTO resource_kvp VALUES (?1,?2,?3) ON CONFLICT(resource,key) DO UPDATE SET value=excluded.value", [&owner, &key, &value]).map_err(mlua::Error::external)?;
-            Ok(())
-        })?)?;
-        let owner = name.to_owned();
-        let kvp = Arc::clone(&db);
-        lua.globals().set("GetResourceKvp", lua.create_function(move |_, key: String| {
-            use rusqlite::OptionalExtension;
-            kvp.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?.query_row("SELECT value FROM resource_kvp WHERE resource=?1 AND key=?2", [&owner, &key], |row| row.get::<_, String>(0)).optional().map_err(mlua::Error::external)
-        })?)?;
-        let mysql = lua.create_table()?;
-        let transactions = Arc::clone(&db);
-        mysql.set("transaction", lua.create_function(move |lua, statements: mlua::Table| {
-            let mut db = transactions.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
-            deadline(&db).map_err(mlua::Error::external)?;
-            let tx = db.transaction().map_err(mlua::Error::external)?;
-            if statements.raw_len() > 64 { return Err(mlua::Error::runtime("transaction statement limit")); }
-            for statement in statements.sequence_values::<mlua::Table>() {
-                let statement = statement?;
-                let sql: String = statement.get("query")?;
-                if sql.len() > 65536 { return Err(mlua::Error::runtime("SQL length limit")); }
-                let values: mlua::Table = statement.get("values")?;
-                let values = values.sequence_values::<Value>().map(|v| parameter(lua, v?)).collect::<mlua::Result<Vec<_>>>()?;
-                tx.execute(&sql, params_from_iter(values)).map_err(mlua::Error::external)?;
-            }
-            tx.commit().map_err(mlua::Error::external)?;
-            Ok(true)
-        })?)?;
-        for operation in ["query", "insert", "scalar", "update"] {
-            let db = Arc::clone(&db);
-            let function = lua.create_function(move |lua, (sql, params, callback): (String, Option<mlua::Table>, Option<Function>)| {
-                if sql.len() > 65536 { return Err(mlua::Error::runtime("SQL length limit")); }
-                let params = params.map(|table| table.sequence_values::<Value>().map(|v| parameter(lua, v?)).collect::<mlua::Result<Vec<_>>>()).transpose()?.unwrap_or_default();
-                let value = {
-                    let db = db.lock().map_err(|error| mlua::Error::runtime(error.to_string()))?;
-                    query(&db, (&sql, &params), operation).map_err(mlua::Error::external)?
-                };
-                let result = lua.to_value_with(&value, mlua::SerializeOptions::new().serialize_none_to_null(false).serialize_unit_to_null(false))?;
-                if let Some(callback) = callback { callback.call::<()>(result.clone())?; }
-                Ok(result)
-            })?;
-            let callable = lua.create_table()?;
-            callable.set("await", function.clone())?;
-            let meta = lua.create_table()?;
-            meta.set("__call", lua.create_function(move |_, (_table, args): (mlua::Table, mlua::MultiValue)| function.call::<Value>(args))?)?;
-            callable.set_metatable(Some(meta))?;
-            mysql.set(operation, callable)?;
-        }
-        lua.globals().set("MySQL", mysql)
+        primitives(name, lua, &db)
     })
 }
 

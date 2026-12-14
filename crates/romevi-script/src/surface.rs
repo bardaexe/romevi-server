@@ -1,9 +1,9 @@
-//! What scripts find where they run: the globals of a server script, an in-game function and a
-//! legacy client script, as the runtime itself installs them. The API reference
-//! (`crates/romevi-api`) is checked against these lists, so a function added here without a
+//! What scripts find where they run: the globals of a server script and of an in-game function,
+//! and the classes the class helper recorded, as the runtime itself installs them. The API
+//! reference (`crates/romevi-api`) is checked against these lists, so a class added without a
 //! description, or a description of one that is gone, fails its test. Nothing else uses them.
 use crate::{
-    runtime::{Game, Runtime, Side},
+    runtime::{Game, Runtime},
     sandbox::Sandbox,
 };
 use mlua::{Lua, Table, Value};
@@ -13,9 +13,8 @@ use std::{
     sync::{Arc, atomic::AtomicUsize},
 };
 
-/// One name a script sees: a global (`SpawnPlayer`), a member of a global table
-/// (`Citizen.Wait`, `MySQL.query`), or a method of a handle a function returns
-/// (`InGameFunction:run`, `Task:await`).
+/// One name a script sees: a global (`Player`), or a member of a global table
+/// (`string.format`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Global {
     pub name: String,
@@ -43,22 +42,8 @@ pub struct ClassRecord {
     pub hooks: Vec<(String, bool)>,
 }
 
-/// The handles a server script gets back from `InGameFunction` and its runs, by the names
-/// the reference gives their classes. The probe resource below makes one of each.
-const HANDLES: [(&str, &str); 4] = [
-    ("__probe_handle", "InGameFunction"),
-    ("__probe_task", "Task"),
-    ("__probe_group", "TaskGroup"),
-    ("__probe_promise", "Promise"),
-];
-
-/// A server script that makes one of each handle, so their methods can be listed.
-pub const PROBE_SERVER_SCRIPT: &str = r#"
-__probe_handle = InGameFunction(function() end)
-__probe_task = __probe_handle:run(1)
-__probe_group = __probe_handle:run(-1)
-__probe_promise = promise.new()
-"#;
+/// A server script for the probe resource: it needs nothing of its own.
+pub const PROBE_SCRIPT: &str = "-- What a server script finds before it adds anything.\n";
 
 /// The name of the resource the lists are taken from.
 pub const PROBE: &str = "probe";
@@ -87,38 +72,10 @@ fn members(table: &Table) -> mlua::Result<Vec<(String, Value)>> {
     Ok(found)
 }
 
-/// Every global of `lua` and the members of its global tables, one level down; the handles of
-/// [`HANDLES`] as their classes' methods instead.
+/// Every global of `lua` and the members of its global tables, one level down.
 pub(crate) fn list(lua: &Lua) -> mlua::Result<Vec<Global>> {
     let mut list = Vec::new();
     for (name, value) in members(&lua.globals())? {
-        if let Some((_, class)) = HANDLES.iter().find(|(global, _)| *global == name) {
-            // The scripting API's InGameFunction keeps the old `run` (ingame/server.rs).
-            let legacy = (*class == "InGameFunction")
-                .then(|| {
-                    lua.named_registry_value::<Option<Table>>(crate::ingame::server::LEGACY_HANDLE)
-                })
-                .transpose()?
-                .flatten();
-            let methods = match (&value, legacy) {
-                (_, Some(legacy)) => Some(legacy),
-                (Value::Table(handle), None) => handle
-                    .metatable()
-                    .and_then(|meta| meta.raw_get::<Option<Table>>("__index").ok().flatten()),
-                _ => None,
-            };
-            if let Some(methods) = methods {
-                for (method, value) in members(&methods)? {
-                    if !method.starts_with("__") {
-                        list.push(Global {
-                            name: format!("{class}:{method}"),
-                            kind: kind(&value),
-                        });
-                    }
-                }
-            }
-            continue;
-        }
         if name == "_G" {
             continue;
         }
@@ -178,26 +135,6 @@ pub fn bundle(name: &str, files: &[(&str, &str)]) -> CachedResource {
     }
 }
 
-/// What a legacy client script finds in a player's game (`legacy_client_scripts 'yes'`).
-/// Natives are found by name when first used, so they are not among these.
-pub fn legacy_client() -> mlua::Result<Vec<Global>> {
-    let mut runtime = Runtime::new(Side::Client);
-    runtime.start(
-        &bundle(
-            PROBE,
-            &[
-                (
-                    "manifest.lua",
-                    "legacy_client_scripts 'yes'\nclient_script 'client.lua'",
-                ),
-                ("client.lua", ""),
-            ],
-        ),
-        Some(Arc::new(NoGame)),
-    )?;
-    runtime.surface(PROBE).unwrap_or_else(|| Ok(Vec::new()))
-}
-
 /// What an in-game function finds in a player's game. Natives are found by name when first
 /// used, so they are not among these.
 pub fn in_game() -> mlua::Result<Vec<Global>> {
@@ -222,41 +159,40 @@ impl Runtime {
 mod tests {
     use super::*;
 
-    // phase 6: delete with the old API (the probes are rewritten for classes then)
     #[test]
-    fn each_place_lists_its_own_functions() {
-        let mut runtime = Runtime::new(Side::Server);
+    fn each_place_lists_its_own_names() {
+        let mut runtime = Runtime::new();
         runtime
-            .start(
-                &bundle(
-                    PROBE,
-                    &[
-                        ("manifest.lua", "script 'main.lua'"),
-                        ("main.lua", PROBE_SERVER_SCRIPT),
-                    ],
-                ),
-                None,
-            )
+            .start(&bundle(
+                PROBE,
+                &[
+                    ("manifest.lua", "script 'main.lua'"),
+                    ("main.lua", PROBE_SCRIPT),
+                ],
+            ))
             .unwrap();
         let server = runtime.surface(PROBE).unwrap().unwrap();
         let has = |list: &[Global], name: &str| list.iter().any(|g| g.name == name);
         for name in [
-            "SpawnPlayer",
-            "Citizen.Wait",
-            "InGameFunction:run",
-            "Task:await",
-            "TaskGroup:cancel",
-            "Promise:next",
-            "PerformHttpRequest",
-            "GetPlayerIdentifier",
+            "Player",
+            "Thread",
+            "InGameFunction",
+            "Promise",
+            "print",
+            "require",
         ] {
             assert!(has(&server, name), "{name}");
         }
-        assert!(!has(&server, "__probe_task"));
+        for name in ["Citizen", "exports", "source", "json", "promise", "vector3"] {
+            assert!(!has(&server, name), "{name}");
+        }
         let game = in_game().unwrap();
-        assert!(has(&game, "Report") && has(&game, "IsKeyDown") && !has(&game, "SpawnPlayer"));
-        let legacy = legacy_client().unwrap();
-        assert!(has(&legacy, "TriggerServerEvent") && has(&legacy, "Citizen.InvokeNative"));
+        for name in ["Native", "Server", "Key", "Nui", "Thread", "print"] {
+            assert!(has(&game, name), "{name}");
+        }
+        for name in ["Report", "IsKeyDown", "Wait", "Citizen", "Player", "json"] {
+            assert!(!has(&game, name), "{name}");
+        }
         assert!(has(&baseline_server().unwrap(), "string.format"));
         assert!(!has(&baseline_game().unwrap(), "os"));
     }

@@ -13,20 +13,17 @@ pub struct Facts {
     pub records: BTreeMap<&'static str, Vec<ClassRecord>>,
     pub server: Vec<Global>,
     pub ingame: Vec<Global>,
-    pub legacy: Vec<Global>,
     pub base_server: Vec<Global>,
     pub base_game: Vec<Global>,
     pub commands: Vec<server::ConsoleCommand>,
     pub player_commands: Vec<&'static str>,
-    pub cancellable: Vec<&'static str>,
     pub restart: Vec<&'static str>,
     pub start_only: Vec<&'static str>,
     pub world: Vec<(&'static str, server::Takes)>,
     pub levels: Vec<(&'static str, &'static str)>,
     pub topics: Vec<(&'static str, &'static str)>,
-    pub manifest_read: Vec<String>,
-    pub manifest_quiet: Vec<&'static str>,
-    pub manifest_skipped: Vec<(&'static str, &'static str)>,
+    /// The keys a manifest may have.
+    pub manifest_keys: Vec<&'static str>,
     pub default_aces: Vec<(String, String, bool)>,
     /// Event names the server and the runtime raise or hear.
     pub events: BTreeSet<String>,
@@ -43,8 +40,6 @@ impl Facts {
         let lua = |result: romevi_script::mlua::Result<Vec<Global>>| {
             result.map_err(|e| anyhow::anyhow!("{e}"))
         };
-        let (manifest_read, manifest_quiet, manifest_skipped) =
-            romevi_script::manifest::keys().map_err(|e| anyhow::anyhow!("{e}"))?;
         let config = source(&root.join("crates/romevi-server/src/config.rs"))?;
         let values = source(&root.join("crates/romevi-server/src/config/values.rs"))?;
         let natives = std::fs::read_to_string(root.join("crates/romevi-session/data/natives.tsv"))?;
@@ -65,20 +60,16 @@ impl Facts {
             ]),
             server,
             ingame: lua(surface::in_game())?,
-            legacy: lua(surface::legacy_client())?,
             base_server: lua(surface::baseline_server())?,
             base_game: lua(surface::baseline_game())?,
             commands: server::console_commands(),
             player_commands: server::player_commands(),
-            cancellable: server::cancellable_events(),
             restart: server::restart_settings(),
             start_only: server::start_only(),
             world: server::world_settings(),
             levels: server::log_levels(),
             topics: server::log_topics(),
-            manifest_read,
-            manifest_quiet,
-            manifest_skipped,
+            manifest_keys: romevi_script::manifest::KEYS.to_vec(),
             default_aces: server::default_aces(),
             events: event_names(root)?,
             directives: match_arms(&config, "fn directive(")?,
@@ -87,11 +78,11 @@ impl Facts {
         })
     }
 
+    /// The globals of `side` (`server`, `ingame`), and Lua's own that it keeps.
     pub fn side(&self, side: &str) -> (&[Global], &[Global]) {
         match side {
             "server" => (&self.server, &self.base_server),
-            "ingame" => (&self.ingame, &self.base_game),
-            _ => (&self.legacy, &self.base_game),
+            _ => (&self.ingame, &self.base_game),
         }
     }
 }
@@ -101,10 +92,18 @@ fn source(path: &Path) -> anyhow::Result<String> {
     Ok(std::fs::read_to_string(path)?.replace("\r\n", "\n"))
 }
 
-/// A file's code without its test module.
+/// A file's code without its test module: the first `#[cfg(test)] mod name {` (a test module
+/// in a file of its own, `mod tests;`, leaves the code after it).
 fn without_tests(text: &str) -> &str {
-    text.find("#[cfg(test)]\nmod ")
-        .map_or(text, |at| &text[..at])
+    let marker = "#[cfg(test)]\nmod ";
+    text.match_indices(marker)
+        .find(|(at, _)| {
+            let rest = &text[at + marker.len()..];
+            rest.lines()
+                .next()
+                .is_some_and(|line| line.trim_end().ends_with('{'))
+        })
+        .map_or(text, |(at, _)| &text[..at])
 }
 
 /// The string literals of `text`, in order.
@@ -121,8 +120,7 @@ fn literals(text: &str) -> Vec<&str> {
 }
 
 /// The names of events in the server's and the runtime's code: `"romevi:..."` literals, and
-/// the FiveM-style ones they raise by name (`Event::new("onResourceStart", ...)`,
-/// `name: "playerJoining".into()`).
+/// the plain ones they raise by name (`Event::new("name", ...)`, `name: "name".into()`).
 fn event_names(root: &Path) -> anyhow::Result<BTreeSet<String>> {
     let mut files = Vec::new();
     for dir in ["crates/romevi-server/src", "crates/romevi-script/src"] {

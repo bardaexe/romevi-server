@@ -1,15 +1,17 @@
 //! How long something the server sends takes to reach a player's game: a local server with one
-//! resource that turns the event `ping` from one client (the sender) into `pong` for another (the
-//! probe). The probe runs as the game's session thread does (motion every 50 ms, the push stream
-//! in between); each `pong` is timed from the moment the sender starts sending its `ping` to the
-//! moment the probe has the `pong`, so it includes the sender's own trip to the server.
+//! resource whose page callback `ping`, called by one client (the sender), sends a page message
+//! to another (the probe) with `Nui.Send`. The probe runs as the game's session thread does
+//! (motion every 50 ms, the push stream in between); each message is timed from the moment the
+//! sender starts sending its `ping` to the moment the probe has it, so it includes the sender's
+//! own trip to the server.
 //!
 //! `cargo run --release -p romevi-server --example push-latency -- [count] [datagrams]`
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_server::{Server, ServerOptions};
-use romevi_session::{Connection, Pushed, Transform, resource::Event};
+use romevi_session::packet::{ToClient, ToServer};
+use romevi_session::{Connection, Pushed, Transform};
 
 /// The game's motion rate (`romevi-client` session.rs).
 const SYNC_EVERY: Duration = Duration::from_millis(50);
@@ -24,15 +26,16 @@ fn main() {
     let root = std::env::temp_dir().join("romevi-push-latency");
     let _ = std::fs::remove_dir_all(&root);
     let resource = root.join("pingpong");
-    std::fs::create_dir_all(&resource).unwrap();
+    std::fs::create_dir_all(resource.join("ui")).unwrap();
     std::fs::write(
         resource.join("manifest.lua"),
-        "server_script 'server.lua'\n",
+        "scripts { 'server.lua' }\nui_page 'ui/index.html'\n",
     )
     .unwrap();
+    std::fs::write(resource.join("ui/index.html"), "<!DOCTYPE html>\n").unwrap();
     std::fs::write(
         resource.join("server.lua"),
-        "RegisterNetEvent('ping', function(target, n) TriggerClientEvent('pong', target, n) end)\n",
+        "Nui.OnCallback('ping', function(_, data) Nui.Send(Player.Get(data.target), data.n) end)\n",
     )
     .unwrap();
     let server = Server::bind(ServerOptions {
@@ -79,9 +82,14 @@ fn main() {
                     continue;
                 }
                 number += 1;
-                let ping = Event::new("ping", vec![probe.into(), number.into()]).unwrap();
+                let ping = ToServer::NuiCallback {
+                    resource: "pingpong".into(),
+                    name: "ping".into(),
+                    id: number,
+                    body: serde_json::json!({ "target": probe, "n": number }),
+                };
                 *sent.lock().unwrap() = Some((number, Instant::now()));
-                sender.send_event(&ping).unwrap();
+                sender.push(&ping).unwrap();
             }
         });
     }
@@ -101,13 +109,13 @@ fn main() {
         let next = started + SYNC_EVERY;
         while let Some(pushed) = listener.wait(next.saturating_duration_since(Instant::now())) {
             let now = Instant::now();
-            let Pushed::Events(events) = pushed else {
+            let Pushed::Packets(packets) = pushed else {
                 continue;
             };
-            for event in &events {
+            for packet in &packets {
                 let mut sent = sent.lock().unwrap();
-                if let (Some((expected, at)), "pong") = (*sent, event.name.as_str())
-                    && event.args.first().and_then(|n| n.as_u64()) == Some(expected)
+                if let (Some((expected, at)), ToClient::NuiMessage { data, .. }) = (*sent, packet)
+                    && data.as_u64() == Some(expected)
                 {
                     times.push(now - at);
                     *sent = None;

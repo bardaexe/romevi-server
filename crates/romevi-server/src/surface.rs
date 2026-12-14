@@ -17,10 +17,10 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
     let resource = root.join("resources").join(romevi_script::surface::PROBE);
     std::fs::create_dir_all(&resource)?;
     let listed = (|| {
-        std::fs::write(resource.join("manifest.lua"), "server_script 'main.lua'\n")?;
+        std::fs::write(resource.join("manifest.lua"), "script 'main.lua'\n")?;
         std::fs::write(
             resource.join("main.lua"),
-            romevi_script::surface::PROBE_SERVER_SCRIPT,
+            romevi_script::surface::PROBE_SCRIPT,
         )?;
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse()?,
@@ -63,11 +63,6 @@ pub fn console_commands() -> Vec<ConsoleCommand> {
 /// the rest are the console's and resources'.
 pub fn player_commands() -> Vec<&'static str> {
     crate::moderation::PLAYER_COMMANDS.to_vec()
-}
-
-/// The events a handler may refuse with `CancelEvent()`.
-pub fn cancellable_events() -> Vec<&'static str> {
-    crate::driving::CANCELLABLE.to_vec()
 }
 
 /// Settings server.cfg holds that the console's `set` refuses: they change with a restart.

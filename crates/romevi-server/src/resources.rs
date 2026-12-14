@@ -20,15 +20,12 @@ mod entry;
 mod examples_tests;
 mod host;
 pub(crate) use host::Outgoing;
-mod objects;
-mod peds;
 mod players;
 mod storage;
 #[cfg(test)]
 mod streams_tests;
 #[cfg(test)]
 mod tests;
-mod vehicles;
 
 /// What a server script sees (`crate::surface`): the globals of the resource `probe` in `root`,
 /// started as the server starts resources, with `world`'s entity functions, and the classes its
@@ -358,7 +355,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 }
                 Request::Events(events) => {
                     for (source, event) in events {
-                        // The old events, then Player and World (3a), Bucket (3c), entities (3b).
+                        // Player and World, Bucket, then the entities' hooks.
                         host.lifecycle(&event, source);
                         buckets::hooks(&mut host.runtime, &event);
                         entity_hooks.told(&mut host.runtime, Some(&server), &event, source);
@@ -366,10 +363,9 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 }
                 Request::Decide(pending) => {
                     let (event, player) = (pending.event(), pending.player().get());
-                    let refused = host.runtime.lifecycle_cancellable(&event, player);
                     let allowed =
                         entity_hooks.asked(&mut host.runtime, Some(&server), &event, player);
-                    server.settle(pending, refused || !allowed);
+                    server.settle(pending, !allowed);
                 }
                 Request::Street(asked) => {
                     let mut refused = std::collections::BTreeSet::new();

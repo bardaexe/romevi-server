@@ -5,12 +5,9 @@
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-/// One `*.api.toml` file. Each list is optional.
-///
-/// Two APIs live here while the old one is moved over (docs/design/SCRIPT-API.md, section 11):
-/// the classes and groups (`[[class]]`, `[[extend]]`, `[[shape]]`, `[[reason]]`, `[[global]]`,
-/// `[[page]]`), and the old flat globals (`[[function]]`, `[[old_class]]`), which go when the old
-/// API is deleted.
+/// One `*.api.toml` file. Each list is optional. What scripts name is in classes and groups
+/// (`[[class]]`, `[[extend]]`, `[[shape]]`, `[[reason]]`, `[[global]]`, `[[page]]`): nothing
+/// lives outside a class.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocFile {
@@ -32,12 +29,6 @@ pub struct DocFile {
     /// The members of a page's JavaScript object `Nui`.
     #[serde(default)]
     pub page: Vec<PageMember>,
-    /// A global of the old API.
-    #[serde(default)]
-    pub function: Vec<Function>,
-    /// A type of value of the old API (`vector3`, the old `Promise`).
-    #[serde(default)]
-    pub old_class: Vec<OldClass>,
     #[serde(default)]
     pub event: Vec<Event>,
     /// Names in the code that look like events and are not (an in-game function's name).
@@ -94,68 +85,12 @@ pub struct Example {
     pub page: Option<String>,
 }
 
-/// A Lua global (or member, or method) one or more places give scripts.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Function {
-    /// `SpawnPlayer`, `Citizen.Wait`, `Task:await`.
-    pub name: String,
-    /// Where scripts find it: `server`, `ingame`, `legacy`. Default: `server`.
-    #[serde(default = "server")]
-    pub sides: Vec<String>,
-    /// `function` (default), `table`, `callable` (a table called as a function), `variable`.
-    #[serde(default = "function")]
-    pub kind: String,
-    pub summary: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub params: Vec<Param>,
-    #[serde(default)]
-    pub returns: Vec<Return>,
-    /// Other ways to call it, as LuaLS `fun(...)` types.
-    #[serde(default)]
-    pub overloads: Vec<String>,
-    /// For a `variable`: its type.
-    #[serde(default, rename = "type")]
-    pub kind_of_value: Option<String>,
-    /// Set while scripts run, not installed (`source`): not among a sandbox's globals.
-    #[serde(default)]
-    pub dynamic: bool,
-    #[serde(default)]
-    pub since: Option<String>,
-    #[serde(default)]
-    pub see: Vec<String>,
-    #[serde(default)]
-    pub examples: Vec<Example>,
-    /// The LuaLS definition, when the generated one cannot say it.
-    #[serde(default)]
-    pub luals: Option<String>,
-}
-
 fn server() -> Vec<String> {
     vec!["server".into()]
 }
 
 fn function() -> String {
     "function".into()
-}
-
-/// A type of value of the old API: a handle with methods, or a vector.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct OldClass {
-    pub name: String,
-    #[serde(default = "server")]
-    pub sides: Vec<String>,
-    pub summary: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub fields: Vec<Param>,
-    /// LuaLS lines inside the class (`---@operator add(vector3): vector3`).
-    #[serde(default)]
-    pub luals: Option<String>,
 }
 
 /// `[[class]]`: a class (objects: `Player`), a group (functions only: `Thread`) or a value type
@@ -382,9 +317,8 @@ pub struct Event {
     pub summary: String,
     #[serde(default)]
     pub description: String,
-    /// `resources` (handlers in server scripts hear it), `game` (the server tells players'
-    /// games; legacy client scripts may hear it) or `internal` (between the game and the
-    /// server: not for scripts).
+    /// `resources` (the server hands it to the resources, whose hooks hear it), `game` (the
+    /// server tells players' games) or `internal` (between the game and the server).
     #[serde(default = "resources")]
     pub audience: String,
     /// What `source` is in a handler.
@@ -395,9 +329,6 @@ pub struct Event {
     /// The fields of the one table argument most events carry.
     #[serde(default)]
     pub fields: Vec<Field>,
-    /// A handler may refuse what it announces with `CancelEvent()`.
-    #[serde(default)]
-    pub cancellable: bool,
     #[serde(default)]
     pub since: Option<String>,
     #[serde(default)]
