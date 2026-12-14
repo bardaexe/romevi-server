@@ -243,6 +243,40 @@ fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
 }
 
 #[test]
+fn a_dropped_seat_is_kept_for_the_whole_reconnect_window() {
+    // The game keeps trying for `RECONNECT_WINDOW`; the seat is kept as long, no longer.
+    assert_eq!(GRACE, romevi_session::RECONNECT_WINDOW);
+    let server = bind(2);
+    let lobby = &server.shared;
+    let (member, token) = lobby
+        .join(&format!("JOIN {VERSION} guest first -"))
+        .expect("first");
+    let id = member.id;
+    drop(member);
+    // A second before the window ends: still there, and taken back with the token.
+    lobby
+        .lobby
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .rewind_departures(romevi_session::RECONNECT_WINDOW - Duration::from_secs(1));
+    let (member, token) = lobby
+        .resume(&format!("RESUME {VERSION} {token}"))
+        .expect("resumed within the window");
+    assert_eq!(member.id, id);
+    // Dropped again and the whole window gone by: the seat is freed and the token is spent.
+    drop(member);
+    lobby
+        .lobby
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .rewind_departures(romevi_session::RECONNECT_WINDOW);
+    assert!(matches!(
+        lobby.resume(&format!("RESUME {VERSION} {token}")),
+        Err(Error::Key)
+    ));
+}
+
+#[test]
 fn members_get_checked_motion_and_only_nearby_players() {
     // Given: three loaded players.
     let server = bind(4);

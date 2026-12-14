@@ -39,6 +39,8 @@ windows = { workspace = true, features = [
     "Win32_Graphics_Direct3D_Fxc",
     "Win32_Graphics_Direct3D12",
     "Win32_Graphics_Dxgi_Common",
+    # The framework's own notice over the game, its text drawn with the system's font (notice.rs).
+    "Win32_Graphics_Gdi",
 ] }
 
 [target.'cfg(windows)'.dev-dependencies]

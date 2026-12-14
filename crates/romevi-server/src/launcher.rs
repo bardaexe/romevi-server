@@ -392,6 +392,46 @@ mod tests {
         );
     }
     #[test]
+    fn a_game_whose_lease_ended_joins_again_with_a_new_one() {
+        // Given: a player in with their launcher's lease.
+        let store = crate::accounts::Store::in_memory();
+        let profile = store.sign_in("player-account", "player_one", 1).unwrap();
+        let expiry = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 60;
+        let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
+        let server = account_server(store);
+        server.require_launcher();
+        let lease = server.shared.launchers.issue(Some(profile.id)).unwrap();
+        let (member, token) = server
+            .shared
+            .join(&format!(
+                "JOIN {VERSION} guest testplayer - {ticket} {lease}"
+            ))
+            .unwrap();
+        // When: the network goes, taking the game's connection and the launcher's lease with it.
+        drop(member);
+        server.shared.launchers.0.lock().unwrap().remove(&lease);
+        // Then: the seat went with the lease, so taking it back is refused as unknown, which is
+        // what sends the game (romevi-client session.rs) to join again...
+        assert!(matches!(
+            server.shared.resume(&format!("RESUME {VERSION} {token}")),
+            Err(Error::Key)
+        ));
+        // ...and a fresh join with the same profile and a new lease gets back in.
+        let replacement = server.shared.launchers.issue(Some(profile.id)).unwrap();
+        assert!(
+            server
+                .shared
+                .join(&format!(
+                    "JOIN {VERSION} guest testplayer - {ticket} {replacement}"
+                ))
+                .is_ok()
+        );
+    }
+    #[test]
     fn every_player_joins_alike_and_no_one_hosts() {
         let store = crate::accounts::Store::in_memory();
         let first = store.sign_in("first-account", "first_player", 1).unwrap();

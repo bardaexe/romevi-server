@@ -46,6 +46,24 @@ section: Help
 - **Only on one server.** A server can run anything its resources ask of your game. Try another
   server; if the crash only happens on that one, tell its owner.
 
+## The connection to the server is lost
+
+When the game loses the server (your internet drops for a moment, or the server restarts), it
+does not close at once. A panel in the middle of the screen says **Connection to the server
+lost** and **Reconnecting… 42 s**, counting down from 60 seconds, while the game tries to get
+back on by itself once a second. You do not need to do anything.
+
+- **Back within 60 seconds:** the panel goes and you are on the server again. You usually keep
+  your place as the same player; if the server restarted, you join it again as a new player.
+  Either way the server places you in its world again, as when you first joined.
+- **Not back after 60 seconds:** the game closes with exit code 69, and the launcher says "The
+  connection to the server was lost." Check your internet connection, then join again from the
+  launcher.
+- **Removed by the server meanwhile** (kicked or banned): the game closes at once and the launcher
+  says why.
+- **The launcher must stay open** while the game reconnects: it signs you in again when the
+  server needs it.
+
 ## Joining fails
 
 The message says why. [Joining a server](joining.md#when-joining-fails) lists each one and what

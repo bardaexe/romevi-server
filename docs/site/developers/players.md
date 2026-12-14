@@ -16,6 +16,12 @@ every time, so players compare with `==` and work as table keys (`money[player] 
 player keeps their id for as long as they are on the server, also when their game reconnects. A
 player who leaves and joins again is a new object with a new id.
 
+A game that loses its connection keeps trying to get back on for 60 seconds, and the server keeps
+the player's seat as long: back in time, they are the same player. When the seat is gone sooner
+(the server restarted, or the player's launcher lost the server too, which frees the seat at
+once), the game joins again by itself: the old player leaves as `'disconnected'` and a new one
+joins, with the same account.
+
 ## Finding players
 
 | Function | Returns |

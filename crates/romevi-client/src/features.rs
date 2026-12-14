@@ -35,6 +35,11 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     if let crate::session::Status::Offline(reason) = session.status() {
         crate::fatal::offline(&reason);
     }
+    // Still not back on the server well after the reconnect window, with the session thread held
+    // up by a try: the game closes all the same.
+    if crate::reconnect::overdue(Instant::now()) {
+        crate::fatal::offline(crate::reconnect::LOST);
+    }
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };

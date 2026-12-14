@@ -1,0 +1,194 @@
+//! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into
+//! the frame by `crate::compose` without the pages' host, so it shows when no server page exists
+//! and when the host is down. Today it is the reconnect countdown (`crate::reconnect`).
+//!
+//! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a
+//! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
+//! only when its words or the frame's size change: once a second while counting down.
+
+use windows::Win32::Foundation::{COLORREF, RECT};
+use windows::Win32::Graphics::Gdi::*;
+use windows::core::w;
+
+/// The panel's background: black, this opaque.
+const DIM: f32 = 0.72;
+
+/// Where the panel goes on a frame, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Panel {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The panel on a `width` x `height` frame: centred, a sixth of its height tall (at least
+/// 96 pixels, as the frame allows) and five times as wide as tall, within the frame.
+pub(crate) fn panel(width: u32, height: u32) -> Panel {
+    let tall = (height / 6).max(96).min(height);
+    let wide = tall.saturating_mul(5).min(width);
+    Panel {
+        x: (width - wide) / 2,
+        y: (height - tall) / 2,
+        width: wide,
+        height: tall,
+    }
+}
+
+/// The panel's picture, `width` x `height`, with `lines` centred on it (the first larger), white
+/// on the dimmed background. None when the system cannot draw text.
+pub(crate) fn paint(lines: &[String; 2], width: u32, height: u32) -> Option<Vec<u8>> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let (w, h) = (i32::try_from(width).ok()?, i32::try_from(height).ok()?);
+    let info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            // Top-down rows.
+            biHeight: -h,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let length = width as usize * height as usize * 4;
+    // SAFETY: plain GDI on objects made here and deleted before returning; the DIB's bits hold
+    // `length` bytes (32-bit rows need no padding) and are read only after `GdiFlush`.
+    unsafe {
+        let dc = CreateCompatibleDC(None);
+        if dc.is_invalid() {
+            return None;
+        }
+        let mut bits = std::ptr::null_mut();
+        let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)
+        else {
+            let _ = DeleteDC(dc);
+            return None;
+        };
+        let before = SelectObject(dc, bitmap.into());
+        std::ptr::write_bytes(bits.cast::<u8>(), 0, length);
+        SetTextColor(dc, COLORREF(0x00FF_FFFF));
+        SetBkMode(dc, TRANSPARENT);
+        let rows = [
+            (0.10, 0.56, 0.27, FW_SEMIBOLD),
+            (0.56, 0.90, 0.20, FW_NORMAL),
+        ];
+        for (line, (top, bottom, size, weight)) in lines.iter().zip(rows) {
+            let font = CreateFontW(
+                -((height as f32 * size).round() as i32).max(8),
+                0,
+                0,
+                0,
+                weight.0 as i32,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                OUT_DEFAULT_PRECIS,
+                CLIP_DEFAULT_PRECIS,
+                ANTIALIASED_QUALITY,
+                u32::from(DEFAULT_PITCH.0 | FF_SWISS.0),
+                w!("Segoe UI"),
+            );
+            let previous = SelectObject(dc, font.into());
+            let mut text: Vec<u16> = line.encode_utf16().collect();
+            let mut area = RECT {
+                left: 0,
+                top: (height as f32 * top) as i32,
+                right: w,
+                bottom: (height as f32 * bottom) as i32,
+            };
+            DrawTextW(
+                dc,
+                &mut text,
+                &mut area,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+            );
+            SelectObject(dc, previous);
+            let _ = DeleteObject(font.into());
+        }
+        let _ = GdiFlush();
+        let drawn = std::slice::from_raw_parts(bits.cast::<u8>(), length);
+        let pixels = compose(drawn);
+        SelectObject(dc, before);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(dc);
+        Some(pixels)
+    }
+}
+
+/// White text whose coverage GDI drew (gray on black, BGRX) over the dimmed background, as
+/// premultiplied BGRA.
+fn compose(drawn: &[u8]) -> Vec<u8> {
+    let mut pixels = Vec::with_capacity(drawn.len());
+    for texel in drawn.as_chunks::<4>().0 {
+        let cover = texel[0].max(texel[1]).max(texel[2]);
+        let alpha = f32::from(cover) / 255.0;
+        let opaque = ((alpha + DIM * (1.0 - alpha)) * 255.0).round() as u8;
+        pixels.extend_from_slice(&[cover, cover, cover, opaque]);
+    }
+    pixels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_panel_is_centred_and_stays_within_the_frame() {
+        assert_eq!(
+            panel(1920, 1080),
+            Panel {
+                x: 510,
+                y: 450,
+                width: 900,
+                height: 180
+            }
+        );
+        // A small or narrow frame: as much as fits.
+        let small = panel(300, 80);
+        assert_eq!((small.width, small.height), (300, 80));
+        assert_eq!((small.x, small.y), (0, 0));
+        let narrow = panel(400, 2000);
+        assert!(narrow.x + narrow.width <= 400 && narrow.y + narrow.height <= 2000);
+    }
+
+    #[test]
+    fn the_text_is_white_over_a_dimmed_panel() {
+        let lines = crate::reconnect::lines(42);
+        let (width, height) = (900, 180);
+        let pixels = paint(&lines, width, height).expect("the system draws text");
+        assert_eq!(pixels.len(), (width * height * 4) as usize);
+        // A corner is the background alone: black, partly see-through.
+        let dim = (DIM * 255.0).round() as u8;
+        assert_eq!(&pixels[..4], &[0, 0, 0, dim]);
+        // Some text is drawn, fully white where it covers, in both lines' bands.
+        let row = |y: u32| &pixels[(y * width * 4) as usize..((y + 1) * width * 4) as usize];
+        let white = |rows: std::ops::Range<u32>| {
+            rows.flat_map(|y| {
+                row(y)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|p| p[1])
+                    .collect::<Vec<_>>()
+            })
+            .filter(|&g| g > 200)
+            .count()
+        };
+        assert!(white(18..100) > 100, "the first line");
+        assert!(white(100..162) > 50, "the second line");
+        // Premultiplied: no colour above its alpha.
+        assert!(
+            pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| p[0] <= p[3] && p[1] <= p[3])
+        );
+    }
+}

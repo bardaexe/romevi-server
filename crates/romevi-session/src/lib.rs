@@ -133,6 +133,10 @@ pub const PLAYER_CEILING: usize = 128;
 pub const FREE_ROAM_WITHIN: Duration = Duration::from_secs(300);
 /// The word `LOADED` carries: the client ended the game's story.
 pub const FREE_ROAM: &str = "free-roam";
+/// How long a game that lost its connection keeps trying to get back on the server before it
+/// gives up and closes. The server keeps the dropped seat as long (its grace time), so a game
+/// that comes back within it takes the same seat back ([`Connection::resume`]).
+pub const RECONNECT_WINDOW: Duration = Duration::from_secs(60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often a game whose connection is otherwise quiet says it is there

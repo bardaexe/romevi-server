@@ -18,6 +18,7 @@ use romevi_session::remote::Remotes;
 use romevi_session::{Connection, Listener, PLAYER_ROLE, PlayerId, Pushed, Snapshot, Transform};
 
 use crate::launcher::{self, Joined, Link, Request};
+use crate::reconnect::{self, Next, Way, Window};
 
 /// How often the game sends its player's state and reads everyone else's.
 const SYNC_EVERY: Duration = Duration::from_millis(50);
@@ -33,8 +34,6 @@ pub(crate) fn clock() -> f64 {
 const PING_EVERY: Duration = Duration::from_secs(2);
 /// How long after a push stream ended, or could not be opened, the game opens it again.
 const LISTEN_AGAIN: Duration = Duration::from_secs(1);
-/// Attempts to take the seat back after the connection drops, a second apart.
-const RESUME_ATTEMPTS: u32 = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -265,29 +264,19 @@ impl Session {
         }
 
         // Requests to the launcher are numbered, and the numbers only go up.
-        let counter = Arc::new(std::sync::atomic::AtomicU64::new(1));
-        let reply = link
-            .request(
-                1,
-                &Request::Join {
-                    address: server.clone(),
-                    role: PLAYER_ROLE.into(),
-                },
-            )
-            .map_err(|error| match error {
-                launcher::Error::Refused(reason) if !reason.is_empty() => reason,
-                _ => launcher::REQUIRED.to_string(),
-            })?;
-        let joined: Joined =
-            serde_json::from_value(reply).map_err(|_| launcher::REQUIRED.to_string())?;
-        let mut connection = Connection::join_with_launcher(
+        let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let mut seat = Seat {
+            link: link.clone(),
+            counter: counter.clone(),
+            server: server.clone(),
             address,
-            &joined.name,
-            "",
-            joined.ticket.as_deref(),
-            joined.lease.as_deref(),
-        )
-        .map_err(|error| match error {
+            lease: None,
+        };
+        let joined = seat.ask().map_err(|error| match error {
+            launcher::Error::Refused(reason) if !reason.is_empty() => reason,
+            _ => launcher::REQUIRED.to_string(),
+        })?;
+        let mut connection = seat.enter(joined).map_err(|error| match error {
             romevi_session::Error::Io(error) => format!(
                 "Could not reach the server at {address} ({error}). It may be off, or not open to the internet on that port."
             ),
@@ -305,21 +294,21 @@ impl Session {
         let mut pages =
             crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
         crate::scripts::register_logger();
-        let result = self.play(&mut connection, &launcher_lost, &mut pages);
+        let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
+        reconnect::hide();
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
         prompts.finish();
-        if let Some(lease) = joined.lease {
-            let counter = counter.fetch_add(1, Ordering::AcqRel) + 1;
-            let _ = link.request(counter, &Request::Leave { lease });
-        }
+        let lease = seat.lease.take();
+        seat.give_back(lease);
         result
     }
 
     fn play(
         &self,
         connection: &mut Connection,
+        seat: &mut Seat,
         launcher_lost: &AtomicBool,
         pages: &mut crate::pages::Pages,
     ) -> Result<(), String> {
@@ -412,11 +401,16 @@ impl Session {
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
-                    tracing::warn!("connection lost ({error}); taking the seat back");
+                    tracing::warn!(
+                        "connection lost ({error}); taking the seat back within {} s",
+                        reconnect::WINDOW.as_secs()
+                    );
                     self.set_status(Status::Connecting);
                     self.set_in_world(false);
                     (listener, listened) = (None, None);
-                    resume(connection, &self.stop)?;
+                    self.reconnect(connection, seat, launcher_lost)?;
+                    roster = (0, None);
+                    kept_alive = Instant::now();
                     if let Err(error) = connection.enable_datagrams() {
                         tracing::info!("players' state goes over TCP: {error}");
                     }
@@ -550,17 +544,144 @@ fn final_error(error: &romevi_session::Error) -> bool {
     matches!(error, Error::Story | Error::Kicked | Error::Banned)
 }
 
-fn resume(connection: &mut Connection, stop: &AtomicBool) -> Result<(), String> {
-    for _ in 0..RESUME_ATTEMPTS {
-        if stop.load(Ordering::Relaxed) {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_secs(1));
-        if connection.resume().is_ok() {
-            return Ok(());
+/// What the game joined the server with, and how it joins again when its seat is gone.
+struct Seat {
+    link: Link,
+    /// Requests to the launcher are numbered, and the numbers only go up.
+    counter: Arc<std::sync::atomic::AtomicU64>,
+    server: String,
+    address: SocketAddr,
+    /// The launcher's lease the game is on the server with, given back when it leaves.
+    lease: Option<String>,
+}
+
+impl Seat {
+    fn next(&self) -> u64 {
+        self.counter.fetch_add(1, Ordering::AcqRel) + 1
+    }
+
+    /// Ask the launcher to sign in to the server and open its lease.
+    fn ask(&self) -> Result<Joined, launcher::Error> {
+        let reply = self.link.request(
+            self.next(),
+            &Request::Join {
+                address: self.server.clone(),
+                role: PLAYER_ROLE.into(),
+            },
+        )?;
+        serde_json::from_value(reply).map_err(|_| launcher::Error::Protocol)
+    }
+
+    /// Join with what the launcher gave; the lease is kept while on the server, and given back
+    /// when the join fails.
+    fn enter(&mut self, joined: Joined) -> Result<Connection, romevi_session::Error> {
+        match Connection::join_with_launcher(
+            self.address,
+            &joined.name,
+            "",
+            joined.ticket.as_deref(),
+            joined.lease.as_deref(),
+        ) {
+            Ok(connection) => {
+                let before = std::mem::replace(&mut self.lease, joined.lease);
+                self.give_back(before);
+                Ok(connection)
+            }
+            Err(error) => {
+                self.give_back(joined.lease);
+                Err(error)
+            }
         }
     }
-    Err("The connection to the server was lost.".into())
+
+    /// The seat is gone: join again as a new player, with a new sign-in and lease.
+    fn join_again(&mut self) -> Result<Connection, romevi_session::Error> {
+        let joined = self.ask().map_err(|error| {
+            tracing::warn!("the launcher could not join again: {error}");
+            romevi_session::Error::Io(std::io::Error::other("the launcher could not join"))
+        })?;
+        self.enter(joined)
+    }
+
+    /// Give a lease back to the launcher.
+    fn give_back(&self, lease: Option<String>) {
+        if let Some(lease) = lease {
+            let _ = self.link.request(self.next(), &Request::Leave { lease });
+        }
+    }
+}
+
+impl Session {
+    /// The connection to the server dropped: get back on within [`reconnect::WINDOW`], with the
+    /// notice over the game counting down, or give up and say why.
+    fn reconnect(
+        &self,
+        connection: &mut Connection,
+        seat: &mut Seat,
+        launcher_lost: &AtomicBool,
+    ) -> Result<(), String> {
+        let window = Window::new(Instant::now());
+        reconnect::show(window.deadline());
+        let result = self.get_back(connection, seat, launcher_lost, window);
+        reconnect::hide();
+        result
+    }
+
+    fn get_back(
+        &self,
+        connection: &mut Connection,
+        seat: &mut Seat,
+        launcher_lost: &AtomicBool,
+        window: Window,
+    ) -> Result<(), String> {
+        let mut way = Way::Resume;
+        loop {
+            if self.stop.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            if launcher_lost.load(Ordering::Relaxed) {
+                return Err(launcher::REQUIRED.to_string());
+            }
+            let Some(left) = window.left(Instant::now()) else {
+                tracing::warn!(
+                    "not back on the server within {} s",
+                    reconnect::WINDOW.as_secs()
+                );
+                return Err(reconnect::LOST.to_string());
+            };
+            std::thread::sleep(reconnect::RETRY_EVERY.min(left));
+            let tried = match way {
+                Way::Resume => connection.resume(),
+                Way::Join => seat.join_again().map(|joined| *connection = joined),
+            };
+            let error = match tried {
+                Ok(()) => {
+                    match way {
+                        Way::Resume => tracing::info!("took the seat back"),
+                        Way::Join => tracing::info!(
+                            "joined again as player {} (the seat was gone)",
+                            connection.player_id
+                        ),
+                    }
+                    return Ok(());
+                }
+                Err(error) => error,
+            };
+            match reconnect::after(way, &error) {
+                Next::End(reason) => return Err(reason),
+                Next::Again(next) => {
+                    if next != way {
+                        tracing::info!(
+                            "the server no longer has the seat ({error}); joining again"
+                        );
+                    } else {
+                        tracing::debug!("not back on the server yet: {error}");
+                    }
+                    way = next;
+                }
+            }
+        }
+    }
 }
 
 /// The server as `host:port`, as the launcher passes it.

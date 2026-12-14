@@ -73,8 +73,10 @@ const MAX_SYNC: usize = 64
 /// How often a push stream carries the world's clock (`romevi:world`).
 const CLOCK_EVERY: Duration = Duration::from_secs(60);
 /// How long a member's seat outlives its connection: a client whose TCP
-/// connection dropped resumes with its token within this time.
-const GRACE: Duration = Duration::from_secs(20);
+/// connection dropped resumes with its token within this time. It is the game's own reconnect
+/// window, so a game never gives up while its seat is still kept, nor finds it freed before
+/// it gives up. (A seat whose launcher lease ended is freed at once all the same.)
+const GRACE: Duration = romevi_session::RECONNECT_WINDOW;
 
 pub struct ServerOptions {
     pub listen: SocketAddr,

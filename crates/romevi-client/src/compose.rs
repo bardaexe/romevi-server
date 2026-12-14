@@ -7,6 +7,10 @@
 //! list has run. Everything page-specific is here: the texture the picture goes in, the
 //! pipeline that blends it over the frame (premultiplied alpha; SDR or HDR10), and when to draw.
 //! The picture comes from `romevi-nui.exe` through shared memory (`crate::nui`).
+//!
+//! The framework's own notice (`crate::notice`, such as the reconnect countdown) is drawn here
+//! too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
+//! host: it shows when no page exists and when the host is down.
 use std::ffi::c_void;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -100,8 +104,8 @@ float4 texel(Corner c) : SV_Target {
 "#;
 
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
-/// frames later, long after the list that used it has run.
-const VIEWS: u32 = 16;
+/// frames later, long after the list that used it has run (two a frame: the pages, the notice).
+const VIEWS: u32 = 32;
 
 struct Pipelines {
     root: ID3D12RootSignature,
@@ -131,6 +135,8 @@ struct Compose {
     /// Whether the pages are drawn: something on them shows, or one has the focus.
     showing: bool,
     pixels: Vec<u8>,
+    /// The notice's picture, and the words and panel it was drawn for.
+    notice: Option<(Texture, [String; 2], crate::notice::Panel)>,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -265,6 +271,7 @@ impl Compose {
                 texture: None,
                 showing: false,
                 pixels: Vec::new(),
+                notice: None,
             })
         }
     }
@@ -376,9 +383,14 @@ pub unsafe fn present(present: *const Present) -> bool {
     {
         return false;
     }
-    let (Some(picture), Some(hand_over)) = (crate::nui::picture(), present.keep) else {
+    let Some(hand_over) = present.keep else {
         return false;
     };
+    let picture = crate::nui::picture();
+    let notice = crate::reconnect::notice(std::time::Instant::now());
+    if picture.is_none() && notice.is_none() {
+        return false;
+    }
     // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
     let (device, list, target) = unsafe {
         (
@@ -414,19 +426,31 @@ pub unsafe fn present(present: *const Present) -> bool {
         // SAFETY: the runtime takes its own reference to a live object of ours.
         unsafe { hand_over(present.keep_context, object) };
     };
-    let focused = crate::nui::focused();
-    // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
-    // state the contract promises; what the list reads is kept until it has run.
-    unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
-        .inspect(|drawn| {
-            if *drawn {
-                DRAWN.store(frame, Ordering::Release);
-            }
-        })
-        .unwrap_or_else(|error| {
-            tracing::warn!("pages (NUI): a frame was not drawn: {error}");
-            false
-        })
+    let mut drawn = false;
+    if let Some(picture) = picture {
+        let focused = crate::nui::focused();
+        // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
+        // state the contract promises; what the list reads is kept until it has run.
+        drawn = unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
+            .inspect(|drawn| {
+                if *drawn {
+                    DRAWN.store(frame, Ordering::Release);
+                }
+            })
+            .unwrap_or_else(|error| {
+                tracing::warn!("pages (NUI): a frame was not drawn: {error}");
+                false
+            });
+    }
+    if let Some(lines) = notice {
+        // SAFETY: as above.
+        drawn |= unsafe { compose.draw_notice(device, list, target, present, lines, &keep) }
+            .unwrap_or_else(|error| {
+                tracing::warn!("the framework's notice was not drawn: {error}");
+                false
+            });
+    }
+    drawn
 }
 
 impl Compose {
@@ -466,12 +490,108 @@ impl Compose {
             }
             if let Some(read) = picture.read(&mut self.pixels) {
                 // SAFETY: the caller's contract.
-                unsafe { self.upload(device, list, read, keep)? };
+                unsafe {
+                    upload(
+                        device,
+                        list,
+                        &mut self.texture,
+                        &self.pixels,
+                        (read.width, read.height, read.sequence),
+                        keep,
+                    )?
+                };
             }
         }
-        let Some(texture) = self.texture.as_ref() else {
+        let Some(resource) = self.texture.as_ref().map(|t| t.resource.clone()) else {
             return Ok(false);
         };
+        let whole = crate::notice::Panel {
+            x: 0,
+            y: 0,
+            width: present.width,
+            height: present.height,
+        };
+        // SAFETY: the caller's contract.
+        unsafe { self.blit(device, list, target, present, &resource, whole, keep) }
+    }
+
+    /// Record the notice's draw into `list`: its picture drawn again if its words or the frame's
+    /// size changed, then blended over its panel of `target`.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`].
+    unsafe fn draw_notice(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        lines: [String; 2],
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
+        let panel = crate::notice::panel(present.width, present.height);
+        if panel.width == 0 || panel.height == 0 {
+            return Ok(false);
+        }
+        let current = self
+            .notice
+            .as_ref()
+            .is_some_and(|(_, words, made)| *words == lines && *made == panel);
+        if !current {
+            let Some(pixels) = crate::notice::paint(&lines, panel.width, panel.height) else {
+                static TOLD: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !TOLD.swap(true, Ordering::AcqRel) {
+                    tracing::warn!("the framework's notice cannot be drawn: no text from GDI");
+                }
+                return Ok(false);
+            };
+            let mut texture = self.notice.take().map(|(texture, _, _)| texture);
+            // SAFETY: the caller's contract.
+            let uploaded = unsafe {
+                upload(
+                    device,
+                    list,
+                    &mut texture,
+                    &pixels,
+                    (panel.width, panel.height, 0),
+                    keep,
+                )
+            };
+            if let Err(error) = uploaded {
+                // A list still running may read it.
+                if let Some(old) = texture {
+                    keep(old.resource.as_raw());
+                }
+                return Err(error);
+            }
+            let Some(texture) = texture else {
+                return Ok(false);
+            };
+            self.notice = Some((texture, lines, panel));
+        }
+        let Some(resource) = self.notice.as_ref().map(|(t, _, _)| t.resource.clone()) else {
+            return Ok(false);
+        };
+        // SAFETY: the caller's contract.
+        unsafe { self.blit(device, list, target, present, &resource, panel, keep) }
+    }
+
+    /// Blend `resource` (a picture in the pixel-shader-resource state) over `rect` of `target`.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`]; `rect` lies within the frame.
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn blit(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        resource: &ID3D12Resource,
+        rect: crate::notice::Panel,
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
         let format = DXGI_FORMAT(present.format as i32);
         let Some(pipeline) = self.pipelines.get(device, format) else {
             return Ok(false);
@@ -494,7 +614,7 @@ impl Compose {
                     + (slot * self.target_step) as usize,
             };
             device.CreateShaderResourceView(
-                &texture.resource,
+                resource,
                 Some(&D3D12_SHADER_RESOURCE_VIEW_DESC {
                     Format: DXGI_FORMAT_B8G8R8A8_UNORM,
                     ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
@@ -523,172 +643,175 @@ impl Compose {
             );
             list.OMSetRenderTargets(1, Some(&target_cpu), false, None);
             list.RSSetViewports(&[D3D12_VIEWPORT {
-                TopLeftX: 0.0,
-                TopLeftY: 0.0,
-                Width: present.width as f32,
-                Height: present.height as f32,
+                TopLeftX: rect.x as f32,
+                TopLeftY: rect.y as f32,
+                Width: rect.width as f32,
+                Height: rect.height as f32,
                 MinDepth: 0.0,
                 MaxDepth: 1.0,
             }]);
             list.RSSetScissorRects(&[RECT {
-                left: 0,
-                top: 0,
-                right: present.width as i32,
-                bottom: present.height as i32,
+                left: rect.x as i32,
+                top: rect.y as i32,
+                right: (rect.x + rect.width) as i32,
+                bottom: (rect.y + rect.height) as i32,
             }]);
             list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             list.DrawInstanced(3, 1, 0, 0);
         }
-        keep(texture.resource.as_raw());
+        keep(resource.as_raw());
         Ok(true)
     }
+}
 
-    /// Copy the picture in `self.pixels` into the texture (made, or made again at a new size).
-    unsafe fn upload(
-        &mut self,
-        device: &ID3D12Device,
-        list: &ID3D12GraphicsCommandList,
-        read: romevi_nui::shm::Picture,
-        keep: &dyn Fn(*mut c_void),
-    ) -> windows::core::Result<()> {
-        let (width, height) = (read.width, read.height);
-        if self
-            .texture
-            .as_ref()
-            .is_some_and(|t| (t.width, t.height) != (width, height))
-            && let Some(old) = self.texture.take()
-        {
-            // A list still running may read it.
-            keep(old.resource.as_raw());
-        }
-        let fresh = self.texture.is_none();
-        if fresh {
-            let mut made: Option<ID3D12Resource> = None;
-            // SAFETY: plain creation of a texture.
-            unsafe {
-                device.CreateCommittedResource(
-                    &D3D12_HEAP_PROPERTIES {
-                        Type: D3D12_HEAP_TYPE_DEFAULT,
-                        ..Default::default()
-                    },
-                    D3D12_HEAP_FLAG_NONE,
-                    &D3D12_RESOURCE_DESC {
-                        Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
-                        Width: u64::from(width),
-                        Height: height,
-                        DepthOrArraySize: 1,
-                        MipLevels: 1,
-                        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        SampleDesc: DXGI_SAMPLE_DESC {
-                            Count: 1,
-                            Quality: 0,
-                        },
-                        ..Default::default()
-                    },
-                    D3D12_RESOURCE_STATE_COPY_DEST,
-                    None,
-                    &mut made,
-                )?
-            };
-            self.texture = Some(Texture {
-                resource: made.ok_or_else(windows::core::Error::empty)?,
-                width,
-                height,
-                sequence: 0,
-            });
-        }
-        let Some(texture) = self.texture.as_mut() else {
-            return Ok(());
-        };
-        let row = width as usize * 4;
-        let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
-        let mut buffer: Option<ID3D12Resource> = None;
-        // SAFETY: plain creation of an upload buffer, mapped and filled within its size.
+/// Copy `pixels` (premultiplied BGRA, `width` x `height`, numbered `sequence`) into `slot`'s
+/// texture (made, or made again at a new size).
+///
+/// # Safety
+/// `list` is open on `device`; `pixels` holds the picture's rows.
+unsafe fn upload(
+    device: &ID3D12Device,
+    list: &ID3D12GraphicsCommandList,
+    slot: &mut Option<Texture>,
+    pixels: &[u8],
+    (width, height, sequence): (u32, u32, u64),
+    keep: &dyn Fn(*mut c_void),
+) -> windows::core::Result<()> {
+    if slot
+        .as_ref()
+        .is_some_and(|t| (t.width, t.height) != (width, height))
+        && let Some(old) = slot.take()
+    {
+        // A list still running may read it.
+        keep(old.resource.as_raw());
+    }
+    let fresh = slot.is_none();
+    if fresh {
+        let mut made: Option<ID3D12Resource> = None;
+        // SAFETY: plain creation of a texture.
         unsafe {
             device.CreateCommittedResource(
                 &D3D12_HEAP_PROPERTIES {
-                    Type: D3D12_HEAP_TYPE_UPLOAD,
+                    Type: D3D12_HEAP_TYPE_DEFAULT,
                     ..Default::default()
                 },
                 D3D12_HEAP_FLAG_NONE,
                 &D3D12_RESOURCE_DESC {
-                    Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                    Width: (pitch * height as usize) as u64,
-                    Height: 1,
+                    Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                    Width: u64::from(width),
+                    Height: height,
                     DepthOrArraySize: 1,
                     MipLevels: 1,
-                    Format: DXGI_FORMAT_UNKNOWN,
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
                     SampleDesc: DXGI_SAMPLE_DESC {
                         Count: 1,
                         Quality: 0,
                     },
-                    Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
                     ..Default::default()
                 },
-                D3D12_RESOURCE_STATE_GENERIC_READ,
+                D3D12_RESOURCE_STATE_COPY_DEST,
                 None,
-                &mut buffer,
-            )?;
+                &mut made,
+            )?
+        };
+        *slot = Some(Texture {
+            resource: made.ok_or_else(windows::core::Error::empty)?,
+            width,
+            height,
+            sequence: 0,
+        });
+    }
+    let Some(texture) = slot.as_mut() else {
+        return Ok(());
+    };
+    let row = width as usize * 4;
+    let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
+    let mut buffer: Option<ID3D12Resource> = None;
+    // SAFETY: plain creation of an upload buffer, mapped and filled within its size.
+    unsafe {
+        device.CreateCommittedResource(
+            &D3D12_HEAP_PROPERTIES {
+                Type: D3D12_HEAP_TYPE_UPLOAD,
+                ..Default::default()
+            },
+            D3D12_HEAP_FLAG_NONE,
+            &D3D12_RESOURCE_DESC {
+                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+                Width: (pitch * height as usize) as u64,
+                Height: 1,
+                DepthOrArraySize: 1,
+                MipLevels: 1,
+                Format: DXGI_FORMAT_UNKNOWN,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                ..Default::default()
+            },
+            D3D12_RESOURCE_STATE_GENERIC_READ,
+            None,
+            &mut buffer,
+        )?;
+    }
+    let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
+    // SAFETY: the buffer holds `pitch` bytes for each of `height` rows.
+    unsafe {
+        let mut data = std::ptr::null_mut();
+        buffer.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut data))?;
+        for (y, line) in pixels[..row * height as usize]
+            .chunks_exact(row)
+            .enumerate()
+        {
+            std::ptr::copy_nonoverlapping(line.as_ptr(), data.cast::<u8>().add(y * pitch), row);
         }
-        let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
-        // SAFETY: the buffer holds `pitch` bytes for each of `height` rows.
-        unsafe {
-            let mut data = std::ptr::null_mut();
-            buffer.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut data))?;
-            for (y, line) in self.pixels[..row * height as usize]
-                .chunks_exact(row)
-                .enumerate()
-            {
-                std::ptr::copy_nonoverlapping(line.as_ptr(), data.cast::<u8>().add(y * pitch), row);
-            }
-            buffer.Unmap(0, None);
-        }
-        let from = D3D12_TEXTURE_COPY_LOCATION {
-            // SAFETY: a borrowed pointer the location never releases.
-            pResource: unsafe { std::mem::transmute_copy(&buffer) },
-            Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
-                    Offset: 0,
-                    Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
-                        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        Width: width,
-                        Height: height,
-                        Depth: 1,
-                        RowPitch: pitch as u32,
-                    },
+        buffer.Unmap(0, None);
+    }
+    let from = D3D12_TEXTURE_COPY_LOCATION {
+        // SAFETY: a borrowed pointer the location never releases.
+        pResource: unsafe { std::mem::transmute_copy(&buffer) },
+        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
+                Offset: 0,
+                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    Width: width,
+                    Height: height,
+                    Depth: 1,
+                    RowPitch: pitch as u32,
                 },
             },
-        };
-        let to = D3D12_TEXTURE_COPY_LOCATION {
-            // SAFETY: as above.
-            pResource: unsafe { std::mem::transmute_copy(&texture.resource) },
-            Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                SubresourceIndex: 0,
-            },
-        };
-        // SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a
-        // copy destination) and holds the footprint; the buffer is kept until the list ran.
-        unsafe {
-            if !fresh {
-                list.ResourceBarrier(&[transition(
-                    &texture.resource,
-                    D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                    D3D12_RESOURCE_STATE_COPY_DEST,
-                )]);
-            }
-            list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+        },
+    };
+    let to = D3D12_TEXTURE_COPY_LOCATION {
+        // SAFETY: as above.
+        pResource: unsafe { std::mem::transmute_copy(&texture.resource) },
+        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            SubresourceIndex: 0,
+        },
+    };
+    // SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a
+    // copy destination) and holds the footprint; the buffer is kept until the list ran.
+    unsafe {
+        if !fresh {
             list.ResourceBarrier(&[transition(
                 &texture.resource,
-                D3D12_RESOURCE_STATE_COPY_DEST,
                 D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                D3D12_RESOURCE_STATE_COPY_DEST,
             )]);
         }
-        keep(buffer.as_raw());
-        texture.sequence = read.sequence;
-        Ok(())
+        list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+        list.ResourceBarrier(&[transition(
+            &texture.resource,
+            D3D12_RESOURCE_STATE_COPY_DEST,
+            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+        )]);
     }
+    keep(buffer.as_raw());
+    texture.sequence = sequence;
+    Ok(())
 }
 
 #[cfg(test)]

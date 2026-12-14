@@ -55,6 +55,31 @@ The stream ends when the seat is taken back on another connection or freed; the 
 again (at most once a second). Nothing on it is asked for, so a server cannot make the game
 send anything by pushing.
 
+### Losing the connection
+
+When the session's connection drops, the game does not close at once. For 60 seconds
+(`romevi_session::RECONNECT_WINDOW`) the session thread tries to get back on, once a second, and a
+notice over the game says "Connection to the server lost" and "Reconnecting… 42 s", counting the
+seconds left (`romevi-client/src/reconnect.rs`). The framework draws that notice itself, a dimmed
+panel in the middle of the frame with its text drawn by the system's font (`notice.rs`,
+`compose.rs`): it shows when the server has no pages and when the pages' host is down.
+
+1. It first takes its seat back with the session's token (`RESUME`): the same player id, and
+   resources hear `Player.OnLeft(…, 'reconnected')` then `Player.OnJoining`. The server keeps a
+   dropped seat for the same 60 seconds (its grace time is the game's window), so this works for
+   as long as the game tries.
+2. A seat whose launcher lease ended is freed at once (the network outage that dropped the game
+   usually ended the launcher's lease too), and a restarted server has no seats: the server
+   answers the token as unknown. The game then asks the launcher to join again (a new sign-in
+   ticket and lease, the same profile), joins as a new player, and gives the old lease back.
+3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
+   anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
+   the launcher closing end the tries at once.
+
+When the 60 seconds are over without getting back on, the game closes as below with "The
+connection to the server was lost." If a try is still under way 10 seconds after the window (a
+join the launcher is slow to answer), the game's frame closes it all the same.
+
 There is no single player and no in-game server browser: the game only ever starts into a server.
 A game that is not on its server (the join failed, or the server or the launcher was lost for
 good) does not go on alone: at its next frame it tells the launcher why
