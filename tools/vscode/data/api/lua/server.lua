@@ -1466,6 +1466,8 @@ function Player.Get(id) end
 function Player.GetByAccount(account) end
 
 ---Every player on the server, by id.
+---
+---Also at the top level of a script: a resource that starts while players are here sees them from its first line.
 ---@return Player[]
 function Player.All() end
 
@@ -1475,7 +1477,7 @@ function Player.Count() end
 
 ---A player's game reached the server's world.
 ---
----They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects.
+---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnJoining(fn) end

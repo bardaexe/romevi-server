@@ -2087,8 +2087,9 @@ Tying streams 3a to 3d together took these (they replace what the streams above 
 - 3b's `api.PlayerId(where, index, value)` took 3a's name `api.PlayerId(value)` and was never
   called: it is gone. `api.TargetId` reads a `Player` with `api.Is`.
 - `bucket:GetPlayers()` lists `Player` objects only: a game in the bucket that the resources have
-  not been told of yet (still joining) is left out. The resources are told who is here after they
-  start and at every turn of the resource worker, so a script's top level sees no players.
+  not been told of yet (still joining) is left out. The resources are told who is here at every
+  turn of the resource worker, and a resource that starts sees them from its first line (phase 5,
+  part B, below).
 - `entity:GetBucket`/`SetBucket` keep 3b's own primitives (`P.entities.bucket`, `setBucket`):
   they call the same server functions as 3c's `P.entityBucket`/`P.setEntityBucket`, which stay for
   the old globals' file and any later class. `player:GetBucket`/`SetBucket` use 3c's.
@@ -2197,6 +2198,14 @@ Phase 5, part B took these:
   gone), `not-spawned` (the player is listed but not in the server's world) and `bucket` (the
   vehicle is in another bucket). `player:LeaveVehicle` is `false` with no reason when they sit in
   none, as `ped:LeaveVehicle`.
+- A resource's scripts see the connected players from their first line: the runtime keeps the
+  list the server last gave it (`Runtime::set_players`) and hands it to each resource before its
+  scripts run, so `Player.All`, `Player.Get` and `Player.Count` find them at the top level of a
+  resource started, restarted or refreshed while they play.
+- `Player.OnJoining` does not fire for players already connected when a resource starts, alone or
+  by `refresh`: it is for a player who arrives. A script that wants those already here loops
+  `Player.All()` at its top level. (The old `playerJoining` is still handed out again on
+  `refresh`, as before, until phase 6 deletes it.)
 
 ### 8.4 What is generated
 

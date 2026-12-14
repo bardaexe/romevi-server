@@ -31,6 +31,7 @@ returns = [{ type = "Player?", doc = "Nil when nobody of this account is connect
 [[class.function]]
 name = "All"
 summary = "Every player on the server, by id."
+description = "Also at the top level of a script: a resource that starts while players are here sees them from its first line."
 returns = [{ type = "Player[]" }]
 
 [[class.function]]
@@ -254,7 +255,7 @@ reasons = ["gone", "dead", "not-spawned"]
 [[class.hook]]
 name = "OnJoining"
 summary = "A player's game reached the server's world."
-description = "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects."
+description = "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`."
 asks = false
 args = [{ name = "player", type = "Player" }]
 

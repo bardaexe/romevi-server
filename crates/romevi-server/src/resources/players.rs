@@ -23,6 +23,8 @@ use std::{
 #[cfg(test)]
 mod seat_tests;
 #[cfg(test)]
+mod start_tests;
+#[cfg(test)]
 mod tests;
 
 /// To a player's game: give its player this weapon (a `WEAPONSPEC_` key) and put it in hand.
