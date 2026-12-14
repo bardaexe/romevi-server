@@ -1,0 +1,54 @@
+[[class]]
+name = "RelationshipGroup"
+kind = "class"
+sides = ["server"]
+summary = "How groups of peds feel about each other."
+description = """
+Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies
+them. A feeling is one way: how a group feels about another, from `'companion'` (fights at its
+side) to `'hate'` (attacks it on sight).
+"""
+
+[[class.function]]
+name = "Create"
+summary = "A new group, or the one of that name."
+description = "Raises when the name is not 1 to 64 letters, digits and underscores."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "RelationshipGroup" }]
+
+[[class.function]]
+name = "Get"
+summary = "The group of that name or hash."
+params = [{ name = "name", type = "string|integer", doc = "Its name, or its 32-bit hash." }]
+returns = [{ type = "RelationshipGroup?", doc = "Nil when no resource made it (`PLAYER` is always there)." }]
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Its name."
+
+[[class.property]]
+name = "Hash"
+type = "integer"
+summary = "Its 32-bit hash, as natives want it."
+
+[[class.method]]
+name = "SetFeeling"
+summary = "How this group feels about another (one way)."
+params = [
+  { name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." },
+  { name = "feeling", type = "'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetFeeling"
+summary = "How this group feels about another."
+params = [{ name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." }]
+returns = [{ type = "string?", doc = "The feeling, or nil when none was set." }]
+
+[[class.method]]
+name = "ClearFeeling"
+summary = "Forgets how this group feels about another."
+params = [{ name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." }]
+returns = [{ type = "boolean", doc = "False when no feeling was set." }]

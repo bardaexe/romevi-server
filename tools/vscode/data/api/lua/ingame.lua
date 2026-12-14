@@ -15,6 +15,12 @@
 ---| 'taken' # Someone or something already has it: a seat, a name.
 ---| 'too-far' # It is too far away.
 
+---How `ped:PlayAnimation` plays a clip.
+---@class AnimationOptions
+---@field duration? integer Milliseconds; as long as the clip lasts if left out.
+---@field flags? integer The game's animation flags, passed as they are.
+---@field aiFlags? integer The game's flags for the animation task, passed as they are.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string
@@ -35,6 +41,28 @@
 ---@field optional? boolean
 ---@field choices? string[] The only words it takes.
 ---@field help? string
+
+---How a ped died.
+---@class PedDeath
+---@field killer? any The `Player` or `Ped` who killed it, or nil.
+---@field weapon integer The weapon's hash; 0 unknown.
+---@field bone integer The killing blow's bone tag; 0 unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
+
+---A hit that lowered a ped's health.
+---@class PedHit
+---@field attacker? any The `Player` or `Ped` who hit it, or nil.
+---@field weapon integer The weapon's hash.
+---@field damage number The health it took.
+---@field health number The health left.
+---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+
+---A car a player's game proposes to share.
+---@class VehicleProposal
+---@field model integer Its 64-bit model key.
+---@field position Vector3 Where it is.
+---@field heading number Its heading, in degrees.
 
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2

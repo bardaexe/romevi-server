@@ -1,0 +1,176 @@
+[[class]]
+name = "Entity"
+kind = "class"
+sides = ["server"]
+summary = "What vehicles, peds, objects and pickups have in common."
+description = """
+Every vehicle, ped, object and pickup is an `Entity`, so everything here works on all four.
+Players are not entities. There is one object per entity: the same entity is always the same
+object, so entities compare with `==` and work as table keys.
+
+When an entity has left the world, its properties still read; its `Get...` methods return nil,
+its `Is...` methods false, and anything that would change it returns `false, 'gone'`.
+"""
+
+[[class.function]]
+name = "Get"
+summary = "The entity with this id, as an object of its own class."
+params = [{ name = "id", type = "integer", doc = "An entity's id: 1048576 and up." }]
+returns = [{ type = "Vehicle|Ped|Object|Pickup|nil", doc = "Nil when there is none." }]
+
+[[class.function]]
+name = "All"
+summary = "Every shared entity, by id."
+returns = [{ type = "Entity[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its id, the same in every resource."
+
+[[class.property]]
+name = "Kind"
+type = "'vehicle'|'ped'|'object'|'pickup'"
+summary = "What it is."
+
+[[class.property]]
+name = "Model"
+type = "integer"
+summary = "Its 64-bit model key."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether it is still in the world."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "Delete"
+summary = "Removes it for everyone."
+returns = [{ type = "boolean", doc = "False when it was already gone." }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Where it is."
+returns = [{ type = "Vector3?" }]
+
+[[class.method]]
+name = "SetPosition"
+summary = "Puts it there in every game."
+params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetHeading"
+summary = "Its heading, in degrees."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetHeading"
+summary = "Turns it."
+params = [{ name = "heading", type = "number", doc = "Degrees, the game's heading." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetVelocity"
+summary = "Its velocity, in metres per second."
+returns = [{ type = "Vector3?" }]
+
+[[class.method]]
+name = "SetVelocity"
+summary = "Sets its velocity."
+params = [{ name = "velocity", type = "Vector3|table", doc = "Metres per second along each axis." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetSpeed"
+summary = "Its speed, in metres per second."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket it is in."
+returns = [{ type = "any", doc = "The `Bucket`; nil when the entity is gone." }]
+
+[[class.method]]
+name = "SetBucket"
+summary = "Moves it to another routing bucket."
+params = [{ name = "bucket", type = "any", doc = "A `Bucket` or its number, 0 to 4294967295." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetCreator"
+summary = "Who brought it into the world."
+description = """
+The `Player` whose game brought it in (a car they drove off in), the name of the resource that
+created it, or nil for one of the streets' own.
+"""
+returns = [{ type = "any", doc = "A `Player`, a resource's name, or nil." }]
+
+[[class.method]]
+name = "GetSimulator"
+summary = "The player whose game simulates it now."
+returns = [{ type = "any", doc = "A `Player`, or nil when no game does." }]
+
+[[class.method]]
+name = "IsFromStreets"
+summary = "Whether it came from the game's own traffic and pedestrians."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetLifetime"
+summary = "When it leaves the world by itself."
+description = """
+- `'resource'` (the default): when nobody used it or came near for the server's time, and when
+  the resource that made it stops.
+- `'creator'`: as `'resource'`, and also when the player who brought it in leaves.
+- `'forever'`: only when a resource deletes it. It stays when its resource stops, and a dead
+  ped stays in the world.
+"""
+params = [{ name = "mode", type = "'resource'|'creator'|'forever'" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.hook]]
+name = "OnCreated"
+summary = "An entity came into the world."
+description = "Made by a resource, or brought in by a player's game."
+asks = false
+args = [
+  { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
+  { name = "creator", type = "any", doc = "A `Player`, a resource's name, or nil." },
+]
+
+[[class.hook]]
+name = "OnRemoved"
+summary = "An entity left the world."
+description = """
+The object's properties still read. Why it left:
+
+- `'deleted'`: a resource deleted it;
+- `'abandoned'`: nobody used it or came near for the server's time;
+- `'owner-left'`: the player who brought it in left;
+- `'resource-stopped'`: the resource that made it stopped;
+- `'dead'`: a ped was dead for the server's time;
+- `'collected'`: a pickup that does not come back was taken;
+- `'unseen'`: one of the streets' own had nobody near it;
+- `'bucket-closed'`: its routing bucket was closed.
+"""
+asks = false
+args = [
+  { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
+  { name = "reason", type = "'deleted'|'abandoned'|'owner-left'|'resource-stopped'|'dead'|'collected'|'unseen'|'bucket-closed'" },
+]
+
+[[class.hook]]
+name = "OnSimulatorChanged"
+summary = "Another game simulates an entity now."
+asks = false
+args = [
+  { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
+  { name = "simulator", type = "any", doc = "The `Player` whose game simulates it now, or nil." },
+  { name = "previous", type = "any", doc = "The `Player` whose game did, or nil." },
+]

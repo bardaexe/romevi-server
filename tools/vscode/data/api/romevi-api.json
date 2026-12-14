@@ -27,21 +27,21 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 14,
+    "classes": 21,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 63,
+    "members": 169,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
     "principals": 7,
     "reasons": 9,
     "settings": 36,
-    "shapes": 3
+    "shapes": 7
   },
   "classes": [
     {
@@ -135,6 +135,841 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:class/Door",
+      "name": "Door",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A door of the map that the server keeps locked or unlocked for everyone.",
+      "description": "A resource names its doors; the names are its own, so two resources can each have a door called\n`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game\nwhen it stops.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Door.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its name.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Door.Add",
+          "name": "Add",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts the map's door of this model at this place under the server's lock.",
+          "description": "The door starts unlocked. Adding a name again moves that door, and unlocks it. Raises when the\nplace is off the map or the model is not one.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The door's model: its name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A point near the door."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Door",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:function/Door.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's door of that name.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Door?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:function/Door.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's doors, by name.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Door[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Door:IsLocked",
+          "name": "IsLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is locked.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:SetLocked",
+          "name": "SetLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Locks or unlocks it; every game near it applies that.",
+          "description": "",
+          "params": [
+            {
+              "name": "locked",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
+          "id": "ref:method/Door:Remove",
+          "name": "Remove",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives the door back to the game.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already removed."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/door.api.toml"
+    },
+    {
+      "id": "ref:class/Entity",
+      "name": "Entity",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "What vehicles, peds, objects and pickups have in common.",
+      "description": "Every vehicle, ped, object and pickup is an `Entity`, so everything here works on all four.\nPlayers are not entities. There is one object per entity: the same entity is always the same\nobject, so entities compare with `==` and work as table keys.\n\nWhen an entity has left the world, its properties still read; its `Get...` methods return nil,\nits `Is...` methods false, and anything that would change it returns `false, 'gone'`.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Entity.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its id, the same in every resource.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:property/Entity.Kind",
+          "name": "Kind",
+          "type": "'vehicle'|'ped'|'object'|'pickup'",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it is.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:property/Entity.Model",
+          "name": "Model",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its 64-bit model key.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Entity.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The entity with this id, as an object of its own class.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "An entity's id: 1048576 and up."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vehicle|Ped|Object|Pickup|nil",
+              "doc": "Nil when there is none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:function/Entity.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every shared entity, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Entity[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Entity:Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is still in the world.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes it for everyone.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where it is.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetPosition",
+          "name": "SetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts it there in every game.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetHeading",
+          "name": "GetHeading",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its heading, in degrees.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetHeading",
+          "name": "SetHeading",
+          "sides": [
+            "server"
+          ],
+          "summary": "Turns it.",
+          "description": "",
+          "params": [
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "Degrees, the game's heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetVelocity",
+          "name": "GetVelocity",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its velocity, in metres per second.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetVelocity",
+          "name": "SetVelocity",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its velocity.",
+          "description": "",
+          "params": [
+            {
+              "name": "velocity",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Metres per second along each axis."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetSpeed",
+          "name": "GetSpeed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its speed, in metres per second.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket it is in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "The `Bucket`; nil when the entity is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetBucket",
+          "name": "SetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves it to another routing bucket.",
+          "description": "",
+          "params": [
+            {
+              "name": "bucket",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Bucket` or its number, 0 to 4294967295."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetCreator",
+          "name": "GetCreator",
+          "sides": [
+            "server"
+          ],
+          "summary": "Who brought it into the world.",
+          "description": "The `Player` whose game brought it in (a car they drove off in), the name of the resource that\ncreated it, or nil for one of the streets' own.",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "A `Player`, a resource's name, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetSimulator",
+          "name": "GetSimulator",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player whose game simulates it now.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "A `Player`, or nil when no game does."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:IsFromStreets",
+          "name": "IsFromStreets",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it came from the game's own traffic and pedestrians.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetLifetime",
+          "name": "SetLifetime",
+          "sides": [
+            "server"
+          ],
+          "summary": "When it leaves the world by itself.",
+          "description": "- `'resource'` (the default): when nobody used it or came near for the server's time, and when\n  the resource that made it stops.\n- `'creator'`: as `'resource'`, and also when the player who brought it in leaves.\n- `'forever'`: only when a resource deletes it. It stays when its resource stops, and a dead\n  ped stays in the world.",
+          "params": [
+            {
+              "name": "mode",
+              "type": "'resource'|'creator'|'forever'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Entity.OnCreated",
+          "name": "OnCreated",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "entity",
+              "type": "Vehicle|Ped|Object|Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "creator",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Player`, a resource's name, or nil."
+            }
+          ],
+          "asks": false,
+          "summary": "An entity came into the world.",
+          "description": "Made by a resource, or brought in by a player's game.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:hook/Entity.OnRemoved",
+          "name": "OnRemoved",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "entity",
+              "type": "Vehicle|Ped|Object|Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'deleted'|'abandoned'|'owner-left'|'resource-stopped'|'dead'|'collected'|'unseen'|'bucket-closed'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "An entity left the world.",
+          "description": "The object's properties still read. Why it left:\n\n- `'deleted'`: a resource deleted it;\n- `'abandoned'`: nobody used it or came near for the server's time;\n- `'owner-left'`: the player who brought it in left;\n- `'resource-stopped'`: the resource that made it stopped;\n- `'dead'`: a ped was dead for the server's time;\n- `'collected'`: a pickup that does not come back was taken;\n- `'unseen'`: one of the streets' own had nobody near it;\n- `'bucket-closed'`: its routing bucket was closed.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:hook/Entity.OnSimulatorChanged",
+          "name": "OnSimulatorChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "entity",
+              "type": "Vehicle|Ped|Object|Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "simulator",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player` whose game simulates it now, or nil."
+            },
+            {
+              "name": "previous",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player` whose game did, or nil."
+            }
+          ],
+          "asks": false,
+          "summary": "Another game simulates an entity now.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/entity.api.toml"
     },
     {
       "id": "ref:class/Event",
@@ -440,6 +1275,1417 @@
       "defined_in": "crates/romevi-script/src/api/json.api.toml"
     },
     {
+      "id": "ref:class/Object",
+      "name": "Object",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": "Entity",
+      "global": true,
+      "summary": "A shared object: a prop every game shows in the same place.",
+      "description": "An `Entity`. A physical object is simulated by a game near it; a frozen one by nobody, and is\nexactly where the server put it. A `Pickup` is an `Object` too.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Object.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new object, exactly there.",
+          "description": "Raises when the server or the resource is at its entity limit, or the place is off the map.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where. A `Vector4`'s `w` is the heading."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Object",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:function/Object.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The object with this id: a `Pickup` for a pickup.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Object?",
+              "doc": "Nil when there is none, or it is not an object."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:function/Object.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every shared object, pickups among them, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Object[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Object:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is held in place.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:method/Object:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds it in place, or lets physics have it.",
+          "description": "",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/object.api.toml"
+    },
+    {
+      "id": "ref:class/Ped",
+      "name": "Ped",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": "Entity",
+      "global": true,
+      "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Ped.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new ped with all its health.",
+          "description": "Raises when the server or the resource is at its entity limit, or the place is off the map.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where. A `Vector4`'s `w` is the heading."
+            },
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Degrees."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Ped",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:function/Ped.CreateInVehicle",
+          "name": "CreateInVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new ped already seated.",
+          "description": "Raises when the seat is taken, the vehicle is gone, or the limit is reached.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key."
+            },
+            {
+              "name": "vehicle",
+              "type": "Vehicle|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The vehicle, or its id."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "-1 (the driver's, if left out) to 15."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Ped",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:function/Ped.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The ped with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Ped?",
+              "doc": "Nil when there is none, or it is not a ped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:function/Ped.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every shared ped, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Ped[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Ped:GetHealth",
+          "name": "GetHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its health, in the game's units.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetHealth",
+          "name": "SetHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its health; 0 kills it.",
+          "description": "At most its maximum. A kill this way is nobody's. A dead ped stays dead.",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 1000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetMaxHealth",
+          "name": "GetMaxHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its maximum health.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetMaxHealth",
+          "name": "SetMaxHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its maximum health.",
+          "description": "",
+          "params": [
+            {
+              "name": "max",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 1000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetArmour",
+          "name": "GetArmour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its armour.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetArmour",
+          "name": "SetArmour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its armour.",
+          "description": "",
+          "params": [
+            {
+              "name": "armour",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 100."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:IsDead",
+          "name": "IsDead",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is dead or dying.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:IsInvincible",
+          "name": "IsInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether hits leave its health alone.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetInvincible",
+          "name": "SetInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes hits leave its health alone, or not.",
+          "description": "",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is held in place.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds it in place, or lets it go.",
+          "description": "",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GiveWeapon",
+          "name": "GiveWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts a weapon in its hands.",
+          "description": "A ped holds one weapon: this one replaces the one before.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:RemoveWeapon",
+          "name": "RemoveWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes its weapon.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetWeapon",
+          "name": "GetWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "The hash of the weapon it holds.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when it holds none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetGroup",
+          "name": "GetGroup",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its relationship group.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "RelationshipGroup?",
+              "doc": "Nil when it has the game's own for its model."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetGroup",
+          "name": "SetGroup",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts it in a relationship group.",
+          "description": "",
+          "params": [
+            {
+              "name": "group",
+              "type": "RelationshipGroup|string",
+              "optional": false,
+              "variadic": false,
+              "doc": "A group, or a group's name: a group of that name is made when there is none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetVehicle",
+          "name": "GetVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "The vehicle it sits in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vehicle?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetSeat",
+          "name": "GetSeat",
+          "sides": [
+            "server"
+          ],
+          "summary": "The seat it sits in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:PutInVehicle",
+          "name": "PutInVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Seats it at once.",
+          "description": "",
+          "params": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The vehicle, or its id."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "-1 (the driver's, if left out) to 15."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "taken",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:StandStill",
+          "name": "StandStill",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to stand where it is.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Wander",
+          "name": "Wander",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to walk around as the streets' people do.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GoTo",
+          "name": "GoTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to go somewhere, by whatever way it finds.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "speed",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 walks (the default), 2 runs."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Follow",
+          "name": "Follow",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to follow a player, a ped or a vehicle, until another order.",
+          "description": "",
+          "params": [
+            {
+              "name": "target",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Player`, a `Ped` or a `Vehicle`, or its id."
+            },
+            {
+              "name": "distance",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Metres behind it: 1 if left out."
+            },
+            {
+              "name": "speed",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 walks (the default), 2 runs."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:FollowAtOffset",
+          "name": "FollowAtOffset",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to follow a target, keeping to an offset from it.",
+          "description": "",
+          "params": [
+            {
+              "name": "target",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Player`, a `Ped` or a `Vehicle`, or its id."
+            },
+            {
+              "name": "offset",
+              "type": "Vector3|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Metres to the target's right, ahead of it and above it."
+            },
+            {
+              "name": "speed",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 walks (the default), 2 runs."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:EnterVehicle",
+          "name": "EnterVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it into a vehicle.",
+          "description": "The seat is the ped's at once (refused when someone has it), and it gets in.",
+          "params": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The vehicle, or its id."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "-1 (the driver's, if left out) to 15."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "taken",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:LeaveVehicle",
+          "name": "LeaveVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it out of its vehicle.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it sits in none."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:PlayAnimation",
+          "name": "PlayAnimation",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to play an animation clip.",
+          "description": "By the game's dictionary and clip names, each 1 to 64 bytes.",
+          "params": [
+            {
+              "name": "dictionary",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The clip."
+            },
+            {
+              "name": "options",
+              "type": "AnimationOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Attack",
+          "name": "Attack",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to fight a player or another ped.",
+          "description": "Its game decides how it fights; the server decides what its hits do.",
+          "params": [
+            {
+              "name": "target",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Player` or a `Ped`, or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:ClearTask",
+          "name": "ClearTask",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to stop what it does.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetTask",
+          "name": "GetTask",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its task: its name, its number and whether it ended.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first\norder.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The task's name."
+            },
+            {
+              "type": "integer?",
+              "doc": "Its number."
+            },
+            {
+              "type": "boolean?",
+              "doc": "Whether it ended."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Ped.OnDamaged",
+          "name": "OnDamaged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "hit",
+              "type": "PedHit",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "The server lowered a ped's health.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:hook/Ped.OnDied",
+          "name": "OnDied",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "death",
+              "type": "PedDeath",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A ped died.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:hook/Ped.OnTaskEnded",
+          "name": "OnTaskEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "task",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The task's name, as `ped:GetTask()` gives it."
+            },
+            {
+              "name": "number",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its number, as `ped:GetTask()` gives it."
+            }
+          ],
+          "asks": false,
+          "summary": "A ped's task ended.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+    },
+    {
       "id": "ref:class/Permission",
       "name": "Permission",
       "kind": "group",
@@ -498,6 +2744,235 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/permission.api.toml"
+    },
+    {
+      "id": "ref:class/Pickup",
+      "name": "Pickup",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": "Object",
+      "global": true,
+      "summary": "An object a player takes by walking into it.",
+      "description": "An `Object`. A player in the world, alive and within 3 m of it takes it. What it gives is the\nresource's to decide, in `Pickup.OnCollected`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Pickup.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new pickup.",
+          "description": "After it is taken it is hidden and comes back after `respawnMs`; without one (or with 0) it\nleaves the world. Raises when the server or the resource is at its entity limit, or the place is\noff the map.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "respawnMs",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Milliseconds, at most a day."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Pickup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        },
+        {
+          "id": "ref:function/Pickup.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The pickup with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Pickup?",
+              "doc": "Nil when there is none, or it is not a pickup."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        },
+        {
+          "id": "ref:function/Pickup.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every pickup, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Pickup[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Pickup:IsAvailable",
+          "name": "IsAvailable",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is there to take now.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Pickup.OnPickingUp",
+          "name": "OnPickingUp",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "pickup",
+              "type": "Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player`."
+            }
+          ],
+          "asks": true,
+          "summary": "A player in the world, alive and within 3 m, claims a pickup.",
+          "description": "Return `false` to refuse: the pickup stays. One refusal is enough; every handler still runs. A\nhandler that waits before it returns has allowed.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        },
+        {
+          "id": "ref:hook/Pickup.OnCollected",
+          "name": "OnCollected",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "pickup",
+              "type": "Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player has a pickup: give them what it is for.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        },
+        {
+          "id": "ref:hook/Pickup.OnRespawned",
+          "name": "OnRespawned",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "pickup",
+              "type": "Pickup",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A pickup is back.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
     },
     {
       "id": "ref:class/Promise",
@@ -780,6 +3255,216 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+    },
+    {
+      "id": "ref:class/RelationshipGroup",
+      "name": "RelationshipGroup",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "How groups of peds feel about each other.",
+      "description": "Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies\nthem. A feeling is one way: how a group feels about another, from `'companion'` (fights at its\nside) to `'hate'` (attacks it on sight).",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/RelationshipGroup.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its name.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        },
+        {
+          "id": "ref:property/RelationshipGroup.Hash",
+          "name": "Hash",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its 32-bit hash, as natives want it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/RelationshipGroup.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new group, or the one of that name.",
+          "description": "Raises when the name is not 1 to 64 letters, digits and underscores.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "RelationshipGroup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        },
+        {
+          "id": "ref:function/RelationshipGroup.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The group of that name or hash.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its name, or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "RelationshipGroup?",
+              "doc": "Nil when no resource made it (`PLAYER` is always there)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/RelationshipGroup:SetFeeling",
+          "name": "SetFeeling",
+          "sides": [
+            "server"
+          ],
+          "summary": "How this group feels about another (one way).",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "RelationshipGroup|string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other group, or its name."
+            },
+            {
+              "name": "feeling",
+              "type": "'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        },
+        {
+          "id": "ref:method/RelationshipGroup:GetFeeling",
+          "name": "GetFeeling",
+          "sides": [
+            "server"
+          ],
+          "summary": "How this group feels about another.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "RelationshipGroup|string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other group, or its name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "The feeling, or nil when none was set."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        },
+        {
+          "id": "ref:method/RelationshipGroup:ClearFeeling",
+          "name": "ClearFeeling",
+          "sides": [
+            "server"
+          ],
+          "summary": "Forgets how this group feels about another.",
+          "description": "",
+          "params": [
+            {
+              "name": "other",
+              "type": "RelationshipGroup|string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The other group, or its name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when no feeling was set."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
     },
     {
       "id": "ref:class/Resource",
@@ -2221,9 +4906,685 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+    },
+    {
+      "id": "ref:class/Vehicle",
+      "name": "Vehicle",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": "Entity",
+      "global": true,
+      "summary": "A shared vehicle.",
+      "description": "An `Entity`. Every game within range shows it; the game of its driver simulates it. Seats are\nthe game's numbers: -1 is the driver's, 0 and up the passengers'.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Vehicle.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new vehicle.",
+          "description": "Raises when the server or the resource is at its entity limit, or the place is off the map.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where. A `Vector4`'s `w` is the heading."
+            },
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Degrees."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vehicle",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The vehicle with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Vehicle?",
+              "doc": "Nil when there is none, or it is not a vehicle."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every shared vehicle, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vehicle[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Vehicle:GetEngineHealth",
+          "name": "GetEngineHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its engine's health: the game's -4000 to 1000.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEngineHealth",
+          "name": "SetEngineHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its engine's health.",
+          "description": "",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "-4000 to 1000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetBodyHealth",
+          "name": "GetBodyHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its body's health: 0 to 1000.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetBodyHealth",
+          "name": "SetBodyHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its body's health.",
+          "description": "",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 1000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsEngineOn",
+          "name": "IsEngineOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the engine runs.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetEngineOn",
+          "name": "SetEngineOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Starts or stops the engine.",
+          "description": "",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsLocked",
+          "name": "IsLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is locked.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetLocked",
+          "name": "SetLocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Locks or unlocks it.",
+          "description": "A locked vehicle's seats are refused to anyone outside it.",
+          "params": [
+            {
+              "name": "locked",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:Destroy",
+          "name": "Destroy",
+          "sides": [
+            "server"
+          ],
+          "summary": "Wrecks it; it stays in the world as a wreck.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsDestroyed",
+          "name": "IsDestroyed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is a wreck.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetOccupant",
+          "name": "GetOccupant",
+          "sides": [
+            "server"
+          ],
+          "summary": "Who sits in a seat.",
+          "description": "",
+          "params": [
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "-1 for the driver's, 0 to 15 for the passengers'."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "A `Player`, a `Ped`, or nil for an empty seat."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Vehicle.OnProposed",
+          "name": "OnProposed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player` driving it."
+            },
+            {
+              "name": "proposal",
+              "type": "VehicleProposal",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game wants to share a car it drove off in from the streets.",
+          "description": "Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every\nhandler still runs. A handler that waits before it returns has allowed.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnEntering",
+          "name": "OnEntering",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player`."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player is about to take a seat.",
+          "description": "Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler\nthat waits before it returns has allowed.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnEntered",
+          "name": "OnEntered",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player`."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "fromSeat",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The seat they moved from inside this vehicle, or nil."
+            }
+          ],
+          "asks": false,
+          "summary": "A player sits in a seat.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnLeft",
+          "name": "OnLeft",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "The `Player`."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player left a seat.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnPedLeft",
+          "name": "OnPedLeft",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A ped left a seat.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnDestroyed",
+          "name": "OnDestroyed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle was wrecked.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     }
   ],
   "shapes": [
+    {
+      "id": "ref:shape/AnimationOptions",
+      "name": "AnimationOptions",
+      "summary": "How `ped:PlayAnimation` plays a clip.",
+      "description": "",
+      "fields": [
+        {
+          "name": "duration",
+          "type": "integer",
+          "optional": true,
+          "doc": "Milliseconds; as long as the clip lasts if left out."
+        },
+        {
+          "name": "flags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's animation flags, passed as they are."
+        },
+        {
+          "name": "aiFlags",
+          "type": "integer",
+          "optional": true,
+          "doc": "The game's flags for the animation task, passed as they are."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+    },
     {
       "id": "ref:shape/CommandFlag",
       "name": "CommandFlag",
@@ -2328,6 +5689,117 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/PedDeath",
+      "name": "PedDeath",
+      "summary": "How a ped died.",
+      "description": "",
+      "fields": [
+        {
+          "name": "killer",
+          "type": "any",
+          "optional": true,
+          "doc": "The `Player` or `Ped` who killed it, or nil."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's hash; 0 unknown."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The killing blow's bone tag; 0 unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The killing blow's body part; nil when unknown."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+    },
+    {
+      "id": "ref:shape/PedHit",
+      "name": "PedHit",
+      "summary": "A hit that lowered a ped's health.",
+      "description": "",
+      "fields": [
+        {
+          "name": "attacker",
+          "type": "any",
+          "optional": true,
+          "doc": "The `Player` or `Ped` who hit it, or nil."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's hash."
+        },
+        {
+          "name": "damage",
+          "type": "number",
+          "optional": false,
+          "doc": "The health it took."
+        },
+        {
+          "name": "health",
+          "type": "number",
+          "optional": false,
+          "doc": "The health left."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The game's tag of the bone hit (a hash of the bone's name); 0 unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The body part of that bone; nil when unknown."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+    },
+    {
+      "id": "ref:shape/VehicleProposal",
+      "name": "VehicleProposal",
+      "summary": "A car a player's game proposes to share.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its 64-bit model key."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it is."
+        },
+        {
+          "name": "heading",
+          "type": "number",
+          "optional": false,
+          "doc": "Its heading, in degrees."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     }
   ],
   "reasons": [

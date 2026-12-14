@@ -193,6 +193,7 @@ pub(super) fn install(name: &str, lua: &Lua, world: &Weak<Shared>) -> mlua::Resu
     super::peds::install(name, lua, world)?;
     super::objects::install(name, lua, world)?;
     super::buckets::install(lua, world)?;
+    super::entity_api::install(name, lua, world)?;
     Ok(())
 }
 

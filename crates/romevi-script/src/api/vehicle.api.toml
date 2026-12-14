@@ -1,0 +1,173 @@
+[[class]]
+name = "Vehicle"
+kind = "class"
+extends = "Entity"
+sides = ["server"]
+summary = "A shared vehicle."
+description = """
+An `Entity`. Every game within range shows it; the game of its driver simulates it. Seats are
+the game's numbers: -1 is the driver's, 0 and up the passengers'.
+"""
+
+[[class.function]]
+name = "Create"
+summary = "A new vehicle."
+description = """
+Raises when the server or the resource is at its entity limit, or the place is off the map.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where. A `Vector4`'s `w` is the heading." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees." },
+]
+returns = [{ type = "Vehicle" }]
+
+[[class.function]]
+name = "Get"
+summary = "The vehicle with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Vehicle?", doc = "Nil when there is none, or it is not a vehicle." }]
+
+[[class.function]]
+name = "All"
+summary = "Every shared vehicle, by id."
+returns = [{ type = "Vehicle[]" }]
+
+[[class.method]]
+name = "GetEngineHealth"
+summary = "Its engine's health: the game's -4000 to 1000."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetEngineHealth"
+summary = "Sets its engine's health."
+params = [{ name = "health", type = "number", doc = "-4000 to 1000." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetBodyHealth"
+summary = "Its body's health: 0 to 1000."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetBodyHealth"
+summary = "Sets its body's health."
+params = [{ name = "health", type = "number", doc = "0 to 1000." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsEngineOn"
+summary = "Whether the engine runs."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEngineOn"
+summary = "Starts or stops the engine."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsLocked"
+summary = "Whether it is locked."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetLocked"
+summary = "Locks or unlocks it."
+description = "A locked vehicle's seats are refused to anyone outside it."
+params = [{ name = "locked", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Destroy"
+summary = "Wrecks it; it stays in the world as a wreck."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsDestroyed"
+summary = "Whether it is a wreck."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetOccupant"
+summary = "Who sits in a seat."
+params = [{ name = "seat", type = "integer", doc = "-1 for the driver's, 0 to 15 for the passengers'." }]
+returns = [{ type = "any", doc = "A `Player`, a `Ped`, or nil for an empty seat." }]
+
+[[class.hook]]
+name = "OnProposed"
+summary = "A player's game wants to share a car it drove off in from the streets."
+description = """
+Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
+handler still runs. A handler that waits before it returns has allowed.
+"""
+asks = true
+args = [
+  { name = "player", type = "any", doc = "The `Player` driving it." },
+  { name = "proposal", type = "VehicleProposal" },
+]
+
+[[class.hook]]
+name = "OnEntering"
+summary = "A player is about to take a seat."
+description = """
+Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler
+that waits before it returns has allowed.
+"""
+asks = true
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "seat", type = "integer" },
+]
+
+[[class.hook]]
+name = "OnEntered"
+summary = "A player sits in a seat."
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "seat", type = "integer" },
+  { name = "fromSeat", type = "integer?", doc = "The seat they moved from inside this vehicle, or nil." },
+]
+
+[[class.hook]]
+name = "OnLeft"
+summary = "A player left a seat."
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "seat", type = "integer" },
+]
+
+[[class.hook]]
+name = "OnPedLeft"
+summary = "A ped left a seat."
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "ped", type = "Ped" },
+  { name = "seat", type = "integer" },
+]
+
+[[class.hook]]
+name = "OnDestroyed"
+summary = "A vehicle was wrecked."
+asks = false
+args = [{ name = "vehicle", type = "Vehicle" }]
+
+[[shape]]
+name = "VehicleProposal"
+summary = "A car a player's game proposes to share."
+fields = [
+  { name = "model", type = "integer", doc = "Its 64-bit model key." },
+  { name = "position", type = "Vector3", doc = "Where it is." },
+  { name = "heading", type = "number", doc = "Its heading, in degrees." },
+]

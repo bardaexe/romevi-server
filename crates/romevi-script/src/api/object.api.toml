@@ -1,0 +1,45 @@
+[[class]]
+name = "Object"
+kind = "class"
+extends = "Entity"
+sides = ["server"]
+summary = "A shared object: a prop every game shows in the same place."
+description = """
+An `Entity`. A physical object is simulated by a game near it; a frozen one by nobody, and is
+exactly where the server put it. A `Pickup` is an `Object` too.
+"""
+
+[[class.function]]
+name = "Create"
+summary = "A new object, exactly there."
+description = """
+Raises when the server or the resource is at its entity limit, or the place is off the map.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where. A `Vector4`'s `w` is the heading." },
+]
+returns = [{ type = "Object" }]
+
+[[class.function]]
+name = "Get"
+summary = "The object with this id: a `Pickup` for a pickup."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Object?", doc = "Nil when there is none, or it is not an object." }]
+
+[[class.function]]
+name = "All"
+summary = "Every shared object, pickups among them, by id."
+returns = [{ type = "Object[]" }]
+
+[[class.method]]
+name = "IsFrozen"
+summary = "Whether it is held in place."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFrozen"
+summary = "Holds it in place, or lets physics have it."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]

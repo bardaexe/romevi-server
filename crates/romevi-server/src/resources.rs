@@ -12,6 +12,9 @@ mod buckets;
 mod catalog;
 pub use catalog::Assets;
 pub(crate) use catalog::is_category;
+mod entity_api;
+#[cfg(test)]
+mod entity_tests;
 mod entry;
 mod host;
 pub(crate) use host::Outgoing;
@@ -273,6 +276,8 @@ impl Server {
 fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shared>) {
     let start = Instant::now();
     let mut listed: Option<Instant> = None;
+    // The entity classes' hooks, fired from the events below (entity_api.rs).
+    let mut entity_hooks = entity_api::EntityHooks::default();
     loop {
         // What the console completes and lists: after every console line, else every 2 s.
         if listed.is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
@@ -343,13 +348,15 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 Request::Events(events) => {
                     for (source, event) in events {
                         host.runtime.lifecycle(&event, source);
+                        entity_hooks.told(&mut host.runtime, Some(&server), &event, source);
                     }
                 }
                 Request::Decide(pending) => {
-                    let refused = host
-                        .runtime
-                        .lifecycle_cancellable(&pending.event(), pending.player().get());
-                    server.settle(pending, refused);
+                    let (event, player) = (pending.event(), pending.player().get());
+                    let refused = host.runtime.lifecycle_cancellable(&event, player);
+                    let allowed =
+                        entity_hooks.asked(&mut host.runtime, Some(&server), &event, player);
+                    server.settle(pending, refused || !allowed);
                 }
                 Request::Street(asked) => {
                     let mut refused = std::collections::BTreeSet::new();

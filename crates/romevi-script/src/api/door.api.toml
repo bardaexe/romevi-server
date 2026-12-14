@@ -1,0 +1,57 @@
+[[class]]
+name = "Door"
+kind = "class"
+sides = ["server"]
+summary = "A door of the map that the server keeps locked or unlocked for everyone."
+description = """
+A resource names its doors; the names are its own, so two resources can each have a door called
+`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game
+when it stops.
+"""
+
+[[class.function]]
+name = "Add"
+summary = "Puts the map's door of this model at this place under the server's lock."
+description = """
+The door starts unlocked. Adding a name again moves that door, and unlocks it. Raises when the
+place is off the map or the model is not one.
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "model", type = "string|integer", doc = "The door's model: its name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "A point near the door." },
+]
+returns = [{ type = "Door" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's door of that name."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "Door?" }]
+
+[[class.function]]
+name = "All"
+summary = "This resource's doors, by name."
+returns = [{ type = "Door[]" }]
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Its name."
+
+[[class.method]]
+name = "IsLocked"
+summary = "Whether it is locked."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetLocked"
+summary = "Locks or unlocks it; every game near it applies that."
+params = [{ name = "locked", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Remove"
+summary = "Gives the door back to the game."
+returns = [{ type = "boolean", doc = "False when it was already removed." }]
