@@ -1,8 +1,11 @@
 //! The picture, in memory the host and the game share.
 //!
-//! One writer (the host), one reader (the game). The header's sequence is odd while the host
-//! writes and changes with every picture, so the reader never shows half a picture: it reads,
-//! then checks the sequence did not move.
+//! One writer (the host), one reader (the game). The memory holds three pictures: the host
+//! writes the next one into the slot that is neither the latest nor the one before it, then
+//! makes it the latest. So the game copying the latest picture is not written over while it
+//! copies, unless its copy outlasts two of the host's pictures. A slot's sequence is odd while
+//! the host writes it and grows with every picture: the reader reads, then checks the sequence
+//! did not move.
 //!
 //! Pixels are BGRA, 8 bits each, colour premultiplied by alpha, rows top to bottom.
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -16,19 +19,34 @@ use windows::core::PCWSTR;
 /// The largest picture: 4K.
 pub const MAX_WIDTH: u32 = 3840;
 pub const MAX_HEIGHT: u32 = 2160;
-const MAGIC: u32 = 0x4955_4e52; // "RNUI"
-const HEADER: usize = 64;
+/// "RNU3": three pictures. A host and a game that disagree on the layout refuse each other.
+const MAGIC: u32 = 0x3355_4e52;
+const SLOTS: usize = 3;
+/// The header, then each slot's pixels (page-aligned).
+const HEADER: usize = 4096;
 const CAPACITY: usize = MAX_WIDTH as usize * MAX_HEIGHT as usize * 4;
+const SIZE: usize = HEADER + SLOTS * CAPACITY;
 
 #[repr(C)]
-struct Header {
-    magic: AtomicU32,
+struct Slot {
     width: AtomicU32,
     height: AtomicU32,
     /// 1 when the picture has anything to show (a pixel that is not fully transparent).
     visible: AtomicU32,
+    _spare: AtomicU32,
+    /// Odd while the host writes the slot; 0 before its first picture.
     sequence: AtomicU64,
 }
+
+#[repr(C)]
+struct Header {
+    magic: AtomicU32,
+    /// The slot of the latest picture.
+    latest: AtomicU32,
+    slots: [Slot; SLOTS],
+}
+
+const _: () = assert!(std::mem::size_of::<Header>() <= HEADER);
 
 pub struct Shared {
     handle: HANDLE,
@@ -43,15 +61,17 @@ unsafe impl Send for Shared {}
 pub struct Picture {
     pub width: u32,
     pub height: u32,
+    /// Grows with every picture.
     pub sequence: u64,
     pub visible: bool,
+    slot: usize,
 }
 
 impl Shared {
     /// Make the memory (the game does, before it starts the host). It has no name: the host
     /// is handed it when it starts ([`crate::launch`]), and nothing else can open it.
     pub fn create() -> std::io::Result<Self> {
-        let size = (HEADER + CAPACITY) as u64;
+        let size = SIZE as u64;
         // SAFETY: a pagefile-backed mapping of a fixed size, without a name.
         let handle = unsafe {
             CreateFileMappingW(
@@ -79,14 +99,16 @@ impl Shared {
         let handle = HANDLE(handle as *mut std::ffi::c_void);
         let shared = Self::map(handle)?;
         if shared.header().magic.load(Ordering::Acquire) != MAGIC {
-            return Err(std::io::Error::other("not a NUI picture"));
+            return Err(std::io::Error::other(
+                "not a NUI picture of this version (the game and the page host do not match)",
+            ));
         }
         Ok(shared)
     }
 
     fn map(handle: HANDLE) -> std::io::Result<Self> {
         // SAFETY: maps the whole section the handle names; unmapped in Drop.
-        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, HEADER + CAPACITY) };
+        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, SIZE) };
         if view.Value.is_null() {
             let error = std::io::Error::last_os_error();
             // SAFETY: the handle is ours and not used again.
@@ -102,67 +124,131 @@ impl Shared {
         unsafe { &*self.view.Value.cast::<Header>() }
     }
 
-    fn pixels(&self) -> *mut u8 {
-        // SAFETY: HEADER is inside the view.
-        unsafe { self.view.Value.cast::<u8>().add(HEADER) }
+    fn pixels(&self, slot: usize) -> *mut u8 {
+        // SAFETY: every slot's CAPACITY bytes are inside the view.
+        unsafe {
+            self.view
+                .Value
+                .cast::<u8>()
+                .add(HEADER + slot.min(SLOTS - 1) * CAPACITY)
+        }
     }
 
     /// Publish a picture (the host). `bgra` is `width * height * 4` bytes.
     pub fn write(&self, width: u32, height: u32, visible: bool, bgra: &[u8]) -> bool {
+        if bgra.len() != width as usize * height as usize * 4 {
+            return false;
+        }
+        self.write_with(width, height, |pixels| {
+            pixels.copy_from_slice(bgra);
+            Some(visible)
+        })
+    }
+
+    /// Publish a picture (the host) that `fill` puts straight into the memory: `width *
+    /// height * 4` bytes, rows top to bottom. `fill` says whether anything shows, or `None`
+    /// when it could not fill them: then the picture is an empty one (nothing shows), and
+    /// `false` comes back.
+    pub fn write_with(
+        &self,
+        width: u32,
+        height: u32,
+        fill: impl FnOnce(&mut [u8]) -> Option<bool>,
+    ) -> bool {
         let length = width as usize * height as usize * 4;
         if width == 0 || width > MAX_WIDTH || height == 0 || height > MAX_HEIGHT {
             return false;
         }
-        if bgra.len() != length {
-            return false;
-        }
         let header = self.header();
-        let sequence = header.sequence.load(Ordering::Acquire) | 1;
-        header.sequence.store(sequence, Ordering::Release);
-        // SAFETY: length <= CAPACITY by the bounds above; the reader copes with torn reads
-        // through the sequence.
-        unsafe { std::ptr::copy_nonoverlapping(bgra.as_ptr(), self.pixels(), length) };
-        header.width.store(width, Ordering::Release);
-        header.height.store(height, Ordering::Release);
-        header.visible.store(u32::from(visible), Ordering::Release);
-        header
-            .sequence
-            .store(sequence.wrapping_add(1), Ordering::Release);
-        true
+        let latest = header.latest.load(Ordering::Acquire) as usize % SLOTS;
+        // The host alone writes: the latest picture's number is the highest.
+        let last = header.slots[latest].sequence.load(Ordering::Acquire);
+        let index = (latest + 1) % SLOTS;
+        let slot = &header.slots[index];
+        slot.sequence.store(last + 1, Ordering::Release);
+        // SAFETY: length <= CAPACITY by the bounds above, inside the slot; only the host
+        // writes it, and the reader copes with torn reads through the sequence.
+        let pixels = unsafe { std::slice::from_raw_parts_mut(self.pixels(index), length) };
+        let filled = fill(pixels);
+        if filled.is_none() {
+            pixels.fill(0);
+        }
+        slot.width.store(width, Ordering::Release);
+        slot.height.store(height, Ordering::Release);
+        slot.visible
+            .store(u32::from(filled == Some(true)), Ordering::Release);
+        slot.sequence.store(last + 2, Ordering::Release);
+        header.latest.store(index as u32, Ordering::Release);
+        filled.is_some()
     }
 
-    /// The picture's state now, without its pixels. `None` while it is being written or
-    /// before the first.
+    /// The latest picture's state, without its pixels. `None` before the first.
     pub fn peek(&self) -> Option<Picture> {
         let header = self.header();
-        let sequence = header.sequence.load(Ordering::Acquire);
+        let index = header.latest.load(Ordering::Acquire) as usize % SLOTS;
+        let slot = &header.slots[index];
+        let sequence = slot.sequence.load(Ordering::Acquire);
         if sequence == 0 || sequence & 1 == 1 {
             return None;
         }
         let picture = Picture {
-            width: header.width.load(Ordering::Acquire),
-            height: header.height.load(Ordering::Acquire),
+            width: slot.width.load(Ordering::Acquire),
+            height: slot.height.load(Ordering::Acquire),
             sequence,
-            visible: header.visible.load(Ordering::Acquire) != 0,
+            visible: slot.visible.load(Ordering::Acquire) != 0,
+            slot: index,
         };
         let sane = picture.width > 0
             && picture.width <= MAX_WIDTH
             && picture.height > 0
             && picture.height <= MAX_HEIGHT;
-        (sane && header.sequence.load(Ordering::Acquire) == sequence).then_some(picture)
+        (sane && slot.sequence.load(Ordering::Acquire) == sequence).then_some(picture)
     }
 
-    /// Copy the picture into `output` (the game). `None` when there is none, it does not fit,
-    /// or the host wrote while this read: ask again next frame.
+    /// Whether `picture` is still whole in its slot.
+    fn holds(&self, picture: Picture) -> bool {
+        self.header().slots[picture.slot % SLOTS]
+            .sequence
+            .load(Ordering::Acquire)
+            == picture.sequence
+    }
+
+    /// Copy the latest picture into `output` (the game). `None` when there is none, it does
+    /// not fit, or the host wrote over it while this read: ask again next frame.
     pub fn read(&self, output: &mut [u8]) -> Option<Picture> {
         let picture = self.peek()?;
         let length = picture.width as usize * picture.height as usize * 4;
         if output.len() < length {
             return None;
         }
-        // SAFETY: length <= CAPACITY; a torn copy is discarded by the check below.
-        unsafe { std::ptr::copy_nonoverlapping(self.pixels(), output.as_mut_ptr(), length) };
-        (self.header().sequence.load(Ordering::Acquire) == picture.sequence).then_some(picture)
+        // SAFETY: length <= CAPACITY, inside the slot; a torn copy is discarded by the check
+        // below.
+        unsafe {
+            std::ptr::copy_nonoverlapping(self.pixels(picture.slot), output.as_mut_ptr(), length)
+        };
+        self.holds(picture).then_some(picture)
+    }
+
+    /// Copy the picture `expected` (as [`Self::peek`] gave it) into `output`, a row every
+    /// `pitch` bytes (the game's upload memory, laid out as its graphics card wants): one copy,
+    /// no other. `None` when it does not fit, or the host wrote over it (before or while this
+    /// read): ask again next frame.
+    pub fn read_rows(&self, expected: Picture, output: &mut [u8], pitch: usize) -> Option<()> {
+        let row = expected.width as usize * 4;
+        let height = expected.height as usize;
+        if pitch < row || output.len() < pitch * height.saturating_sub(1) + row {
+            return None;
+        }
+        if !self.holds(expected) {
+            return None;
+        }
+        let pixels = self.pixels(expected.slot);
+        for (y, line) in output.chunks_mut(pitch).take(height).enumerate() {
+            // SAFETY: row * height <= CAPACITY (the picture's bounds were checked by `peek`),
+            // inside the slot; a torn copy is discarded by the check below.
+            unsafe { std::ptr::copy_nonoverlapping(pixels.add(y * row), line.as_mut_ptr(), row) };
+        }
+        self.holds(expected).then_some(())
     }
 }
 
@@ -211,11 +297,47 @@ mod tests {
             (2, 3, true)
         );
         assert_eq!(&buffer[..pixels.len()], pixels.as_slice());
+        // Row by row into memory laid out with a wider pitch, as a graphics card wants it.
+        let mut rows = vec![0xffu8; 16 * 3];
+        game.read_rows(picture, &mut rows, 16).unwrap();
+        for y in 0..3 {
+            assert_eq!(&rows[y * 16..y * 16 + 8], &pixels[y * 8..y * 8 + 8]);
+            assert!(rows[y * 16 + 8..y * 16 + 16].iter().all(|b| *b == 0xff));
+        }
+        // Too small, or a picture that is no longer the one peeked.
+        assert!(
+            game.read_rows(picture, &mut rows[..16 * 2 + 7], 16)
+                .is_none()
+        );
+        assert!(game.read_rows(picture, &mut rows, 7).is_none());
         // Unchanged until the host writes again.
         assert_eq!(game.peek().unwrap().sequence, picture.sequence);
         assert!(host.write(1, 1, false, &[0; 4]));
         let next = game.peek().unwrap();
-        assert!(next.sequence != picture.sequence && !next.visible);
+        assert!(next.sequence > picture.sequence && !next.visible);
+        // The picture before is still whole (the host writes elsewhere) until two more come.
+        game.read_rows(picture, &mut rows, 16).unwrap();
+        assert_eq!(&rows[16..24], &pixels[8..16]);
+        assert!(host.write(1, 1, false, &[0; 4]));
+        game.read_rows(picture, &mut rows, 16).unwrap();
+        assert!(host.write(1, 1, false, &[0; 4]));
+        assert!(game.read_rows(picture, &mut rows, 16).is_none());
+        // The next one, written after it, not yet.
+        assert!(game.read_rows(next, &mut rows, 16).is_some());
+        // Filled in place; one that could not be is an empty picture.
+        assert!(host.write_with(2, 1, |pixels| {
+            pixels.copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+            Some(true)
+        }));
+        let filled = game.read(&mut buffer).unwrap();
+        assert!(filled.visible && buffer[..8] == [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert!(!host.write_with(2, 1, |pixels| {
+            pixels[0] = 9;
+            None
+        }));
+        let empty = game.read(&mut buffer).unwrap();
+        assert!(empty.sequence != filled.sequence && !empty.visible && buffer[..8] == [0; 8]);
+        assert!(!host.write_with(0, 1, |_| Some(true)));
         // Refused: the wrong length, no size, too large, a buffer too small.
         assert!(!host.write(2, 2, true, &[0; 4]));
         assert!(!host.write(0, 1, true, &[]));

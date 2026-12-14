@@ -1670,8 +1670,8 @@ Nui = {}
 ---Sends a player's page a message: its `Nui.onMessage` handler gets `data`.
 ---
 ---Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
----their fields; an API object in it is an error (send its id). A page hears messages once it has
----loaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.
+---their fields; an API object in it is an error (send its id). What is sent before the page has
+---loaded and listens waits for it, and reaches it in order once it does.
 ---
 ---**Tell a player's page their name**
 ---```lua

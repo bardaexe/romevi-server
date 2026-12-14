@@ -113,7 +113,7 @@ thread simply ends: nothing the script could do next would matter. That is one l
 | An in-game function is refused at start, naming a variable | It used a local variable of the server script. Pass the value as an argument of `fn:Run`. See [In-game functions](in-game-functions.md). |
 | The player never appears | No resource calls `player:Spawn` in `Player.OnJoining`. |
 | A hook that asks never refuses | The handler waited before it returned `false`: a handler that waits first has allowed. At `debug`, the log says `Vehicle.OnEntering: a handler waited before it answered, so it allowed`. |
-| The page shows nothing from the server | The page had not loaded yet. Have it call a callback when it is ready. See [Pages](pages.md). |
+| The page shows nothing from the server | Its code never listens: it needs `Nui.onMessage` (or a `message` listener on `window`). Messages sent before it listens wait for it. See [Pages](pages.md). |
 | Players cannot type commands | ROME VI has no chat of its own. Add a chat resource, which hears replies with `Command.OnReply`. |
 
 ## Seeing more

@@ -49,9 +49,43 @@
       });
     });
   }
+  // What the resource said before the page listened waits in the holder; the page is ready
+  // for it once its own code first listens for messages, however it does, and the page has
+  // loaded and drawn itself twice since: a page's parts often listen only once they are made
+  // (after its script first ran, and after the load), each part on its own.
+  var told = false;
+  function ready() {
+    if (told) return;
+    told = true;
+    function drawn() {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          setTimeout(function () { window.parent.postMessage({ __nui: 'ready' }, '*'); }, 50);
+        });
+      });
+    }
+    if (document.readyState === 'complete') drawn();
+    else listen.call(window, 'load', drawn);
+  }
+  var listen = window.addEventListener;
+  window.addEventListener = function (type) {
+    if (type === 'message') ready();
+    return listen.apply(this, arguments);
+  };
+  var handler = Object.getOwnPropertyDescriptor(window, 'onmessage') ||
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(window), 'onmessage');
+  if (handler && handler.set && handler.configurable !== false) {
+    Object.defineProperty(window, 'onmessage', {
+      configurable: true,
+      enumerable: true,
+      get: function () { return handler.get.call(window); },
+      set: function (fn) { if (fn) ready(); handler.set.call(window, fn); },
+    });
+  }
   function onMessage(fn) {
     if (typeof fn !== 'function') throw new TypeError('Nui.onMessage(fn): fn is a function');
     listeners.push(fn);
+    ready();
   }
   // Writable and configurable, so that a page with a `Nui` of its own still loads.
   Object.defineProperty(window, 'Nui', {
@@ -85,7 +119,8 @@
       try { element.pause(); element.removeAttribute('src'); load.call(element); } catch (error) {}
     });
   }
-  window.addEventListener('message', function (event) {
+  // Not through window.addEventListener: that tells the holder the page listens (above).
+  EventTarget.prototype.addEventListener.call(window, 'message', function (event) {
     if (event.source === window.parent && event.data && event.data.__nui === 'stop') {
       event.stopImmediatePropagation();
       silence();

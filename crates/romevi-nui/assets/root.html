@@ -14,12 +14,31 @@
 // Every resource's page is a frame over the whole screen. The host calls these.
 // A frame may run scripts and keep its storage, and nothing more: no popup, no new window, no
 // leaving for another address at the top, no download.
+// What the server says to a page before the page listens is kept, and given to it, in order,
+// once it does: the bridge in the page says so ('ready') once the page's own code listens for
+// messages and the page has loaded and been drawn. A page that never listens is told nothing.
 window.__nui = (function () {
   var frames = {}, top = 1, heard = {};
+  // At most this many messages wait for a page; past it the oldest go.
+  var WAITING = 256;
+  function deliver(name) {
+    var frame = frames[name], state = heard[name];
+    if (!frame || !state || !frame.contentWindow) return;
+    state.ready = true;
+    var waiting = state.waiting;
+    state.waiting = [];
+    for (var i = 0; i < waiting.length; i++) frame.contentWindow.postMessage(waiting[i], '*');
+  }
   window.addEventListener('message', function (event) {
-    if (!event.data || event.data.__nui !== 'pong') return;
+    var data = event.data;
+    if (!data || (data.__nui !== 'pong' && data.__nui !== 'ready')) return;
     for (var name in frames) {
-      if (frames[name].contentWindow === event.source) heard[name].pong = Date.now();
+      if (frames[name].contentWindow !== event.source) continue;
+      if (data.__nui === 'pong') {
+        heard[name].pong = Date.now();
+      } else if (!heard[name].ready) {
+        deliver(name);
+      }
     }
   });
   return {
@@ -30,8 +49,12 @@ window.__nui = (function () {
       frame.setAttribute('allowtransparency', 'true');
       frame.setAttribute('allow', 'autoplay');
       frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock');
-      var state = { added: Date.now(), loaded: false, pong: 0 };
-      frame.addEventListener('load', function () { state.loaded = true; });
+      var state = { added: Date.now(), loaded: false, pong: 0, ready: false, waiting: [] };
+      frame.addEventListener('load', function () {
+        // The page loaded again (it reloaded itself): what comes waits for it to listen again.
+        if (state.loaded) state.ready = false;
+        state.loaded = true;
+      });
       frame.src = url;
       document.body.appendChild(frame);
       frames[name] = frame;
@@ -65,8 +88,14 @@ window.__nui = (function () {
       }, 100);
     },
     message: function (name, data) {
-      var frame = frames[name];
-      if (frame && frame.contentWindow) frame.contentWindow.postMessage(data, '*');
+      var frame = frames[name], state = heard[name];
+      if (!frame || !state) return;
+      if (state.ready && frame.contentWindow) {
+        frame.contentWindow.postMessage(data, '*');
+        return;
+      }
+      if (state.waiting.length >= WAITING) state.waiting.shift();
+      state.waiting.push(data);
     },
     focus: function (name, focus, cursor) {
       var frame = frames[name];

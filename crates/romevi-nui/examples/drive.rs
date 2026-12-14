@@ -6,13 +6,17 @@
 //! cargo run -p romevi-nui --example drive -- <romevi-nui.exe> <resource folder> <page> <out.png>
 //!     [--name hud] [--size 1920x1080] [--wait 5] [--site https://cdn.example.com]...
 //!     [--message '{"action":"open"}']... [--focus] [--click 640,360] [--type hello]
-//!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload]
+//!     [--audio 0.5,false] [--pause 2] [--sessions] [--unload] [--processors 2]
+//!     [--early '{"action":"open"}']...
 //! ```
 //!
 //! Callbacks the page makes are printed and answered `{"ok":true}`. `--site` lets the page
 //! reach a site (as `ui_sites` does), `--audio` sets the pages' sound level, `--pause` waits
 //! that many seconds before the next step, `--sessions` prints the host's Windows audio
-//! sessions (state, volume, mute) and `--unload` takes the page away.
+//! sessions (state, volume, mute) and `--unload` takes the page away. `--processors` is the
+//! host's share of the processors (the game's default otherwise). `--early` sends a message
+//! right after the page, before it has loaded (the others go once it has had time to). The
+//! pictures the host made a second, and the longest wait between two, are printed at the end.
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     launch::{self, Limits, Options},
@@ -181,6 +185,8 @@ fn main() {
     };
     let (mut name, mut size, mut wait) = ("demo".to_owned(), (1920u32, 1080u32), 5u64);
     let mut sites = Vec::new();
+    let mut limits = Limits::default();
+    let mut early = Vec::new();
     // What happens, in the order given, a moment apart.
     let mut steps: Vec<Step> = Vec::new();
     let mut options = options.iter();
@@ -194,6 +200,12 @@ fn main() {
                 size = (w.parse().unwrap_or(1920), h.parse().unwrap_or(1080));
             }
             "--wait" => wait = value().parse().unwrap_or(5),
+            "--early" => early.push(
+                serde_json::from_str::<serde_json::Value>(&value()).expect("--early takes JSON"),
+            ),
+            "--processors" => {
+                limits.processors = value().parse().expect("--processors takes a number");
+            }
             "--site" => sites.push(value()),
             "--message" => steps.push(Step::Say(ToHost::Message {
                 resource: String::new(),
@@ -257,7 +269,7 @@ fn main() {
         network: !index.sites.is_empty(),
         width: size.0,
         height: size.1,
-        limits: Limits::default(),
+        limits,
         strict_handles: true,
     };
     let child = launch::start(Path::new(host), &picture, &options).expect("the host did not start");
@@ -282,6 +294,15 @@ fn main() {
             index: serde_json::to_value(&index).unwrap(),
         },
     );
+    for data in early {
+        say(
+            &mut output,
+            ToHost::Message {
+                resource: name.clone(),
+                data,
+            },
+        );
+    }
     // The options were read before the name was known.
     for step in &mut steps {
         if let Step::Say(
@@ -298,6 +319,14 @@ fn main() {
     let mut steps = steps.into_iter();
     let mut next = begin;
     let mut pictures = 0u64;
+    // Counted from when the steps begin (the page has loaded by then).
+    let mut counted: Option<Instant> = None;
+    // The longest wait between two pictures, and how many waits were over 50 ms.
+    let (mut seen, mut longest, mut long) = (None::<Instant>, Duration::ZERO, 0u32);
+    // As the game takes them: 40 frames a second, each copying the picture if it is new, row by
+    // row into memory laid out for the graphics card; a copy the host wrote over is lost.
+    let (mut frame, mut shown, mut taken, mut torn) = (Instant::now(), 0u64, 0u64, 0u64);
+    let mut upload = Vec::new();
     let mut last = 0;
     let mut alive = false;
     while Instant::now() < end {
@@ -360,9 +389,32 @@ fn main() {
             && peek.sequence != last
         {
             last = peek.sequence;
-            pictures += 1;
+            if Instant::now() >= begin {
+                counted.get_or_insert_with(Instant::now);
+                pictures += 1;
+                if let Some(at) = seen.replace(Instant::now()) {
+                    longest = longest.max(at.elapsed());
+                    long += u32::from(at.elapsed() > Duration::from_millis(50));
+                }
+            }
         }
-        std::thread::sleep(Duration::from_millis(5));
+        if frame.elapsed() >= Duration::from_millis(25) {
+            frame = Instant::now();
+            if let Some(peek) = picture.peek()
+                && peek.sequence != shown
+                && Instant::now() >= begin
+            {
+                let pitch = (peek.width as usize * 4).next_multiple_of(256);
+                upload.resize(pitch * peek.height as usize, 0);
+                if picture.read_rows(peek, &mut upload, pitch).is_some() {
+                    shown = peek.sequence;
+                    taken += 1;
+                } else {
+                    torn += 1;
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1));
     }
     let mut buffer = vec![0u8; 3840 * 2160 * 4];
     let read = (0..50).find_map(|_| {
@@ -381,9 +433,15 @@ fn main() {
                 .unwrap()
                 .write_all(&png(read.width, read.height, &buffer[..length]))
                 .unwrap();
+            let rate = counted.map_or(0.0, |at| pictures as f64 / at.elapsed().as_secs_f64());
             println!(
-                "picture {}x{} visible={} transparent={clear} opaque={solid} pictures={pictures}",
-                read.width, read.height, read.visible
+                "picture {}x{} visible={} transparent={clear} opaque={solid} pictures={pictures} \
+                 ({rate:.1} a second; longest wait {longest:?}, {long} over 50 ms); a game at 40 \
+                 frames a second took {taken} ({:.1} a second), {torn} copies lost",
+                read.width,
+                read.height,
+                read.visible,
+                taken as f64 / counted.map_or(1.0, |at| at.elapsed().as_secs_f64()),
             );
         }
         None => println!("no picture"),

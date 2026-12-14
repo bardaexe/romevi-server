@@ -134,7 +134,6 @@ struct Compose {
     texture: Option<Texture>,
     /// Whether the pages are drawn: something on them shows, or one has the focus.
     showing: bool,
-    pixels: Vec<u8>,
     /// The notice's picture, and the words and panel it was drawn for.
     notice: Option<(Texture, [String; 2], crate::notice::Panel)>,
 }
@@ -270,7 +269,6 @@ impl Compose {
                 next: 0,
                 texture: None,
                 showing: false,
-                pixels: Vec::new(),
                 notice: None,
             })
         }
@@ -484,23 +482,19 @@ impl Compose {
                 .as_ref()
                 .is_none_or(|t| t.sequence != peek.sequence)
         {
-            let length = peek.width as usize * peek.height as usize * 4;
-            if self.pixels.len() < length {
-                self.pixels.resize(length, 0);
-            }
-            if let Some(read) = picture.read(&mut self.pixels) {
-                // SAFETY: the caller's contract.
-                unsafe {
-                    upload(
-                        device,
-                        list,
-                        &mut self.texture,
-                        &self.pixels,
-                        (read.width, read.height, read.sequence),
-                        keep,
-                    )?
-                };
-            }
+            // Straight from the shared memory into the upload memory; nothing when the host
+            // wrote meanwhile (next frame tries again).
+            // SAFETY: the caller's contract.
+            unsafe {
+                upload(
+                    device,
+                    list,
+                    &mut self.texture,
+                    &mut |memory, pitch| picture.read_rows(peek, memory, pitch).is_some(),
+                    (peek.width, peek.height, peek.sequence),
+                    keep,
+                )?
+            };
         }
         let Some(resource) = self.texture.as_ref().map(|t| t.resource.clone()) else {
             return Ok(false);
@@ -553,7 +547,7 @@ impl Compose {
                     device,
                     list,
                     &mut texture,
-                    &pixels,
+                    &mut |memory, pitch| copy_rows(&pixels, panel.width, memory, pitch),
                     (panel.width, panel.height, 0),
                     keep,
                 )
@@ -664,19 +658,73 @@ impl Compose {
     }
 }
 
-/// Copy `pixels` (premultiplied BGRA, `width` x `height`, numbered `sequence`) into `slot`'s
-/// texture (made, or made again at a new size).
+/// `pixels` (premultiplied BGRA rows, `width` wide) into `memory`, a row every `pitch` bytes.
+fn copy_rows(pixels: &[u8], width: u32, memory: &mut [u8], pitch: usize) -> bool {
+    let row = width as usize * 4;
+    for (line, to) in pixels.chunks_exact(row).zip(memory.chunks_mut(pitch)) {
+        to[..row].copy_from_slice(line);
+    }
+    true
+}
+
+/// Put a picture (premultiplied BGRA, `width` x `height`, numbered `sequence`) into `slot`'s
+/// texture (made, or made again at a new size): `fill` writes its rows into the upload memory,
+/// a row every `pitch` bytes, and says `false` when it could not (then nothing changes).
 ///
 /// # Safety
-/// `list` is open on `device`; `pixels` holds the picture's rows.
+/// `list` is open on `device`.
 unsafe fn upload(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
     slot: &mut Option<Texture>,
-    pixels: &[u8],
+    fill: &mut dyn FnMut(&mut [u8], usize) -> bool,
     (width, height, sequence): (u32, u32, u64),
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
+    let row = width as usize * 4;
+    let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
+    let mut buffer: Option<ID3D12Resource> = None;
+    // SAFETY: plain creation of an upload buffer.
+    unsafe {
+        device.CreateCommittedResource(
+            &D3D12_HEAP_PROPERTIES {
+                Type: D3D12_HEAP_TYPE_UPLOAD,
+                ..Default::default()
+            },
+            D3D12_HEAP_FLAG_NONE,
+            &D3D12_RESOURCE_DESC {
+                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+                Width: (pitch * height as usize) as u64,
+                Height: 1,
+                DepthOrArraySize: 1,
+                MipLevels: 1,
+                Format: DXGI_FORMAT_UNKNOWN,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                ..Default::default()
+            },
+            D3D12_RESOURCE_STATE_GENERIC_READ,
+            None,
+            &mut buffer,
+        )?;
+    }
+    let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
+    // SAFETY: the buffer holds `pitch` bytes for each of `height` rows, mapped for the length
+    // of the fill.
+    let filled = unsafe {
+        let mut data = std::ptr::null_mut();
+        buffer.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut data))?;
+        let memory = std::slice::from_raw_parts_mut(data.cast::<u8>(), pitch * height as usize);
+        let filled = fill(memory, pitch);
+        buffer.Unmap(0, None);
+        filled
+    };
+    if !filled {
+        return Ok(());
+    }
     if slot
         .as_ref()
         .is_some_and(|t| (t.width, t.height) != (width, height))
@@ -724,49 +772,6 @@ unsafe fn upload(
     let Some(texture) = slot.as_mut() else {
         return Ok(());
     };
-    let row = width as usize * 4;
-    let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
-    let mut buffer: Option<ID3D12Resource> = None;
-    // SAFETY: plain creation of an upload buffer, mapped and filled within its size.
-    unsafe {
-        device.CreateCommittedResource(
-            &D3D12_HEAP_PROPERTIES {
-                Type: D3D12_HEAP_TYPE_UPLOAD,
-                ..Default::default()
-            },
-            D3D12_HEAP_FLAG_NONE,
-            &D3D12_RESOURCE_DESC {
-                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                Width: (pitch * height as usize) as u64,
-                Height: 1,
-                DepthOrArraySize: 1,
-                MipLevels: 1,
-                Format: DXGI_FORMAT_UNKNOWN,
-                SampleDesc: DXGI_SAMPLE_DESC {
-                    Count: 1,
-                    Quality: 0,
-                },
-                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-                ..Default::default()
-            },
-            D3D12_RESOURCE_STATE_GENERIC_READ,
-            None,
-            &mut buffer,
-        )?;
-    }
-    let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
-    // SAFETY: the buffer holds `pitch` bytes for each of `height` rows.
-    unsafe {
-        let mut data = std::ptr::null_mut();
-        buffer.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut data))?;
-        for (y, line) in pixels[..row * height as usize]
-            .chunks_exact(row)
-            .enumerate()
-        {
-            std::ptr::copy_nonoverlapping(line.as_ptr(), data.cast::<u8>().add(y * pitch), row);
-        }
-        buffer.Unmap(0, None);
-    }
     let from = D3D12_TEXTURE_COPY_LOCATION {
         // SAFETY: a borrowed pointer the location never releases.
         pResource: unsafe { std::mem::transmute_copy(&buffer) },

@@ -11,7 +11,7 @@ publish.workspace = true
 # The browser engine (Servo). Off by default: the server and the tests do not need it, and it
 # takes a long time to build. The client package builds `romevi-nui.exe` with `media`
 # (romevi-client-artifacts: scripts/package-local.ps1 and its release workflow).
-engine = ["dep:servo", "dep:dpi", "dep:http"]
+engine = ["dep:servo", "dep:dpi", "dep:http", "dep:gleam"]
 # Sound and video in pages: Servo's GStreamer backend. Needs the GStreamer SDK to build, and its
 # libraries and plugins beside the program to run (scripts/Get-GStreamer.ps1 fetches both).
 media = ["engine", "servo/media-gstreamer", "dep:gst", "dep:gst-video"]
@@ -29,6 +29,8 @@ hex.workspace = true
 servo = { version = "0.9.0", optional = true }
 dpi = { version = "0.1", optional = true }
 http = { version = "1", optional = true }
+# The engine's own OpenGL bindings, to read its picture straight into the shared memory.
+gleam = { version = "0.15", optional = true }
 # ROME VI's own GStreamer elements (`media`: H.264 by Windows, Ogg page by page), on the
 # same GStreamer bindings as Servo's.
 gst = { package = "gstreamer", version = "0.25", optional = true }

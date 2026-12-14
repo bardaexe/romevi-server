@@ -1,6 +1,7 @@
 //! The page's `Nui` object (the bridge every page is given), run in Node with a stand-in for the
 //! browser: `Nui.resource`, `Nui.call` to the page's own address with its secret,
-//! and `Nui.onMessage`. Skipped, with a note, where `node` is not installed.
+//! `Nui.onMessage`, and the word to the frame holder that the page is ready for its messages.
+//! Skipped, with a note, where `node` is not installed.
 use std::{path::PathBuf, process::Command};
 
 const BRIDGE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/bridge.js"));
@@ -12,8 +13,13 @@ globalThis.window = globalThis;
 const parent = { posted: [], postMessage(data) { this.posted.push(data); } };
 window.parent = parent;
 window.location = { href: 'https://hud.server.romevi/ui/index.html' };
-const heard = [];
-window.addEventListener = (type, fn) => { if (type === 'message') heard.push(fn); };
+const heard = [], loads = [];
+window.addEventListener = (type, fn) => {
+  if (type === 'message') heard.push(fn);
+  if (type === 'load') loads.push(fn);
+};
+globalThis.document = { readyState: 'loading' };
+globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 16);
 function deliver(data, source = parent) {
   const event = { source, data, stopImmediatePropagation() {} };
   heard.forEach((fn) => fn(event));
@@ -41,6 +47,8 @@ const AFTER: &str = r#"
 (async () => {
   assert.strictEqual(Nui.resource, 'hud');
   assert.ok(Object.isFrozen(Nui));
+  // Not ready for messages: the page's code does not listen yet.
+  assert.deepStrictEqual(parent.posted, []);
 
   // A call goes to the page's own address with its secret, its data as JSON.
   assert.deepStrictEqual(await Nui.call('buy', { item: 'water' }), { paid: true, item: 'water' });
@@ -65,6 +73,14 @@ const AFTER: &str = r#"
   assert.deepStrictEqual(again, got);
   assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }]);
   assert.throws(() => Nui.onMessage('not a function'), TypeError);
+
+  // Ready once the page listens and has loaded and drawn itself, and said once.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }]);
+  loads.forEach((fn) => fn());
+  window.addEventListener('message', () => {});
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }, { __nui: 'ready' }]);
   console.log('page ok');
 })().catch((error) => { console.error(error); process.exit(1); });
 "#;

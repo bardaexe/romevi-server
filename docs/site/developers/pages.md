@@ -108,8 +108,10 @@ Nui.call('buy', { item: 'water' })
 
 Callbacks are for what a player does (a click, a form): at most 60 a second from one player.
 
-**A page hears messages only once it has loaded.** A page that needs data at once asks for it
-with `Nui.call` when it is ready, and the server answers:
+**Messages wait for the page.** What the server sends before the page has loaded and listens
+(`Nui.onMessage`, or a `message` listener on `window`) is kept, and reaches it in order once it
+does, so a page may be sent a message the moment it is shown. A page can also ask for what it
+needs with `Nui.call` when it is ready, and the server answers:
 
 ```lua
 Nui.OnCallback('ready', function(player)
