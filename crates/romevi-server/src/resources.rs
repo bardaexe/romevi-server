@@ -343,6 +343,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 Request::Events(events) => {
                     for (source, event) in events {
                         host.runtime.lifecycle(&event, source);
+                        buckets::hooks(&mut host.runtime, &event);
                     }
                 }
                 Request::Decide(pending) => {

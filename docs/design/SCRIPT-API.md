@@ -1937,6 +1937,34 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
+Stream 3c (`Bucket`, `Storage`, `Database`) took these:
+
+- `Bucket.Get(n)` gives the same object for a number always, before the bucket opens and after it
+  closed: a bucket is its number, so closing forgets nothing of the object.
+- `Bucket.All()` lists bucket 0 too, first, then the others by number.
+- The setters (`SetPopulationEnabled`, `SetEntityLockdown`, `SetWeather`, `SetTime`,
+  `SetTimeFrozen`) return `true`; there is nothing that can be gone. `bucket:Close()` returns
+  whether the bucket was open.
+- `bucket:GetWeather()` is nil while the game chooses its own weather (a world with no weather
+  set). A weather hash is taken signed or unsigned and given unsigned, as `Hash.Of` gives it.
+- `bucket:GetPlayers()` gives `api.Player(id)`, and the id until stream 3a sets `api.Player`; its
+  reference type is `any[]` until `Player` exists, when 3a makes it `Player[]`.
+- `player:GetBucket`/`SetBucket` and `entity:GetBucket`/`SetBucket` are declared by the `Player`
+  and `Entity` classes (3a, 3b) in their own files, not with `[[extend]]` in `bucket.api.toml`:
+  extending a class that is not declared yet fails the build. `bucket.lua` gives them
+  `api.Bucket(n)`, `api.AsBucket(where, index, value)` (a `bucket` argument as its number) and the
+  primitives `P.playerBucket(id)`, `P.setPlayerBucket(id, n)`, `P.entityBucket(id)` and
+  `P.setEntityBucket(id, n)` (which returns `false, 'gone'` for no such entity).
+- `Bucket.OnClosed` is fired by the resource worker when the server's bucket-closed event reaches
+  the resources, after the old event's handlers.
+- `Database` returns at once, as 3.19 and 1.9 say: there is no promise form.
+- `Database` takes a `params` list with holes as `NULL` (the highest index counts) and booleans as
+  1 and 0; a key that is not a positive integer raises. `Database.Scalar` of a statement with no
+  columns is nil; `Database.Query` of one is an empty list. A transaction's statements share one
+  100 ms.
+- `Storage` keeps its values in the same table as the old key-value calls, so a value saved
+  before the port is still there: one that is not JSON reads as its text. A key is 1 to 128 bytes.
+
 ### 8.4 What is generated
 
 | Output | From | For |

@@ -1,0 +1,31 @@
+[[class]]
+name = "Storage"
+kind = "group"
+summary = "A resource's own small values, kept across restarts."
+description = """
+Each resource has its own keys: two resources can use the same key without meeting. The values are
+kept as JSON in the server's database (`db/framework.sqlite` in the server's folder), so they are
+there after the resource or the server restarts. Saving and reading return at once.
+
+For rows, lists that grow, or anything to search, use `Database`.
+"""
+
+[[class.function]]
+name = "Set"
+summary = "Saves a value under a key; nil removes the key."
+description = """
+A table is saved as JSON: a list stays a list, a table of names stays a table of names, and a
+vector becomes a table with `x`, `y` and `z`. An API object, a function, or a table that contains
+itself cannot be saved, and raises.
+"""
+params = [
+  { name = "key", type = "string", doc = "1 to 128 bytes." },
+  { name = "value", type = "string|number|boolean|table|nil", doc = "Up to 64 KiB as JSON. Nil removes the key." },
+]
+
+[[class.function]]
+name = "Get"
+summary = "What was saved under a key; nil when nothing is."
+description = "A table comes back as a new table with the same contents; a vector saved comes back as a table with `x`, `y` and `z`."
+params = [{ name = "key", type = "string", doc = "1 to 128 bytes." }]
+returns = [{ type = "any" }]

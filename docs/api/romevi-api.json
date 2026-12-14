@@ -27,23 +27,410 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 14,
+    "classes": 17,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 63,
+    "members": 84,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
     "principals": 7,
     "reasons": 9,
     "settings": 36,
-    "shapes": 3
+    "shapes": 4
   },
   "classes": [
+    {
+      "id": "ref:class/Bucket",
+      "name": "Bucket",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A routing bucket: a separate copy of the world.",
+      "description": "Players and entities in different buckets do not see or touch each other: each bucket has its own\nplayers, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone\nstarts; it follows the server's clock and weather and never closes.\n\nA bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an\nentity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a\nnumber every time, before it opens and after it closed. A bucket other than 0 that no player has\nbeen in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when\nnot set; 0 never).\n\nA bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps\nits own: its clock runs as the server's does, until it is set or frozen. Setting the time or the\nweather of bucket 0, freezing its clock or closing it is a mistake, and raises.\n\nWherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Bucket.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Bucket.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The bucket with this number.",
+          "description": "Always an object, the same one for a number: a bucket needs no creating.",
+          "params": [
+            {
+              "name": "number",
+              "type": "integer|Bucket",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 4294967295. A bucket gives itself."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Bucket",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:function/Bucket.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "The open buckets, by number: bucket 0 first.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Bucket[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Bucket:IsOpen",
+          "name": "IsOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it holds anything or has settings.",
+          "description": "Bucket 0 always is. A bucket that closed is not, until something opens it again.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players in it, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "any[]",
+              "doc": "The players."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetPopulationEnabled",
+          "name": "SetPopulationEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its players' streets have the game's own traffic and pedestrians.",
+          "description": "On in every bucket until a resource turns it off. Turned off, the cars and pedestrians of its\nstreets leave the world at once.",
+          "params": [
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetEntityLockdown",
+          "name": "SetEntityLockdown",
+          "sides": [
+            "server"
+          ],
+          "summary": "What its players' games may bring into the world.",
+          "description": "- `'inactive'`, the default: cars they drive off in, and their streets' population.\n- `'relaxed'`: their streets' population, but no car of their own.\n- `'strict'`: neither; only what resources make.",
+          "params": [
+            {
+              "name": "mode",
+              "type": "'inactive'|'relaxed'|'strict'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetWeather",
+          "name": "GetWeather",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its weather's hash.",
+          "description": "Nil while the game chooses its own weather. For bucket 0, the server's weather.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetWeather",
+          "name": "SetWeather",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its weather.",
+          "description": "Its players' games change to it at once. Not bucket 0, which has the server's weather.",
+          "params": [
+            {
+              "name": "weather",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetTime",
+          "name": "GetTime",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its time of day: the hour and the minute.",
+          "description": "For bucket 0, the server's.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "The hour, 0 to 23."
+            },
+            {
+              "type": "integer",
+              "doc": "The minute, 0 to 59."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetTime",
+          "name": "SetTime",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets its time of day.",
+          "description": "Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has\nthe server's time.",
+          "params": [
+            {
+              "name": "hour",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 23."
+            },
+            {
+              "name": "minute",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 59."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetTimeFrozen",
+          "name": "SetTimeFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops or starts its clock.",
+          "description": "Stopped, its time stays where it is now until it is set or started again. Not bucket 0.",
+          "params": [
+            {
+              "name": "frozen",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True stops it; false starts it again."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:Close",
+          "name": "Close",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves its players to bucket 0, removes its entities and forgets its settings.",
+          "description": "Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and\nobjects leave the world. Its population, lockdown, time and weather are forgotten: if it opens\nagain, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "Whether it was open."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Bucket.OnClosed",
+          "name": "OnClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "bucket",
+              "type": "Bucket",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A bucket was closed.",
+          "description": "By `bucket:Close()`, or on its own when no player was in it for the server's idle time. Its\nplayers are in bucket 0 already and its entities are gone.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+    },
     {
       "id": "ref:class/Command",
       "name": "Command",
@@ -135,6 +522,207 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:class/Database",
+      "name": "Database",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "SQL on the server's SQLite database.",
+      "description": "The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:\nname your tables after your resource (`bank_accounts`) so they do not meet another's.\n\nEvery call returns at once, with its result: there is no callback and nothing to await. Values go\nin through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself.\n\n- SQL is up to 64 KiB.\n- A statement has 100 ms; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- Attaching another database, pragmas and loading extensions are refused.\n- An SQL error raises, with SQLite's message. `pcall` catches it.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Database.Query",
+          "name": "Query",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs a query; its rows.",
+          "description": "Each row is a table by column name; a column that is `NULL` is nil.",
+          "params": [
+            {
+              "name": "sql",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "A statement, with `?` for each value."
+            },
+            {
+              "name": "params",
+              "type": "any[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "The values for the `?`s, in order."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table[]",
+              "doc": "The rows; an empty list when there are none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Scalar",
+          "name": "Scalar",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs a query; the first column of its first row.",
+          "description": "",
+          "params": [
+            {
+              "name": "sql",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "A statement, with `?` for each value."
+            },
+            {
+              "name": "params",
+              "type": "any[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "The values for the `?`s, in order."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Nil when there is no row, or the value is `NULL`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Insert",
+          "name": "Insert",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs an insert; the new row's id.",
+          "description": "",
+          "params": [
+            {
+              "name": "sql",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "An `INSERT`, with `?` for each value."
+            },
+            {
+              "name": "params",
+              "type": "any[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "The values for the `?`s, in order."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "The `rowid` of the row it made."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Execute",
+          "name": "Execute",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs any other statement; how many rows it changed.",
+          "description": "For `UPDATE`, `DELETE` and the statements that make tables and indexes (which change none).",
+          "params": [
+            {
+              "name": "sql",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "A statement, with `?` for each value."
+            },
+            {
+              "name": "params",
+              "type": "any[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "The values for the `?`s, in order."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Transaction",
+          "name": "Transaction",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs statements together: all of them, or none.",
+          "description": "Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the\nerror. They share one 100 ms.",
+          "params": [
+            {
+              "name": "statements",
+              "type": "DatabaseStatement[]",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/database.api.toml"
     },
     {
       "id": "ref:class/Event",
@@ -1074,6 +1662,91 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/server.api.toml"
+    },
+    {
+      "id": "ref:class/Storage",
+      "name": "Storage",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A resource's own small values, kept across restarts.",
+      "description": "Each resource has its own keys: two resources can use the same key without meeting. The values are\nkept as JSON in the server's database (`db/framework.sqlite` in the server's folder), so they are\nthere after the resource or the server restarts. Saving and reading return at once.\n\nFor rows, lists that grow, or anything to search, use `Database`.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Storage.Set",
+          "name": "Set",
+          "sides": [
+            "server"
+          ],
+          "summary": "Saves a value under a key; nil removes the key.",
+          "description": "A table is saved as JSON: a list stays a list, a table of names stays a table of names, and a\nvector becomes a table with `x`, `y` and `z`. An API object, a function, or a table that contains\nitself cannot be saved, and raises.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            },
+            {
+              "name": "value",
+              "type": "string|number|boolean|table|nil",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 64 KiB as JSON. Nil removes the key."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/storage.api.toml"
+        },
+        {
+          "id": "ref:function/Storage.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "What was saved under a key; nil when nothing is.",
+          "description": "A table comes back as a new table with the same contents; a vector saved comes back as a table with `x`, `y` and `z`.",
+          "params": [
+            {
+              "name": "key",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 128 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/storage.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/storage.api.toml"
     },
     {
       "id": "ref:class/Thread",
@@ -2328,6 +3001,29 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/DatabaseStatement",
+      "name": "DatabaseStatement",
+      "summary": "One statement of `Database.Transaction`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "sql",
+          "type": "string",
+          "optional": false,
+          "doc": "The statement, with `?` for each value."
+        },
+        {
+          "name": "params",
+          "type": "any[]",
+          "optional": true,
+          "doc": "The values for the `?`s, in order."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/database.api.toml"
     }
   ],
   "reasons": [
