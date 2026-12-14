@@ -1,6 +1,7 @@
 [[class]]
 name = "Vector2"
 kind = "value"
+sides = ["server", "ingame"]
 summary = "2 numbers: x, y."
 description = """
 A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
@@ -56,6 +57,7 @@ returns = [{ type = "number" }, { type = "number" }]
 [[class]]
 name = "Vector3"
 kind = "value"
+sides = ["server", "ingame"]
 summary = "3 numbers: x, y, z."
 description = """
 A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
@@ -127,6 +129,7 @@ returns = [{ type = "number" }, { type = "number" }, { type = "number" }]
 [[class]]
 name = "Vector4"
 kind = "value"
+sides = ["server", "ingame"]
 summary = "4 numbers: x, y, z, w."
 description = """
 A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never

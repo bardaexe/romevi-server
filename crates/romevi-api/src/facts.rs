@@ -56,7 +56,13 @@ impl Facts {
             .to_owned();
         let (server, classes) = server::script_surface()?;
         Ok(Self {
-            records: BTreeMap::from([("server", classes), ("ingame", Vec::new())]),
+            records: BTreeMap::from([
+                ("server", classes),
+                (
+                    "ingame",
+                    surface::in_game_records().map_err(|e| anyhow::anyhow!("{e}"))?,
+                ),
+            ]),
             server,
             ingame: lua(surface::in_game())?,
             legacy: lua(surface::legacy_client())?,

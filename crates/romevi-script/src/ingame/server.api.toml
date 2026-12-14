@@ -1,50 +1,13 @@
 # In-game functions from the server script's side, from server.rs (its Lua prelude). What the
 # functions find in the game is in game.api.toml. Checked against the code by crates/romevi-api.
 
-[[function]]
-name = "InGameFunction"
-summary = "Defines Lua that runs in players' games when the server says so; returns its handle."
-description = """
-For what must happen in the player's game, frame by frame: a HUD, a marker, a key. Only while the
-resource loads (at the top of a server script), and only a function written in the resource's
-scripts: its text is what the game gets. One that uses a local variable of the server script is
-refused when the resource starts, naming the variable: pass values to `run` instead. It runs like
-a thread there (loop with `Wait`), with natives, keys, the resource's page, `Report` and
-`OnMessage`, and nothing else: no events, files or network. A resource defines at most 256 (1 MiB
-of text together, 64 KiB each).
-"""
-params = [
-  { name = "fn", type = "fun(...: any): any", doc = "What runs in the game, with the arguments `run` is given." },
-]
-returns = [{ type = "InGameFunction" }]
-since = "protocol 13"
-see = ["ref:old_class/InGameFunction", "ref:old_class/Task"]
-examples = [
-  { title = "A HUD fed by an in-game function", lua = '''
-local Hud = InGameFunction(function(every)
-    local last
-    while true do
-        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())
-        if health ~= last then
-            last = health
-            SendNUIMessage({ action = 'health', value = health })
-        end
-        Wait(every)
-    end
-end)
-
-AddEventHandler('romevi:playerSpawned', function()
-    Hud:run(source, 250)
-end)
-''' },
-]
-
 [[old_class]]
 name = "InGameFunction"
 summary = "What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`."
 description = """
-Calling it directly is an error. Inside another in-game function of the same resource it is
-called by the global name that holds it on the server.
+The old way to run an in-game function, kept until the old API is deleted: `fn:Run(player, ...)`
+and `fn:RunForAll(...)` are the new one. Calling it directly is an error. Inside another in-game
+function of the same resource it is called by the global name that holds it on the server.
 """
 
 [[function]]

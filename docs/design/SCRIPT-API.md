@@ -1970,6 +1970,43 @@ Stream 3e (natives) took these:
   `player.Id` only (a player is there while their game is ready for in-game functions). The
   merge takes 3a's files of the same names.
 
+Stream 3f (in-game functions) took these:
+
+- `InGameFunction` is a class global. The old `fn:run(player, ...)` still works on its objects
+  (through `missing`) until the old API is deleted; the old prelude no longer defines the global
+  when the class did, and names the new objects too.
+- A run of `fn:Run` or `fn:RunForAll` has bit 62 set in its id. The game then hands the function
+  the new API's values (`Vector3`, handles) and takes its results and reports the same way; the
+  packets do not change. ROME VI's own functions (`player:Preload`, `player:DisableControls`, the
+  key watchers) keep the old values, but their tasks are the new API's.
+- Every run the new API started settles through its `Task`. A run for a player who is not in the
+  server, a player who leaves, and a resource that stops reject the task, and a thread awaiting
+  it ends quietly (`task:Await` raises the quiet marker; `task:Then`'s second function gets the
+  reason). A failure in the game rejects it with the game's message and is also on the console.
+- `task:OnReport` and `group:OnReport` handlers run as threads that may wait. A run's reports
+  reach the server before its end: the game sends a run's reports ahead of its result in the
+  same frame (the old API's runs gain this too).
+- `task:Cancel()` and `group:Cancel()` return false when there was nothing to stop.
+  `group:GetTask(player)` gives the same `Task` each time while the run goes on.
+- `Key.OnPressed` and `Key.OnReleased` start one watcher per key and resource (ROME VI's
+  `romevi:keys`, for everyone) at the first handler; it runs until the resource stops, even when
+  every handler is removed.
+- In a game the class helper runs `class.lua`, `handler.lua`, `hash.lua`, `json.lua`,
+  `vectors.lua` and `ingame/api.lua`, and its record is the reference's `ingame` side. The old
+  in-game globals stay beside them. `Timer` is a class there too, with only `Timer.Now`, so that
+  both sides declare the same kind.
+- In a game `Server.OnMessage(fn)` registers for the running function only; its handlers go when
+  the run ends and cannot wait. `Nui.OnCallback(name, fn)`: the first handler's return value is
+  the answer; it cannot wait. Both return a `Handler`.
+- The in-game `Nui` is described in `ingame/nui.api.toml` as a class of the `ingame` side. When
+  stream 3d's `Nui` arrives, that file becomes an `[[extend]]` of it, and 3d's class gains the
+  `ingame` side.
+- Outside their own files, streams 3e and 3f touched `romevi-client/src/scripts.rs` (an in-game
+  run's API objects are found before the run starts), `classes.rs`, `class.lua`, `failure.rs`,
+  `runtime.rs`, `surface.rs`, the phase-2 class files' tomls (their in-game members),
+  `manifest.api.toml` (a link), and `romevi-api`'s `facts.rs`, `model.rs`, `classes.rs` and
+  `luals.rs`.
+
 ### 8.4 What is generated
 
 | Output | From | For |

@@ -20,6 +20,12 @@
 //! `Report(data)`, and the resource's other in-game functions by the globals that hold them.
 //! Nothing else: no events, no files, no network, nothing of another resource.
 //!
+//! The scripting API (docs/design/SCRIPT-API.md, 5) is beside this until the old one is deleted:
+//! on the server `InGameFunction(fn)` is a class (`api/ingamefunction.lua`) whose `fn:Run` and
+//! `fn:RunForAll` give a `Task` and a `TaskGroup`; in the game the class helper runs too, with
+//! `ingame/api.lua` (`Native`, `Thread.Wait`, `Key`, `Nui`, `Server.Report`...). A run of
+//! `fn:Run` carries [`MODERN`] in its id, so the game hands it the new API's values.
+//!
 //! The packets are `fn.*` of `romevi_session::packet` (protocol 13).
 
 pub(crate) mod dump;

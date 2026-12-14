@@ -1,6 +1,7 @@
 [[class]]
 name = "Handler"
 kind = "class"
+sides = ["server", "ingame"]
 summary = "What registering a hook or an event handler returns."
 description = """
 A resource's handlers go when it stops. A resource has at most 256.

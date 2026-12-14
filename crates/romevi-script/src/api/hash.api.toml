@@ -1,6 +1,7 @@
 [[class]]
 name = "Hash"
 kind = "group"
+sides = ["server", "ingame"]
 summary = "The game's numbers for names."
 
 [[class.function]]

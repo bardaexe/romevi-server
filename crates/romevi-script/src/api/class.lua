@@ -400,6 +400,20 @@ function api.Unlisten(handler)
     return true
 end
 
+-- Take every handler of hook `id` off (an in-game run's Server.OnMessage handlers when it ends).
+function api.UnlistenAll(id)
+    local found = hooks[id]
+    if not found then return end
+    for _, entry in ipairs(found.entries) do
+        if not entry.removed then
+            entry.removed = true
+            count = count - 1
+            P.listen(id, -1)
+        end
+    end
+    hooks[id] = nil
+end
+
 function Builder:Hook(name, options)
     self:add('hooks', name)
     options = options or {}

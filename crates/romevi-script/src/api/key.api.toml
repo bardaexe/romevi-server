@@ -1,0 +1,52 @@
+[[class]]
+name = "Key"
+kind = "group"
+sides = ["server", "ingame"]
+summary = "The keys of a player's keyboard and mouse."
+description = """
+A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
+`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
+(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard
+or the game is not in front.
+
+On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
+in the game of each player who joins later. In an in-game function, `Key.IsDown`,
+`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+"""
+
+[[class.hook]]
+name = "OnPressed"
+side = "server"
+summary = "A player pressed the key."
+asks = false
+params = [{ name = "key", type = "string|integer", doc = "The key." }]
+args = [{ name = "player", type = "Player", doc = "Who pressed it." }]
+
+[[class.hook]]
+name = "OnReleased"
+side = "server"
+summary = "A player let the key go."
+asks = false
+params = [{ name = "key", type = "string|integer", doc = "The key." }]
+args = [{ name = "player", type = "Player", doc = "Who let it go." }]
+
+[[class.function]]
+name = "IsDown"
+side = "ingame"
+summary = "Whether the key is held now."
+params = [{ name = "key", type = "string|integer", doc = "The key." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "WasPressed"
+side = "ingame"
+summary = "Whether the key went down since the frame before."
+params = [{ name = "key", type = "string|integer", doc = "The key." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "WasReleased"
+side = "ingame"
+summary = "Whether the key went up since the frame before."
+params = [{ name = "key", type = "string|integer", doc = "The key." }]
+returns = [{ type = "boolean" }]

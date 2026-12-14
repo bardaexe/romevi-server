@@ -1,6 +1,7 @@
 [[class]]
 name = "Resource"
 kind = "group"
+sides = ["server", "ingame"]
 summary = "This resource, and its dealings with the others."
 description = """
 Exports are called with a dot, with no `self` and no resource name. Arguments and results cross
@@ -8,6 +9,8 @@ between the two resources: numbers, strings, booleans, vectors and tables are co
 can be called back, and promises arrive as promises of the other side. An export runs in the
 caller's thread, so it may wait, and the caller waits with it. Name the resources you import
 under `dependencies` in the manifest so they start first.
+
+In an in-game function only `Resource.Name` is there.
 """
 
 [[class.property]]
@@ -17,12 +20,14 @@ summary = "This resource's name."
 
 [[class.function]]
 name = "LoadFile"
+side = "server"
 summary = "The text of one of this resource's own files."
 params = [{ name = "path", type = "string", doc = "From the resource's folder: `data/items.json`." }]
 returns = [{ type = "string?", doc = "Nil when there is none." }]
 
 [[class.function]]
 name = "Export"
+side = "server"
 summary = "Offers a function to other resources."
 description = "At most 128."
 params = [
@@ -32,6 +37,7 @@ params = [
 
 [[class.function]]
 name = "Import"
+side = "server"
 summary = "Another resource's exports, as a table of functions."
 description = """
 Raises when the resource is not running; calling an export of a resource that has stopped since
@@ -42,18 +48,21 @@ returns = [{ type = "table<string, function>" }]
 
 [[class.function]]
 name = "IsAllowed"
+side = "server"
 summary = "Whether this resource (`resource.<name>`) is allowed an ACE object."
 params = [{ name = "object", type = "string" }]
 returns = [{ type = "boolean" }]
 
 [[class.hook]]
 name = "OnStarted"
+side = "server"
 summary = "A resource started, this one included."
 asks = false
 args = [{ name = "name", type = "string" }]
 
 [[class.hook]]
 name = "OnStopping"
+side = "server"
 summary = "A resource is stopping, this one included."
 description = "The handler cannot wait."
 asks = false

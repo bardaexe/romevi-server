@@ -96,8 +96,15 @@ impl World {
                     resource,
                     task,
                     function,
-                    args,
-                } => self.game.run(&resource, task, &function, args),
+                    mut args,
+                } => {
+                    // As the client does: API objects become this game's handles; player 1's
+                    // ped is entity 7, and the game has no shared entity.
+                    romevi_session::natives::resolve_arguments(&mut args, &|_| None, &|player| {
+                        (player == 1).then_some(7)
+                    });
+                    self.game.run(&resource, task, &function, args)
+                }
                 Outbound::Send {
                     player: 1,
                     resource,
@@ -432,4 +439,204 @@ fn the_built_in_preload_and_controls_call_their_natives() {
     // Every frame until it was cancelled, and not after.
     assert!((1..8).contains(&disabled), "{disabled}");
     assert!(world.game.spaces["hud"].runs.is_empty());
+}
+
+#[test]
+fn the_scripting_api_runs_a_function_with_natives_vectors_and_a_player_as_its_ped() {
+    let mut world = World::new(
+        r#"
+        local Health = InGameFunction(function(player, extra, at)
+            local ped = Native.Player.PLAYER_PED_ID()
+            Thread.Wait(0)
+            local health = Native.Entity.GET_ENTITY_HEALTH(player)
+            Server.Report({ at = at + Vector3(0, 0, 1), same = ped == player, missing = extra.gone == nil })
+            return health + extra.add, at, Resource.Name, Timer.Now() > 0, Key.IsDown('E'), Json.Encode({ 1 })
+        end)
+        local Leaky = InGameFunction(function() return Native.Player.PLAYER_PED_ID() end)
+        local Wrong = InGameFunction(function() return Native.Ped.SET_PED_ARMOR(0, 1) end)
+        Timer.After(0, function()
+            local player = Player.Get(1)
+            local task = Health:Run(player, player, { add = 50 }, Vector3(1, 2, 3))
+            task:OnReport(function(data)
+                Thread.Wait(10)
+                Reported = data
+            end)
+            Result, Where, Name, Ticking, Down, Encoded = task:Await()
+            Owner = task.Player == player and task:GetState()
+            Leak = select(2, pcall(function() return Leaky:Run(player):Await() end))
+            Mistake = select(2, pcall(function() return Wrong:Run(1):Await() end))
+            Reserved = select(2, pcall(function() return Health:Run(player, { ['romevi:player'] = 1 }) end))
+        end)
+        "#,
+    );
+    world.frames(12);
+    // The two runs that failed in the game are on the console; nothing else is.
+    let errors = world.errors();
+    assert_eq!(errors.len(), 2, "{errors:?} {:?}", world.logs);
+    assert_eq!(world.global::<i64>("Result"), 200);
+    let lua = &world.server.resources["hud"].vm.lua;
+    let check = |code: &str| {
+        assert!(lua.load(code).eval::<bool>().unwrap(), "{code}");
+    };
+    check("return Where == Vector3(1, 2, 3)");
+    check("return Reported.at == Vector3(1, 2, 4) and Reported.same and Reported.missing");
+    check("return Name == 'hud' and Ticking and Down == false and Encoded == '[1]'");
+    check("return Owner == 'resolved'");
+    let leak: String = world.global("Leak");
+    assert!(
+        leak.contains("a handle means nothing outside this game"),
+        "{leak}"
+    );
+    let mistake: String = world.global("Mistake");
+    assert!(
+        mistake.contains(
+            "hud/server.lua:10: Native.Ped has no SET_PED_ARMOR. Did you mean SET_PED_ARMOUR?"
+        ),
+        "{mistake}"
+    );
+    let reserved: String = world.global("Reserved");
+    assert!(
+        reserved.contains("'romevi:player' is ROME VI's own"),
+        "{reserved}"
+    );
+    // The player arrived as their ped: the native got the game's entity 7.
+    let calls = world.natives.calls.lock().unwrap().clone();
+    assert!(calls.contains(&(
+        "GET_ENTITY_HEALTH".to_owned(),
+        vec![json!(format!("{:032X}", 7))]
+    )));
+}
+
+#[test]
+fn the_scripting_api_s_groups_messages_reports_and_key_hooks() {
+    let mut world = World::new(
+        r#"
+        local Counter = InGameFunction(function(step)
+            local total = 0
+            Server.OnMessage(function(data) total = total + data.add * step end)
+            while true do
+                if total >= 3 then
+                    Server.Report({ total = total })
+                    total = 0
+                end
+                Thread.Wait(0)
+            end
+        end)
+        Reports = {}
+        Group = Counter:RunForAll(1)
+        Group:OnReport(function(player, data) Reports[#Reports + 1] = player.Id * 100 + data.total end)
+        Pressed, Released = 0, 0
+        Key.OnPressed('E', function(player)
+            Thread.Wait(5)
+            Pressed = Pressed + player.Id
+        end)
+        Key.OnReleased(0x45, function(player) Released = Released + player.Id end)
+        Timer.After(30, function()
+            Group:Send({ add = 2 })
+            Thread.Wait(50)
+            Group:GetTask(Player.Get(1)):Send({ add = 1 })
+            Thread.Wait(50)
+            Cancelled = { Group:Cancel(), Group:Cancel(), Group:GetTask(1) == nil }
+        end)
+        "#,
+    );
+    world.frames(4);
+    let press = |held: &[u32], pressed: &[u32], released: &[u32]| Keys {
+        held: held.to_vec(),
+        pressed: pressed.to_vec(),
+        released: released.to_vec(),
+    };
+    world.frame(press(&[0x45], &[0x45], &[]));
+    world.frame(press(&[], &[], &[0x45]));
+    world.frames(16);
+    let reports: Vec<i64> = world.global("Reports");
+    assert_eq!(reports, [103]);
+    assert_eq!(world.global::<i64>("Pressed"), 1);
+    assert_eq!(world.global::<i64>("Released"), 1);
+    let cancelled: Vec<bool> = world.global("Cancelled");
+    assert_eq!(cancelled, [true, false, true]);
+    // Only the key's watcher is left in the game.
+    assert_eq!(world.game.spaces["hud"].runs.len(), 1);
+    assert!(world.errors().is_empty());
+}
+
+#[test]
+fn the_scripting_api_s_own_functions_preload_and_disable_controls() {
+    let mut world = World::new(
+        r#"
+        Timer.After(0, function()
+            local player = Player.Get(1)
+            Loaded = { player:Preload({ models = { 'airbus' } }):Await() }
+            local controls = player:DisableControls({ 'INPUT_ATTACK' })
+            Thread.Wait(40)
+            Stopped = { controls:Cancel(), controls:Cancel(), controls:GetState() }
+            Wrong = select(2, pcall(function() return player:Preload({ model = 'adder' }) end))
+        end)
+        "#,
+    );
+    world.frames(10);
+    let errors = world.errors();
+    assert!(errors.is_empty(), "{errors:?} {:?}", world.logs);
+    let loaded: Vec<bool> = world.global("Loaded");
+    assert_eq!(loaded, [true]);
+    let lua = &world.server.resources["hud"].vm.lua;
+    assert!(
+        lua.load("return Stopped[1] == true and Stopped[2] == false and Stopped[3] == 'rejected'")
+            .eval::<bool>()
+            .unwrap()
+    );
+    let wrong: String = world.global("Wrong");
+    assert!(wrong.contains("has no field 'model'"), "{wrong}");
+    let calls = world.natives.calls.lock().unwrap().clone();
+    assert!(
+        calls
+            .iter()
+            .any(|(name, _)| name == "DISABLE_CONTROL_ACTION")
+    );
+    assert!(world.game.spaces["hud"].runs.is_empty());
+}
+
+#[test]
+fn the_scripting_api_s_page_and_keys_inside_a_function() {
+    let mut world = World::new(
+        r#"
+        local Menu = InGameFunction(function()
+            Nui.OnCallback('close', function(data) return { closed = data.why, at = Vector2(1, 2) } end)
+            Nui.Send({ open = true })
+            Nui.SetFocus(true, true)
+            while not Key.WasPressed('E') do Thread.Wait(0) end
+            local bad = pcall(Key.IsDown, 'NOPE')
+            return Key.IsDown('e'), Key.WasReleased('E'), bad
+        end)
+        Timer.After(0, function() Keys = { Menu:Run(1):Await() } end)
+        "#,
+    );
+    world.frames(3);
+    assert!(world.pages.contains(&Page::Message {
+        resource: "hud".into(),
+        data: json!({"open": true}),
+    }));
+    assert!(world.pages.contains(&Page::Focus {
+        resource: "hud".into(),
+        focus: true,
+        cursor: true,
+    }));
+    assert!(world.game.takes("hud", "close"));
+    world
+        .game
+        .callback("hud", "close", 4, &json!({"why": "done"}));
+    assert!(world.game.take().pages.contains(&Page::Reply {
+        id: 4,
+        status: 200,
+        body: json!({"closed": "done", "at": {"x": 1.0, "y": 2.0}}),
+    }));
+    world.frame(Keys {
+        held: vec![0x45],
+        pressed: vec![0x45],
+        released: vec![],
+    });
+    world.frames(3);
+    let keys: Vec<bool> = world.global("Keys");
+    assert_eq!(keys, [true, false, false]);
+    assert!(world.errors().is_empty());
 }

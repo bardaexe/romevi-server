@@ -17,12 +17,12 @@
 -- For the other files: api.NativeOut(value) is the kind of an Out marker (nil when it is not
 -- one); api.Handle(player, guid) and api.HandleOf(value) make and read handles.
 local api, P = ...
-local select, type, rawequal, setmetatable, tostring, error = select, type, rawequal, setmetatable,
-    tostring, error
+local select, type, rawequal, rawget, setmetatable, tostring, error = select, type, rawequal,
+    rawget, setmetatable, tostring, error
 local pack, unpack, mathtype = table.pack, table.unpack, math.type
 
 local OUT = { __name = 'Native.Out' }
-OUT.__tostring = function(out) return ("Native.Out('%s')"):format(tostring(out[1])) end
+OUT.__tostring = function(out) return ("Native.Out('%s')"):format(tostring(rawget(out, 1))) end
 OUT.__index = function(_, key) api.Fail("Native.Out has no '%s': give it to a native", tostring(key)) end
 OUT.__newindex = function() api.Fail('Native.Out cannot be changed') end
 local KINDS = { int = true, float = true, bool = true, vector3 = true, entity = true }
@@ -77,7 +77,7 @@ Native:Function('Out', function(kind)
     if not (KINDS[kind] or (mathtype(kind) == 'integer' and kind >= 1 and kind <= 32)) then
         api.Fail("Native.Out: argument 1 (kind) must be 'int', 'float', 'bool', 'vector3', 'entity' or a number of cells from 1 to 32, not %s", tostring(kind))
     end
-    local out = setmetatable({}, OUT)
+    local out = setmetatable({ kind }, OUT)
     outs[out] = kind
     return out
 end)

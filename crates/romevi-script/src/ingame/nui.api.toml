@@ -1,0 +1,40 @@
+# The resource's page from inside an in-game function (ingame/api.lua). The server's own Nui
+# members come with the page's stream; then this becomes an [[extend]] of its class.
+
+[[class]]
+name = "Nui"
+kind = "group"
+sides = ["ingame"]
+summary = "The resource's page in a player's game."
+description = """
+Inside an in-game function the page is the one in that player's game, so its members take no
+player.
+"""
+
+[[class.function]]
+name = "Send"
+side = "ingame"
+summary = "Sends the page a message: its `Nui.onMessage` handler gets `data`."
+description = "Sent as JSON. At most 256 messages and focus changes a frame, all together."
+params = [{ name = "data", type = "any", doc = "What to send." }]
+
+[[class.function]]
+name = "SetFocus"
+side = "ingame"
+summary = "Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game."
+params = [
+  { name = "focus", type = "boolean", doc = "Whether the page has the keyboard." },
+  { name = "cursor", type = "boolean", optional = true, doc = "Whether it has the mouse too." },
+]
+
+[[class.hook]]
+name = "OnCallback"
+side = "ingame"
+summary = "Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer."
+description = """
+The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64
+names in one game; names are 1 to 64 characters.
+"""
+asks = false
+params = [{ name = "name", type = "string", doc = "The callback's name." }]
+args = [{ name = "data", type = "any", doc = "What the page sent." }]

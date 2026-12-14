@@ -204,6 +204,11 @@ pub fn in_game() -> mlua::Result<Vec<Global>> {
     crate::ingame::Runner::new(Some(Arc::new(NoGame))).surface(PROBE)
 }
 
+/// The classes of the in-game API, as the class helper recorded them in a player's game (5.2).
+pub fn in_game_records() -> mlua::Result<Vec<ClassRecord>> {
+    crate::ingame::Runner::new(Some(Arc::new(NoGame))).records(PROBE)
+}
+
 impl Runtime {
     /// What the scripts of running resource `name` see (none: it is not running).
     pub fn surface(&self, name: &str) -> Option<mlua::Result<Vec<Global>>> {

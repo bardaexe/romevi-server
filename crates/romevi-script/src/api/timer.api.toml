@@ -1,14 +1,18 @@
 [[class]]
 name = "Timer"
 kind = "class"
+sides = ["server", "ingame"]
 summary = "Calls a function after a delay, or every so often."
 description = """
 The function runs as a thread. A timer counts as one of the resource's threads, of which it has
 at most 128.
+
+In an in-game function only `Timer.Now` is there.
 """
 
 [[class.function]]
 name = "After"
+side = "server"
 summary = "Calls a function once, after a delay."
 params = [
   { name = "ms", type = "integer", doc = "Milliseconds, 0 or more." },
@@ -18,6 +22,7 @@ returns = [{ type = "Timer" }]
 
 [[class.function]]
 name = "Every"
+side = "server"
 summary = "Calls a function every so often, until cancelled."
 description = """
 A call that is still waiting when the next is due is not started again until it ends. A call
@@ -31,16 +36,18 @@ returns = [{ type = "Timer" }]
 
 [[class.function]]
 name = "Now"
-summary = "Milliseconds since the server started."
+summary = "Milliseconds since the server started; in an in-game function, the game's timer."
 returns = [{ type = "integer" }]
 
 [[class.method]]
 name = "Cancel"
+side = "server"
 summary = "Stops it."
 description = "A call that is already running goes on to its end."
 returns = [{ type = "boolean", doc = "False when it had already ended." }]
 
 [[class.method]]
 name = "IsActive"
+side = "server"
 summary = "Whether it will still call."
 returns = [{ type = "boolean" }]

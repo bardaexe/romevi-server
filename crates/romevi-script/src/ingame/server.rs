@@ -684,7 +684,19 @@ fn begin(
 }
 
 /// Names a game knows besides natives and the resource's own: Lua's and the in-game API's.
-const IN_GAME: [&str; 42] = [
+const IN_GAME: [&str; 54] = [
+    "Native",
+    "Thread",
+    "Timer",
+    "Key",
+    "Nui",
+    "Server",
+    "Json",
+    "Hash",
+    "Vector2",
+    "Vector3",
+    "Vector4",
+    "Resource",
     "assert",
     "error",
     "ipairs",

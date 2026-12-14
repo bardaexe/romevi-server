@@ -1,7 +1,7 @@
 [[class]]
 name = "Native"
 kind = "group"
-sides = ["server"]
+sides = ["server", "ingame"]
 summary = "The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`."
 description = """
 A native is one of the game's script functions, called by the game's name for it in one of 58

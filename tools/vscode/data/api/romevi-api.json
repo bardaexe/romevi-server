@@ -27,21 +27,21 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 16,
+    "classes": 21,
     "commands": 36,
     "convars": 13,
     "events": 45,
-    "functions": 226,
+    "functions": 225,
     "globals": 0,
     "manifest": 41,
-    "members": 67,
+    "members": 90,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
     "principals": 7,
     "reasons": 9,
     "settings": 36,
-    "shapes": 3
+    "shapes": 4
   },
   "classes": [
     {
@@ -233,7 +233,8 @@
       "name": "Handler",
       "kind": "class",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": false,
@@ -248,7 +249,8 @@
           "id": "ref:method/Handler:Remove",
           "name": "Remove",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Takes the handler off.",
           "description": "",
@@ -278,7 +280,8 @@
       "name": "Hash",
       "kind": "group",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -292,7 +295,8 @@
           "id": "ref:function/Hash.Of",
           "name": "Of",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The game's 32-bit hash of a name: weapons, relationship groups, controls, weather.",
           "description": "",
@@ -322,7 +326,8 @@
           "id": "ref:function/Hash.Model",
           "name": "Model",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "A model's 64-bit key: vehicles, peds, objects.",
           "description": "Not the same number as `Hash.Of`.",
@@ -357,11 +362,131 @@
       "defined_in": "crates/romevi-script/src/api/hash.api.toml"
     },
     {
+      "id": "ref:class/InGameFunction",
+      "name": "InGameFunction",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Code of the resource that runs in players' games.",
+      "description": "For what must happen in a player's game frame by frame: a HUD, a marker, a key. Make one only\nwhile the resource loads, at the top of a server script, and only of a function written in the\nresource's scripts: its text is what the games get. The function cannot use a local variable of\nthe server script; one that does is refused when the resource starts, naming the variable, so\npass values as arguments.\n\nIn the game it runs as a thread and sees only the in-game API: `Native`, `Thread.Wait`,\n`Timer.Now`, `Key`, `Nui`, `Server.Report` and `Server.OnMessage`, `Json`, `Hash`, the vectors,\n`Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or\nnetwork: those are the server's. A run that never calls `Thread.Wait` is stopped.\n\nArguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,\n`Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's\nhandle for it, ready for natives (a player as their ped there), or as nil when the game does not\nhave it. A handle does not cross back: one in a result or a report is an error. A resource\ndefines at most 256 in-game functions, of 64 KiB each and 1 MiB together, and has at most 64 runs\ngoing in one game and 4096 in all.",
+      "call": {
+        "id": "ref:class/InGameFunction",
+        "name": "InGameFunction",
+        "sides": [
+          "server"
+        ],
+        "summary": "Marks a function of the resource's script as one that runs in players' games.",
+        "description": "",
+        "params": [
+          {
+            "name": "fn",
+            "type": "function",
+            "optional": false,
+            "variadic": false,
+            "doc": "What runs in the game, with the arguments of `Run`."
+          }
+        ],
+        "returns": [
+          {
+            "type": "InGameFunction",
+            "doc": ""
+          }
+        ],
+        "reasons": [],
+        "waits": false,
+        "since": null,
+        "see": [],
+        "examples": [],
+        "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+      },
+      "operators": [],
+      "properties": [],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/InGameFunction:Run",
+          "name": "Run",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs it in one player's game, as a thread there, with these arguments.",
+          "description": "The task fails at once when the player is not in the server, and when the player leaves while it\nruns; a thread awaiting it then ends quietly.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": true,
+              "doc": "The function's arguments."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/InGameFunction:RunForAll",
+          "name": "RunForAll",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs it in every player's game, and in the game of each player who joins later.",
+          "description": "",
+          "params": [
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": true,
+              "doc": "The function's arguments."
+            }
+          ],
+          "returns": [
+            {
+              "type": "TaskGroup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+    },
+    {
       "id": "ref:class/Json",
       "name": "Json",
       "kind": "group",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -375,7 +500,8 @@
           "id": "ref:function/Json.Encode",
           "name": "Encode",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "A value as JSON.",
           "description": "A vector becomes an object of its fields: `{ \"x\": 1.0, \"y\": 2.0, \"z\": 3.0 }`. An API object, a\nfunction or a table that contains itself raises.",
@@ -405,7 +531,8 @@
           "id": "ref:function/Json.Decode",
           "name": "Decode",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The value of JSON text.",
           "description": "JSON's `null` is nil. Text that is not JSON raises.",
@@ -440,11 +567,191 @@
       "defined_in": "crates/romevi-script/src/api/json.api.toml"
     },
     {
+      "id": "ref:class/Key",
+      "name": "Key",
+      "kind": "group",
+      "sides": [
+        "server",
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The keys of a player's keyboard and mouse.",
+      "description": "A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,\n`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`\n(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard\nor the game is not in front.\n\nOn the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and\nin the game of each player who joins later. In an in-game function, `Key.IsDown`,\n`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Key.IsDown@ingame",
+          "name": "IsDown",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether the key is held now.",
+          "description": "",
+          "params": [
+            {
+              "name": "key",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/key.api.toml"
+        },
+        {
+          "id": "ref:function/Key.WasPressed@ingame",
+          "name": "WasPressed",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether the key went down since the frame before.",
+          "description": "",
+          "params": [
+            {
+              "name": "key",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/key.api.toml"
+        },
+        {
+          "id": "ref:function/Key.WasReleased@ingame",
+          "name": "WasReleased",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether the key went up since the frame before.",
+          "description": "",
+          "params": [
+            {
+              "name": "key",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The key."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/key.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Key.OnPressed",
+          "name": "OnPressed",
+          "sides": [
+            "server"
+          ],
+          "params": [
+            {
+              "name": "key",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The key."
+            }
+          ],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who pressed it."
+            }
+          ],
+          "asks": false,
+          "summary": "A player pressed the key.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/key.api.toml"
+        },
+        {
+          "id": "ref:hook/Key.OnReleased",
+          "name": "OnReleased",
+          "sides": [
+            "server"
+          ],
+          "params": [
+            {
+              "name": "key",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The key."
+            }
+          ],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who let it go."
+            }
+          ],
+          "asks": false,
+          "summary": "A player let the key go.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/key.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/key.api.toml"
+    },
+    {
       "id": "ref:class/Native",
       "name": "Native",
       "kind": "group",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -458,7 +765,8 @@
           "id": "ref:function/Native.Out",
           "name": "Out",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Room for a native to write into, given in place of a parameter it fills.",
           "description": "What the native wrote comes back after its own result, in the order of the parameters. `kind` is\n`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a\nnumber of 8-byte cells from 1 to 32 (a list of whole numbers comes back).",
@@ -491,6 +799,119 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/natives.api.toml"
+    },
+    {
+      "id": "ref:class/Nui",
+      "name": "Nui",
+      "kind": "group",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The resource's page in a player's game.",
+      "description": "Inside an in-game function the page is the one in that player's game, so its members take no\nplayer.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Nui.Send",
+          "name": "Send",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sends the page a message: its `Nui.onMessage` handler gets `data`.",
+          "description": "Sent as JSON. At most 256 messages and focus changes a frame, all together.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/nui.api.toml"
+        },
+        {
+          "id": "ref:function/Nui.SetFocus",
+          "name": "SetFocus",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game.",
+          "description": "",
+          "params": [
+            {
+              "name": "focus",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whether the page has the keyboard."
+            },
+            {
+              "name": "cursor",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Whether it has the mouse too."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/nui.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Nui.OnCallback",
+          "name": "OnCallback",
+          "sides": [
+            "ingame"
+          ],
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The callback's name."
+            }
+          ],
+          "args": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the page sent."
+            }
+          ],
+          "asks": false,
+          "summary": "Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer.",
+          "description": "The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64\nnames in one game; names are 1 to 64 characters.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/ingame/nui.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/ingame/nui.api.toml"
     },
     {
       "id": "ref:class/Permission",
@@ -627,7 +1048,75 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         }
       ],
-      "methods": [],
+      "methods": [
+        {
+          "id": "ref:method/Player:Preload",
+          "name": "Preload",
+          "sides": [
+            "server"
+          ],
+          "summary": "Loads in the player's game what is about to be used.",
+          "description": "The task ends when everything is loaded, and fails after the timeout, naming what did not load,\nor at once for a model or dictionary the game does not have.",
+          "params": [
+            {
+              "name": "what",
+              "type": "PreloadOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to load."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/Player:DisableControls",
+          "name": "DisableControls",
+          "sides": [
+            "server"
+          ],
+          "summary": "Disables game controls in the player's game, every frame, until `task:Cancel()`.",
+          "description": "",
+          "params": [
+            {
+              "name": "controls",
+              "type": "(string|integer)[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "The controls, by name or hash."
+            },
+            {
+              "name": "pad",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The pad; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
       "hooks": [],
       "since": null,
       "see": [],
@@ -921,12 +1410,13 @@
       "name": "Resource",
       "kind": "group",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
       "summary": "This resource, and its dealings with the others.",
-      "description": "Exports are called with a dot, with no `self` and no resource name. Arguments and results cross\nbetween the two resources: numbers, strings, booleans, vectors and tables are copied, functions\ncan be called back, and promises arrive as promises of the other side. An export runs in the\ncaller's thread, so it may wait, and the caller waits with it. Name the resources you import\nunder `dependencies` in the manifest so they start first.",
+      "description": "Exports are called with a dot, with no `self` and no resource name. Arguments and results cross\nbetween the two resources: numbers, strings, booleans, vectors and tables are copied, functions\ncan be called back, and promises arrive as promises of the other side. An export runs in the\ncaller's thread, so it may wait, and the caller waits with it. Name the resources you import\nunder `dependencies` in the manifest so they start first.\n\nIn an in-game function only `Resource.Name` is there.",
       "call": null,
       "operators": [],
       "properties": [
@@ -935,7 +1425,8 @@
           "name": "Name",
           "type": "string",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "This resource's name.",
           "description": "",
@@ -1130,12 +1621,13 @@
       "name": "Server",
       "kind": "group",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
-      "summary": "The server's settings, and its tick.",
-      "description": "",
+      "summary": "The server's settings and its tick; in an in-game function, the way to and from the server.",
+      "description": "In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they\ncarry values between the run in the player's game and its `Task` on the server.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -1176,6 +1668,36 @@
           "see": [],
           "examples": [],
           "defined_in": "crates/romevi-script/src/api/server.api.toml"
+        },
+        {
+          "id": "ref:function/Server.Report@ingame",
+          "name": "Report",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sends the server a value from the run: its task's `OnReport` handlers get it.",
+          "description": "The value goes as JSON, up to 16 KiB: tables, strings, numbers, booleans and vectors. A handle\ncannot be sent; it means nothing outside this game. At most 30 reports a second leave one game,\nall functions together: past that the report is dropped and this returns false.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when the report was dropped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/server.api.toml"
         }
       ],
       "methods": [],
@@ -1203,6 +1725,30 @@
           "see": [],
           "examples": [],
           "defined_in": "crates/romevi-script/src/api/server.api.toml"
+        },
+        {
+          "id": "ref:hook/Server.OnMessage@ingame",
+          "name": "OnMessage",
+          "sides": [
+            "ingame"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What the server sent, with its vectors made."
+            }
+          ],
+          "asks": false,
+          "summary": "What the server sends this run with `task:Send(data)`.",
+          "description": "Messages that arrive while the run waits are handed over at its next frame, before it goes on.\nA handler cannot wait. The handlers go when the run ends.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/server.api.toml"
         }
       ],
       "since": null,
@@ -1211,16 +1757,295 @@
       "defined_in": "crates/romevi-script/src/api/server.api.toml"
     },
     {
-      "id": "ref:class/Thread",
-      "name": "Thread",
-      "kind": "group",
+      "id": "ref:class/Task",
+      "name": "Task",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": "Promise",
+      "global": false,
+      "summary": "One run of an in-game function in one player's game: a promise that can also be sent messages and cancelled.",
+      "description": "It resolves with what the function returned and rejects with its error, or with why the run\nended: the player left, the resource stopped, or it was cancelled. A run that failed in the game\nis said on the console too.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Task.Player",
+          "name": "Player",
+          "type": "Player?",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player whose game runs it; nil once they left.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/Task:Await",
+          "name": "Await",
+          "sides": [
+            "server"
+          ],
+          "summary": "Waits until the function ends in the game; returns what it returned.",
+          "description": "Raises the function's error when it failed. When the player left or the resource stopped, the\nwaiting thread ends quietly, with one line in the debug log.",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "name": "...",
+              "doc": "What the function returned."
+            }
+          ],
+          "reasons": [],
+          "waits": true,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/Task:OnReport",
+          "name": "OnReport",
+          "sides": [
+            "server"
+          ],
+          "summary": "`fn(data)` gets each `Server.Report(data)` of the run.",
+          "description": "Each call runs as a thread, so it may wait.",
+          "params": [
+            {
+              "name": "fn",
+              "type": "fun(data: any)",
+              "optional": false,
+              "variadic": false,
+              "doc": "The handler."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/Task:Send",
+          "name": "Send",
+          "sides": [
+            "server"
+          ],
+          "summary": "Hands the running function `data`: its `Server.OnMessage` handlers get it.",
+          "description": "As JSON, like the arguments. Nothing is sent once the run ended.",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/Task:Cancel",
+          "name": "Cancel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops the run in the game; the task rejects with 'cancelled'.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had ended already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+    },
+    {
+      "id": "ref:class/TaskGroup",
+      "name": "TaskGroup",
+      "kind": "class",
       "sides": [
         "server"
       ],
       "extends": null,
+      "global": false,
+      "summary": "The runs of one in-game function in everyone's games, now and later. It has no end.",
+      "description": "",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [],
+      "methods": [
+        {
+          "id": "ref:method/TaskGroup:OnReport",
+          "name": "OnReport",
+          "sides": [
+            "server"
+          ],
+          "summary": "`fn(player, data)` gets each report of the runs, with the player it came from.",
+          "description": "Each call runs as a thread, so it may wait.",
+          "params": [
+            {
+              "name": "fn",
+              "type": "fun(player: Player, data: any)",
+              "optional": false,
+              "variadic": false,
+              "doc": "The handler."
+            }
+          ],
+          "returns": [
+            {
+              "type": "TaskGroup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/TaskGroup:Send",
+          "name": "Send",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sends `data` to every run.",
+          "description": "",
+          "params": [
+            {
+              "name": "data",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "What to send."
+            }
+          ],
+          "returns": [
+            {
+              "type": "TaskGroup",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/TaskGroup:Cancel",
+          "name": "Cancel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops every run, and stops starting it for players who join.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was cancelled already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/TaskGroup:GetTask",
+          "name": "GetTask",
+          "sides": [
+            "server"
+          ],
+          "summary": "The run in one player's game, or nil when there is none.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player, or their id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Task?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+    },
+    {
+      "id": "ref:class/Thread",
+      "name": "Thread",
+      "kind": "group",
+      "sides": [
+        "server",
+        "ingame"
+      ],
+      "extends": null,
       "global": true,
       "summary": "A resource's own threads, and waiting in them.",
-      "description": "Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the\ntop level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all\nof them. A thread may run 100,000 instructions between two waits; a loop that never waits is\nstopped with an error that says so.",
+      "description": "Every handler, command, timer and `Thread.Create` function runs as a thread, and so does the\ntop level of a script while the resource loads: `Thread.Wait` and `promise:Await()` work in all\nof them. A thread may run 100,000 instructions between two waits; a loop that never waits is\nstopped with an error that says so.\n\nIn an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0\nwaits for the next frame. A run that never waits is stopped.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -1261,7 +2086,8 @@
           "id": "ref:function/Thread.Wait",
           "name": "Wait",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Pauses this thread.",
           "description": "",
@@ -1295,12 +2121,13 @@
       "name": "Timer",
       "kind": "class",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
       "summary": "Calls a function after a delay, or every so often.",
-      "description": "The function runs as a thread. A timer counts as one of the resource's threads, of which it has\nat most 128.",
+      "description": "The function runs as a thread. A timer counts as one of the resource's threads, of which it has\nat most 128.\n\nIn an in-game function only `Timer.Now` is there.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -1383,9 +2210,10 @@
           "id": "ref:function/Timer.Now",
           "name": "Now",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
-          "summary": "Milliseconds since the server started.",
+          "summary": "Milliseconds since the server started; in an in-game function, the game's timer.",
           "description": "",
           "params": [],
           "returns": [
@@ -1459,7 +2287,8 @@
       "name": "Vector2",
       "kind": "value",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -1469,7 +2298,8 @@
         "id": "ref:class/Vector2",
         "name": "Vector2",
         "sides": [
-          "server"
+          "server",
+          "ingame"
         ],
         "summary": "A vector of these numbers.",
         "description": "",
@@ -1535,7 +2365,8 @@
           "name": "x",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its x.",
           "description": "",
@@ -1549,7 +2380,8 @@
           "name": "y",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its y.",
           "description": "",
@@ -1565,7 +2397,8 @@
           "id": "ref:method/Vector2:Length",
           "name": "Length",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its length.",
           "description": "",
@@ -1587,7 +2420,8 @@
           "id": "ref:method/Vector2:Normalized",
           "name": "Normalized",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The same direction, length 1.",
           "description": "",
@@ -1609,7 +2443,8 @@
           "id": "ref:method/Vector2:Distance",
           "name": "Distance",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The distance between two points.",
           "description": "",
@@ -1639,7 +2474,8 @@
           "id": "ref:method/Vector2:Dot",
           "name": "Dot",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The dot product.",
           "description": "",
@@ -1669,7 +2505,8 @@
           "id": "ref:method/Vector2:Unpack",
           "name": "Unpack",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its numbers, as separate values.",
           "description": "",
@@ -1703,7 +2540,8 @@
       "name": "Vector3",
       "kind": "value",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -1713,7 +2551,8 @@
         "id": "ref:class/Vector3",
         "name": "Vector3",
         "sides": [
-          "server"
+          "server",
+          "ingame"
         ],
         "summary": "A vector of these numbers.",
         "description": "",
@@ -1786,7 +2625,8 @@
           "name": "x",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its x.",
           "description": "",
@@ -1800,7 +2640,8 @@
           "name": "y",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its y.",
           "description": "",
@@ -1814,7 +2655,8 @@
           "name": "z",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its z.",
           "description": "",
@@ -1830,7 +2672,8 @@
           "id": "ref:method/Vector3:Length",
           "name": "Length",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its length.",
           "description": "",
@@ -1852,7 +2695,8 @@
           "id": "ref:method/Vector3:Normalized",
           "name": "Normalized",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The same direction, length 1.",
           "description": "",
@@ -1874,7 +2718,8 @@
           "id": "ref:method/Vector3:Distance",
           "name": "Distance",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The distance between two points.",
           "description": "",
@@ -1904,7 +2749,8 @@
           "id": "ref:method/Vector3:Dot",
           "name": "Dot",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The dot product.",
           "description": "",
@@ -1934,7 +2780,8 @@
           "id": "ref:method/Vector3:Cross",
           "name": "Cross",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The cross product.",
           "description": "",
@@ -1964,7 +2811,8 @@
           "id": "ref:method/Vector3:ToVector2",
           "name": "ToVector2",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its first two numbers.",
           "description": "",
@@ -1986,7 +2834,8 @@
           "id": "ref:method/Vector3:Unpack",
           "name": "Unpack",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its numbers, as separate values.",
           "description": "",
@@ -2024,7 +2873,8 @@
       "name": "Vector4",
       "kind": "value",
       "sides": [
-        "server"
+        "server",
+        "ingame"
       ],
       "extends": null,
       "global": true,
@@ -2034,7 +2884,8 @@
         "id": "ref:class/Vector4",
         "name": "Vector4",
         "sides": [
-          "server"
+          "server",
+          "ingame"
         ],
         "summary": "A vector of these numbers.",
         "description": "",
@@ -2114,7 +2965,8 @@
           "name": "x",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its x.",
           "description": "",
@@ -2128,7 +2980,8 @@
           "name": "y",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its y.",
           "description": "",
@@ -2142,7 +2995,8 @@
           "name": "z",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its z.",
           "description": "",
@@ -2156,7 +3010,8 @@
           "name": "w",
           "type": "number",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its w.",
           "description": "",
@@ -2172,7 +3027,8 @@
           "id": "ref:method/Vector4:Length",
           "name": "Length",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its length.",
           "description": "",
@@ -2194,7 +3050,8 @@
           "id": "ref:method/Vector4:Normalized",
           "name": "Normalized",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The same direction, length 1.",
           "description": "",
@@ -2216,7 +3073,8 @@
           "id": "ref:method/Vector4:Distance",
           "name": "Distance",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The distance between two points.",
           "description": "",
@@ -2246,7 +3104,8 @@
           "id": "ref:method/Vector4:Dot",
           "name": "Dot",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "The dot product.",
           "description": "",
@@ -2276,7 +3135,8 @@
           "id": "ref:method/Vector4:ToVector2",
           "name": "ToVector2",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its first two numbers.",
           "description": "",
@@ -2298,7 +3158,8 @@
           "id": "ref:method/Vector4:ToVector3",
           "name": "ToVector3",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its first three numbers.",
           "description": "",
@@ -2320,7 +3181,8 @@
           "id": "ref:method/Vector4:Unpack",
           "name": "Unpack",
           "sides": [
-            "server"
+            "server",
+            "ingame"
           ],
           "summary": "Its numbers, as separate values.",
           "description": "",
@@ -2463,6 +3325,41 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/PreloadOptions",
+      "name": "PreloadOptions",
+      "summary": "What `player:Preload` loads.",
+      "description": "",
+      "fields": [
+        {
+          "name": "models",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Models, by name or 64-bit key."
+        },
+        {
+          "name": "animDicts",
+          "type": "(string|integer)[]",
+          "optional": true,
+          "doc": "Animation dictionaries, by name or hash."
+        },
+        {
+          "name": "collision",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "A position whose collision to load."
+        },
+        {
+          "name": "timeout",
+          "type": "integer",
+          "optional": true,
+          "doc": "Milliseconds before it fails; 10000 when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
     }
   ],
   "reasons": [
@@ -5667,45 +6564,6 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-server/src/resources/peds.api.toml"
-    },
-    {
-      "id": "ref:function/InGameFunction",
-      "name": "InGameFunction",
-      "kind": "function",
-      "sides": [
-        "server"
-      ],
-      "summary": "Defines Lua that runs in players' games when the server says so; returns its handle.",
-      "description": "For what must happen in the player's game, frame by frame: a HUD, a marker, a key. Only while the\nresource loads (at the top of a server script), and only a function written in the resource's\nscripts: its text is what the game gets. One that uses a local variable of the server script is\nrefused when the resource starts, naming the variable: pass values to `run` instead. It runs like\na thread there (loop with `Wait`), with natives, keys, the resource's page, `Report` and\n`OnMessage`, and nothing else: no events, files or network. A resource defines at most 256 (1 MiB\nof text together, 64 KiB each).",
-      "params": [
-        {
-          "name": "fn",
-          "type": "fun(...: any): any",
-          "optional": false,
-          "variadic": false,
-          "doc": "What runs in the game, with the arguments `run` is given."
-        }
-      ],
-      "returns": [
-        {
-          "type": "InGameFunction",
-          "doc": ""
-        }
-      ],
-      "overloads": [],
-      "type": null,
-      "since": "protocol 13",
-      "see": [
-        "ref:old_class/InGameFunction",
-        "ref:old_class/Task"
-      ],
-      "examples": [
-        {
-          "title": "A HUD fed by an in-game function",
-          "lua": "local Hud = InGameFunction(function(every)\n    local last\n    while true do\n        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())\n        if health ~= last then\n            last = health\n            SendNUIMessage({ action = 'health', value = health })\n        end\n        Wait(every)\n    end\nend)\n\nAddEventHandler('romevi:playerSpawned', function()\n    Hud:run(source, 250)\nend)\n"
-        }
-      ],
-      "defined_in": "crates/romevi-script/src/ingame/server.api.toml"
     },
     {
       "id": "ref:function/InGameFunction:run",
@@ -10858,7 +11716,7 @@
         "server"
       ],
       "summary": "What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`.",
-      "description": "Calling it directly is an error. Inside another in-game function of the same resource it is\ncalled by the global name that holds it on the server.",
+      "description": "The old way to run an in-game function, kept until the old API is deleted: `fn:Run(player, ...)`\nand `fn:RunForAll(...)` are the new one. Calling it directly is an error. Inside another in-game\nfunction of the same resource it is called by the global name that holds it on the server.",
       "fields": [],
       "methods": [
         "ref:function/InGameFunction:run"
@@ -14392,7 +15250,7 @@
       "example": "client_scripts { 'client/main.lua' }",
       "see": [
         "ref:manifest/legacy_client_scripts",
-        "ref:function/InGameFunction"
+        "ref:class/InGameFunction"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },

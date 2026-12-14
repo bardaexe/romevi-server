@@ -1,10 +1,16 @@
 [[class]]
 name = "Server"
 kind = "group"
-summary = "The server's settings, and its tick."
+sides = ["server", "ingame"]
+summary = "The server's settings and its tick; in an in-game function, the way to and from the server."
+description = """
+In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
+carry values between the run in the player's game and its `Task` on the server.
+"""
 
 [[class.function]]
 name = "GetSetting"
+side = "server"
 summary = "A `set` variable of `server.cfg`."
 description = """
 The result has the default's type: a number default gives a number, a boolean a boolean
@@ -19,6 +25,7 @@ returns = [{ type = "string|number|boolean|nil" }]
 
 [[class.hook]]
 name = "OnTick"
+side = "server"
 summary = "Every server tick."
 description = """
 The server's own pace, at most 100 a second; not a clock. A handler that is still waiting when
@@ -26,3 +33,26 @@ the next tick comes is not started again until it ends.
 """
 asks = false
 args = [{ name = "elapsedMs", type = "integer", doc = "Milliseconds since the tick before." }]
+
+[[class.function]]
+name = "Report"
+side = "ingame"
+summary = "Sends the server a value from the run: its task's `OnReport` handlers get it."
+description = """
+The value goes as JSON, up to 16 KiB: tables, strings, numbers, booleans and vectors. A handle
+cannot be sent; it means nothing outside this game. At most 30 reports a second leave one game,
+all functions together: past that the report is dropped and this returns false.
+"""
+params = [{ name = "data", type = "any", doc = "What to send." }]
+returns = [{ type = "boolean", doc = "False when the report was dropped." }]
+
+[[class.hook]]
+name = "OnMessage"
+side = "ingame"
+summary = "What the server sends this run with `task:Send(data)`."
+description = """
+Messages that arrive while the run waits are handed over at its next frame, before it goes on.
+A handler cannot wait. The handlers go when the run ends.
+"""
+asks = false
+args = [{ name = "data", type = "any", doc = "What the server sent, with its vectors made." }]
