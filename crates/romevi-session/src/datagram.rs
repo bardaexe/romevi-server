@@ -427,9 +427,11 @@ mod tests {
         let mut order = Vec::new();
         for _ in 0..60 {
             clock += Duration::from_millis(60);
-            let (sequence, bytes) = lane.outgoing(MOTION, b"sync", clock).unwrap().unwrap();
-            lane.sent(MOTION, sequence, true, clock);
-            game.send_datagram(&bytes).unwrap();
+            // After a run of losses the lane sends less often: then nothing goes this round.
+            if let Some((sequence, bytes)) = lane.outgoing(MOTION, b"sync", clock).unwrap() {
+                lane.sent(MOTION, sequence, true, clock);
+                game.send_datagram(&bytes).unwrap();
+            }
             // The server answers what arrives.
             let until = std::time::Instant::now() + Duration::from_millis(40);
             while let Ok((connection, bytes)) = server.recv_datagram(Some(until)) {
@@ -464,7 +466,7 @@ mod tests {
             }
         }
         // Some views arrive whole, some are skipped, and the ones taken only ever go forward.
-        assert!(delivered > 10, "{delivered} views of 60");
+        assert!(delivered > 5, "{delivered} views of 60");
         assert!(delivered < 60, "nothing was lost");
         assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "{order:?}");
         assert!(newest > 0);

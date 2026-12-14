@@ -114,9 +114,11 @@ fn the_starter_server_cfg_has_every_setting() {
         let in_cfg = command["contexts"]
             .as_array()
             .is_some_and(|contexts| contexts.iter().any(|c| c == "server.cfg"));
-        // Settings are shown as `set <name>`; the ACE commands belong to permissions.cfg.
+        // Settings are shown as `set <name>`; the ACE commands belong to permissions.cfg;
+        // `endpoint_add_tcp` is the old name of `endpoint_add_udp`, read with a warning.
         let elsewhere = [
             "set",
+            "endpoint_add_tcp",
             "add_ace",
             "remove_ace",
             "add_principal",
