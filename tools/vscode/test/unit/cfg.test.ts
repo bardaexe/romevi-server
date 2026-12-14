@@ -76,7 +76,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'set voice_radius 500',
     'set verbosity loud',
     'add_ace group.admin command maybe',
-    'endpoint_add_tcp "localhost"',
+    'endpoint_add_udp "localhost"',
     'set portal_url "https://example.com"',
     'set sv_tags "rp"',
     'exec',
@@ -94,7 +94,7 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
     'voice_radius must be 1 to 100',
     'verbosity must be one of `error`, `warn`, `info`, `debug`, `trace`, not `loud`',
     '`add_ace` takes `allow` or `deny` as its decision, not `maybe`',
-    'invalid TCP endpoint: `ip:port`, such as `0.0.0.0:46060`',
+    'invalid endpoint address: `ip:port`, such as `0.0.0.0:46060`',
     'portal_url is no longer a server.cfg setting; see server.cfg.example',
     findings[9]!.message,
     '`exec` takes one argument: exec <file>',
@@ -107,6 +107,14 @@ test('values out of range, of the wrong kind, and arguments missing', () => {
   // The central host's settings left: whatever the value, a warning and nothing else.
   assert.equal(findings[14]!.code, 'ignored-setting');
   assert.equal(findings[14]!.severity, 'warning');
+  // The old endpoint line still starts the server, with a word to rename it.
+  const renamed = check('endpoint_add_tcp "0.0.0.0:46060"');
+  assert.deepEqual(renamed.map((f) => [f.code, f.severity]), [['renamed-command', 'warning']]);
+  assert.deepEqual(check('endpoint_add_udp "0.0.0.0:46060"'), []);
+  assert.deepEqual(
+    check('endpoint_add_udp "0.0.0.0:1"\nendpoint_add_udp "0.0.0.0:2"').map((f) => f.code),
+    ['duplicate-endpoint'],
+  );
   assert.deepEqual(check('sv_maxclients 32\nset population_crowd 0.5\nset telemetry off\nset voice_radius 30\nset verbosity debug\nset my_var "anything"\nadd_blocked_name admin'), []);
 });
 

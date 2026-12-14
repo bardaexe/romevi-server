@@ -413,8 +413,6 @@ pub(crate) fn died(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-    use std::thread;
     use std::time::Duration;
 
     use romevi_session::packet::{Hit, ToServer};
@@ -461,19 +459,17 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
-        let listener = server.listener.try_clone().unwrap();
-        let shared = Arc::clone(&server.shared);
-        thread::spawn(move || {
-            for socket in listener.incoming().flatten() {
-                let shared = Arc::clone(&shared);
-                thread::spawn(move || {
-                    let _ = shared.serve(socket);
-                });
-            }
-        });
+        server.serve_in_background();
         let mut game = Connection::join(server.local_addr().unwrap(), "player", "").unwrap();
         game.report_loaded(0).unwrap();
-        game.synchronize(0, 1, Some(pose(0.0))).unwrap();
+        game.synchronize_waiting(
+            0,
+            1,
+            Some(pose(0.0)),
+            &[],
+            std::time::Duration::from_secs(5),
+        )
+        .unwrap();
         let stream = game.listen().unwrap();
         let id = game.player_id;
         assert!(
@@ -494,7 +490,7 @@ mod tests {
                 (Some(health), Some(false))
             );
             assert_eq!(order["attacker"], 0);
-            game.synchronize(
+            game.synchronize_waiting(
                 0,
                 2,
                 Some(
@@ -507,6 +503,8 @@ mod tests {
                         }))
                         .unwrap(),
                 ),
+                &[],
+                std::time::Duration::from_secs(5),
             )
             .unwrap();
             let lobby = server.shared.lobby.lock().unwrap();
@@ -527,16 +525,7 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
-        let listener = server.listener.try_clone().unwrap();
-        let shared = Arc::clone(&server.shared);
-        thread::spawn(move || {
-            for socket in listener.incoming().flatten() {
-                let shared = Arc::clone(&shared);
-                thread::spawn(move || {
-                    let _ = shared.serve(socket);
-                });
-            }
-        });
+        server.serve_in_background();
         let address = server.local_addr().unwrap();
         let mut shooter = Connection::join(address, "shooter", "").unwrap();
         let mut victim = Connection::join(address, "victim", "").unwrap();
@@ -544,11 +533,27 @@ mod tests {
         for (client, x) in [(&mut shooter, 0.0), (&mut victim, 10.0)] {
             client.report_loaded(0).unwrap();
             sequence += 1;
-            client.synchronize(0, sequence, Some(pose(x))).unwrap();
+            client
+                .synchronize_waiting(
+                    0,
+                    sequence,
+                    Some(pose(x)),
+                    &[],
+                    std::time::Duration::from_secs(5),
+                )
+                .unwrap();
         }
         // The shooter's view lists the victim: it is in view, and told of it.
         sequence += 1;
-        shooter.synchronize(0, sequence, Some(pose(0.0))).unwrap();
+        shooter
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(0.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         let (shooter_stream, victim_stream) = (shooter.listen().unwrap(), victim.listen().unwrap());
         let shoot = |shooter: &mut Connection, target: u64, x: f32| {
             shooter
@@ -662,16 +667,7 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
-        let listener = server.listener.try_clone().unwrap();
-        let shared = Arc::clone(&server.shared);
-        thread::spawn(move || {
-            for socket in listener.incoming().flatten() {
-                let shared = Arc::clone(&shared);
-                thread::spawn(move || {
-                    let _ = shared.serve(socket);
-                });
-            }
-        });
+        server.serve_in_background();
         let address = server.local_addr().unwrap();
         let mut shooter = Connection::join(address, "shooter", "").unwrap();
         let mut victim = Connection::join(address, "victim", "").unwrap();
@@ -681,7 +677,13 @@ mod tests {
         {
             client.report_loaded(0).unwrap();
             client
-                .synchronize(0, sequence as u32 + 1, Some(pose(x)))
+                .synchronize_waiting(
+                    0,
+                    sequence as u32 + 1,
+                    Some(pose(x)),
+                    &[],
+                    std::time::Duration::from_secs(5),
+                )
                 .unwrap();
         }
         let member = {

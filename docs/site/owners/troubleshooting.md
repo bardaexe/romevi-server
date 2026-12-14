@@ -89,10 +89,21 @@ voice radius must be 1 to 100 metres
 A value is out of its range. The message says what the setting takes.
 
 ```text
-multiple TCP endpoints are not supported
+one endpoint_add_udp line at most (the server listens on one address)
 ```
 
-`server.cfg` has two `endpoint_add_tcp` lines (or two `endpoint_add_udp`). Keep one of each.
+`server.cfg` has two `endpoint_add_udp` lines (or two `endpoint_add_tcp`). Keep one
+`endpoint_add_udp` line.
+
+```text
+server.cfg: endpoint_add_tcp is now endpoint_add_udp: listening on UDP 0.0.0.0:46060; rename the line, and make sure UDP port 46060 is open
+server.cfg: endpoint_add_tcp "0.0.0.0:30120" is ignored; the server listens on UDP 0.0.0.0:46060 (endpoint_add_udp) only
+```
+
+Warnings, not errors: the server starts. It listens on one UDP port only, and
+`endpoint_add_tcp` is the old name of that line. Rename it to `endpoint_add_udp` (or remove it
+when an `endpoint_add_udp` line is there), and open the UDP port. See
+[server.cfg explained](server-cfg.md#endpoints).
 
 ```text
 config include escapes its directory, cycles or exceeds depth 8
@@ -109,7 +120,18 @@ you forgot to stop. The message is the system's own:
 - Windows: `Only one usage of each socket address (protocol/network address/port) is normally permitted. (os error 10048)`
 - Linux: `Address already in use (os error 98)`
 
-Stop the other program, or choose another port in `endpoint_add_tcp` and `endpoint_add_udp`.
+Stop the other program, or choose another port in `endpoint_add_udp`.
+
+### The server key cannot be read
+
+```text
+reading the server key
+```
+
+The server keeps its key in `db/profiles.redb` (see
+[Install](install.md#the-server-key)). The database is damaged, or is not the server's. Restore
+the `db` folder from a backup; without one, move the file away and start again: the server makes
+a new key and new, empty player profiles.
 
 ### The account database is already open
 
@@ -127,9 +149,15 @@ process. Each server needs its own folder.
    public page and is not in the list.
 3. The portal must reach the server from the internet. Your server's page on the portal says
    **Not reachable** and why when it cannot:
-   - `timed out` or `refused`: open TCP and UDP port 46060 (or yours) in the system firewall,
-     your router (port forwarding) and your provider's firewall, and listen on every address:
-     `endpoint_add_tcp "0.0.0.0:46060"` (not `127.0.0.1`).
+   - `no answer on UDP` or `timed out`: open UDP port 46060 (or yours) in the system
+     firewall, your router (port forwarding) and your provider's firewall, and listen on every
+     address: `endpoint_add_udp "0.0.0.0:46060"` (not `127.0.0.1`). Opening a TCP port does
+     not help: the server listens on UDP only.
+   - `identity mismatch`: what answers on that port shows another server key than the one your
+     server reported. Usually another server answers there (an old copy, another machine the
+     router forwards to). Stop it, or fix the port forwarding.
+   - `closed without answering`: something on that port took the connection and closed it.
+     Check that it is your server, and that it started without errors.
    - `private address`: the server reached the portal from a private network address (a LAN,
      a VPN, or carrier-grade NAT, `100.64.x.x`). Players cannot reach such an address; host on
      a connection with a public address.
@@ -139,18 +167,22 @@ process. Each server needs its own folder.
    through the VPN. The portal checks again about once a minute. To play on your own server
    meanwhile, use **On this PC** in the launcher's server list.
 
-**Players see it but cannot connect.**
+**Players see it but cannot connect.** They see "Could not reach the server at … It may be
+off, or its UDP port is not open to the internet. Some networks block UDP."
 
-1. `endpoint_add_tcp` listens on `0.0.0.0`, not `127.0.0.1`.
-2. The TCP port is open in the system firewall, the router (port forwarding) and the
-   provider's firewall.
-3. Open the UDP port too. Without UDP, play still works over TCP but is less smooth.
+1. `endpoint_add_udp` listens on `0.0.0.0`, not `127.0.0.1`.
+2. The UDP port is open in the system firewall, the router (port forwarding) and the
+   provider's firewall. A rule for TCP only does not let players in.
+3. If only some players cannot connect, their own network may block UDP (some workplaces,
+   schools and public networks do). They can try another network.
 
 **Players are refused when they join.** What the player sees tells you why:
 
 | The player sees | Why |
 | --- | --- |
-| `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan) |
+| `the server is full` | Every slot is taken: raise `sv_maxclients` (within your plan). Also shown when one address opens too many connections at once |
+| `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
+| `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
 | `incompatible session protocol` | Their game build and your server speak different protocols. Update the server; see [Updating](updating.md) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |

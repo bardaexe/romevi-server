@@ -9,11 +9,15 @@
 //! near them as binary deltas (`views`), and pushes what it sends a player on
 //! its own (events, packets) over that player's push stream (`LISTEN`, `push`).
 //! Nothing in the client may depend on this crate.
+//!
+//! It listens on one UDP port: every game, launcher and look at the server is a QUIC connection
+//! (`romevi_quic`), each of its conversations a stream whose first line says what it is
+//! ([`Shared::serve_stream`]), and players' state comes as datagrams (`datagrams`).
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     io,
-    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
+    net::SocketAddr,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
@@ -22,6 +26,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
 use romevi_session::{
     Duplex, Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_CEILING,
     PLAYER_ROLE, Player, PlayerId, VERSION, Wire, parse_field, push, validate_key, validate_name,
@@ -62,9 +67,10 @@ mod token;
 mod validate;
 use validate::MotionCheck;
 
-/// Connections open at once: two a player (its session and its push stream) at the most players
-/// the protocol carries, and room for those joining, inspecting or downloading.
-const MAX_SOCKETS: usize = 2 * romevi_session::PLAYER_CEILING + 64;
+/// Streams served at once (a thread each): a player's control and push streams, its voice and
+/// its launcher's lease, at the most players the protocol carries, and room for those joining
+/// or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
+const MAX_STREAM_WORKERS: usize = 4 * romevi_session::PLAYER_CEILING + 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
 /// The largest sync a game sends: a full sample, its header and its reports.
 const MAX_SYNC: usize = 64
@@ -72,7 +78,7 @@ const MAX_SYNC: usize = 64
     + romevi_session::state::MAX_REPORTS * romevi_session::state::MAX_REPORT_BYTES;
 /// How often a push stream carries the world's clock (`romevi:world`).
 const CLOCK_EVERY: Duration = Duration::from_secs(60);
-/// How long a member's seat outlives its connection: a client whose TCP
+/// How long a member's seat outlives its connection: a client whose
 /// connection dropped resumes with its token within this time. It is the game's own reconnect
 /// window, so a game never gives up while its seat is still kept, nor finds it freed before
 /// it gives up. (A seat whose launcher lease ended is freed at once all the same.)
@@ -88,7 +94,8 @@ pub struct ServerOptions {
 
 /// The server's own record of one seat, beside the `Player` every member sees.
 struct Seat {
-    datagram: Option<datagrams::Peer>,
+    /// The sequence and spacing of this seat's syncs (datagrams).
+    datagram: datagrams::Peer,
     /// A resource spawned the player and their game confirmed it (`player:Spawn`).
     spawned: bool,
     launcher: Option<String>,
@@ -132,8 +139,40 @@ struct Lobby {
 }
 
 pub struct Server {
-    listener: TcpListener,
     shared: Arc<Shared>,
+}
+
+/// The QUIC connection a stream arrived on, and the seat bound to it once `JOIN` or `RESUME`
+/// succeeded on its control stream: `LISTEN` and `VOICEJOIN` act for that seat.
+pub(crate) struct Link {
+    /// None for a test's in-memory streams.
+    quic: Option<romevi_quic::Connection>,
+    /// The seat's player and its connection number.
+    seat: Mutex<Option<(PlayerId, u64)>>,
+    /// A control stream was opened on it (one a connection).
+    control: AtomicBool,
+}
+
+impl Link {
+    fn new(quic: Option<romevi_quic::Connection>) -> Self {
+        Self {
+            quic,
+            seat: Mutex::new(None),
+            control: AtomicBool::new(false),
+        }
+    }
+
+    fn seat(&self) -> Option<(PlayerId, u64)> {
+        *self.seat.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The QUIC connections that hold seats: by the seat's connection number (to close them with a
+/// code), and each seat by its connection's id (for its datagrams).
+#[derive(Default)]
+struct Links {
+    by_number: BTreeMap<u64, romevi_quic::Connection>,
+    seats: HashMap<u64, (PlayerId, u64)>,
 }
 
 struct Shared {
@@ -142,7 +181,6 @@ struct Shared {
     /// The server's id on the portal, from its license lease (`PUBLIC 1` names it).
     portal_id: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
-    datagram_port: std::sync::OnceLock<u16>,
     world: std::sync::OnceLock<world::Service>,
     require_launcher: AtomicBool,
     launchers: launcher::Registry,
@@ -154,7 +192,13 @@ struct Shared {
     /// What the games' syncs have cost, for the console's `status`.
     load: Load,
     key: String,
-    open_sockets: AtomicUsize,
+    /// The QUIC endpoint on the server's UDP port.
+    endpoint: Endpoint,
+    /// The server's key: the fingerprint of the certificate its endpoint presents.
+    server_key: Fingerprint,
+    links: Mutex<Links>,
+    /// Streams being served now (a thread each).
+    stream_workers: AtomicUsize,
     lobby: Mutex<Lobby>,
     /// Profiles and launcher sign-in (`db/profiles.redb`); none until it is set.
     accounts: std::sync::OnceLock<auth::Auth>,
@@ -194,16 +238,26 @@ struct Shared {
 }
 
 impl Server {
+    /// A server on `options.listen` (UDP) with a key of its own, new each time (tests, a server
+    /// on one PC). A server players reach keeps its key: [`Server::bind_accounts_as`].
     pub fn bind(options: ServerOptions) -> io::Result<Self> {
-        Self::bind_access(options, false)
+        Self::bind_access(options, false, &fresh_identity()?)
     }
     /// Account-backed access: players sign in with their portal account and
-    /// need no shared key.
-    pub fn bind_accounts(mut options: ServerOptions) -> io::Result<Self> {
-        options.key.clear();
-        Self::bind_access(options, true)
+    /// need no shared key. A new server key, as [`Server::bind`].
+    pub fn bind_accounts(options: ServerOptions) -> io::Result<Self> {
+        Self::bind_accounts_as(options, &fresh_identity()?)
     }
-    fn bind_access(options: ServerOptions, account_only: bool) -> io::Result<Self> {
+    /// [`Server::bind_accounts`] with the server's own key (kept in `db/profiles.redb`).
+    pub fn bind_accounts_as(mut options: ServerOptions, identity: &Identity) -> io::Result<Self> {
+        options.key.clear();
+        Self::bind_access(options, true, identity)
+    }
+    fn bind_access(
+        options: ServerOptions,
+        account_only: bool,
+        identity: &Identity,
+    ) -> io::Result<Self> {
         if !(2..=PLAYER_CEILING).contains(&options.capacity) {
             return Err(invalid("capacity must be between 2 and the player ceiling"));
         }
@@ -216,12 +270,34 @@ impl Server {
                 "a server without accounts needs a key of 16 to 64 characters",
             ));
         }
-        let listener = TcpListener::bind(options.listen)?;
+        let endpoint = Endpoint::server(options.listen, identity, romevi_quic::Config::server())?;
+        Ok(Self::on(
+            options,
+            account_only,
+            endpoint,
+            identity.fingerprint(),
+        ))
+    }
+
+    /// A server (no accounts) on an in-memory link: a test's lossy network.
+    #[cfg(test)]
+    pub(crate) fn bind_on(options: ServerOptions, link: romevi_quic::MemoryLink) -> Self {
+        let identity = fresh_identity().expect("a server key");
+        let endpoint =
+            Endpoint::server_on(link, &identity, romevi_quic::Config::server()).expect("endpoint");
+        Self::on(options, false, endpoint, identity.fingerprint())
+    }
+
+    fn on(
+        options: ServerOptions,
+        account_only: bool,
+        endpoint: Endpoint,
+        server_key: Fingerprint,
+    ) -> Self {
         let shared = Shared {
             public_name: Default::default(),
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
-            datagram_port: std::sync::OnceLock::new(),
             world: std::sync::OnceLock::new(),
             require_launcher: AtomicBool::new(account_only),
             launchers: launcher::Registry::default(),
@@ -230,7 +306,11 @@ impl Server {
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
             load: Load::default(),
             key: options.key,
-            open_sockets: AtomicUsize::new(0),
+            address: endpoint.local_addr().unwrap_or(options.listen),
+            endpoint,
+            server_key,
+            links: Mutex::default(),
+            stream_workers: AtomicUsize::new(0),
             accounts: std::sync::OnceLock::new(),
             resources: std::sync::OnceLock::new(),
             voice: std::sync::OnceLock::new(),
@@ -247,7 +327,6 @@ impl Server {
             street_models: Mutex::new(BTreeMap::new()),
             streams: Mutex::new(BTreeMap::new()),
             started: Instant::now(),
-            address: listener.local_addr()?,
             lobby: Mutex::new(Lobby {
                 players: BTreeMap::new(),
                 seats: BTreeMap::new(),
@@ -258,14 +337,15 @@ impl Server {
                 entities: entities::Registry::default(),
             }),
         };
-        Ok(Self {
-            listener,
+        Self {
             shared: Arc::new(shared),
-        })
+        }
     }
 
-    /// Keep profiles and answer the launcher's `AUTH` sign-in.
+    /// Keep profiles and answer the launcher's `AUTH` sign-in. A join ticket the portal made
+    /// for another server key is refused.
     pub fn set_accounts(&self, accounts: auth::Auth) {
+        accounts.set_server_key(&self.shared.server_key.to_string());
         let _ = self.shared.accounts.set(accounts);
     }
     pub fn require_launcher(&self) {
@@ -277,54 +357,141 @@ impl Server {
             .set(world::Service::open(path, weather)?)
             .map_err(|_| anyhow::anyhow!("shared world already configured"))
     }
+    /// The UDP address the server listens on.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
-        self.listener.local_addr()
+        self.shared.endpoint.local_addr()
+    }
+    /// The server's key: what the portal lists and games pin.
+    pub fn server_key(&self) -> Fingerprint {
+        self.shared.server_key
+    }
+    /// What closes every connection when the server stops ([`Closer::close`]).
+    pub fn closer(&self) -> Closer {
+        Closer(self.shared.endpoint.clone())
     }
 
-    pub fn run(self) -> io::Result<()> {
+    /// Serve connections until the endpoint is closed.
+    pub fn run(&self) -> io::Result<()> {
         if self.shared.account_only.load(Ordering::Acquire) && self.shared.accounts.get().is_none()
         {
             return Err(invalid(
                 "account access requires a configured accounts database",
             ));
         }
-        for incoming in self.listener.incoming() {
-            let socket = match incoming {
-                Ok(socket) => socket,
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) => return Err(error),
-            };
-            let old = self.shared.open_sockets.fetch_add(1, Ordering::Relaxed);
-            let slot = SocketSlot(Arc::clone(&self.shared));
-            if old >= MAX_SOCKETS {
-                continue;
+        datagrams::start(&self.shared)?;
+        accept(&self.shared)
+    }
+
+    /// Serve connections on threads of their own (tests).
+    #[cfg(test)]
+    pub(crate) fn serve_in_background(&self) {
+        datagrams::start(&self.shared).expect("the state thread");
+        let shared = Arc::clone(&self.shared);
+        thread::spawn(move || accept(&shared));
+    }
+}
+
+/// Closing the server: every connection is closed with [`Close::Stopping`], so the games start
+/// reconnecting at once.
+pub struct Closer(Endpoint);
+
+impl Closer {
+    /// Closes every connection and refuses new ones; waits at most a second for the last
+    /// packets to go.
+    pub fn close(&self) {
+        self.0.close(Close::Stopping.code(), word(Close::Stopping));
+        self.0
+            .wait_idle(Some(Instant::now() + Duration::from_secs(1)));
+    }
+}
+
+/// A server dropped (a test's end) closes its connections.
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.shared
+            .endpoint
+            .close(Close::Stopping.code(), word(Close::Stopping));
+    }
+}
+
+/// The reason word a close code goes with: the `ERROR` word of the same thing.
+fn word(close: Close) -> &'static str {
+    match close {
+        Close::Left => "left",
+        Close::Kicked => "kicked",
+        Close::Banned => "banned",
+        Close::Story => "story",
+        Close::Launcher => "launcher",
+        Close::Replaced => "replaced",
+        Close::Stopping => "stopping",
+        Close::Full => "full",
+    }
+}
+
+/// A server key of its own, new each time.
+fn fresh_identity() -> io::Result<Identity> {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).map_err(|error| io::Error::other(error.to_string()))?;
+    Identity::from_seed(&seed).map_err(io::Error::other)
+}
+
+/// Each connection as it is accepted, on a thread of its own, until the endpoint closes.
+fn accept(shared: &Arc<Shared>) -> io::Result<()> {
+    loop {
+        let connection = match shared.endpoint.accept(None) {
+            Ok(connection) => connection,
+            Err(error)
+                if romevi_quic::Reason::of(&error) == Some(&romevi_quic::Reason::Stopped) =>
+            {
+                return Ok(());
             }
-            if let Err(error) = thread::Builder::new().name("romevi-session-peer".into()).spawn(move || {
-                let result = slot.serve(socket);
+            Err(error) if error.kind() == io::ErrorKind::TimedOut => continue,
+            Err(error) => return Err(error),
+        };
+        let shared = Arc::clone(shared);
+        if let Err(error) = thread::Builder::new()
+            .name("romevi-session-link".into())
+            .spawn(move || serve_connection(&shared, connection))
+        {
+            error!("server", "could not start a connection's worker: {error}");
+        }
+    }
+}
+
+/// One connection: each stream it opens is served on a thread of its own.
+fn serve_connection(shared: &Arc<Shared>, connection: romevi_quic::Connection) {
+    let link = Arc::new(Link::new(Some(connection.clone())));
+    while let Ok(stream) = connection.accept_bi(None) {
+        let slot = StreamSlot(Arc::clone(shared));
+        if shared.stream_workers.fetch_add(1, Ordering::AcqRel) >= MAX_STREAM_WORKERS {
+            // Too busy: the stream ends at once (dropped), the connection stays.
+            continue;
+        }
+        let link = Arc::clone(&link);
+        if let Err(error) = thread::Builder::new()
+            .name("romevi-session-peer".into())
+            .spawn(move || {
+                let result = Wire::over(stream)
+                    .map_err(Error::from)
+                    .and_then(|wire| slot.0.serve_wire(wire, &link));
                 if let Err(error) = result
                     && !matches!(&error, Error::Io(io) if matches!(io.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionReset))
                 {
-                    debug!("player", "a connection ended: {error}");
+                    debug!("player", "a stream ended: {error}");
                 }
-            }) {
-                error!("server", "could not start a connection's worker: {error}");
-            }
+            })
+        {
+            error!("server", "could not start a stream's worker: {error}");
         }
-        Ok(())
     }
 }
 
-struct SocketSlot(Arc<Shared>);
+/// One stream being served; counted while it is.
+struct StreamSlot(Arc<Shared>);
 
-impl SocketSlot {
-    fn serve(&self, socket: TcpStream) -> Result<(), Error> {
-        self.0.serve(socket)
-    }
-}
-
-impl Drop for SocketSlot {
+impl Drop for StreamSlot {
     fn drop(&mut self) {
-        self.0.open_sockets.fetch_sub(1, Ordering::Relaxed);
+        self.0.stream_workers.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -381,6 +548,8 @@ struct Requester {
 
 impl Drop for Member<'_> {
     fn drop(&mut self) {
+        // Its connection no longer acts for the seat (if it still held it).
+        self.server.unbind(self.connection);
         let mut lobby = self.server.lobby.lock().unwrap_or_else(|e| e.into_inner());
         self.server.removals.forget(self.connection);
         if self.server.require_launcher.load(Ordering::Acquire)
@@ -531,6 +700,7 @@ impl Shared {
                 id.get()
             );
             self.removals.remove(connection, moderation::Removal::Story);
+            self.hang_up(connection, Close::Story);
             lobby.remove(id);
         }
         if self.require_launcher.load(Ordering::Acquire) {
@@ -542,35 +712,75 @@ impl Shared {
                         .launcher
                         .as_deref()
                         .is_some_and(|lease| self.launchers.valid(lease, seat.profile)))
-                    .then_some(*id)
+                    .then_some((*id, seat.connection))
                 })
                 .collect::<Vec<_>>();
-            for id in revoked {
+            for (id, connection) in revoked {
+                self.hang_up(connection, Close::Launcher);
                 lobby.remove(id);
             }
         }
     }
-    /// One TCP connection, from its first line to its end.
-    fn serve(&self, socket: TcpStream) -> Result<(), Error> {
-        let peer = socket.peer_addr()?.ip();
-        self.serve_wire(Wire::new(socket)?, peer)
+    /// The connection numbered `connection` holds its seat now: its QUIC connection is closed
+    /// with a code when the seat is taken from it, and its datagrams act for the seat.
+    fn bind(&self, link: &Link, id: PlayerId, connection: u64) {
+        *link.seat.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, connection));
+        if let Some(quic) = &link.quic {
+            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            links.seats.insert(quic.id(), (id, connection));
+            links.by_number.insert(connection, quic.clone());
+        }
     }
 
-    /// One byte stream from `peer`: its first line says what it is ([`Shared::serve_stream`]).
-    fn serve_wire<S: Duplex>(&self, mut wire: Wire<S>, peer: IpAddr) -> Result<(), Error> {
+    /// The connection numbered `connection` no longer acts for a seat.
+    fn unbind(&self, connection: u64) {
+        let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(quic) = links.by_number.remove(&connection) {
+            links.seats.remove(&quic.id());
+        }
+    }
+
+    /// Close the QUIC connection numbered `connection` with `close`: the game reads why at
+    /// once, with no request of its own in flight.
+    pub(crate) fn hang_up(&self, connection: u64, close: Close) {
+        let quic = {
+            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let quic = links.by_number.remove(&connection);
+            if let Some(quic) = &quic {
+                links.seats.remove(&quic.id());
+            }
+            quic
+        };
+        if let Some(quic) = quic {
+            quic.close(close.code(), word(close));
+        }
+    }
+
+    /// The seat a connection's datagrams act for.
+    fn seat_of(&self, quic: &romevi_quic::Connection) -> Option<(PlayerId, u64)> {
+        self.links
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .seats
+            .get(&quic.id())
+            .copied()
+    }
+
+    /// One stream: its first line says what it is ([`Shared::serve_stream`]).
+    fn serve_wire<S: Duplex>(&self, mut wire: Wire<S>, link: &Link) -> Result<(), Error> {
         let hello = wire.read()?;
-        self.serve_stream(wire, &hello, peer)
+        self.serve_stream(wire, &hello, link)
     }
 
-    /// One stream from `peer` whose first line, `hello`, was read: a look at the server
+    /// One stream of `link` whose first line, `hello`, was read: a look at the server
     /// (`PUBLIC`, `INSPECT`), a launcher's sign-in (`AUTH`) or lease (`LAUNCHER`), a player's
-    /// push stream (`LISTEN`) or voice (`VOICEJOIN`), or a game's session (`JOIN`, `RESUME`).
-    /// The datagrams of a seat taken on it must come from `peer`.
+    /// push stream (`LISTEN`) or voice (`VOICEJOIN`), or a game's control stream (`JOIN`,
+    /// `RESUME`).
     fn serve_stream<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         hello: &str,
-        peer: IpAddr,
+        link: &Link,
     ) -> Result<(), Error> {
         if hello == "PUBLIC 1" {
             return wire.write(&format!(
@@ -582,10 +792,10 @@ impl Shared {
             return self.serve_launcher(wire, hello);
         }
         if hello.split_whitespace().next() == Some("VOICEJOIN") {
-            return self.serve_voice(wire, hello);
+            return self.serve_voice(wire, hello, link);
         }
         if hello.split_whitespace().next() == Some("LISTEN") {
-            return self.serve_listen(wire, hello);
+            return self.serve_listen(wire, hello, link);
         }
         if hello.split_whitespace().next() == Some("INSPECT") {
             let response = authenticate(hello, &self.key)
@@ -600,16 +810,20 @@ impl Shared {
             );
             return wire.write(&response);
         }
-        self.serve_session(wire, hello, peer)
+        self.serve_session(wire, hello, link)
     }
 
-    /// A game's session: `JOIN` or `RESUME` takes a seat, then its requests until it ends.
+    /// A game's control stream: `JOIN` or `RESUME` takes a seat for its connection, then its
+    /// requests until it ends. One a connection.
     fn serve_session<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         hello: &str,
-        peer: IpAddr,
+        link: &Link,
     ) -> Result<(), Error> {
+        if link.control.swap(true, Ordering::AcqRel) {
+            return wire.write("ERROR bad-frame");
+        }
         let joined = if hello.split_whitespace().next() == Some("RESUME") {
             self.resume(hello)
         } else {
@@ -617,22 +831,19 @@ impl Shared {
         };
         let (member, token) = match joined {
             Ok(joined) => joined,
-            Err(error) => return wire.write(&format!("ERROR {}", error.code())),
+            Err(error) => {
+                // Another try may come on this connection.
+                link.control.store(false, Ordering::Release);
+                return wire.write(&format!("ERROR {}", error.code()));
+            }
         };
-        if let Some(seat) = self
-            .lobby
-            .lock()
-            .map_err(|_| Error::BadFrame)?
-            .seats
-            .get_mut(&member.id)
-            .filter(|seat| seat.connection == member.connection)
-        {
-            seat.datagram = Some(datagrams::Peer::new(peer));
-        }
+        self.bind(link, member.id, member.connection);
         wire.write(&format!("JOINED {} {token}", member.id))?;
         let mut last_request = Instant::now();
         loop {
-            let frame = wire.read()?;
+            // The game's next request comes when it has one: whether it is still there is the
+            // connection's to say.
+            let frame = wire.read_next()?;
             if let Some(error) = self.removals.take(member.connection) {
                 wire.write(&format!("ERROR {}", error.code()))?;
                 return Ok(());
@@ -648,7 +859,9 @@ impl Shared {
                         .as_deref()
                         .is_some_and(|lease| self.launchers.valid(lease, seat.profile))
                 }) {
+                    drop(lobby);
                     wire.write("ERROR launcher")?;
+                    self.hang_up(member.connection, Close::Launcher);
                     return Ok(());
                 }
             }
@@ -668,34 +881,11 @@ impl Shared {
                     }
                     continue;
                 }
-                Some("SYNC") => {
-                    let mut fields = frame.split_whitespace().skip(1);
-                    let length: usize = romevi_session::parse_field(fields.next())?;
-                    // Bytes that are not frames would be left on the connection: it ends here.
-                    if fields.next().is_some() || length == 0 || length > MAX_SYNC {
-                        wire.write("ERROR bad-frame")?;
-                        return Ok(());
-                    }
-                    let bytes = wire.read_bytes(length)?;
-                    match self.sync(
-                        &Requester {
-                            id: member.id,
-                            connection: member.connection,
-                        },
-                        &bytes,
-                    ) {
-                        Ok(view) => {
-                            wire.write_with_bytes(&format!("VIEW {}", view.len()), &view)?
-                        }
-                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
-                    }
-                    continue;
-                }
                 Some("PUSH") => {
                     let mut fields = frame.split_whitespace().skip(1);
                     let length: usize = romevi_session::parse_field(fields.next())?;
                     // An oversized or malformed PUSH leaves bytes that are not frames on the
-                    // connection: it ends here.
+                    // stream: it ends here.
                     if fields.next().is_some()
                         || length == 0
                         || length > romevi_session::packet::MAX_PACKET
@@ -790,33 +980,32 @@ impl Shared {
         })
     }
 
-    /// `LISTEN <version> <token>`: a player's push stream. Everything the server sends this
-    /// player on its own goes here as soon as it is ready: the resources' events and packets
-    /// (through `resources::Service::listen`), and the world's clock when the stream opens and
-    /// every [`CLOCK_EVERY`]; `PING` after [`push::PING_EVERY`] without anything else. The
-    /// stream ends when its seat is freed or taken back on another connection.
-    fn serve_listen<S: Duplex>(&self, mut wire: Wire<S>, hello: &str) -> Result<(), Error> {
+    /// `LISTEN <version>`: the push stream of the seat its connection holds. Everything the
+    /// server sends this player on its own goes here as soon as it is ready: the resources'
+    /// events and packets (through `resources::Service::listen`), and the world's clock when the
+    /// stream opens and every [`CLOCK_EVERY`]. The stream ends when its seat is freed or taken
+    /// back on another connection.
+    fn serve_listen<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        link: &Link,
+    ) -> Result<(), Error> {
         let mut fields = hello.split_whitespace().skip(1);
         if fields.next() != Some(VERSION) {
             return wire.write("ERROR version");
         }
-        let supplied = fields.next().unwrap_or_default();
-        if token::validate(supplied).is_err() || fields.next().is_some() {
+        if fields.next().is_some() {
             return wire.write("ERROR bad-frame");
         }
-        // Every seat is compared, so the time taken does not say which matched.
-        let found = {
+        let held = link.seat().filter(|(id, connection)| {
             let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            lobby.seats.iter().fold(None, |found, (id, seat)| {
-                let matches = key_matches(&seat.token, supplied);
-                if matches && seat.connection != 0 && seat.left.is_none() {
-                    Some((*id, seat.connection))
-                } else {
-                    found
-                }
-            })
-        };
-        let Some((id, connection)) = found else {
+            lobby
+                .seats
+                .get(id)
+                .is_some_and(|seat| seat.connection == *connection && seat.left.is_none())
+        });
+        let Some((id, connection)) = held else {
             return wire.write("ERROR key");
         };
         // The stream's own channel: the server's orders and the resources' frames both go in.
@@ -856,8 +1045,8 @@ impl Shared {
         let mut sent = None;
         let mut again = false;
         loop {
-            // The owner's settings and the player's bucket are read again at least every ping:
-            // a change reaches every game within one, and a bucket's at once (`World`).
+            // The owner's settings and the player's bucket are read again at least every seat
+            // check: a change reaches every game within one, and a bucket's at once (`World`).
             let settings = self.world_settings();
             let (place, stamp) = self.place_of(id);
             if again
@@ -872,7 +1061,7 @@ impl Shared {
                 sent = Some((settings, stamp));
                 again = false;
             }
-            let next = pushed.recv_timeout(push::PING_EVERY);
+            let next = pushed.recv_timeout(push::SEAT_CHECK_EVERY);
             match next {
                 Ok(resources::Outgoing::Events(tokens)) => {
                     wire.write(&format!("EVENTS {}", tokens.join(" ")))?
@@ -891,7 +1080,6 @@ impl Shared {
                     if !held {
                         return Ok(());
                     }
-                    wire.write("PING")?;
                 }
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
@@ -1030,7 +1218,7 @@ impl Shared {
         lobby.seats.insert(
             id,
             Seat {
-                datagram: None,
+                datagram: datagrams::Peer::default(),
                 spawned: false,
                 launcher: launcher.map(str::to_owned),
                 token: token.clone(),
@@ -1068,7 +1256,7 @@ impl Shared {
         ))
     }
 
-    /// `RESUME 5 <token>`: give a member its seat back on a new
+    /// `RESUME <version> <token>`: give a member its seat back on a new
     /// connection, within `GRACE` of losing the old one (or while the old
     /// one is still open but no longer answering). The player id is kept; the
     /// token is replaced, and the player enters the world again.
@@ -1108,8 +1296,13 @@ impl Shared {
         let connection = lobby.connect();
         let token = token::issue();
         let seat = lobby.seats.get_mut(&id).ok_or(Error::Key)?;
+        // A connection that still held the seat no longer does: it is closed.
+        if seat.connection != 0 {
+            self.hang_up(seat.connection, Close::Replaced);
+        }
         seat.token = token.clone();
         seat.connection = connection;
+        seat.datagram = datagrams::Peer::default();
         seat.left = None;
         seat.spawned = false;
         seat.loaded = None;
@@ -1189,15 +1382,7 @@ impl Shared {
         self.expire_lobby(&mut self.lobby.lock().unwrap_or_else(|e| e.into_inner()));
         let mut fields = frame.split_whitespace();
         match fields.next() {
-            Some("DATAGRAM") if fields.next().is_none() => self
-                .datagram_port
-                .get()
-                .map(|port| format!("DATAGRAM {} {port}", romevi_session::datagram::FORMAT))
-                .ok_or(Error::Resource),
             Some("POLL") if fields.next().is_none() => self.state(Some(member.id)),
-            // Nothing to do: the game says it is there while its players' state goes over UDP
-            // and nothing else uses this connection (a connection quiet for a frame's time ends).
-            Some("KEEPALIVE") if fields.next().is_none() => Ok("OK".into()),
             Some("LOADED") => {
                 let epoch: u64 = parse_field(fields.next())?;
                 // Only a game that ended its own story enters the world: every
@@ -1532,5 +1717,7 @@ impl Lobby {
 
 #[cfg(test)]
 mod lobby_tests;
+#[cfg(test)]
+mod quic_tests;
 #[cfg(test)]
 mod stream_tests;

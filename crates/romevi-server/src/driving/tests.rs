@@ -1,8 +1,7 @@
-//! Two headless games against a real server on loopback TCP (no resources, so no spawn step):
+//! Two headless games against a real server on loopback (QUIC) (no resources, so no spawn step):
 //! a car brought in, its simulator, seats asked and refused, a hand-over, and the car leaving.
 
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, EntityId, PackedBody, Report};
@@ -41,11 +40,15 @@ struct Game {
 impl Game {
     fn sync(&mut self, reports: &[Report]) -> Update {
         self.sequence += 1;
-        let mut updates = self
-            .connection
-            .synchronize_with(0, self.sequence, Some(pose(self.x)), reports)
-            .unwrap();
-        updates.pop().expect("a view over TCP")
+        self.connection
+            .synchronize_waiting(
+                0,
+                self.sequence,
+                Some(pose(self.x)),
+                reports,
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap()
     }
 }
 
@@ -61,17 +64,8 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         key: String::new(),
     })
     .unwrap();
-    let listener = server.listener.try_clone().unwrap();
+    server.serve_in_background();
     let shared = Arc::clone(&server.shared);
-    let serving = Arc::clone(&shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
     let address = server.local_addr().unwrap();
     let join = |name: &str, x: f32| {
         let mut connection = Connection::join(address, name, "").unwrap();

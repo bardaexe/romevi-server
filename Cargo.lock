@@ -5648,6 +5648,7 @@ dependencies = [
  "nu-ansi-term",
  "redb",
  "reedline",
+ "romevi-quic",
  "romevi-script",
  "romevi-session",
  "romevi-voice",
@@ -5667,6 +5668,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
+ "romevi-quic",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

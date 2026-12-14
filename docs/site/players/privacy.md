@@ -46,6 +46,13 @@ Turning it off never stops you from joining: you can play on every server with i
 
 **How long.** It is kept for **90 days** and then deleted automatically.
 
+## Your connection to a server
+
+Everything between your game (and your launcher) and a server is encrypted. Before it sends
+anything, the game checks that the server is the one the ROME VI portal lists, by the server's
+key; a server that cannot prove it gets nothing, not even your sign-in. The server you play on
+sees your IP address, as any server you connect to does.
+
 ## The community benchmark
 
 When you finish playing a ROME VI build, the launcher sends that session's numbers to ROME VI's

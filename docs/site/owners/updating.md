@@ -30,6 +30,24 @@ reset is needed between builds unless a build's notes say otherwise.
 The package also carries new example resources. Copy those over if you want them; nothing
 makes you.
 
+## This version listens on one UDP port
+
+Servers of this version speak protocol 17: everything (players' games, their launchers, voice
+and the portal's check) goes over one **UDP** port. Nothing listens on TCP any more. When you
+update a server from an earlier version:
+
+1. Update the server program as above. Keep `server.cfg` and the `db` folder: `db` holds the
+   server key the portal lists and players' games check.
+2. Make sure **UDP** on the server's port is open in the system firewall, the router (port
+   forwarding) and your provider's firewall. If you opened TCP and UDP as the guide said
+   before, nothing changes; the TCP rule can go.
+3. Rename `endpoint_add_tcp` to `endpoint_add_udp` in `server.cfg`. Until you do, the server
+   reads the old line as the UDP address and says so at start.
+4. Check your server's page on the portal: it shows whether the portal reached the server.
+   **Not reachable** with `no answer on UDP` means the UDP port is not open yet.
+
+Players need nothing but an up-to-date launcher and game build.
+
 ## This version has a new scripting API
 
 This version of ROME VI has a new scripting API: the way resources are written changed
@@ -51,7 +69,7 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 16 (see below): players need this version's game client
+This version's session protocol is 17 (see below): players need this version's game client
 to join, and a server of this version does not talk to older clients, nor this version's
 clients to older servers.
 
@@ -71,7 +89,7 @@ Game builds are numbered too ("Build 12" on the Downloads page).
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 16. A game of another protocol,
+conversation between them. This server build speaks protocol 17. A game of another protocol,
 older or newer, is refused when it joins, and the player is told the protocol does not match.
 
 In practice:

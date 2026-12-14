@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -426,7 +425,7 @@ fn resources_set_damage_and_radius_per_type() {
     assert_eq!(rules, before);
 }
 
-// --- over TCP, with two games ---------------------------------------------------------------
+// --- over QUIC, with two games --------------------------------------------------------------
 
 fn pose(x: f32) -> Transform {
     Transform::new([x, 0.0, 0.0], 0.0)
@@ -449,16 +448,7 @@ fn serve() -> Server {
         key: String::new(),
     })
     .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let shared = Arc::clone(&server.shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&shared);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
+    server.serve_in_background();
     server
 }
 
@@ -471,11 +461,27 @@ fn two_games(server: &Server) -> (Connection, Connection) {
     for (client, x) in [(&mut thrower, 0.0), (&mut victim, 10.0)] {
         client.report_loaded(0).unwrap();
         sequence += 1;
-        client.synchronize(0, sequence, Some(pose(x))).unwrap();
+        client
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(x)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
     }
     for (client, x) in [(&mut thrower, 0.0), (&mut victim, 10.0)] {
         sequence += 1;
-        client.synchronize(0, sequence, Some(pose(x))).unwrap();
+        client
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(x)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         // Games with their hooks on, which withhold their own fire damage.
         client.push(&ToServer::Hooks { on: true }).unwrap();
     }
@@ -624,7 +630,15 @@ fn a_fire_burns_the_player_who_comes_near_it_and_is_shown_to_the_others() {
     let until = Instant::now() + Duration::from_secs(4);
     while Instant::now() < until && health > 150.0 {
         sequence += 1;
-        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        victim
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(10.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         while let Some((name, body)) = next_order(&victim_stream, Duration::from_millis(60)) {
             match name.as_str() {
                 FIRE => {
@@ -755,7 +769,15 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     let until = Instant::now() + Duration::from_secs(4);
     while Instant::now() < until && health > 180.0 {
         sequence += 1;
-        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        victim
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(10.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         for (name, body) in orders_within(&victim_stream, Duration::from_millis(60)) {
             if name == crate::referee::DAMAGE {
                 assert_eq!(body["cause"], "fire");
@@ -769,12 +791,28 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     victim.push(&ToServer::Burning { burning: false }).unwrap();
     for _ in 0..2 {
         sequence += 1;
-        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        victim
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(10.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
     }
     orders_within(&victim_stream, Duration::from_millis(200));
     for _ in 0..5 {
         sequence += 1;
-        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        victim
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(10.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         thread::sleep(Duration::from_millis(100));
     }
     assert!(
@@ -800,7 +838,15 @@ fn a_game_says_its_player_burns_and_without_hooks_the_server_does_not_burn_them(
     victim.push(&ToServer::Burning { burning: true }).unwrap();
     for _ in 0..10 {
         sequence += 1;
-        victim.synchronize(0, sequence, Some(pose(10.0))).unwrap();
+        victim
+            .synchronize_waiting(
+                0,
+                sequence,
+                Some(pose(10.0)),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap();
         thread::sleep(Duration::from_millis(100));
     }
     assert!(

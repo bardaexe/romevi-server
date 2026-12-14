@@ -1,13 +1,16 @@
-//! Public metadata only. Discovery never sends a key, ticket or player roster.
+//! Public metadata only (`PUBLIC 1`, answered `SERVER 1 <base64 JSON>`). Discovery never sends
+//! a key, ticket or player roster. The server's key is not in it: a key learned from the server
+//! itself proves nothing (the portal vouches for it).
 use crate::{Error, MODE, PLAYER_CEILING};
 use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
+use romevi_quic::Trust;
 use serde::{Deserialize, Serialize};
 use std::{
-    io::{Read, Write},
-    net::{SocketAddr, TcpStream},
+    net::SocketAddr,
     time::{Duration, Instant},
 };
-const TIMEOUT: Duration = Duration::from_secs(2);
+/// How long [`exchange`] may take, connecting included.
+pub const TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Info {
@@ -67,23 +70,23 @@ pub fn decode<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Error> {
     let bytes = STANDARD_NO_PAD.decode(value).map_err(|_| Error::BadFrame)?;
     serde_json::from_slice(&bytes).map_err(|_| Error::BadFrame)
 }
-/// A bounded one-shot query with a total deadline, including slow responses.
-pub fn exchange(address: SocketAddr, line: &str) -> Result<String, Error> {
+/// A bounded one-shot query: one stream on a new QUIC connection to `address`, trusted as
+/// `trust` says, carrying `line` and its one-line answer, within [`TIMEOUT`] in all.
+pub fn exchange(address: SocketAddr, trust: Trust, line: &str) -> Result<String, Error> {
     if line.len() > crate::FRAME_LIMIT || !line.is_ascii() || line.contains(['\n', '\r']) {
         return Err(Error::BadFrame);
     }
     let deadline = Instant::now() + TIMEOUT;
-    let mut socket = TcpStream::connect_timeout(&address, TIMEOUT)?;
-    socket.set_write_timeout(Some(TIMEOUT))?;
-    writeln!(socket, "{line}")?;
+    let mut config = romevi_quic::Config::game();
+    config.connect_timeout = TIMEOUT;
+    let endpoint = romevi_quic::Endpoint::client_for(address, config)?;
+    let connection = endpoint.connect(address, trust)?;
+    let stream = connection.open_bi(Some(deadline))?;
+    stream.write_all(format!("{line}\n").as_bytes(), Some(deadline))?;
     let mut result = Vec::new();
     let mut buffer = [0; 512];
     loop {
-        let remaining = deadline
-            .checked_duration_since(Instant::now())
-            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::TimedOut))?;
-        socket.set_read_timeout(Some(remaining))?;
-        let count = socket.read(&mut buffer)?;
+        let count = stream.read(&mut buffer, Some(deadline))?;
         if count == 0 {
             return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
         }

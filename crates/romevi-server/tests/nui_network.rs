@@ -30,7 +30,7 @@ fn image() -> Vec<u8> {
 
 impl Fixture {
     fn start() -> Self {
-        let root = std::env::temp_dir().join(format!("romevi-nui-tcp-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("romevi-nui-network-{}", std::process::id()));
         let hud = root.join("[ui]/hud");
         std::fs::create_dir_all(hud.join("ui/assets/Fonts Folder")).unwrap();
         std::fs::write(

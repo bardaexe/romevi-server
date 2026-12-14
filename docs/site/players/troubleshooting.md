@@ -69,6 +69,11 @@ back on by itself once a second. You do not need to do anything.
 The message says why. [Joining a server](joining.md#when-joining-fails) lists each one and what
 to do.
 
+**Could not reach the server … Some networks block UDP.** ROME VI talks to servers over UDP
+only. When no server works for you, your network probably blocks UDP: some workplaces, schools,
+hotels and public Wi-Fi do, and some VPNs. Try another network (a phone's hotspot, say), or
+turn the VPN off. When only one server fails, its owner has not opened its port; tell them.
+
 If you are dropped as soon as you close the launcher: that is expected. **The launcher must stay
 open** while you play online.
 

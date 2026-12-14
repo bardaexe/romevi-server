@@ -117,7 +117,7 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 &[],
                 "Server",
                 spec(
-                    "The server at a glance: name, address, players, resources",
+                    "The server at a glance: name, address, server key, connections, players, resources",
                     vec![],
                 ),
                 false,
@@ -830,7 +830,12 @@ fn status(shared: &Shared) {
         .count();
     let up = shared.started.elapsed().as_secs();
     heading(&shared.name());
-    say(&format!("  address     {}", shared.address));
+    say(&format!("  address     UDP {}", shared.address));
+    say(&format!("  server key  {}", shared.server_key));
+    say(&format!(
+        "  connections {} (games, launchers and looks at the server)",
+        shared.endpoint.connections()
+    ));
     say(&format!(
         "  players     {players}/{} (the license allows {}){}",
         shared.capacity.load(Ordering::Acquire),

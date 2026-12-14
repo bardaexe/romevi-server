@@ -1,5 +1,6 @@
 use crate::{Shared, key_matches};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce, aead::Aead};
+use romevi_quic::Close;
 use romevi_session::{Duplex, Error, PlayerId, Wire};
 use serde_json::Value;
 use std::{
@@ -144,10 +145,44 @@ impl Shared {
         profile.ok_or(Error::Ticket)?;
         Ok(())
     }
+    /// A launcher's lease stream, from its first line to its end. When the lease ends (closed,
+    /// expired, or its stream lost), the game on it is closed with [`Close::Launcher`]: it asks
+    /// its launcher to join again.
     pub(super) fn serve_launcher<S: Duplex>(
+        &self,
+        wire: Wire<S>,
+        first: &str,
+    ) -> Result<(), Error> {
+        let mut opened = None;
+        let result = self.lease_stream(wire, first, &mut opened);
+        if let Some(token) = opened {
+            self.lease_ended(&token);
+        }
+        result
+    }
+
+    /// The game whose seat was taken on the lease `token` is closed with
+    /// [`Close::Launcher`].
+    pub(crate) fn lease_ended(&self, token: &str) {
+        let connections: Vec<u64> = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            lobby
+                .seats
+                .values()
+                .filter(|seat| seat.launcher.as_deref() == Some(token) && seat.connection != 0)
+                .map(|seat| seat.connection)
+                .collect()
+        };
+        for connection in connections {
+            self.hang_up(connection, Close::Launcher);
+        }
+    }
+
+    fn lease_stream<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         first: &str,
+        opened: &mut Option<String>,
     ) -> Result<(), Error> {
         let mut owner: Option<Owner<'_>> = None;
         let mut peer = None;
@@ -195,6 +230,7 @@ impl Shared {
                         if prompts {
                             self.launchers.allow_prompts(&token);
                         }
+                        *opened = Some(token.clone());
                         let reply = serde_json::json!({"lease":token,"ttl_ms":LIFE.as_millis(),"protocol":romevi_session::VERSION.parse::<u32>().unwrap_or(0)});
                         owner = Some(Owner {
                             registry: &self.launchers,
@@ -517,7 +553,8 @@ mod tests {
     struct LeaseClient {
         ours: [u8; 32],
         cipher: ChaCha20Poly1305,
-        stream: std::io::BufReader<std::net::TcpStream>,
+        stream: std::io::BufReader<romevi_quic::Stream>,
+        _connection: romevi_quic::Connection,
     }
     impl LeaseClient {
         fn connect(address: std::net::SocketAddr, server_key: &str, seed: u8) -> Self {
@@ -532,10 +569,15 @@ mod tests {
             hkdf::Hkdf::<sha2::Sha256>::new(Some(&salt), shared.as_bytes())
                 .expand(b"romevi-launcher-presence-1", &mut key)
                 .unwrap();
+            // The launcher's QUIC connection to the server, and its lease's stream.
+            let connection =
+                romevi_session::connect(address, romevi_quic::Trust::Loopback).unwrap();
+            let stream = connection.open_bi(None).unwrap();
             Self {
                 ours,
                 cipher: ChaCha20Poly1305::new(&key.into()),
-                stream: std::io::BufReader::new(std::net::TcpStream::connect(address).unwrap()),
+                stream: std::io::BufReader::new(stream),
+                _connection: connection,
             }
         }
         fn call(&mut self, request: Value) -> Value {
@@ -596,17 +638,8 @@ mod tests {
         let ticket = store.ticket_key().unwrap().issue(profile.id, expiry);
         let server = account_server(store);
         let key = server.shared.accounts.get().unwrap().public_key();
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let shared = std::sync::Arc::clone(&server.shared);
-        std::thread::spawn(move || {
-            for socket in listener.incoming() {
-                let (Ok(socket), shared) = (socket, std::sync::Arc::clone(&shared)) else {
-                    return;
-                };
-                std::thread::spawn(move || shared.serve(socket));
-            }
-        });
+        server.serve_in_background();
+        let address = server.local_addr().unwrap();
 
         // A new launcher says it shows prompts; an older one says nothing of it.
         let mut new = LeaseClient::connect(address, &key, 1);

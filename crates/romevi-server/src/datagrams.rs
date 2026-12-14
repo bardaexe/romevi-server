@@ -1,23 +1,27 @@
-use crate::{Requester, Server, Shared};
+//! Players' state as QUIC datagrams: the `romevi-state` thread takes each datagram from the
+//! endpoint, answers a game's sync ([`Shared::sync`]) and sends the view back in up to nine
+//! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS
+//! authenticates every datagram and QUIC stops replays, so only the sequence is checked here.
+use crate::{Requester, Shared};
 use romevi_session::{
-    Error, PlayerId,
+    Error,
     datagram::{self, Packet},
 };
 use std::{
-    net::{IpAddr, SocketAddr, UdpSocket},
     sync::{Arc, atomic::Ordering},
     thread,
     time::{Duration, Instant},
 };
+/// The least time between two syncs of one seat.
+const GAP: Duration = Duration::from_millis(50);
+/// What a seat's syncs were: the newest sequence taken and when the next may come.
 pub(super) struct Peer {
-    ip: IpAddr,
-    sequence: [u64; 1],
+    sequence: [u32; 1],
     next: [Instant; 1],
 }
-impl Peer {
-    pub fn new(ip: IpAddr) -> Self {
+impl Default for Peer {
+    fn default() -> Self {
         Self {
-            ip: ip.to_canonical(),
             sequence: [0; 1],
             next: [Instant::now(); 1],
         }
@@ -25,79 +29,74 @@ impl Peer {
 }
 #[cfg(test)]
 mod tests;
-impl Server {
-    /// UDP is optional until the matching client is deployed. The TCP control
-    /// connection remains authoritative for identity, resources and transactions.
-    pub fn set_datagrams(&self, address: SocketAddr) -> std::io::Result<SocketAddr> {
-        let socket = UdpSocket::bind(address)?;
-        let address = socket.local_addr()?;
-        socket.set_read_timeout(Some(Duration::from_millis(100)))?;
-        self.shared
-            .datagram_port
-            .set(address.port())
-            .map_err(|_| std::io::Error::other("UDP already configured"))?;
-        let weak = Arc::downgrade(&self.shared);
-        thread::Builder::new()
-            .name("romevi-udp-state".into())
-            .spawn(move || {
-                let mut buffer = [0; datagram::MTU + 1];
-                loop {
-                    if weak.strong_count() == 0 {
-                        break;
-                    }
-                    match socket.recv_from(&mut buffer) {
-                        Ok((length, peer)) => {
-                            let Some(server) = weak.upgrade() else {
-                                break;
-                            };
-                            if let Ok(frames) =
-                                server.datagram_answer(peer, &buffer[..length], Instant::now())
-                            {
-                                for frame in frames {
-                                    if let Err(error) = socket.send_to(&frame, peer) {
-                                        debug!("server", "a UDP send failed: {error}");
-                                        break;
-                                    }
-                                }
-                            }
-                        }
+/// Start the `romevi-state` thread: it ends when the endpoint closes or the server is gone.
+pub(crate) fn start(shared: &Arc<Shared>) -> std::io::Result<()> {
+    let weak = Arc::downgrade(shared);
+    let endpoint = shared.endpoint.clone();
+    thread::Builder::new()
+        .name("romevi-state".into())
+        .spawn(move || {
+            loop {
+                let (connection, bytes) =
+                    match endpoint.recv_datagram(Some(Instant::now() + Duration::from_secs(1))) {
+                        Ok(received) => received,
                         Err(error)
-                            if matches!(
-                                error.kind(),
-                                std::io::ErrorKind::WouldBlock
-                                    | std::io::ErrorKind::TimedOut
-                                    | std::io::ErrorKind::Interrupted
-                            ) => {}
-                        Err(error) => {
-                            error!("server", "the UDP listener stopped: {error}");
+                            if error.kind() == std::io::ErrorKind::TimedOut
+                                && romevi_quic::Reason::of(&error).is_none() =>
+                        {
+                            if weak.strong_count() == 0 {
+                                return;
+                            }
+                            continue;
+                        }
+                        Err(_) => return,
+                    };
+                let Some(server) = weak.upgrade() else {
+                    return;
+                };
+                let Some((id, number)) = server.seat_of(&connection) else {
+                    continue;
+                };
+                let member = Requester {
+                    id,
+                    connection: number,
+                };
+                if let Ok(parts) = server.datagram_answer(&member, &bytes, Instant::now()) {
+                    for part in parts {
+                        if connection.send_datagram(&part).is_err() {
                             break;
                         }
                     }
                 }
-            })?;
-        Ok(address)
-    }
+            }
+        })?;
+    Ok(())
 }
 impl Shared {
+    /// A datagram of `member`'s connection: a sync, answered with its view in parts. A sync not
+    /// newer than the last one taken, or sooner than [`GAP`] after it, is dropped.
     pub(crate) fn datagram_answer(
         &self,
-        source: SocketAddr,
+        member: &Requester,
         bytes: &[u8],
         now: Instant,
     ) -> Result<Vec<Vec<u8>>, Error> {
-        if bytes.len() < 58 || bytes.len() > datagram::MTU {
+        let packet = datagram::decode(bytes)?;
+        if packet.response
+            || packet.count != 1
+            || packet.part != 0
+            || packet.payload.is_empty()
+            || packet.payload.len() > crate::MAX_SYNC
+        {
             return Err(Error::BadFrame);
         }
-        let id = PlayerId::new(u64::from_le_bytes(
-            bytes[6..14].try_into().map_err(|_| Error::BadFrame)?,
-        ));
-        let (member, key, lane, sequence, payload) = {
+        {
             let mut lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
-            lobby.players.get(&id).ok_or(Error::Key)?;
-            let seat = lobby.seats.get_mut(&id).ok_or(Error::Key)?;
-            if seat.left.is_some() || seat.connection == 0 {
-                return Err(Error::Key);
-            }
+            let seat = lobby
+                .seats
+                .get_mut(&member.id)
+                .filter(|seat| seat.connection == member.connection && seat.left.is_none())
+                .ok_or(Error::Key)?;
             if self.require_launcher.load(Ordering::Acquire)
                 && !seat
                     .launcher
@@ -106,37 +105,15 @@ impl Shared {
             {
                 return Err(Error::Launcher);
             }
-            let peer = seat.datagram.as_mut().ok_or(Error::Key)?;
-            if peer.ip != source.ip().to_canonical() {
-                return Err(Error::Key);
-            }
-            let key = datagram::key(&seat.token);
-            let packet = datagram::decode(bytes, &key)?;
-            if packet.response || packet.count != 1 || packet.part != 0 || packet.player != id.get()
-            {
-                return Err(Error::BadFrame);
-            }
             let lane = usize::from(packet.lane);
+            let peer = &mut seat.datagram;
             if packet.sequence <= peer.sequence[lane] || now < peer.next[lane] {
                 return Err(Error::Rate);
             }
-            if packet.lane != datagram::MOTION {
-                return Err(Error::BadFrame);
-            }
             peer.sequence[lane] = packet.sequence;
-            peer.next[lane] = now + Duration::from_millis(50);
-            (
-                Requester {
-                    id,
-                    connection: seat.connection,
-                },
-                key,
-                packet.lane,
-                packet.sequence,
-                packet.payload.to_vec(),
-            )
-        };
-        let response = self.sync(&member, &payload)?;
+            peer.next[lane] = now + GAP;
+        }
+        let response = self.sync(member, packet.payload)?;
         if response.len() > romevi_session::FRAME_LIMIT {
             return Err(Error::BadFrame);
         }
@@ -146,18 +123,14 @@ impl Shared {
             .chunks(datagram::CHUNK)
             .enumerate()
             .map(|(index, payload)| {
-                datagram::encode(
-                    &Packet {
-                        lane,
-                        response: true,
-                        player: id.get(),
-                        sequence,
-                        part: u8::try_from(index).map_err(|_| Error::BadFrame)?,
-                        count,
-                        payload,
-                    },
-                    &key,
-                )
+                datagram::encode(&Packet {
+                    lane: packet.lane,
+                    response: true,
+                    sequence: packet.sequence,
+                    part: u8::try_from(index).map_err(|_| Error::BadFrame)?,
+                    count,
+                    payload,
+                })
             })
             .collect()
     }

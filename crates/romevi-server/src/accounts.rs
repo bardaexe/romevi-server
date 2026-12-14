@@ -28,6 +28,7 @@ const CREWS: TableDefinition<&str, &str> = TableDefinition::new("crews");
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta");
 const TICKET_KEY: &str = "ticket_key";
 const AUTH_SECRET: &str = "auth_secret";
+const TRANSPORT_SECRET: &str = "transport_secret";
 const PORTAL_KEYS: &str = "portal_keys";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,7 +101,7 @@ impl Store {
             write.open_table(NAMES)?;
             write.delete_table(CREWS)?;
             let mut meta = write.open_table(META)?;
-            for name in [TICKET_KEY, AUTH_SECRET] {
+            for name in [TICKET_KEY, AUTH_SECRET, TRANSPORT_SECRET] {
                 if meta.get(name)?.is_none() {
                     meta.insert(name, Key::random()?.bytes().as_slice())?;
                 }
@@ -129,6 +130,16 @@ impl Store {
         let meta = read.open_table(META)?;
         let bytes = meta.get(AUTH_SECRET)?.context("no sign-in key")?;
         bytes.value().try_into().context("sign-in key length")
+    }
+
+    /// The seed of the server's own key (Ed25519): its QUIC certificate is made from it at
+    /// each start, and its fingerprint is the server key the portal lists and games pin. Made
+    /// at the first start and kept, like the sign-in key.
+    pub fn transport_secret(&self) -> anyhow::Result<[u8; 32]> {
+        let read = self.db.begin_read()?;
+        let meta = read.open_table(META)?;
+        let bytes = meta.get(TRANSPORT_SECRET)?.context("no server key")?;
+        bytes.value().try_into().context("server key length")
     }
 
     /// The portal's sign-in keys as last fetched (JSON), if any.
@@ -331,6 +342,23 @@ mod tests {
             .ticket_key()
             .unwrap();
         assert_eq!(key.bytes(), again.bytes());
+        // The server key too: the same fingerprint at every start.
+        let seed = Store::open(&path, Rules::default())
+            .unwrap()
+            .transport_secret()
+            .unwrap();
+        let again = Store::open(&path, Rules::default())
+            .unwrap()
+            .transport_secret()
+            .unwrap();
+        assert_eq!(seed, again);
+        assert_ne!(
+            seed,
+            Store::open(&path, Rules::default())
+                .unwrap()
+                .auth_secret()
+                .unwrap()
+        );
         let _ = std::fs::remove_file(&path);
     }
 }

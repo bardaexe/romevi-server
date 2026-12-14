@@ -1,10 +1,9 @@
 //! The frames both ends speak, over any byte stream: newline-terminated ASCII lines of at most
 //! [`FRAME_LIMIT`] bytes, some followed by raw bytes (at most [`MAX_DATA`]). A [`Wire`] runs over
-//! anything that is a [`Duplex`]: a TCP connection today, an in-memory pipe in tests
-//! ([`crate::memory`]).
+//! anything that is a [`Duplex`]: a QUIC stream ([`romevi_quic::Stream`]), an in-memory pipe in
+//! tests ([`crate::memory`]).
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
-    net::TcpStream,
     time::{Duration, Instant},
 };
 
@@ -20,12 +19,16 @@ pub trait Duplex: Read + Write {
     fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()>;
 }
 
-impl Duplex for TcpStream {
+/// A QUIC stream: a read that waited its time fails with `TimedOut`; one whose connection ended
+/// fails with the connection's [`romevi_quic::Reason`] inside the error.
+impl Duplex for romevi_quic::Stream {
     fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
-        TcpStream::set_read_timeout(self, timeout)
+        romevi_quic::Stream::set_read_timeout(self, timeout);
+        Ok(())
     }
     fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
-        TcpStream::set_write_timeout(self, timeout)
+        romevi_quic::Stream::set_write_timeout(self, timeout);
+        Ok(())
     }
 }
 
@@ -39,17 +42,9 @@ impl<D: Duplex + ?Sized> Duplex for Box<D> {
 }
 
 /// One byte stream carrying newline-terminated ASCII frames of at most `FRAME_LIMIT` bytes,
-/// used by both ends. A whole frame, the raw bytes after one, and every write each have
-/// `FRAME_TIMEOUT`.
-pub struct Wire<S = TcpStream>(BufReader<S>);
-
-impl Wire<TcpStream> {
-    /// A TCP connection: frames go out at once (no Nagle delay).
-    pub fn new(socket: TcpStream) -> io::Result<Self> {
-        socket.set_nodelay(true)?;
-        Self::over(socket)
-    }
-}
+/// used by both ends. A whole frame ([`Wire::read`]), the raw bytes after one, and every write
+/// each have `FRAME_TIMEOUT`; [`Wire::read_next`] waits for the next frame without a limit.
+pub struct Wire<S = romevi_quic::Stream>(BufReader<S>);
 
 impl<S: Duplex> Wire<S> {
     /// Frames over `stream`.
@@ -64,6 +59,20 @@ impl<S: Duplex> Wire<S> {
         self.0.into_inner()
     }
 
+    /// The next frame, however long it takes to start: what a side that waits for the other's
+    /// next request or push reads with (whether the other side is still there is the
+    /// transport's to say). Once its first byte is in, the rest has `FRAME_TIMEOUT`.
+    pub fn read_next(&mut self) -> Result<String, Error> {
+        if self.0.buffer().is_empty() {
+            self.0.get_mut().set_read_timeout(None)?;
+            if self.0.fill_buf()?.is_empty() {
+                return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
+            }
+        }
+        self.read()
+    }
+
+    /// The next frame, which must arrive whole within `FRAME_TIMEOUT`: an answer.
     pub fn read(&mut self) -> Result<String, Error> {
         let start = Instant::now();
         let mut frame = Vec::new();
@@ -188,6 +197,24 @@ mod tests {
         ));
         assert!(matches!(wire.write("two\nlines"), Err(Error::BadFrame)));
         assert!(matches!(wire.write("ünicode"), Err(Error::BadFrame)));
+    }
+
+    #[test]
+    fn the_next_request_is_waited_for_without_a_limit() {
+        let (ours, theirs) = memory::pipe();
+        let mut wire = Wire::over(ours).unwrap();
+        let side = std::thread::spawn(move || {
+            let mut raw = theirs;
+            std::thread::sleep(FRAME_TIMEOUT + Duration::from_millis(500));
+            raw.write_all(b"POLL\n").unwrap();
+            raw
+        });
+        assert_eq!(wire.read_next().unwrap(), "POLL");
+        drop(side.join().unwrap());
+        assert!(matches!(
+            wire.read_next(),
+            Err(Error::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof
+        ));
     }
 
     #[test]

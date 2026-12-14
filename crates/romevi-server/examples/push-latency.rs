@@ -5,7 +5,9 @@
 //! sender starts sending its `ping` to the moment the probe has it, so it includes the sender's
 //! own trip to the server.
 //!
-//! `cargo run --release -p romevi-server --example push-latency -- [count] [datagrams]`
+//! Everything goes over QUIC on loopback: the motion as datagrams, the push stream as a stream.
+//!
+//! `cargo run --release -p romevi-server --example push-latency -- [count]`
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -19,7 +21,6 @@ const SYNC_EVERY: Duration = Duration::from_millis(50);
 fn main() {
     let mut arguments = std::env::args().skip(1);
     let count: usize = arguments.next().and_then(|n| n.parse().ok()).unwrap_or(40);
-    let datagrams = arguments.next().as_deref() == Some("datagrams");
 
     // One folder for every run: the server keeps its database open until the process ends, so
     // each run clears what the last one left.
@@ -51,18 +52,10 @@ fn main() {
             vec!["pingpong".into()],
         )
         .unwrap();
-    if datagrams {
-        server
-            .set_datagrams("127.0.0.1:0".parse().unwrap())
-            .unwrap();
-    }
     let address = server.local_addr().unwrap();
     std::thread::spawn(move || server.run());
 
     let mut connection = Connection::join(address, "probe", "").unwrap();
-    if datagrams {
-        connection.enable_datagrams().unwrap();
-    }
     let snapshot = connection.snapshot().unwrap();
     let epoch = snapshot.world_epoch;
     connection.report_loaded(epoch).unwrap();
@@ -123,7 +116,7 @@ fn main() {
             }
         }
     }
-    report(&mut times, if datagrams { "datagrams" } else { "tcp" });
+    report(&mut times, "quic");
 }
 
 fn report(times: &mut [Duration], mode: &str) {

@@ -28,7 +28,10 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
    launcher left out and installs its frame driver.
 4. Once the player is in the world, the DLL starts its own script thread and asks the launcher to
    join the server. The launcher signs the player in and opens the server's lease; the DLL joins
-   with the ticket and lease it gets back.
+   with the ticket and lease it gets back, and with the server's key (`Joined.key`, 64 hex, the
+   key the portal lists): it connects only to a server that proves that key. Without a key (an
+   older launcher) it joins only a server on this PC, and otherwise says "Update the ROME VI
+   launcher to join this server."
 5. Once the player is in control for 2 seconds, the DLL ends every game script but its own, every
    frame: the game's story never runs online (free roam, see GAME.md). When nothing is left to
    end, it reports free roam to the server, which only then puts the player in its world.
@@ -37,23 +40,36 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-Two connections carry a session (protocol 15, `romevi-session/src/lib.rs`). On the first the
-session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`, over
-UDP when the server offers it) and gets back the players near them (`VIEW`, see [Other
-players](#other-players)); it also reads the roster (`POLL`), and sends the framework's events,
-packets and page downloads. The server ends this connection when nothing arrives on it for 5
-seconds; while `SYNC` goes over UDP, the session sends `KEEPALIVE` every 2 seconds so it never goes
-that quiet. On the second, the push stream (`LISTEN`, opened right after the join
-and again after the seat is taken back), the server sends the player what it has for it the
-moment it has it: the framework's events (`EVENTS`) and packets (`DATA`), and `PING` every 2
-seconds when there is nothing else. Between two synchronisations the session thread waits on that
-stream instead of sleeping, so an order or a page message is handled as soon as it arrives, not
-at the next poll. On a local server a server event reaches the game in about 0.3 ms; the frame
-tick then acts on it at its next frame.
+One QUIC connection to the server's UDP port carries a session (protocol 17,
+`romevi-session/src/lib.rs`, over `romevi-quic`). It is encrypted, and the game checks the
+server's certificate against the key the launcher gave before anything is sent. Its streams and
+datagrams:
 
-The stream ends when the seat is taken back on another connection or freed; the game opens it
-again (at most once a second). Nothing on it is asked for, so a server cannot make the game
+- **The control stream.** The session thread asks and the server answers: `JOIN` or `RESUME`,
+  then the roster (`POLL`), the framework's events, packets and page downloads.
+- **Datagrams.** Every 50 ms the session thread sends the player's state (a sync) and gets back
+  the players near them (a view, in up to nine datagrams, see [Other players](#other-players)).
+  A lost one is not sent again: the next sync and view replace it.
+- **The push stream** (`LISTEN`, opened right after the join and again after the seat is taken
+  back). The server sends the player what it has for it the moment it has it: the framework's
+  events (`EVENTS`) and packets (`DATA`). Between two synchronisations the session thread waits
+  on that stream instead of sleeping, so an order or a page message is handled as soon as it
+  arrives, not at the next poll. On a local server a server event reaches the game in about
+  0.3 ms; the frame tick then acts on it at its next frame.
+- **Voice**, when the server has it, on a stream of its own.
+
+The connection says by itself that it is alive (every 2 seconds), and ends after 5 seconds
+without an answer. The server closes it with a code when it removes the player (kicked 1,
+banned 2, the story 3, the launcher lease ended 4, the seat taken back elsewhere 5, the server
+stopping 6, too many connections 7): the game knows why at once, with no request of its own.
+
+The push stream ends when the seat is taken back on another connection or freed; the game opens
+it again (at most once a second). Nothing on it is asked for, so a server cannot make the game
 send anything by pushing.
+
+`ROMEVI_KEYLOGFILE` set to a path makes the game (and the server) write the connection's TLS
+secrets there, for a packet capture tool; the log warns when it is on. Never set it while
+playing for real: anyone with that file can read the traffic.
 
 ### Losing the connection
 
@@ -72,6 +88,10 @@ panel in the middle of the frame with its text drawn by the system's font (`noti
    usually ended the launcher's lease too), and a restarted server has no seats: the server
    answers the token as unknown. The game then asks the launcher to join again (a new sign-in
    ticket and lease, the same profile), joins as a new player, and gives the old lease back.
+   A server that proves another key than the one the game joined with (it moved, or lost its
+   key) is joined the same way, with the key the launcher gets from the portal now; if that is
+   not the server's key either, the game stops with "This server's identity does not match what
+   the ROME VI portal lists. ...".
 3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
    anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
    the launcher closing end the tries at once.
@@ -147,7 +167,7 @@ and which game simulates each; the games simulate and show (`romevi-server/src/e
   and wreck are its simulating game's word, from that game's reports: once the server has it
   as a wreck, the copy is wrecked too (with the hooks, by `EXPLODE_VEHICLE`, unheard and
   unseen, run as an order). Only what changed travels: a vehicle at rest costs nothing in a view, and a
-  view keeps to one datagram, sending first the vehicles this player drives or simulates, then
+  view keeps to about one datagram of entities, sending first the vehicles this player drives or simulates, then
   the nearest; what did not fit comes in the next views.
 - **Simulating.** The game of the vehicle's driver simulates it; when the driver gets out it
   keeps it until they are 200 m from it or gone, then the nearest player within 150 m takes it.

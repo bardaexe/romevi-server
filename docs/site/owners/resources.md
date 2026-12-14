@@ -197,7 +197,7 @@ ensure [gameplay]
   the file and line.
 - On the console, `exec file.cfg` runs the file line by line while the server runs, and shows
   each line. `set`, `ensure`, `add_ace` and the rest take effect at once. Lines that are only
-  read at start (`endpoint_add_tcp`, `set license_key` and the like) are refused with a note.
+  read at start (`endpoint_add_udp`, `set license_key` and the like) are refused with a note.
 - A file must be inside server.cfg's folder, and files may nest at most 8 deep.
 
 ## When a resource fails

@@ -73,17 +73,27 @@ args = [
 example = "remove_principal identifier.account:3f2a-77 group.admin"
 
 [[directive]]
-name = "endpoint_add_tcp"
-summary = "The address and port the server listens on for players (one)."
-description = "Open the port on the host and the provider's firewall. The server list shows the server on this port."
+name = "endpoint_add_udp"
+summary = "The address and UDP port the server listens on (one): every game, launcher and the server list's check connect there."
+description = """
+Open this UDP port on the host and the provider's firewall, and forward it on a router. Nothing
+listens on TCP. The server list shows the server on this port, and lists it only once the portal
+has reached it there.
+"""
 args = [{ name = "endpoint", type = "string", doc = "`ip:port`; `0.0.0.0:46060` for every address." }]
-example = 'endpoint_add_tcp "0.0.0.0:46060"'
+default = "127.0.0.1:46060"
+example = 'endpoint_add_udp "0.0.0.0:46060"'
 
 [[directive]]
-name = "endpoint_add_udp"
-summary = "The address and port for players' state as datagrams (one); without it everything goes over TCP."
-args = [{ name = "endpoint", type = "string", doc = "`ip:port`, usually the TCP one's." }]
-example = 'endpoint_add_udp "0.0.0.0:46060"'
+name = "endpoint_add_tcp"
+summary = "The old name of `endpoint_add_udp`: without an `endpoint_add_udp` line, its address is the UDP one, with a warning at start."
+description = """
+With both lines, `endpoint_add_udp` wins, and a different `endpoint_add_tcp` address is ignored
+with a warning. Rename the line to `endpoint_add_udp`, and open the UDP port.
+"""
+args = [{ name = "endpoint", type = "string", doc = "`ip:port`." }]
+example = 'endpoint_add_tcp "0.0.0.0:46060"'
+see = ["ref:command/endpoint_add_udp"]
 
 [[directive]]
 name = "sv_hostname"
@@ -208,9 +218,9 @@ example = "https://example.com"
 [[setting]]
 name = "public_game_port"
 status = "refused"
-summary = "No longer a setting: the port is `endpoint_add_tcp`'s."
+summary = "No longer a setting: the port is `endpoint_add_udp`'s."
 example = "46060"
-see = ["ref:command/endpoint_add_tcp"]
+see = ["ref:command/endpoint_add_udp"]
 
 [[setting]]
 name = "launcher_files"

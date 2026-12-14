@@ -1,8 +1,7 @@
 //! Routing buckets: the rules of one (clock, weather, idle closing) with an injected clock, then
-//! two games on a real server on loopback TCP, one moved to another bucket.
+//! two games on a real server on loopback (QUIC), one moved to another bucket.
 
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, EntityId};
@@ -235,22 +234,13 @@ fn the_owner_s_idle_time_closes_empty_buckets() {
     assert_eq!(shared.open_buckets(), [0]);
 }
 
-/// A server on loopback TCP with a world (weather 7).
+/// A server on loopback (QUIC) with a world (weather 7).
 fn serve() -> Server {
     let server = bare();
     server
         .set_world(std::path::Path::new(":memory:"), Some(7))
         .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let serving = Arc::clone(&server.shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
+    server.serve_in_background();
     server
 }
 
@@ -276,11 +266,15 @@ impl Game {
     fn sync(&mut self) -> Update {
         self.sequence += 1;
         let pose = Transform::new([self.x, 0.0, 0.0], 0.0).unwrap();
-        let mut updates = self
-            .connection
-            .synchronize_with(0, self.sequence, Some(pose), &[])
-            .unwrap();
-        updates.pop().expect("a view over TCP")
+        self.connection
+            .synchronize_waiting(
+                0,
+                self.sequence,
+                Some(pose),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap()
     }
 
     /// The players and entities its view has.

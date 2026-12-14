@@ -2,9 +2,8 @@
 //!
 //! Every 50 ms a game sends its player's state and the state of the entities it simulates
 //! ([`Sync`]), and the server answers with the state of the players and entities near it
-//! ([`View`]). Both travel as one UDP datagram on the `MOTION` lane, or
-//! as `SYNC <length>` / `VIEW <length>` and their bytes on TCP when the server has no UDP
-//! endpoint.
+//! ([`View`]). Both travel as QUIC datagrams on the `MOTION` lane (`datagram`): a sync in one,
+//! a view in up to nine parts.
 //!
 //! **Packed.** A sample is quantized once ([`Packed`]): positions are the f32 bits, a heading
 //! 1/65536 of a turn, velocities centimetres a second, vehicle rotations hundredths of a degree.

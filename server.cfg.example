@@ -14,10 +14,9 @@ set license_key ""
 
 # --- Network ----------------------------------------------------------------------------
 
-# Where players connect. Use "0.0.0.0:46060" to accept players from other machines, and open
-# the port (TCP and UDP) in your firewall and router.
-endpoint_add_tcp "127.0.0.1:46060"
-# Players' movement goes as datagrams on this port; without it everything goes over TCP.
+# Where players connect: one UDP port carries everything (games, launchers, the server list's
+# check). Use "0.0.0.0:46060" to accept players from other machines, and open UDP port 46060 in
+# your firewall and router.
 endpoint_add_udp "127.0.0.1:46060"
 
 # --- Players ----------------------------------------------------------------------------

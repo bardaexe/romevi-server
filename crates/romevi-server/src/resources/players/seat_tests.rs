@@ -1,5 +1,5 @@
 //! `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle`, as resources use them: a
-//! real game on loopback TCP is in the server's world, and a resource seats it in shared
+//! real game on loopback (QUIC) is in the server's world, and a resource seats it in shared
 //! vehicles and takes it out again.
 use super::super::{players, storage};
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
@@ -15,7 +15,7 @@ use std::{
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-/// A server that takes games on loopback TCP, and a folder for one resource.
+/// A server that takes games on loopback (QUIC), and a folder for one resource.
 struct World {
     root: PathBuf,
     server: crate::Server,
@@ -36,16 +36,7 @@ impl World {
             key: String::new(),
         })
         .unwrap();
-        let listener = server.listener.try_clone().unwrap();
-        let serving = Arc::clone(&server.shared);
-        std::thread::spawn(move || {
-            for socket in listener.incoming().flatten() {
-                let shared = Arc::clone(&serving);
-                std::thread::spawn(move || {
-                    let _ = shared.serve(socket);
-                });
-            }
-        });
+        server.serve_in_background();
         let world = Some(Arc::downgrade(&server.shared));
         let mut runtime = Runtime::new();
         storage::install(

@@ -97,9 +97,24 @@ enum Command {
 /// What handles share with the I/O thread about one connection.
 pub(crate) struct Slot {
     pub(crate) handle: usize,
+    /// A number no other connection of this process has: what [`Connection::id`] gives.
+    pub(crate) id: u64,
     pub(crate) ready: Condvar,
     pub(crate) closed: OnceLock<Reason>,
     pub(crate) key: OnceLock<Fingerprint>,
+}
+
+impl Slot {
+    fn new(handle: usize) -> Arc<Self> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Arc::new(Self {
+            handle,
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            ready: Condvar::new(),
+            closed: OnceLock::new(),
+            key: OnceLock::new(),
+        })
+    }
 }
 
 pub(crate) struct Entry {
@@ -446,12 +461,7 @@ impl Endpoint {
         seen: Option<Arc<Mutex<Seen>>>,
         counted_ip: Option<IpAddr>,
     ) -> Connection {
-        let slot = Arc::new(Slot {
-            handle: handle.0,
-            ready: Condvar::new(),
-            closed: OnceLock::new(),
-            key: OnceLock::new(),
-        });
+        let slot = Slot::new(handle.0);
         let owner = Arc::new(Handle {
             endpoint: self.clone(),
             slot: slot.clone(),
@@ -854,12 +864,7 @@ impl State {
         match self.endpoint.accept(incoming, now, &mut buf, None) {
             Ok((handle, conn)) => {
                 self.transmit = buf;
-                let slot = Arc::new(Slot {
-                    handle: handle.0,
-                    ready: Condvar::new(),
-                    closed: OnceLock::new(),
-                    key: OnceLock::new(),
-                });
+                let slot = Slot::new(handle.0);
                 self.entries
                     .insert(handle.0, Entry::new(conn, slot, None, counted_ip));
                 self.mark(handle.0);

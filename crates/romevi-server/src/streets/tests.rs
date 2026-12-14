@@ -732,11 +732,15 @@ impl Game {
     fn sync(&mut self) -> romevi_session::Update {
         self.sequence += 1;
         let pose = romevi_session::Transform::new([self.x, 0.0, 0.0], 0.0).unwrap();
-        let mut updates = self
-            .connection
-            .synchronize_with(0, self.sequence, Some(pose), &[])
-            .unwrap();
-        updates.pop().expect("a view over TCP")
+        self.connection
+            .synchronize_waiting(
+                0,
+                self.sequence,
+                Some(pose),
+                &[],
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap()
     }
 
     /// Sync until the registry has been looked after since now.
@@ -748,23 +752,13 @@ impl Game {
 
 /// A server on loopback for `capacity` players, serving each connection on its own thread.
 fn serve(capacity: usize) -> (crate::Server, std::net::SocketAddr) {
-    use std::sync::Arc;
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity,
         key: String::new(),
     })
     .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let serving = Arc::clone(&server.shared);
-    std::thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            std::thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
+    server.serve_in_background();
     let address = server.local_addr().unwrap();
     (server, address)
 }

@@ -61,7 +61,6 @@ explained in a comment above each line. The lines that matter first:
 sv_hostname "My ROME VI server"
 set license_key ""
 
-endpoint_add_tcp "127.0.0.1:46060"
 endpoint_add_udp "127.0.0.1:46060"
 
 sv_maxclients 8
@@ -88,25 +87,33 @@ Keep this key secret. Anyone who has it can run a server under your name. If it 
 the server on the portal and press **Rotate key**: the old key stops working at once, and a
 server still running on it drops off the list until you restart it with the new key.
 
-## 4. Open your ports
+## 4. Open your port
 
 The example listens on `127.0.0.1`, which only your own PC can reach. To let players in,
 listen on every address:
 
 ```cfg
-endpoint_add_tcp "0.0.0.0:46060"
 endpoint_add_udp "0.0.0.0:46060"
 ```
 
-Then open **both** ports, TCP 46060 and UDP 46060, in every firewall on the way: the
-system's own firewall, your router (port forwarding, if you host at home) and your hosting
-provider's firewall.
+Then open **UDP** port 46060 in every firewall on the way: the system's own firewall, your
+router (port forwarding, if you host at home) and your hosting provider's firewall. Nothing
+listens on TCP, so no TCP port needs to be open.
 
-- TCP carries sign-in, resources, pages, events and the reliable fallback for movement.
-- UDP carries players' movement and the shared world's updates, which are much smoother
-  over UDP. If UDP is blocked the server still works over TCP.
+That one port carries everything: players' games (sign-in, resources, pages, events,
+movement and the shared world), their launchers, voice, and the portal's check that your
+server can be reached. All of it is encrypted, and players' games check that they reached
+your server and not another (see [The server key](#the-server-key) below).
 
-The port is yours to choose. The two endpoints may use the same number, as above.
+On Windows, this opens the port in the system's firewall (PowerShell, as administrator):
+
+```powershell
+New-NetFirewallRule -DisplayName "ROME VI server" -Direction Inbound -Protocol UDP -LocalPort 46060 -Action Allow
+```
+
+On Linux with `ufw`: `sudo ufw allow 46060/udp`.
+
+The port is yours to choose.
 
 ## 5. Start the server
 
@@ -146,16 +153,34 @@ it every 30 seconds with its player count. While it holds the lease, the server 
 - in the launcher's **Server list**, and on the portal's public server list, if it is listed.
 
 The list shows your server at the public address it connects to the portal from, on its
-TCP port. If you host at home behind a router, that is your router's public address, so the
+UDP port. If you host at home behind a router, that is your router's public address, so the
 port forwarding from step 4 must be in place.
 
 The portal also checks that players can reach it: right after the server starts, and about
-once a minute after, it connects to your server's public address on its TCP port and asks for
-its public facts. Only a server that answers is in the launcher's **Server list** and on the
-portal's public list; it leaves the list about three minutes after the portal last reached it.
-If it cannot reach your server, your server's page under **Servers** says **Not reachable** and
-why (`timed out`, `refused`, `private address`, ...). Fix the ports (step 4), and the server is
-listed within a minute.
+once a minute after, it connects to your server's public address on its UDP port, checks that
+the server shows the server key it reported, and asks for its public facts. Only a server
+that answers is in the launcher's **Server list** and on the portal's public list; it leaves
+the list about three minutes after the portal last reached it. If it cannot reach your server,
+your server's page under **Servers** says **Not reachable** and why (`no answer on UDP`,
+`timed out`, `identity mismatch`, `private address`, ...). Fix the port (step 4), and the
+server is listed within a minute.
+
+### The server key
+
+At its first start the server makes its own **server key** and keeps it in
+`db/profiles.redb`. It tells the portal this key each time it starts, the portal lists it with
+your server, and every player's game checks it when it connects: a game never joins a server
+that cannot prove the key the portal lists. The log shows it at start (`server key 3f9a…`), the
+console's `status` shows it, and so does:
+
+```sh
+./romevi-server server-key
+```
+
+Keep the `db` folder when you move or reinstall the server: with it, the key stays the same.
+Without it the server makes a new key; that works too (the portal lists the new one at the
+next start), but players who were on the server when it changed join again instead of taking
+their seat back.
 
 To play on a server on your own PC without opening ports, the launcher's **Server list** shows
 it under **On this PC** (port 46060) while it runs; Join connects to `127.0.0.1`. Once the
@@ -174,6 +199,8 @@ than the plan allows, the plan wins.
 
 Type `quit` on the console, press **Ctrl+C** twice or **Ctrl+D**, or close the window. The
 server stops its resources and releases its lease, so the portal shows it offline at once.
+Players' games are told the server is stopping, and try to get back on for 60 seconds: if the
+server is back by then (a quick restart), they join it again by themselves.
 
 If the server crashed without releasing the lease, the next start on the same key waits up to
 90 seconds for the old lease to end. See [Troubleshooting](troubleshooting.md#the-license-key-is-in-use).

@@ -1,7 +1,7 @@
-//! Optional authenticated voice channel. It attaches to a gameplay seat without
-//! claiming another seat or replacing the gameplay connection. Players hear only those near
+//! Optional voice channel: a stream of a game's connection (`VOICEJOIN <version>`), acting for
+//! the seat that connection holds without claiming another. Players hear only those near
 //! them in their own routing bucket (`crate::buckets`).
-use crate::{Server, Shared, key_matches, token};
+use crate::{Link, Server, Shared};
 use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use std::{sync::Mutex, time::Instant};
 mod relay;
@@ -48,8 +48,9 @@ impl Shared {
         &self,
         mut wire: Wire<S>,
         hello: &str,
+        link: &Link,
     ) -> Result<(), Error> {
-        let identity = self.voice_identity(hello);
+        let identity = self.voice_identity(hello, link);
         let (id, generation) = match identity {
             Ok(identity) if self.voice.get().is_some() => identity,
             Ok(_) => return wire.write("ERROR voice-off"),
@@ -57,7 +58,7 @@ impl Shared {
         };
         wire.write(&format!("VOICEJOINED {id}"))?;
         loop {
-            let frame = wire.read()?;
+            let frame = wire.read_next()?;
             let roster = {
                 let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
                 if self
@@ -111,7 +112,8 @@ impl Shared {
         }
     }
 
-    fn voice_identity(&self, hello: &str) -> Result<(PlayerId, u64), Error> {
+    /// `VOICEJOIN <version>`: the seat the stream's connection holds, while it holds it.
+    fn voice_identity(&self, hello: &str, link: &Link) -> Result<(PlayerId, u64), Error> {
         let mut fields = hello.split_whitespace();
         if fields.next() != Some("VOICEJOIN") {
             return Err(Error::BadFrame);
@@ -119,23 +121,16 @@ impl Shared {
         if fields.next() != Some(VERSION) {
             return Err(Error::Version);
         }
-        let supplied = fields.next().ok_or(Error::BadFrame)?;
-        token::validate(supplied)?;
         if fields.next().is_some() {
             return Err(Error::BadFrame);
         }
+        let (id, connection) = link.seat().ok_or(Error::Key)?;
         let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         lobby
             .seats
-            .iter()
-            .fold(None, |found, (id, seat)| {
-                let matches = key_matches(&seat.token, supplied);
-                if matches && seat.left.is_none() && seat.connection != 0 {
-                    Some((*id, seat.connection))
-                } else {
-                    found
-                }
-            })
+            .get(&id)
+            .filter(|seat| seat.connection == connection && seat.left.is_none())
+            .map(|_| (id, connection))
             .ok_or(Error::Key)
     }
 }

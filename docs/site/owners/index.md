@@ -21,7 +21,7 @@ money, game modes. The server has no game mode, no chat and no framework built i
 - A machine running Windows or Linux (64-bit) that players can reach over the internet.
 - A ROME VI portal account at `https://portal.romevi.net`.
 - A **license key** for your server, made on the portal. A server does not start without one.
-- One TCP port and one UDP port open to the internet (the examples use 46060 for both).
+- One UDP port open to the internet (the examples use 46060). Nothing listens on TCP.
 
 No game files are needed on the server. The server never runs the game.
 

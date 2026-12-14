@@ -72,15 +72,36 @@ mod tests {
 
     fn public(server: &Server) -> Info {
         let address = server.local_addr().unwrap();
-        let shared = server.shared.clone();
-        let listener = server.listener.try_clone().unwrap();
-        std::thread::spawn(move || {
-            if let Ok((socket, _)) = listener.accept() {
-                let _ = shared.serve(socket);
-            }
-        });
-        let answer = discovery::exchange(address, "PUBLIC 1").unwrap();
+        let trust = romevi_quic::Trust::Key(server.server_key());
+        let answer = discovery::exchange(address, trust, "PUBLIC 1").unwrap();
         discovery::decode(answer.strip_prefix("SERVER 1 ").unwrap()).unwrap()
+    }
+
+    #[test]
+    fn the_public_answer_comes_over_quic_from_the_pinned_key_only() {
+        let server = Server::bind_accounts(ServerOptions {
+            listen: ([127, 0, 0, 1], 0).into(),
+            capacity: 8,
+            key: String::new(),
+        })
+        .unwrap();
+        server.serve_in_background();
+        let info = public(&server);
+        assert!(info.valid());
+        assert_eq!(info.protocol, romevi_session::VERSION);
+        // On this PC any key is taken (and the one seen is the server's).
+        let address = server.local_addr().unwrap();
+        assert!(
+            discovery::exchange(address, romevi_quic::Trust::Loopback, "PUBLIC 1")
+                .unwrap()
+                .starts_with("SERVER 1 ")
+        );
+        // Another key: nothing is asked.
+        let other = romevi_quic::Fingerprint::from_bytes([7; 32]);
+        assert!(matches!(
+            discovery::exchange(address, romevi_quic::Trust::Key(other), "PUBLIC 1"),
+            Err(romevi_session::Error::Identity)
+        ));
     }
 
     #[test]
@@ -91,6 +112,7 @@ mod tests {
             key: String::new(),
         })
         .unwrap();
+        server.serve_in_background();
         assert_eq!(public(&server).id, None);
         server.set_portal_id(Some("0193b3f2-7c1a-7d2e-9f00-1234567890ab".into()));
         let info = public(&server);
