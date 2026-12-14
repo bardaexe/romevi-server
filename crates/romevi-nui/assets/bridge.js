@@ -1,8 +1,7 @@
 // ROME VI NUI bridge: put at the top of every page of a resource.
-// The page talks to its resource's server script the way a FiveM page talks to its client
-// script: fetch('https://<resource>/<callback>', { method: 'POST', body: JSON.stringify(data) }).
-// The call goes to the page's own address with its secret; its body travels in a header,
-// which the host reads (it sees a request's address and headers, not its body).
+// The page talks to its resource's server script with `Nui.call(name, data)`. The call goes to
+// the page's own address with its secret; its body travels in a header, which the host reads
+// (it sees a request's address and headers, not its body).
 (function () {
   var resource = __RESOURCE__, token = __TOKEN__;
   // The holder asks every page, every second, whether it still answers: a page whose script
@@ -13,68 +12,9 @@
       window.parent.postMessage({ __nui: 'pong' }, '*');
     }
   });
-  function carry(headers, body) {
-    headers.set('X-Nui-Token', token);
-    if (body !== undefined && body !== null) headers.set('X-Nui-Body', encodeURIComponent(String(body)));
-  }
-  window.GetParentResourceName = function () { return resource; };
-  window.invokeNative = window.invokeNative || function () {};
-  // https://<resource>/<name> and FiveM's https://cfx-nui-<resource>/<name> are callbacks;
-  // nui://<resource>/<file> is a file of the page.
-  function route(url) {
-    try {
-      var parsed = new URL(String(url), location.href);
-      var host = parsed.hostname.toLowerCase();
-      if (parsed.protocol === 'nui:' && host === resource) return { url: parsed.pathname + parsed.search };
-      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-          (host === resource || host === 'cfx-nui-' + resource)) {
-        return { url: '/__nui/callback' + parsed.pathname, callback: true };
-      }
-    } catch (error) {}
-    return null;
-  }
-  var realFetch = window.fetch;
-  if (realFetch) {
-    window.fetch = function (input, init) {
-      var url = typeof input === 'string' || input instanceof URL ? input : input && input.url;
-      var routed = route(url);
-      if (!routed) return realFetch.call(this, input, init);
-      init = Object.assign({}, init || {});
-      if (routed.callback) {
-        var headers = new Headers(init.headers || (typeof input === 'object' && input.headers) || {});
-        init.headers = headers;
-        init.method = init.method || 'POST';
-        var body = init.body;
-        delete init.body;
-        if (body === undefined && typeof input === 'object' && !(input instanceof URL)) {
-          body = input.clone().text();
-        } else if (body !== undefined && body !== null && typeof body !== 'string') {
-          body = new Response(body).text();
-        }
-        return Promise.resolve(body).then(function (text) {
-          carry(headers, text);
-          return realFetch.call(window, routed.url, init);
-        });
-      }
-      return realFetch.call(this, routed.url, init);
-    };
-  }
-  var open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (method, url) {
-    var routed = route(url), args = Array.prototype.slice.call(arguments);
-    this.__nuiCallback = !!(routed && routed.callback);
-    if (routed) args[1] = routed.url;
-    return open.apply(this, args);
-  };
-  XMLHttpRequest.prototype.send = function (body) {
-    if (!this.__nuiCallback) return send.apply(this, arguments);
-    var xhr = this;
-    carry({ set: function (name, value) { xhr.setRequestHeader(name, value); } }, body);
-    return send.call(this, null);
-  };
   // The page's object `Nui`: its resource's name, calls to the resource's server callbacks
   // (`Nui.OnCallback` in Lua) and the messages the resource sends (`Nui.Send`).
-  var callFetch = window.fetch, listeners = [];
+  var realFetch = window.fetch, listeners = [];
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !listeners.length) return;
     var data = event.data;
@@ -88,11 +28,11 @@
     if (typeof name !== 'string' || !/^[A-Za-z0-9_.:\/-]{1,64}$/.test(name)) {
       return Promise.reject(new TypeError('Nui.call(name, data): name is 1 to 64 letters, digits, _ - . : or /'));
     }
-    var body = JSON.stringify(data === undefined ? null : data);
-    return callFetch.call(window, 'https://' + resource + '/' + name, {
+    var headers = new Headers({ 'Content-Type': 'application/json', 'X-Nui-Token': token });
+    headers.set('X-Nui-Body', encodeURIComponent(JSON.stringify(data === undefined ? null : data)));
+    return realFetch.call(window, '/__nui/callback/' + name, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: body,
+      headers: headers,
     }).then(function (response) {
       return response.text().then(function (text) {
         var value = null;

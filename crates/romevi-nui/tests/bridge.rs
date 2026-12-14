@@ -1,5 +1,5 @@
 //! The page's `Nui` object (the bridge every page is given), run in Node with a stand-in for the
-//! browser: `Nui.resource`, `Nui.call` through the bridge's own routing to the page's address,
+//! browser: `Nui.resource`, `Nui.call` to the page's own address with its secret,
 //! and `Nui.onMessage`. Skipped, with a note, where `node` is not installed.
 use std::{path::PathBuf, process::Command};
 

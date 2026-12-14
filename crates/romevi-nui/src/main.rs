@@ -391,10 +391,6 @@ impl Host {
                         web::ROOT.as_bytes().to_vec(),
                     ),
                 ),
-                Route::Jquery => Self::respond(
-                    load,
-                    Answer::new(200, "text/javascript", web::JQUERY.as_bytes().to_vec()),
-                ),
                 Route::Refused { status, why } => Self::respond(load, Answer::text(status, why)),
                 Route::File { resource, path } => {
                     self.next += 1;

@@ -8,16 +8,14 @@
 //! holder, `https://frames.romevi/`. Every other address is refused, but for the sites a page
 //! lists (`ui_sites`), over https, and the engine's own (`data:`, `blob:`, `about:`).
 //!
-//! A page's callbacks (`fetch('https://<resource>/<name>')`, as on FiveM) are rewritten by the
-//! bridge every page is given to its own address with its secret, which no other page has.
+//! A page's calls (`Nui.call(name, data)`) go, through the bridge every page is given, to its
+//! own address with its secret, which no other page has.
 use romevi_session::resource::ui;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 const BRIDGE: &str = include_str!("../assets/bridge.js");
 pub const ROOT: &str = include_str!("../assets/root.html");
-/// jQuery, which FiveM gives every page at `nui://game/ui/jquery.js` (MIT licence, see the file).
-pub const JQUERY: &str = include_str!("../assets/jquery.js");
 /// The frame holder's address.
 pub const ROOT_URL: &str = "https://frames.romevi/";
 const ROOT_HOST: &str = "frames.romevi";
@@ -35,8 +33,6 @@ pub enum Route {
     Blocked,
     /// The frame holder.
     Root,
-    /// FiveM's jQuery.
-    Jquery,
     /// A file of `resource`'s page, which the game reads.
     File { resource: String, path: String },
     /// `resource`'s page called `name`.
@@ -242,7 +238,6 @@ impl Pages {
             };
         };
         match method {
-            "GET" | "HEAD" if path == "__nui/jquery.js" => Route::Jquery,
             "GET" | "HEAD" if path.starts_with("__nui/") => Route::Refused {
                 status: 404,
                 why: "not found",
@@ -359,9 +354,9 @@ fn policy(sites: &[String]) -> String {
     format!("default-src {sources}; form-action 'none'; base-uri 'self'")
 }
 
-/// A page's HTML as the engine gets it: the bridge first, and FiveM's jQuery address.
+/// A page's HTML as the engine gets it: the bridge first.
 fn prepare(resource: &str, token: &str, html: &[u8]) -> Vec<u8> {
-    let html = String::from_utf8_lossy(html).replace("nui://game/ui/jquery.js", "/__nui/jquery.js");
+    let html = String::from_utf8_lossy(html);
     let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let bridge = format!(
         "<script>{}</script>",
@@ -388,7 +383,7 @@ fn prepare(resource: &str, token: &str, html: &[u8]) -> Vec<u8> {
     format!("{}{bridge}{}", &html[..at], &html[at..]).into_bytes()
 }
 
-/// FiveM pages send JSON whatever content type they claim; anything else is a string.
+/// A call's body is JSON; anything else is a string.
 fn body_value(body: &str) -> Value {
     if body.is_empty() {
         return Value::Null;
@@ -455,10 +450,10 @@ mod tests {
                 path: "ui/My Font.woff2".into()
             }
         );
-        assert_eq!(
+        assert!(matches!(
             get("https://chat.s0123456789abcdef/__nui/jquery.js"),
-            Route::Jquery
-        );
+            Route::Refused { status: 404, .. }
+        ));
         assert_eq!(get("https://cdn.example.com/lib.js"), Route::Web);
         assert_eq!(get("wss://cdn.example.com/socket"), Route::Web);
         for blocked in [
@@ -538,7 +533,7 @@ mod tests {
                 body: serde_json::json!({"item": "medkit"})
             }
         );
-        // What is not JSON arrives as text, as on FiveM; no body is null.
+        // What is not JSON arrives as text; no body is null.
         assert!(matches!(
             call(Some(&token), Some("plain%20words")),
             Route::Callback { body: Value::String(text), .. } if text == "plain words"
@@ -578,13 +573,13 @@ mod tests {
         let (_, token) = pages
             .add("hud", "sabc", &["https://*.example.com".into()])
             .unwrap();
-        let html = b"<!doctype html><html><head><title>x</title><script src=\"nui://game/ui/jquery.js\"></script></head><body></body></html>";
+        let html = b"<!doctype html><html><head><title>x</title></head><body></body></html>";
         let answer = pages.file("hud", "ui/index.html", Some(html.to_vec()));
         let text = String::from_utf8(answer.body).unwrap();
         let head = text.find("<head>").unwrap();
         assert!(text[head..].starts_with("<head><script>"));
         assert!(text.contains("var resource = \"hud\"") && text.contains(&token));
-        assert!(text.contains("src=\"/__nui/jquery.js\"") && !text.contains("nui://game"));
+        assert!(!text.contains("GetParentResourceName") && !text.contains("invokeNative"));
         let policy = answer
             .headers
             .iter()
