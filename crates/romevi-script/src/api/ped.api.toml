@@ -1,0 +1,320 @@
+[[class]]
+name = "Ped"
+kind = "class"
+extends = "Entity"
+sides = ["server"]
+summary = "A shared ped the server keeps: its health, armour, weapon and task."
+description = """
+An `Entity`. The server decides what happens to it; the game of the player who simulates it
+shows it and carries out its orders.
+
+A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
+`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
+else's, `'bucket'` when its target is in another routing bucket.
+"""
+
+[[class.function]]
+name = "Create"
+summary = "A new ped with all its health."
+description = """
+Raises when the server or the resource is at its entity limit, or the place is off the map.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where. A `Vector4`'s `w` is the heading." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees." },
+]
+returns = [{ type = "Ped" }]
+
+[[class.function]]
+name = "CreateInVehicle"
+summary = "A new ped already seated."
+description = "Raises when the seat is taken, the vehicle is gone, or the limit is reached."
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key." },
+  { name = "vehicle", type = "Vehicle|integer", doc = "The vehicle, or its id." },
+  { name = "seat", type = "integer", optional = true, doc = "-1 (the driver's, if left out) to 15." },
+]
+returns = [{ type = "Ped" }]
+
+[[class.function]]
+name = "Get"
+summary = "The ped with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Ped?", doc = "Nil when there is none, or it is not a ped." }]
+
+[[class.function]]
+name = "All"
+summary = "Every shared ped, by id."
+returns = [{ type = "Ped[]" }]
+
+[[class.method]]
+name = "GetHealth"
+summary = "Its health, in the game's units."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetHealth"
+summary = "Sets its health; 0 kills it."
+description = "At most its maximum. A kill this way is nobody's. A dead ped stays dead."
+params = [{ name = "health", type = "number", doc = "0 to 1000." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "GetMaxHealth"
+summary = "Its maximum health."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetMaxHealth"
+summary = "Sets its maximum health."
+params = [{ name = "max", type = "number", doc = "1 to 1000." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetArmour"
+summary = "Its armour."
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetArmour"
+summary = "Sets its armour."
+params = [{ name = "armour", type = "number", doc = "0 to 100." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsDead"
+summary = "Whether it is dead or dying."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "IsInvincible"
+summary = "Whether hits leave its health alone."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetInvincible"
+summary = "Makes hits leave its health alone, or not."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsFrozen"
+summary = "Whether it is held in place."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetFrozen"
+summary = "Holds it in place, or lets it go."
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GiveWeapon"
+summary = "Puts a weapon in its hands."
+description = "A ped holds one weapon: this one replaces the one before."
+params = [{ name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its hash." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "RemoveWeapon"
+summary = "Takes its weapon."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetWeapon"
+summary = "The hash of the weapon it holds."
+returns = [{ type = "integer?", doc = "Nil when it holds none." }]
+
+[[class.method]]
+name = "GetGroup"
+summary = "Its relationship group."
+returns = [{ type = "RelationshipGroup?", doc = "Nil when it has the game's own for its model." }]
+
+[[class.method]]
+name = "SetGroup"
+summary = "Puts it in a relationship group."
+params = [{ name = "group", type = "RelationshipGroup|string", doc = "A group, or a group's name: a group of that name is made when there is none." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetVehicle"
+summary = "The vehicle it sits in."
+returns = [{ type = "Vehicle?" }]
+
+[[class.method]]
+name = "GetSeat"
+summary = "The seat it sits in."
+returns = [{ type = "integer?" }]
+
+[[class.method]]
+name = "PutInVehicle"
+summary = "Seats it at once."
+params = [
+  { name = "vehicle", type = "Vehicle|integer", doc = "The vehicle, or its id." },
+  { name = "seat", type = "integer", optional = true, doc = "-1 (the driver's, if left out) to 15." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "taken", "bucket"]
+
+[[class.method]]
+name = "StandStill"
+summary = "Orders it to stand where it is."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "Wander"
+summary = "Orders it to walk around as the streets' people do."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "GoTo"
+summary = "Orders it to go somewhere, by whatever way it finds."
+params = [
+  { name = "position", type = "Vector3|Vector4|table" },
+  { name = "speed", type = "number", optional = true, doc = "1 walks (the default), 2 runs." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "Follow"
+summary = "Orders it to follow a player, a ped or a vehicle, until another order."
+params = [
+  { name = "target", type = "any", doc = "A `Player`, a `Ped` or a `Vehicle`, or its id." },
+  { name = "distance", type = "number", optional = true, doc = "Metres behind it: 1 if left out." },
+  { name = "speed", type = "number", optional = true, doc = "1 walks (the default), 2 runs." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket"]
+
+[[class.method]]
+name = "FollowAtOffset"
+summary = "Orders it to follow a target, keeping to an offset from it."
+params = [
+  { name = "target", type = "any", doc = "A `Player`, a `Ped` or a `Vehicle`, or its id." },
+  { name = "offset", type = "Vector3|table", doc = "Metres to the target's right, ahead of it and above it." },
+  { name = "speed", type = "number", optional = true, doc = "1 walks (the default), 2 runs." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket"]
+
+[[class.method]]
+name = "EnterVehicle"
+summary = "Orders it into a vehicle."
+description = "The seat is the ped's at once (refused when someone has it), and it gets in."
+params = [
+  { name = "vehicle", type = "Vehicle|integer", doc = "The vehicle, or its id." },
+  { name = "seat", type = "integer", optional = true, doc = "-1 (the driver's, if left out) to 15." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "taken", "bucket"]
+
+[[class.method]]
+name = "LeaveVehicle"
+summary = "Orders it out of its vehicle."
+returns = [{ type = "boolean", doc = "False when it sits in none." }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "PlayAnimation"
+summary = "Orders it to play an animation clip."
+description = "By the game's dictionary and clip names, each 1 to 64 bytes."
+params = [
+  { name = "dictionary", type = "string" },
+  { name = "name", type = "string", doc = "The clip." },
+  { name = "options", type = "AnimationOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "Attack"
+summary = "Orders it to fight a player or another ped."
+description = "Its game decides how it fights; the server decides what its hits do."
+params = [{ name = "target", type = "any", doc = "A `Player` or a `Ped`, or its id." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket"]
+
+[[class.method]]
+name = "ClearTask"
+summary = "Orders it to stop what it does."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "GetTask"
+summary = "Its task: its name, its number and whether it ended."
+description = """
+The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
+`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first
+order.
+"""
+returns = [
+  { type = "string?", doc = "The task's name." },
+  { type = "integer?", doc = "Its number." },
+  { type = "boolean?", doc = "Whether it ended." },
+]
+
+[[class.hook]]
+name = "OnDamaged"
+summary = "The server lowered a ped's health."
+asks = false
+args = [{ name = "ped", type = "Ped" }, { name = "hit", type = "PedHit" }]
+
+[[class.hook]]
+name = "OnDied"
+summary = "A ped died."
+asks = false
+args = [{ name = "ped", type = "Ped" }, { name = "death", type = "PedDeath" }]
+
+[[class.hook]]
+name = "OnTaskEnded"
+summary = "A ped's task ended."
+asks = false
+args = [
+  { name = "ped", type = "Ped" },
+  { name = "task", type = "string", doc = "The task's name, as `ped:GetTask()` gives it." },
+  { name = "number", type = "integer", doc = "Its number, as `ped:GetTask()` gives it." },
+]
+
+[[shape]]
+name = "AnimationOptions"
+summary = "How `ped:PlayAnimation` plays a clip."
+fields = [
+  { name = "duration", type = "integer", optional = true, doc = "Milliseconds; as long as the clip lasts if left out." },
+  { name = "flags", type = "integer", optional = true, doc = "The game's animation flags, passed as they are." },
+  { name = "aiFlags", type = "integer", optional = true, doc = "The game's flags for the animation task, passed as they are." },
+]
+
+[[shape]]
+name = "PedHit"
+summary = "A hit that lowered a ped's health."
+fields = [
+  { name = "attacker", type = "any", optional = true, doc = "The `Player` or `Ped` who hit it, or nil." },
+  { name = "weapon", type = "integer", doc = "The weapon's hash." },
+  { name = "damage", type = "number", doc = "The health it took." },
+  { name = "health", type = "number", doc = "The health left." },
+  { name = "bone", type = "integer", doc = "The game's tag of the bone hit (a hash of the bone's name); 0 unknown." },
+  { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
+]
+
+[[shape]]
+name = "PedDeath"
+summary = "How a ped died."
+fields = [
+  { name = "killer", type = "any", optional = true, doc = "The `Player` or `Ped` who killed it, or nil." },
+  { name = "weapon", type = "integer", doc = "The weapon's hash; 0 unknown." },
+  { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 unknown." },
+  { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },
+]

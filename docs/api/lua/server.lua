@@ -15,6 +15,12 @@
 ---| 'taken' # Someone or something already has it: a seat, a name.
 ---| 'too-far' # It is too far away.
 
+---How `ped:PlayAnimation` plays a clip.
+---@class AnimationOptions
+---@field duration? integer Milliseconds; as long as the clip lasts if left out.
+---@field flags? integer The game's animation flags, passed as they are.
+---@field aiFlags? integer The game's flags for the animation task, passed as they are.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string
@@ -78,10 +84,32 @@
 ---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
 ---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
 
+---How a ped died.
+---@class PedDeath
+---@field killer? any The `Player` or `Ped` who killed it, or nil.
+---@field weapon integer The weapon's hash; 0 unknown.
+---@field bone integer The killing blow's bone tag; 0 unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
+
+---A hit that lowered a ped's health.
+---@class PedHit
+---@field attacker? any The `Player` or `Ped` who hit it, or nil.
+---@field weapon integer The weapon's hash.
+---@field damage number The health it took.
+---@field health number The health left.
+---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+
 ---What `player:GetProfile` gets: the fields shared, and those refused.
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
+---A car a player's game proposes to share.
+---@class VehicleProposal
+---@field model integer Its 64-bit model key.
+---@field position Vector3 Where it is.
+---@field heading number Its heading, in degrees.
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -307,6 +335,186 @@ function Discord.ClearPresence(player) end
 ---Removes what this resource set for everyone.
 function Discord.ClearDefaultPresence() end
 
+---A door of the map that the server keeps locked or unlocked for everyone.
+---
+---A resource names its doors; the names are its own, so two resources can each have a door called
+---`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game
+---when it stops.
+---@class Door
+---@field Name string Its name.
+local Door_methods = {}
+
+---Whether it is locked.
+---@return boolean
+function Door_methods:IsLocked() end
+
+---Locks or unlocks it; every game near it applies that.
+---@param locked boolean
+---@return boolean
+---@return reason?
+function Door_methods:SetLocked(locked) end
+
+---Gives the door back to the game.
+---@return boolean # False when it was already removed.
+function Door_methods:Remove() end
+
+---A door of the map that the server keeps locked or unlocked for everyone.
+---@class romevi.class.Door
+Door = {}
+
+---Puts the map's door of this model at this place under the server's lock.
+---
+---The door starts unlocked. Adding a name again moves that door, and unlocks it. Raises when the
+---place is off the map or the model is not one.
+---@param name string 1 to 64 bytes.
+---@param model string|integer The door's model: its name or its 64-bit key (`Hash.Model(name)`).
+---@param position Vector3|Vector4|table A point near the door.
+---@return Door
+function Door.Add(name, model, position) end
+
+---This resource's door of that name.
+---@param name string
+---@return Door?
+function Door.Get(name) end
+
+---This resource's doors, by name.
+---@return Door[]
+function Door.All() end
+
+---What vehicles, peds, objects and pickups have in common.
+---
+---Every vehicle, ped, object and pickup is an `Entity`, so everything here works on all four.
+---Players are not entities. There is one object per entity: the same entity is always the same
+---object, so entities compare with `==` and work as table keys.
+---
+---When an entity has left the world, its properties still read; its `Get...` methods return nil,
+---its `Is...` methods false, and anything that would change it returns `false, 'gone'`.
+---@class Entity
+---@field Id integer Its id, the same in every resource.
+---@field Kind 'vehicle'|'ped'|'object'|'pickup' What it is.
+---@field Model integer Its 64-bit model key.
+local Entity_methods = {}
+
+---Whether it is still in the world.
+---@return boolean
+function Entity_methods:Exists() end
+
+---Removes it for everyone.
+---@return boolean # False when it was already gone.
+function Entity_methods:Delete() end
+
+---Where it is.
+---@return Vector3?
+function Entity_methods:GetPosition() end
+
+---Puts it there in every game.
+---@param position Vector3|Vector4|table A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`.
+---@return boolean
+---@return reason?
+function Entity_methods:SetPosition(position) end
+
+---Its heading, in degrees.
+---@return number?
+function Entity_methods:GetHeading() end
+
+---Turns it.
+---@param heading number Degrees, the game's heading.
+---@return boolean
+---@return reason?
+function Entity_methods:SetHeading(heading) end
+
+---Its velocity, in metres per second.
+---@return Vector3?
+function Entity_methods:GetVelocity() end
+
+---Sets its velocity.
+---@param velocity Vector3|table Metres per second along each axis.
+---@return boolean
+---@return reason?
+function Entity_methods:SetVelocity(velocity) end
+
+---Its speed, in metres per second.
+---@return number?
+function Entity_methods:GetSpeed() end
+
+---The routing bucket it is in.
+---@return any # The `Bucket`; nil when the entity is gone.
+function Entity_methods:GetBucket() end
+
+---Moves it to another routing bucket.
+---@param bucket any A `Bucket` or its number, 0 to 4294967295.
+---@return boolean
+---@return reason?
+function Entity_methods:SetBucket(bucket) end
+
+---Who brought it into the world.
+---
+---The `Player` whose game brought it in (a car they drove off in), the name of the resource that
+---created it, or nil for one of the streets' own.
+---@return any # A `Player`, a resource's name, or nil.
+function Entity_methods:GetCreator() end
+
+---The player whose game simulates it now.
+---@return any # A `Player`, or nil when no game does.
+function Entity_methods:GetSimulator() end
+
+---Whether it came from the game's own traffic and pedestrians.
+---@return boolean
+function Entity_methods:IsFromStreets() end
+
+---When it leaves the world by itself.
+---
+---- `'resource'` (the default): when nobody used it or came near for the server's time, and when
+---  the resource that made it stops.
+---- `'creator'`: as `'resource'`, and also when the player who brought it in leaves.
+---- `'forever'`: only when a resource deletes it. It stays when its resource stops, and a dead
+---  ped stays in the world.
+---@param mode 'resource'|'creator'|'forever'
+---@return boolean
+---@return reason?
+function Entity_methods:SetLifetime(mode) end
+
+---What vehicles, peds, objects and pickups have in common.
+---@class romevi.class.Entity
+Entity = {}
+
+---The entity with this id, as an object of its own class.
+---@param id integer An entity's id: 1048576 and up.
+---@return Vehicle|Ped|Object|Pickup|nil # Nil when there is none.
+function Entity.Get(id) end
+
+---Every shared entity, by id.
+---@return Entity[]
+function Entity.All() end
+
+---An entity came into the world.
+---
+---Made by a resource, or brought in by a player's game.
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, creator: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Entity.OnCreated(fn) end
+
+---An entity left the world.
+---
+---The object's properties still read. Why it left:
+---
+---- `'deleted'`: a resource deleted it;
+---- `'abandoned'`: nobody used it or came near for the server's time;
+---- `'owner-left'`: the player who brought it in left;
+---- `'resource-stopped'`: the resource that made it stopped;
+---- `'dead'`: a ped was dead for the server's time;
+---- `'collected'`: a pickup that does not come back was taken;
+---- `'unseen'`: one of the streets' own had nobody near it;
+---- `'bucket-closed'`: its routing bucket was closed.
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, reason: 'deleted'|'abandoned'|'owner-left'|'resource-stopped'|'dead'|'collected'|'unseen'|'bucket-closed') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Entity.OnRemoved(fn) end
+
+---Another game simulates an entity now.
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, simulator: any, previous: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Entity.OnSimulatorChanged(fn) end
+
 ---A resource's own events, between resources on the server.
 ---
 ---Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). An event is delivered
@@ -479,6 +687,279 @@ function Nui.SetFocus(player, focus, cursor) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Nui.OnCallback(name, fn) end
 
+---A shared object: a prop every game shows in the same place.
+---
+---An `Entity`. A physical object is simulated by a game near it; a frozen one by nobody, and is
+---exactly where the server put it. A `Pickup` is an `Object` too.
+---@class Object : Entity
+local Object_methods = {}
+
+---Whether it is held in place.
+---@return boolean
+function Object_methods:IsFrozen() end
+
+---Holds it in place, or lets physics have it.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Object_methods:SetFrozen(on) end
+
+---A shared object: a prop every game shows in the same place.
+---@class romevi.class.Object
+Object = {}
+
+---A new object, exactly there.
+---
+---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
+---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
+---@return Object
+function Object.Create(model, position) end
+
+---The object with this id: a `Pickup` for a pickup.
+---@param id integer
+---@return Object? # Nil when there is none, or it is not an object.
+function Object.Get(id) end
+
+---Every shared object, pickups among them, by id.
+---@return Object[]
+function Object.All() end
+
+---A shared ped the server keeps: its health, armour, weapon and task.
+---
+---An `Entity`. The server decides what happens to it; the game of the player who simulates it
+---shows it and carries out its orders.
+---
+---A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
+---`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
+---else's, `'bucket'` when its target is in another routing bucket.
+---@class Ped : Entity
+local Ped_methods = {}
+
+---Its health, in the game's units.
+---@return number?
+function Ped_methods:GetHealth() end
+
+---Sets its health; 0 kills it.
+---
+---At most its maximum. A kill this way is nobody's. A dead ped stays dead.
+---@param health number 0 to 1000.
+---@return boolean
+---@return reason?
+function Ped_methods:SetHealth(health) end
+
+---Its maximum health.
+---@return number?
+function Ped_methods:GetMaxHealth() end
+
+---Sets its maximum health.
+---@param max number 1 to 1000.
+---@return boolean
+---@return reason?
+function Ped_methods:SetMaxHealth(max) end
+
+---Its armour.
+---@return number?
+function Ped_methods:GetArmour() end
+
+---Sets its armour.
+---@param armour number 0 to 100.
+---@return boolean
+---@return reason?
+function Ped_methods:SetArmour(armour) end
+
+---Whether it is dead or dying.
+---@return boolean
+function Ped_methods:IsDead() end
+
+---Whether hits leave its health alone.
+---@return boolean
+function Ped_methods:IsInvincible() end
+
+---Makes hits leave its health alone, or not.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Ped_methods:SetInvincible(on) end
+
+---Whether it is held in place.
+---@return boolean
+function Ped_methods:IsFrozen() end
+
+---Holds it in place, or lets it go.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Ped_methods:SetFrozen(on) end
+
+---Puts a weapon in its hands.
+---
+---A ped holds one weapon: this one replaces the one before.
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its hash.
+---@return boolean
+---@return reason?
+function Ped_methods:GiveWeapon(weapon) end
+
+---Takes its weapon.
+---@return boolean
+---@return reason?
+function Ped_methods:RemoveWeapon() end
+
+---The hash of the weapon it holds.
+---@return integer? # Nil when it holds none.
+function Ped_methods:GetWeapon() end
+
+---Its relationship group.
+---@return RelationshipGroup? # Nil when it has the game's own for its model.
+function Ped_methods:GetGroup() end
+
+---Puts it in a relationship group.
+---@param group RelationshipGroup|string A group, or a group's name: a group of that name is made when there is none.
+---@return boolean
+---@return reason?
+function Ped_methods:SetGroup(group) end
+
+---The vehicle it sits in.
+---@return Vehicle?
+function Ped_methods:GetVehicle() end
+
+---The seat it sits in.
+---@return integer?
+function Ped_methods:GetSeat() end
+
+---Seats it at once.
+---@param vehicle Vehicle|integer The vehicle, or its id.
+---@param seat? integer -1 (the driver's, if left out) to 15.
+---@return boolean
+---@return reason?
+function Ped_methods:PutInVehicle(vehicle, seat) end
+
+---Orders it to stand where it is.
+---@return boolean
+---@return reason?
+function Ped_methods:StandStill() end
+
+---Orders it to walk around as the streets' people do.
+---@return boolean
+---@return reason?
+function Ped_methods:Wander() end
+
+---Orders it to go somewhere, by whatever way it finds.
+---@param position Vector3|Vector4|table
+---@param speed? number 1 walks (the default), 2 runs.
+---@return boolean
+---@return reason?
+function Ped_methods:GoTo(position, speed) end
+
+---Orders it to follow a player, a ped or a vehicle, until another order.
+---@param target any A `Player`, a `Ped` or a `Vehicle`, or its id.
+---@param distance? number Metres behind it: 1 if left out.
+---@param speed? number 1 walks (the default), 2 runs.
+---@return boolean
+---@return reason?
+function Ped_methods:Follow(target, distance, speed) end
+
+---Orders it to follow a target, keeping to an offset from it.
+---@param target any A `Player`, a `Ped` or a `Vehicle`, or its id.
+---@param offset Vector3|table Metres to the target's right, ahead of it and above it.
+---@param speed? number 1 walks (the default), 2 runs.
+---@return boolean
+---@return reason?
+function Ped_methods:FollowAtOffset(target, offset, speed) end
+
+---Orders it into a vehicle.
+---
+---The seat is the ped's at once (refused when someone has it), and it gets in.
+---@param vehicle Vehicle|integer The vehicle, or its id.
+---@param seat? integer -1 (the driver's, if left out) to 15.
+---@return boolean
+---@return reason?
+function Ped_methods:EnterVehicle(vehicle, seat) end
+
+---Orders it out of its vehicle.
+---@return boolean # False when it sits in none.
+---@return reason?
+function Ped_methods:LeaveVehicle() end
+
+---Orders it to play an animation clip.
+---
+---By the game's dictionary and clip names, each 1 to 64 bytes.
+---@param dictionary string
+---@param name string The clip.
+---@param options? AnimationOptions
+---@return boolean
+---@return reason?
+function Ped_methods:PlayAnimation(dictionary, name, options) end
+
+---Orders it to fight a player or another ped.
+---
+---Its game decides how it fights; the server decides what its hits do.
+---@param target any A `Player` or a `Ped`, or its id.
+---@return boolean
+---@return reason?
+function Ped_methods:Attack(target) end
+
+---Orders it to stop what it does.
+---@return boolean
+---@return reason?
+function Ped_methods:ClearTask() end
+
+---Its task: its name, its number and whether it ended.
+---
+---The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
+---`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first
+---order.
+---@return string? # The task's name.
+---@return integer? # Its number.
+---@return boolean? # Whether it ended.
+function Ped_methods:GetTask() end
+
+---A shared ped the server keeps: its health, armour, weapon and task.
+---@class romevi.class.Ped
+Ped = {}
+
+---A new ped with all its health.
+---
+---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
+---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
+---@param heading? number Degrees.
+---@return Ped
+function Ped.Create(model, position, heading) end
+
+---A new ped already seated.
+---
+---Raises when the seat is taken, the vehicle is gone, or the limit is reached.
+---@param model string|integer A model's name or its 64-bit key.
+---@param vehicle Vehicle|integer The vehicle, or its id.
+---@param seat? integer -1 (the driver's, if left out) to 15.
+---@return Ped
+function Ped.CreateInVehicle(model, vehicle, seat) end
+
+---The ped with this id.
+---@param id integer
+---@return Ped? # Nil when there is none, or it is not a ped.
+function Ped.Get(id) end
+
+---Every shared ped, by id.
+---@return Ped[]
+function Ped.All() end
+
+---The server lowered a ped's health.
+---@param fn fun(ped: Ped, hit: PedHit) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnDamaged(fn) end
+
+---A ped died.
+---@param fn fun(ped: Ped, death: PedDeath) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnDied(fn) end
+
+---A ped's task ended.
+---@param fn fun(ped: Ped, task: string, number: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnTaskEnded(fn) end
+
 ---Asks the server's ACE lists.
 ---
 ---The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
@@ -491,6 +972,59 @@ Permission = {}
 ---@param object string What is asked for: `command.kick`.
 ---@return boolean
 function Permission.IsAllowed(principal, object) end
+
+---An object a player takes by walking into it.
+---
+---An `Object`. A player in the world, alive and within 3 m of it takes it. What it gives is the
+---resource's to decide, in `Pickup.OnCollected`.
+---@class Pickup : Object
+local Pickup_methods = {}
+
+---Whether it is there to take now.
+---@return boolean
+function Pickup_methods:IsAvailable() end
+
+---An object a player takes by walking into it.
+---@class romevi.class.Pickup
+Pickup = {}
+
+---A new pickup.
+---
+---After it is taken it is hidden and comes back after `respawnMs`; without one (or with 0) it
+---leaves the world. Raises when the server or the resource is at its entity limit, or the place is
+---off the map.
+---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
+---@param position Vector3|Vector4|table
+---@param respawnMs? integer Milliseconds, at most a day.
+---@return Pickup
+function Pickup.Create(model, position, respawnMs) end
+
+---The pickup with this id.
+---@param id integer
+---@return Pickup? # Nil when there is none, or it is not a pickup.
+function Pickup.Get(id) end
+
+---Every pickup, by id.
+---@return Pickup[]
+function Pickup.All() end
+
+---A player in the world, alive and within 3 m, claims a pickup.
+---
+---Return `false` to refuse: the pickup stays. One refusal is enough; every handler still runs. A
+---handler that waits before it returns has allowed.
+---@param fn fun(pickup: Pickup, player: any): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Pickup.OnPickingUp(fn) end
+
+---A player has a pickup: give them what it is for.
+---@param fn fun(pickup: Pickup, player: any) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Pickup.OnCollected(fn) end
+
+---A pickup is back.
+---@param fn fun(pickup: Pickup) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Pickup.OnRespawned(fn) end
 
 ---A player connected to the server.
 ---@class Player
@@ -579,6 +1113,48 @@ function Promise.First(promises) end
 ---@param fn fun(item: any): any
 ---@return Promise
 function Promise.Map(items, fn) end
+
+---How groups of peds feel about each other.
+---
+---Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies
+---them. A feeling is one way: how a group feels about another, from `'companion'` (fights at its
+---side) to `'hate'` (attacks it on sight).
+---@class RelationshipGroup
+---@field Name string Its name.
+---@field Hash integer Its 32-bit hash, as natives want it.
+local RelationshipGroup_methods = {}
+
+---How this group feels about another (one way).
+---@param other RelationshipGroup|string The other group, or its name.
+---@param feeling 'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'
+---@return boolean
+function RelationshipGroup_methods:SetFeeling(other, feeling) end
+
+---How this group feels about another.
+---@param other RelationshipGroup|string The other group, or its name.
+---@return string? # The feeling, or nil when none was set.
+function RelationshipGroup_methods:GetFeeling(other) end
+
+---Forgets how this group feels about another.
+---@param other RelationshipGroup|string The other group, or its name.
+---@return boolean # False when no feeling was set.
+function RelationshipGroup_methods:ClearFeeling(other) end
+
+---How groups of peds feel about each other.
+---@class romevi.class.RelationshipGroup
+RelationshipGroup = {}
+
+---A new group, or the one of that name.
+---
+---Raises when the name is not 1 to 64 letters, digits and underscores.
+---@param name string
+---@return RelationshipGroup
+function RelationshipGroup.Create(name) end
+
+---The group of that name or hash.
+---@param name string|integer Its name, or its 32-bit hash.
+---@return RelationshipGroup? # Nil when no resource made it (`PLAYER` is always there).
+function RelationshipGroup.Get(name) end
 
 ---This resource, and its dealings with the others.
 ---
@@ -887,6 +1463,127 @@ function Vector4_methods:Unpack() end
 ---@class romevi.class.Vector4
 ---@overload fun(x: number, y: number, z: number, w: number): Vector4
 Vector4 = {}
+
+---A shared vehicle.
+---
+---An `Entity`. Every game within range shows it; the game of its driver simulates it. Seats are
+---the game's numbers: -1 is the driver's, 0 and up the passengers'.
+---@class Vehicle : Entity
+local Vehicle_methods = {}
+
+---Its engine's health: the game's -4000 to 1000.
+---@return number?
+function Vehicle_methods:GetEngineHealth() end
+
+---Sets its engine's health.
+---@param health number -4000 to 1000.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetEngineHealth(health) end
+
+---Its body's health: 0 to 1000.
+---@return number?
+function Vehicle_methods:GetBodyHealth() end
+
+---Sets its body's health.
+---@param health number 0 to 1000.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetBodyHealth(health) end
+
+---Whether the engine runs.
+---@return boolean
+function Vehicle_methods:IsEngineOn() end
+
+---Starts or stops the engine.
+---@param on boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetEngineOn(on) end
+
+---Whether it is locked.
+---@return boolean
+function Vehicle_methods:IsLocked() end
+
+---Locks or unlocks it.
+---
+---A locked vehicle's seats are refused to anyone outside it.
+---@param locked boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetLocked(locked) end
+
+---Wrecks it; it stays in the world as a wreck.
+---@return boolean
+---@return reason?
+function Vehicle_methods:Destroy() end
+
+---Whether it is a wreck.
+---@return boolean
+function Vehicle_methods:IsDestroyed() end
+
+---Who sits in a seat.
+---@param seat integer -1 for the driver's, 0 to 15 for the passengers'.
+---@return any # A `Player`, a `Ped`, or nil for an empty seat.
+function Vehicle_methods:GetOccupant(seat) end
+
+---A shared vehicle.
+---@class romevi.class.Vehicle
+Vehicle = {}
+
+---A new vehicle.
+---
+---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`).
+---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
+---@param heading? number Degrees.
+---@return Vehicle
+function Vehicle.Create(model, position, heading) end
+
+---The vehicle with this id.
+---@param id integer
+---@return Vehicle? # Nil when there is none, or it is not a vehicle.
+function Vehicle.Get(id) end
+
+---Every shared vehicle, by id.
+---@return Vehicle[]
+function Vehicle.All() end
+
+---A player's game wants to share a car it drove off in from the streets.
+---
+---Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
+---handler still runs. A handler that waits before it returns has allowed.
+---@param fn fun(player: any, proposal: VehicleProposal): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnProposed(fn) end
+
+---A player is about to take a seat.
+---
+---Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler
+---that waits before it returns has allowed.
+---@param fn fun(vehicle: Vehicle, player: any, seat: integer): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnEntering(fn) end
+
+---A player sits in a seat.
+---@param fn fun(vehicle: Vehicle, player: any, seat: integer, fromSeat: integer?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnEntered(fn) end
+
+---A player left a seat.
+---@param fn fun(vehicle: Vehicle, player: any, seat: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnLeft(fn) end
+
+---A ped left a seat.
+---@param fn fun(vehicle: Vehicle, ped: Ped, seat: integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnPedLeft(fn) end
+
+---A vehicle was wrecked.
+---@param fn fun(vehicle: Vehicle) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnDestroyed(fn) end
 
 ---What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`.
 ---

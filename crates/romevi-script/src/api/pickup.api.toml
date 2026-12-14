@@ -1,0 +1,69 @@
+[[class]]
+name = "Pickup"
+kind = "class"
+extends = "Object"
+sides = ["server"]
+summary = "An object a player takes by walking into it."
+description = """
+An `Object`. A player in the world, alive and within 3 m of it takes it. What it gives is the
+resource's to decide, in `Pickup.OnCollected`.
+"""
+
+[[class.function]]
+name = "Create"
+summary = "A new pickup."
+description = """
+After it is taken it is hidden and comes back after `respawnMs`; without one (or with 0) it
+leaves the world. Raises when the server or the resource is at its entity limit, or the place is
+off the map.
+"""
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "position", type = "Vector3|Vector4|table" },
+  { name = "respawnMs", type = "integer", optional = true, doc = "Milliseconds, at most a day." },
+]
+returns = [{ type = "Pickup" }]
+
+[[class.function]]
+name = "Get"
+summary = "The pickup with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Pickup?", doc = "Nil when there is none, or it is not a pickup." }]
+
+[[class.function]]
+name = "All"
+summary = "Every pickup, by id."
+returns = [{ type = "Pickup[]" }]
+
+[[class.method]]
+name = "IsAvailable"
+summary = "Whether it is there to take now."
+returns = [{ type = "boolean" }]
+
+[[class.hook]]
+name = "OnPickingUp"
+summary = "A player in the world, alive and within 3 m, claims a pickup."
+description = """
+Return `false` to refuse: the pickup stays. One refusal is enough; every handler still runs. A
+handler that waits before it returns has allowed.
+"""
+asks = true
+args = [
+  { name = "pickup", type = "Pickup" },
+  { name = "player", type = "any", doc = "The `Player`." },
+]
+
+[[class.hook]]
+name = "OnCollected"
+summary = "A player has a pickup: give them what it is for."
+asks = false
+args = [
+  { name = "pickup", type = "Pickup" },
+  { name = "player", type = "any", doc = "The `Player`." },
+]
+
+[[class.hook]]
+name = "OnRespawned"
+summary = "A pickup is back."
+asks = false
+args = [{ name = "pickup", type = "Pickup" }]

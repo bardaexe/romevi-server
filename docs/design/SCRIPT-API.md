@@ -1937,7 +1937,6 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
-<<<<<<< HEAD
 Stream 3c (`Bucket`, `Storage`, `Database`) took these:
 
 - `Bucket.Get(n)` gives the same object for a number always, before the bucket opens and after it
@@ -1965,7 +1964,7 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
   100 ms.
 - `Storage` keeps its values in the same table as the old key-value calls, so a value saved
   before the port is still there: one that is not JSON reads as its text. A key is 1 to 128 bytes.
-=======
+
 Stream 3d (web, pages, presence, profiles) took these:
 
 - An argument that takes a player takes a `Player` or a player's id (a whole number of 1 or
@@ -1997,7 +1996,35 @@ Stream 3d (web, pages, presence, profiles) took these:
 - `Nui` in an in-game function (`Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`,
   `Nui.OnCallback(name, fn)`) is stream 3f's, in the in-game files; stream 3d's `Nui` is the
   server's. 3f adds `"ingame"` to the class's sides and its members with `side = "ingame"`.
->>>>>>> api-3d
+
+Stream 3b (entities) took these:
+
+- The entity classes are built over `P.entities`, which the server adds
+  (`romevi-server/src/resources/entity_api.rs`); their hooks are fired from the events the server
+  already hands the resources (`romevi:entityCreated`, `romevi:pedDamaged`...), translated by the
+  same file, so the old named events and the new hooks always agree. Each entity in a hook's
+  arguments is a reference `{ id, kind, model }`, so `Entity.OnRemoved` (and any hook about an
+  entity already gone) still gives an object whose properties read.
+- A door is not an entity of the API: `Entity.Get`, `Entity.All`, `Object.All` and the entity
+  hooks leave doors out. A door's server-side name is a hash of `door:<resource>:<name>`, so two
+  resources' doors of one name are two doors. `Door.Add` again moves the door and unlocks it.
+- An id the server has given again to another entity is a new object; an object is checked
+  against the server's kind and model on every call.
+- Out of range is a mistake and raises: a vehicle's engine health -4000 to 1000, its body health
+  0 to 1000, a ped's health 0 to 1000 (at most its maximum, as before), maximum health 1 to 1000,
+  armour 0 to 100, a seat -1 to 15, a speed 0 to 65, a follow distance 0 to 300, a pickup's
+  `respawnMs` 0 to a day. A pickup with `respawnMs` 0 leaves the world when taken.
+- `ped:SetHealth` on a dead ped is `false, 'dead'`; so is every order. `ped:LeaveVehicle()` when
+  it sits in none is `false` with no reason (as `player:LeaveVehicle`).
+- `ped:GetTask()` is nil before the ped's first order. `ped:ClearTask()` is `StandStill`.
+- `ped:SetGroup('NAME')` makes the group when there is none. `RelationshipGroup.Get` finds a
+  group only once a resource made it; `PLAYER` is always there. `group:ClearFeeling` returns
+  whether a feeling was set.
+- `entity:GetBucket()` returns `api.Bucket(n)` once the `Bucket` class sets it (a number until
+  then); `entity:SetBucket` takes what `api.AsBucket` takes.
+- Until the `Player` class sets `api.Player`, a player in an entity hook or result is a stand-in
+  with only `Id`. Where the reference would say `Player` (or `Bucket`), it says `any` and names
+  the class in the text, because the reference check knows no class another stream declares.
 
 ### 8.4 What is generated
 

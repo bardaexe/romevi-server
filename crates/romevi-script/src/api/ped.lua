@@ -1,0 +1,251 @@
+-- Ped (3.4): a shared ped the server keeps (its health, armour, weapon and task), an Entity.
+-- Orders are carried out by the game of the player who simulates it. Its helpers are in
+-- entity.lua.
+local api = ...
+local type, mathtype = type, math.type
+
+local Ped = api.Class('Ped', { var = 'ped', extends = 'Entity' })
+api.EntityClass(Ped)
+local E = api.Entities
+
+Ped:Function('Create', function(model, position, heading)
+    local where = 'Ped.Create'
+    model = api.Model(where, 1, model)
+    local x, y, z, w = api.Position(where, 2, position)
+    heading = api.Arg(where, 3, heading, 'number?', 'heading') or w
+    return api.CreateEntity(where, 'ped', model, x, y, z, heading)
+end)
+
+Ped:Function('CreateInVehicle', function(model, vehicle, seat)
+    local where = 'Ped.CreateInVehicle'
+    model = api.Model(where, 1, model)
+    local found = api.EntityArg(where, 2, vehicle, 'Vehicle', 'vehicle')
+    seat = api.Seat(where, 3, seat, -1)
+    if found == nil or api.State(found) == nil then
+        api.Fail('%s: argument 2 (vehicle) is no vehicle in the world', where)
+    end
+    local id, why = E(where).createInVehicle(model, found.Id, seat)
+    if not id then
+        if why == 'taken' then api.Fail('%s: seat %d is taken', where, seat) end
+        if why == 'limit' then api.Fail('%s: the server or this resource is at its entity limit', where) end
+        if why == 'state' then api.Fail('%s: the model or the seat is not one', where) end
+        api.Fail('%s: %s', where, why)
+    end
+    return api.EntityOf(id)
+end)
+
+Ped:Function('Get', function(id)
+    local found = api.EntityOf(api.Arg('Ped.Get', 1, id, 'integer', 'id'))
+    return api.Is(found, 'Ped') and found or nil
+end)
+
+Ped:Function('All', function() return api.EntityList({ ped = true }) end)
+
+-- A method that reads: `default` when the ped is gone.
+local function reader(name, primitive, default)
+    Ped:Method(name, function(self)
+        local found = api.State(self)
+        if not found then return default end
+        local value = E('ped:' .. name)[primitive](found.id)
+        if value == nil then return default end
+        return value
+    end)
+end
+
+-- A method that changes one value, checked by `check(where, value)`.
+local function setter(name, primitive, check)
+    Ped:Method(name, function(self, value)
+        local where = 'ped:' .. name
+        value = check(where, value)
+        local found = api.State(self)
+        if not found then return false, 'gone' end
+        return api.Answer(where, E(where)[primitive](found.id, value))
+    end)
+end
+
+local function boolean(name)
+    return function(where, value) return api.Arg(where, 1, value, 'boolean', name) end
+end
+
+reader('GetHealth', 'health', nil)
+setter('SetHealth', 'setHealth', function(where, value)
+    return api.Number(where, 1, value, 0, 1000, 'health')
+end)
+reader('GetMaxHealth', 'maxHealth', nil)
+setter('SetMaxHealth', 'setMaxHealth', function(where, value)
+    return api.Number(where, 1, value, 1, 1000, 'max')
+end)
+reader('GetArmour', 'armour', nil)
+setter('SetArmour', 'setArmour', function(where, value)
+    return api.Number(where, 1, value, 0, 100, 'armour')
+end)
+reader('IsDead', 'dead', false)
+reader('IsInvincible', 'invincible', false)
+setter('SetInvincible', 'setInvincible', boolean('on'))
+reader('IsFrozen', 'pedFrozen', false)
+setter('SetFrozen', 'setPedFrozen', boolean('on'))
+setter('GiveWeapon', 'setWeapon', function(where, value) return api.Weapon(where, 1, value) end)
+
+Ped:Method('RemoveWeapon', function(self)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer('ped:RemoveWeapon', E('ped:RemoveWeapon').setWeapon(found.id, 0))
+end)
+
+reader('GetWeapon', 'weapon', nil)
+
+Ped:Method('GetGroup', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local hash = E('ped:GetGroup').group(found.id)
+    return hash and api.RelationshipGroupOf(hash) or nil
+end)
+
+Ped:Method('SetGroup', function(self, group)
+    local hash = api.RelationshipGroupHash('ped:SetGroup', 1, group)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer('ped:SetGroup', E('ped:SetGroup').setGroup(found.id, hash))
+end)
+
+Ped:Method('GetVehicle', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local vehicle = E('ped:GetVehicle').seat(found.id)
+    return vehicle and api.EntityOf(vehicle) or nil
+end)
+
+Ped:Method('GetSeat', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    local _, seat = E('ped:GetSeat').seat(found.id)
+    return seat
+end)
+
+Ped:Method('PutInVehicle', function(self, vehicle, seat)
+    local where = 'ped:PutInVehicle'
+    vehicle = api.EntityArg(where, 1, vehicle, 'Vehicle', 'vehicle')
+    seat = api.Seat(where, 2, seat, -1)
+    local found = api.State(self)
+    if not found or vehicle == nil or api.State(vehicle) == nil then return false, 'gone' end
+    return api.Answer(where, E(where).putIn(found.id, vehicle.Id, seat))
+end)
+
+-- Orders ---------------------------------------------------------------------------------------
+
+local function order(self, where, task, ...)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).task(found.id, task, ...))
+end
+
+local function speed(where, index, value)
+    if value == nil then return 1 end
+    return api.Number(where, index, value, 0, 65, 'speed')
+end
+
+Ped:Method('StandStill', function(self) return order(self, 'ped:StandStill', 'stand') end)
+Ped:Method('Wander', function(self) return order(self, 'ped:Wander', 'wander') end)
+Ped:Method('ClearTask', function(self) return order(self, 'ped:ClearTask', 'stand') end)
+
+Ped:Method('GoTo', function(self, position, pace)
+    local where = 'ped:GoTo'
+    local x, y, z = api.Position(where, 1, position)
+    return order(self, where, 'goTo', x, y, z, speed(where, 2, pace))
+end)
+
+Ped:Method('Follow', function(self, target, distance, pace)
+    local where = 'ped:Follow'
+    target = api.TargetId(where, 1, target)
+    distance = distance == nil and 1 or api.Number(where, 2, distance, 0, 300, 'distance')
+    return order(self, where, 'follow', target, 0, -distance, 0, speed(where, 3, pace))
+end)
+
+Ped:Method('FollowAtOffset', function(self, target, offset, pace)
+    local where = 'ped:FollowAtOffset'
+    target = api.TargetId(where, 1, target)
+    offset = api.AsVector(3, where, 2, offset, 'offset')
+    return order(self, where, 'follow', target, offset.x, offset.y, offset.z, speed(where, 3, pace))
+end)
+
+Ped:Method('EnterVehicle', function(self, vehicle, seat)
+    local where = 'ped:EnterVehicle'
+    vehicle = api.EntityArg(where, 1, vehicle, 'Vehicle', 'vehicle')
+    seat = api.Seat(where, 2, seat, -1)
+    if vehicle == nil or api.State(vehicle) == nil then return false, 'gone' end
+    return order(self, where, 'enterVehicle', vehicle.Id, seat)
+end)
+
+Ped:Method('LeaveVehicle', function(self) return order(self, 'ped:LeaveVehicle', 'leaveVehicle') end)
+
+local ANIMATION_OPTIONS = { 'duration', 'flags', 'aiFlags' }
+
+Ped:Method('PlayAnimation', function(self, dictionary, name, options)
+    local where = 'ped:PlayAnimation'
+    api.Arg(where, 1, dictionary, 'string', 'dictionary')
+    api.Arg(where, 2, name, 'string', 'name')
+    options = api.Arg(where, 3, options, 'table?', 'options') or {}
+    for key in pairs(options) do
+        local known = false
+        for _, allowed in ipairs(ANIMATION_OPTIONS) do known = known or key == allowed end
+        if not known then api.Unknown('ped:PlayAnimation options', key, ANIMATION_OPTIONS) end
+    end
+    local duration = api.Arg(where, 3, options.duration, 'integer?', 'options.duration') or -1
+    local flags = api.Arg(where, 3, options.flags, 'integer?', 'options.flags') or 0
+    local aiFlags = api.Arg(where, 3, options.aiFlags, 'integer?', 'options.aiFlags') or 0
+    if dictionary == '' or name == '' or #dictionary > 64 or #name > 64 then
+        api.Fail('%s: the dictionary and the clip are names of 1 to 64 bytes', where)
+    end
+    return order(self, where, 'animation', dictionary, name, duration, flags, aiFlags)
+end)
+
+Ped:Method('Attack', function(self, target)
+    local where = 'ped:Attack'
+    if type(target) == 'table' and api.Is(target, 'Vehicle') then
+        api.Fail('%s: argument 1 (target) must be a Player or a Ped, or its id', where)
+    end
+    target = api.TargetId(where, 1, target)
+    if target == self.Id then api.Fail('%s: a ped does not fight itself', where) end
+    return order(self, where, 'combat', target)
+end)
+
+Ped:Method('GetTask', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    return E('ped:GetTask').currentTask(found.id)
+end)
+
+-- Hooks ----------------------------------------------------------------------------------------
+
+-- Who hit or killed: a Player (an id), a Ped (a reference), or nobody.
+local function someone(value)
+    if mathtype(value) == 'integer' then return api.PlayerOf(value) end
+    if type(value) == 'table' then return api.EntityRef(value) end
+    return nil
+end
+
+local function pedOf(ref)
+    local ped = api.EntityRef(ref)
+    if api.Is(ped, 'Ped') then return ped end
+end
+
+Ped:Hook('OnDamaged', { from = function(ref, hit)
+    local ped = pedOf(ref)
+    if ped == nil or type(hit) ~= 'table' then return end
+    return ped, {
+        attacker = someone(hit.attacker), weapon = hit.weapon, damage = hit.damage,
+        health = hit.health, bone = hit.bone, part = hit.part,
+    }
+end })
+
+Ped:Hook('OnDied', { from = function(ref, death)
+    local ped = pedOf(ref)
+    if ped == nil or type(death) ~= 'table' then return end
+    return ped, { killer = someone(death.killer), weapon = death.weapon, bone = death.bone, part = death.part }
+end })
+
+Ped:Hook('OnTaskEnded', { from = function(ref, task, number)
+    local ped = pedOf(ref)
+    if ped == nil then return end
+    return ped, task, number
+end })
