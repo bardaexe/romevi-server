@@ -2181,6 +2181,9 @@ Merging streams 3e and 3f with the others took these:
   members are `side = "server"`, and `ingame/nui.api.toml` is an `[[extend]]` with the in-game
   members (`Send`, `SetFocus`, `OnCallback` there take no player).
 - `Server.GetSetting` is `side = "server"` and describes the shared world's settings too.
+- `P` of a player's game (`classes::install_game`, `ingame/game.rs`) is checked by part as the
+  server's is. Some names are on both sides (`nuiSend`, `nuiFocus`, `keyCode`): they are separate
+  tables in separate Lua states.
 
 ### 8.4 What is generated
 

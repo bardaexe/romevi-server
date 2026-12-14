@@ -231,7 +231,9 @@ impl Runner {
             .eval::<BTreeMap<String, Function>>()?;
         // The scripting API (5.2), beside the old globals until those are deleted.
         let p = crate::classes::install_game(&resource, name)?;
-        self.install_api(&p, &shared, &resource, name)?;
+        crate::classes::part(&resource.vm.lua, "ingame/game.rs", || {
+            self.install_api(&p, &shared, &resource, name)
+        })?;
         crate::classes::load_game(&resource)?;
         Ok(Space {
             resource,

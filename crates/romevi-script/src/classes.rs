@@ -565,8 +565,8 @@ pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Tabl
             i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
         })?,
     )?;
-    pure(lua, &p)?;
-    crate::natives::common(lua, &p)?;
+    part(lua, "the core's JSON and hashes", || pure(lua, &p))?;
+    part(lua, "natives.rs", || crate::natives::common(lua, &p))?;
     Ok(p)
 }
 

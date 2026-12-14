@@ -1,14 +1,20 @@
 //! The streams of the scripting API together (docs/design/SCRIPT-API.md, 8.3.2): one resource on
-//! the new API only that uses players (3a), entities (3b), buckets and storage (3c) and the web
-//! (3d) at once, in the test host on a real server with a game joined over loopback TCP.
+//! the new API only that uses players (3a), entities (3b), buckets and storage (3c), the web
+//! (3d), natives (3e) and in-game functions (3f) at once, in the test host on a real server with
+//! a game joined over loopback TCP. The test answers for the game's scripts: its natives' results
+//! and its function's report and end.
 use super::buckets::tests::{Folder, join, listed, serve, tick};
-use super::host::Host;
-use romevi_session::{entity::Kind, resource::Event};
+use super::host::{Host, Outgoing};
+use romevi_session::{
+    entity::Kind,
+    packet::{self, ToClient, ToServer},
+    resource::Event,
+};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
     net::TcpListener,
-    sync::Arc,
+    sync::{Arc, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -83,6 +89,25 @@ fn one_resource_uses_players_entities_buckets_storage_and_the_web_together() {
         World.OnExplosion(function(blast)
             Storage.Set('blast', { vehicle = tostring(blast.vehicle),
                 same = blast.vehicle == Vehicle.Get(blast.vehicle.Id) })
+        end)
+
+        -- In the player's game: reports what it was given, and returns one more.
+        local Ping = InGameFunction(function(n)
+            Server.Report({ got = n })
+            return n + 1
+        end)
+        Event.On('arena:game', function(carId)
+            local player = Player.All()[1]
+            local car = Vehicle.Get(carId)
+            player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+            player.Native.Entity.SET_ENTITY_COORDS_NO_OFFSET(car, Vector3(1, 2, 3), false, false, false, 1.0)
+            local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+            local task = Ping:Run(player, 41)
+            task:OnReport(function(data)
+                Thread.Wait(10)
+                Storage.Set('report', { got = data.got, player = task.Player == player })
+            end)
+            Storage.Set('game', { health = health, result = task:Await() })
         end)
 
         Player.OnDied(function(player, death)
@@ -183,5 +208,64 @@ fn one_resource_uses_players_entities_buckets_storage_and_the_web_together() {
                "body": "seen /died/head/1", "kills": 1})
     );
     assert_eq!(folder.kept("arena", "kills").as_deref(), Some("1"));
+
+    // Natives and an in-game function in the player's game, through the host's packets.
+    let (to, packets) = mpsc::channel();
+    host.connection(player, 1);
+    host.listen(player, 1, to);
+    host.runtime.fire("event arena:game", &[json!(car)]);
+    let mut sent = Vec::new();
+    let until = Instant::now() + Duration::from_secs(10);
+    while folder.kept("arena", "report").is_none() && Instant::now() < until {
+        now += 10;
+        tick(&mut host, now);
+        host.outgoing();
+        host.flush();
+        while let Ok(out) = packets.try_recv() {
+            let Outgoing::Packets(bytes) = out else {
+                continue;
+            };
+            for line in packet::lines(&bytes) {
+                let answer = match ToClient::decode(line).unwrap() {
+                    ToClient::Native { id, name, args, .. } => {
+                        sent.push((name, args));
+                        (id != 0).then(|| ToServer::NativeResult {
+                            id,
+                            error: None,
+                            results: vec![json!(180)],
+                        })
+                    }
+                    ToClient::Run { task, args, .. } => {
+                        sent.push(("run".into(), args));
+                        let report = ToServer::Report {
+                            task,
+                            data: json!({"got": 41}),
+                        };
+                        host.push(player, &report.encode().unwrap()).unwrap();
+                        Some(ToServer::Done {
+                            task,
+                            results: vec![json!(42)],
+                        })
+                    }
+                    _ => None,
+                };
+                if let Some(answer) = answer {
+                    host.push(player, &answer.encode().unwrap()).unwrap();
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    // A player is their ped in the game, a vehicle its entity, a Vector3 its fields.
+    let natives: Vec<&str> = sent.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(natives.len(), 4, "{sent:?}");
+    assert_eq!(sent[0].1, [json!({"player": player})]);
+    assert_eq!(sent[1].1[0], json!({"entity": car}));
+    assert_eq!(sent[1].1[1], json!({"x": 1.0, "y": 2.0, "z": 3.0}));
+    assert_eq!(sent[2].1, [json!({"player": player})]);
+    assert_eq!((natives[3], &sent[3].1), ("run", &vec![json!(41)]));
+    assert_eq!(kept("game"), json!({"health": 180, "result": 42}));
+    assert_eq!(kept("report"), json!({"got": 41, "player": true}));
     host.stop_all();
 }
