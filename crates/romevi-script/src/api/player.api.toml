@@ -23,9 +23,20 @@ params = [{ name = "id", type = "integer", doc = "The server's id for the player
 returns = [{ type = "Player?", doc = "Nil when no player of this id is connected." }]
 
 [[class.function]]
+name = "GetByAccount"
+summary = "The connected player of this portal account."
+params = [{ name = "account", type = "string", doc = "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`." }]
+returns = [{ type = "Player?", doc = "Nil when nobody of this account is connected." }]
+
+[[class.function]]
 name = "All"
 summary = "Every player on the server, by id."
 returns = [{ type = "Player[]" }]
+
+[[class.function]]
+name = "Count"
+summary = "How many players are on the server."
+returns = [{ type = "integer" }]
 
 [[class.property]]
 name = "Id"
@@ -102,6 +113,12 @@ summary = "Takes them out of the world; they stay connected, hidden."
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
+name = "IsSpawned"
+summary = "Whether they are in the world: their game confirmed a spawn, and they were not taken out since."
+description = "False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
 name = "GetPosition"
 summary = "Where they are."
 returns = [{ type = "Vector3?", doc = "Nil before their game reported, and once they left." }]
@@ -145,11 +162,55 @@ summary = "Whether they are dead."
 returns = [{ type = "boolean", doc = "False before their game reported, and once they left." }]
 
 [[class.method]]
+name = "GetArmour"
+summary = "Their armour, as resources set it."
+description = "0 until a resource sets it, and again after they die."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "SetArmour"
+summary = "Sets their armour; the server keeps it and their game applies it."
+description = """
+Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
+it is 0 afterwards until a resource sets it again.
+"""
+params = [{ name = "armour", type = "number", doc = "0 to 100, rounded to a whole number." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "GiveWeapon"
+summary = "Puts this weapon in their hands: one weapon, as a ped has."
+description = """
+The server keeps it and their game is ordered to give it and put it in hand, at once and again
+after each spawn their game confirms. Another call replaces it.
+"""
+params = [{ name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "RemoveWeapon"
+summary = "Takes the weapon the server gave."
+description = "The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetWeapon"
+summary = "The weapon the server gave."
+returns = [{ type = "integer?", doc = "Its 32-bit hash; nil when none was given or it was taken." }]
+
+[[class.method]]
 name = "SetTeam"
 summary = "Their team, for friendly fire (`Fight.SetFriendlyFire`)."
 description = "The team goes when the resource that set it stops."
 params = [{ name = "team", type = "string", optional = true, doc = "A name of 1 to 64 bytes; nil for none." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetTeam"
+summary = "Their team."
+returns = [{ type = "string?", doc = "Nil when they have none." }]
 
 [[class.method]]
 name = "SetOnFire"

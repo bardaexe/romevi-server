@@ -34,7 +34,7 @@
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 108,
+    "members": 117,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
@@ -784,6 +784,36 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:function/Player.GetByAccount",
+          "name": "GetByAccount",
+          "sides": [
+            "server"
+          ],
+          "summary": "The connected player of this portal account.",
+          "description": "",
+          "params": [
+            {
+              "name": "account",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when nobody of this account is connected."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:function/Player.All",
           "name": "All",
           "sides": [
@@ -795,6 +825,28 @@
           "returns": [
             {
               "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:function/Player.Count",
+          "name": "Count",
+          "sides": [
+            "server"
+          ],
+          "summary": "How many players are on the server.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
               "doc": ""
             }
           ],
@@ -1023,6 +1075,28 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:IsSpawned",
+          "name": "IsSpawned",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are in the world: their game confirmed a spawn, and they were not taken out since.",
+          "description": "False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetPosition",
           "name": "GetPosition",
           "sides": [
@@ -1222,6 +1296,146 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetArmour",
+          "name": "GetArmour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their armour, as resources set it.",
+          "description": "0 until a resource sets it, and again after they die.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetArmour",
+          "name": "SetArmour",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets their armour; the server keeps it and their game applies it.",
+          "description": "Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:\nit is 0 afterwards until a resource sets it again.",
+          "params": [
+            {
+              "name": "armour",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 to 100, rounded to a whole number."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GiveWeapon",
+          "name": "GiveWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts this weapon in their hands: one weapon, as a ped has.",
+          "description": "The server keeps it and their game is ordered to give it and put it in hand, at once and again\nafter each spawn their game confirms. Another call replaces it.",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RemoveWeapon",
+          "name": "RemoveWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes the weapon the server gave.",
+          "description": "The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetWeapon",
+          "name": "GetWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "The weapon the server gave.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Its 32-bit hash; nil when none was given or it was taken."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetTeam",
           "name": "SetTeam",
           "sides": [
@@ -1242,6 +1456,28 @@
             {
               "type": "boolean",
               "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetTeam",
+          "name": "GetTeam",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their team.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "Nil when they have none."
             }
           ],
           "reasons": [],

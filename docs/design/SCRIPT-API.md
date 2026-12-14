@@ -1938,13 +1938,14 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
-Stream 3a (`Player`, `Fight`, `World`, `Streets`) took these:
+Stream 3a (`Player`, `Fight`, `World`, `Streets`) took these, and phase 4 the player's spawn
+state, team and kit:
 
 - One `Player` object per server id. Ids are never reused while the server runs, so a game that
   reconnects keeps its object: `Player.OnLeft` hears `'reconnected'`, then `Player.OnJoining`
   the same object. `Name` and `Account` are read once, when the object is made.
 - `player.Account` is `'account:<id>'`, as the first identifier; nil only on a server that lets
-  players in without the portal.
+  players in without the portal. `Player.GetByAccount` takes it with or without `account:`.
 - `Player.OnLeft`'s reason is `'kicked'` when a resource (`player:Kick`) or the server (`kick`,
   a ban) removed the player, `'reconnected'` when their game came back, otherwise
   `'disconnected'`.
@@ -1958,6 +1959,16 @@ Stream 3a (`Player`, `Fight`, `World`, `Streets`) took these:
   exploded, arrives as nil. Fields that hold a `Ped` or `Vehicle` are typed `any` until those
   classes exist.
 - `player:Spawn` takes degrees (a `Vector4`'s `w`, or `heading`); the wire takes radians.
+- `player:IsSpawned` is true from the game's confirmation until a despawn, a new spawn order (at
+  once, when it is ordered), the game reconnecting, or the player leaving. A dead player is still
+  spawned.
+- `player:GetTeam` reads what the server keeps: `player:SetTeam` and the old `SetPlayerTeam` both
+  change it; the teams a resource set go when it stops.
+- A player's kit is the server's: one weapon (`GiveWeapon` replaces it) and armour 0 to 100, as a
+  whole number. Both are ordered to the game at once and again at every spawn it confirms. A
+  death takes the armour (0 until set again); the weapon stays until `RemoveWeapon` or the
+  player leaves. `RemoveWeapon` only makes the server forget it: this build of the game has no
+  way to take one weapon, as for peds.
 - `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
   dead player and `'gone'` when the server's world does not know the player.
 - `Fight.RemoveSafeZone` and `World.RemoveNoBlastZone` return whether this resource added that

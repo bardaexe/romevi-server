@@ -301,6 +301,12 @@ function Player_methods:Spawn(position, heading) end
 ---@return boolean # False once they left.
 function Player_methods:Despawn() end
 
+---Whether they are in the world: their game confirmed a spawn, and they were not taken out since.
+---
+---False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned.
+---@return boolean
+function Player_methods:IsSpawned() end
+
 ---Where they are.
 ---@return Vector3? # Nil before their game reported, and once they left.
 function Player_methods:GetPosition() end
@@ -339,12 +345,50 @@ function Player_methods:SetHealth(health) end
 ---@return boolean # False before their game reported, and once they left.
 function Player_methods:IsDead() end
 
+---Their armour, as resources set it.
+---
+---0 until a resource sets it, and again after they die.
+---@return number
+function Player_methods:GetArmour() end
+
+---Sets their armour; the server keeps it and their game applies it.
+---
+---Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
+---it is 0 afterwards until a resource sets it again.
+---@param armour number 0 to 100, rounded to a whole number.
+---@return boolean
+---@return reason?
+function Player_methods:SetArmour(armour) end
+
+---Puts this weapon in their hands: one weapon, as a ped has.
+---
+---The server keeps it and their game is ordered to give it and put it in hand, at once and again
+---after each spawn their game confirms. Another call replaces it.
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@return boolean
+---@return reason?
+function Player_methods:GiveWeapon(weapon) end
+
+---Takes the weapon the server gave.
+---
+---The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.
+---@return boolean # False once they left.
+function Player_methods:RemoveWeapon() end
+
+---The weapon the server gave.
+---@return integer? # Its 32-bit hash; nil when none was given or it was taken.
+function Player_methods:GetWeapon() end
+
 ---Their team, for friendly fire (`Fight.SetFriendlyFire`).
 ---
 ---The team goes when the resource that set it stops.
 ---@param team? string A name of 1 to 64 bytes; nil for none.
 ---@return boolean # False once they left.
 function Player_methods:SetTeam(team) end
+
+---Their team.
+---@return string? # Nil when they have none.
+function Player_methods:GetTeam() end
 
 ---Sets them alight.
 ---@param owner? Player|integer The player blamed for the fire's damage.
@@ -361,9 +405,18 @@ Player = {}
 ---@return Player? # Nil when no player of this id is connected.
 function Player.Get(id) end
 
+---The connected player of this portal account.
+---@param account string As `player.Account` gives it (`account:3f2a-77`), with or without `account:`.
+---@return Player? # Nil when nobody of this account is connected.
+function Player.GetByAccount(account) end
+
 ---Every player on the server, by id.
 ---@return Player[]
 function Player.All() end
+
+---How many players are on the server.
+---@return integer
+function Player.Count() end
 
 ---A player's game reached the server's world.
 ---

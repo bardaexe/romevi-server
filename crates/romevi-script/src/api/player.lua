@@ -92,6 +92,16 @@ Player:Function('Get', function(id)
     return api.Player(id)
 end)
 
+Player:Function('GetByAccount', function(account)
+    api.Arg('Player.GetByAccount', 1, account, 'string', 'account')
+    if account:sub(1, 8) ~= 'account:' then account = 'account:' .. account end
+    for _, id in ipairs(P.playerIds()) do
+        local found = info(id)
+        if found and found.account == account then return object(id) end
+    end
+    return nil
+end)
+
 Player:Function('All', function()
     local list = {}
     for _, id in ipairs(P.playerIds()) do
@@ -100,6 +110,8 @@ Player:Function('All', function()
     end
     return list
 end)
+
+Player:Function('Count', function() return #P.playerIds() end)
 
 -- Properties -------------------------------------------------------------------------------------
 
@@ -184,6 +196,11 @@ Player:Method('Despawn', function(self)
     return ok
 end)
 
+Player:Method('IsSpawned', function(self)
+    local id, found = now(self)
+    return found ~= nil and spawned(id)
+end)
+
 Player:Method('GetPosition', function(self)
     local _, found = now(self)
     local at = found and found.position
@@ -248,6 +265,53 @@ Player:Method('IsDead', function(self)
     return found ~= nil and found.dead == true
 end)
 
+local function kit(id)
+    if not P.playerKit then return nil, 0 end
+    return P.playerKit(id)
+end
+
+Player:Method('GetArmour', function(self)
+    local id, found = now(self)
+    if not found then return 0 end
+    local _, armour = kit(id)
+    return armour
+end)
+
+Player:Method('SetArmour', function(self, armour)
+    armour = api.Arg('player:SetArmour', 1, armour, 'number', 'armour')
+    if armour ~= armour or armour < 0 or armour > 100 then
+        api.Fail('player:SetArmour: argument 1 (armour) must be 0 to 100, not %s', tostring(armour))
+    end
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    if found.dead then return false, 'dead' end
+    P.setPlayerArmour(id, math.floor(armour + 0.5))
+    return true
+end)
+
+Player:Method('GiveWeapon', function(self, weapon)
+    weapon = api.WeaponHash('player:GiveWeapon', 1, weapon)
+    if weapon == 0 then api.Fail('player:GiveWeapon: argument 1 (weapon) must name a weapon, not 0') end
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    if found.dead then return false, 'dead' end
+    P.setPlayerWeapon(id, weapon)
+    return true
+end)
+
+Player:Method('RemoveWeapon', function(self)
+    local id, found = now(self)
+    if not found then return false end
+    P.setPlayerWeapon(id, nil)
+    return true
+end)
+
+Player:Method('GetWeapon', function(self)
+    local id, found = now(self)
+    if not found then return nil end
+    return (kit(id))
+end)
+
 -- Fights -----------------------------------------------------------------------------------------
 
 Player:Method('SetTeam', function(self, team)
@@ -260,6 +324,12 @@ Player:Method('SetTeam', function(self, team)
     local ok = out('player:SetTeam', P.fightRule({ rule = 'team', player = id, team = team }))
     if ok and P.setPlayerTeam then P.setPlayerTeam(id, team) end
     return ok
+end)
+
+Player:Method('GetTeam', function(self)
+    local id, found = now(self)
+    if not found or not P.playerTeam then return nil end
+    return P.playerTeam(id)
 end)
 
 Player:Method('SetOnFire', function(self, owner)

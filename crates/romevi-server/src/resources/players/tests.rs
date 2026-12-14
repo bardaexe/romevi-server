@@ -137,18 +137,21 @@ fn players_are_one_object_each_found_by_id_and_account_and_heard_joining_and_lea
         end)
         local kept = {}
         Command.Register('check', function()
+            assert(Player.Count() == 3)
             local all = Player.All()
             assert(#all == 3 and all[1].Id == 1 and all[3].Id == 3)
             local two = Player.Get(2)
             kept[two] = 'mine'
             assert(kept[Player.Get(2)] == 'mine', 'one object per player')
-            assert(Player.Get(99) == nil)
+            assert(Player.GetByAccount('acc2') == two and Player.GetByAccount('account:acc2') == two)
+            assert(Player.GetByAccount('nobody') == nil and Player.Get(99) == nil)
             assert(Player.Get(1048577) == nil, 'an entity id is not a player')
             assert(two.Name == 'p2' and two.Account == 'account:acc2' and two.Id == 2)
             local ids = two:GetIdentifiers()
             assert(ids[1] == 'account:acc2' and ids[2] == 'romevi:2')
             assert(two:IsConnected() and not two:IsAdmin() and not two:IsDead())
             assert(two:GetPosition() == Vector3(1, 2, 10) and two:GetHealth() == 200)
+            assert(not two:IsSpawned())
             assert(not two:IsAllowed('command.kick'))
             assert(Player.Get(3):IsAdmin() and Player.Get(3):IsAllowed('command.kick'))
             -- Closed, read-only, and called the right way.
@@ -307,13 +310,15 @@ fn a_player_kicked_leaves_as_kicked_and_one_whose_game_reconnected_stays_the_sam
 }
 
 #[test]
-fn players_are_spawned_moved_and_heard_spawning() {
+fn players_are_spawned_moved_armed_and_heard_spawning() {
     let fixture = Fixture::new(
         r#"
         Player.OnSpawned(function(player)
-            seen('spawned', player.Id)
+            seen('spawned', player.Id, player:IsSpawned())
             Thread.Wait(5)
-            seen('waited', player.Id)
+            assert(player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
+            assert(player:SetArmour(99.6))
+            seen('armed', player:GetWeapon(), player:GetArmour())
         end)
         Command.Register('spawn', function()
             local two = Player.Get(2)
@@ -322,13 +327,18 @@ fn players_are_spawned_moved_and_heard_spawning() {
             assert(not ok and why == 'not-spawned')
             ok, why = pcall(two.Spawn, two, Vector3(0, 0, 1e9))
             assert(not ok and why:find('on the map'), why)
-            seen('ordered')
+            ok, why = pcall(two.SetArmour, two, 101)
+            assert(not ok and why:find('0 to 100'), why)
+            ok, why = pcall(two.GiveWeapon, two, 0)
+            assert(not ok, 'no weapon is 0')
+            seen('ordered', two:IsSpawned())
         end)
         Command.Register('move', function()
             local two = Player.Get(2)
             assert(two:SetPosition({ x = 4, y = 5, z = 6 }))
+            assert(two:RemoveWeapon() and two:GetWeapon() == nil)
             assert(two:Despawn())
-            seen('moved')
+            seen('moved', two:IsSpawned(), two:GetArmour())
         end)
         "#,
     );
@@ -337,7 +347,7 @@ fn players_are_spawned_moved_and_heard_spawning() {
     host.in_world(2, true);
     turn(&mut host);
     run(&mut host, "spawn");
-    assert_eq!(seen(&mut host), [vec![json!("ordered")]]);
+    assert_eq!(seen(&mut host), [vec![json!("ordered"), json!(false)]]);
     let spawn = taken(&mut host, 2, "romevi:spawn")
         .pop()
         .expect("the spawn is sent");
@@ -362,9 +372,28 @@ fn players_are_spawned_moved_and_heard_spawning() {
         .expect("enter the world");
     host.entered(2, &prepared);
     turn(&mut host);
-    assert_eq!(seen(&mut host), [vec![json!("spawned"), json!(2)]]);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("spawned"), json!(2), json!(true)]]
+    );
     tick(&mut host, 10);
-    assert_eq!(seen(&mut host), [vec![json!("waited"), json!(2)]]);
+    let pistol = romevi_session::natives::joaat("WEAPONSPEC_PISTOL_SERVICE_DEFAULT");
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("armed"), json!(pistol), json!(100)]]
+    );
+    assert_eq!(
+        taken(&mut host, 2, "romevi:giveWeapon"),
+        [vec![json!(pistol)]]
+    );
+    assert_eq!(taken(&mut host, 2, "romevi:armour"), [vec![json!(100)]]);
+
+    // A new spawn gives their game the weapon and armour again.
+    host.entered(2, &prepared);
+    turn(&mut host);
+    assert_eq!(taken(&mut host, 2, "romevi:giveWeapon").len(), 1);
+    assert_eq!(taken(&mut host, 2, "romevi:armour").len(), 1);
+    seen(&mut host);
 
     let actions = run(&mut host, "move");
     assert!(
@@ -377,11 +406,14 @@ fn players_are_spawned_moved_and_heard_spawning() {
             .iter()
             .any(|action| matches!(action, WorldAction::Despawn(2)))
     );
-    assert_eq!(seen(&mut host), [vec![json!("moved")]]);
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("moved"), json!(false), json!(100)]]
+    );
 }
 
 #[test]
-fn players_are_hurt_and_killed() {
+fn players_are_hurt_killed_and_lose_their_armour_with_their_life() {
     let fixture = Fixture::new(
         r#"
         Player.OnDamaged(function(player, hit)
@@ -391,13 +423,15 @@ fn players_are_hurt_and_killed() {
         Player.OnDied(function(player, death)
             Thread.Wait(1)
             seen('died', player.Id, death.killer and death.killer.Id, death.weapon, death.bone,
-                death.part)
+                death.part, player:GetArmour())
         end)
+        Command.Register('armour', function() assert(Player.Get(2):SetArmour(50)) end)
         "#,
     );
     let mut host = fixture.host(None);
     host.players(vec![player(1), player(2), player(3)]);
     turn(&mut host);
+    run(&mut host, "armour");
     host.lifecycle(
         &Event::new(
             "romevi:playerDamaged",
@@ -462,6 +496,7 @@ fn players_are_hurt_and_killed() {
                 json!(7),
                 json!(31086),
                 json!("head"),
+                json!(0),
             ],
         ]
     );
@@ -478,7 +513,8 @@ fn fight_rules_and_teams_reach_the_referee() {
             assert(Fight.AddSafeZone('spawn', Vector3(1, 2, 3), 25))
             assert(Fight.RemoveSafeZone('spawn') and not Fight.RemoveSafeZone('spawn'))
             local two = Player.Get(2)
-            assert(two:SetTeam('blue'))
+            assert(two:SetTeam('blue') and two:GetTeam() == 'blue')
+            assert(Player.Get(3):GetTeam() == nil)
             for _, call in ipairs({
                 function() Fight.SetWeaponDamage(1, 5000) end,
                 function() Fight.AddSafeZone('bad', Vector3(0, 0, 0), -1) end,
@@ -490,6 +526,7 @@ fn fight_rules_and_teams_reach_the_referee() {
             end
             seen('set')
         end)
+        Command.Register('team', function() seen('team', Player.Get(2):GetTeam()) end)
         "#,
     );
     let mut host = fixture.host(None);
@@ -539,6 +576,18 @@ fn fight_rules_and_teams_reach_the_referee() {
                 team: Some("blue".into())
             },
         ]
+    );
+    // The old global changes the same team.
+    host.console("stop mode").unwrap();
+    host.console("start mode").unwrap();
+    host.players(vec![]);
+    host.players(vec![player(1), player(2), player(3)]);
+    turn(&mut host);
+    run(&mut host, "team");
+    assert_eq!(
+        seen(&mut host),
+        [vec![json!("team"), Value::Null]],
+        "a stopped resource's teams go"
     );
 }
 
