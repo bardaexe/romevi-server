@@ -1325,6 +1325,33 @@ function Player_methods:GetBucket() end
 ---@return reason?
 function Player_methods:SetBucket(bucket) end
 
+---The shared vehicle they sit in.
+---@return Vehicle? # Nil when they sit in none, and once they left.
+function Player_methods:GetVehicle() end
+
+---The seat they sit in.
+---
+---The game's numbers: -1 the driver's, 0 and up the passengers'.
+---@return integer? # Nil when they sit in no shared vehicle, and once they left.
+function Player_methods:GetSeat() end
+
+---Seats them in a shared vehicle at once.
+---
+---Their game is ordered to, and whoever had the seat is put out. A locked door does not stop it, and
+---neither does the distance. `Vehicle.OnEntered` follows, and `Vehicle.OnLeft` for whoever was put
+---out.
+---@param vehicle Vehicle|integer The vehicle, or its id.
+---@param seat? integer -1 (the driver's, if left out) to 15.
+---@return boolean
+---@return reason?
+function Player_methods:PutInVehicle(vehicle, seat) end
+
+---Takes them out of their vehicle; their game is ordered to.
+---
+---`Vehicle.OnLeft` follows.
+---@return boolean # False when they sit in none, and once they left.
+function Player_methods:LeaveVehicle() end
+
 ---Their health, in the game's units, as the server keeps it.
 ---@return number? # Nil before their game reported, and once they left.
 function Player_methods:GetHealth() end

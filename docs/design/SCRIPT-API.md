@@ -2185,6 +2185,19 @@ Merging streams 3e and 3f with the others took these:
   server's is. Some names are on both sides (`nuiSend`, `nuiFocus`, `keyCode`): they are separate
   tables in separate Lua states.
 
+Phase 5, part B took these:
+
+- `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle` are declared in `player.lua`
+  (no stream had built them). They read the server's own seats and give the orders the old
+  `SetPedIntoVehicle` and `TaskLeaveVehicle` give, through `P.playerSeat`, `P.putPlayerIn` and
+  `P.takePlayerOut` (`romevi-server`'s `resources/players.rs`, only with the server's world).
+  Without them a player sits in nothing and seating one raises.
+- `player:PutInVehicle` is the server's forced seat: no lock and no distance stop it, so it never
+  answers `too-far` (3.1 listed it). Its reasons are `gone` (the player left, or the vehicle is
+  gone), `not-spawned` (the player is listed but not in the server's world) and `bucket` (the
+  vehicle is in another bucket). `player:LeaveVehicle` is `false` with no reason when they sit in
+  none, as `ped:LeaveVehicle`.
+
 ### 8.4 What is generated
 
 | Output | From | For |

@@ -34,7 +34,7 @@
     "functions": 225,
     "globals": 0,
     "manifest": 41,
-    "members": 281,
+    "members": 285,
     "natives": 6829,
     "old_classes": 7,
     "page": 3,
@@ -5183,6 +5183,117 @@
           "reasons": [
             "gone"
           ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetVehicle",
+          "name": "GetVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "The shared vehicle they sit in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vehicle?",
+              "doc": "Nil when they sit in none, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSeat",
+          "name": "GetSeat",
+          "sides": [
+            "server"
+          ],
+          "summary": "The seat they sit in.",
+          "description": "The game's numbers: -1 the driver's, 0 and up the passengers'.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when they sit in no shared vehicle, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:PutInVehicle",
+          "name": "PutInVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Seats them in a shared vehicle at once.",
+          "description": "Their game is ordered to, and whoever had the seat is put out. A locked door does not stop it, and\nneither does the distance. `Vehicle.OnEntered` follows, and `Vehicle.OnLeft` for whoever was put\nout.",
+          "params": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The vehicle, or its id."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "-1 (the driver's, if left out) to 15."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:LeaveVehicle",
+          "name": "LeaveVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes them out of their vehicle; their game is ordered to.",
+          "description": "`Vehicle.OnLeft` follows.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they sit in none, and once they left."
+            }
+          ],
+          "reasons": [],
           "waits": false,
           "since": null,
           "see": [],

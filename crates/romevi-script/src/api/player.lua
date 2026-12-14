@@ -241,6 +241,52 @@ Player:Method('SetBucket', function(self, bucket)
     return true
 end)
 
+-- Vehicles: the server's own seats. The entity files give api.EntityArg, api.Seat, api.State,
+-- api.EntityOf and api.Answer; the server gives P.playerSeat(id) (a vehicle's id and the seat),
+-- P.putPlayerIn(id, vehicle, seat) and P.takePlayerOut(id). Without the server a player sits in
+-- nothing, and seating one raises.
+local function seat(id)
+    if not P.playerSeat then return nil, nil end
+    return P.playerSeat(id)
+end
+
+local function vehicles(where)
+    if not (P.putPlayerIn and api.EntityArg) then
+        api.Fail('%s: this server has no shared vehicles', where)
+    end
+end
+
+Player:Method('GetVehicle', function(self)
+    local id, found = now(self)
+    if not found then return nil end
+    local vehicle = seat(id)
+    return vehicle and api.EntityOf(vehicle) or nil
+end)
+
+Player:Method('GetSeat', function(self)
+    local id, found = now(self)
+    if not found then return nil end
+    local _, number = seat(id)
+    return number
+end)
+
+Player:Method('PutInVehicle', function(self, vehicle, number)
+    local where = 'player:PutInVehicle'
+    vehicles(where)
+    vehicle = api.EntityArg(where, 1, vehicle, 'Vehicle', 'vehicle')
+    number = api.Seat(where, 2, number, -1)
+    local id, found = now(self)
+    if not found or vehicle == nil or api.State(vehicle) == nil then return false, 'gone' end
+    return api.Answer(where, P.putPlayerIn(id, vehicle.Id, number))
+end)
+
+Player:Method('LeaveVehicle', function(self)
+    vehicles('player:LeaveVehicle')
+    local id, found = now(self)
+    if not found then return false end
+    return P.takePlayerOut(id)
+end)
+
 -- Health, armour and weapon ----------------------------------------------------------------------
 
 Player:Method('GetHealth', function(self)
