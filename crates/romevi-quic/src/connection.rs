@@ -217,8 +217,15 @@ impl Connection {
         &self.0.slot
     }
 
-    pub(crate) fn endpoint(&self) -> &Endpoint {
+    /// The endpoint the connection runs on (its socket): to [`Endpoint::rebind`] it, say.
+    pub fn endpoint(&self) -> &Endpoint {
         &self.0.endpoint
+    }
+
+    /// A number that names this connection among every other of the process, for the
+    /// application's own maps (clones share it).
+    pub fn id(&self) -> u64 {
+        self.0.slot.id
     }
 
     /// Opens a bidirectional stream, waiting while the peer's stream limit is reached. The peer

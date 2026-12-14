@@ -215,6 +215,8 @@ impl Stream {
                 state.touch(slot.handle);
                 Ok(Some(()))
             });
+        // A read of this stream waiting on another thread ends now (it reads the end).
+        self.connection.slot().ready.notify_all();
     }
 
     /// Send priority among this connection's streams: higher goes first (default 0).
