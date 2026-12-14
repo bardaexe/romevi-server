@@ -27,21 +27,21 @@
   },
   "counts": {
     "aces": 31,
-    "classes": 14,
+    "classes": 18,
     "commands": 36,
     "convars": 13,
     "events": 45,
     "functions": 226,
     "globals": 0,
     "manifest": 41,
-    "members": 63,
+    "members": 108,
     "natives": 6829,
     "old_classes": 7,
     "page": 0,
     "principals": 7,
     "reasons": 9,
     "settings": 36,
-    "shapes": 3
+    "shapes": 10
   },
   "classes": [
     {
@@ -77,7 +77,7 @@
             },
             {
               "name": "handler",
-              "type": "fun(player: any, args: string[], raw: string, options: table<string, string|boolean>)",
+              "type": "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)",
               "optional": false,
               "variadic": false,
               "doc": ""
@@ -130,7 +130,39 @@
         }
       ],
       "methods": [],
-      "hooks": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Command.OnReply",
+          "name": "OnReply",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "Who ran the command."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A command a player ran has something to tell them.",
+          "description": "The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to\na player come here, so that a chat resource can show them in its page.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/command.api.toml"
+        }
+      ],
       "since": null,
       "see": [],
       "examples": [],
@@ -227,6 +259,170 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/event.api.toml"
+    },
+    {
+      "id": "ref:class/Fight",
+      "name": "Fight",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The rules of fights: the server decides what every hit does.",
+      "description": "Every shot a player's game reports is judged by the server, which lowers the target's health and\ntells the games. These rules change how it judges. The rules a resource set go when it stops.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Fight.SetWeaponDamage",
+          "name": "SetWeaponDamage",
+          "sides": [
+            "server"
+          ],
+          "summary": "A weapon's damage per hit.",
+          "description": "",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A weapon's `WEAPONSPEC_` name or its 32-bit hash."
+            },
+            {
+              "name": "damage",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "0 to 1000 points of a 100-point health bar; nil goes back to the server's own table."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.SetFriendlyFire",
+          "name": "SetFriendlyFire",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether players of the same team (`player:SetTeam`) can hurt each other.",
+          "description": "On until a resource turns it off.",
+          "params": [
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.AddSafeZone",
+          "name": "AddSafeZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "A place where nobody is hurt.",
+          "description": "A circle on the ground around the position, at any height. The same name again moves it.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, up to 10000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        },
+        {
+          "id": "ref:function/Fight.RemoveSafeZone",
+          "name": "RemoveSafeZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes a safe zone this resource added.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when this resource had no zone of this name."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/fight.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/fight.api.toml"
     },
     {
       "id": "ref:class/Handler",
@@ -498,6 +694,749 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/permission.api.toml"
+    },
+    {
+      "id": "ref:class/Player",
+      "name": "Player",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A player connected to the server.",
+      "description": "There is one object per player: `Player.Get(3)` returns the same object every time, so players\ncompare with `==` and work as table keys (`money[player] = 500`). A player keeps their id for as\nlong as they are on the server, also when their game reconnects; one who leaves and joins again\nis a new player with a new id.\n\nOnce a player has left, the object's `Id`, `Name` and `Account` still read; `Get...` methods\nreturn nil, `Is...` methods false, and methods that would change something do nothing and return\n`false, 'gone'`.\n\nA `Player` is also accepted wherever an entity of their game is wanted: there is no separate\n\"player ped\" to ask for.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Player.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for this player.",
+          "description": "Small, and never given to anyone else while the server runs.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:property/Player.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their name.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:property/Player.Account",
+          "name": "Account",
+          "type": "string?",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their portal account (`account:3f2a-77`): the same on every server and across name changes.",
+          "description": "Save a player's data under it. Nil only for a player who joined without signing in, which a\nserver that requires the portal does not allow.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Player.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The server's id for the player."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Player?",
+              "doc": "Nil when no player of this id is connected."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:function/Player.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every player on the server, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Player:IsConnected",
+          "name": "IsConnected",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are still on the server.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetIdentifiers",
+          "name": "GetIdentifiers",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their identifiers, the account first.",
+          "description": "Put `identifier.` in front of one to name the player in an ACE (`identifier.account:3f2a-77`). Empty once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsAdmin",
+          "name": "IsAdmin",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are in `group.admin`.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsAllowed",
+          "name": "IsAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are allowed an ACE object.",
+          "description": "",
+          "params": [
+            {
+              "name": "object",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Such as `'command.kick'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Kick",
+          "name": "Kick",
+          "sides": [
+            "server"
+          ],
+          "summary": "Disconnects them.",
+          "description": "They leave with `Player.OnLeft`'s reason `'kicked'`.",
+          "params": [
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "Shown to them; up to 256 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RunCommand",
+          "name": "RunCommand",
+          "sides": [
+            "server"
+          ],
+          "summary": "Runs a command line as this player, with their permissions.",
+          "description": "It runs after this tick. What the command answers them reaches `Command.OnReply`.",
+          "params": [
+            {
+              "name": "line",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One line of up to 1023 characters, with or without the leading `/`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True: it will run. False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Spawn",
+          "name": "Spawn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders their game to put them in the world here.",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back. A spawn ordered before their game reached the server's world waits until then.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place on the map; a `Vector4`'s `w` is the heading."
+            },
+            {
+              "name": "heading",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Degrees, the game's heading; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True: ordered. False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Despawn",
+          "name": "Despawn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes them out of the world; they stay connected, hidden.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where they are.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetPosition",
+          "name": "SetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves them: their game is ordered to.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place on the map."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket they are in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Their `Bucket`; nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetBucket",
+          "name": "SetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves them to another routing bucket.",
+          "description": "They leave any seat; what their game kept in the world is handed to others in the bucket they left.",
+          "params": [
+            {
+              "name": "bucket",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "A `Bucket`, or its number."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetHealth",
+          "name": "GetHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their health, in the game's units, as the server keeps it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetHealth",
+          "name": "SetHealth",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets their health.",
+          "description": "At most their maximum. 0 kills them, nobody's kill: `Player.OnDied` follows with no killer. Their game and the games that see them are told.",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In the game's units, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-spawned"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsDead",
+          "name": "IsDead",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether they are dead.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False before their game reported, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetTeam",
+          "name": "SetTeam",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their team, for friendly fire (`Fight.SetFriendlyFire`).",
+          "description": "The team goes when the resource that set it stops.",
+          "params": [
+            {
+              "name": "team",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "A name of 1 to 64 bytes; nil for none."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetOnFire",
+          "name": "SetOnFire",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets them alight.",
+          "description": "",
+          "params": [
+            {
+              "name": "owner",
+              "type": "Player|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The player blamed for the fire's damage."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-spawned"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Player.OnJoining",
+          "name": "OnJoining",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's game reached the server's world.",
+          "description": "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnLeft",
+          "name": "OnLeft",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'disconnected'|'reconnected'|'kicked'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player is gone.",
+          "description": "The object's `Id`, `Name` and `Account` still read. A game that reconnected is heard as `'reconnected'`, followed by `Player.OnJoining` for the same player.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSpawned",
+          "name": "OnSpawned",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player's game confirmed a spawn: they are in the world and others see them.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnDamaged",
+          "name": "OnDamaged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "hit",
+              "type": "PlayerHit",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "The server lowered a player's health.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnDied",
+          "name": "OnDied",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "death",
+              "type": "PlayerDeath",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player died.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
     },
     {
       "id": "ref:class/Promise",
@@ -1011,8 +1950,8 @@
           "sides": [
             "server"
           ],
-          "summary": "A `set` variable of `server.cfg`.",
-          "description": "The result has the default's type: a number default gives a number, a boolean a boolean\n(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is\nnot set or does not read as that type.",
+          "summary": "A `set` variable of `server.cfg`, or one of the shared world's settings.",
+          "description": "The shared world's settings (`population_crowd`, `hit_rewind_ms`, `vehicle_abandon_seconds` and\nthe others the server reads) give the value the server uses: what `server.cfg` set, or the\nserver's own default. `sv_maxclients` gives the player slots now, and `sv_hostname` the server's\nname.\n\nThe result has the default's type: a number default gives a number, a boolean a boolean\n(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is\nnot set or does not read as that type.",
           "params": [
             {
               "name": "name",
@@ -1074,6 +2013,98 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/server.api.toml"
+    },
+    {
+      "id": "ref:class/Streets",
+      "name": "Streets",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The game's own traffic and pedestrians, which each player's game proposes to share.",
+      "description": "The cars and pedestrians the game makes around each player are proposed to the server, which\nshares those it takes with everyone nearby. A resource can keep models out, or decide each\nproposal itself.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Streets.SetModelAllowed",
+          "name": "SetModelAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps a model out of the shared streets, or lets it back in.",
+          "description": "A model this resource kept out comes back when it stops.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`)."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/Streets.OnProposed",
+          "name": "OnProposed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whose game proposes it."
+            },
+            {
+              "name": "proposal",
+              "type": "StreetProposal",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game proposes a pedestrian or a car of the streets.",
+          "description": "Return `false` to keep it out. The proposal is put to resources only while one has a handler. A\ncar kept out takes its driver and passengers with it.",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
       "id": "ref:class/Thread",
@@ -2221,6 +3252,412 @@
       "see": [],
       "examples": [],
       "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+    },
+    {
+      "id": "ref:class/World",
+      "name": "World",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "Explosions, projectiles and fire.",
+      "description": "The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules\nset here, and computes the damage to players from distance. Explosion types are the game's, 0 to\n1023. The rules a resource set go when it stops.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/World.CreateExplosion",
+          "name": "CreateExplosion",
+          "sides": [
+            "server"
+          ],
+          "summary": "An explosion of one of the game's types, shown in every game in range.",
+          "description": "Its damage is computed as any other's. `World.OnExplosion` hears it, with no reporter.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where, on the map."
+            },
+            {
+              "name": "type",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The explosion type, 0 to 1023."
+            },
+            {
+              "name": "options",
+              "type": "ExplosionOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.StartFire",
+          "name": "StartFire",
+          "sides": [
+            "server"
+          ],
+          "summary": "A fire on the ground.",
+          "description": "",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where, on the map."
+            },
+            {
+              "name": "owner",
+              "type": "Player|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The player blamed for its damage."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetExplosionAllowed",
+          "name": "SetExplosionAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether players' games may cause an explosion type.",
+          "description": "",
+          "params": [
+            {
+              "name": "type",
+              "type": "integer|'all'",
+              "optional": false,
+              "variadic": false,
+              "doc": "An explosion type, or `'all'` for every type (each type's own setting is forgotten)."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetExplosionDamage",
+          "name": "SetExplosionDamage",
+          "sides": [
+            "server"
+          ],
+          "summary": "An explosion type's damage at its centre, and how far it reaches.",
+          "description": "",
+          "params": [
+            {
+              "name": "type",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "An explosion type."
+            },
+            {
+              "name": "damage",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "0 to 1000 points of a 100-point health bar; nil goes back to the server's own table."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "0.5 to 100 metres, where the damage falls to nothing."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetProjectileAllowed",
+          "name": "SetProjectileAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a weapon's rockets or grenades may be launched.",
+          "description": "",
+          "params": [
+            {
+              "name": "weapon",
+              "type": "string|integer|'all'",
+              "optional": false,
+              "variadic": false,
+              "doc": "A launcher or thrown weapon's `WEAPONSPEC_` name or 32-bit hash, or `'all'`."
+            },
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.SetFireAllowed",
+          "name": "SetFireAllowed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether players' games may start fires.",
+          "description": "",
+          "params": [
+            {
+              "name": "allowed",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.AddNoBlastZone",
+          "name": "AddNoBlastZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "A place where no explosion, launch or fire is taken.",
+          "description": "A circle on the ground around the position, at any height. The same name again moves it.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, up to 10000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.RemoveNoBlastZone",
+          "name": "RemoveNoBlastZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Removes a zone this resource added.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when this resource had no zone of this name."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [
+        {
+          "id": "ref:hook/World.OnExplosion",
+          "name": "OnExplosion",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "explosion",
+              "type": "WorldExplosion",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "The server took an explosion.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:hook/World.OnProjectile",
+          "name": "OnProjectile",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "projectile",
+              "type": "WorldProjectile",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player launched a rocket or threw a grenade, and the server took it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:hook/World.OnFire",
+          "name": "OnFire",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "fire",
+              "type": "WorldFire",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "The server took a fire.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     }
   ],
   "shapes": [
@@ -2328,6 +3765,287 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/command.api.toml"
+    },
+    {
+      "id": "ref:shape/ExplosionOptions",
+      "name": "ExplosionOptions",
+      "summary": "What `World.CreateExplosion` takes besides the place and the type.",
+      "description": "",
+      "fields": [
+        {
+          "name": "scale",
+          "type": "number",
+          "optional": true,
+          "doc": "0 to 4; 1 when left out."
+        },
+        {
+          "name": "owner",
+          "type": "Player|integer",
+          "optional": true,
+          "doc": "The player blamed for its damage."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerDeath",
+      "name": "PlayerDeath",
+      "summary": "What `Player.OnDied` hands over about a death.",
+      "description": "",
+      "fields": [
+        {
+          "name": "killer",
+          "type": "any",
+          "optional": true,
+          "doc": "The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The killing weapon's 32-bit hash; 0 for none."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The killing blow's bone tag; 0 when unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The killing blow's body part; nil when unknown."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/PlayerHit",
+      "name": "PlayerHit",
+      "summary": "What `Player.OnDamaged` hands over about one hit.",
+      "description": "",
+      "fields": [
+        {
+          "name": "attacker",
+          "type": "any",
+          "optional": true,
+          "doc": "The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started)."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash; 0 for none."
+        },
+        {
+          "name": "damage",
+          "type": "number",
+          "optional": false,
+          "doc": "The health taken, in the game's units."
+        },
+        {
+          "name": "health",
+          "type": "number",
+          "optional": false,
+          "doc": "Their health after it."
+        },
+        {
+          "name": "bone",
+          "type": "integer",
+          "optional": false,
+          "doc": "The game's tag of the bone hit (the hash of the bone's name); 0 when unknown."
+        },
+        {
+          "name": "part",
+          "type": "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'",
+          "optional": true,
+          "doc": "The body part of that bone; nil when unknown."
+        },
+        {
+          "name": "cause",
+          "type": "'explosion'|'fire'",
+          "optional": true,
+          "doc": "Nil for a hit; otherwise what hurt them."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/StreetProposal",
+      "name": "StreetProposal",
+      "summary": "What `Streets.OnProposed` hands over about one proposal.",
+      "description": "",
+      "fields": [
+        {
+          "name": "model",
+          "type": "integer",
+          "optional": false,
+          "doc": "The model's 64-bit key."
+        },
+        {
+          "name": "kind",
+          "type": "'vehicle'|'ped'",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it is."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+    },
+    {
+      "id": "ref:shape/WorldExplosion",
+      "name": "WorldExplosion",
+      "summary": "What `World.OnExplosion` hands over.",
+      "description": "",
+      "fields": [
+        {
+          "name": "type",
+          "type": "integer",
+          "optional": false,
+          "doc": "The explosion type."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "owner",
+          "type": "Player",
+          "optional": true,
+          "doc": "The player blamed."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon that caused it; 0 for none."
+        },
+        {
+          "name": "projectile",
+          "type": "boolean",
+          "optional": false,
+          "doc": "True when a rocket or a grenade detonated."
+        },
+        {
+          "name": "vehicle",
+          "type": "any",
+          "optional": true,
+          "doc": "The shared `Vehicle` that exploded, if it was one."
+        },
+        {
+          "name": "reporter",
+          "type": "Player",
+          "optional": true,
+          "doc": "The player whose game reported it; nil when a resource made it."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/WorldFire",
+      "name": "WorldFire",
+      "summary": "What `World.OnFire` hands over.",
+      "description": "",
+      "fields": [
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "owner",
+          "type": "Player",
+          "optional": true,
+          "doc": "The player blamed."
+        },
+        {
+          "name": "player",
+          "type": "Player",
+          "optional": true,
+          "doc": "The player set alight; nil for a fire on the ground."
+        },
+        {
+          "name": "vehicle",
+          "type": "any",
+          "optional": true,
+          "doc": "The shared `Vehicle` set alight, if one was."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon that caused it; 0 for none."
+        },
+        {
+          "name": "reporter",
+          "type": "Player",
+          "optional": true,
+          "doc": "The player whose game reported it; nil when a resource made it."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
+      "id": "ref:shape/WorldProjectile",
+      "name": "WorldProjectile",
+      "summary": "What `World.OnProjectile` hands over.",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false,
+          "doc": "The server's number for this launch."
+        },
+        {
+          "name": "weapon",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weapon's 32-bit hash."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it left."
+        },
+        {
+          "name": "velocity",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "In metres per second."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     }
   ],
   "reasons": [

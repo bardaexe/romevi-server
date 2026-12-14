@@ -175,6 +175,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     )?;
     threads(resource, &p)?;
     server(resource, &p, &context)?;
+    crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))?;
     crate::exports::primitives(
         &p,
         lua,

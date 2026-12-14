@@ -17,6 +17,7 @@ mod host;
 pub(crate) use host::Outgoing;
 mod objects;
 mod peds;
+mod players;
 mod storage;
 #[cfg(test)]
 mod tests;
@@ -342,7 +343,7 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 }
                 Request::Events(events) => {
                     for (source, event) in events {
-                        host.runtime.lifecycle(&event, source);
+                        host.lifecycle(&event, source);
                     }
                 }
                 Request::Decide(pending) => {
@@ -353,12 +354,9 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                 }
                 Request::Street(asked) => {
                     let mut refused = std::collections::BTreeSet::new();
-                    if host.runtime.listens(crate::streets::STREET_ENTITY) {
+                    if host.street_heard() {
                         for (reference, event) in server.street_events(&asked) {
-                            if host
-                                .runtime
-                                .lifecycle_cancellable(&event, asked.player.get())
-                            {
+                            if host.street(&event, asked.player.get()) {
                                 refused.insert(reference);
                             }
                         }

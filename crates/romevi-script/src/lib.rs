@@ -15,6 +15,7 @@ mod natives;
 mod nui;
 mod output;
 mod pattern;
+mod players;
 pub mod presence;
 pub mod profiles;
 mod runtime;

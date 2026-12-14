@@ -332,12 +332,17 @@ fn install_cancel(
     )
 }
 
+/// What prepares each resource's Lua before its scripts run ([`Runtime::also_configure`]).
+type Initializer = Arc<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>;
+
 pub struct Runtime {
     pub(crate) resources: BTreeMap<String, Resource>,
     pub(crate) exports: ExportRegistry,
     side: Side,
     budget: Arc<std::sync::atomic::AtomicUsize>,
-    initializer: Option<Arc<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>>,
+    initializer: Option<Initializer>,
+    /// More initializers, run after it in the order they were added ([`Runtime::also_configure`]).
+    initializers: Vec<Initializer>,
     tick_cursor: usize,
     stopped_outgoing: Vec<Outbound>,
     pub errors: VecDeque<String>,
@@ -370,6 +375,7 @@ impl Runtime {
                 crate::sandbox::INSTRUCTIONS,
             )),
             initializer: None,
+            initializers: Vec::new(),
             tick_cursor: 0,
             stopped_outgoing: Vec::new(),
             errors: VecDeque::new(),
@@ -446,6 +452,15 @@ impl Runtime {
         self.initializer = Some(Arc::new(initialize));
     }
 
+    /// Another initializer, run after the one of [`Runtime::configure`] (which replaces only its
+    /// own): each part of the server adds the primitives of its classes.
+    pub fn also_configure(
+        &mut self,
+        initialize: impl Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync + 'static,
+    ) {
+        self.initializers.push(Arc::new(initialize));
+    }
+
     pub fn start(
         &mut self,
         bundle: &CachedResource,
@@ -501,6 +516,9 @@ impl Runtime {
                 )?;
             }
             if let Some(initialize) = &self.initializer {
+                initialize(name, &resource.vm.lua)?;
+            }
+            for initialize in &self.initializers {
                 initialize(name, &resource.vm.lua)?;
             }
             if self.side == Side::Server {
