@@ -6,19 +6,17 @@ summary = "The keys of a player's keyboard and mouse."
 description = """
 A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
 `'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
-(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard,
-the game's settings menu is open, or the game is not in front.
+(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard
+or the game is not in front.
 
 On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
 in the game of each player who joins later; every press and release is reported once, in order.
 In an in-game function, `Key.IsDown` reads the key now, and `Key.WasPressed` and
 `Key.WasReleased` what it did since that function's last frame.
 
-Some keys are the game's own, in every player's game: F9 shows its performance panel and never
-reaches a script; F10 opens its settings menu, which then takes every key until it closes; F7
-switches the first-person view. With the mouse and keyboard, F5 switches the on-foot mode, F6
-frees the cursor, F8 changes the steering's centring while driving, and `[` and `]` change the
-aim's sensitivity. Those still reach scripts, but the game acts on them too: choose other keys.
+Some keys are the game's own, in every player's game: F7 switches the first-person view. With
+the mouse and keyboard, F5 switches the on-foot mode, F6 frees the cursor, F8 changes the
+steering's centring while driving, and `[` and `]` change the aim's sensitivity. Those still reach scripts, but the game acts on them too: choose other keys.
 """
 
 [[class.hook]]

@@ -45,15 +45,37 @@ Until then, a build's page says "Playing needs your own game files."
 
 ## The window
 
-The top bar has three pages:
+The top bar has four pages:
 
 | Page | What it is for |
 | --- | --- |
-| **BUILDS** | The ROME VI builds you can install and play (see [Builds and channels](builds-and-channels.md)) |
+| **PLAY** | The ROME VI builds you can install and play, and each build's game settings (see [Builds and channels](builds-and-channels.md)) |
 | **SERVERS** | The server list (see [Joining a server](joining.md)) |
+| **SYSTEM** | The runtimes the game uses, and this PC's driver settings (see [The System page](#the-system-page)) |
 | **SETTINGS** | Everything else (see [Settings](settings.md)) |
 
-With Developer mode on, there is a fourth: MODS.
+With Developer mode on, there is a fifth: MODS.
+
+## The System page
+
+**SYSTEM** checks the runtimes a build uses: the libraries beside the game for upscaling, frame
+generation and the like, each from its publisher. Pick the build at the top. Each runtime shows:
+
+| State | Meaning |
+| --- | --- |
+| **Verified** | Every file is there and matches what the build expects |
+| **Needs repair** | A file is missing or changed; the row names which |
+| **Not installed** | An optional runtime you have not installed |
+
+**Repair** downloads that runtime again from its publisher, **Repair all** does every one that
+needs it, and **Verify all** checks them again. Every download is checked before anything is
+placed, and nothing changes while the game runs.
+
+**Optional** runtimes are not installed with the build. **DLSS Ray Reconstruction** is one: the
+game's Ray Reconstruction setting needs it, on NVIDIA graphics cards. Press **Install** to add it.
+
+**This PC** has **NVIDIA shader heap**: it gives the game a larger shader heap in the NVIDIA
+driver, so it does not stop right after the loading screen. It asks for administrator rights.
 
 ## Updates of the launcher itself
 

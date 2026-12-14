@@ -20,7 +20,7 @@ with your game files. Builds come in **channels**, from the most tested to the n
 | **Alpha** | New work for testers. Expect problems |
 | **Dev** | The team's working build. Only for accounts with the developer role, with Developer mode on |
 
-The **BUILDS** page lists the channels on the left. Pick one to see its page.
+The **PLAY** page lists the channels on the left. Pick one to see its page.
 
 ## Install, update, play
 
@@ -53,6 +53,54 @@ A game and a server talk only when they speak the same version of ROME VI's netw
 your build and the server do not match, joining fails with "incompatible session protocol".
 Servers usually run the Release build's protocol. Use **Release** unless a server says
 otherwise.
+
+## Game settings
+
+A build's page has a **Game settings** tab: the game's own settings for that build. Its sections:
+
+| Section | Holds |
+| --- | --- |
+| **Display** | Window mode, resolution, frame-rate cap, sync, HDR, gamma, and the performance overlay |
+| **Upscaling** | The upscaler (DLSS, FSR, XeSS), its mode and render scale, sharpening, frame generation, Reflex, Ray Reconstruction |
+| **Quality** | The game's quality levels, texture detail and draw distance |
+| **Effects** | Screen effects, motion blur and the first-person view |
+| **Controls** | Mouse and keyboard: sensitivity, options, and every key, with a **Reset** |
+| **Shaders** | Preparing the game's shaders ahead (see below) |
+| **Advanced** and **Experimental** | Memory budgets and options still being tried: change them one at a time |
+
+**Configure for my PC** at the top sets what suits your graphics card, memory and processor.
+
+### Changes apply while you play
+
+You can change game settings while the game runs, and most apply at once: the picture changes
+within about half a second. A few are read only when the game starts, such as resolution and HDR;
+while the game runs, such a row says "Applies the next time the game starts." Older builds keep
+the settings they started with: their page asks you to close the game to change them.
+
+### The performance overlay
+
+**Display › Performance overlay** shows the game's performance in the top-left corner:
+
+| Choice | Shows |
+| --- | --- |
+| **Off** | Nothing |
+| **Simple** | Frames a second, frame time and the 1% low |
+| **Advanced** | Also the frame-time graph, the 0.1% low, the longest frame, graphics card and processor load, memory, video memory, and shaders being compiled |
+
+### Preparing shaders
+
+The game makes its shaders while it plays, which can stutter the first minutes in new places.
+**Shaders › Prepare shaders now** does that work ahead, into the build's shader cache; the first
+time takes minutes, later only what changed. **Prepare before each Play** checks the cache each
+time you press Play (if it fails, the game starts anyway), and **Also build the pipelines** goes
+further, for the smoothest start. Close the game first.
+
+### Keys in the game
+
+There are no settings menus inside the game: everything is here. The game itself keeps a few
+keys with mouse and keyboard: F7 switches the first-person view, F5 the on-foot mode, F6 frees or
+catches the cursor, F8 changes how steering centres itself, and `[` and `]` lower and raise the
+aim's sensitivity. F9 and F10 do nothing in the game itself, so servers can use them.
 
 ## Can I have several?
 

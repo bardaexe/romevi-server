@@ -100,6 +100,16 @@ usual.
 back from the page of` and the resource's name. If it happens often on one server, tell its
 owner which menu it was.
 
+## A game setting did not change
+
+- Look under the row on the build's **Game settings** tab. "Applies the next time the game
+  starts" means the game reads that setting only when it starts: close the game and press Play
+  again.
+- If the tab asks you to close the game to change settings, the build is older than live
+  settings: update it on the PLAY page.
+- If a runtime on the **SYSTEM** page shows **Needs repair**, press **Repair**. Ray
+  Reconstruction needs the optional DLSS Ray Reconstruction runtime installed there.
+
 ## Logs
 
 - **The launcher's job logs** (install, update, play): `%LOCALAPPDATA%\romevi\logs`.

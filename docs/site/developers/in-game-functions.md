@@ -277,8 +277,8 @@ end)
 
 A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
 `'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
-(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard,
-the game's settings menu is open, or the game is not in front. After a page lets go of the
+(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard
+or the game is not in front. After a page lets go of the
 keyboard, the keys still held from it (the Escape that closed it) are let go first; keys pressed
 meanwhile count from then.
 
@@ -318,8 +318,6 @@ Some keys do something in every player's game, whatever the resources:
 
 | Key | What the game does with it | Reaches scripts |
 | --- | --- | --- |
-| F9 | Shows or hides the performance panel. | Never. |
-| F10 | Opens or closes the settings menu. While it is open, no key reaches scripts. | The press that opens it. |
 | F7 | Switches the first-person view. | Yes. |
 | F5 | Switches the on-foot mode (mouse and keyboard). | Yes. |
 | F6 | Frees or catches the cursor (mouse and keyboard). | Yes. |
@@ -327,7 +325,7 @@ Some keys do something in every player's game, whatever the resources:
 | `[` and `]` | Lower and raise the aim's sensitivity, while the mouse looks around. | Yes. |
 
 Watch other keys for a resource's own actions: a player who presses one of these gets the game's
-action as well as the resource's. F1 to F4, F11 and F12 are free; the letters and digits are too,
+action as well as the resource's. F1 to F4 and F9 to F12 are free (players change the game's settings in the launcher, not in the game); the letters and digits are too,
 though the player's controls for walking, driving and fighting use some of them.
 
 ## The page from a function

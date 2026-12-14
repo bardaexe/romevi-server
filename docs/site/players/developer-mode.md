@@ -18,18 +18,18 @@ developer role: without one the launcher says "Needs a ROME VI account with the 
 
 With it on, the launcher shows:
 
-- the **Dev** channel on the BUILDS page;
+- the **Dev** channel on the PLAY page;
 - the **MODS** page in the top bar;
 - **Settings › Mods** and **Settings › Network**, and the build tools under **Game and tools**;
 - **Run in console** in a build's ⋮ menu, which shows the game's output in a window as it runs;
-- **Add your own build** on the BUILDS page.
+- **Add your own build** on the PLAY page.
 
 ## A build of your own
 
 If you build ROME VI's game client yourself, the launcher can play it.
 
 1. Turn on Developer mode.
-2. On the BUILDS page, choose **Add your own build**.
+2. On the PLAY page, choose **Add your own build**.
 3. Pick your build's package folder. It must hold:
 
    ```text

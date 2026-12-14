@@ -53,6 +53,10 @@ The default graphics every build uses unless you change its own, shader and laun
 controller settings (PlayStation 4 and 5 pads, and controller keys). Some switches are marked
 experimental: try them one at a time. Each build also has settings of its own on its page.
 
+The game's own settings, the performance overlay, the controls and shader preparation are on each
+build's **Game settings** tab, on the PLAY page, and most change while you play (see
+[Game settings](builds-and-channels.md#game-settings)).
+
 **Strict handle checks for server pages** (Shaders and launch, on Windows) is on by default.
 Server pages run in a sandbox apart from the game, and this setting keeps one extra protection
 on that sandbox: if the program that draws the pages ever uses a handle (Windows' reference to a
