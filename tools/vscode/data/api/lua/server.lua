@@ -36,6 +36,126 @@
 ---@field choices? string[] The only words it takes.
 ---@field help? string
 
+---One statement of `Database.Transaction`.
+---@class DatabaseStatement
+---@field sql string The statement, with `?` for each value.
+---@field params? any[] The values for the `?`s, in order.
+
+---A routing bucket: a separate copy of the world.
+---
+---Players and entities in different buckets do not see or touch each other: each bucket has its own
+---players, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone
+---starts; it follows the server's clock and weather and never closes.
+---
+---A bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an
+---entity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a
+---number every time, before it opens and after it closed. A bucket other than 0 that no player has
+---been in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when
+---not set; 0 never).
+---
+---A bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps
+---its own: its clock runs as the server's does, until it is set or frozen. Setting the time or the
+---weather of bucket 0, freezing its clock or closing it is a mistake, and raises.
+---
+---Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.
+---@class Bucket
+---@field Id integer Its number.
+local Bucket_methods = {}
+
+---Whether it holds anything or has settings.
+---
+---Bucket 0 always is. A bucket that closed is not, until something opens it again.
+---@return boolean
+function Bucket_methods:IsOpen() end
+
+---The players in it, by id.
+---@return any[] # The players.
+function Bucket_methods:GetPlayers() end
+
+---Whether its players' streets have the game's own traffic and pedestrians.
+---
+---On in every bucket until a resource turns it off. Turned off, the cars and pedestrians of its
+---streets leave the world at once.
+---@param enabled boolean
+---@return boolean # True.
+function Bucket_methods:SetPopulationEnabled(enabled) end
+
+---What its players' games may bring into the world.
+---
+---- `'inactive'`, the default: cars they drive off in, and their streets' population.
+---- `'relaxed'`: their streets' population, but no car of their own.
+---- `'strict'`: neither; only what resources make.
+---@param mode 'inactive'|'relaxed'|'strict'
+---@return boolean # True.
+function Bucket_methods:SetEntityLockdown(mode) end
+
+---Its weather's hash.
+---
+---Nil while the game chooses its own weather. For bucket 0, the server's weather.
+---@return integer?
+function Bucket_methods:GetWeather() end
+
+---Sets its weather.
+---
+---Its players' games change to it at once. Not bucket 0, which has the server's weather.
+---@param weather string|integer The weather's name (`'CLEAR'`, `'RAIN'`) or its hash.
+---@return boolean # True.
+function Bucket_methods:SetWeather(weather) end
+
+---Its time of day: the hour and the minute.
+---
+---For bucket 0, the server's.
+---@return integer # The hour, 0 to 23.
+---@return integer # The minute, 0 to 59.
+function Bucket_methods:GetTime() end
+
+---Sets its time of day.
+---
+---Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has
+---the server's time.
+---@param hour integer 0 to 23.
+---@param minute integer 0 to 59.
+---@return boolean # True.
+function Bucket_methods:SetTime(hour, minute) end
+
+---Stops or starts its clock.
+---
+---Stopped, its time stays where it is now until it is set or started again. Not bucket 0.
+---@param frozen boolean True stops it; false starts it again.
+---@return boolean # True.
+function Bucket_methods:SetTimeFrozen(frozen) end
+
+---Moves its players to bucket 0, removes its entities and forgets its settings.
+---
+---Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
+---objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
+---again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
+---@return boolean # Whether it was open.
+function Bucket_methods:Close() end
+
+---A routing bucket: a separate copy of the world.
+---@class romevi.class.Bucket
+Bucket = {}
+
+---The bucket with this number.
+---
+---Always an object, the same one for a number: a bucket needs no creating.
+---@param number integer|Bucket 0 to 4294967295. A bucket gives itself.
+---@return Bucket
+function Bucket.Get(number) end
+
+---The open buckets, by number: bucket 0 first.
+---@return Bucket[]
+function Bucket.All() end
+
+---A bucket was closed.
+---
+---By `bucket:Close()`, or on its own when no player was in it for the server's idle time. Its
+---players are in bucket 0 already and its entities are gone.
+---@param fn fun(bucket: Bucket) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Bucket.OnClosed(fn) end
+
 ---Commands the console and players run.
 ---@class Command
 Command = {}
@@ -57,6 +177,61 @@ function Command.Register(name, handler, options) end
 ---@param line string One line of up to 1023 characters.
 ---@return boolean # True: it will run.
 function Command.Run(line) end
+
+---SQL on the server's SQLite database.
+---
+---The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:
+---name your tables after your resource (`bank_accounts`) so they do not meet another's.
+---
+---Every call returns at once, with its result: there is no callback and nothing to await. Values go
+---in through `?` placeholders, one value each, in order: never put a player's text in the SQL
+---itself.
+---
+---- SQL is up to 64 KiB.
+---- A statement has 100 ms; one that runs longer is stopped, and raises.
+---- A query gives at most 4096 rows; more raises.
+---- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
+---  Blobs are not supported.
+---- Attaching another database, pragmas and loading extensions are refused.
+---- An SQL error raises, with SQLite's message. `pcall` catches it.
+---@class Database
+Database = {}
+
+---Runs a query; its rows.
+---
+---Each row is a table by column name; a column that is `NULL` is nil.
+---@param sql string A statement, with `?` for each value.
+---@param params? any[] The values for the `?`s, in order.
+---@return table[] # The rows; an empty list when there are none.
+function Database.Query(sql, params) end
+
+---Runs a query; the first column of its first row.
+---@param sql string A statement, with `?` for each value.
+---@param params? any[] The values for the `?`s, in order.
+---@return any # Nil when there is no row, or the value is `NULL`.
+function Database.Scalar(sql, params) end
+
+---Runs an insert; the new row's id.
+---@param sql string An `INSERT`, with `?` for each value.
+---@param params? any[] The values for the `?`s, in order.
+---@return integer # The `rowid` of the row it made.
+function Database.Insert(sql, params) end
+
+---Runs any other statement; how many rows it changed.
+---
+---For `UPDATE`, `DELETE` and the statements that make tables and indexes (which change none).
+---@param sql string A statement, with `?` for each value.
+---@param params? any[] The values for the `?`s, in order.
+---@return integer
+function Database.Execute(sql, params) end
+
+---Runs statements together: all of them, or none.
+---
+---Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
+---error. They share one 100 ms.
+---@param statements DatabaseStatement[]
+---@return boolean # True.
+function Database.Transaction(statements) end
 
 ---A resource's own events, between resources on the server.
 ---
@@ -264,6 +439,32 @@ function Server.GetSetting(name, default) end
 ---@param fn fun(elapsedMs: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Server.OnTick(fn) end
+
+---A resource's own small values, kept across restarts.
+---
+---Each resource has its own keys: two resources can use the same key without meeting. The values are
+---kept as JSON in the server's database (`db/framework.sqlite` in the server's folder), so they are
+---there after the resource or the server restarts. Saving and reading return at once.
+---
+---For rows, lists that grow, or anything to search, use `Database`.
+---@class Storage
+Storage = {}
+
+---Saves a value under a key; nil removes the key.
+---
+---A table is saved as JSON: a list stays a list, a table of names stays a table of names, and a
+---vector becomes a table with `x`, `y` and `z`. An API object, a function, or a table that contains
+---itself cannot be saved, and raises.
+---@param key string 1 to 128 bytes.
+---@param value string|number|boolean|table|nil Up to 64 KiB as JSON. Nil removes the key.
+function Storage.Set(key, value) end
+
+---What was saved under a key; nil when nothing is.
+---
+---A table comes back as a new table with the same contents; a vector saved comes back as a table with `x`, `y` and `z`.
+---@param key string 1 to 128 bytes.
+---@return any
+function Storage.Get(key) end
 
 ---A resource's own threads, and waiting in them.
 ---

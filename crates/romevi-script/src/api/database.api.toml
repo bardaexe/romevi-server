@@ -1,0 +1,76 @@
+[[class]]
+name = "Database"
+kind = "group"
+summary = "SQL on the server's SQLite database."
+description = """
+The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:
+name your tables after your resource (`bank_accounts`) so they do not meet another's.
+
+Every call returns at once, with its result: there is no callback and nothing to await. Values go
+in through `?` placeholders, one value each, in order: never put a player's text in the SQL
+itself.
+
+- SQL is up to 64 KiB.
+- A statement has 100 ms; one that runs longer is stopped, and raises.
+- A query gives at most 4096 rows; more raises.
+- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
+  Blobs are not supported.
+- Attaching another database, pragmas and loading extensions are refused.
+- An SQL error raises, with SQLite's message. `pcall` catches it.
+"""
+
+[[class.function]]
+name = "Query"
+summary = "Runs a query; its rows."
+description = "Each row is a table by column name; a column that is `NULL` is nil."
+params = [
+  { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+]
+returns = [{ type = "table[]", doc = "The rows; an empty list when there are none." }]
+
+[[class.function]]
+name = "Scalar"
+summary = "Runs a query; the first column of its first row."
+params = [
+  { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+]
+returns = [{ type = "any", doc = "Nil when there is no row, or the value is `NULL`." }]
+
+[[class.function]]
+name = "Insert"
+summary = "Runs an insert; the new row's id."
+params = [
+  { name = "sql", type = "string", doc = "An `INSERT`, with `?` for each value." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+]
+returns = [{ type = "integer", doc = "The `rowid` of the row it made." }]
+
+[[class.function]]
+name = "Execute"
+summary = "Runs any other statement; how many rows it changed."
+description = "For `UPDATE`, `DELETE` and the statements that make tables and indexes (which change none)."
+params = [
+  { name = "sql", type = "string", doc = "A statement, with `?` for each value." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+]
+returns = [{ type = "integer" }]
+
+[[class.function]]
+name = "Transaction"
+summary = "Runs statements together: all of them, or none."
+description = """
+Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
+error. They share one 100 ms.
+"""
+params = [{ name = "statements", type = "DatabaseStatement[]" }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[shape]]
+name = "DatabaseStatement"
+summary = "One statement of `Database.Transaction`."
+fields = [
+  { name = "sql", type = "string", doc = "The statement, with `?` for each value." },
+  { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order." },
+]

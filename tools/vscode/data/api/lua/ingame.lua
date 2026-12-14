@@ -36,6 +36,11 @@
 ---@field choices? string[] The only words it takes.
 ---@field help? string
 
+---One statement of `Database.Transaction`.
+---@class DatabaseStatement
+---@field sql string The statement, with `?` for each value.
+---@field params? any[] The values for the `?`s, in order.
+
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2
 ---@field x number

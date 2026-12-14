@@ -1,0 +1,132 @@
+[[class]]
+name = "Bucket"
+kind = "class"
+summary = "A routing bucket: a separate copy of the world."
+description = """
+Players and entities in different buckets do not see or touch each other: each bucket has its own
+players, vehicles, peds, objects, streets, time of day and weather. Bucket 0 is where everyone
+starts; it follows the server's clock and weather and never closes.
+
+A bucket is its number, from 0 to 4294967295. It needs no creating: it opens when a player or an
+entity is put in it or one of its settings is set, and `Bucket.Get` gives the same object for a
+number every time, before it opens and after it closed. A bucket other than 0 that no player has
+been in for a while closes on its own (the server setting `routing_bucket_idle_seconds`, 300 when
+not set; 0 never).
+
+A bucket starts with bucket 0's time and weather of the moment it opens, and from then on keeps
+its own: its clock runs as the server's does, until it is set or frozen. Setting the time or the
+weather of bucket 0, freezing its clock or closing it is a mistake, and raises.
+
+Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.
+"""
+
+[[class.function]]
+name = "Get"
+summary = "The bucket with this number."
+description = "Always an object, the same one for a number: a bucket needs no creating."
+params = [{ name = "number", type = "integer|Bucket", doc = "0 to 4294967295. A bucket gives itself." }]
+returns = [{ type = "Bucket" }]
+
+[[class.function]]
+name = "All"
+summary = "The open buckets, by number: bucket 0 first."
+returns = [{ type = "Bucket[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its number."
+
+[[class.method]]
+name = "IsOpen"
+summary = "Whether it holds anything or has settings."
+description = "Bucket 0 always is. A bucket that closed is not, until something opens it again."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "The players in it, by id."
+returns = [{ type = "any[]", doc = "The players." }]
+
+[[class.method]]
+name = "SetPopulationEnabled"
+summary = "Whether its players' streets have the game's own traffic and pedestrians."
+description = """
+On in every bucket until a resource turns it off. Turned off, the cars and pedestrians of its
+streets leave the world at once.
+"""
+params = [{ name = "enabled", type = "boolean" }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "SetEntityLockdown"
+summary = "What its players' games may bring into the world."
+description = """
+- `'inactive'`, the default: cars they drive off in, and their streets' population.
+- `'relaxed'`: their streets' population, but no car of their own.
+- `'strict'`: neither; only what resources make.
+"""
+params = [{ name = "mode", type = "'inactive'|'relaxed'|'strict'" }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "GetWeather"
+summary = "Its weather's hash."
+description = "Nil while the game chooses its own weather. For bucket 0, the server's weather."
+returns = [{ type = "integer?" }]
+
+[[class.method]]
+name = "SetWeather"
+summary = "Sets its weather."
+description = "Its players' games change to it at once. Not bucket 0, which has the server's weather."
+params = [{ name = "weather", type = "string|integer", doc = "The weather's name (`'CLEAR'`, `'RAIN'`) or its hash." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "GetTime"
+summary = "Its time of day: the hour and the minute."
+description = "For bucket 0, the server's."
+returns = [
+  { type = "integer", doc = "The hour, 0 to 23." },
+  { type = "integer", doc = "The minute, 0 to 59." },
+]
+
+[[class.method]]
+name = "SetTime"
+summary = "Sets its time of day."
+description = """
+Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has
+the server's time.
+"""
+params = [
+  { name = "hour", type = "integer", doc = "0 to 23." },
+  { name = "minute", type = "integer", doc = "0 to 59." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "SetTimeFrozen"
+summary = "Stops or starts its clock."
+description = "Stopped, its time stays where it is now until it is set or started again. Not bucket 0."
+params = [{ name = "frozen", type = "boolean", doc = "True stops it; false starts it again." }]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "Close"
+summary = "Moves its players to bucket 0, removes its entities and forgets its settings."
+description = """
+Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
+objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
+again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
+"""
+returns = [{ type = "boolean", doc = "Whether it was open." }]
+
+[[class.hook]]
+name = "OnClosed"
+summary = "A bucket was closed."
+description = """
+By `bucket:Close()`, or on its own when no player was in it for the server's idle time. Its
+players are in bucket 0 already and its entities are gone.
+"""
+asks = false
+args = [{ name = "bucket", type = "Bucket" }]

@@ -1,0 +1,165 @@
+-- Bucket (3.7): routing buckets, separate copies of the world. One object per number: a bucket
+-- needs no creating, and the number is the bucket, so the same object comes back after a bucket
+-- closed and opened again.
+--
+-- The server registers the primitives (crates/romevi-server/src/resources/buckets.rs); without
+-- one (the runtime's own tests) every call that needs it raises.
+--
+-- For the classes of other files:
+--   api.Bucket(number)                  the Bucket object of a number
+--   api.AsBucket(where, index, value)   a `bucket` argument (a Bucket or its number): the number
+--   P.playerBucket(id), P.setPlayerBucket(id, number), P.entityBucket(id),
+--   P.setEntityBucket(id, number)       for player:GetBucket/SetBucket, entity:GetBucket/SetBucket
+local api, P = ...
+local type, ipairs, mathtype = type, ipairs, math.type
+
+local Bucket = api.Class('Bucket', { var = 'bucket' })
+local LAST = 4294967295
+
+local function server(where)
+    if not P.bucketList then api.Fail('%s: routing buckets need the server', where) end
+end
+
+local function make(number) return Bucket:New({ id = number }) end
+
+function api.Bucket(number) return Bucket:Cached(number, make) end
+
+function api.AsBucket(where, index, value)
+    if api.Is(value, 'Bucket') then return api.Data(value).id end
+    if mathtype(value) == 'float' and value == value // 1 then value = math.tointeger(value) or value end
+    if mathtype(value) ~= 'integer' then
+        api.Arg(where, index, value, 'Bucket', 'bucket')
+    end
+    if value < 0 or value > LAST then
+        api.Fail('%s: argument %d (bucket) is a number from 0 to %d, not %d', where, index, LAST, value)
+    end
+    return value
+end
+
+local function id(self) return api.Data(self).id end
+
+-- Bucket 0 follows the server's clock and weather and never closes: asking it to is a mistake.
+local function notZero(self, where)
+    if id(self) == 0 then
+        api.Fail("%s: not on bucket 0, the default world: it follows the server's time and weather and never closes", where)
+    end
+end
+
+Bucket:Function('Get', function(number)
+    return api.Bucket(api.AsBucket('Bucket.Get', 1, number))
+end)
+
+Bucket:Function('All', function()
+    server('Bucket.All')
+    local list = {}
+    for i, number in ipairs(P.bucketList()) do list[i] = api.Bucket(number) end
+    return list
+end)
+
+Bucket:Property('Id', id)
+
+Bucket:Method('IsOpen', function(self)
+    server('bucket:IsOpen')
+    return P.bucketOpen(id(self))
+end)
+
+Bucket:Method('GetPlayers', function(self)
+    server('bucket:GetPlayers')
+    local list = {}
+    for i, player in ipairs(P.bucketPlayers(id(self))) do
+        -- The Player object once the Player class is there; its id until then.
+        list[i] = api.Player(player) or player
+    end
+    return list
+end)
+
+Bucket:Method('SetPopulationEnabled', function(self, enabled)
+    api.Arg('bucket:SetPopulationEnabled', 1, enabled, 'boolean', 'enabled')
+    server('bucket:SetPopulationEnabled')
+    P.bucketPopulation(id(self), enabled)
+    return true
+end)
+
+local MODES = { 'inactive', 'relaxed', 'strict' }
+
+Bucket:Method('SetEntityLockdown', function(self, mode)
+    api.Arg('bucket:SetEntityLockdown', 1, mode, 'string', 'mode')
+    local known = false
+    for _, word in ipairs(MODES) do known = known or word == mode end
+    if not known then
+        api.Fail("bucket:SetEntityLockdown: argument 1 (mode) is 'inactive', 'relaxed' or 'strict', not '%s'", mode)
+    end
+    server('bucket:SetEntityLockdown')
+    P.bucketLockdown(id(self), mode)
+    return true
+end)
+
+Bucket:Method('GetWeather', function(self)
+    server('bucket:GetWeather')
+    local weather = P.bucketWeather(id(self))
+    if weather == 0 then return nil end
+    return weather
+end)
+
+Bucket:Method('SetWeather', function(self, weather)
+    local where = 'bucket:SetWeather'
+    local key
+    if type(weather) == 'string' then
+        if weather == '' then api.Fail('%s: argument 1 (weather) must not be empty', where) end
+        key = P.hashOf(weather)
+    else
+        key = api.Arg(where, 1, weather, 'integer', 'weather')
+        if key < -2147483648 or key > LAST then
+            api.Fail('%s: argument 1 (weather) is a name or a 32-bit hash, not %d', where, key)
+        end
+        if key < 0 then key = key + 4294967296 end
+    end
+    notZero(self, where)
+    server(where)
+    P.bucketSetWeather(id(self), key)
+    return true
+end)
+
+Bucket:Method('GetTime', function(self)
+    server('bucket:GetTime')
+    return P.bucketTime(id(self))
+end)
+
+Bucket:Method('SetTime', function(self, hour, minute)
+    local where = 'bucket:SetTime'
+    hour = api.Arg(where, 1, hour, 'integer', 'hour')
+    minute = api.Arg(where, 2, minute, 'integer', 'minute')
+    if hour < 0 or hour > 23 then api.Fail('%s: argument 1 (hour) is 0 to 23, not %d', where, hour) end
+    if minute < 0 or minute > 59 then api.Fail('%s: argument 2 (minute) is 0 to 59, not %d', where, minute) end
+    notZero(self, where)
+    server(where)
+    P.bucketSetTime(id(self), hour, minute)
+    return true
+end)
+
+Bucket:Method('SetTimeFrozen', function(self, frozen)
+    local where = 'bucket:SetTimeFrozen'
+    api.Arg(where, 1, frozen, 'boolean', 'frozen')
+    notZero(self, where)
+    server(where)
+    P.bucketFreeze(id(self), frozen)
+    return true
+end)
+
+Bucket:Method('Close', function(self)
+    notZero(self, 'bucket:Close')
+    server('bucket:Close')
+    return P.bucketClose(id(self))
+end)
+
+Bucket:Hook('OnClosed', {
+    from = function(number)
+        number = math.tointeger(number)
+        if not number then return end
+        return api.Bucket(number)
+    end,
+})
+
+Bucket:ToString(function(self) return ('Bucket %d'):format(id(self)) end)
+
+Bucket:Transfer(function(bucket) return id(bucket) end, function(number) return api.Bucket(number) end)
