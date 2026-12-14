@@ -918,10 +918,17 @@ fn a_crowd_of_games_shares_the_simulation_of_its_street() {
             .iter()
             .any(|c| c[0] == 0 && c[1] == 0)
     );
-    let (mut b, mut c) = (
-        Game::join(address, "bob", 12.0),
-        Game::join(address, "carol", 14.0),
-    );
+    // B and C join while A keeps syncing: a game silent for two seconds is out of the world, and
+    // its cells go to another, so slow joins must not leave A silent.
+    let (mut b, mut c) = std::thread::scope(|scope| {
+        let bob = scope.spawn(|| Game::join(address, "bob", 12.0));
+        let carol = scope.spawn(|| Game::join(address, "carol", 14.0));
+        while !(bob.is_finished() && carol.is_finished()) {
+            a.sync();
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        (bob.join().unwrap(), carol.join().unwrap())
+    });
     b.sync();
     c.sync();
     let ids = [
