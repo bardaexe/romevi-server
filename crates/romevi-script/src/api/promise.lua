@@ -6,30 +6,53 @@
 --
 -- For the other files: api.NewPromise() makes a pending one; api.Resolve(p, ...) and
 -- api.Reject(p, reason) settle it; api.Follow(p, onResolved, onRejected) runs one of the two
--- when it settles. Its private state (api.Data) is { state, values, queue }, so a class built on
--- Promise (Task) makes its objects with that state too.
-local api = ...
-local select, pcall, error, rawequal, ipairs, type = select, pcall, error, rawequal, ipairs, type
-local pack, unpack, insert = table.pack, table.unpack, table.insert
+-- when it settles. Its private state (api.Data) is { state, values, queue, handled }, so a class
+-- built on Promise (Task) makes its objects with that state too.
+--
+-- Making and settling a promise is cheap (a thousand fit in one resume, well inside the
+-- instruction budget): the common paths call no helper they can do without.
+--
+-- A rejection nobody handles (no Then, no Await, no promise built on it) by the end of the tick
+-- is the resource's error, with the traceback of where it was rejected: Rust calls
+-- P.unhandledRejections after each tick. A state with `handled` set is never reported (a Task's
+-- failures are on the console already, or were asked for).
+local api, P = ...
+local select, error, rawequal, type, tostring, xpcall, setmetatable =
+    select, error, rawequal, type, tostring, xpcall, setmetatable
+local pack, unpack = table.pack, table.unpack
+local data, traceback, quiet = api.DataTable, P.traceback, P.quiet
 
 local Promise = api.Class('Promise', { var = 'promise' })
 
 local PENDING, RESOLVED, REJECTED = 'pending', 'resolved', 'rejected'
 
 function api.PromiseState()
-    return { state = PENDING, queue = {} }
+    return { state = PENDING }
 end
 
-local function settle(state, how, values)
+-- Rejected states nobody followed yet; cleared after each tick.
+local unhandled, unhandledCount = {}, 0
+
+local function settle(state, how, values, trace)
     if state.state ~= PENDING then return end
     state.state, state.values = how, values
     local queue = state.queue
-    state.queue = nil
-    for i = 1, #queue do queue[i]() end
+    if queue then
+        state.queue = nil
+        for i = 1, #queue do queue[i]() end
+    elseif how == REJECTED and not state.handled then
+        local reason = values[1]
+        if not (type(reason) == 'string' and reason:sub(1, #quiet) == quiet) then
+            state.trace = trace or traceback()
+            unhandledCount = unhandledCount + 1
+            unhandled[unhandledCount] = state
+        end
+    end
 end
 
 local function follow(promise, onResolved, onRejected)
-    local state = api.Data(promise)
+    local state = data[promise]
+    state.handled = true
     local function run()
         if state.state == RESOLVED then
             onResolved(unpack(state.values, 1, state.values.n))
@@ -37,16 +60,21 @@ local function follow(promise, onResolved, onRejected)
             onRejected(state.values[1])
         end
     end
-    if state.state == PENDING then insert(state.queue, run) else run() end
+    if state.state == PENDING then
+        local queue = state.queue
+        if queue then queue[#queue + 1] = run else state.queue = { run } end
+    else
+        run()
+    end
 end
 api.Follow = follow
 
 local function resolve(promise, ...)
-    local state = api.Data(promise)
+    local state = data[promise]
     if state.state ~= PENDING or state.claimed then return end
     state.claimed = true
     local first = ...
-    if select('#', ...) == 1 and api.Is(first, 'Promise') then
+    if type(first) == 'table' and select('#', ...) == 1 and api.Is(first, 'Promise') then
         if rawequal(first, promise) then
             settle(state, REJECTED, pack('a promise cannot be resolved with itself'))
             return
@@ -55,33 +83,66 @@ local function resolve(promise, ...)
             function(reason) settle(state, REJECTED, pack(reason)) end)
         return
     end
+    if state.queue == nil then
+        -- Nobody follows it yet: nothing to run.
+        state.state, state.values = RESOLVED, pack(...)
+        return
+    end
     settle(state, RESOLVED, pack(...))
 end
 api.Resolve = resolve
 
-local function reject(promise, reason)
-    local state = api.Data(promise)
+local function reject(promise, reason, trace)
+    local state = data[promise]
     if state.state ~= PENDING or state.claimed then return end
     state.claimed = true
-    settle(state, REJECTED, pack(reason))
+    settle(state, REJECTED, pack(reason), trace)
 end
 api.Reject = reject
 
+-- The traceback of the last error `caught` saw: where a function given to a promise failed.
+local lastTrace
+local function caught(why)
+    lastTrace = traceback()
+    return why
+end
+
+local meta = Promise.meta
 local function new()
-    return Promise:New(api.PromiseState())
+    local promise = setmetatable({}, meta)
+    data[promise] = { state = PENDING }
+    return promise
 end
 api.NewPromise = new
 
 Promise:Function('New', function(executor)
-    api.Arg('Promise.New', 1, executor, 'function?', 'executor')
+    if executor ~= nil and type(executor) ~= 'function' then
+        api.Arg('Promise.New', 1, executor, 'function?', 'executor')
+    end
     local promise = new()
     if executor then
-        local ok, why = pcall(executor, function(...) resolve(promise, ...) end,
+        local ok, why = xpcall(executor, caught, function(...) resolve(promise, ...) end,
             function(reason) reject(promise, reason) end)
-        if not ok then reject(promise, why) end
+        if not ok then reject(promise, why, lastTrace) end
     end
     return promise
 end)
+
+-- What Rust reports after a tick: the reason and traceback of each rejection still unhandled.
+function P.unhandledRejections()
+    if unhandledCount == 0 then return nil end
+    local list, found = {}, 0
+    for i = 1, unhandledCount do
+        local state = unhandled[i]
+        if not state.handled then
+            found = found + 1
+            list[found] = { tostring(state.values[1]), state.trace }
+        end
+        state.trace = nil
+    end
+    unhandled, unhandledCount = {}, 0
+    return list
+end
 
 local function list(where, value)
     api.Arg(where, 1, value, 'table', 'promises')
@@ -131,10 +192,10 @@ Promise:Function('Map', function(items, fn)
     api.Arg('Promise.Map', 2, fn, 'function', 'fn')
     local mapped = {}
     for i = 1, #items do
-        local ok, value = pcall(fn, items[i])
+        local ok, value = xpcall(fn, caught, items[i])
         if not ok then
             local failed = new()
-            reject(failed, value)
+            reject(failed, value, lastTrace)
             return failed
         end
         mapped[i] = value
@@ -142,15 +203,15 @@ Promise:Function('Map', function(items, fn)
     return all(mapped)
 end)
 
-Promise:Method('Resolve', function(self, ...) resolve(self, ...) end)
+Promise:Method('Resolve', resolve)
 Promise:Method('Reject', function(self, reason) reject(self, reason) end)
 
 local function call(child, fn, ...)
-    local results = pack(pcall(fn, ...))
+    local results = pack(xpcall(fn, caught, ...))
     if results[1] then
         resolve(child, unpack(results, 2, results.n))
     else
-        reject(child, results[2])
+        reject(child, results[2], lastTrace)
     end
 end
 
@@ -167,15 +228,16 @@ Promise:Method('Then', function(self, onResolved, onRejected)
 end)
 
 Promise:Method('Await', function(self)
-    local state = api.Data(self)
+    local state = data[self]
+    state.handled = true
     while state.state == PENDING do api.Wait(0, 'promise:Await') end
     if state.state == REJECTED then error(state.values[1], 0) end
     return unpack(state.values, 1, state.values.n)
 end)
 
-Promise:Method('GetState', function(self) return api.Data(self).state end)
+Promise:Method('GetState', function(self) return data[self].state end)
 
-Promise:ToString(function(self) return 'Promise (' .. api.Data(self).state .. ')' end)
+Promise:ToString(function(self) return 'Promise (' .. data[self].state .. ')' end)
 
 -- Crossing to another resource: the other side gets a promise of its own that settles with this
 -- one, its values crossing too.

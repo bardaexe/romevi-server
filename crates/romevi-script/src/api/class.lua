@@ -202,6 +202,9 @@ function api.Data(object)
     return data[object]
 end
 
+-- The table behind api.Data, for a hot path that cannot afford the call (Promise).
+api.DataTable = data
+
 -- Waiting -------------------------------------------------------------------------------------
 
 -- Threads the runtime made (handlers, timers, commands, Thread.Create, the top level while
@@ -284,7 +287,7 @@ function Builder:Function(name, fn)
     self:add('functions', name)
     local C = self
     local function checked(first, ...)
-        if rawequal(first, C.Public) then
+        if first ~= nil and rawequal(first, C.Public) then
             fail('%s.%s: call it on %s, with a dot: %s.%s(...)', C.name, name, C.name, C.name, name)
         end
         return fn(first, ...)
@@ -295,9 +298,10 @@ end
 
 function Builder:Method(name, fn)
     self:add('methods', name)
-    local C = self
+    local C, meta = self, self.meta
     self.methods[name] = function(object, ...)
-        if not isA(object, C) then
+        -- One of C's own first: the common case costs one comparison.
+        if getmetatable(object) ~= meta and not isA(object, C) then
             fail('%s.%s: call it on %s, with a colon: %s:%s(...)', C.name, name, article(C.noun), C.var, name)
         end
         return fn(object, ...)
@@ -480,20 +484,48 @@ local function lookup(C, kind, name)
     end
 end
 
+-- Every method of C and of the classes it is built on, C's own first.
+local function allMethods(C)
+    local flat = {}
+    local K = C
+    while K do
+        for name, method in pairs(K.methods) do
+            if flat[name] == nil then flat[name] = method end
+        end
+        K = K.parent
+    end
+    return flat
+end
+
 local function close(C)
     local meta = C.meta
     local group = C.kind == 'group'
+    local properties = false
+    local K = C
+    while K do
+        if next(K.properties) ~= nil then properties = true end
+        K = K.parent
+    end
+    if not group and not properties and not C.missing then
+        -- Methods only: a table, so finding one runs no Lua at all.
+        meta.__index = setmetatable(allMethods(C), {
+            __index = function(_, key) api.Unknown(C.name, key, names(C)) end,
+        })
+    end
     if not group then
-        meta.__index = function(object, key)
-            local method = lookup(C, 'methods', key)
-            if method then return method end
-            local getter = lookup(C, 'properties', key)
-            if getter then return getter(object) end
-            if C.missing then
-                local found = C.missing(key, object)
-                if found ~= nil then return found end
+        if properties or C.missing then
+            local flat = allMethods(C)
+            meta.__index = function(object, key)
+                local method = flat[key]
+                if method ~= nil then return method end
+                local getter = lookup(C, 'properties', key)
+                if getter then return getter(object) end
+                if C.missing then
+                    local found = C.missing(key, object)
+                    if found ~= nil then return found end
+                end
+                api.Unknown(C.name, key, names(C))
             end
-            api.Unknown(C.name, key, names(C))
         end
         meta.__newindex = function(_, key)
             if lookup(C, 'properties', key) then

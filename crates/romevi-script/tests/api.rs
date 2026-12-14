@@ -234,6 +234,93 @@ fn promises_settle_once_and_combine() {
 }
 
 #[test]
+fn a_thousand_promises_fit_in_one_resume() {
+    // Made and resolved at the top level, and with an executor in one handler: each a resume of
+    // its own, well inside the 100,000-instruction budget.
+    let mut runtime = started(&[(
+        "many",
+        r#"
+        local resolved = 0
+        for i = 1, 1000 do
+            local promise = Promise.New()
+            promise:Resolve(i)
+            if promise:GetState() == 'resolved' then resolved = resolved + 1 end
+        end
+        print('top level ' .. resolved)
+        Event.On('many:go', function()
+            local list = {}
+            for i = 1, 1000 do list[i] = Promise.New(function(resolve) resolve(i) end) end
+            print('handler ' .. #list .. ' ' .. list[1000]:GetState())
+        end)
+        "#,
+    )]);
+    runtime.fire("event many:go", &[]);
+    assert_eq!(
+        printed(&mut runtime),
+        ["top level 1000", "handler 1000 resolved"]
+    );
+    clean(&runtime);
+}
+
+#[test]
+fn a_rejection_nobody_handles_is_the_resource_s_error() {
+    let mut runtime = started(&[(
+        "lost",
+        r#"
+        local function forgotten()
+            Promise.New():Reject('nobody listens')
+        end
+        forgotten()
+        Promise.New(function() error('broken') end)
+        local caught = Promise.New()
+        caught:Reject('caught later in the tick')
+        caught:Then(nil, function() end)
+        Promise.New():Then(function() end)
+        Event.On('lost:go', function()
+            local awaited = Promise.New()
+            awaited:Reject('awaited')
+            Thread.Create(function() pcall(function() awaited:Await() end) end)
+            local chained = Promise.New()
+            chained:Then(function() end)
+            chained:Reject('the Then above passes it on, to nobody')
+        end)
+        "#,
+    )]);
+    assert!(runtime.errors.is_empty(), "{:#?}", runtime.errors);
+    tick(&mut runtime, 0);
+    let errors: Vec<_> = runtime.errors.drain(..).collect();
+    assert_eq!(errors.len(), 2, "{errors:#?}");
+    assert!(
+        errors[0].starts_with(
+            "lost/unhandled rejection: nobody listens\nstack traceback:\n\tlost/main.lua:3: in "
+        ) && errors[0].contains("lost/main.lua:5: in main chunk"),
+        "{}",
+        errors[0]
+    );
+    assert!(
+        errors[1]
+            .starts_with("lost/unhandled rejection: main.lua line 6: broken\nstack traceback:")
+            && errors[1].contains("lost/main.lua:6:"),
+        "{}",
+        errors[1]
+    );
+    // Reported once: the next tick has nothing to say.
+    tick(&mut runtime, 10);
+    clean(&runtime);
+    runtime.fire("event lost:go", &[]);
+    tick(&mut runtime, 20);
+    let errors: Vec<_> = runtime.errors.drain(..).collect();
+    assert_eq!(errors.len(), 1, "{errors:#?}");
+    assert!(
+        errors[0].starts_with(
+            "lost/unhandled rejection: the Then above passes it on, to nobody\nstack traceback:\n\tlost/main.lua:17:"
+        ),
+        "{}",
+        errors[0]
+    );
+}
+
+#[test]
 fn vectors_are_values() {
     let mut runtime = started(&[(
         "vectors",

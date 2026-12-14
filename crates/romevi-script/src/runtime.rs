@@ -612,6 +612,7 @@ impl Runtime {
             for error in crate::scheduler::tick(resource, (now, started + budget)) {
                 errors.push(crate::failure::in_handler(name, "thread", &error));
             }
+            errors.extend(crate::classes::unhandled_rejections(resource, name));
             processed += 1;
         }
         if !names.is_empty() {

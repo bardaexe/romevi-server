@@ -109,6 +109,9 @@ local function settleTask(task, status, values)
         api.Resolve(task, unpack(values, 1, values.n))
     else
         state.quiet = status == 'left' or status == 'stopped'
+        -- Never an unhandled rejection: a failure in the game is on the console already, and
+        -- the others (cancelled, left, stopped) were asked for or are quiet.
+        state.handled = true
         api.Reject(task, values[1])
     end
 end

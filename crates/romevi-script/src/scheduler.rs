@@ -138,7 +138,7 @@ mod tests {
             assert(outer:GetState() == 'resolved' and value(outer) == 'inner value')
             local self = Promise.New()
             self:Resolve(self)
-            assert(self:GetState() == 'rejected')
+            assert(self:GetState() == 'rejected' and value(self) == 'a promise cannot be resolved with itself')
 
             -- The executor form; an error in it rejects.
             assert(value(Promise.New(function(resolve) resolve(5) end)) == 5)

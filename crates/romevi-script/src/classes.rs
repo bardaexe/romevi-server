@@ -194,6 +194,84 @@ pub(crate) fn caller(lua: &Lua, (): ()) -> mlua::Result<String> {
     Ok(String::new())
 }
 
+/// The script's part of the stack, as Lua's own traceback writes it: `stack traceback:` and a
+/// line for each frame of the resource's files (the API's own files and C are left out). Where a
+/// promise was rejected, for a rejection nobody handles.
+pub(crate) fn traceback(lua: &Lua, (): ()) -> mlua::Result<String> {
+    let mut text = String::from("stack traceback:");
+    for level in 1..64 {
+        let line = lua.inspect_stack(level, |debug| {
+            let source = debug.source();
+            let chunk = source.source.as_deref().unwrap_or_default();
+            if source.what == "C" || chunk.starts_with("=api/") || chunk.starts_with("=sandbox") {
+                return None;
+            }
+            let at = source.short_src.as_deref().unwrap_or("?");
+            let current = debug.current_line().map_or(-1, |line| line as i64);
+            let names = debug.names();
+            let what = match (source.what, names.name.as_deref()) {
+                ("main", _) => "in main chunk".to_owned(),
+                (_, Some(name)) => format!("in function '{name}'"),
+                _ => format!("in function <{at}:{}>", source.line_defined.unwrap_or(0)),
+            };
+            Some(format!("\n\t{at}:{current}: {what}"))
+        });
+        match line {
+            None => break,
+            Some(Some(line)) => text.push_str(&line),
+            Some(None) => {}
+        }
+    }
+    Ok(text)
+}
+
+/// A resource's rejections nobody handled by the end of the tick (`api/promise.lua`), as
+/// errors with the traceback of where each was rejected; at most eight a tick, then a count.
+pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<String> {
+    let lua = &resource.vm.lua;
+    let result = (|| {
+        let p: Table = lua.named_registry_value(PRIMITIVES)?;
+        let Ok(check) = p.get::<Function>("unhandledRejections") else {
+            return Ok(Vec::new());
+        };
+        let thread = lua.create_thread(check)?;
+        let found = resource.vm.resume(&thread, MultiValue::new())?;
+        let Some(Value::Table(list)) = found.into_iter().next() else {
+            return Ok(Vec::new());
+        };
+        let mut errors = Vec::new();
+        let total = list.raw_len();
+        for item in list.sequence_values::<Table>().take(8) {
+            let item = item?;
+            let reason: String = item.get(1)?;
+            let trace: Option<String> = item.get(2)?;
+            let text = match trace {
+                Some(trace) if trace.contains('\n') => format!("{reason}\n{trace}"),
+                _ => reason,
+            };
+            errors.push(crate::failure::with_traceback(
+                owner,
+                "unhandled rejection",
+                &mlua::Error::RuntimeError(text),
+            ));
+        }
+        if total > 8 {
+            errors.push(format!(
+                "{owner}/unhandled rejection: {} more rejections nobody handled this tick",
+                total - 8
+            ));
+        }
+        Ok::<_, mlua::Error>(errors)
+    })();
+    result.unwrap_or_else(|error| {
+        vec![crate::failure::in_handler(
+            owner,
+            "unhandled rejection",
+            &error,
+        )]
+    })
+}
+
 /// The core primitives of a server resource.
 pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
@@ -214,6 +292,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     p.set("name", context.name)?;
     p.set("stopping", false)?;
     p.set("where", lua.create_function(caller)?)?;
+    p.set("traceback", lua.create_function(traceback)?)?;
     p.set(
         "transfer",
         lua.create_function(|lua, (outward, inward): (Function, Function)| {
