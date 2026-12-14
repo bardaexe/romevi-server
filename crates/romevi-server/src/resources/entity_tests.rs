@@ -404,7 +404,6 @@ fn objects_pickups_doors_and_relationship_groups() {
 #[test]
 fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
     let mut world = World::new();
-    world.runtime.set_players(&[player(1), player(2)]);
     world.start(&[
         (
             "maker",
@@ -463,6 +462,9 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         "#,
         ),
     ]);
+    // Players are listed to running resources (the server does it every turn of its loop), so
+    // after they start; a player in a hook is the connected Player of its id.
+    world.runtime.set_players(&[player(1), player(2)]);
     let shared = std::sync::Arc::clone(&world.server.shared);
     let mut hooks = EntityHooks::default();
     let ids = |kind: Kind| shared.entities_of(kind);

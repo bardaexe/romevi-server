@@ -1,6 +1,6 @@
 use super::{
     catalog::{self, Bundle},
-    storage,
+    players, storage,
 };
 use romevi_script::{Outbound, Runtime, ScriptPlayer, Side, ace};
 use romevi_session::{
@@ -62,6 +62,8 @@ pub(super) struct Host {
     pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
     /// Players whose game reported free roam in the server's world: a spawn is sent to them only.
     in_world: std::collections::BTreeSet<u64>,
+    /// What the server keeps of the players for the scripting API's classes (players.rs).
+    pub(super) book: players::Players,
 }
 
 pub(super) enum WorldAction {
@@ -114,6 +116,8 @@ impl Host {
             runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
         }
         storage::install(&mut runtime, storage::open(&database)?, world.clone());
+        let book = players::Players::default();
+        players::install(&mut runtime, std::sync::Arc::clone(&book), world.clone());
         let mut host = Self {
             world,
             entries: Default::default(),
@@ -135,6 +139,7 @@ impl Host {
             published: None,
             listeners: BTreeMap::new(),
             in_world: Default::default(),
+            book,
         };
         host.start_loaded(loaded);
         Ok(host)
@@ -233,7 +238,7 @@ impl Host {
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
         self.runtime.set_players(&players);
         let next: BTreeMap<_, _> = players.into_iter().map(|p| (p.id, p)).collect();
-        for id in self.players.keys().filter(|id| !next.contains_key(id)) {
+        for (id, gone) in self.players.iter().filter(|(id, _)| !next.contains_key(id)) {
             self.runtime.player_left(*id);
             self.reports.remove(id);
             self.runtime.lifecycle(
@@ -243,6 +248,12 @@ impl Host {
                 },
                 *id,
             );
+            let reason = if players::left(&self.book, *id) {
+                "kicked"
+            } else {
+                "disconnected"
+            };
+            players::leaving(&mut self.runtime, gone, reason);
             self.queues.remove(id);
             self.rates.remove(id);
             self.packets.remove(id);
@@ -269,6 +280,7 @@ impl Host {
                 },
                 id,
             );
+            players::joining(&mut self.runtime, id);
         }
     }
 
@@ -301,6 +313,10 @@ impl Host {
                 },
                 source,
             );
+            players::reconnected(&self.book, source);
+            if let Some(player) = self.players.get(&source).cloned() {
+                players::leaving(&mut self.runtime, &player, "reconnected");
+            }
             self.runtime.player_joined(source);
             self.runtime.lifecycle(
                 &Event {
@@ -309,6 +325,7 @@ impl Host {
                 },
                 source,
             );
+            players::joining(&mut self.runtime, source);
         }
     }
     /// Whether `source`'s game is in free roam in the server's world (its seat's report). A spawn
@@ -365,9 +382,27 @@ impl Host {
                 "{} spawned at {x:.1}, {y:.1}, {z:.1} · #{source}",
                 self.name(source)
             );
-            self.runtime.lifecycle(&event, source);
-            self.enqueue(source, event);
+            players::spawned(&self.book, source);
+            self.enqueue(source, event.clone());
+            self.lifecycle(&event, source);
         }
+    }
+
+    /// Whether a resource hears the streets' proposals (players.rs).
+    pub fn street_heard(&self) -> bool {
+        players::street_heard(&self.runtime)
+    }
+
+    /// Put one street proposal of `player`'s game to the resources; whether one refused it.
+    pub fn street(&mut self, event: &Event, player: u64) -> bool {
+        players::street(&mut self.runtime, event, player)
+    }
+
+    /// What the server tells the resources about `source` (`romevi:playerDamaged`...): to the
+    /// old events' handlers, then as the new hooks (`Player.OnDamaged`...).
+    pub fn lifecycle(&mut self, event: &Event, source: u64) {
+        self.runtime.lifecycle(event, source);
+        players::fire(&mut self.runtime, &self.book, event, source);
     }
 
     pub fn frame(&mut self, source: u64, frame: &str) -> Result<String, Error> {
@@ -794,8 +829,12 @@ impl Host {
         // Bound local event chains as well as network event queues.
         for _ in 0..16 {
             let events = self.runtime.drain();
-            if events.is_empty() {
+            let orders = players::orders(&self.book);
+            if events.is_empty() && orders.is_empty() {
                 break;
+            }
+            for (player, order) in orders {
+                self.enqueue(player, order);
             }
             for event in events {
                 match event {
@@ -831,6 +870,7 @@ impl Host {
                                 &reason
                             })
                         {
+                            players::kicked(&self.book, player);
                             drops.push(WorldAction::Moderate(crate::moderation::Command {
                                 source: 0,
                                 connection: 0,
@@ -868,6 +908,7 @@ impl Host {
                         heading,
                     } => {
                         drops.push(WorldAction::Despawn(player));
+                        players::despawned(&self.book, player);
                         let Some(spawn) = super::entry::pose(position, heading) else {
                             warn!(
                                 "script",
@@ -911,6 +952,7 @@ impl Host {
                         }
                     }
                     Outbound::Despawn { player } => {
+                        players::despawned(&self.book, player);
                         self.entries.remove(player);
                         drops.push(WorldAction::Despawn(player));
                     }
@@ -918,6 +960,7 @@ impl Host {
                     // its rules went with it.
                     Outbound::Fight { resource, rule } => {
                         if self.running(&resource) {
+                            players::rule(&self.book, &resource, &rule);
                             drops.push(WorldAction::Fight(resource, rule));
                         }
                     }
@@ -1153,8 +1196,7 @@ impl Host {
 
     pub fn console(&mut self, line: &str) -> anyhow::Result<()> {
         if let Some(command) = crate::moderation::parse(line, 0, &self.connections) {
-            self.actions
-                .push(WorldAction::Moderate(command.map_err(anyhow::Error::msg)?));
+            self.moderate(command.map_err(anyhow::Error::msg)?);
             return Ok(());
         }
         let words: Vec<_> = line.split_whitespace().collect();
@@ -1381,7 +1423,7 @@ impl Host {
                 self.reply(source, NOT_PERMITTED);
             } else {
                 match result {
-                    Ok(command) => self.actions.push(WorldAction::Moderate(command)),
+                    Ok(command) => self.moderate(command),
                     Err(error) => self.reply(source, error),
                 }
             }
@@ -1540,6 +1582,7 @@ impl Host {
 
     /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
     fn stopped(&self, name: &str) {
+        players::stopped(&self.book, name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.resource_stopped(name);
         }
@@ -1586,6 +1629,14 @@ impl Host {
         Ok(())
     }
 
+    /// A kick, a ban or an unban to carry out; a player removed leaves as `'kicked'`.
+    fn moderate(&mut self, command: crate::moderation::Command) {
+        if let crate::moderation::Action::Remove { target, .. } = &command.action {
+            players::kicked(&self.book, *target);
+        }
+        self.actions.push(WorldAction::Moderate(command));
+    }
+
     /// The answer to a player's command (the server console prints it). A resource shows it.
     pub(super) fn reply(&mut self, player: u64, text: &str) {
         if player == 0 {
@@ -1607,6 +1658,7 @@ impl Host {
             },
             None,
         );
+        players::reply(&mut self.runtime, player, text);
     }
 }
 

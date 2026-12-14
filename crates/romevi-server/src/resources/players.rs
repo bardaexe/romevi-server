@@ -1,0 +1,355 @@
+//! The server's side of the scripting API's `Player`, `Fight`, `World` and `Streets`
+//! (docs/design/SCRIPT-API.md, 3.1 and 3.10 to 3.12; their Lua is `romevi-script`'s
+//! `api/player.lua`, `fight.lua`, `world.lua` and `streets.lua`).
+//!
+//! - **What the server keeps of a player for scripts** ([`Book`]): whether they are spawned
+//!   (their game confirmed a spawn, until they are despawned, spawned again or their game
+//!   reconnects), their team, and the weapon and armour resources gave them. The weapon and the
+//!   armour are ordered to the player's game at once (`romevi:giveWeapon`, `romevi:armour`) and
+//!   again after each spawn it confirms, so a game that reconnected or respawned has them. A
+//!   death takes the armour; the weapon stays until a resource takes it.
+//! - **The primitives** the class files build on, added to each server resource's `P`
+//!   ([`install`]).
+//! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
+//!   also fired as the new hooks, `Player.OnDamaged`, `World.OnExplosion` and the rest.
+use romevi_script::{Runtime, ScriptPlayer, mlua};
+use romevi_session::resource::Event;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::{Arc, Mutex, Weak},
+};
+
+#[cfg(test)]
+mod tests;
+
+/// To a player's game: give its player this weapon (a `WEAPONSPEC_` key) and put it in hand.
+const GIVE_WEAPON: &str = "romevi:giveWeapon";
+/// To a player's game: set its player's armour.
+const ARMOUR: &str = "romevi:armour";
+/// The most armour a resource sets.
+const MAX_ARMOUR: i64 = 100;
+
+/// A player's weapon and armour, as resources gave them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Kit {
+    weapon: Option<u32>,
+    armour: i64,
+}
+
+/// What the server keeps of the players for the scripting API.
+#[derive(Debug, Default)]
+pub(super) struct Book {
+    spawned: BTreeSet<u64>,
+    /// Each player's team, and the resource that set it (its teams go when it stops).
+    teams: BTreeMap<u64, (String, String)>,
+    kits: BTreeMap<u64, Kit>,
+    /// Orders to players' games, until the host queues them.
+    orders: Vec<(u64, Event)>,
+    /// Players a removal (kick, ban) was ordered for: they leave as `'kicked'`.
+    kicked: BTreeSet<u64>,
+}
+
+pub(super) type Players = Arc<Mutex<Book>>;
+
+fn book(players: &Players) -> std::sync::MutexGuard<'_, Book> {
+    players.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Book {
+    fn order(&mut self, player: u64, name: &str, value: Value) {
+        if let Ok(event) = Event::new(name, vec![value]) {
+            // A game that stopped taking orders loses the oldest, never the server its memory.
+            if self.orders.len() >= 1024 {
+                self.orders.remove(0);
+            }
+            self.orders.push((player, event));
+        }
+    }
+
+    /// The orders that give player `id`'s game what it should have.
+    fn kit_orders(&mut self, id: u64) {
+        let kit = self.kits.get(&id).copied().unwrap_or_default();
+        if let Some(weapon) = kit.weapon {
+            self.order(id, GIVE_WEAPON, json!(weapon));
+        }
+        if kit.armour > 0 {
+            self.order(id, ARMOUR, json!(kit.armour));
+        }
+    }
+}
+
+/// Player `id` is gone: the server forgets what it kept.
+pub(super) fn left(players: &Players, id: u64) -> bool {
+    let mut book = book(players);
+    book.spawned.remove(&id);
+    book.teams.remove(&id);
+    book.kits.remove(&id);
+    book.orders.retain(|(player, _)| *player != id);
+    book.kicked.remove(&id)
+}
+
+/// Player `id`'s game reconnected: they are not in the world until spawned again.
+pub(super) fn reconnected(players: &Players, id: u64) {
+    book(players).spawned.remove(&id);
+}
+
+/// Player `id` is out of the world until a spawn is confirmed (despawned, or spawned again).
+pub(super) fn despawned(players: &Players, id: u64) {
+    book(players).spawned.remove(&id);
+}
+
+/// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
+/// weapon and armour again.
+pub(super) fn spawned(players: &Players, id: u64) {
+    let mut book = book(players);
+    book.spawned.insert(id);
+    book.kit_orders(id);
+}
+
+/// A removal was ordered for player `id`.
+pub(super) fn kicked(players: &Players, id: u64) {
+    book(players).kicked.insert(id);
+}
+
+/// A fight rule passed on to the referee: a team is kept here too, for `player:GetTeam`.
+pub(super) fn rule(players: &Players, resource: &str, rule: &romevi_script::FightRule) {
+    if let romevi_script::FightRule::Team { player, team } = rule {
+        let mut book = book(players);
+        match team {
+            Some(team) => {
+                book.teams
+                    .insert(*player, (team.clone(), resource.to_owned()));
+            }
+            None => {
+                book.teams.remove(player);
+            }
+        }
+    }
+}
+
+/// Resource `name` stopped: the teams it set go, as the referee's do.
+pub(super) fn stopped(players: &Players, name: &str) {
+    book(players)
+        .teams
+        .retain(|_, (_, resource)| resource != name);
+}
+
+/// The orders to players' games waiting to be queued.
+pub(super) fn orders(players: &Players) -> Vec<(u64, Event)> {
+    std::mem::take(&mut book(players).orders)
+}
+
+/// Add the primitives of the classes to every server resource of `runtime`.
+pub(super) fn install(runtime: &mut Runtime, players: Players, world: Option<Weak<crate::Shared>>) {
+    runtime.also_configure(move |name, lua| primitives(name, lua, &players, world.as_ref()));
+}
+
+fn primitives(
+    name: &str,
+    lua: &mlua::Lua,
+    players: &Players,
+    world: Option<&Weak<crate::Shared>>,
+) -> mlua::Result<()> {
+    let p = romevi_script::primitives(lua)?;
+    let id = |value: i64| u64::try_from(value).unwrap_or(0);
+    let shared = Arc::clone(players);
+    p.set(
+        "playerSpawned",
+        lua.create_function(move |_, player: i64| Ok(book(&shared).spawned.contains(&id(player))))?,
+    )?;
+    // A spawn or a despawn ordered: not in the world until their game confirms (at once, not
+    // only once the order went out).
+    let shared = Arc::clone(players);
+    p.set(
+        "playerOut",
+        lua.create_function(move |_, player: i64| {
+            book(&shared).spawned.remove(&id(player));
+            Ok(())
+        })?,
+    )?;
+    let shared = Arc::clone(players);
+    p.set(
+        "playerTeam",
+        lua.create_function(move |_, player: i64| {
+            Ok(book(&shared)
+                .teams
+                .get(&id(player))
+                .map(|(team, _)| team.clone()))
+        })?,
+    )?;
+    let (shared, owner) = (Arc::clone(players), name.to_owned());
+    p.set(
+        "setPlayerTeam",
+        lua.create_function(move |_, (player, team): (i64, Option<String>)| {
+            rule(
+                &shared,
+                &owner,
+                &romevi_script::FightRule::Team {
+                    player: id(player),
+                    team,
+                },
+            );
+            Ok(())
+        })?,
+    )?;
+    let shared = Arc::clone(players);
+    p.set(
+        "playerKit",
+        lua.create_function(move |_, player: i64| {
+            let kit = book(&shared)
+                .kits
+                .get(&id(player))
+                .copied()
+                .unwrap_or_default();
+            Ok((kit.weapon, kit.armour))
+        })?,
+    )?;
+    let shared = Arc::clone(players);
+    p.set(
+        "setPlayerWeapon",
+        lua.create_function(move |_, (player, weapon): (i64, Option<i64>)| {
+            let (player, weapon) = (id(player), weapon.map(|key| key as u32));
+            let mut book = book(&shared);
+            book.kits.entry(player).or_default().weapon = weapon;
+            // Taken: the server no longer gives it. This build of the game has no way to
+            // take one weapon from a ped, so the game keeps what it was given.
+            if let Some(weapon) = weapon {
+                book.order(player, GIVE_WEAPON, json!(weapon));
+            }
+            Ok(())
+        })?,
+    )?;
+    let shared = Arc::clone(players);
+    p.set(
+        "setPlayerArmour",
+        lua.create_function(move |_, (player, armour): (i64, i64)| {
+            let (player, armour) = (id(player), armour.clamp(0, MAX_ARMOUR));
+            let mut book = book(&shared);
+            book.kits.entry(player).or_default().armour = armour;
+            book.order(player, ARMOUR, json!(armour));
+            Ok(())
+        })?,
+    )?;
+    let world = world.cloned();
+    let server = world.clone();
+    p.set(
+        "setPlayerHealth",
+        lua.create_function(move |_, (player, health): (i64, f32)| {
+            let Some(shared) = server.as_ref().and_then(Weak::upgrade) else {
+                return Ok((false, Some("gone")));
+            };
+            Ok(
+                match shared.set_player_health(romevi_session::PlayerId::new(id(player)), health) {
+                    Ok(()) => (true, None),
+                    Err("no such player") => (false, Some("gone")),
+                    Err(_) => (false, Some("dead")),
+                },
+            )
+        })?,
+    )?;
+    let server = world.clone();
+    p.set(
+        "worldSetting",
+        lua.create_function(move |_, setting: String| {
+            let shared = server.as_ref().and_then(Weak::upgrade);
+            Ok(match setting.as_str() {
+                "sv_maxclients" => shared.map(|shared| {
+                    shared
+                        .capacity
+                        .load(std::sync::atomic::Ordering::Acquire)
+                        .to_string()
+                }),
+                "sv_hostname" => shared.map(|shared| shared.name()),
+                _ => crate::surface::world_setting_default(&setting),
+            })
+        })?,
+    )?;
+    let (server, owner) = (world, name.to_owned());
+    p.set(
+        "streetModel",
+        lua.create_function(move |_, (model, allowed): (i64, bool)| {
+            if let Some(shared) = server.as_ref().and_then(Weak::upgrade) {
+                shared.set_street_model_allowed(&owner, Some(model as u64), allowed);
+            }
+            Ok(true)
+        })?,
+    )?;
+    Ok(())
+}
+
+/// Fire `id` with `args` when a resource has a handler for it; whether it was allowed.
+fn hook(runtime: &mut Runtime, id: &str, args: &[Value]) -> bool {
+    !runtime.listens_to(id) || runtime.fire(id, args)
+}
+
+/// What the server told the resources as event `event` about `source`, also as the new hooks.
+pub(super) fn fire(runtime: &mut Runtime, players: &Players, event: &Event, source: u64) {
+    let first = event.args.first().cloned().unwrap_or(Value::Null);
+    match event.name.as_str() {
+        super::entry::PLAYER_SPAWNED => {
+            hook(runtime, "Player.OnSpawned", &[json!(source)]);
+        }
+        "romevi:playerDamaged" => {
+            hook(runtime, "Player.OnDamaged", &[json!(source), first]);
+        }
+        "romevi:playerDied" => {
+            if let Some(kit) = book(players).kits.get_mut(&source) {
+                kit.armour = 0;
+            }
+            hook(runtime, "Player.OnDied", &[json!(source), first]);
+        }
+        "romevi:explosion" => {
+            hook(runtime, "World.OnExplosion", &[first, json!(source)]);
+        }
+        "romevi:projectile" => {
+            hook(runtime, "World.OnProjectile", &[json!(source), first]);
+        }
+        "romevi:fire" => {
+            hook(runtime, "World.OnFire", &[first, json!(source)]);
+        }
+        _ => {}
+    }
+}
+
+/// `Player.OnJoining` for `player`.
+pub(super) fn joining(runtime: &mut Runtime, player: u64) {
+    hook(runtime, "Player.OnJoining", &[json!(player)]);
+}
+
+/// `Player.OnLeft` for `player`, who is no longer among the players: what the handlers' object
+/// still reads comes with it.
+pub(super) fn leaving(runtime: &mut Runtime, player: &ScriptPlayer, reason: &str) {
+    hook(
+        runtime,
+        "Player.OnLeft",
+        &[
+            json!(player.id),
+            json!(reason),
+            json!(player.name),
+            json!(player.account.as_ref().map(|a| format!("account:{a}"))),
+        ],
+    );
+}
+
+/// `Command.OnReply`: a command `player` ran has `text` for them.
+pub(super) fn reply(runtime: &mut Runtime, player: u64, text: &str) {
+    hook(runtime, "Command.OnReply", &[json!(player), json!(text)]);
+}
+
+/// Whether anything listens to a street proposal.
+pub(super) fn street_heard(runtime: &Runtime) -> bool {
+    runtime.listens(crate::streets::STREET_ENTITY) || runtime.listens_to("Streets.OnProposed")
+}
+
+/// Put one street proposal of `player`'s game to the resources: the old event, which a handler
+/// may cancel, and `Streets.OnProposed`, which a handler may refuse. Whether it was refused.
+pub(super) fn street(runtime: &mut Runtime, event: &Event, player: u64) -> bool {
+    let mut refused = false;
+    if runtime.listens(crate::streets::STREET_ENTITY) {
+        refused |= runtime.lifecycle_cancellable(event, player);
+    }
+    let proposal = event.args.first().cloned().unwrap_or(Value::Null);
+    refused |= !hook(runtime, "Streets.OnProposed", &[json!(player), proposal]);
+    refused
+}

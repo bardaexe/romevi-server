@@ -5,8 +5,13 @@ summary = "The server's settings, and its tick."
 
 [[class.function]]
 name = "GetSetting"
-summary = "A `set` variable of `server.cfg`."
+summary = "A `set` variable of `server.cfg`, or one of the shared world's settings."
 description = """
+The shared world's settings (`population_crowd`, `hit_rewind_ms`, `vehicle_abandon_seconds` and
+the others the server reads) give the value the server uses: what `server.cfg` set, or the
+server's own default. `sv_maxclients` gives the player slots now, and `sv_hostname` the server's
+name.
+
 The result has the default's type: a number default gives a number, a boolean a boolean
 (`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is
 not set or does not read as that type.

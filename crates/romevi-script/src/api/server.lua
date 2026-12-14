@@ -14,6 +14,9 @@ Server:Function('GetSetting', function(name, default)
         api.Fail('Server.GetSetting: argument 2 (default) must be a string, a number or a boolean, not %s', kind)
     end
     local value = P.setting(name)
+    -- The shared world's settings (and sv_maxclients, sv_hostname): what the server uses, its
+    -- own default when server.cfg does not set one.
+    if value == nil and P.worldSetting then value = P.worldSetting(name) end
     if value == nil then return default end
     if kind == 'number' then
         local number = tonumber((value:gsub('^%s+', ''):gsub('%s+$', '')))

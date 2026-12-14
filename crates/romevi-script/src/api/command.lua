@@ -1,6 +1,6 @@
 -- Command (3.16): commands the console and players run.
 local api, P = ...
-local pairs, ipairs, tonumber = pairs, ipairs, tonumber
+local pairs, ipairs, tonumber, type = pairs, ipairs, tonumber, type
 
 local Command = api.Group('Command')
 
@@ -36,6 +36,12 @@ Command:Function('Register', function(name, handler, options)
     local ok, why = P.registerCommand(name, run, options.restricted == true, spec)
     if not ok then api.Fail('Command.Register: %s', why) end
 end)
+
+-- A command a player ran has something to tell them; a chat resource shows it.
+Command:Hook('OnReply', { from = function(id, text)
+    local player = api.Player(id)
+    if player and type(text) == 'string' then return player, text end
+end })
 
 Command:Function('Run', function(line)
     api.Arg('Command.Run', 1, line, 'string', 'line')

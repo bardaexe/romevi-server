@@ -221,14 +221,20 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
             print(('rejected %s %s'):format(tostring(ok), why))
         end)
         local function try(fn) local ok, why = pcall(fn) assert(not ok) print(why) end
-        local player = Player.Get(3)
-        try(function() player:GetProfile({ 'emial' }) end)
-        try(function() player:GetProfile({}) end)
-        try(function() player:GetProfile(5) end)
-        try(function() Player.GetProfile(player, 'email') end)
-        try(function() player.GetProfile('email') end)
+        Event.On('greeter:try', function(id)
+            local player = Player.Get(id)
+            try(function() player:GetProfile({ 'emial' }) end)
+            try(function() player:GetProfile({}) end)
+            try(function() player:GetProfile(5) end)
+            try(function() Player.GetProfile(player, 'email') end)
+            try(function() player.GetProfile('email') end)
+        end)
         "#,
     )]);
+    // Player.Get finds only connected players.
+    runtime.set_players(&[player(3)]);
+    runtime.fire("event greeter:try", &[json!(3)]);
+    tick(&mut runtime, 10);
     let errors = printed(&runtime.drain());
     let expected = [
         "A profile has no 'emial'. Did you mean 'email'?",
@@ -241,7 +247,6 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
     for (line, text) in errors.iter().zip(expected) {
         assert!(line.ends_with(text), "{line}\nshould end with\n{text}");
     }
-    runtime.set_players(&[player(3)]);
     runtime.fire("event greeter:ask", &[json!(3)]);
     let asked = |runtime: &mut Runtime| -> Vec<(u64, u64, Vec<String>)> {
         runtime

@@ -1,0 +1,145 @@
+[[class]]
+name = "World"
+kind = "group"
+summary = "Explosions, projectiles and fire."
+description = """
+The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules
+set here, and computes the damage to players from distance. Explosion types are the game's, 0 to
+1023. The rules a resource set go when it stops.
+"""
+
+[[class.function]]
+name = "CreateExplosion"
+summary = "An explosion of one of the game's types, shown in every game in range."
+description = "Its damage is computed as any other's. `World.OnExplosion` hears it, with no reporter."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where, on the map." },
+  { name = "type", type = "integer", doc = "The explosion type, 0 to 1023." },
+  { name = "options", type = "ExplosionOptions", optional = true },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "StartFire"
+summary = "A fire on the ground."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "Where, on the map." },
+  { name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for its damage." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetExplosionAllowed"
+summary = "Whether players' games may cause an explosion type."
+params = [
+  { name = "type", type = "integer|'all'", doc = "An explosion type, or `'all'` for every type (each type's own setting is forgotten)." },
+  { name = "allowed", type = "boolean" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetExplosionDamage"
+summary = "An explosion type's damage at its centre, and how far it reaches."
+params = [
+  { name = "type", type = "integer", doc = "An explosion type." },
+  { name = "damage", type = "number", optional = true, doc = "0 to 1000 points of a 100-point health bar; nil goes back to the server's own table." },
+  { name = "radius", type = "number", optional = true, doc = "0.5 to 100 metres, where the damage falls to nothing." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetProjectileAllowed"
+summary = "Whether a weapon's rockets or grenades may be launched."
+params = [
+  { name = "weapon", type = "string|integer|'all'", doc = "A launcher or thrown weapon's `WEAPONSPEC_` name or 32-bit hash, or `'all'`." },
+  { name = "allowed", type = "boolean" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetFireAllowed"
+summary = "Whether players' games may start fires."
+params = [{ name = "allowed", type = "boolean" }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "AddNoBlastZone"
+summary = "A place where no explosion, launch or fire is taken."
+description = "A circle on the ground around the position, at any height. The same name again moves it."
+params = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "position", type = "Vector3|Vector4|table", doc = "Its centre, on the map." },
+  { name = "radius", type = "number", doc = "In metres, up to 10000." },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "RemoveNoBlastZone"
+summary = "Removes a zone this resource added."
+params = [{ name = "name", type = "string" }]
+returns = [{ type = "boolean", doc = "False when this resource had no zone of this name." }]
+
+[[class.hook]]
+name = "OnExplosion"
+summary = "The server took an explosion."
+asks = false
+args = [{ name = "explosion", type = "WorldExplosion" }]
+
+[[class.hook]]
+name = "OnProjectile"
+summary = "A player launched a rocket or threw a grenade, and the server took it."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "projectile", type = "WorldProjectile" },
+]
+
+[[class.hook]]
+name = "OnFire"
+summary = "The server took a fire."
+asks = false
+args = [{ name = "fire", type = "WorldFire" }]
+
+[[shape]]
+name = "ExplosionOptions"
+summary = "What `World.CreateExplosion` takes besides the place and the type."
+fields = [
+  { name = "scale", type = "number", optional = true, doc = "0 to 4; 1 when left out." },
+  { name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for its damage." },
+]
+
+[[shape]]
+name = "WorldExplosion"
+summary = "What `World.OnExplosion` hands over."
+fields = [
+  { name = "type", type = "integer", doc = "The explosion type." },
+  { name = "position", type = "Vector3" },
+  { name = "scale", type = "number" },
+  { name = "owner", type = "Player", optional = true, doc = "The player blamed." },
+  { name = "weapon", type = "integer", doc = "The weapon that caused it; 0 for none." },
+  { name = "projectile", type = "boolean", doc = "True when a rocket or a grenade detonated." },
+  { name = "vehicle", type = "any", optional = true, doc = "The shared `Vehicle` that exploded, if it was one." },
+  { name = "reporter", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource made it." },
+]
+
+[[shape]]
+name = "WorldProjectile"
+summary = "What `World.OnProjectile` hands over."
+fields = [
+  { name = "id", type = "integer", doc = "The server's number for this launch." },
+  { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash." },
+  { name = "position", type = "Vector3", doc = "Where it left." },
+  { name = "velocity", type = "Vector3", doc = "In metres per second." },
+]
+
+[[shape]]
+name = "WorldFire"
+summary = "What `World.OnFire` hands over."
+fields = [
+  { name = "position", type = "Vector3" },
+  { name = "owner", type = "Player", optional = true, doc = "The player blamed." },
+  { name = "player", type = "Player", optional = true, doc = "The player set alight; nil for a fire on the ground." },
+  { name = "vehicle", type = "any", optional = true, doc = "The shared `Vehicle` set alight, if one was." },
+  { name = "weapon", type = "integer", doc = "The weapon that caused it; 0 for none." },
+  { name = "reporter", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource made it." },
+]

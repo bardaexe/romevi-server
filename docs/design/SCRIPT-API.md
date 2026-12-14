@@ -1932,10 +1932,55 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - `Command.Run` returns true once the line is queued; the server checks the resource's ACEs when
   it runs it.
 - `Vector3` has `ToVector2`; `Vector4` has `ToVector2` and `ToVector3`.
-- `Server.GetSetting` reads `set` variables; the shared world's own settings come with 3a or 4.
-- `Command.OnReply` needs the server's chat path and comes with stream 3a.
+- `Server.GetSetting` reads `set` variables; the shared world's own settings come with 3a or 4
+  (taken there, below).
+- `Command.OnReply` needs the server's chat path and comes with stream 3a (taken there, below).
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
+
+Stream 3a (`Player`, `Fight`, `World`, `Streets`) took these, and phase 4 the player's spawn
+state, team and kit:
+
+- One `Player` object per server id. Ids are never reused while the server runs, so a game that
+  reconnects keeps its object: `Player.OnLeft` hears `'reconnected'`, then `Player.OnJoining`
+  the same object. `Name` and `Account` are read once, when the object is made.
+- `player.Account` is `'account:<id>'`, as the first identifier; nil only on a server that lets
+  players in without the portal. `Player.GetByAccount` takes it with or without `account:`.
+- `Player.OnLeft`'s reason is `'kicked'` when a resource (`player:Kick`) or the server (`kick`,
+  a ban) removed the player, `'reconnected'` when their game came back, otherwise
+  `'disconnected'`.
+- The members of `Player` that belong to other streams are added there with `api.Extend`:
+  `GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle` (3b), `GetProfile` (3d),
+  `Native` (3e), `Preload` and `DisableControls` (3f). `GetBucket` and `SetBucket` are declared
+  in `player.lua` and use what 3c provides (`api.Bucket`, `api.AsBucket`, `P.playerBucket`,
+  `P.setPlayerBucket`); without it they raise.
+- `api.Player(id)` gives the connected player of an id, or nil. `api.Entity(id)`, which 3b sets,
+  turns an entity id into its object; until then a ped that hurt a player, or a vehicle that
+  exploded, arrives as nil. Fields that hold a `Ped` or `Vehicle` are typed `any` until those
+  classes exist.
+- `player:Spawn` takes degrees (a `Vector4`'s `w`, or `heading`); the wire takes radians.
+- `player:IsSpawned` is true from the game's confirmation until a despawn, a new spawn order (at
+  once, when it is ordered), the game reconnecting, or the player leaving. A dead player is still
+  spawned.
+- `player:GetTeam` reads what the server keeps: `player:SetTeam` and the old `SetPlayerTeam` both
+  change it; the teams a resource set go when it stops.
+- A player's kit is the server's: one weapon (`GiveWeapon` replaces it) and armour 0 to 100, as a
+  whole number. Both are ordered to the game at once and again at every spawn it confirms. A
+  death takes the armour (0 until set again); the weapon stays until `RemoveWeapon` or the
+  player leaves. `RemoveWeapon` only makes the server forget it: this build of the game has no
+  way to take one weapon, as for peds.
+- `player:SetHealth` answers `'not-spawned'` before the game confirmed a spawn, `'dead'` for a
+  dead player and `'gone'` when the server's world does not know the player.
+- `Fight.RemoveSafeZone` and `World.RemoveNoBlastZone` return whether this resource added that
+  zone with the new call; the removal is sent either way, so a zone added with the old global
+  goes too.
+- `Server.GetSetting` gives the shared world's settings as the server uses them (`server.cfg`,
+  else the server's default), `sv_maxclients` as the slots now and `sv_hostname` as the name
+  players see.
+- `Streets.SetModelAllowed` takes a model's name or its 64-bit key. `Streets.OnProposed` is asked
+  only while a handler is registered, as the old event; one `false` keeps the proposal out, and
+  a handler that waits before answering has allowed it.
+- `Command.OnReply` hears every reply to a player: the server's own and those of commands.
 
 Stream 3c (`Bucket`, `Storage`, `Database`) took these:
 

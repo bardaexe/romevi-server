@@ -65,6 +65,11 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---What `World.CreateExplosion` takes besides the place and the type.
+---@class ExplosionOptions
+---@field scale? number 0 to 4; 1 when left out.
+---@field owner? Player|integer The player blamed for its damage.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -100,16 +105,66 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `Player.OnDied` hands over about a death.
+---@class PlayerDeath
+---@field killer? any The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
+---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
+---@field bone integer The killing blow's bone tag; 0 when unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
+
+---What `Player.OnDamaged` hands over about one hit.
+---@class PlayerHit
+---@field attacker? any The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started).
+---@field weapon integer The weapon's 32-bit hash; 0 for none.
+---@field damage number The health taken, in the game's units.
+---@field health number Their health after it.
+---@field bone integer The game's tag of the bone hit (the hash of the bone's name); 0 when unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
+
 ---What `player:GetProfile` gets: the fields shared, and those refused.
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
+---What `Streets.OnProposed` hands over about one proposal.
+---@class StreetProposal
+---@field model integer The model's 64-bit key.
+---@field kind 'vehicle'|'ped'
+---@field position Vector3 Where it is.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal
 ---@field model integer Its 64-bit model key.
 ---@field position Vector3 Where it is.
 ---@field heading number Its heading, in degrees.
+
+---What `World.OnExplosion` hands over.
+---@class WorldExplosion
+---@field type integer The explosion type.
+---@field position Vector3
+---@field scale number
+---@field owner? Player The player blamed.
+---@field weapon integer The weapon that caused it; 0 for none.
+---@field projectile boolean True when a rocket or a grenade detonated.
+---@field vehicle? any The shared `Vehicle` that exploded, if it was one.
+---@field reporter? Player The player whose game reported it; nil when a resource made it.
+
+---What `World.OnFire` hands over.
+---@class WorldFire
+---@field position Vector3
+---@field owner? Player The player blamed.
+---@field player? Player The player set alight; nil for a fire on the ground.
+---@field vehicle? any The shared `Vehicle` set alight, if one was.
+---@field weapon integer The weapon that caused it; 0 for none.
+---@field reporter? Player The player whose game reported it; nil when a resource made it.
+
+---What `World.OnProjectile` hands over.
+---@class WorldProjectile
+---@field id integer The server's number for this launch.
+---@field weapon integer The weapon's 32-bit hash.
+---@field position Vector3 Where it left.
+---@field velocity Vector3 In metres per second.
 
 ---Two numbers. Made by `vector2` and `vec2`.
 ---@class vector2

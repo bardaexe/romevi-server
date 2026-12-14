@@ -65,6 +65,11 @@
 ---@field smallText? string The small image's hover text, 2 to 128 characters.
 ---@field buttons? DiscordButton[] Up to two buttons.
 
+---What `World.CreateExplosion` takes besides the place and the type.
+---@class ExplosionOptions
+---@field scale? number 0 to 4; 1 when left out.
+---@field owner? Player|integer The player blamed for its damage.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -100,16 +105,66 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `Player.OnDied` hands over about a death.
+---@class PlayerDeath
+---@field killer? any The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
+---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
+---@field bone integer The killing blow's bone tag; 0 when unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
+
+---What `Player.OnDamaged` hands over about one hit.
+---@class PlayerHit
+---@field attacker? any The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started).
+---@field weapon integer The weapon's 32-bit hash; 0 for none.
+---@field damage number The health taken, in the game's units.
+---@field health number Their health after it.
+---@field bone integer The game's tag of the bone hit (the hash of the bone's name); 0 when unknown.
+---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
+---@field cause? 'explosion'|'fire' Nil for a hit; otherwise what hurt them.
+
 ---What `player:GetProfile` gets: the fields shared, and those refused.
 ---@class Profile
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
+
+---What `Streets.OnProposed` hands over about one proposal.
+---@class StreetProposal
+---@field model integer The model's 64-bit key.
+---@field kind 'vehicle'|'ped'
+---@field position Vector3 Where it is.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal
 ---@field model integer Its 64-bit model key.
 ---@field position Vector3 Where it is.
 ---@field heading number Its heading, in degrees.
+
+---What `World.OnExplosion` hands over.
+---@class WorldExplosion
+---@field type integer The explosion type.
+---@field position Vector3
+---@field scale number
+---@field owner? Player The player blamed.
+---@field weapon integer The weapon that caused it; 0 for none.
+---@field projectile boolean True when a rocket or a grenade detonated.
+---@field vehicle? any The shared `Vehicle` that exploded, if it was one.
+---@field reporter? Player The player whose game reported it; nil when a resource made it.
+
+---What `World.OnFire` hands over.
+---@class WorldFire
+---@field position Vector3
+---@field owner? Player The player blamed.
+---@field player? Player The player set alight; nil for a fire on the ground.
+---@field vehicle? any The shared `Vehicle` set alight, if one was.
+---@field weapon integer The weapon that caused it; 0 for none.
+---@field reporter? Player The player whose game reported it; nil when a resource made it.
+
+---What `World.OnProjectile` hands over.
+---@class WorldProjectile
+---@field id integer The server's number for this launch.
+---@field weapon integer The weapon's 32-bit hash.
+---@field position Vector3 Where it left.
+---@field velocity Vector3 In metres per second.
 
 ---A routing bucket: a separate copy of the world.
 ---
@@ -237,7 +292,7 @@ Command = {}
 ---`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage
 ---before the handler runs.
 ---@param name string
----@param handler fun(player: any, args: string[], raw: string, options: table<string, string|boolean>)
+---@param handler fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)
 ---@param options? CommandOptions
 function Command.Register(name, handler, options) end
 
@@ -247,6 +302,14 @@ function Command.Register(name, handler, options) end
 ---@param line string One line of up to 1023 characters.
 ---@return boolean # True: it will run.
 function Command.Run(line) end
+
+---A command a player ran has something to tell them.
+---
+---The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to
+---a player come here, so that a chat resource can show them in its page.
+---@param fn fun(player: Player, text: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Command.OnReply(fn) end
 
 ---SQL on the server's SQLite database.
 ---
@@ -537,6 +600,40 @@ function Event.On(name, fn) end
 ---@param name string
 ---@param ... any What the handlers get.
 function Event.Emit(name, ...) end
+
+---The rules of fights: the server decides what every hit does.
+---
+---Every shot a player's game reports is judged by the server, which lowers the target's health and
+---tells the games. These rules change how it judges. The rules a resource set go when it stops.
+---@class Fight
+Fight = {}
+
+---A weapon's damage per hit.
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the server's own table.
+---@return boolean
+function Fight.SetWeaponDamage(weapon, damage) end
+
+---Whether players of the same team (`player:SetTeam`) can hurt each other.
+---
+---On until a resource turns it off.
+---@param enabled boolean
+---@return boolean
+function Fight.SetFriendlyFire(enabled) end
+
+---A place where nobody is hurt.
+---
+---A circle on the ground around the position, at any height. The same name again moves it.
+---@param name string 1 to 64 bytes.
+---@param position Vector3|Vector4|table Its centre, on the map.
+---@param radius number In metres, up to 10000.
+---@return boolean
+function Fight.AddSafeZone(name, position, radius) end
+
+---Removes a safe zone this resource added.
+---@param name string
+---@return boolean # False when this resource had no zone of this name.
+function Fight.RemoveSafeZone(name) end
 
 ---What registering a hook or an event handler returns.
 ---
@@ -1027,9 +1124,164 @@ function Pickup.OnCollected(fn) end
 function Pickup.OnRespawned(fn) end
 
 ---A player connected to the server.
+---
+---There is one object per player: `Player.Get(3)` returns the same object every time, so players
+---compare with `==` and work as table keys (`money[player] = 500`). A player keeps their id for as
+---long as they are on the server, also when their game reconnects; one who leaves and joins again
+---is a new player with a new id.
+---
+---Once a player has left, the object's `Id`, `Name` and `Account` still read; `Get...` methods
+---return nil, `Is...` methods false, and methods that would change something do nothing and return
+---`false, 'gone'`.
+---
+---A `Player` is also accepted wherever an entity of their game is wanted: there is no separate
+---"player ped" to ask for.
 ---@class Player
----@field Id integer The server's id for this connection.
+---@field Id integer The server's id for this player.
+---@field Name string Their name.
+---@field Account string? Their portal account (`account:3f2a-77`): the same on every server and across name changes.
 local Player_methods = {}
+
+---Whether they are still on the server.
+---@return boolean
+function Player_methods:IsConnected() end
+
+---Their identifiers, the account first.
+---
+---Put `identifier.` in front of one to name the player in an ACE (`identifier.account:3f2a-77`). Empty once they left.
+---@return string[]
+function Player_methods:GetIdentifiers() end
+
+---Whether they are in `group.admin`.
+---@return boolean
+function Player_methods:IsAdmin() end
+
+---Whether they are allowed an ACE object.
+---@param object string Such as `'command.kick'`.
+---@return boolean # False once they left.
+function Player_methods:IsAllowed(object) end
+
+---Disconnects them.
+---
+---They leave with `Player.OnLeft`'s reason `'kicked'`.
+---@param reason? string Shown to them; up to 256 bytes.
+---@return boolean # False once they left.
+function Player_methods:Kick(reason) end
+
+---Runs a command line as this player, with their permissions.
+---
+---It runs after this tick. What the command answers them reaches `Command.OnReply`.
+---@param line string One line of up to 1023 characters, with or without the leading `/`.
+---@return boolean # True: it will run. False once they left.
+function Player_methods:RunCommand(line) end
+
+---Orders their game to put them in the world here.
+---
+---`Player.OnSpawned` follows when their game has done it and others see them. It also brings a
+---dead player back. A spawn ordered before their game reached the server's world waits until then.
+---@param position Vector3|Vector4|table A place on the map; a `Vector4`'s `w` is the heading.
+---@param heading? number Degrees, the game's heading; 0 when left out.
+---@return boolean # True: ordered. False once they left.
+function Player_methods:Spawn(position, heading) end
+
+---Takes them out of the world; they stay connected, hidden.
+---@return boolean # False once they left.
+function Player_methods:Despawn() end
+
+---Whether they are in the world: their game confirmed a spawn, and they were not taken out since.
+---
+---False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned.
+---@return boolean
+function Player_methods:IsSpawned() end
+
+---Where they are.
+---@return Vector3? # Nil before their game reported, and once they left.
+function Player_methods:GetPosition() end
+
+---Moves them: their game is ordered to.
+---@param position Vector3|Vector4|table A place on the map.
+---@return boolean
+---@return reason?
+function Player_methods:SetPosition(position) end
+
+---The routing bucket they are in.
+---@return any # Their `Bucket`; nil once they left.
+function Player_methods:GetBucket() end
+
+---Moves them to another routing bucket.
+---
+---They leave any seat; what their game kept in the world is handed to others in the bucket they left.
+---@param bucket any A `Bucket`, or its number.
+---@return boolean
+---@return reason?
+function Player_methods:SetBucket(bucket) end
+
+---Their health, in the game's units, as the server keeps it.
+---@return number? # Nil before their game reported, and once they left.
+function Player_methods:GetHealth() end
+
+---Sets their health.
+---
+---At most their maximum. 0 kills them, nobody's kill: `Player.OnDied` follows with no killer. Their game and the games that see them are told.
+---@param health number In the game's units, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:SetHealth(health) end
+
+---Whether they are dead.
+---@return boolean # False before their game reported, and once they left.
+function Player_methods:IsDead() end
+
+---Their armour, as resources set it.
+---
+---0 until a resource sets it, and again after they die.
+---@return number
+function Player_methods:GetArmour() end
+
+---Sets their armour; the server keeps it and their game applies it.
+---
+---Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
+---it is 0 afterwards until a resource sets it again.
+---@param armour number 0 to 100, rounded to a whole number.
+---@return boolean
+---@return reason?
+function Player_methods:SetArmour(armour) end
+
+---Puts this weapon in their hands: one weapon, as a ped has.
+---
+---The server keeps it and their game is ordered to give it and put it in hand, at once and again
+---after each spawn their game confirms. Another call replaces it.
+---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
+---@return boolean
+---@return reason?
+function Player_methods:GiveWeapon(weapon) end
+
+---Takes the weapon the server gave.
+---
+---The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.
+---@return boolean # False once they left.
+function Player_methods:RemoveWeapon() end
+
+---The weapon the server gave.
+---@return integer? # Its 32-bit hash; nil when none was given or it was taken.
+function Player_methods:GetWeapon() end
+
+---Their team, for friendly fire (`Fight.SetFriendlyFire`).
+---
+---The team goes when the resource that set it stops.
+---@param team? string A name of 1 to 64 bytes; nil for none.
+---@return boolean # False once they left.
+function Player_methods:SetTeam(team) end
+
+---Their team.
+---@return string? # Nil when they have none.
+function Player_methods:GetTeam() end
+
+---Sets them alight.
+---@param owner? Player|integer The player blamed for the fire's damage.
+---@return boolean
+---@return reason?
+function Player_methods:SetOnFire(owner) end
 
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---
@@ -1054,9 +1306,51 @@ function Player_methods:GetProfile(fields) end
 Player = {}
 
 ---The player with this id.
----@param id integer
----@return Player? # Nil when there is none.
+---@param id integer The server's id for the player.
+---@return Player? # Nil when no player of this id is connected.
 function Player.Get(id) end
+
+---The connected player of this portal account.
+---@param account string As `player.Account` gives it (`account:3f2a-77`), with or without `account:`.
+---@return Player? # Nil when nobody of this account is connected.
+function Player.GetByAccount(account) end
+
+---Every player on the server, by id.
+---@return Player[]
+function Player.All() end
+
+---How many players are on the server.
+---@return integer
+function Player.Count() end
+
+---A player's game reached the server's world.
+---
+---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects.
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnJoining(fn) end
+
+---A player is gone.
+---
+---The object's `Id`, `Name` and `Account` still read. A game that reconnected is heard as `'reconnected'`, followed by `Player.OnJoining` for the same player.
+---@param fn fun(player: Player, reason: 'disconnected'|'reconnected'|'kicked') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnLeft(fn) end
+
+---A player's game confirmed a spawn: they are in the world and others see them.
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnSpawned(fn) end
+
+---The server lowered a player's health.
+---@param fn fun(player: Player, hit: PlayerHit) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnDamaged(fn) end
+
+---A player died.
+---@param fn fun(player: Player, death: PlayerDeath) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnDied(fn) end
 
 ---A value that arrives later.
 ---
@@ -1208,7 +1502,12 @@ function Resource.OnStopping(fn) end
 ---@class Server
 Server = {}
 
----A `set` variable of `server.cfg`.
+---A `set` variable of `server.cfg`, or one of the shared world's settings.
+---
+---The shared world's settings (`population_crowd`, `hit_rewind_ms`, `vehicle_abandon_seconds` and
+---the others the server reads) give the value the server uses: what `server.cfg` set, or the
+---server's own default. `sv_maxclients` gives the player slots now, and `sv_hostname` the server's
+---name.
 ---
 ---The result has the default's type: a number default gives a number, a boolean a boolean
 ---(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is
@@ -1251,6 +1550,30 @@ function Storage.Set(key, value) end
 ---@param key string 1 to 128 bytes.
 ---@return any
 function Storage.Get(key) end
+
+---The game's own traffic and pedestrians, which each player's game proposes to share.
+---
+---The cars and pedestrians the game makes around each player are proposed to the server, which
+---shares those it takes with everyone nearby. A resource can keep models out, or decide each
+---proposal itself.
+---@class Streets
+Streets = {}
+
+---Keeps a model out of the shared streets, or lets it back in.
+---
+---A model this resource kept out comes back when it stops.
+---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`).
+---@param allowed boolean
+---@return boolean
+function Streets.SetModelAllowed(model, allowed) end
+
+---A player's game proposes a pedestrian or a car of the streets.
+---
+---Return `false` to keep it out. The proposal is put to resources only while one has a handler. A
+---car kept out takes its driver and passengers with it.
+---@param fn fun(player: Player, proposal: StreetProposal): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Streets.OnProposed(fn) end
 
 ---A resource's own threads, and waiting in them.
 ---
@@ -1584,6 +1907,82 @@ function Vehicle.OnPedLeft(fn) end
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
+
+---Explosions, projectiles and fire.
+---
+---The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules
+---set here, and computes the damage to players from distance. Explosion types are the game's, 0 to
+---1023. The rules a resource set go when it stops.
+---@class World
+World = {}
+
+---An explosion of one of the game's types, shown in every game in range.
+---
+---Its damage is computed as any other's. `World.OnExplosion` hears it, with no reporter.
+---@param position Vector3|Vector4|table Where, on the map.
+---@param type integer The explosion type, 0 to 1023.
+---@param options? ExplosionOptions
+---@return boolean
+function World.CreateExplosion(position, type, options) end
+
+---A fire on the ground.
+---@param position Vector3|Vector4|table Where, on the map.
+---@param owner? Player|integer The player blamed for its damage.
+---@return boolean
+function World.StartFire(position, owner) end
+
+---Whether players' games may cause an explosion type.
+---@param type integer|'all' An explosion type, or `'all'` for every type (each type's own setting is forgotten).
+---@param allowed boolean
+---@return boolean
+function World.SetExplosionAllowed(type, allowed) end
+
+---An explosion type's damage at its centre, and how far it reaches.
+---@param type integer An explosion type.
+---@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the server's own table.
+---@param radius? number 0.5 to 100 metres, where the damage falls to nothing.
+---@return boolean
+function World.SetExplosionDamage(type, damage, radius) end
+
+---Whether a weapon's rockets or grenades may be launched.
+---@param weapon string|integer|'all' A launcher or thrown weapon's `WEAPONSPEC_` name or 32-bit hash, or `'all'`.
+---@param allowed boolean
+---@return boolean
+function World.SetProjectileAllowed(weapon, allowed) end
+
+---Whether players' games may start fires.
+---@param allowed boolean
+---@return boolean
+function World.SetFireAllowed(allowed) end
+
+---A place where no explosion, launch or fire is taken.
+---
+---A circle on the ground around the position, at any height. The same name again moves it.
+---@param name string 1 to 64 bytes.
+---@param position Vector3|Vector4|table Its centre, on the map.
+---@param radius number In metres, up to 10000.
+---@return boolean
+function World.AddNoBlastZone(name, position, radius) end
+
+---Removes a zone this resource added.
+---@param name string
+---@return boolean # False when this resource had no zone of this name.
+function World.RemoveNoBlastZone(name) end
+
+---The server took an explosion.
+---@param fn fun(explosion: WorldExplosion) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function World.OnExplosion(fn) end
+
+---A player launched a rocket or threw a grenade, and the server took it.
+---@param fn fun(player: Player, projectile: WorldProjectile) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function World.OnProjectile(fn) end
+
+---The server took a fire.
+---@param fn fun(fire: WorldFire) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function World.OnFire(fn) end
 
 ---What `InGameFunction` returns: run it in a player's game with `fn:run(player, ...)`.
 ---

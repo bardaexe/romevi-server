@@ -14,7 +14,7 @@ before the handler runs.
 """
 params = [
   { name = "name", type = "string" },
-  { name = "handler", type = "fun(player: any, args: string[], raw: string, options: table<string, string|boolean>)" },
+  { name = "handler", type = "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)" },
   { name = "options", type = "CommandOptions", optional = true },
 ]
 
@@ -24,6 +24,19 @@ summary = "Runs a command line as this resource (`resource.<name>`)."
 description = "The server runs it after this tick, if this resource is allowed the command."
 params = [{ name = "line", type = "string", doc = "One line of up to 1023 characters." }]
 returns = [{ type = "boolean", doc = "True: it will run." }]
+
+[[class.hook]]
+name = "OnReply"
+summary = "A command a player ran has something to tell them."
+description = """
+The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to
+a player come here, so that a chat resource can show them in its page.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player", doc = "Who ran the command." },
+  { name = "text", type = "string" },
+]
 
 [[shape]]
 name = "CommandOptions"

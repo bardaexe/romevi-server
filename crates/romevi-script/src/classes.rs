@@ -180,6 +180,8 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     crate::nui::primitives(resource, &p)?;
     crate::presence::primitives(resource, &p)?;
     crate::profiles::primitives(resource, &p)?;
+    // Players, fights, the world and streets (stream 3a).
+    crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))?;
     crate::exports::primitives(
         &p,
         lua,

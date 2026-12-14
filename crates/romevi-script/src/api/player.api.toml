@@ -1,17 +1,284 @@
-# STAND-IN for the reference of Player until stream 3a's file replaces this one (see player.lua).
-
 [[class]]
 name = "Player"
 kind = "class"
 summary = "A player connected to the server."
+description = """
+There is one object per player: `Player.Get(3)` returns the same object every time, so players
+compare with `==` and work as table keys (`money[player] = 500`). A player keeps their id for as
+long as they are on the server, also when their game reconnects; one who leaves and joins again
+is a new player with a new id.
 
-[[class.property]]
-name = "Id"
-type = "integer"
-summary = "The server's id for this connection."
+Once a player has left, the object's `Id`, `Name` and `Account` still read; `Get...` methods
+return nil, `Is...` methods false, and methods that would change something do nothing and return
+`false, 'gone'`.
+
+A `Player` is also accepted wherever an entity of their game is wanted: there is no separate
+"player ped" to ask for.
+"""
 
 [[class.function]]
 name = "Get"
 summary = "The player with this id."
-params = [{ name = "id", type = "integer" }]
-returns = [{ type = "Player?", doc = "Nil when there is none." }]
+params = [{ name = "id", type = "integer", doc = "The server's id for the player." }]
+returns = [{ type = "Player?", doc = "Nil when no player of this id is connected." }]
+
+[[class.function]]
+name = "GetByAccount"
+summary = "The connected player of this portal account."
+params = [{ name = "account", type = "string", doc = "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`." }]
+returns = [{ type = "Player?", doc = "Nil when nobody of this account is connected." }]
+
+[[class.function]]
+name = "All"
+summary = "Every player on the server, by id."
+returns = [{ type = "Player[]" }]
+
+[[class.function]]
+name = "Count"
+summary = "How many players are on the server."
+returns = [{ type = "integer" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for this player."
+description = "Small, and never given to anyone else while the server runs."
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Their name."
+
+[[class.property]]
+name = "Account"
+type = "string?"
+summary = "Their portal account (`account:3f2a-77`): the same on every server and across name changes."
+description = """
+Save a player's data under it. Nil only for a player who joined without signing in, which a
+server that requires the portal does not allow.
+"""
+
+[[class.method]]
+name = "IsConnected"
+summary = "Whether they are still on the server."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetIdentifiers"
+summary = "Their identifiers, the account first."
+description = "Put `identifier.` in front of one to name the player in an ACE (`identifier.account:3f2a-77`). Empty once they left."
+returns = [{ type = "string[]" }]
+
+[[class.method]]
+name = "IsAdmin"
+summary = "Whether they are in `group.admin`."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "IsAllowed"
+summary = "Whether they are allowed an ACE object."
+params = [{ name = "object", type = "string", doc = "Such as `'command.kick'`." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "Kick"
+summary = "Disconnects them."
+description = "They leave with `Player.OnLeft`'s reason `'kicked'`."
+params = [{ name = "reason", type = "string", optional = true, doc = "Shown to them; up to 256 bytes." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "RunCommand"
+summary = "Runs a command line as this player, with their permissions."
+description = "It runs after this tick. What the command answers them reaches `Command.OnReply`."
+params = [{ name = "line", type = "string", doc = "One line of up to 1023 characters, with or without the leading `/`." }]
+returns = [{ type = "boolean", doc = "True: it will run. False once they left." }]
+
+[[class.method]]
+name = "Spawn"
+summary = "Orders their game to put them in the world here."
+description = """
+`Player.OnSpawned` follows when their game has done it and others see them. It also brings a
+dead player back. A spawn ordered before their game reached the server's world waits until then.
+"""
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "A place on the map; a `Vector4`'s `w` is the heading." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees, the game's heading; 0 when left out." },
+]
+returns = [{ type = "boolean", doc = "True: ordered. False once they left." }]
+
+[[class.method]]
+name = "Despawn"
+summary = "Takes them out of the world; they stay connected, hidden."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "IsSpawned"
+summary = "Whether they are in the world: their game confirmed a spawn, and they were not taken out since."
+description = "False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Where they are."
+returns = [{ type = "Vector3?", doc = "Nil before their game reported, and once they left." }]
+
+[[class.method]]
+name = "SetPosition"
+summary = "Moves them: their game is ordered to."
+params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A place on the map." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-spawned"]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket they are in."
+returns = [{ type = "any", doc = "Their `Bucket`; nil once they left." }]
+
+[[class.method]]
+name = "SetBucket"
+summary = "Moves them to another routing bucket."
+description = "They leave any seat; what their game kept in the world is handed to others in the bucket they left."
+params = [{ name = "bucket", type = "any", doc = "A `Bucket`, or its number." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetHealth"
+summary = "Their health, in the game's units, as the server keeps it."
+returns = [{ type = "number?", doc = "Nil before their game reported, and once they left." }]
+
+[[class.method]]
+name = "SetHealth"
+summary = "Sets their health."
+description = "At most their maximum. 0 kills them, nobody's kill: `Player.OnDied` follows with no killer. Their game and the games that see them are told."
+params = [{ name = "health", type = "number", doc = "In the game's units, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-spawned"]
+
+[[class.method]]
+name = "IsDead"
+summary = "Whether they are dead."
+returns = [{ type = "boolean", doc = "False before their game reported, and once they left." }]
+
+[[class.method]]
+name = "GetArmour"
+summary = "Their armour, as resources set it."
+description = "0 until a resource sets it, and again after they die."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "SetArmour"
+summary = "Sets their armour; the server keeps it and their game applies it."
+description = """
+Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
+it is 0 afterwards until a resource sets it again.
+"""
+params = [{ name = "armour", type = "number", doc = "0 to 100, rounded to a whole number." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "GiveWeapon"
+summary = "Puts this weapon in their hands: one weapon, as a ped has."
+description = """
+The server keeps it and their game is ordered to give it and put it in hand, at once and again
+after each spawn their game confirms. Another call replaces it.
+"""
+params = [{ name = "weapon", type = "string|integer", doc = "A weapon's `WEAPONSPEC_` name or its 32-bit hash." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead"]
+
+[[class.method]]
+name = "RemoveWeapon"
+summary = "Takes the weapon the server gave."
+description = "The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetWeapon"
+summary = "The weapon the server gave."
+returns = [{ type = "integer?", doc = "Its 32-bit hash; nil when none was given or it was taken." }]
+
+[[class.method]]
+name = "SetTeam"
+summary = "Their team, for friendly fire (`Fight.SetFriendlyFire`)."
+description = "The team goes when the resource that set it stops."
+params = [{ name = "team", type = "string", optional = true, doc = "A name of 1 to 64 bytes; nil for none." }]
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
+name = "GetTeam"
+summary = "Their team."
+returns = [{ type = "string?", doc = "Nil when they have none." }]
+
+[[class.method]]
+name = "SetOnFire"
+summary = "Sets them alight."
+params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for the fire's damage." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-spawned"]
+
+[[class.hook]]
+name = "OnJoining"
+summary = "A player's game reached the server's world."
+description = "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnLeft"
+summary = "A player is gone."
+description = "The object's `Id`, `Name` and `Account` still read. A game that reconnected is heard as `'reconnected'`, followed by `Player.OnJoining` for the same player."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "reason", type = "'disconnected'|'reconnected'|'kicked'" },
+]
+
+[[class.hook]]
+name = "OnSpawned"
+summary = "A player's game confirmed a spawn: they are in the world and others see them."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnDamaged"
+summary = "The server lowered a player's health."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "hit", type = "PlayerHit" },
+]
+
+[[class.hook]]
+name = "OnDied"
+summary = "A player died."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "death", type = "PlayerDeath" },
+]
+
+[[shape]]
+name = "PlayerHit"
+summary = "What `Player.OnDamaged` hands over about one hit."
+fields = [
+  { name = "attacker", type = "any", optional = true, doc = "The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started)." },
+  { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
+  { name = "damage", type = "number", doc = "The health taken, in the game's units." },
+  { name = "health", type = "number", doc = "Their health after it." },
+  { name = "bone", type = "integer", doc = "The game's tag of the bone hit (the hash of the bone's name); 0 when unknown." },
+  { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
+  { name = "cause", type = "'explosion'|'fire'", optional = true, doc = "Nil for a hit; otherwise what hurt them." },
+]
+
+[[shape]]
+name = "PlayerDeath"
+summary = "What `Player.OnDied` hands over about a death."
+fields = [
+  { name = "killer", type = "any", optional = true, doc = "The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
+  { name = "weapon", type = "integer", doc = "The killing weapon's 32-bit hash; 0 for none." },
+  { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 when unknown." },
+  { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },
+]

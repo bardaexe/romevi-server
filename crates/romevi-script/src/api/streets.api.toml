@@ -1,0 +1,41 @@
+[[class]]
+name = "Streets"
+kind = "group"
+summary = "The game's own traffic and pedestrians, which each player's game proposes to share."
+description = """
+The cars and pedestrians the game makes around each player are proposed to the server, which
+shares those it takes with everyone nearby. A resource can keep models out, or decide each
+proposal itself.
+"""
+
+[[class.function]]
+name = "SetModelAllowed"
+summary = "Keeps a model out of the shared streets, or lets it back in."
+description = "A model this resource kept out comes back when it stops."
+params = [
+  { name = "model", type = "string|integer", doc = "A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`)." },
+  { name = "allowed", type = "boolean" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.hook]]
+name = "OnProposed"
+summary = "A player's game proposes a pedestrian or a car of the streets."
+description = """
+Return `false` to keep it out. The proposal is put to resources only while one has a handler. A
+car kept out takes its driver and passengers with it.
+"""
+asks = true
+args = [
+  { name = "player", type = "Player", doc = "Whose game proposes it." },
+  { name = "proposal", type = "StreetProposal" },
+]
+
+[[shape]]
+name = "StreetProposal"
+summary = "What `Streets.OnProposed` hands over about one proposal."
+fields = [
+  { name = "model", type = "integer", doc = "The model's 64-bit key." },
+  { name = "kind", type = "'vehicle'|'ped'" },
+  { name = "position", type = "Vector3", doc = "Where it is." },
+]

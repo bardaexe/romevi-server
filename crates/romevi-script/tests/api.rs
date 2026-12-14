@@ -366,7 +366,7 @@ fn commands_register_with_their_parameters_and_may_wait() {
     runtime.command(0, "give 3 50 --loud", true).unwrap();
     assert_eq!(
         printed(&mut runtime),
-        ["give nil 3 50 give 3 50 --loud true"]
+        ["give nil Player 3 (Ana) 50 give 3 50 --loud true"]
     );
     tick(&mut runtime, 100);
     assert_eq!(printed(&mut runtime), ["given"]);
