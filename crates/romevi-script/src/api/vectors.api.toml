@@ -17,6 +17,13 @@ operators = [
 ]
 call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }], returns = [{ type = "Vector2" }] }
 
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Vector2`."
+description = "A table with `x` and `y` is not one."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
 [[class.property]]
 name = "x"
 type = "number"
@@ -72,6 +79,13 @@ operators = [
   { op = "unm", returns = "Vector3" },
 ]
 call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }, { name = "z", type = "number" }], returns = [{ type = "Vector3" }] }
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Vector3`."
+description = "A table with `x`, `y` and `z` is not one, though positions take it."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
 
 [[class.property]]
 name = "x"
@@ -144,6 +158,13 @@ operators = [
   { op = "unm", returns = "Vector4" },
 ]
 call = { summary = "A vector of these numbers.", params = [{ name = "x", type = "number" }, { name = "y", type = "number" }, { name = "z", type = "number" }, { name = "w", type = "number" }], returns = [{ type = "Vector4" }] }
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Vector4`."
+description = "A table with `x`, `y`, `z` and `w` is not one."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
 
 [[class.property]]
 name = "x"

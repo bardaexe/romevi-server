@@ -557,12 +557,25 @@ fn keyword(token: Option<&Token>, what: &str) -> bool {
     matches!(token, Some(Token::Name(n)) if n == what)
 }
 
-/// The names a block declares anywhere: locals, functions, parameters and loop variables.
+/// The names a block declares anywhere: locals, functions, parameters, loop variables, and
+/// globals it assigns (`Label = InGameFunction(...)`: a global's name is how one in-game function
+/// calls another).
 fn declared(tokens: &[Token]) -> BTreeSet<String> {
     let mut names = BTreeSet::from(["self".to_owned(), "_".to_owned()]);
     let mut at = 0;
     while at < tokens.len() {
         let here = tokens.get(at);
+        // `Name = ...` as a statement: not a field of a table (`{ x = 1, y = 2 }`) or of a value
+        // (`a.b = 1`).
+        if let Some(n) = name(here)
+            && punct(tokens.get(at + 1), "=")
+            && !matches!(
+                at.checked_sub(1).and_then(|before| tokens.get(before)),
+                Some(Token::Punct(p)) if ["{", ",", ".", ":", "[", ";"].contains(&p.as_str())
+            )
+        {
+            names.insert(n.to_owned());
+        }
         if keyword(here, "local") && keyword(tokens.get(at + 1), "function") {
             if let Some(n) = name(tokens.get(at + 2)) {
                 names.insert(n.to_owned());

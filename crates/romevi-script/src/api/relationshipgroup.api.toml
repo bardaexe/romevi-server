@@ -10,6 +10,12 @@ side) to `'hate'` (attacks it on sight).
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `RelationshipGroup`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Create"
 summary = "A new group, or the one of that name."
 description = "Raises when the name is not 1 to 64 letters, digits and underscores."

@@ -41,6 +41,10 @@
 --                         the old one (or nil)
 --   api.Is(value, 'Name') whether value is an object of that class or one built on it
 --
+-- `api.finish` gives every class with a global name and objects the function `Is`
+-- (`Player.Is(value)`, the same test as api.Is), so no file declares it; its reference entry is
+-- in the class's own `.api.toml`.
+--
 -- Errors (1.8): `api.Fail(message, ...)` raises `message:format(...)` at the script's line, not
 -- at a line of these files. `api.Arg(where, index, value, expected, name)` checks an argument:
 -- expected is a Lua type, 'integer', or a class name, with a trailing '?' when nil is allowed;
@@ -567,6 +571,18 @@ local function close(C)
     setmetatable(C.Public, publicMeta)
 end
 
+-- Whether a class has objects on this side: values, classes that can be called to make one,
+-- and classes whose objects have a method or a property.
+local function hasObjects(C)
+    if C.kind == 'value' or C.call ~= nil then return true end
+    local K = C
+    while K do
+        if #K.order.methods > 0 or #K.order.properties > 0 then return true end
+        K = K.parent
+    end
+    return false
+end
+
 -- Called by the runtime once every file ran: resolves `extends`, closes every class and sets
 -- the globals. Returns the record (8.3).
 function api.finish()
@@ -590,9 +606,14 @@ function api.finish()
     end
     for _, name in ipairs(list) do
         local C = classes[name]
-        close(C)
         local global = C.call ~= nil or #C.order.functions > 0 or #C.order.hooks > 0
             or (C.kind == 'group' and #C.order.properties > 0)
+        -- Every class with a global name and objects tells its own: `Player.Is(value)`, true
+        -- for an object of the class or of one built on it (`Entity.Is(vehicle)`).
+        if global and C.kind ~= 'group' and hasObjects(C) and not C.functions.Is then
+            C:Function('Is', function(value) return isA(value, C) end)
+        end
+        close(C)
         if global then rawset(_G, name, C.Public) end
         local hookList = {}
         for _, hook in ipairs(sorted(C.order.hooks)) do

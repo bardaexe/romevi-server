@@ -1,5 +1,5 @@
 use crate::{exports::ExportRegistry, manifest::Manifest, sandbox::Sandbox, scheduler::Task};
-use mlua::{Function, Value};
+use mlua::{Function, Table, Value};
 use romevi_session::resource::cache::CachedResource;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -129,6 +129,14 @@ pub enum Outbound {
         resource: String,
         line: String,
         player: Option<u64>,
+    },
+    /// What a command's handler returned: the answer to whoever ran it. Player 0 is the console
+    /// (and a resource's `Command.Run`): the server prints it. A player's goes to
+    /// `Command.OnReply`.
+    Reply {
+        resource: String,
+        player: u64,
+        text: String,
     },
     /// `Nui.Send`: hand `data` to the resource's page in the player's game (-1: all).
     NuiMessage {
@@ -456,7 +464,7 @@ impl Runtime {
                 crate::classes::part(lua, &owner, || initialize(name, lua))?;
             }
             crate::classes::load(&resource)?;
-            install_require(&resource, (&manifest, bundle))?;
+            let loaded = install_require(&resource, (&manifest, bundle), name)?;
             let scripts = manifest
                 .scripts
                 .iter()
@@ -478,7 +486,17 @@ impl Runtime {
                     .files
                     .get(path)
                     .ok_or_else(|| mlua::Error::runtime(format!("missing script {path}")))?;
-                crate::classes::exec(&resource, bytes, &format!("@{name}/{path}"))?;
+                // An earlier script required it: it ran then, and does not run again.
+                if loaded.contains_key(path.as_str())? {
+                    continue;
+                }
+                loaded.set(path.as_str(), true)?;
+                crate::classes::exec(
+                    &resource,
+                    bytes,
+                    (&format!("@{name}/{path}"), path),
+                    &loaded,
+                )?;
             }
             let warnings = crate::ingame::server::finish(&resource, name)?;
             let mut state = resource
@@ -674,8 +692,16 @@ impl Drop for Runtime {
     }
 }
 
-/// `require(name)`: one of the resource's scripts, run once; what it returned.
-fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> mlua::Result<()> {
+/// `require(name)`: one of the resource's scripts, run once; what it returned. Returns the table
+/// of the scripts that ran (or are running), by path, with what each returned (`true` for
+/// nothing): the resource's start runs its `scripts` through it too, so a script that an earlier
+/// one required does not run again, and requiring a script that already ran gives its value, as
+/// Lua's `package.loaded` does.
+fn install_require(
+    resource: &Resource,
+    input: (&Manifest, &CachedResource),
+    name: &str,
+) -> mlua::Result<Table> {
     let files: BTreeMap<String, Vec<u8>> = input
         .0
         .scripts
@@ -683,6 +709,8 @@ fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> 
         .filter_map(|path| input.1.files.get(path).map(|b| (path.clone(), b.clone())))
         .collect();
     let cache = resource.vm.lua.create_table()?;
+    let loaded = cache.clone();
+    let owner = name.to_owned();
     resource.vm.lua.globals().set(
         "require",
         resource.vm.lua.create_function(move |lua, name: String| {
@@ -701,7 +729,7 @@ fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> 
             let result = lua
                 .load(bytes)
                 .set_mode(mlua::ChunkMode::Text)
-                .set_name(format!("@{path}"))
+                .set_name(format!("@{owner}/{path}"))
                 .eval::<Value>();
             match result {
                 Ok(Value::Nil) => Ok(Value::Boolean(true)),
@@ -715,7 +743,8 @@ fn install_require(resource: &Resource, input: (&Manifest, &CachedResource)) -> 
                 }
             }
         })?,
-    )
+    )?;
+    Ok(loaded)
 }
 
 #[cfg(test)]

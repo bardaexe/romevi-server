@@ -961,6 +961,13 @@ impl Host {
                             self.player_command(player, &format!("/{line}"));
                         }
                     }
+                    // What a command's handler returned: the console prints it, a player's
+                    // goes to `Command.OnReply`. A player who left has nobody to tell.
+                    Outbound::Reply { player, text, .. } => {
+                        if player == 0 || self.players.contains_key(&player) {
+                            self.reply(player, &text);
+                        }
+                    }
                     Outbound::Log { resource, message } => {
                         info!("script", "{resource} · {message}");
                         #[cfg(test)]

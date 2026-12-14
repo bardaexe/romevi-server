@@ -47,6 +47,8 @@ pub(crate) const INWARD: &str = "romevi.inward";
 pub(crate) const THREADS: usize = 128;
 /// The most events waiting for the next tick.
 const EMITTED: usize = 256;
+/// The most bytes of a command's answer (what its handler returned); the rest is cut.
+const REPLY: usize = 2048;
 /// `Server.OnTick` fires at most 100 times a second.
 const TICK: Duration = Duration::from_millis(10);
 
@@ -532,6 +534,27 @@ fn server(resource: &Resource, p: &Table, context: &Context) -> mlua::Result<()>
     )?;
     let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
     p.set(
+        "reply",
+        lua.create_function(move |_, (player, text): (u64, mlua::String)| {
+            let text = text.to_string_lossy();
+            let mut end = text.len().min(REPLY);
+            while !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            let mut state = lock(&state)?;
+            if state.outgoing.len() >= 256 {
+                return Ok(false);
+            }
+            state.outgoing.push_back(Outbound::Reply {
+                resource: owner.clone(),
+                player,
+                text: text[..end].to_owned(),
+            });
+            Ok(true)
+        })?,
+    )?;
+    let (state, owner) = (Arc::clone(&resource.state), context.name.to_owned());
+    p.set(
         "runCommand",
         lua.create_function(move |_, line: String| {
             let line = line.trim().trim_start_matches('/');
@@ -692,13 +715,31 @@ fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
 /// Run a script's top level as a thread. It may wait with `Thread.Wait` and `promise:Await`
 /// (1.9): it goes on from the next tick while the resource's next script starts. Any other yield
 /// at the top level is an error.
-pub(crate) fn exec(resource: &Resource, bytes: &[u8], name: &str) -> mlua::Result<()> {
+pub(crate) fn exec(
+    resource: &Resource,
+    bytes: &[u8],
+    (name, path): (&str, &str),
+    loaded: &Table,
+) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
-    let function = lua
+    let chunk = lua
         .load(bytes)
         .set_mode(mlua::ChunkMode::Text)
         .set_name(name)
         .into_function()?;
+    // What the script returns is kept for `require` (`loaded`, by path), also when its top level
+    // waits first: the wrapper is Lua, so it goes on when the script does. Its chunk's name
+    // starts with `=api/`, so errors and tracebacks leave it out.
+    let function: Function = lua
+        .load(
+            "local loaded, path, chunk = ...
+             return function()
+                 local value = chunk()
+                 if value ~= nil then loaded[path] = value end
+             end",
+        )
+        .set_name("=api/scripts")
+        .call((loaded.clone(), path, chunk))?;
     let thread = lua.create_thread(function)?;
     waitable(lua, &thread)?;
     let values = resource.vm.resume(&thread, MultiValue::new())?;

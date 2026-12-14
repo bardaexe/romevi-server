@@ -25,9 +25,9 @@ impl Runtime {
         if raw.len() > 4096 {
             return Err(mlua::Error::runtime("command length limit"));
         }
-        let mut words = raw.split_whitespace();
-        let name = words.next().unwrap_or_default().trim_start_matches('/');
-        let words: Vec<_> = words.collect();
+        let line = raw.trim_start();
+        let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let name = name.trim_start_matches('/');
         let mut quiet = None;
         for (owner, resource) in &self.resources {
             let (command, spec, players) = {
@@ -50,10 +50,10 @@ impl Runtime {
             // A described command gets its words checked, and its options apart.
             let parsed = match &spec {
                 Some(spec) => spec
-                    .parse(name, &words, |id| players.contains(&id))
+                    .parse(name, rest, |id| players.contains(&id))
                     .map_err(mlua::Error::runtime)?,
                 None => crate::Parsed {
-                    args: words.iter().map(|w| (*w).to_owned()).collect(),
+                    args: rest.split_whitespace().map(str::to_owned).collect(),
                     options: Default::default(),
                 },
             };

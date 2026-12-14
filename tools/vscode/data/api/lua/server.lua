@@ -23,24 +23,24 @@
 
 ---One `--option` of a command.
 ---@class CommandFlag
----@field name string
----@field value? string What follows it (`--reason <text>`); none for a plain flag.
----@field help? string
+---@field name string 1 to 32 letters, digits, `_` or `-`.
+---@field value? string What follows it, named for the usage (`--reason <word>`): one word, as the name. None for a plain flag.
+---@field help? string One line, at most 200 characters.
 
 ---What `Command.Register` takes about a command.
 ---@class CommandOptions
 ---@field restricted? boolean Only for those allowed `command.<name>` (admins are). False if left out.
----@field help? string What it does, for `help` and the console.
----@field params? CommandParam[] Its arguments, in order.
----@field options? CommandFlag[] Its `--options`.
+---@field help? string What it does, for `help` and the console: one line, at most 200 characters.
+---@field params? CommandParam[] Its arguments, in order: at most 16, required ones first.
+---@field options? CommandFlag[] Its `--options`: at most 16.
 
 ---One argument of a command.
 ---@class CommandParam
----@field name string
----@field type? 'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text' `'string'` if left out; `'text'` is the rest of the line, last only. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run.
+---@field name string 1 to 32 letters, digits, `_` or `-`.
+---@field type? 'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text' `'string'` (one word) if left out. `'text'` is the rest of the line from its first word, as typed, spaces and `--` words included, so it comes last and the options go before it. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run.
 ---@field optional? boolean
----@field choices? string[] The only words it takes.
----@field help? string
+---@field choices? string[] The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`.
+---@field help? string One line, at most 200 characters.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -269,6 +269,11 @@ function Bucket_methods:Close() end
 ---@class romevi.class.Bucket
 Bucket = {}
 
+---Whether a value is a `Bucket`.
+---@param value any Anything.
+---@return boolean
+function Bucket.Is(value) end
+
 ---The bucket with this number.
 ---
 ---Always an object, the same one for a number: a bucket needs no creating.
@@ -294,12 +299,24 @@ Command = {}
 
 ---Adds a command the console and players can run.
 ---
----One word, up to 64 bytes; at most 64 per resource. The handler runs as a thread: `player` is the
----player who ran it, or nil for the console and for resources; `args` the words after the name;
----`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage
----before the handler runs.
----@param name string
----@param handler fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)
+---The name is one word of up to 64 bytes, without spaces; a resource registers at most 64
+---commands. The handler runs as a thread: `player` is the player who ran it, or nil for the
+---console and for resources; `args` the words after the name, as the params convert them (a
+---`'text'` param is the rest of the line); `raw` the whole line; `options` the `--options` given.
+---Wrong input is refused with the usage before the handler runs.
+---
+---What the handler returns is its answer to whoever ran the command, also after it waited: a
+---string, a number, or a value that `tostring` writes (an object, a vector). A player's answer goes
+---to `Command.OnReply`, so a chat resource shows it; the console's, and a resource's
+---(`Command.Run`), is printed on the server console. Nil or `''` answers nothing; up to 2048 bytes
+---go, the rest is cut. Returning anything else (a boolean, a plain table) is an error.
+---
+---The options' limits: `help` is one line of at most 200 characters, and so is each param's and
+---option's `help`; at most 16 params and 16 options; a param's or option's name, and an option's
+---`value`, is 1 to 32 letters, digits, `_` or `-`; a param has at most 32 `choices`, each such a
+---word. Required params come before optional ones, and a `'text'` param comes last.
+---@param name string One word, up to 64 bytes.
+---@param handler fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>): any What it returns answers whoever ran the command.
 ---@param options? CommandOptions
 function Command.Register(name, handler, options) end
 
@@ -313,7 +330,8 @@ function Command.Run(line) end
 ---A command a player ran has something to tell them.
 ---
 ---The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to
----a player come here, so that a chat resource can show them in its page.
+---a player (what its handler returned) come here, so that a chat resource can show them in its
+---page.
 ---@param fn fun(player: Player, text: string) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Command.OnReply(fn) end
@@ -432,6 +450,11 @@ function Door_methods:Remove() end
 ---@class romevi.class.Door
 Door = {}
 
+---Whether a value is a `Door`.
+---@param value any Anything.
+---@return boolean
+function Door.Is(value) end
+
 ---Puts the map's door of this model at this place under the server's lock.
 ---
 ---The door starts unlocked. Adding a name again moves that door, and unlocks it. Raises when the
@@ -547,6 +570,13 @@ function Entity_methods:SetLifetime(mode) end
 ---What vehicles, peds, objects and pickups have in common.
 ---@class romevi.class.Entity
 Entity = {}
+
+---Whether a value is an entity: a `Vehicle`, `Ped`, `Object` or `Pickup`.
+---
+---A `Player` is not an entity: `Entity.Is(player)` is false.
+---@param value any Anything.
+---@return boolean
+function Entity.Is(value) end
 
 ---The entity with this id, as an object of its own class.
 ---@param id integer An entity's id: 1048576 and up.
@@ -729,6 +759,13 @@ function Http.Request(options) end
 ---`Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or
 ---network: those are the server's. A run that never calls `Thread.Wait` is stopped.
 ---
+---Two more things are there, the resource's own. An in-game function that the server script keeps
+---in a global (`Draw = InGameFunction(function() ... end)`, not `local`) has that global's name in
+---every game, as a plain function: another in-game function of the resource calls it there
+---(`Draw()`), in its own run, with any Lua values, and gets what it returns. And a global that one
+---of the resource's in-game functions sets in a game is there for its other functions in that game.
+---Neither reaches the server or another resource.
+---
 ---Arguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,
 ---`Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's
 ---handle for it, ready for natives (a player as their ped there), or as nil when the game does not
@@ -758,6 +795,11 @@ function InGameFunction_methods:RunForAll(...) end
 ---@class romevi.class.InGameFunction
 ---@overload fun(fn: function): InGameFunction
 InGameFunction = {}
+
+---Whether a value is an `InGameFunction`.
+---@param value any Anything.
+---@return boolean
+function InGameFunction.Is(value) end
 
 ---Values as JSON text, and back.
 ---@class Json
@@ -914,6 +956,11 @@ function Object_methods:SetFrozen(on) end
 ---A shared object: a prop every game shows in the same place.
 ---@class romevi.class.Object
 Object = {}
+
+---Whether a value is an `Object`; a `Pickup` is one too.
+---@param value any Anything.
+---@return boolean
+function Object.Is(value) end
 
 ---A new object, exactly there.
 ---
@@ -1125,6 +1172,13 @@ function Ped_methods:GetTask() end
 ---@class romevi.class.Ped
 Ped = {}
 
+---Whether a value is a `Ped`.
+---
+---What tells a ped from a player where either can come, such as `death.killer` in `Player.OnDied`.
+---@param value any Anything.
+---@return boolean
+function Ped.Is(value) end
+
 ---A new ped with all its health.
 ---
 ---Raises when the server or the resource is at its entity limit, or the place is off the map.
@@ -1194,6 +1248,11 @@ function Pickup_methods:IsAvailable() end
 ---An object a player takes by walking into it.
 ---@class romevi.class.Pickup
 Pickup = {}
+
+---Whether a value is a `Pickup`.
+---@param value any Anything.
+---@return boolean
+function Pickup.Is(value) end
 
 ---A new pickup.
 ---
@@ -1457,6 +1516,13 @@ function Player_methods:GetProfile(fields) end
 ---@class romevi.class.Player
 Player = {}
 
+---Whether a value is a `Player`.
+---
+---What tells a player from a ped where either can come, such as `death.killer` in `Player.OnDied` or `hit.attacker` in `Player.OnDamaged`. A player's id is a number, not a `Player`: `Player.Is(3)` is false.
+---@param value any Anything.
+---@return boolean
+function Player.Is(value) end
+
 ---The player with this id.
 ---@param id integer The server's id for the player.
 ---@return Player? # Nil when no player of this id is connected.
@@ -1545,6 +1611,11 @@ function Promise_methods:GetState() end
 ---@class romevi.class.Promise
 Promise = {}
 
+---Whether a value is a `Promise`; a `Task` is one too.
+---@param value any Anything.
+---@return boolean
+function Promise.Is(value) end
+
 ---A new pending promise.
 ---@param executor? fun(resolve: fun(...: any), reject: fun(reason: any)) Called at once; an error in it rejects.
 ---@return Promise
@@ -1595,6 +1666,11 @@ function RelationshipGroup_methods:ClearFeeling(other) end
 ---How groups of peds feel about each other.
 ---@class romevi.class.RelationshipGroup
 RelationshipGroup = {}
+
+---Whether a value is a `RelationshipGroup`.
+---@param value any Anything.
+---@return boolean
+function RelationshipGroup.Is(value) end
 
 ---A new group, or the one of that name.
 ---
@@ -1843,6 +1919,11 @@ function Timer_methods:IsActive() end
 ---@class romevi.class.Timer
 Timer = {}
 
+---Whether a value is a `Timer`.
+---@param value any Anything.
+---@return boolean
+function Timer.Is(value) end
+
 ---Calls a function once, after a delay.
 ---@param ms integer Milliseconds, 0 or more.
 ---@param fn function What it calls.
@@ -1905,6 +1986,13 @@ function Vector2_methods:Unpack() end
 ---@overload fun(x: number, y: number): Vector2
 Vector2 = {}
 
+---Whether a value is a `Vector2`.
+---
+---A table with `x` and `y` is not one.
+---@param value any Anything.
+---@return boolean
+function Vector2.Is(value) end
+
 ---3 numbers: x, y, z.
 ---
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
@@ -1958,6 +2046,13 @@ function Vector3_methods:Unpack() end
 ---@class romevi.class.Vector3
 ---@overload fun(x: number, y: number, z: number): Vector3
 Vector3 = {}
+
+---Whether a value is a `Vector3`.
+---
+---A table with `x`, `y` and `z` is not one, though positions take it.
+---@param value any Anything.
+---@return boolean
+function Vector3.Is(value) end
 
 ---4 numbers: x, y, z, w.
 ---
@@ -2013,6 +2108,13 @@ function Vector4_methods:Unpack() end
 ---@class romevi.class.Vector4
 ---@overload fun(x: number, y: number, z: number, w: number): Vector4
 Vector4 = {}
+
+---Whether a value is a `Vector4`.
+---
+---A table with `x`, `y`, `z` and `w` is not one.
+---@param value any Anything.
+---@return boolean
+function Vector4.Is(value) end
 
 ---A shared vehicle.
 ---
@@ -2080,6 +2182,11 @@ function Vehicle_methods:GetOccupant(seat) end
 ---A shared vehicle.
 ---@class romevi.class.Vehicle
 Vehicle = {}
+
+---Whether a value is a `Vehicle`.
+---@param value any Anything.
+---@return boolean
+function Vehicle.Is(value) end
 
 ---A new vehicle.
 ---

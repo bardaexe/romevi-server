@@ -22,28 +22,39 @@ fn with_manifest(name: &str, manifest: &str, script: &str) -> CachedResource {
 }
 
 #[test]
-fn print_is_owned_bounded_and_does_not_run_table_metamethods() {
-    // Given a resource that prints control characters and a hostile table tostring.
+fn print_is_owned_bounded_and_uses_tostring_without_exposing_addresses() {
+    // Given a resource that prints control characters, a table with `__tostring`, a plain table,
+    // a function and a float.
     let mut runtime = Runtime::new();
     // When its actual Lua initializer runs.
     runtime
         .start(&bundle(
             "logger",
             r#"
-        local value=setmetatable({}, {__tostring=function() error('must not execute') end})
-        print('hello\nworld', value, 42)
+        local value=setmetatable({}, {__tostring=function() return 'shown\nhere' end})
+        print('hello\nworld', value, {}, print, 42, 2.0)
         print(string.rep('x', 4000))
     "#,
         ))
         .unwrap();
-    // Then output is attributed, single-line and bounded without exposing addresses.
+    // Then output is attributed, single-line and bounded, and no address is written.
     let events = runtime.drain();
     assert!(
-        matches!(&events[0],Outbound::Log{resource,message} if resource=="logger"&&message=="hello world <table> 42")
+        matches!(&events[0],Outbound::Log{resource,message} if resource=="logger"&&message=="hello world shown here <table> <function> 42 2.0"),
+        "{events:?}"
     );
     assert!(
         matches!(&events[1],Outbound::Log{resource,message} if resource=="logger"&&message.len()==2048)
     );
+    // A `__tostring` that fails is the script's own error, raised where it printed.
+    let error = Runtime::new()
+        .start(&bundle(
+            "broken",
+            "print(setmetatable({}, {__tostring=function() error('no text') end}))",
+        ))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("no text"), "{error}");
 }
 
 #[test]

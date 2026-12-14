@@ -1,11 +1,16 @@
 //! Resource print output shares the bounded runtime queue, never process stdout.
 use crate::runtime::{Outbound, Resource};
-use mlua::{MultiValue, Value};
+use mlua::{Function, MultiValue, Value};
 use std::sync::Arc;
 
 pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
     let owner = name.to_owned();
     let state = Arc::clone(&resource.state);
+    // Lua's own `tostring`, as the sandbox has it, taken now so that a script that assigns the
+    // global does not change `print`. A value with `__tostring` (an object, a vector) is written
+    // as it gives it (`Player 3 (Ana)`), and a float as Lua writes it (`2.0`). A plain table, a
+    // function or a thread stays `<table>`, `<function>`, `<thread>`: no address reaches the log.
+    let tostring: Function = resource.vm.lua.globals().get("tostring")?;
     resource.vm.lua.globals().set(
         "print",
         resource
@@ -17,17 +22,26 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
                     if !message.is_empty() {
                         message.push(' ');
                     }
+                    let shown = |value: Value| -> mlua::Result<String> {
+                        Ok(tostring.call::<mlua::String>(value)?.to_string_lossy())
+                    };
                     let text = match value {
                         Value::Nil => "nil".into(),
                         Value::Boolean(v) => v.to_string(),
                         Value::Integer(v) => v.to_string(),
-                        Value::Number(v) => v.to_string(),
                         Value::String(v) => v.to_string_lossy(),
+                        number @ Value::Number(_) => shown(number)?,
+                        Value::Table(table)
+                            if table.metatable().is_some_and(|meta| {
+                                meta.contains_key("__tostring").unwrap_or(false)
+                            }) =>
+                        {
+                            shown(Value::Table(table))?
+                        }
                         Value::Table(_) => "<table>".into(),
                         Value::Function(_) => "<function>".into(),
                         Value::Thread(_) => "<thread>".into(),
-                        Value::UserData(_) => "<userdata>".into(),
-                        Value::LightUserData(_) => "<userdata>".into(),
+                        Value::UserData(_) | Value::LightUserData(_) => "<userdata>".into(),
                         Value::Error(_) => "<error>".into(),
                         Value::Other(_) => "<value>".into(),
                     };

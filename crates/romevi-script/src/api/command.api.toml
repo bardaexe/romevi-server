@@ -7,14 +7,26 @@ summary = "Commands the console and players run."
 name = "Register"
 summary = "Adds a command the console and players can run."
 description = """
-One word, up to 64 bytes; at most 64 per resource. The handler runs as a thread: `player` is the
-player who ran it, or nil for the console and for resources; `args` the words after the name;
-`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage
-before the handler runs.
+The name is one word of up to 64 bytes, without spaces; a resource registers at most 64
+commands. The handler runs as a thread: `player` is the player who ran it, or nil for the
+console and for resources; `args` the words after the name, as the params convert them (a
+`'text'` param is the rest of the line); `raw` the whole line; `options` the `--options` given.
+Wrong input is refused with the usage before the handler runs.
+
+What the handler returns is its answer to whoever ran the command, also after it waited: a
+string, a number, or a value that `tostring` writes (an object, a vector). A player's answer goes
+to `Command.OnReply`, so a chat resource shows it; the console's, and a resource's
+(`Command.Run`), is printed on the server console. Nil or `''` answers nothing; up to 2048 bytes
+go, the rest is cut. Returning anything else (a boolean, a plain table) is an error.
+
+The options' limits: `help` is one line of at most 200 characters, and so is each param's and
+option's `help`; at most 16 params and 16 options; a param's or option's name, and an option's
+`value`, is 1 to 32 letters, digits, `_` or `-`; a param has at most 32 `choices`, each such a
+word. Required params come before optional ones, and a `'text'` param comes last.
 """
 params = [
-  { name = "name", type = "string" },
-  { name = "handler", type = "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)" },
+  { name = "name", type = "string", doc = "One word, up to 64 bytes." },
+  { name = "handler", type = "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>): any", doc = "What it returns answers whoever ran the command." },
   { name = "options", type = "CommandOptions", optional = true },
 ]
 
@@ -30,7 +42,8 @@ name = "OnReply"
 summary = "A command a player ran has something to tell them."
 description = """
 The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to
-a player come here, so that a chat resource can show them in its page.
+a player (what its handler returned) come here, so that a chat resource can show them in its
+page.
 """
 asks = false
 args = [
@@ -43,27 +56,27 @@ name = "CommandOptions"
 summary = "What `Command.Register` takes about a command."
 fields = [
   { name = "restricted", type = "boolean", optional = true, doc = "Only for those allowed `command.<name>` (admins are). False if left out." },
-  { name = "help", type = "string", optional = true, doc = "What it does, for `help` and the console." },
-  { name = "params", type = "CommandParam[]", optional = true, doc = "Its arguments, in order." },
-  { name = "options", type = "CommandFlag[]", optional = true, doc = "Its `--options`." },
+  { name = "help", type = "string", optional = true, doc = "What it does, for `help` and the console: one line, at most 200 characters." },
+  { name = "params", type = "CommandParam[]", optional = true, doc = "Its arguments, in order: at most 16, required ones first." },
+  { name = "options", type = "CommandFlag[]", optional = true, doc = "Its `--options`: at most 16." },
 ]
 
 [[shape]]
 name = "CommandParam"
 summary = "One argument of a command."
 fields = [
-  { name = "name", type = "string" },
-  { name = "type", type = "'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text'", optional = true, doc = "`'string'` if left out; `'text'` is the rest of the line, last only. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run." },
+  { name = "name", type = "string", doc = "1 to 32 letters, digits, `_` or `-`." },
+  { name = "type", type = "'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text'", optional = true, doc = "`'string'` (one word) if left out. `'text'` is the rest of the line from its first word, as typed, spaces and `--` words included, so it comes last and the options go before it. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run." },
   { name = "optional", type = "boolean", optional = true },
-  { name = "choices", type = "string[]", optional = true, doc = "The only words it takes." },
-  { name = "help", type = "string", optional = true },
+  { name = "choices", type = "string[]", optional = true, doc = "The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`." },
+  { name = "help", type = "string", optional = true, doc = "One line, at most 200 characters." },
 ]
 
 [[shape]]
 name = "CommandFlag"
 summary = "One `--option` of a command."
 fields = [
-  { name = "name", type = "string" },
-  { name = "value", type = "string", optional = true, doc = "What follows it (`--reason <text>`); none for a plain flag." },
-  { name = "help", type = "string", optional = true },
+  { name = "name", type = "string", doc = "1 to 32 letters, digits, `_` or `-`." },
+  { name = "value", type = "string", optional = true, doc = "What follows it, named for the usage (`--reason <word>`): one word, as the name. None for a plain flag." },
+  { name = "help", type = "string", optional = true, doc = "One line, at most 200 characters." },
 ]

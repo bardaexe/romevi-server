@@ -90,6 +90,26 @@ pub struct Parsed {
     pub options: BTreeMap<String, Option<String>>,
 }
 
+/// The words of `line`, each with the byte where it starts.
+fn words_at(line: &str) -> Vec<(usize, &str)> {
+    let mut words = Vec::new();
+    let mut start = None;
+    for (at, ch) in line.char_indices() {
+        match (ch.is_whitespace(), start) {
+            (true, Some(from)) => {
+                words.push((from, &line[from..at]));
+                start = None;
+            }
+            (false, None) => start = Some(at),
+            _ => {}
+        }
+    }
+    if let Some(from) = start {
+        words.push((from, &line[from..]));
+    }
+    words
+}
+
 fn word(name: &str) -> bool {
     (1..=32).contains(&name.len())
         && name
@@ -178,23 +198,35 @@ impl CommandSpec {
         text
     }
 
-    /// Takes the options out and checks the arguments against the params.
+    /// Takes the options out and checks the arguments against the params. `line` is what
+    /// follows the command's name. A `'text'` param is the rest of the line from its first word,
+    /// spaces and `--` words included, so the options come before it.
     pub fn parse(
         &self,
         name: &str,
-        words: &[&str],
+        line: &str,
         is_player: impl Fn(u64) -> bool,
     ) -> Result<Parsed, String> {
         let usage = || format!("usage: {}", self.usage(name));
+        let words = words_at(line);
+        let text = self
+            .params
+            .last()
+            .filter(|p| p.kind == ParamKind::Text)
+            .map(|_| self.params.len() - 1);
         let mut parsed = Parsed::default();
         let mut index = 0;
         while index < words.len() {
-            let word = words[index];
+            let (at, word) = words[index];
             index += 1;
             let Some(body) = word
                 .strip_prefix("--")
                 .filter(|b| !b.is_empty() && !self.options.is_empty())
             else {
+                if text == Some(parsed.args.len()) {
+                    parsed.args.push(line[at..].trim_end().to_owned());
+                    break;
+                }
                 parsed.args.push(word.to_owned());
                 continue;
             };
@@ -212,7 +244,7 @@ impl CommandSpec {
                 (None, Some(_)) => return Err(format!("--{key} takes no value; {}", usage())),
                 (Some(_), Some(value)) => Some(value.to_owned()),
                 (Some(what), None) => {
-                    let value = words
+                    let (_, value) = words
                         .get(index)
                         .ok_or_else(|| format!("--{key} needs a {what}; {}", usage()))?;
                     index += 1;
@@ -226,11 +258,7 @@ impl CommandSpec {
             let missing = &self.params[parsed.args.len()];
             return Err(format!("missing {}; {}", missing.name, usage()));
         }
-        let rest = self
-            .params
-            .last()
-            .is_some_and(|p| p.kind == ParamKind::Text);
-        if !rest && parsed.args.len() > self.params.len() {
+        if parsed.args.len() > self.params.len() {
             return Err(format!("too many arguments; {}", usage()));
         }
         for (param, arg) in self.params.iter().zip(&parsed.args) {
@@ -320,31 +348,57 @@ mod tests {
         let spec = heal();
         let online = |id| id == 3;
         let parsed = spec
-            .parse("heal", &["3", "--silent", "50", "--reason", "fell"], online)
+            .parse("heal", "3 --silent  50 --reason fell", online)
             .unwrap();
         assert_eq!(parsed.args, ["3", "50"]);
         assert_eq!(parsed.options.get("silent"), Some(&None));
         assert_eq!(parsed.options.get("reason"), Some(&Some("fell".into())));
         assert_eq!(
-            spec.parse("heal", &["3", "--reason=a"], online)
-                .unwrap()
-                .options["reason"]
-                .as_deref(),
+            spec.parse("heal", "3 --reason=a", online).unwrap().options["reason"].as_deref(),
             Some("a")
         );
-        for (words, error) in [
-            (&[][..], "missing player"),
-            (&["9"][..], "player must be a connected player's id"),
-            (&["3", "lots"][..], "amount must be a number"),
-            (&["3", "1", "2"][..], "too many arguments"),
-            (&["3", "--loud"][..], "unknown option --loud"),
-            (&["3", "--silent=yes"][..], "--silent takes no value"),
-            (&["3", "--reason"][..], "--reason needs a text"),
+        for (line, error) in [
+            ("", "missing player"),
+            ("9", "player must be a connected player's id"),
+            ("3 lots", "amount must be a number"),
+            ("3 1 2", "too many arguments"),
+            ("3 --loud", "unknown option --loud"),
+            ("3 --silent=yes", "--silent takes no value"),
+            ("3 --reason", "--reason needs a text"),
         ] {
-            let refused = spec.parse("heal", words, online).unwrap_err();
+            let refused = spec.parse("heal", line, online).unwrap_err();
             assert!(refused.starts_with(error), "{refused}");
             assert!(refused.ends_with(&spec.usage("heal")), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_text_param_is_the_rest_of_the_line() {
+        let mut spec = heal();
+        spec.params[1] = CommandParam {
+            name: "message".into(),
+            help: None,
+            kind: ParamKind::Text,
+            optional: true,
+            choices: vec![],
+        };
+        let online = |id| id == 3;
+        let parsed = spec
+            .parse(
+                "heal",
+                " 3 --silent   you  fell --reason off a roof  ",
+                online,
+            )
+            .unwrap();
+        // Spaces and `--` words are the text's own once it started.
+        assert_eq!(parsed.args, ["3", "you  fell --reason off a roof"]);
+        assert_eq!(parsed.options.len(), 1);
+        assert_eq!(parsed.options.get("silent"), Some(&None));
+        assert_eq!(spec.parse("heal", "3", online).unwrap().args, ["3"]);
+        assert_eq!(
+            spec.parse("heal", "3 one", online).unwrap().args,
+            ["3", "one"]
+        );
     }
 
     #[test]

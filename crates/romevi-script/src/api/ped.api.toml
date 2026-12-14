@@ -14,6 +14,13 @@ else's, `'bucket'` when its target is in another routing bucket.
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `Ped`."
+description = "What tells a ped from a player where either can come, such as `death.killer` in `Player.OnDied`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Create"
 summary = "A new ped with all its health."
 description = """

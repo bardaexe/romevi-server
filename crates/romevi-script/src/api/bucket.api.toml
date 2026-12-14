@@ -21,6 +21,12 @@ Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `Bucket`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Get"
 summary = "The bucket with this number."
 description = "Always an object, the same one for a number: a bucket needs no creating."

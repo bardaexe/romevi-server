@@ -17,6 +17,13 @@ A `Player` is also accepted wherever an entity of their game is wanted: there is
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `Player`."
+description = "What tells a player from a ped where either can come, such as `death.killer` in `Player.OnDied` or `hit.attacker` in `Player.OnDamaged`. A player's id is a number, not a `Player`: `Player.Is(3)` is false."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Get"
 summary = "The player with this id."
 params = [{ name = "id", type = "integer", doc = "The server's id for the player." }]

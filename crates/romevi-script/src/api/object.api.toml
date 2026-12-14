@@ -10,6 +10,12 @@ exactly where the server put it. A `Pickup` is an `Object` too.
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is an `Object`; a `Pickup` is one too."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Create"
 summary = "A new object, exactly there."
 description = """

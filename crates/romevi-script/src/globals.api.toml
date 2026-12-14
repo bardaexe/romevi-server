@@ -6,9 +6,11 @@ name = "print"
 sides = ["server", "ingame"]
 summary = "Writes its arguments to the log, after the resource's name."
 description = """
-The values are joined with spaces. Text, numbers, booleans and `nil` are written as they are; a
-table, a function or a thread is written as `<table>`, `<function>` or `<thread>`. Use
-`Json.Encode` to see what a table holds.
+The values are joined with spaces, each written as `tostring` writes it: an object as its class
+says (`print(player)` gives `Player 3 (Ana)`, a vector `Vector3(1.0, 2.0, 3.0)`), any table with
+`__tostring` as that gives it, and text, numbers, booleans and `nil` as they are. A table without
+`__tostring`, a function or a thread is written as `<table>`, `<function>` or `<thread>`: use
+`Json.Encode` to see what a table holds. A line is at most 2048 bytes.
 
 On the server it goes to the server's console. In an in-game function it goes to the log of the
 player's game, not to the server: use `Server.Report` to tell the server something."""
@@ -20,9 +22,10 @@ sides = ["server"]
 summary = "Runs another of the resource's scripts once and gives what it returns."
 description = """
 `require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the same file. Only the
-scripts the manifest lists in `scripts` can be required. The file runs the first time it is
-required; later calls give the same value without running it again. A script that returns
-nothing gives `true`."""
+scripts the manifest lists in `scripts` can be required. Each runs once: the first time it is
+required, or in its turn in `scripts` if nothing required it first. Later calls give what it
+returned without running it again, so a script that `scripts` lists and another requires runs
+once, wherever it comes in the list. A script that returns nothing gives `true`."""
 params = [{ name = "name", type = "string", doc = "The script, as a module name (`lib.util`) or its path (`lib/util.lua`)." }]
 returns = [{ type = "any", doc = "What the script returned, or `true`." }]
 see = ["ref:manifest/scripts"]

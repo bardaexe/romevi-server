@@ -14,6 +14,13 @@ In the game it runs as a thread and sees only the in-game API: `Native`, `Thread
 `Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or
 network: those are the server's. A run that never calls `Thread.Wait` is stopped.
 
+Two more things are there, the resource's own. An in-game function that the server script keeps
+in a global (`Draw = InGameFunction(function() ... end)`, not `local`) has that global's name in
+every game, as a plain function: another in-game function of the resource calls it there
+(`Draw()`), in its own run, with any Lua values, and gets what it returns. And a global that one
+of the resource's in-game functions sets in a game is there for its other functions in that game.
+Neither reaches the server or another resource.
+
 Arguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,
 `Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's
 handle for it, ready for natives (a player as their ped there), or as nil when the game does not
@@ -26,6 +33,12 @@ going in one game and 4096 in all.
 summary = "Marks a function of the resource's script as one that runs in players' games."
 params = [{ name = "fn", type = "function", doc = "What runs in the game, with the arguments of `Run`." }]
 returns = [{ type = "InGameFunction" }]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `InGameFunction`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
 
 [[class.method]]
 name = "Run"

@@ -10,6 +10,12 @@ the game's numbers: -1 is the driver's, 0 and up the passengers'.
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `Vehicle`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Create"
 summary = "A new vehicle."
 description = """

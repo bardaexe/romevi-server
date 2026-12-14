@@ -30,7 +30,7 @@
     "events": 39,
     "globals": 2,
     "manifest": 8,
-    "members": 285,
+    "members": 300,
     "natives": 6829,
     "page": 3,
     "principals": 7,
@@ -69,6 +69,36 @@
         }
       ],
       "functions": [
+        {
+          "id": "ref:function/Bucket.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Bucket`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
         {
           "id": "ref:function/Bucket.Get",
           "name": "Get",
@@ -448,21 +478,21 @@
             "server"
           ],
           "summary": "Adds a command the console and players can run.",
-          "description": "One word, up to 64 bytes; at most 64 per resource. The handler runs as a thread: `player` is the\nplayer who ran it, or nil for the console and for resources; `args` the words after the name;\n`raw` the whole line; `options` the `--options` given. Wrong input is refused with the usage\nbefore the handler runs.",
+          "description": "The name is one word of up to 64 bytes, without spaces; a resource registers at most 64\ncommands. The handler runs as a thread: `player` is the player who ran it, or nil for the\nconsole and for resources; `args` the words after the name, as the params convert them (a\n`'text'` param is the rest of the line); `raw` the whole line; `options` the `--options` given.\nWrong input is refused with the usage before the handler runs.\n\nWhat the handler returns is its answer to whoever ran the command, also after it waited: a\nstring, a number, or a value that `tostring` writes (an object, a vector). A player's answer goes\nto `Command.OnReply`, so a chat resource shows it; the console's, and a resource's\n(`Command.Run`), is printed on the server console. Nil or `''` answers nothing; up to 2048 bytes\ngo, the rest is cut. Returning anything else (a boolean, a plain table) is an error.\n\nThe options' limits: `help` is one line of at most 200 characters, and so is each param's and\noption's `help`; at most 16 params and 16 options; a param's or option's name, and an option's\n`value`, is 1 to 32 letters, digits, `_` or `-`; a param has at most 32 `choices`, each such a\nword. Required params come before optional ones, and a `'text'` param comes last.",
           "params": [
             {
               "name": "name",
               "type": "string",
               "optional": false,
               "variadic": false,
-              "doc": ""
+              "doc": "One word, up to 64 bytes."
             },
             {
               "name": "handler",
-              "type": "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>)",
+              "type": "fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>): any",
               "optional": false,
               "variadic": false,
-              "doc": ""
+              "doc": "What it returns answers whoever ran the command."
             },
             {
               "name": "options",
@@ -538,7 +568,7 @@
           ],
           "asks": false,
           "summary": "A command a player ran has something to tell them.",
-          "description": "The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to\na player come here, so that a chat resource can show them in its page.",
+          "description": "The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to\na player (what its handler returned) come here, so that a chat resource can show them in its\npage.",
           "since": null,
           "see": [],
           "examples": [],
@@ -914,6 +944,36 @@
       ],
       "functions": [
         {
+          "id": "ref:function/Door.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Door`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/door.api.toml"
+        },
+        {
           "id": "ref:function/Door.Add",
           "name": "Add",
           "sides": [
@@ -1156,6 +1216,36 @@
         }
       ],
       "functions": [
+        {
+          "id": "ref:function/Entity.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an entity: a `Vehicle`, `Ped`, `Object` or `Pickup`.",
+          "description": "A `Player` is not an entity: `Entity.Is(player)` is false.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
         {
           "id": "ref:function/Entity.Get",
           "name": "Get",
@@ -2257,7 +2347,7 @@
       "extends": null,
       "global": true,
       "summary": "Code of the resource that runs in players' games.",
-      "description": "For what must happen in a player's game frame by frame: a HUD, a marker, a key. Make one only\nwhile the resource loads, at the top of a server script, and only of a function written in the\nresource's scripts: its text is what the games get. The function cannot use a local variable of\nthe server script; one that does is refused when the resource starts, naming the variable, so\npass values as arguments.\n\nIn the game it runs as a thread and sees only the in-game API: `Native`, `Thread.Wait`,\n`Timer.Now`, `Key`, `Nui`, `Server.Report` and `Server.OnMessage`, `Json`, `Hash`, the vectors,\n`Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or\nnetwork: those are the server's. A run that never calls `Thread.Wait` is stopped.\n\nArguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,\n`Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's\nhandle for it, ready for natives (a player as their ped there), or as nil when the game does not\nhave it. A handle does not cross back: one in a result or a report is an error. A resource\ndefines at most 256 in-game functions, of 64 KiB each and 1 MiB together, and has at most 64 runs\ngoing in one game and 4096 in all.",
+      "description": "For what must happen in a player's game frame by frame: a HUD, a marker, a key. Make one only\nwhile the resource loads, at the top of a server script, and only of a function written in the\nresource's scripts: its text is what the games get. The function cannot use a local variable of\nthe server script; one that does is refused when the resource starts, naming the variable, so\npass values as arguments.\n\nIn the game it runs as a thread and sees only the in-game API: `Native`, `Thread.Wait`,\n`Timer.Now`, `Key`, `Nui`, `Server.Report` and `Server.OnMessage`, `Json`, `Hash`, the vectors,\n`Resource.Name`, `print` and Lua's own library. No players, entities, hooks, events, files or\nnetwork: those are the server's. A run that never calls `Thread.Wait` is stopped.\n\nTwo more things are there, the resource's own. An in-game function that the server script keeps\nin a global (`Draw = InGameFunction(function() ... end)`, not `local`) has that global's name in\nevery game, as a plain function: another in-game function of the resource calls it there\n(`Draw()`), in its own run, with any Lua values, and gets what it returns. And a global that one\nof the resource's in-game functions sets in a game is there for its other functions in that game.\nNeither reaches the server or another resource.\n\nArguments and results cross as JSON: tables, strings, numbers, booleans and vectors. A `Player`,\n`Vehicle`, `Ped`, `Object` or `Pickup` given as an argument, at any depth, arrives as that game's\nhandle for it, ready for natives (a player as their ped there), or as nil when the game does not\nhave it. A handle does not cross back: one in a result or a report is an error. A resource\ndefines at most 256 in-game functions, of 64 KiB each and 1 MiB together, and has at most 64 runs\ngoing in one game and 4096 in all.",
       "call": {
         "id": "ref:class/InGameFunction",
         "name": "InGameFunction",
@@ -2290,7 +2380,38 @@
       },
       "operators": [],
       "properties": [],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/InGameFunction.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `InGameFunction`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        }
+      ],
       "methods": [
         {
           "id": "ref:method/InGameFunction:Run",
@@ -2968,6 +3089,36 @@
       "properties": [],
       "functions": [
         {
+          "id": "ref:function/Object.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `Object`; a `Pickup` is one too.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
           "id": "ref:function/Object.Create",
           "name": "Create",
           "sides": [
@@ -3138,6 +3289,36 @@
       "operators": [],
       "properties": [],
       "functions": [
+        {
+          "id": "ref:function/Ped.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Ped`.",
+          "description": "What tells a ped from a player where either can come, such as `death.killer` in `Player.OnDied`.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
         {
           "id": "ref:function/Ped.Create",
           "name": "Create",
@@ -4439,6 +4620,36 @@
       "properties": [],
       "functions": [
         {
+          "id": "ref:function/Pickup.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Pickup`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/pickup.api.toml"
+        },
+        {
           "id": "ref:function/Pickup.Create",
           "name": "Create",
           "sides": [
@@ -4724,6 +4935,36 @@
         }
       ],
       "functions": [
+        {
+          "id": "ref:function/Player.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Player`.",
+          "description": "What tells a player from a ped where either can come, such as `death.killer` in `Player.OnDied` or `hit.attacker` in `Player.OnDamaged`. A player's id is a number, not a `Player`: `Player.Is(3)` is false.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
         {
           "id": "ref:function/Player.Get",
           "name": "Get",
@@ -5871,6 +6112,36 @@
       "properties": [],
       "functions": [
         {
+          "id": "ref:function/Promise.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Promise`; a `Task` is one too.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+        },
+        {
           "id": "ref:function/Promise.New",
           "name": "New",
           "sides": [
@@ -6181,6 +6452,36 @@
         }
       ],
       "functions": [
+        {
+          "id": "ref:function/RelationshipGroup.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `RelationshipGroup`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
+        },
         {
           "id": "ref:function/RelationshipGroup.Create",
           "name": "Create",
@@ -7252,6 +7553,36 @@
       "properties": [],
       "functions": [
         {
+          "id": "ref:function/Timer.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Timer`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        },
+        {
           "id": "ref:function/Timer.After",
           "name": "After",
           "sides": [
@@ -7510,7 +7841,39 @@
           "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
         }
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/Vector2.Is",
+          "name": "Is",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Vector2`.",
+          "description": "A table with `x` and `y` is not one.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
       "methods": [
         {
           "id": "ref:method/Vector2:Length",
@@ -7785,7 +8148,39 @@
           "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
         }
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/Vector3.Is",
+          "name": "Is",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Vector3`.",
+          "description": "A table with `x`, `y` and `z` is not one, though positions take it.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
       "methods": [
         {
           "id": "ref:method/Vector3:Length",
@@ -8140,7 +8535,39 @@
           "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
         }
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "ref:function/Vector4.Is",
+          "name": "Is",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Vector4`.",
+          "description": "A table with `x`, `y`, `z` and `w` is not one.",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vectors.api.toml"
+        }
+      ],
       "methods": [
         {
           "id": "ref:method/Vector4:Length",
@@ -8353,6 +8780,36 @@
       "operators": [],
       "properties": [],
       "functions": [
+        {
+          "id": "ref:function/Vehicle.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Vehicle`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
         {
           "id": "ref:function/Vehicle.Create",
           "name": "Create",
@@ -9432,19 +9889,19 @@
           "name": "name",
           "type": "string",
           "optional": false,
-          "doc": ""
+          "doc": "1 to 32 letters, digits, `_` or `-`."
         },
         {
           "name": "value",
           "type": "string",
           "optional": true,
-          "doc": "What follows it (`--reason <text>`); none for a plain flag."
+          "doc": "What follows it, named for the usage (`--reason <word>`): one word, as the name. None for a plain flag."
         },
         {
           "name": "help",
           "type": "string",
           "optional": true,
-          "doc": ""
+          "doc": "One line, at most 200 characters."
         }
       ],
       "since": null,
@@ -9467,19 +9924,19 @@
           "name": "help",
           "type": "string",
           "optional": true,
-          "doc": "What it does, for `help` and the console."
+          "doc": "What it does, for `help` and the console: one line, at most 200 characters."
         },
         {
           "name": "params",
           "type": "CommandParam[]",
           "optional": true,
-          "doc": "Its arguments, in order."
+          "doc": "Its arguments, in order: at most 16, required ones first."
         },
         {
           "name": "options",
           "type": "CommandFlag[]",
           "optional": true,
-          "doc": "Its `--options`."
+          "doc": "Its `--options`: at most 16."
         }
       ],
       "since": null,
@@ -9496,13 +9953,13 @@
           "name": "name",
           "type": "string",
           "optional": false,
-          "doc": ""
+          "doc": "1 to 32 letters, digits, `_` or `-`."
         },
         {
           "name": "type",
           "type": "'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text'",
           "optional": true,
-          "doc": "`'string'` if left out; `'text'` is the rest of the line, last only. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run."
+          "doc": "`'string'` (one word) if left out. `'text'` is the rest of the line from its first word, as typed, spaces and `--` words included, so it comes last and the options go before it. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run."
         },
         {
           "name": "optional",
@@ -9514,13 +9971,13 @@
           "name": "choices",
           "type": "string[]",
           "optional": true,
-          "doc": "The only words it takes."
+          "doc": "The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`."
         },
         {
           "name": "help",
           "type": "string",
           "optional": true,
-          "doc": ""
+          "doc": "One line, at most 200 characters."
         }
       ],
       "since": null,
@@ -10230,7 +10687,7 @@
         "ingame"
       ],
       "summary": "Writes its arguments to the log, after the resource's name.",
-      "description": "The values are joined with spaces. Text, numbers, booleans and `nil` are written as they are; a\ntable, a function or a thread is written as `<table>`, `<function>` or `<thread>`. Use\n`Json.Encode` to see what a table holds.\n\nOn the server it goes to the server's console. In an in-game function it goes to the log of the\nplayer's game, not to the server: use `Server.Report` to tell the server something.",
+      "description": "The values are joined with spaces, each written as `tostring` writes it: an object as its class\nsays (`print(player)` gives `Player 3 (Ana)`, a vector `Vector3(1.0, 2.0, 3.0)`), any table with\n`__tostring` as that gives it, and text, numbers, booleans and `nil` as they are. A table without\n`__tostring`, a function or a thread is written as `<table>`, `<function>` or `<thread>`: use\n`Json.Encode` to see what a table holds. A line is at most 2048 bytes.\n\nOn the server it goes to the server's console. In an in-game function it goes to the log of the\nplayer's game, not to the server: use `Server.Report` to tell the server something.",
       "params": [
         {
           "name": "...",
@@ -10253,7 +10710,7 @@
         "server"
       ],
       "summary": "Runs another of the resource's scripts once and gives what it returns.",
-      "description": "`require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the same file. Only the\nscripts the manifest lists in `scripts` can be required. The file runs the first time it is\nrequired; later calls give the same value without running it again. A script that returns\nnothing gives `true`.",
+      "description": "`require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the same file. Only the\nscripts the manifest lists in `scripts` can be required. Each runs once: the first time it is\nrequired, or in its turn in `scripts` if nothing required it first. Later calls give what it\nreturned without running it again, so a script that `scripts` lists and another requires runs\nonce, wherever it comes in the list. A script that returns nothing gives `true`.",
       "params": [
         {
           "name": "name",
@@ -11832,8 +12289,8 @@
         "resource"
       ],
       "group": "Resources",
-      "summary": "Starts a resource, or every resource of a `[category]` folder, after the ones before it.",
-      "description": "server.cfg is the only start list: a server with no `ensure` lines starts without resources.",
+      "summary": "Starts a resource, or every resource of a `[category]` folder, after the ones before it; one that is running restarts from its files.",
+      "description": "server.cfg is the only start list: a server with no `ensure` lines starts without resources. At the console, `ensure` of a running resource restarts it, as `restart` does, and starts it when it is not running.",
       "usage": "ensure <resource>",
       "params": [
         {

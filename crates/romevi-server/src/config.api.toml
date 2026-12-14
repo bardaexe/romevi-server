@@ -20,8 +20,8 @@ check = false
 
 [[directive]]
 name = "ensure"
-summary = "Starts a resource, or every resource of a `[category]` folder, after the ones before it."
-description = "server.cfg is the only start list: a server with no `ensure` lines starts without resources."
+summary = "Starts a resource, or every resource of a `[category]` folder, after the ones before it; one that is running restarts from its files."
+description = "server.cfg is the only start list: a server with no `ensure` lines starts without resources. At the console, `ensure` of a running resource restarts it, as `restart` does, and starts it when it is not running."
 args = [{ name = "resource", type = "string", doc = "The resource's folder name, or `[category]`." }]
 example = "ensure chat"
 

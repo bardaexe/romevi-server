@@ -962,6 +962,58 @@ fn a_resource_s_scripts_and_files_stay_on_the_server() {
     }
 }
 
+/// What a command's handler returns is the answer to the player who ran it: a chat resource
+/// hears it in `Command.OnReply`, also when the handler waited first.
+#[test]
+fn what_a_command_returns_reaches_the_player_through_command_on_reply() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "chat",
+        "script 'server.lua'",
+        "Command.OnReply(function(player, text) seen('shown', player.Id, text) end)",
+    );
+    fixture.resource(
+        "tools",
+        "script 'server.lua'",
+        "Command.Register('hi', function(player) return 'hello ' .. player.Name end)
+         Command.Register('slow', function(player) Thread.Wait(0) return player end)
+         Command.Register('none', function() end)",
+    );
+    let mut host = fixture.host(&["chat", "tools"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    let ran = |host: &mut Host, line: &str| {
+        host.player_command(1, line);
+        // The answer leaves the script on one pass and reaches the hook on the next.
+        host.outgoing();
+        host.outgoing();
+        seen_named(host)
+    };
+    assert_eq!(
+        ran(&mut host, "/hi"),
+        [(
+            "shown".to_owned(),
+            vec![serde_json::json!(1), serde_json::json!("hello p1")]
+        )]
+    );
+    assert!(ran(&mut host, "/none").is_empty());
+    host.player_command(1, "/slow");
+    host.outgoing();
+    host.runtime.tick(
+        std::time::Duration::from_secs(1),
+        std::time::Duration::from_millis(100),
+    );
+    host.outgoing();
+    host.outgoing();
+    assert_eq!(
+        seen_named(&mut host),
+        [(
+            "shown".to_owned(),
+            vec![serde_json::json!(1), serde_json::json!("Player 1 (p1)")]
+        )]
+    );
+}
+
 /// A chat resource's server script runs what a player typed as that player, and hears the
 /// answer to show it in its page: no script in the player's game is involved.
 #[test]

@@ -653,3 +653,38 @@ fn the_scripting_api_s_page_and_keys_inside_a_function() {
     assert_eq!(keys, [true, false, false]);
     assert!(world.errors().is_empty());
 }
+
+/// An in-game function the server script keeps in a global is a plain function of that name in
+/// the game: the resource's other in-game functions call it there. A global one of them sets in
+/// the game is there for the others (SCRIPT-API.md 5.2).
+#[test]
+fn in_game_functions_call_each_other_by_their_global_names() {
+    let mut world = World::new(
+        r#"
+        Double = InGameFunction(function(n) return n * 2 end)
+        local Count = InGameFunction(function(n)
+            Seen = (Seen or 0) + 1
+            Thread.Wait(0)
+            return Double(n) + Seen, type(Double)
+        end)
+        local Read = InGameFunction(function()
+            Thread.Wait(0)
+            return Seen
+        end)
+        Thread.Create(function()
+            Result, Kind = Count:Run(1, 20):Await()
+            Later = Read:Run(1):Await()
+        end)
+        "#,
+    );
+    world.frames(16);
+    assert!(world.errors().is_empty());
+    assert_eq!(world.global::<i64>("Result"), 41);
+    assert_eq!(world.global::<String>("Kind"), "function");
+    assert_eq!(world.global::<i64>("Later"), 1);
+    assert!(
+        !world.logs.iter().any(|log| log.contains("warning")),
+        "{:?}",
+        world.logs
+    );
+}

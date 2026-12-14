@@ -564,7 +564,7 @@ pub(crate) fn execute(shared: &Arc<Shared>, line: &str) -> Flow {
     if let Some(command) = builtin(name) {
         if let Err(why) = command
             .spec
-            .parse(command.name, rest, |id| player_here(shared, id))
+            .parse(command.name, &rest.join(" "), |id| player_here(shared, id))
         {
             fail(&why);
             return Flow::Continue;

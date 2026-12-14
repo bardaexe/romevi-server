@@ -10,6 +10,12 @@ when it stops.
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is a `Door`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Add"
 summary = "Puts the map's door of this model at this place under the server's lock."
 description = """

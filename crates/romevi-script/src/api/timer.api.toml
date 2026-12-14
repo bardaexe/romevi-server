@@ -11,6 +11,13 @@ In an in-game function only `Timer.Now` is there.
 """
 
 [[class.function]]
+name = "Is"
+side = "server"
+summary = "Whether a value is a `Timer`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "After"
 side = "server"
 summary = "Calls a function once, after a delay."

@@ -13,6 +13,13 @@ its `Is...` methods false, and anything that would change it returns `false, 'go
 """
 
 [[class.function]]
+name = "Is"
+summary = "Whether a value is an entity: a `Vehicle`, `Ped`, `Object` or `Pickup`."
+description = "A `Player` is not an entity: `Entity.Is(player)` is false."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
 name = "Get"
 summary = "The entity with this id, as an object of its own class."
 params = [{ name = "id", type = "integer", doc = "An entity's id: 1048576 and up." }]

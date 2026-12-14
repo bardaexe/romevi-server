@@ -678,3 +678,219 @@ fn no_part_of_the_api_takes_another_parts_name_on_p() {
     );
     assert!(!printed(&mut runtime).iter().any(|line| line == "never"));
 }
+
+fn ana(runtime: &mut Runtime) {
+    runtime.set_players(&[romevi_script::ScriptPlayer {
+        id: 3,
+        name: "Ana".into(),
+        identifier: None,
+        coords: None,
+        dead: None,
+        admin: true,
+        account: None,
+        health: None,
+    }]);
+}
+
+fn replies(runtime: &mut Runtime) -> Vec<(u64, String)> {
+    runtime
+        .drain()
+        .into_iter()
+        .filter_map(|out| match out {
+            Outbound::Reply { player, text, .. } => Some((player, text)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn what_a_command_returns_answers_whoever_ran_it() {
+    let mut runtime = started(&[(
+        "replies",
+        r#"
+        Command.Register('hello', function(player) return 'hi ' .. (player and player.Name or 'console') end)
+        Command.Register('later', function() Thread.Wait(100) return 42 end)
+        Command.Register('who', function(player) return player end)
+        Command.Register('where', function() return Vector3(1, 2, 3) end)
+        Command.Register('quiet', function() end)
+        Command.Register('empty', function() return '' end)
+        Command.Register('wrong', function() return true end)
+        Command.Register('long', function() return string.rep('x', 3000) end)
+        "#,
+    )]);
+    ana(&mut runtime);
+    runtime.command(3, "hello", false).unwrap();
+    runtime.command(0, "hello", true).unwrap();
+    runtime.command(3, "who", false).unwrap();
+    runtime.command(3, "where", false).unwrap();
+    runtime.command(3, "quiet", false).unwrap();
+    runtime.command(3, "empty", false).unwrap();
+    assert_eq!(
+        replies(&mut runtime),
+        [
+            (3, "hi Ana".to_owned()),
+            (0, "hi console".to_owned()),
+            (3, "Player 3 (Ana)".to_owned()),
+            (3, "Vector3(1.0, 2.0, 3.0)".to_owned()),
+        ]
+    );
+    // After a wait, the answer still goes to who ran it.
+    runtime.command(3, "later", false).unwrap();
+    assert!(replies(&mut runtime).is_empty());
+    tick(&mut runtime, 100);
+    assert_eq!(replies(&mut runtime), [(3, "42".to_owned())]);
+    // Up to 2048 bytes go.
+    runtime.command(0, "long", true).unwrap();
+    assert_eq!(replies(&mut runtime)[0].1.len(), 2048);
+    // Anything else is a mistake, named.
+    let error = runtime.command(3, "wrong", false).unwrap_err().to_string();
+    assert!(
+        error.contains("Command 'wrong': its handler returned a boolean"),
+        "{error}"
+    );
+    clean(&runtime);
+}
+
+/// A runtime whose resources see player 3, Ana, from their first line.
+fn with_ana(name: &str, script: &str) -> Runtime {
+    let mut runtime = Runtime::new();
+    ana(&mut runtime);
+    runtime.start(&bundle(name, script)).unwrap();
+    runtime
+}
+
+#[test]
+fn every_class_tells_its_own_objects() {
+    let mut runtime = with_ana(
+        "kinds",
+        r#"
+        local promise = Promise.New()
+        local timer = Timer.After(1000, function() end)
+        print(Promise.Is(promise), Promise.Is({}), Promise.Is(nil), Promise.Is(3))
+        print(Timer.Is(timer), Timer.Is(promise), Promise.Is(timer))
+        print(Vector3.Is(Vector3(1, 2, 3)), Vector3.Is(Vector2(1, 2)), Vector3.Is({ x = 1, y = 2, z = 3 }))
+        print(Vector2.Is(Vector2(1, 2)), Vector4.Is(Vector4(1, 2, 3, 4)))
+        print(Player.Is(Player.Get(3)), Player.Is(3), Entity.Is(Player.Get(3)))
+        print(Entity.Is(promise), Vehicle.Is(nil), Ped.Is('ped'), Bucket.Is(Bucket.Get(1)))
+        local ok, why = pcall(function() return Server.Is end)
+        print(ok, why)
+        "#,
+    );
+    let log = printed(&mut runtime);
+    assert_eq!(
+        log[..6],
+        [
+            "true false false false",
+            "true false false",
+            "true false false",
+            "true true",
+            "true false false",
+            "false false false true",
+        ]
+    );
+    // A group has no objects, so no `Is`.
+    assert!(
+        log[6].starts_with("false ") && log[6].contains("Server has no 'Is'"),
+        "{}",
+        log[6]
+    );
+    clean(&runtime);
+}
+#[test]
+fn a_text_param_is_the_rest_of_the_line_as_typed() {
+    let mut runtime = started(&[(
+        "say",
+        r#"
+        Command.Register('say', function(player, args, raw, options)
+            print(('[%s] [%s] %s'):format(args[1], args[2], tostring(options.loud)))
+        end, {
+            params = { { name = 'to', type = 'string' }, { name = 'message', type = 'text', optional = true } },
+            options = { { name = 'loud' } },
+        })
+        "#,
+    )]);
+    runtime
+        .command(0, "/say --loud all  hello   there --quiet ", true)
+        .unwrap();
+    runtime.command(0, "say all", true).unwrap();
+    assert_eq!(
+        printed(&mut runtime),
+        ["[all] [hello   there --quiet] true", "[all] [nil] nil"]
+    );
+    clean(&runtime);
+}
+
+#[test]
+fn print_writes_each_value_as_tostring_does() {
+    let mut runtime = with_ana(
+        "printer",
+        r#"
+        local shown = setmetatable({}, { __tostring = function() return 'shown' end })
+        tostring = function() return 'replaced' end
+        print(Vector3(1, 2, 3), shown, 1.5, 2.0, 7, true, nil, 'text')
+        print(Player.Get(3), Player.Get(3) ~= nil)
+        "#,
+    );
+    assert_eq!(
+        printed(&mut runtime),
+        [
+            "Vector3(1.0, 2.0, 3.0) shown 1.5 2.0 7 true nil text",
+            "Player 3 (Ana) true",
+        ]
+    );
+    clean(&runtime);
+}
+
+#[test]
+fn a_listed_script_runs_once_however_it_is_required() {
+    let files = BTreeMap::from([
+        (
+            "manifest.lua".into(),
+            b"scripts { 'main.lua', 'lib/util.lua', 'late.lua' }".to_vec(),
+        ),
+        (
+            "main.lua".into(),
+            br#"
+            local util = require('lib.util')
+            print('main has ' .. util.name .. ' ' .. tostring(util == require('lib/util.lua')))
+            Command.Register('late', function() return require('late').name end)
+            "#
+            .to_vec(),
+        ),
+        (
+            "lib/util.lua".into(),
+            b"print('util ran') return { name = 'util' }".to_vec(),
+        ),
+        (
+            "late.lua".into(),
+            br#"
+            print('late ran')
+            Thread.Wait(10)
+            print('late has ' .. require('lib.util').name)
+            return { name = 'late' }
+            "#
+            .to_vec(),
+        ),
+    ]);
+    let mut runtime = Runtime::new();
+    runtime
+        .start(&CachedResource {
+            info: resource::ResourceInfo {
+                name: "modules".into(),
+                version_hash: resource::cache::version_hash(&files),
+            },
+            files,
+        })
+        .unwrap();
+    // `lib/util.lua` ran when `main.lua` required it, and not again in its turn.
+    assert_eq!(
+        printed(&mut runtime),
+        ["util ran", "main has util true", "late ran"]
+    );
+    tick(&mut runtime, 10);
+    assert_eq!(printed(&mut runtime), ["late has util"]);
+    // A script that ran in its turn, and waited, gives what it returned in the end.
+    runtime.command(0, "late", true).unwrap();
+    assert_eq!(replies(&mut runtime), [(0, "late".to_owned())]);
+    clean(&runtime);
+}

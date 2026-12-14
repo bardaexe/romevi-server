@@ -23,24 +23,24 @@
 
 ---One `--option` of a command.
 ---@class CommandFlag
----@field name string
----@field value? string What follows it (`--reason <text>`); none for a plain flag.
----@field help? string
+---@field name string 1 to 32 letters, digits, `_` or `-`.
+---@field value? string What follows it, named for the usage (`--reason <word>`): one word, as the name. None for a plain flag.
+---@field help? string One line, at most 200 characters.
 
 ---What `Command.Register` takes about a command.
 ---@class CommandOptions
 ---@field restricted? boolean Only for those allowed `command.<name>` (admins are). False if left out.
----@field help? string What it does, for `help` and the console.
----@field params? CommandParam[] Its arguments, in order.
----@field options? CommandFlag[] Its `--options`.
+---@field help? string What it does, for `help` and the console: one line, at most 200 characters.
+---@field params? CommandParam[] Its arguments, in order: at most 16, required ones first.
+---@field options? CommandFlag[] Its `--options`: at most 16.
 
 ---One argument of a command.
 ---@class CommandParam
----@field name string
----@field type? 'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text' `'string'` if left out; `'text'` is the rest of the line, last only. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run.
+---@field name string 1 to 32 letters, digits, `_` or `-`.
+---@field type? 'string'|'number'|'integer'|'player'|'resource'|'boolean'|'text' `'string'` (one word) if left out. `'text'` is the rest of the line from its first word, as typed, spaces and `--` words included, so it comes last and the options go before it. The handler gets a `'number'` or `'integer'` as a number, a `'boolean'` as a boolean and a `'player'` as the player; a word that does not fit is refused with the usage, and the handler does not run.
 ---@field optional? boolean
----@field choices? string[] The only words it takes.
----@field help? string
+---@field choices? string[] The only words it takes: at most 32, each 1 to 32 letters, digits, `_` or `-`.
+---@field help? string One line, at most 200 characters.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -424,6 +424,13 @@ function Vector2_methods:Unpack() end
 ---@overload fun(x: number, y: number): Vector2
 Vector2 = {}
 
+---Whether a value is a `Vector2`.
+---
+---A table with `x` and `y` is not one.
+---@param value any Anything.
+---@return boolean
+function Vector2.Is(value) end
+
 ---3 numbers: x, y, z.
 ---
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
@@ -477,6 +484,13 @@ function Vector3_methods:Unpack() end
 ---@class romevi.class.Vector3
 ---@overload fun(x: number, y: number, z: number): Vector3
 Vector3 = {}
+
+---Whether a value is a `Vector3`.
+---
+---A table with `x`, `y` and `z` is not one, though positions take it.
+---@param value any Anything.
+---@return boolean
+function Vector3.Is(value) end
 
 ---4 numbers: x, y, z, w.
 ---
@@ -532,4 +546,11 @@ function Vector4_methods:Unpack() end
 ---@class romevi.class.Vector4
 ---@overload fun(x: number, y: number, z: number, w: number): Vector4
 Vector4 = {}
+
+---Whether a value is a `Vector4`.
+---
+---A table with `x`, `y`, `z` and `w` is not one.
+---@param value any Anything.
+---@return boolean
+function Vector4.Is(value) end
 
