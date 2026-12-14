@@ -39,7 +39,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// wire: `STATE` names the mode [`MODE`] and every player has the role
 /// [`PLAYER_ROLE`].
 ///
-/// - `JOIN 15 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 15
+/// - `JOIN 16 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 16
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, answered with `STATE`: the roster (who is on the server, by id and name).
 /// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state and the
@@ -53,10 +53,11 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
 ///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
 ///   the same error.
-/// - `INSPECT 15 <key>`: read the roster without taking a seat.
-/// - `RESOURCES`, `FILES`, `FETCH`/`CHUNK` and `EVENT`/`OK`: the resources'
-///   client files (hashed with BLAKE3; server scripts stay private) and events
-///   to the server.
+/// - `INSPECT 16 <key>`: read the roster without taking a seat.
+/// - `RESOURCES`, answered `RESOURCES <count>` and `<name>:<version>` for each running
+///   resource (its version is the hash of its page), and `EVENT romevi:spawned <args>`,
+///   answered `OK`: the game is in the world after a spawn. A resource's scripts stay on the
+///   server; what a game gets of a resource is its page.
 /// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
 ///   ([`resource::ui::UiIndex`]), or `UI 0 -` when it has none.
 /// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
@@ -65,7 +66,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
 ///
 /// What the server sends a player on its own comes over a second connection, the push stream
-/// ([`Connection::listen`]): `LISTEN 15 <token>` with the seat's token, answered `LISTENING`,
+/// ([`Connection::listen`]): `LISTEN 16 <token>` with the seat's token, answered `LISTENING`,
 /// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
 /// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
 /// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes); `PING` when
@@ -107,8 +108,12 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// ([`entity::STREET`]). A door's detail carries its hash in the door system. A roster or a
 /// listing may name up to [`PLAYER_CEILING`] slots (the server's owner sets `max_players`,
 /// [`MAX_PLAYERS`] by default).
-/// Protocols 12, 13 and 14 never shipped: a game and a server talk only when both are 15.
-pub const VERSION: &str = "15";
+/// Protocol 16 (the scripting API) removes client scripts: `FILES`, `FETCH` and `CHUNK` are
+/// gone (a page comes by `UI`/`BLOB`), `EVENT` takes only `romevi:spawned`, the push stream
+/// carries no resource events for games' scripts, and every in-game function runs with the
+/// API's values (the task id's API bit is gone).
+/// Protocols 12, 13, 14 and 15 never shipped: a game and a server talk only when both are 16.
+pub const VERSION: &str = "16";
 pub mod datagram;
 pub mod discovery;
 pub mod natives;

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "15",
+  "protocol": "16",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",

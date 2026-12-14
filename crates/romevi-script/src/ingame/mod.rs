@@ -16,7 +16,7 @@
 //! globals that hold them. Nothing else: no events, no files, no network, nothing of another
 //! resource. What crosses either way is the scripting API's values (5.4).
 //!
-//! The packets are `fn.*` of `romevi_session::packet` (protocol 13).
+//! The packets are `fn.*` of `romevi_session::packet` (added in protocol 13).
 
 pub(crate) mod dump;
 pub mod game;
