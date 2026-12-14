@@ -156,8 +156,8 @@ work is spread over the CPU's cores):
 | 64 | groups of 4 | 22.8 % | 17.1 KB/s |
 | 128 | groups of 4 | 39.0 % | 14.4 KB/s |
 | 128 | all within 100 m | 41.9 % | 21.9 KB/s |
-| 32 | all within 100 m, car parks and full cars | 19.2 % | 20.0 KB/s |
-| 128 | all within 100 m, car parks and full cars | 81.5 % | 21.9 KB/s |
+| 32 | all within 100 m, car parks and full cars | 16.2 % | 19.9 KB/s |
+| 128 | all within 100 m, car parks and full cars | 72.8 % | 22.0 KB/s |
 
 What one player receives levels off near 22 KB/s however many are near. The console's
 `status` shows what synchronisation costs on your own server, and how much of it holds the

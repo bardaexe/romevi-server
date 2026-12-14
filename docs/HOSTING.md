@@ -559,10 +559,10 @@ does, each walking, proposing what "its population" made and reporting what it s
 | 32 | all within 100 m | 640 | 165 µs | 34 µs | 10.6 % | 2.2 % | 3.2 KB/s | 19.9 KB/s | 103 | 101 |
 | 64 | all within 100 m | 1280 | 159 µs | 30 µs | 20.3 % | 3.9 % | 2.8 KB/s | 21.8 KB/s | 108 | 107 |
 | 128 | all within 100 m | 2560 | 164 µs | 31 µs | 41.9 % | 8.0 % | 1.5 KB/s | 21.9 KB/s | 103 | 100 |
-| 8 | all within 100 m, car parks and full cars | 161 | 383 µs | 95 µs | 6.2 % | 1.5 % | 11.6 KB/s | 20.1 KB/s | 275 | 272 |
-| 32 | all within 100 m, car parks and full cars | 642 | 299 µs | 54 µs | 19.2 % | 3.5 % | 6.8 KB/s | 20.0 KB/s | 169 | 169 |
-| 64 | all within 100 m, car parks and full cars | 1281 | 293 µs | 52 µs | 37.5 % | 6.6 % | 6.6 KB/s | 21.8 KB/s | 169 | 164 |
-| 128 | all within 100 m, car parks and full cars | 2561 | 319 µs | 54 µs | 81.5 % | 13.9 % | 3.4 KB/s | 21.9 KB/s | 169 | 166 |
+| 8 | all within 100 m, car parks and full cars | 160 | 340 µs | 88 µs | 5.4 % | 1.4 % | 11.6 KB/s | 20.0 KB/s | 282 | 275 |
+| 32 | all within 100 m, car parks and full cars | 640 | 253 µs | 47 µs | 16.2 % | 3.0 % | 6.5 KB/s | 19.9 KB/s | 175 | 170 |
+| 64 | all within 100 m, car parks and full cars | 1280 | 237 µs | 41 µs | 30.4 % | 5.3 % | 6.6 KB/s | 21.8 KB/s | 169 | 163 |
+| 128 | all within 100 m, car parks and full cars | 2560 | 284 µs | 49 µs | 72.8 % | 12.6 % | 3.4 KB/s | 22.0 KB/s | 169 | 166 |
 
 The last four rows propose parked empty cars and cars with a driver and three passengers instead
 of pedestrians and single cars (measured on 2026-12-14): seated people make a crowd's streets
