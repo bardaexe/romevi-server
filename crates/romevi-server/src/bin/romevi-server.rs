@@ -118,7 +118,6 @@ fn serve(options: ServeOptions) -> Result<()> {
     }
     let world_weather = settings.world_weather;
     let voice_radius = settings.voice_radius;
-    let directory = settings.directory;
     let public_game_port = listen.port();
     let name = settings.hostname.take();
     let mut capacity = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
@@ -208,10 +207,6 @@ fn serve(options: ServeOptions) -> Result<()> {
         profiles.portal()
     );
     server.set_accounts(profiles);
-    if let Some(directory) = directory {
-        server.advertise(directory, public_game_port)?;
-        info!("server", "advertising to the directory at {directory}");
-    }
     if lease.owner.is_none() {
         warn!(
             "admin",

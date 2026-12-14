@@ -143,12 +143,6 @@ takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
 example = "romevi_sk_..."
 
 [[setting]]
-name = "directory_endpoint"
-summary = "A server list to advertise to, besides the portal's."
-takes = "`ip:port`"
-example = "203.0.113.10:30110"
-
-[[setting]]
 name = "world_weather"
 summary = "The weather when the server starts: a weather type's hash."
 takes = "a whole number (a hash)"
@@ -229,6 +223,12 @@ name = "game_files"
 status = "ignored"
 summary = "Skipped with a note: the central host's game downloads were removed; the portal hands them out."
 example = '"files/game"'
+
+[[setting]]
+name = "directory_endpoint"
+status = "ignored"
+summary = "Skipped with a note: advertising to another server list was removed; the portal runs the server list."
+example = '"203.0.113.10:30110"'
 
 [[setting]]
 name = "master_directory"

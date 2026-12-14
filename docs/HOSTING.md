@@ -834,7 +834,6 @@ no other files. The console takes the same commands while the server runs, where
 | `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
 | `set license_key "romevi_sk_..."` | The key from the portal | restart |
-| `set directory_endpoint "ip:port"` | A server list to advertise to | restart |
 | `set world_weather hash` | The weather at start | restart |
 | `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `voice_radius` |
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
@@ -863,7 +862,7 @@ writes starter files, `auth-key` and `profiles` read the account database, `insp
 `--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory` and
 `--blocked-names`: they are gone, and each is the server.cfg command above (`endpoint_add_tcp`,
 `endpoint_add_udp`, `sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
-`set directory_endpoint`, `add_blocked_name`). The central host's `--master-directory`,
+`add_blocked_name`). The central host's `--master-directory`,
 `--launcher-files` and `--game-files`, and the `directory` tool, are gone with no replacement:
 see [Discovery](#discovery).
 
@@ -1424,11 +1423,10 @@ being repaired.
 ## Discovery
 
 The portal runs the server list and hands out the launcher and the game: a licensed server
-is listed there through its license heartbeat. Set `directory_endpoint` to also advertise an
-account-backed server to another directory; the directory verifies the public game endpoint
-before listing it. Every server signs players in with their portal account; characters and
+is listed there through its license heartbeat. Every server signs players in with their portal account; characters and
 each server's economy remain separate.
 
 A server no longer runs a server list for others or hands out downloads. The central host's
 `set master_directory`, `set launcher_files` and `set game_files` lines are ignored with a
-warning (`server.cfg: master_directory was removed ...`); remove them.
+warning (`server.cfg: master_directory was removed ...`), and so is `set directory_endpoint`,
+which advertised to another server list: the portal is the only one. Remove them.

@@ -83,11 +83,10 @@ fn spec(help: &str, params: Vec<CommandParam>) -> CommandSpec {
 }
 
 /// Settings server.cfg holds that only change with a restart.
-pub(crate) const RESTART_SETTINGS: [&str; 5] = [
+pub(crate) const RESTART_SETTINGS: [&str; 4] = [
     "license_key",
     "endpoint_add_tcp",
     "endpoint_add_udp",
-    "directory_endpoint",
     "world_weather",
 ];
 

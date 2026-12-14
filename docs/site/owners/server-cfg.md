@@ -66,7 +66,6 @@ The license key is never printed in the log. Any variable whose name contains `k
 | --- | --- | --- |
 | [`endpoint_add_tcp "ip:port"`](ref:command/endpoint_add_tcp) | Where the server listens for TCP. One only | restart |
 | [`endpoint_add_udp "ip:port"`](ref:command/endpoint_add_udp) | Where it listens for UDP (movement and the shared world). One only; optional | restart |
-| [`set directory_endpoint "ip:port"`](ref:setting/directory_endpoint) | A server list to advertise to, besides the portal's | restart |
 
 ```cfg
 endpoint_add_tcp "0.0.0.0:46060"
@@ -280,6 +279,9 @@ protocol 12. Remove the line.
 (`server.cfg: master_directory was removed (the portal runs the server list and the downloads
 now); remove the line`). They made a server a central host, with a server list for others and
 the launcher's and the game's downloads; the portal does all of that now. Remove the lines.
+
+`set directory_endpoint` is ignored with the same warning. It advertised the server to another
+server list besides the portal's; the portal is the only server list now. Remove the line.
 
 Earlier builds of the program also took options such as `--listen`, `--capacity` or
 `--name`. They are gone: each is a `server.cfg` command above.

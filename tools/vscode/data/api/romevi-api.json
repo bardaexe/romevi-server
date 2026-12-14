@@ -30,7 +30,7 @@
     "events": 40,
     "globals": 2,
     "manifest": 8,
-    "members": 300,
+    "members": 301,
     "natives": 6829,
     "page": 3,
     "principals": 7,
@@ -3029,7 +3029,7 @@
       "extends": null,
       "global": true,
       "summary": "The keys of a player's keyboard and mouse.",
-      "description": "A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,\n`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`\n(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard\nor the game is not in front.\n\nOn the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and\nin the game of each player who joins later. In an in-game function, `Key.IsDown`,\n`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.",
+      "description": "A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,\n`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`\n(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard\nor the game is not in front.\n\nOn the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and\nin the game of each player who joins later; every press and release is reported once, in order.\nIn an in-game function, `Key.IsDown` reads the key now, and `Key.WasPressed` and\n`Key.WasReleased` what it did since that function's last frame.\n\nSome keys are the game's own, in every player's game: F7 switches the first-person view. With\nthe mouse and keyboard, F5 switches the on-foot mode, F6 frees the cursor, F8 changes the\nsteering's centring while driving, and `[` and `]` change the aim's sensitivity. Those still reach scripts, but the game acts on them too: choose other keys.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -3075,8 +3075,8 @@
           "sides": [
             "ingame"
           ],
-          "summary": "Whether the key went down since the frame before.",
-          "description": "",
+          "summary": "Whether the key went down since this function's last frame.",
+          "description": "Since the frame before, for a function that waits a frame at a time (`Thread.Wait(0)`); for one\nthat waited longer, since it last ran: a press made meanwhile is not missed.",
           "params": [
             {
               "name": "key",
@@ -3110,8 +3110,8 @@
           "sides": [
             "ingame"
           ],
-          "summary": "Whether the key went up since the frame before.",
-          "description": "",
+          "summary": "Whether the key went up since this function's last frame.",
+          "description": "Since it last ran, as `Key.WasPressed`.",
           "params": [
             {
               "name": "key",
@@ -3315,7 +3315,7 @@
             "server"
           ],
           "summary": "Sends a player's page a message: its `Nui.onMessage` handler gets `data`.",
-          "description": "Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of\ntheir fields; an API object in it is an error (send its id). A page hears messages once it has\nloaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.",
+          "description": "Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of\ntheir fields; an API object in it is an error (send its id). What is sent before the page has\nloaded and listens waits for it, and reaches it in order once it does.",
           "params": [
             {
               "name": "player",
@@ -3394,7 +3394,7 @@
             "server"
           ],
           "summary": "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game.",
-          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.",
+          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.\n\nA player can always take the keyboard and mouse back by holding Escape for 5 seconds; the\nresource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.",
           "params": [
             {
               "name": "player",
@@ -3427,7 +3427,9 @@
           "reasons": [],
           "waits": false,
           "since": null,
-          "see": [],
+          "see": [
+            "ref:hook/Nui.OnFocusLost"
+          ],
           "examples": [
             {
               "title": "Give a player's page the keyboard and mouse, and take it back",
@@ -3508,6 +3510,38 @@
       ],
       "methods": [],
       "hooks": [
+        {
+          "id": "ref:hook/Nui.OnFocusLost",
+          "name": "OnFocusLost",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who took the focus back."
+            }
+          ],
+          "asks": false,
+          "summary": "The player took the keyboard and mouse back from this resource's page, by holding Escape.",
+          "description": "Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in\nthat player's game, at once and whatever the pages show, so that a page can never trap a player.\nEach resource whose page had them hears it, and only for its own page; the page itself stays\nshown. Treat it as the player closing the page: hide it, and forget that it was open.",
+          "since": null,
+          "see": [
+            "ref:function/Nui.SetFocus"
+          ],
+          "examples": [
+            {
+              "title": "Close the menu when the player takes the focus back",
+              "lua": "Command.Register('menu', function(player)\n    if not player then return end\n    Nui.Send(player, { action = 'open' })\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnFocusLost(function(player)\n    Nui.Send(player, { action = 'close' })\nend)\n",
+              "page": "Nui.onMessage(function(data) {\n    document.body.hidden = data.action === 'close'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
         {
           "id": "ref:hook/Nui.OnCallback",
           "name": "OnCallback",
@@ -14919,17 +14953,17 @@
     {
       "id": "ref:setting/directory_endpoint",
       "name": "directory_endpoint",
-      "summary": "A server list to advertise to, besides the portal's.",
+      "summary": "Skipped with a note: advertising to another server list was removed; the portal runs the server list.",
       "description": "",
       "type": "text",
-      "takes": "`ip:port`",
+      "takes": "text",
       "range": null,
       "default": null,
       "live": false,
       "console": null,
       "convar": false,
-      "status": "active",
-      "example": "set directory_endpoint \"203.0.113.10:30110\"",
+      "status": "ignored",
+      "example": "set directory_endpoint \"\"203.0.113.10:30110\"\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },

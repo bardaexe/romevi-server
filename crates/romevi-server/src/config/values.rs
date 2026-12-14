@@ -5,9 +5,6 @@ use anyhow::{Context, bail};
 impl Settings {
     pub(super) fn setting(&mut self, key: &str, value: &str) -> anyhow::Result<()> {
         match key {
-            "directory_endpoint" => {
-                self.directory = Some(value.parse().context("invalid directory endpoint")?)
-            }
             // The shared world's population left with protocol 12: an old server.cfg still starts.
             "world_population" => warn!(
                 "setting",
@@ -41,7 +38,7 @@ impl Settings {
             }
             // The central host's (a server list for others, and the launcher's and the game's
             // downloads) left: the portal does all of it. An old server.cfg still starts.
-            "master_directory" | "launcher_files" | "game_files" => warn!(
+            "master_directory" | "launcher_files" | "game_files" | "directory_endpoint" => warn!(
                 "setting",
                 "server.cfg: {key} was removed (the portal runs the server list and the downloads now); remove the line"
             ),

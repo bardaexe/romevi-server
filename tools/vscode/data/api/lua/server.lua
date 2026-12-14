@@ -1553,8 +1553,13 @@ function Json.Decode(text) end
 ---or the game is not in front.
 ---
 ---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
----in the game of each player who joins later. In an in-game function, `Key.IsDown`,
----`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---in the game of each player who joins later; every press and release is reported once, in order.
+---In an in-game function, `Key.IsDown` reads the key now, and `Key.WasPressed` and
+---`Key.WasReleased` what it did since that function's last frame.
+---
+---Some keys are the game's own, in every player's game: F7 switches the first-person view. With
+---the mouse and keyboard, F5 switches the on-foot mode, F6 frees the cursor, F8 changes the
+---steering's centring while driving, and `[` and `]` change the aim's sensitivity. Those still reach scripts, but the game acts on them too: choose other keys.
 ---
 ---**Tell the server when a player presses E**
 ---```lua
@@ -1670,8 +1675,8 @@ Nui = {}
 ---Sends a player's page a message: its `Nui.onMessage` handler gets `data`.
 ---
 ---Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
----their fields; an API object in it is an error (send its id). A page hears messages once it has
----loaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.
+---their fields; an API object in it is an error (send its id). What is sent before the page has
+---loaded and listens waits for it, and reaches it in order once it does.
 ---
 ---**Tell a player's page their name**
 ---```lua
@@ -1706,6 +1711,9 @@ function Nui.SendAll(data) end
 ---While the page has the keyboard the game gets none. The page keeps it until the server gives it
 ---back, so always give the player a way out (a Close button, or Escape) that calls the server.
 ---
+---A player can always take the keyboard and mouse back by holding Escape for 5 seconds; the
+---resource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.
+---
 ---**Give a player's page the keyboard and mouse, and take it back**
 ---```lua
 ---Command.Register('menu', function(player)
@@ -1717,11 +1725,38 @@ function Nui.SendAll(data) end
 ---    Nui.SetFocus(player, false)
 ---end)
 ---```
+---
+---See: ref:hook/Nui.OnFocusLost
 ---@param player Player|integer The player, or their id.
 ---@param focus boolean True gives the page the keyboard; false gives it back to the game.
 ---@param cursor? boolean Show a cursor and give the page the mouse too. False if left out.
 ---@return boolean # False when the player is not here.
 function Nui.SetFocus(player, focus, cursor) end
+
+---The player took the keyboard and mouse back from this resource's page, by holding Escape.
+---
+---Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in
+---that player's game, at once and whatever the pages show, so that a page can never trap a player.
+---Each resource whose page had them hears it, and only for its own page; the page itself stays
+---shown. Treat it as the player closing the page: hide it, and forget that it was open.
+---
+---**Close the menu when the player takes the focus back**
+---```lua
+---Command.Register('menu', function(player)
+---    if not player then return end
+---    Nui.Send(player, { action = 'open' })
+---    Nui.SetFocus(player, true, true)
+---end)
+---
+---Nui.OnFocusLost(function(player)
+---    Nui.Send(player, { action = 'close' })
+---end)
+---```
+---
+---See: ref:function/Nui.SetFocus
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Nui.OnFocusLost(fn) end
 
 ---Answers the page's `Nui.call(name, data)`.
 ---

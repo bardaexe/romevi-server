@@ -20,9 +20,6 @@ endpoint_add_tcp "127.0.0.1:46060"
 # Players' movement goes as datagrams on this port; without it everything goes over TCP.
 endpoint_add_udp "127.0.0.1:46060"
 
-# Another server list to advertise to, besides the portal's.
-# set directory_endpoint "203.0.113.10:30110"
-
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 2 to 128. Your license's plan may allow fewer.

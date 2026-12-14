@@ -11,7 +11,6 @@ pub(crate) use tokenize::words;
 pub(crate) use values::{Takes, WORLD_SETTINGS, check_world_setting, switch};
 #[derive(Debug, Default)]
 pub struct Settings {
-    pub directory: Option<SocketAddr>,
     pub hostname: Option<String>,
     pub listen: Option<SocketAddr>,
     pub udp: Option<SocketAddr>,

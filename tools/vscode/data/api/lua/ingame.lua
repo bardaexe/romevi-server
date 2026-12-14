@@ -291,8 +291,13 @@ function Json.Decode(text) end
 ---or the game is not in front.
 ---
 ---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
----in the game of each player who joins later. In an in-game function, `Key.IsDown`,
----`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---in the game of each player who joins later; every press and release is reported once, in order.
+---In an in-game function, `Key.IsDown` reads the key now, and `Key.WasPressed` and
+---`Key.WasReleased` what it did since that function's last frame.
+---
+---Some keys are the game's own, in every player's game: F7 switches the first-person view. With
+---the mouse and keyboard, F5 switches the on-foot mode, F6 frees the cursor, F8 changes the
+---steering's centring while driving, and `[` and `]` change the aim's sensitivity. Those still reach scripts, but the game acts on them too: choose other keys.
 ---
 ---**Tell the server when a player presses E**
 ---```lua
@@ -326,7 +331,10 @@ Key = {}
 ---@return boolean
 function Key.IsDown(key) end
 
----Whether the key went down since the frame before.
+---Whether the key went down since this function's last frame.
+---
+---Since the frame before, for a function that waits a frame at a time (`Thread.Wait(0)`); for one
+---that waited longer, since it last ran: a press made meanwhile is not missed.
 ---
 ---**Report when the player presses F5 in their game**
 ---```lua
@@ -349,7 +357,9 @@ function Key.IsDown(key) end
 ---@return boolean
 function Key.WasPressed(key) end
 
----Whether the key went up since the frame before.
+---Whether the key went up since this function's last frame.
+---
+---Since it last ran, as `Key.WasPressed`.
 ---
 ---**Report when the player lets go of E in their game**
 ---```lua

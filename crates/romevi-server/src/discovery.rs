@@ -1,19 +1,11 @@
 //! What this server says about itself (`PUBLIC 1`: public facts only, plus its portal id once
-//! the license lease named it), and its registration with a directory
-//! (`directory_endpoint`): the server announces its game port, and the directory checks it by
-//! asking that port.
+//! the license lease named it). The portal runs the server list.
 use crate::{Server, Shared};
 use romevi_session::{
     Error,
     discovery::{self, Info},
 };
-use std::{
-    net::SocketAddr,
-    sync::{Arc, atomic::Ordering},
-    thread,
-    time::{Duration, Instant},
-};
-const HEARTBEAT: Duration = Duration::from_secs(25);
+use std::sync::atomic::Ordering;
 impl Shared {
     /// The name players see.
     pub(crate) fn name(&self) -> String {
@@ -70,40 +62,6 @@ impl Server {
             .write()
             .unwrap_or_else(|e| e.into_inner());
         *slot = Some(name.into());
-        Ok(())
-    }
-    /// Registration runs until this server is dropped, without blocking players.
-    pub fn advertise(&self, directory: SocketAddr, public_port: u16) -> std::io::Result<()> {
-        if public_port < 1024 {
-            return Err(std::io::Error::other(
-                "public game port must be 1024 or higher",
-            ));
-        }
-        let weak = Arc::downgrade(&self.shared);
-        thread::Builder::new()
-            .name("romevi-directory-heartbeat".into())
-            .spawn(move || {
-                // run() starts accepting immediately after configuration completes.
-                let mut next = Instant::now() + Duration::from_secs(1);
-                loop {
-                    if weak.strong_count() == 0 {
-                        break;
-                    }
-                    if Instant::now() >= next {
-                        match discovery::exchange(directory, &format!("ANNOUNCE 1 {public_port}")) {
-                            Ok(reply) if reply == "ANNOUNCED 1 90" => {}
-                            Ok(_) => {
-                                warn!("server", "the directory refused this server's registration")
-                            }
-                            Err(error) => {
-                                warn!("server", "the directory is unreachable: {}", error.code())
-                            }
-                        }
-                        next = Instant::now() + HEARTBEAT;
-                    }
-                    thread::sleep(Duration::from_millis(100));
-                }
-            })?;
         Ok(())
     }
 }
