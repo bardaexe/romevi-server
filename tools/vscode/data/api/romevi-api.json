@@ -33,7 +33,7 @@
     "events": 45,
     "functions": 225,
     "globals": 0,
-    "manifest": 41,
+    "manifest": 42,
     "members": 285,
     "natives": 6829,
     "old_classes": 7,
@@ -22450,6 +22450,20 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.rs"
+    },
+    {
+      "id": "ref:manifest/scripts",
+      "name": "scripts",
+      "aliases": [
+        "script"
+      ],
+      "status": "read",
+      "summary": "The resource's scripts, run in this order when it starts.",
+      "description": "They run on the server. Paths are written out in full from the resource's folder: no wildcards and\nno other resource's files (depend on that resource and use what it exports instead).",
+      "takes": "list",
+      "example": "scripts { 'config.lua', 'server.lua' }",
+      "see": [],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
       "id": "ref:manifest/server_export",

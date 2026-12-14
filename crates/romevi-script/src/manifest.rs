@@ -69,8 +69,11 @@ impl fmt::Display for ManifestError {
 impl std::error::Error for ManifestError {}
 
 /// The lists a manifest fills, each with its singular form (`client_script 'a.lua'`).
-const LISTS: [(&str, &str); 5] = [
+/// `scripts` is the scripting API's word for the server scripts; `server_scripts` and
+/// `shared_scripts` stay beside it until phase 6 of the new API removes them.
+const LISTS: [(&str, &str); 6] = [
     ("client_scripts", "client_script"),
+    ("scripts", "script"),
     ("server_scripts", "server_script"),
     ("shared_scripts", "shared_script"),
     ("files", "file"),
@@ -669,7 +672,11 @@ impl Manifest {
             ui_files,
             ui_sites,
             client_scripts: take("client_scripts"),
-            server_scripts: take("server_scripts"),
+            server_scripts: {
+                let mut scripts = take("scripts");
+                scripts.extend(take("server_scripts"));
+                scripts
+            },
             shared_scripts: take("shared_scripts"),
             files: take("files"),
             dependencies: take("dependencies"),

@@ -1,112 +1,117 @@
--- Who brought each vehicle in (a player id), and which are locked to their owner.
-local owners = {}
--- Vehicles ghosted (no collisions with other vehicles) in every game.
-local ghosted = {}
--- No cars may be brought in this near the spawn (x, y, radius).
-local NO_CARS = { x = -1020.0, y = -2730.0, radius = 30.0 }
+-- Who brought each vehicle in, and which are ghosted (no collisions with other vehicles) in
+-- every game.
+local owners = {}   -- vehicle -> player
+local ghosted = {}  -- vehicle -> true
+-- No cars may be brought in this near the spawn.
+local NO_CARS = { at = Vector3(-1020.0, -2730.0, 20.0), radius = 30.0 }
 
 -- Parked cars, as the resource saved them: the server keeps nothing across restarts.
 local function saved()
-    return json.decode(GetResourceKvp('parked') or '[]') or {}
+    return Storage.Get('parked') or {}
 end
 
 local function save(list)
-    SetResourceKvp('parked', json.encode(list))
+    Storage.Set('parked', list)
 end
 
--- Bring the parked cars back. They stay until deleted (orphan mode 2).
+-- Bring the parked cars back. They stay until deleted.
 for _, car in ipairs(saved()) do
-    local ok, vehicle = pcall(CreateVehicle, car.model, car.x, car.y, car.z, car.heading)
+    local ok, vehicle = pcall(Vehicle.Create, car.model, Vector3(car.x, car.y, car.z), car.heading)
     if ok then
-        SetEntityOrphanMode(vehicle, 2)
-        if car.locked then SetVehicleDoorsLocked(vehicle, 2) end
+        vehicle:SetLifetime('forever')
+        if car.locked then vehicle:SetLocked(true) end
     else
         print(('valet: a parked car did not come back: %s'):format(vehicle))
     end
 end
 
 -- A car from traffic: refused near the spawn, otherwise its driver owns it.
-AddEventHandler('romevi:vehicleProposed', function(proposal)
-    local at = proposal.position
-    local dx, dy = at[1] - NO_CARS.x, at[2] - NO_CARS.y
+Vehicle.OnProposed(function(player, proposal)
+    local dx, dy = proposal.position.x - NO_CARS.at.x, proposal.position.y - NO_CARS.at.y
     if dx * dx + dy * dy < NO_CARS.radius * NO_CARS.radius then
-        CancelEvent()
+        return false
     end
 end)
 
-AddEventHandler('romevi:entityCreated', function(created)
-    if type(created.creator) == 'number' then
-        owners[created.entity] = created.creator
+-- The creator is a player, or the name of the resource that made it.
+Entity.OnCreated(function(entity, creator)
+    if creator ~= nil and type(creator) ~= 'string' then
+        owners[entity] = creator
     end
 end)
 
 -- A locked car opens for its owner only.
-AddEventHandler('romevi:enteringVehicle', function(entering)
-    local owner = owners[entering.vehicle]
-    if GetVehicleDoorLockStatus(entering.vehicle) == 2 and owner and owner ~= source then
-        CancelEvent()
+Vehicle.OnEntering(function(vehicle, player)
+    local owner = owners[vehicle]
+    if vehicle:IsLocked() and owner and owner ~= player then
+        return false
     end
 end)
 
-AddEventHandler('romevi:enteredVehicle', function(entered)
-    print(('%s sits in %d (seat %d)'):format(GetPlayerName(source), entered.vehicle, entered.seat))
+Vehicle.OnEntered(function(vehicle, player, seat)
+    print(('%s sits in %s (seat %d)'):format(player.Name, tostring(vehicle), seat))
 end)
 
-AddEventHandler('romevi:entityRemoved', function(removed)
-    owners[removed.entity] = nil
-    ghosted[removed.entity] = nil
+Entity.OnRemoved(function(entity)
+    owners[entity] = nil
+    ghosted[entity] = nil
 end)
 
 -- The vehicle the player sits in, or tells them they are in none.
 local function current(player)
-    local vehicle = GetVehiclePedIsIn(player)
-    if vehicle == 0 then
-        print(('%s is in no shared vehicle'):format(GetPlayerName(player)))
-        return nil
+    local vehicle = player:GetVehicle()
+    if not vehicle then
+        print(('%s is in no shared vehicle'):format(player.Name))
     end
     return vehicle
 end
 
 -- /park: keep this car where it is, across restarts.
-RegisterCommand('park', function(player)
+Command.Register('park', function(player)
+    if not player then return end
     local vehicle = current(player)
     if not vehicle then return end
-    local at = GetEntityCoords(vehicle)
+    local at = vehicle:GetPosition()
     local list = saved()
     list[#list + 1] = {
-        model = GetEntityModel(vehicle),
+        model = vehicle.Model,
         x = at.x, y = at.y, z = at.z,
-        heading = GetEntityHeading(vehicle),
-        locked = GetVehicleDoorLockStatus(vehicle) == 2,
+        heading = vehicle:GetHeading(),
+        locked = vehicle:IsLocked(),
     }
     save(list)
-    SetEntityOrphanMode(vehicle, 2)
-end, false)
+    vehicle:SetLifetime('forever')
+end, { help = 'Keep the car you sit in where it is, across restarts' })
 
 -- /lock: lock or unlock the car the player sits in (its owner, or anyone in a parked one).
-RegisterCommand('lock', function(player)
+Command.Register('lock', function(player)
+    if not player then return end
     local vehicle = current(player)
     if not vehicle then return end
     local owner = owners[vehicle]
     if owner and owner ~= player then return end
-    local locked = GetVehicleDoorLockStatus(vehicle) == 2
-    SetVehicleDoorsLocked(vehicle, locked and 1 or 2)
-end, false)
+    vehicle:SetLocked(not vehicle:IsLocked())
+end, { help = 'Lock or unlock the car you sit in' })
+
+-- Ghost a vehicle, or stop, in the game of every player here.
+local function ghost(vehicle, on)
+    for _, player in ipairs(Player.All()) do
+        player.Native.Entity._SET_ENTITY_GHOSTED(vehicle, on)
+    end
+end
 
 -- /ghost: the car the player drives passes through other vehicles, in every game.
-RegisterCommand('ghost', function(player)
+Command.Register('ghost', function(player)
+    if not player then return end
     local vehicle = current(player)
-    if not vehicle or GetPedInVehicleSeat(vehicle, -1) ~= player then return end
+    if not vehicle or vehicle:GetOccupant(-1) ~= player then return end
     ghosted[vehicle] = not ghosted[vehicle] or nil
-    InvokeNative(-1, '_SET_ENTITY_GHOSTED', vehicle, ghosted[vehicle] == true)
-end, false)
+    ghost(vehicle, ghosted[vehicle] == true)
+end, { help = 'Let the car you drive pass through other vehicles' })
 
 -- A game that comes near a ghosted car later makes its copy then: ghost it there too.
-CreateThread(function()
-    while true do
-        Wait(2000)
-        for vehicle in pairs(ghosted) do
-            InvokeNative(-1, '_SET_ENTITY_GHOSTED', vehicle, true)
-        end
+Timer.Every(2000, function()
+    for vehicle in pairs(ghosted) do
+        ghost(vehicle, true)
     end
 end)

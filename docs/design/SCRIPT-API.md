@@ -2220,6 +2220,19 @@ Phase 5, part B took these:
   `fn:run` keeps refusing a game that is not ready until phase 6.
 - A `Command.Register` handler that raises the quiet marker before its first wait (awaiting a
   task of a player who already left) ends quietly too, as a handler that waited first does.
+- The manifest reads `scripts` (`script`) beside the old keys: its files run first, then those of
+  `server_scripts`, in the order written. `manifest.api.toml` describes it. Phase 6 removes
+  `server_scripts` and gives its error (section 6).
+- The five example resources are rewritten in the new API with `scripts` manifests, and their
+  pages use the page's `Nui` object. Their behaviour is kept. Arena's spawn headings are written
+  in degrees (`Vector4`'s fourth number), as `player:Spawn` takes them; valet's `/ghost` sends its
+  native to every player's game through each `player.Native`, there being no "all games" target.
+  `examples_tests.rs` starts all five at once with a server's world, runs a player through them
+  and stops them without an error, and checks that no old name or manifest key is left in them.
+- The example tests in `resources/tests.rs` that drove the old events by
+  `runtime.lifecycle` now hand them over as the server does (`Host::lifecycle` for players,
+  `EntityHooks` for entities), so the new hooks hear them. Phase 5, part A moves that file; the
+  change is those three tests' event lines only.
 
 ### 8.4 What is generated
 

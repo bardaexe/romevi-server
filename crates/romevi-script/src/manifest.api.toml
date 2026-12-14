@@ -3,6 +3,17 @@
 # no longer reads, fails the check. Keys read and ignored come from the code as they are.
 
 [[manifest]]
+name = "scripts"
+aliases = ["script"]
+takes = "list"
+summary = "The resource's scripts, run in this order when it starts."
+description = """
+They run on the server. Paths are written out in full from the resource's folder: no wildcards and
+no other resource's files (depend on that resource and use what it exports instead).
+"""
+example = "scripts { 'config.lua', 'server.lua' }"
+
+[[manifest]]
 name = "server_scripts"
 aliases = ["server_script"]
 takes = "list"
