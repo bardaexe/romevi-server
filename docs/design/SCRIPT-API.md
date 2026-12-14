@@ -134,6 +134,11 @@ No name has two spellings. Where today has several names for one thing, one stay
   same thing. Passed to a native or to an in-game function, a player or an entity arrives as that
   game's own handle for it (section 4.4).
 - `tostring(object)` reads well in a log: `Player 3 (Ana)`, `Vehicle 1048590`, `Bucket 3`.
+  `print` writes each value as `tostring` does.
+- **What kind of object.** Every class with objects and a global name has `Class.Is(value)`:
+  true for an object of the class or of one built on it (`Entity.Is(vehicle)`), false for
+  anything else, an id included. It tells a `death.killer` that is a `Player` from one that is a
+  `Ped`.
 
 ### 1.7 Hooks
 
@@ -1121,12 +1126,17 @@ player's game or a page through events:
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `Command.Register(name, handler, options?)` | | Adds a command the console and players can run. One word, up to 64 bytes. At most 64 per resource. |
+| `Command.Register(name, handler, options?)` | | Adds a command the console and players can run. One word, up to 64 bytes. At most 64 per resource. What the handler returns answers whoever ran it. |
 | `Command.Run(line)` | `boolean` | Runs a command line as this resource (`resource.<name>`). |
 
 `handler(player, args, raw, options)`: `player` is the `Player` who ran it, or nil for the console
 and for resources; `args` the words after the name; `raw` the whole line; `options` the
 `--options` given. It runs as a thread.
+
+What the handler returns, when it ends (also after waiting), is its answer to whoever ran the
+command: a string, a number or a value with `__tostring`, up to 2048 bytes. A player's goes to
+`Command.OnReply`; the console's and a resource's are printed on the server console. Nil or `''`
+answers nothing; any other value is an error.
 
 `options` of `Command.Register`:
 
@@ -1134,8 +1144,12 @@ and for resources; `args` the words after the name; `raw` the whole line; `optio
 | --- | --- |
 | `restricted` | `true`: only for those allowed `command.<name>` (admins are). False if left out. |
 | `help` | What it does, for `help` and the console. |
-| `params` | A list of `{ name, type, optional, choices, help }`. `type` is `'string'` (the default), `'number'`, `'integer'`, `'player'`, `'resource'`, `'boolean'` or `'text'` (the rest of the line, last only). A `'number'` or `'integer'` param arrives as a number, a `'boolean'` as a boolean and a `'player'` as a `Player`. Wrong input is refused with the usage before the handler runs. |
+| `params` | A list of `{ name, type, optional, choices, help }`. `type` is `'string'` (the default), `'number'`, `'integer'`, `'player'`, `'resource'`, `'boolean'` or `'text'` (the rest of the line from its first word, as typed, last only; the options go before it). A `'number'` or `'integer'` param arrives as a number, a `'boolean'` as a boolean and a `'player'` as a `Player`. Wrong input is refused with the usage before the handler runs. |
 | `options` | A list of `{ name, value, help }`: `--name` flags, or `--name value` when `value` is set. |
+
+Limits: at most 16 params and 16 options; names, choices and an option's `value` are 1 to 32
+letters, digits, `_` or `-`; a param has at most 32 choices; each `help` is one line of at most
+200 characters; required params come first.
 
 | Hook | Handler | When |
 | --- | --- | --- |
@@ -1592,6 +1606,8 @@ Inside an in-game function the globals are these, and nothing else:
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |
+| The resource's other in-game functions | By the global names that hold them in the server script: a plain function there, called in the same run. |
+| Globals the resource's in-game functions set | Shared by its functions in that game. |
 
 No `Player`, no entities, no hooks, no events, no files, no network, no storage: those are the
 server's. The reference marks each entry with the side it exists on, and the editor shows only
@@ -2290,6 +2306,45 @@ Phase 6 took these:
   rewriting in phase 7; events keep their `source` field and the `routingBucketClosed` name; 8.1
   wants `[[event]]` for internal events only; the docs (HOSTING.md, the site, READMEs, the
   extension's README and changelog) are phase 8's.
+
+Writing the documentation (phase 8) showed gaps, closed with these:
+
+- **A command answers by returning.** What a `Command.Register` handler returns when it ends,
+  also after waiting, is the answer to whoever ran it: `command.lua` turns a string, a number or
+  a value with `__tostring` into text and gives it to `P.reply`, which queues
+  `Outbound::Reply { resource, player, text }`. The server hands a player's to `Command.OnReply`
+  (the path its own answers already took, `Host::reply`) and prints the console's; a resource's
+  `Command.Run` has player 0, so its answer is printed too. Nil or `''` answers nothing; up to
+  2048 bytes go; any other value (a boolean, a plain table) is an error in the script, named
+  with the command. No `player:Reply` was added: the return value covers the handler, and a
+  resource that wants to tell a player something later has its own page.
+- **`Class.Is(value)`.** `api.finish` gives every class that has a global name and objects
+  (values, a `call`, or methods or properties, its own or inherited) the function `Is`, the same
+  test as `api.Is`, following `extends`. Groups have none, nor `Task`, `TaskGroup` and `Handler`,
+  which have no global name; in a game, `Timer` (only `Timer.Now` there) has none. Each class's
+  reference has its `Is` entry beside the others.
+- **A `'text'` param is the rest of the line as typed**, from its first word to the end,
+  spaces and `--` words included. Options are taken out only before it. `CommandSpec::parse`
+  takes the line after the command's name instead of its words.
+- **`print` writes each value as `tostring` does** (the sandbox's own `tostring`, taken when the
+  resource starts, so a script that assigns the global does not change `print`): objects and
+  vectors read as their class says, any table with `__tostring` as that gives it, and a float
+  keeps its `.0`. A plain table, a function and a thread stay `<table>`, `<function>` and
+  `<thread>`, so no address reaches the log; a `__tostring` that fails is the script's error.
+- **A listed script runs once.** The resource's start and `require` share one table of what
+  ran, by path. A script an earlier one required is skipped in its turn; one that ran in its turn
+  is not run again by `require`, which gives what it returned. A script's top level is wrapped in
+  a small Lua function (chunk `=api/scripts`, left out of errors and tracebacks) that keeps what
+  it returns, so a top level that waits first still gives its value. A required script's chunk is
+  named `@<resource>/<path>`, as a listed one is.
+- **In-game functions call each other by global name: kept, and documented.** It was built on
+  purpose in 3f (a function the server script keeps in a global is defined under that name in
+  every game, and the warning for unknown globals already counts those names), and 5.2's list
+  left it out. 5.2 now lists the resource's other in-game functions and the globals its
+  functions set in the game; the reference (`InGameFunction`) and the in-game functions page say
+  so. Removing it would leave a resource no way to share a helper between its in-game functions
+  but copying it into each.
+- `ensure`'s summary says that it restarts a running resource.
 
 ### 8.4 What is generated
 

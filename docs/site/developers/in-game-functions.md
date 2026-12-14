@@ -108,6 +108,35 @@ A hook registered in the game returns a [`Handler`](ref:class/Handler), and
 [`handler:Remove()`](ref:method/Handler:Remove) takes it off. There is no `Player`, no entity, no
 hook of the server, no event, no file, no network and no storage: those are the server's.
 
+Two more names are the resource's own:
+
+- **Its other in-game functions, by their global names.** An in-game function that the server
+  script keeps in a global (not a `local`) is a plain function of that name in the game. Another
+  in-game function calls it there, in its own run, with any Lua values, and gets what it returns.
+- **Globals its functions set in the game.** A global one of the resource's in-game functions
+  sets is there for its other functions in that game, until the resource stops.
+
+```lua
+Label = InGameFunction(function(health)
+    return 'Health: ' .. health
+end)
+
+local hud = InGameFunction(function()
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        Nui.Send({ text = Label(Native.Entity.GET_ENTITY_HEALTH(ped)) })
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    hud:Run(player)
+end)
+```
+
+Neither reaches the server or another resource. A `local` in-game function has no name in the
+game: one that uses it is refused when the resource starts, as for any local.
+
 ## Talking to the server
 
 | In the game | On the server | What it does |

@@ -33,6 +33,7 @@ end)
   - `raw` is the whole line, as typed.
   - `options` holds the `--options` given (below).
 - The handler runs as a thread, so it may wait.
+- What the handler returns is its answer to whoever ran the command (below).
 
 ```lua
 Command.Register('say', function(player, args, raw)
@@ -40,6 +41,26 @@ Command.Register('say', function(player, args, raw)
     print(who .. ' typed: ' .. raw)
 end)
 ```
+
+## Answering
+
+A handler answers whoever ran the command by returning the text:
+
+```lua
+Command.Register('whoami', function(player)
+    if not player then return 'You are the console' end
+    return 'You are ' .. player.Name .. ', player ' .. player.Id
+end)
+```
+
+- A player's answer goes to [`Command.OnReply`](ref:hook/Command.OnReply), so that a chat
+  resource shows it to them (see [Replies](#replies)). The console's is printed on the server
+  console, and so is the answer to a resource's [`Command.Run`](ref:function/Command.Run).
+- It may be a string, a number, or a value that `tostring` writes: an object answers as
+  `Player 3 (Ana)`, a vector as `Vector3(1.0, 2.0, 3.0)`.
+- A handler that waits answers when it returns, to the same player.
+- Returning nothing, or `''`, answers nothing. Up to 2048 bytes go; the rest is cut.
+- Returning anything else, such as `true` or a plain table, is an error in the script.
 
 ## Describing the arguments
 
@@ -56,7 +77,7 @@ The third argument is a table, a [`CommandOptions`](ref:shape/CommandOptions):
 Command.Register('heal', function(player, args)
     local target = args[1]
     target:SetHealth(200)
-    print(target.Name .. ' was healed')
+    return target.Name .. ' was healed'
 end, {
     restricted = true,
     help = 'Heal a player',
@@ -75,7 +96,7 @@ in `args`:
 | `'boolean'` | `true`, `false`, `on`, `off`, `yes`, `no`, `1`, `0` | A boolean |
 | `'player'` | A connected player's id | The `Player` |
 | `'resource'` | A resource's name | The name |
-| `'text'` | The rest of the line; last only | Its words, as the last entries of `args` |
+| `'text'` | The rest of the line from its first word; last only | The text as typed, spaces included, as the last entry of `args` |
 
 - A word that does not fit is refused with the command's usage (`usage: heal <target>`), and
   the handler does not run.
@@ -86,25 +107,29 @@ in `args`:
 Command.Register('team', function(player, args)
     if not player then return end
     player:SetTeam(args[1])
-    print(player.Name .. ' joined ' .. args[1])
+    return 'You joined ' .. args[1]
 end, {
     params = { { name = 'team', choices = { 'red', 'blue' } } },
 })
 ```
 
-- Names of params, options and choices are letters, digits, `_` and `-`, up to 32. A command has
-  at most 16 params and 16 options, a param at most 32 choices.
+- Names of params, options and choices, and an option's `value`, are 1 to 32 letters, digits,
+  `_` and `-`. A command has at most 16 params and 16 options, a param at most 32 choices. Each
+  `help` is one line of up to 200 characters.
+- A `'text'` param comes last: it is everything from its first word to the end of the line,
+  `--` words included, so the options go before it.
 
 ## Options
 
-An option is a `--name` flag, given anywhere in the line. Each is `{ name, value, help }`:
+An option is a `--name` flag, given anywhere in the line before a `'text'` param. Each is
+`{ name, value, help }`:
 without `value` it is a plain flag, and `options.name` is `true` when it was given; with `value`
 it takes the word that follows (`--reason spam`, or `--reason=spam`), and `options.reason` is
 that word.
 
 ```lua
 Command.Register('announce', function(player, args, raw, options)
-    local text = table.concat(args, ' ')
+    local text = args[1]
     if options.loud then
         text = text:upper()
     end
@@ -116,7 +141,8 @@ end, {
 ```
 
 The options are taken out of `args`: `/announce --loud doors open at nine` gives the handler
-`{ 'doors', 'open', 'at', 'nine' }` and `options.loud == true`.
+`{ 'doors open at nine' }` and `options.loud == true`. In `/announce doors open --loud` the
+`--loud` is part of the text.
 
 ## Restricted commands
 
@@ -180,8 +206,9 @@ add_ace resource.admin-menu command.restart allow
 ## Replies
 
 ROME VI has no chat of its own. What the server answers a player's command (a refusal, a usage,
-the result of `kick`) comes to [`Command.OnReply`](ref:hook/Command.OnReply), so that a
-resource can show it: usually a chat resource, in its page.
+the result of `kick`), and what a command's handler returns, comes to
+[`Command.OnReply`](ref:hook/Command.OnReply), so that a resource can show it: usually a chat
+resource, in its page.
 
 ```lua
 Nui.OnCallback('say', function(player, data)

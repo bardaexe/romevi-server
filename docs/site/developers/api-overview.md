@@ -173,12 +173,31 @@ native or to an in-game function, a player or an entity arrives as that game's o
 it: see [Natives](natives.md).
 
 **`tostring`** of an object reads well in a log: `Player 3 (Ana)`, `Vehicle 1048590`,
-`Bucket 3`. `print` writes any table, objects and vectors included, as `<table>`, so pass it
-`tostring(object)`:
+`Bucket 3`. [`print`](ref:global/print) writes each value as `tostring` does, so objects and
+vectors print as they read:
 
 ```lua
 Player.OnSpawned(function(player)
-    print(tostring(player), 'is at', tostring(player:GetPosition()))
+    print(player, 'is at', player:GetPosition())
+end)
+```
+
+**What kind of object.** Every class with objects tells its own: `Class.Is(value)` is true for
+an object of that class, or of one built on it. [`Player.Is`](ref:function/Player.Is),
+[`Ped.Is`](ref:function/Ped.Is), [`Vehicle.Is`](ref:function/Vehicle.Is) and the others;
+[`Entity.Is`](ref:function/Entity.Is) is true for every vehicle, ped, object and pickup,
+[`Object.Is`](ref:function/Object.Is) for a pickup too, and
+[`Promise.Is`](ref:function/Promise.Is) for a `Task`. A player is not an entity, an id is not an
+object (`Player.Is(3)` is false), and a table with `x`, `y` and `z` is not a `Vector3`. Groups
+(`Server`, `Http`...) have no objects and no `Is`.
+
+```lua
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        print(player.Name, 'was killed by', death.killer.Name)
+    elseif Ped.Is(death.killer) then
+        print(player.Name, 'was killed by a ped')
+    end
 end)
 ```
 

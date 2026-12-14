@@ -232,7 +232,7 @@ resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `r
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`ensure name`](ref:command/ensure) | Start a resource, or a whole `[category]` | live |
+| [`ensure name`](ref:command/ensure) | Start a resource, or a whole `[category]`; one that runs restarts | live |
 | [`start name`](ref:command/start) | The same at start; on the console it refuses a resource that already runs | live |
 | [`exec file.cfg`](ref:command/exec) | Run another file in server.cfg's folder, line by line | live |
 | [`add_ace`](ref:command/add_ace), [`remove_ace`](ref:command/remove_ace), [`add_principal`](ref:command/add_principal), [`remove_principal`](ref:command/remove_principal) | Permissions | live, until the server stops |

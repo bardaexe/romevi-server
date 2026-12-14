@@ -111,6 +111,20 @@ Player.OnDied(function(player, death)
 end)
 ```
 
+**A player or a ped?** A `killer` or an `attacker` is either. [`Player.Is`](ref:function/Player.Is)
+and [`Ped.Is`](ref:function/Ped.Is) tell them apart, for a rule that is only about players:
+
+```lua
+local kills = {}
+
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) and death.killer ~= player then
+        kills[death.killer] = (kills[death.killer] or 0) + 1
+        print(death.killer.Name, 'has', kills[death.killer], 'kills')
+    end
+end)
+```
+
 ## Where a hit landed: `bone` and `part`
 
 Every damage and every death says which bone of the victim was hit, and which part of the body

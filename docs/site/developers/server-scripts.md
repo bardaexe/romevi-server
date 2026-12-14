@@ -56,8 +56,9 @@ server.lua line 3: attempt to index a nil value (local 'player')
 
 [`require`](ref:global/require) runs another of the resource's scripts and gives what it returns.
 `require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the same file. Only
-the scripts `scripts` lists can be required. The file runs the first time it is required; later
-calls give the same value without running it again. A script that returns nothing gives `true`.
+the scripts `scripts` lists can be required. Each runs once: the first time it is required, or
+in its turn in `scripts` if nothing required it before. Later calls give what it returned without
+running it again. A script that returns nothing gives `true`.
 
 A resource of three files:
 
@@ -85,10 +86,10 @@ Player.OnJoining(function(player)
 end)
 ```
 
-Every script that `scripts` lists also runs on its own when the resource starts, and `require`
-keeps its own record of what it ran: a listed script runs once more at its first `require`. A
-module that only builds and returns a table is not troubled by that. Keep hooks and commands in
-the scripts that are not required, so that none is registered twice.
+Here `server.lua` requires `config.lua`, which already ran in its turn, so `require` gives what
+it returned and does not run it again. Had `server.lua` come first, its `require` would have run
+`config.lua` then, and `config.lua` would not run again in its turn. Either way, every listed
+script runs once, so its hooks and commands are registered once.
 
 ## The sandbox
 
@@ -150,15 +151,15 @@ handlers that are waiting) and 256 handlers of hooks, events and page callbacks.
 ## print
 
 [`print`](ref:global/print) writes one line to the server's console, after the resource's name.
-The values are joined with spaces. Text, numbers, booleans and `nil` are written as they are; a
-table, a function or a thread is written as `<table>`, `<function>` or `<thread>`. API objects
-and vectors are tables, so write `tostring(player)` (`Player 3 (Ana)`), and use
-[`Json.Encode`](ref:function/Json.Encode) to see what a table of your own holds. A line is cut at
-2048 characters.
+The values are joined with spaces, each written as `tostring` writes it: API objects and vectors
+as they read (`Player 3 (Ana)`, `Vector3(1.0, 2.0, 3.0)`), and text, numbers, booleans and `nil`
+as they are. A table of your own is `<table>` (unless it has `__tostring`), a function
+`<function>`: use [`Json.Encode`](ref:function/Json.Encode) to see what a table holds. A line is
+cut at 2048 bytes.
 
 ```lua
 Player.OnSpawned(function(player)
-    print(tostring(player), 'spawned at', tostring(player:GetPosition()))
+    print(player, 'spawned at', player:GetPosition())
 end)
 ```
 
