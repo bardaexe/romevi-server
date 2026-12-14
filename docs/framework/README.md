@@ -451,7 +451,10 @@ as the script VM lays them out (an entity and a vector two cells each; a pointer
 ever a string or a buffer made here, never a number the server sent; a number for a one-cell
 `int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
 handler checked to identify itself, and called under a guard (`romevi-game/src/guard.rs`): a
-native that faults ends its call with an error instead of the game. What it returned, or why
+native that faults ends its call with an error instead of the game, unless it faulted holding
+the game's native lock (`romevi-game/src/lock.rs`): then no native could run again, and the game
+ends at once, naming the resource and the native. `GET_CLOSEST_VEHICLE`'s own fault near a
+vehicle without a seat component is repaired in the game (`romevi-game/src/repair.rs`). What it returned, or why
 it failed, goes back with the next `PUSH` when the server asked for an answer.
 
 The memory involved is fixed. A 32-bit number can only point below 4 GiB, and before each call

@@ -535,15 +535,53 @@ pub enum Refused {
     /// The handler at that offset is not the native's: another game build.
     #[error("this game build has no such native")]
     Absent,
-    /// The native faulted (a wrong argument, most often); the game goes on.
+    /// The native faulted (a wrong argument, most often) and let go of the game's native lock
+    /// first: the game goes on.
     #[error("the native failed in the game with {0}: check its arguments")]
     Faulted(crate::guard::Fault),
+    /// The native faulted while it held the game's native lock ([`crate::lock`]): no native
+    /// can run again, so the game cannot go on. Only returned when no [`on_locked_fault`]
+    /// handler is set (that handler ends the game first).
+    #[error(
+        "the native failed in the game with {0} while it held the game's native lock, so the game cannot go on"
+    )]
+    FaultedLocked(crate::guard::Fault),
+}
+
+/// What runs when a native faults holding the game's native lock: given the native's id (none
+/// for one of the framework's own calls into the game) and the fault, it ends the game.
+pub type LockedFault = fn(Option<u64>, crate::guard::Fault) -> !;
+
+static LOCKED_FAULT: std::sync::OnceLock<LockedFault> = std::sync::OnceLock::new();
+
+/// Set what ends the game when a native faults holding the game's native lock. Once.
+pub fn on_locked_fault(handler: LockedFault) {
+    let _ = LOCKED_FAULT.set(handler);
+}
+
+/// A guarded call into the game failed with `fault`; `before` is the native lock before it.
+/// When the fault left the lock held, the handler ends the game; without one, the fault is
+/// [`Refused::FaultedLocked`].
+pub fn fault_checked(
+    image: &Image,
+    id: Option<u64>,
+    before: Option<crate::lock::State>,
+    fault: crate::guard::Fault,
+) -> Refused {
+    if !crate::lock::left_held(image, before) {
+        return Refused::Faulted(fault);
+    }
+    if let Some(handler) = LOCKED_FAULT.get() {
+        handler(id, fault);
+    }
+    Refused::FaultedLocked(fault)
 }
 
 /// Call the native whose handler is at `offset`, if it is the one registered as `id`, with the
 /// first `count` of `args` laid out as the game's script VM lays them out (an entity and a
 /// vector two cells each); its results land in `results`. The call is guarded
-/// ([`crate::guard`]): a native that faults fails this call.
+/// ([`crate::guard`]): a native that faults fails this call, unless it faulted holding the
+/// game's native lock ([`fault_checked`]), which ends the game.
 ///
 /// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
 /// build (`romevi_session::natives`) names each by id and handler. The cells are the call's
@@ -587,10 +625,12 @@ pub unsafe fn invoke(
     // the script context and the cells. It reads `argc` cells and writes its result cells,
     // both the caller's for the call; the context lives on this stack frame. A handler takes
     // one pointer.
+    let before = crate::lock::state(image);
     unsafe {
         let handler: unsafe extern "C" fn(*mut std::ffi::c_void) =
             std::mem::transmute(image.at(offset) as usize);
-        crate::guard::call(handler, (&raw mut context).cast()).map_err(Refused::Faulted)?;
+        crate::guard::call(handler, (&raw mut context).cast())
+            .map_err(|fault| fault_checked(image, Some(id), before, fault))?;
     }
     Ok(())
 }

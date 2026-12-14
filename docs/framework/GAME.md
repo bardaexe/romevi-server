@@ -263,3 +263,33 @@ population types, the vehicles with and without a seat component, and whether th
 pool is the pool table's; then `census check:` lines comparing the position read from memory
 with `GET_ENTITY_COORDS` for the player's ped and vehicle, and the driver read from memory with
 `GET_PED_IN_VEHICLE_SEAT`. Each says `DISAGREE` or `MISSES` when they do not match.
+
+## The native lock, and GET_CLOSEST_VEHICLE
+
+Every native handler takes the lock at `+0xAAD44E0` first (`call +0x4B40`) and lets it go last
+(a tail jump to `+0x4D9DAB0`), as `GET_CLOSEST_VEHICLE`'s handler (`+0x4A824C0`) shows. The
+lock is a u64 whose high 32 bits are the owner's thread index (`0xFFFFFFFF` free) and whose low
+32 count the waiters; its depth (u32) is at `+0x10`. A thread's index is the u32 at `+0x1454` of
+the game's thread-local block (`gs:[0x58]`, the first slot), -1 until its first lock. Taking the
+lock again from the owner adds one to the depth; letting it go takes one and frees the lock at
+0. After a guarded native faults, the framework reads the lock and this thread's index: the
+fault left it held when this thread owns it and did not before the call, or owns it deeper. The
+game then ends (`fatal::end`) with the resource and the native named, and the lock is not let go.
+
+`GET_CLOSEST_VEHICLE`'s worker (`+0x4AB3780`) runs a filter (`+0x4AAD3A0`) on each vehicle it
+finds. The filter looks up the seat component (`call +0x4EB3780` at `+0x4AAD519`) and reads
+`[component + 8]` at `+0x4AAD563` with no check: a vehicle without one faults there under the
+lock. The framework replaces that call, hooks or not: when the lookup finds nothing, it gives a
+blank component whose vehicle is a blank entity of kind 0. The seat count (`+0x4DB6280` through
+`+0x4DB62B0`) then gives 0 without reading further (`+0x4DB6310` gives nothing unless the kind
+is 2, `+0x562160` nothing unless it is 2 or 3), the seat loop does not run, and the filter
+judges the vehicle by its own fields (`+0x4AAD5FE`), as one with every seat empty.
+
+A census entity gets its script value the way the game's natives make one: under the native
+lock, `+0x1FBBAC0(vehicle, out, 2)` (`GET_CLOSEST_VEHICLE`'s worker at `+0x4AB3878`) and
+`+0x2A6520(ped, out, 2)` (`GET_PED_IN_VEHICLE_SEAT`'s worker); mode 2 makes one when the entity
+has none. The value is kept only when the game's lookup (`+0x7BA630`) names the same entity back.
+
+To confirm in the game: a resource's `GET_CLOSEST_VEHICLE` near a vehicle without a seat
+component (which models have none is to be found in the game) gives a result instead of ending the game, and `framework.log` says
+`GET_CLOSEST_VEHICLE is repaired` at start.

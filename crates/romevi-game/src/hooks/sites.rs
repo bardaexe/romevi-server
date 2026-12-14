@@ -112,6 +112,12 @@ pub const ALL: [Target; 8] = [
 /// the entity's address (0: none). `GET_ENTITY_HEALTH` resolves its argument with it.
 pub const ENTITY_FROM_VALUE: u64 = 0x7B_A630;
 
+/// A vehicle's script value, made if it has none: `fn(vehicle, out: *mut [u64; 2], mode)`, mode
+/// 2 to make one (`GET_CLOSEST_VEHICLE`'s worker, `+0x4AB3878`).
+pub const VEHICLE_VALUE: u64 = 0x1FB_BAC0;
+/// A ped's, the same way (`GET_PED_IN_VEHICLE_SEAT`'s worker ends in a tail jump to it).
+pub const PED_VALUE: u64 = 0x2A_6520;
+
 /// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
 pub const POOLS: u64 = 0xABB_E7C0;
 
@@ -212,6 +218,11 @@ mod tests {
         let mut all = vec![
             DAMAGE,
             ENTITY_FROM_VALUE,
+            VEHICLE_VALUE,
+            PED_VALUE,
+            crate::lock::SCRIPT_LOCK + 0x10,
+            crate::lock::ACQUIRE,
+            crate::lock::RELEASE,
             POOLS,
             POOLS + 31 * 8,
             PED_POOL,

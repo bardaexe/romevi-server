@@ -1191,7 +1191,11 @@ end)
   error naming the native, and the game goes on. That catches the common crash, not
   everything: a native that never returns, overflows the stack or damages the game's
   memory without faulting is not caught, and one stopped half-way may leave the game in
-  a state it does not recover from. The two natives known to always crash are refused.
+  a state it does not recover from. One that faults while it holds the game's native
+  lock would freeze the game: the game ends at once instead, and its leaving names the
+  resource and the native. The two natives known to always crash are refused;
+  `GET_CLOSEST_VEHICLE`, whose own fault near a vehicle without seats the framework
+  repairs in the game, is safe.
   The memory a call is given in the game is fixed and emptied after every call, so a long
   session does not wear it down; were it ever to run out (a bug in ROME VI), the player's
   game closes rather than drop calls, and the console logs which resource and native it was

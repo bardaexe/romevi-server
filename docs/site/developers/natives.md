@@ -238,6 +238,14 @@ goes on. That catches the common crash, not everything. A native that never retu
 stack or damages the game's memory without faulting is not caught, and one stopped half-way may
 leave the game in a state it does not recover from.
 
+Every native holds the game's native lock while it runs. One that faults before it lets go of the
+lock would leave every later native, the game's own included, waiting forever: the game would
+freeze. So when that happens the game ends at once instead, and says which resource ran which
+native; the server sees the player leave with that reason.
+
+`GET_CLOSEST_VEHICLE` is safe to call: the game's own version of it faults near a vehicle without
+seats, and ROME VI repairs that in the game.
+
 Which natives can reach outside the game (files, network) has not been reviewed one by one.
 
 ## Drawing on screen

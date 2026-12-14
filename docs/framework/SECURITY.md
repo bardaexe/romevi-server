@@ -51,8 +51,11 @@ The guard catches a native that faults: a null or wild pointer, a division by ze
 illegal instruction. It does not catch a native that never returns, one that overflows
 the stack, or one that writes through a pointer that happens to be valid and so damages
 the game without faulting. A native stopped half-way does not undo what it had done: it
-may leave a lock held or a structure half written, and the game may misbehave or stop
-later. The guard turns the usual crash into an error; a server that wants to break the
+may leave a structure half written, and the game may misbehave or stop later. Every
+native holds the game's native lock while it runs; after a fault the framework reads that
+lock, and when the native left it held (this thread owns it and did not before, or owns
+it deeper), the game ends at once (`fatal::end`), naming the resource and the native,
+rather than freeze at the next native. Other locks a native may take are not checked. The guard turns the usual crash into an error; a server that wants to break the
 session it runs still can.
 
 Natives are GTA VI's own script functions, the same ones the game's own scripts call.

@@ -59,7 +59,9 @@ script catches the error. It sees only the names of [In-game functions](in-game-
 ### Limits of the protection
 
 The guard around each native catches the common crash: a bad pointer, a wrong handle. It does
-not catch a native that never returns or damages the game's memory without faulting. Which
+not catch a native that never returns or damages the game's memory without faulting. A native
+that faults while it holds the game's native lock would freeze the game, so the game ends at
+once instead, naming the resource and the native. Which
 natives can reach outside the game (files, network) has not been reviewed one by one.
 
 On Linux and the Steam Deck (Wine or Proton), the operating system's locks around the page

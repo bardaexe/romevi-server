@@ -130,6 +130,15 @@ fn attach(host: &HostV1) -> Result<(), String> {
         frames: 0,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
+    // A native that faults holding the game's native lock ends the game, naming it.
+    romevi_game::natives::on_locked_fault(crate::natives::locked_fault);
+    // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
+    match romevi_game::repair::install(image) {
+        0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
+        code => tracing::warn!(
+            "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
+        ),
+    }
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
         crate::hits::install(image);

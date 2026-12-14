@@ -119,6 +119,42 @@ struct Memory {
 thread_local! {
     /// Made on the first call; natives run on the game's main thread only.
     static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
+    /// Whose native runs now, for [`locked_fault`].
+    static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAMEWORK) };
+    static RUNNING_NAMES: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Whose natives the framework runs now; the framework's own outside [`execute`].
+fn running() -> String {
+    RUNNING.with(|running| running.borrow().to_string())
+}
+
+/// A native faulted holding the game's native lock: no native can run again, so the game ends
+/// at once (`romevi_game::natives::on_locked_fault`), naming the resource and the native. The
+/// lock is not let go: what the native was doing is half done.
+pub(crate) fn locked_fault(id: Option<u64>, fault: romevi_game::guard::Fault) -> ! {
+    crate::fatal::end(locked_ending(&running(), id, fault))
+}
+
+fn locked_ending(
+    resource: &str,
+    id: Option<u64>,
+    fault: romevi_game::guard::Fault,
+) -> crate::fatal::Ending {
+    let native = match id {
+        Some(id) => natives::table()
+            .by_hash(id)
+            .map_or_else(|| format!("{id:#018X}"), |native| native.name.to_owned()),
+        None => "the game's lookup of an entity's script value".to_owned(),
+    };
+    crate::fatal::Ending {
+        reason: format!(
+            "{native}, run by {resource}, failed in the game with {fault} while it held the \
+             game's native lock: no native could run again, so the game ends"
+        ),
+        resource: resource.to_owned(),
+        native,
+    }
 }
 
 /// Why a call did not give results.
@@ -187,6 +223,19 @@ pub(crate) unsafe fn execute(
     native: &natives::Native,
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
+    // Leaked once per resource name: few, and kept for the game's life.
+    let name = RUNNING_NAMES.with(|names| {
+        let mut names = names.borrow_mut();
+        match names.iter().find(|name| **name == resource) {
+            Some(name) => *name,
+            None => {
+                let name: &'static str = Box::leak(resource.to_owned().into_boxed_str());
+                names.push(name);
+                name
+            }
+        }
+    });
+    let previous = RUNNING.with(|running| running.replace(name));
     let outcome = MEMORY.with(|memory| {
         let Ok(mut memory) = memory.try_borrow_mut() else {
             return Err(Failed::Refused(format!(
@@ -231,6 +280,7 @@ pub(crate) unsafe fn execute(
             .map_err(|refused| faulted(native, refused))
         })
     });
+    RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => Ok(results),
         Err(Failed::Refused(why)) => Err(why),
@@ -255,11 +305,16 @@ pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Ve
 
 /// Why the game did not run `native`, for the server; a fault is logged here too.
 pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::Refused) -> String {
-    if let romevi_game::natives::Refused::Faulted(fault) = refused {
-        tracing::warn!(
-            "native {} failed with {fault}; the game goes on",
+    match refused {
+        romevi_game::natives::Refused::Faulted(fault) => tracing::warn!(
+            "native {} failed with {fault} and let go of the game's native lock; the game goes on",
             native.name
-        );
+        ),
+        romevi_game::natives::Refused::FaultedLocked(fault) => tracing::error!(
+            "native {} failed with {fault} while it held the game's native lock",
+            native.name
+        ),
+        romevi_game::natives::Refused::Absent => {}
     }
     format!("{}: {refused}", native.name)
 }
@@ -372,6 +427,14 @@ impl<'a> Game<'a> {
         self.first(name, args).filter(Value::is_string)
     }
 
+    /// Whether `entity` (as natives take it) names a live entity: through the game's own lookup,
+    /// with no native. Check an entity the framework kept from an earlier frame before giving
+    /// it to a native.
+    pub(crate) fn valid(&self, entity: u128) -> bool {
+        // SAFETY: `new`'s promise for the thread and scope.
+        entity != 0 && unsafe { romevi_game::hooks::entity_address(self.image, entity) }.is_some()
+    }
+
     /// The local player's ped.
     pub(crate) fn ped(&self) -> Option<Value> {
         self.entity("PLAYER_PED_ID", &[])
@@ -403,6 +466,10 @@ impl<'a> Game<'a> {
 
     /// Delete an entity the framework made (`DELETE_ENTITY`, which takes it by address).
     pub(crate) fn delete(&self, entity: u128) {
+        // One gone already is not given to the native.
+        if !self.valid(entity) {
+            return;
+        }
         #[repr(C, align(16))]
         struct Cell(u128);
         let mut cell = Cell(entity);
@@ -472,6 +539,31 @@ pub(crate) fn entity(guid: u128) -> Value {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_fault_holding_the_native_lock_names_the_resource_and_the_native() {
+        let fault = romevi_game::guard::Fault {
+            code: 0xC000_0005,
+            at: 0x1_44AA_D563,
+        };
+        let id = natives::table().find("GET_CLOSEST_VEHICLE").unwrap().hash;
+        let ending = locked_ending("traffic", Some(id), fault);
+        assert_eq!(ending.resource, "traffic");
+        assert_eq!(ending.native, "GET_CLOSEST_VEHICLE");
+        assert!(
+            ending
+                .reason
+                .contains("GET_CLOSEST_VEHICLE, run by traffic, failed")
+                && ending.reason.contains("native lock"),
+            "{}",
+            ending.reason
+        );
+        let ending = locked_ending(FRAMEWORK, None, fault);
+        assert_eq!(ending.resource, FRAMEWORK);
+        assert!(ending.native.contains("script value"));
+        // Whose natives run, outside any call: the framework's.
+        assert_eq!(running(), FRAMEWORK);
+    }
 
     /// What `request` comes to, laid out in `scratch` and handed to a stand-in for the game
     /// that notes the cells it was given.
