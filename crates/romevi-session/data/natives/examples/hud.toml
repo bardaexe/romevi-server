@@ -1,0 +1,68 @@
+# Examples of the natives of `Native.Hud`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Hud.<NAME>(...)` inside an in-game function, or
+# `player.Native.Hud.<NAME>(...)` (`player.Native.Await.Hud.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/BUSYSPINNER_IS_ON"]]
+title = "Print whether the busy spinner is showing"
+lua = '''
+Command.Register('spinneron', function(player)
+    if not player then return end
+    local result = player.Native.Await.Hud.BUSYSPINNER_IS_ON()
+    print(result)
+end)
+'''
+
+[["ref:native/BUSYSPINNER_OFF"]]
+title = "Turn the busy spinner off"
+lua = '''
+Command.Register('spinneroff', function(player)
+    if not player then return end
+    player.Native.Hud.BUSYSPINNER_OFF()
+end)
+'''
+
+[["ref:native/GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION"]]
+title = "Print where a world position lands on the screen"
+lua = '''
+local project = InGameFunction(function()
+    local ok, x, y = Native.Hud.GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION(Vector3(-990.0, -2700.0, 20.0), Native.Out('float'), Native.Out('float'))
+    print(ok, x, y)
+end)
+
+Command.Register('project', function(player)
+    if not player then return end
+    project:Run(player)
+end)
+'''
+
+[["ref:native/IS_WAYPOINT_ACTIVE"]]
+title = "Print whether the player has a waypoint set"
+lua = '''
+Command.Register('haswaypoint', function(player)
+    if not player then return end
+    local result = player.Native.Await.Hud.IS_WAYPOINT_ACTIVE()
+    print(result)
+end)
+'''
+
+[["ref:native/SET_WAYPOINT_OFF"]]
+title = "Clear the player's waypoint"
+lua = '''
+Command.Register('nowaypoint', function(player)
+    if not player then return end
+    player.Native.Hud.SET_WAYPOINT_OFF()
+end)
+'''
+
+[["ref:native/UNLOCK_MINIMAP_ANGLE"]]
+title = "Unlock the minimap angle"
+lua = '''
+Command.Register('unlockmap', function(player)
+    if not player then return end
+    player.Native.Hud.UNLOCK_MINIMAP_ANGLE()
+end)
+'''

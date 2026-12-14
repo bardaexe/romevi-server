@@ -45,17 +45,6 @@ function Native_Aicoverpoint.TASK_ENTER_COVER(any0, any1, any2, any3, ref4, any5
 local Native_Aitransport = {}
 
 ---GET_TRANSPORT_CONFIG_FLAG `0x33E332430C7D36D3`. Name known: corroborated. [Reference](docs/natives/AITRANSPORT.md)
----
----**Get transport config flag, from a server script**
----```lua
----RegisterCommand('gettransportconfigflag', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_TRANSPORT_CONFIG_FLAG', ped, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param transportEntity romevi.native.Entity Entity
 ---@param flagId integer int
 ---@return boolean # BOOL
@@ -70,15 +59,17 @@ function Native_Aitransport.IS_PED_ENTERING_TRANSPORT(ped, transportEntity, p2) 
 
 ---IS_PED_EXITING_TRANSPORT `0x9FEA8FB799F9C643`. Name known: corroborated. [Reference](docs/natives/AITRANSPORT.md)
 ---
----**Is ped exiting transport, from a server script**
+---**Print whether the player's ped is exiting its vehicle**
 ---```lua
----RegisterCommand('ispedexitingtransport', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_EXITING_TRANSPORT', ped, ped)
----        print(result)
----    end)
----end, false)
+---local run = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+---    print(Native.Aitransport.IS_PED_EXITING_TRANSPORT(ped, vehicle))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    run:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param transportEntity romevi.native.Entity Entity
@@ -86,16 +77,6 @@ function Native_Aitransport.IS_PED_ENTERING_TRANSPORT(ped, transportEntity, p2) 
 function Native_Aitransport.IS_PED_EXITING_TRANSPORT(ped, transportEntity) end
 
 ---SET_PED_OFF_TRANSPORT_SEAT `0xBCFAC802777927C5`. Name known: corroborated. [Reference](docs/natives/AITRANSPORT.md)
----
----**Set ped off transport seat, from a server script**
----```lua
----RegisterCommand('setpedofftransportseat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_OFF_TRANSPORT_SEAT', ped, 0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param flags integer int
 function Native_Aitransport.SET_PED_OFF_TRANSPORT_SEAT(ped, flags) end
@@ -106,16 +87,6 @@ function Native_Aitransport.SET_PED_OFF_TRANSPORT_SEAT(ped, flags) end
 function Native_Aitransport.SET_TRANSPORT_ACCESSIBLE_SEAT_FLAGS(entity0, i1) end
 
 ---SET_TRANSPORT_CONFIG_FLAG `0xD9CCAFF54577E7DE`. Name known: corroborated. [Reference](docs/natives/AITRANSPORT.md)
----
----**Set transport config flag, from a server script**
----```lua
----RegisterCommand('settransportconfigflag', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_TRANSPORT_CONFIG_FLAG', ped, 0, true)
----    end)
----end, false)
----```
 ---@param transportEntity romevi.native.Entity Entity
 ---@param flagId integer int
 ---@param value boolean BOOL
@@ -394,33 +365,12 @@ function Native_Animscript._GET_ANIM_SCRIPT_DATA(hash0, b1) end
 local Native_Attribute = {}
 
 ---GET_ATTRIBUTE_RANK `0xD6FBF21F5B371DC1`. Name known: corroborated. [Reference](docs/natives/ATTRIBUTE.md)
----
----**Get attribute rank, from a server script**
----```lua
----RegisterCommand('getattributerank', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ATTRIBUTE_RANK', ped, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param attributeIndex integer int
 ---@return integer # int
 function Native_Attribute.GET_ATTRIBUTE_RANK(ped, attributeIndex) end
 
 ---SET_ATTRIBUTE_BASE_RANK `0xA2B82B1AA25ED1FD`. Name known: corroborated. [Reference](docs/natives/ATTRIBUTE.md)
----
----**Set attribute base rank, from a server script**
----```lua
----RegisterCommand('setattributebaserank', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ATTRIBUTE_BASE_RANK', ped, 0, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param attributeIndex integer int
 ---@param newValue integer int
@@ -442,13 +392,6 @@ function Native_Attribute._SET_ATTRIBUTE_BASE_RANK_TO_DEFAULT(ped0, i1) end
 local Native_Audio = {}
 
 ---ACTIVATE_AUDIO_SLOWMO_MODE `0x45D148872FEFFA2D`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Activate audio slowmo mode, from a server script**
----```lua
----RegisterCommand('activateaudioslowmomode', function(player)
----    InvokeNative(player, 'ACTIVATE_AUDIO_SLOWMO_MODE', 0)
----end, false)
----```
 ---@param mode integer int
 function Native_Audio.ACTIVATE_AUDIO_SLOWMO_MODE(mode) end
 
@@ -466,14 +409,12 @@ function Native_Audio.ADD_PED_TO_CONVERSATION(index, ped, p2) end
 
 ---AUDIO_IS_MUSIC_PLAYING `0xB01105C17BA003C5`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Audio is music playing, from a server script**
+---**Check whether music is playing**
 ---```lua
----RegisterCommand('audioismusicplaying', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'AUDIO_IS_MUSIC_PLAYING')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.AUDIO_IS_MUSIC_PLAYING()
+---    print('music playing', value)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Audio.AUDIO_IS_MUSIC_PLAYING() end
@@ -484,11 +425,11 @@ function Native_Audio.BLIP_SIREN(vehicle0) end
 
 ---CANCEL_ALL_POLICE_REPORTS `0x898F4E904B06F050`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Cancel all police reports, from a server script**
+---**Cancel all police reports**
 ---```lua
----RegisterCommand('cancelallpolicereports', function(player)
----    InvokeNative(player, 'CANCEL_ALL_POLICE_REPORTS')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Audio.CANCEL_ALL_POLICE_REPORTS()
+---end)
 ---```
 function Native_Audio.CANCEL_ALL_POLICE_REPORTS() end
 
@@ -499,11 +440,11 @@ function Native_Audio.CANCEL_MUSIC_EVENT(i0) end
 
 ---CLEAR_CONVERSATION_HISTORY `0xE34E91B0CC2AE07F`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Clear conversation history, from a server script**
+---**Clear the conversation history**
 ---```lua
----RegisterCommand('clearconversationhistory', function(player)
----    InvokeNative(player, 'CLEAR_CONVERSATION_HISTORY')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Audio.CLEAR_CONVERSATION_HISTORY()
+---end)
 ---```
 function Native_Audio.CLEAR_CONVERSATION_HISTORY() end
 
@@ -522,13 +463,6 @@ function Native_Audio.CREATE_ANIM_SCENE(i0, any1, i2, b3, b4) end
 function Native_Audio.CREATE_NEW_SCRIPTED_CONVERSATION(convoRoot) end
 
 ---DEACTIVATE_AUDIO_SLOWMO_MODE `0x4CD9D3A92239CA2A`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Deactivate audio slowmo mode, from a server script**
----```lua
----RegisterCommand('deactivateaudioslowmomode', function(player)
----    InvokeNative(player, 'DEACTIVATE_AUDIO_SLOWMO_MODE', 0)
----end, false)
----```
 ---@param mode integer int
 function Native_Audio.DEACTIVATE_AUDIO_SLOWMO_MODE(mode) end
 
@@ -550,29 +484,29 @@ function Native_Audio.DOES_CONTEXT_EXIST_FOR_THIS_PED(ped, speechNameHash, p2) e
 
 ---DOES_PLAYER_VEH_HAVE_RADIO `0x0045375EEF69681D`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Does player veh have radio, from a server script**
+---**Check whether the player's vehicle has a radio**
 ---```lua
----RegisterCommand('doesplayervehhaveradio', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_PLAYER_VEH_HAVE_RADIO')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.DOES_PLAYER_VEH_HAVE_RADIO()
+---    print('has radio', value)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Audio.DOES_PLAYER_VEH_HAVE_RADIO() end
 
 ---ENABLE_STALL_WARNING_SOUNDS `0x9808304D3EA6F829`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Enable stall warning sounds, from a server script**
+---**Enable stall warning sounds in the player's vehicle**
 ---```lua
----RegisterCommand('enablestallwarningsounds', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'ENABLE_STALL_WARNING_SOUNDS', vehicle, true)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+---    Native.Audio.ENABLE_STALL_WARNING_SOUNDS(vehicle, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -602,28 +536,24 @@ function Native_Audio.GET_CURRENT_TRACK_SOUND_NAME(i0) end
 
 ---GET_MUSIC_PLAYTIME `0x3BEBAF84185F2DC2`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Get music playtime, from a server script**
+---**Print how long the music has played**
 ---```lua
----RegisterCommand('getmusicplaytime', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_MUSIC_PLAYTIME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.GET_MUSIC_PLAYTIME()
+---    print('music time', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Audio.GET_MUSIC_PLAYTIME() end
 
 ---GET_NUM_UNLOCKED_RADIO_STATIONS `0xAF1FE2180E9DF134`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Get num unlocked radio stations, from a server script**
+---**Print the number of unlocked radio stations**
 ---```lua
----RegisterCommand('getnumunlockedradiostations', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NUM_UNLOCKED_RADIO_STATIONS')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.GET_NUM_UNLOCKED_RADIO_STATIONS()
+---    print('stations', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Audio.GET_NUM_UNLOCKED_RADIO_STATIONS() end
@@ -634,28 +564,24 @@ function Native_Audio.GET_PLAYER_RADIO_STATION_GENRE() end
 
 ---GET_PLAYER_RADIO_STATION_INDEX `0x3F95236C1750883B`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Get player radio station index, from a server script**
+---**Print the player's radio station index**
 ---```lua
----RegisterCommand('getplayerradiostationindex', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PLAYER_RADIO_STATION_INDEX')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.GET_PLAYER_RADIO_STATION_INDEX()
+---    print('station', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Audio.GET_PLAYER_RADIO_STATION_INDEX() end
 
 ---GET_RADIO_STATION_NAME `0xFB9357464D7135EA`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Get radio station name, from a server script**
+---**Get the name of a radio station**
 ---```lua
----RegisterCommand('getradiostationname', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_RADIO_STATION_NAME', 0 --[[ RADIO_STATION ]])
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.GET_RADIO_STATION_NAME(0)
+---    print('station name', value)
+---end)
 ---```
 ---@param radioStation integer int
 ---@return integer # int
@@ -679,15 +605,12 @@ function Native_Audio.IS_AMBIENT_SPEECH_DISABLED(ped) end
 
 ---IS_AMBIENT_SPEECH_PLAYING `0x66F840526F8D374B`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Is ambient speech playing, from a server script**
+---**Check whether ambient speech plays for the player**
 ---```lua
----RegisterCommand('isambientspeechplaying', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_AMBIENT_SPEECH_PLAYING', ped)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.IS_AMBIENT_SPEECH_PLAYING(player)
+---    print('ambient speech', value)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -699,15 +622,12 @@ function Native_Audio.IS_ANY_POSITIONAL_SPEECH_PLAYING() end
 
 ---IS_ANY_SPEECH_PLAYING `0xA05C61368D6F8DCA`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Is any speech playing, from a server script**
+---**Check whether any speech plays for the player**
 ---```lua
----RegisterCommand('isanyspeechplaying', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ANY_SPEECH_PLAYING', ped)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.IS_ANY_SPEECH_PLAYING(player)
+---    print('speech', value)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -736,44 +656,22 @@ function Native_Audio.IS_PED_IN_CURRENT_CONVERSATION(conversationId, ped, p2) en
 
 ---IS_RADIO_RETUNING `0xB5DEB19A5EAE58C6`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Is radio retuning, from a server script**
+---**Check whether the radio is retuning**
 ---```lua
----RegisterCommand('isradioretuning', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_RADIO_RETUNING')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Audio.IS_RADIO_RETUNING()
+---    print('retuning', value)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Audio.IS_RADIO_RETUNING() end
 
 ---IS_SCRIPTED_CONVERSATION_LOADED `0x858898C820F2AB41`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Is scripted conversation loaded, from a server script**
----```lua
----RegisterCommand('isscriptedconversationloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCRIPTED_CONVERSATION_LOADED', 0 --[[ CONVO_ROOT ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param convoRoot integer int
 ---@return boolean # BOOL
 function Native_Audio.IS_SCRIPTED_CONVERSATION_LOADED(convoRoot) end
 
 ---IS_SCRIPTED_CONVERSATION_PLAYING `0xD099E30AE1338986`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Is scripted conversation playing, from a server script**
----```lua
----RegisterCommand('isscriptedconversationplaying', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCRIPTED_CONVERSATION_PLAYING', 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param conversationId integer int
 ---@return boolean # BOOL
 function Native_Audio.IS_SCRIPTED_CONVERSATION_PLAYING(conversationId) end
@@ -877,15 +775,17 @@ function Native_Audio.SET_ENTITY_FOR_NULL_CONV_PED(p0, hash1, entity) end
 
 ---SET_HORN_ENABLED `0xF7A6B2F189297C3E`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Set horn enabled, from a server script**
+---**Turn off the horn of the player's vehicle**
 ---```lua
----RegisterCommand('sethornenabled', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_HORN_ENABLED', vehicle, true)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+---    Native.Audio.SET_HORN_ENABLED(vehicle, false)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -893,14 +793,11 @@ function Native_Audio.SET_HORN_ENABLED(vehicle, toggle) end
 
 ---SET_IS_SCRIPTED_SPEECH_DISABLED `0x1CEEAF1D4D21C514`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Set is scripted speech disabled, from a server script**
+---**Disable scripted speech for the player**
 ---```lua
----RegisterCommand('setisscriptedspeechdisabled', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_IS_SCRIPTED_SPEECH_DISABLED', ped, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Audio.SET_IS_SCRIPTED_SPEECH_DISABLED(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param disabled boolean BOOL
@@ -939,15 +836,17 @@ function Native_Audio.SET_SIREN_BYPASS_MP_DRIVER_CHECK(vehicle, toggle) end
 
 ---SET_SIREN_WITH_NO_DRIVER `0x4691430DE010F97C`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Set siren with no driver, from a server script**
+---**Allow the siren to run without a driver**
 ---```lua
----RegisterCommand('setsirenwithnodriver', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_SIREN_WITH_NO_DRIVER', vehicle, true)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+---    Native.Audio.SET_SIREN_WITH_NO_DRIVER(vehicle, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -965,22 +864,15 @@ function Native_Audio.SET_VEH_HAS_NORMAL_RADIO(vehicle) end
 
 ---SKIP_RADIO_FORWARD `0x71D163DA92244226`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
 ---
----**Skip radio forward, from a server script**
+---**Skip the radio forward**
 ---```lua
----RegisterCommand('skipradioforward', function(player)
----    InvokeNative(player, 'SKIP_RADIO_FORWARD')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Audio.SKIP_RADIO_FORWARD()
+---end)
 ---```
 function Native_Audio.SKIP_RADIO_FORWARD() end
 
 ---SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE `0x859E14FF699C0194`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Skip to next scripted conversation line, from a server script**
----```lua
----RegisterCommand('skiptonextscriptedconversationline', function(player)
----    InvokeNative(player, 'SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE', 0)
----end, false)
----```
 ---@param conversationId integer int
 function Native_Audio.SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE(conversationId) end
 
@@ -1020,13 +912,6 @@ function Native_Audio.STOP_SCRIPTED_CONVERSATION(conversationId, p1, p2) end
 function Native_Audio.UNFREEZE_RADIO_STATION(i0) end
 
 ---UNLOCK_MISSION_NEWS_STORY `0xDB74D23E4E9A5483`. Name known: corroborated. [Reference](docs/natives/AUDIO.md)
----
----**Unlock mission news story, from a server script**
----```lua
----RegisterCommand('unlockmissionnewsstory', function(player)
----    InvokeNative(player, 'UNLOCK_MISSION_NEWS_STORY', 0 --[[ NEWS_STORY ]])
----end, false)
----```
 ---@param newsStory integer int
 function Native_Audio.UNLOCK_MISSION_NEWS_STORY(newsStory) end
 
@@ -2557,17 +2442,6 @@ function Native_Cam.ALLOW_MOTION_BLUR_DECAY(cam, p1) end
 function Native_Cam.ATTACH_CAM_TO_ENTITY(cam, entity, vec2, isRelative) end
 
 ---ATTACH_CAM_TO_PED_BONE `0xB3FCDB35203E1B5B`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Attach cam to ped bone, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function AttachCamToPedBone(player, cam)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'ATTACH_CAM_TO_PED_BONE', cam, ped, 0, { x = 215.0, y = -810.0, z = 30.7 }, true)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@param ped romevi.native.Entity Ped
 ---@param boneIndex integer int
@@ -2592,27 +2466,11 @@ function Native_Cam.CREATE_CAMERA(cameraTypeHash, p1) end
 function Native_Cam.CREATE_CAMERA_WITH_PARAMS(camHash, pos, rot, fov, p8, p9) end
 
 ---DESTROY_CAM `0x2802AEBAB1981F49`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Destroy cam, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function DestroyCam(player, cam)
----    InvokeNative(player, 'DESTROY_CAM', cam, true)
----end
----```
 ---@param cam integer Cam
 ---@param bScriptHostCam boolean BOOL
 function Native_Cam.DESTROY_CAM(cam, bScriptHostCam) end
 
 ---DETACH_CAM `0x14AA6AA9FA4BE224`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Detach cam, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function DetachCam(player, cam)
----    InvokeNative(player, 'DETACH_CAM', cam)
----end
----```
 ---@param cam integer Cam
 function Native_Cam.DETACH_CAM(cam) end
 
@@ -2622,33 +2480,11 @@ function Native_Cam.DETACH_CAM(cam) end
 function Native_Cam.DISABLE_CINEMATIC_SLOW_MO_THIS_UPDATE(ped0) end
 
 ---DOES_CAM_EXIST `0x89B028FBEAC52BA8`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Does cam exist, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function DoesCamExist(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_CAM_EXIST', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return boolean # BOOL
 function Native_Cam.DOES_CAM_EXIST(cam) end
 
 ---GET_CAM_COORD `0xD560FCBB94ED0EE3`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Get cam coord, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function GetCamCoord(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CAM_COORD', cam)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return Vector3 # Vector3
 function Native_Cam.GET_CAM_COORD(cam) end
@@ -2659,33 +2495,11 @@ function Native_Cam.GET_CAM_COORD(cam) end
 function Native_Cam.GET_CAM_FAR_CLIP(i0) end
 
 ---GET_CAM_FOV `0xF594F09F7EFE2CD5`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Get cam fov, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function GetCamFov(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CAM_FOV', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return number # float
 function Native_Cam.GET_CAM_FOV(cam) end
 
 ---GET_CAM_ROT `0xDAB18776640694A8`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Get cam rot, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function GetCamRot(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CAM_ROT', cam, 2)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
----```
 ---@param cam integer Cam
 ---@param rotationOrder integer int
 ---@return Vector3 # Vector3
@@ -2693,14 +2507,13 @@ function Native_Cam.GET_CAM_ROT(cam, rotationOrder) end
 
 ---GET_FINAL_RENDERED_CAM_COORD `0x13D4BE90ACAD1FDA`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get final rendered cam coord, from a server script**
+---**Print where the player's final camera is**
 ---```lua
----RegisterCommand('getfinalrenderedcamcoord', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_FINAL_RENDERED_CAM_COORD')
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('get-final-rendered-cam-coord', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_COORD()
+---    print('GET_FINAL_RENDERED_CAM_COORD', result)
+---end)
 ---```
 ---@return Vector3 # Vector3
 function Native_Cam.GET_FINAL_RENDERED_CAM_COORD() end
@@ -2711,14 +2524,13 @@ function Native_Cam.GET_FINAL_RENDERED_CAM_FAR_CLIP() end
 
 ---GET_FINAL_RENDERED_CAM_FOV `0xE1AF7095FB508868`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get final rendered cam fov, from a server script**
+---**Print the player's final camera field of view**
 ---```lua
----RegisterCommand('getfinalrenderedcamfov', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_FINAL_RENDERED_CAM_FOV')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-final-rendered-cam-fov', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_FOV()
+---    print('GET_FINAL_RENDERED_CAM_FOV', result)
+---end)
 ---```
 ---@return number # float
 function Native_Cam.GET_FINAL_RENDERED_CAM_FOV() end
@@ -2729,14 +2541,13 @@ function Native_Cam.GET_FINAL_RENDERED_CAM_NEAR_CLIP() end
 
 ---GET_FINAL_RENDERED_CAM_ROT `0x7A22D9359FD97A42`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get final rendered cam rot, from a server script**
+---**Print the rotation of the player's final camera**
 ---```lua
----RegisterCommand('getfinalrenderedcamrot', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_FINAL_RENDERED_CAM_ROT', 2)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('get-final-rendered-cam-rot', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_ROT(2)
+---    print('GET_FINAL_RENDERED_CAM_ROT', result)
+---end)
 ---```
 ---@param rotationOrder integer int
 ---@return Vector3 # Vector3
@@ -2744,56 +2555,52 @@ function Native_Cam.GET_FINAL_RENDERED_CAM_ROT(rotationOrder) end
 
 ---GET_GAMEPLAY_CAM_COORD `0xF467A691A6ACDFDF`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get gameplay cam coord, from a server script**
+---**Print where the player's gameplay camera is**
 ---```lua
----RegisterCommand('getgameplaycamcoord', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GAMEPLAY_CAM_COORD')
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('get-gameplay-cam-coord', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_COORD()
+---    print('GET_GAMEPLAY_CAM_COORD', result)
+---end)
 ---```
 ---@return Vector3 # Vector3
 function Native_Cam.GET_GAMEPLAY_CAM_COORD() end
 
 ---GET_GAMEPLAY_CAM_FOV `0x311391AF095691A5`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get gameplay cam fov, from a server script**
+---**Print the player's gameplay camera field of view**
 ---```lua
----RegisterCommand('getgameplaycamfov', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GAMEPLAY_CAM_FOV')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-gameplay-cam-fov', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_FOV()
+---    print('GET_GAMEPLAY_CAM_FOV', result)
+---end)
 ---```
 ---@return number # float
 function Native_Cam.GET_GAMEPLAY_CAM_FOV() end
 
 ---GET_GAMEPLAY_CAM_RELATIVE_HEADING `0xFB7667553B540AC9`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get gameplay cam relative heading, from a server script**
+---**Print the gameplay camera heading relative to the player**
 ---```lua
----RegisterCommand('getgameplaycamrelativeheading', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GAMEPLAY_CAM_RELATIVE_HEADING')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-gameplay-cam-relative-heading', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_RELATIVE_HEADING()
+---    print('GET_GAMEPLAY_CAM_RELATIVE_HEADING', result)
+---end)
 ---```
 ---@return number # float
 function Native_Cam.GET_GAMEPLAY_CAM_RELATIVE_HEADING() end
 
 ---GET_GAMEPLAY_CAM_RELATIVE_PITCH `0x57FC07D866552144`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Get gameplay cam relative pitch, from a server script**
+---**Print the gameplay camera pitch relative to the player**
 ---```lua
----RegisterCommand('getgameplaycamrelativepitch', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GAMEPLAY_CAM_RELATIVE_PITCH')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-gameplay-cam-relative-pitch', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_RELATIVE_PITCH()
+---    print('GET_GAMEPLAY_CAM_RELATIVE_PITCH', result)
+---end)
 ---```
 ---@return number # float
 function Native_Cam.GET_GAMEPLAY_CAM_RELATIVE_PITCH() end
@@ -2805,92 +2612,46 @@ function Native_Cam.GET_GAMEPLAY_CAM_ROT(rotationOrder) end
 
 ---IS_AIM_CAM_ACTIVE `0x46F61F889670BA90`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is aim cam active, from a server script**
+---**Print whether the player's aim camera is active**
 ---```lua
----RegisterCommand('isaimcamactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_AIM_CAM_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-aim-cam-active', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_AIM_CAM_ACTIVE()
+---    print('IS_AIM_CAM_ACTIVE', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_AIM_CAM_ACTIVE() end
 
 ---IS_CAM_ACTIVE `0xE7EF47199C103381`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Is cam active, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function IsCamActive(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_CAM_ACTIVE', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return boolean # BOOL
 function Native_Cam.IS_CAM_ACTIVE(cam) end
 
 ---IS_CAM_INTERPOLATING `0x55E842D4A87070E3`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Is cam interpolating, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function IsCamInterpolating(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_CAM_INTERPOLATING', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return boolean # BOOL
 function Native_Cam.IS_CAM_INTERPOLATING(cam) end
 
 ---IS_CAM_RENDERING `0x3AC92C60BBEA0759`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Is cam rendering, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function IsCamRendering(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_CAM_RENDERING', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return boolean # BOOL
 function Native_Cam.IS_CAM_RENDERING(cam) end
 
 ---IS_CAM_SHAKING `0x28CDFEA6D114BFD4`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Is cam shaking, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function IsCamShaking(player, cam)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_CAM_SHAKING', cam)
----        print(result)
----    end)
----end
----```
 ---@param cam integer Cam
 ---@return boolean # BOOL
 function Native_Cam.IS_CAM_SHAKING(cam) end
 
 ---IS_CINEMATIC_CAM_RENDERING `0xCE552407408387F8`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is cinematic cam rendering, from a server script**
+---**Print whether the cinematic camera is rendering**
 ---```lua
----RegisterCommand('iscinematiccamrendering', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_CINEMATIC_CAM_RENDERING')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-cinematic-cam-rendering', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_CINEMATIC_CAM_RENDERING()
+---    print('IS_CINEMATIC_CAM_RENDERING', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_CINEMATIC_CAM_RENDERING() end
@@ -2909,14 +2670,13 @@ function Native_Cam.IS_CINEMATIC_IDLE_CAM_RENDERING() end
 
 ---IS_FIRST_PERSON_AIM_CAM_ACTIVE `0xB4913DED09CECB3A`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is first person aim cam active, from a server script**
+---**Print whether the first person aim camera is active**
 ---```lua
----RegisterCommand('isfirstpersonaimcamactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_FIRST_PERSON_AIM_CAM_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-first-person-aim-cam-active', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_FIRST_PERSON_AIM_CAM_ACTIVE()
+---    print('IS_FIRST_PERSON_AIM_CAM_ACTIVE', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_FIRST_PERSON_AIM_CAM_ACTIVE() end
@@ -2930,42 +2690,39 @@ function Native_Cam.IS_FIRST_PERSON_CAMERA_ACTIVE(p0, p1, p2) end
 
 ---IS_GAMEPLAY_CAM_LOOKING_BEHIND `0x02FB2A5D701F2DB0`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is gameplay cam looking behind, from a server script**
+---**Print whether the gameplay camera looks behind the player**
 ---```lua
----RegisterCommand('isgameplaycamlookingbehind', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_GAMEPLAY_CAM_LOOKING_BEHIND')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-gameplay-cam-looking-behind', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_LOOKING_BEHIND()
+---    print('IS_GAMEPLAY_CAM_LOOKING_BEHIND', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_GAMEPLAY_CAM_LOOKING_BEHIND() end
 
 ---IS_GAMEPLAY_CAM_RENDERING `0xB7CB1BED799F158E`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is gameplay cam rendering, from a server script**
+---**Print whether the gameplay camera is rendering**
 ---```lua
----RegisterCommand('isgameplaycamrendering', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_GAMEPLAY_CAM_RENDERING')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-gameplay-cam-rendering', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_RENDERING()
+---    print('IS_GAMEPLAY_CAM_RENDERING', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_GAMEPLAY_CAM_RENDERING() end
 
 ---IS_GAMEPLAY_CAM_SHAKING `0x5F5B241015B3A0B5`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is gameplay cam shaking, from a server script**
+---**Print whether the gameplay camera is shaking**
 ---```lua
----RegisterCommand('isgameplaycamshaking', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_GAMEPLAY_CAM_SHAKING')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-gameplay-cam-shaking', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_SHAKING()
+---    print('IS_GAMEPLAY_CAM_SHAKING', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_GAMEPLAY_CAM_SHAKING() end
@@ -2976,84 +2733,78 @@ function Native_Cam.IS_GAMEPLAY_HINT_ACTIVE() end
 
 ---IS_INTERPOLATING_FROM_SCRIPT_CAMS `0x138F8EF9DAEDBE35`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is interpolating from script cams, from a server script**
+---**Print whether the view is blending out of a script camera**
 ---```lua
----RegisterCommand('isinterpolatingfromscriptcams', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_INTERPOLATING_FROM_SCRIPT_CAMS')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-interpolating-from-script-cams', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_INTERPOLATING_FROM_SCRIPT_CAMS()
+---    print('IS_INTERPOLATING_FROM_SCRIPT_CAMS', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_INTERPOLATING_FROM_SCRIPT_CAMS() end
 
 ---IS_INTERPOLATING_TO_SCRIPT_CAMS `0x82BEAB87BC5462A5`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is interpolating to script cams, from a server script**
+---**Print whether the view is blending into a script camera**
 ---```lua
----RegisterCommand('isinterpolatingtoscriptcams', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_INTERPOLATING_TO_SCRIPT_CAMS')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-interpolating-to-script-cams', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_INTERPOLATING_TO_SCRIPT_CAMS()
+---    print('IS_INTERPOLATING_TO_SCRIPT_CAMS', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_INTERPOLATING_TO_SCRIPT_CAMS() end
 
 ---IS_SCREEN_FADED_IN `0x0430B50DC8065BD9`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is screen faded in, from a server script**
+---**Print whether the player's screen is fully faded in**
 ---```lua
----RegisterCommand('isscreenfadedin', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCREEN_FADED_IN')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-screen-faded-in', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_SCREEN_FADED_IN()
+---    print('IS_SCREEN_FADED_IN', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADED_IN() end
 
 ---IS_SCREEN_FADED_OUT `0x20D007B80AB8D37F`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is screen faded out, from a server script**
+---**Print whether the player's screen is fully faded out**
 ---```lua
----RegisterCommand('isscreenfadedout', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCREEN_FADED_OUT')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-screen-faded-out', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_SCREEN_FADED_OUT()
+---    print('IS_SCREEN_FADED_OUT', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADED_OUT() end
 
 ---IS_SCREEN_FADING_IN `0x005D10DBF313339C`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is screen fading in, from a server script**
+---**Print whether the player's screen is fading in**
 ---```lua
----RegisterCommand('isscreenfadingin', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCREEN_FADING_IN')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-screen-fading-in', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_SCREEN_FADING_IN()
+---    print('IS_SCREEN_FADING_IN', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADING_IN() end
 
 ---IS_SCREEN_FADING_OUT `0x184772FFFD0C6410`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is screen fading out, from a server script**
+---**Print whether the player's screen is fading out**
 ---```lua
----RegisterCommand('isscreenfadingout', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SCREEN_FADING_OUT')
----        print(result)
----    end)
----end, false)
+---Command.Register('is-screen-fading-out', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_SCREEN_FADING_OUT()
+---    print('IS_SCREEN_FADING_OUT', result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Cam.IS_SCREEN_FADING_OUT() end
@@ -3064,14 +2815,13 @@ function Native_Cam.IS_SCRIPT_GLOBAL_SHAKING() end
 
 ---IS_SPHERE_VISIBLE `0x05D67639D16BE4A0`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Is sphere visible, from a server script**
+---**Print whether a sphere near the spawn is in the player's view**
 ---```lua
----RegisterCommand('isspherevisible', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SPHERE_VISIBLE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('is-sphere-visible', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Cam.IS_SPHERE_VISIBLE(Vector3(-990.0, -2700.0, 20.0), 2.0)
+---    print('IS_SPHERE_VISIBLE', result)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -3079,14 +2829,6 @@ function Native_Cam.IS_SCRIPT_GLOBAL_SHAKING() end
 function Native_Cam.IS_SPHERE_VISIBLE(coords, radius) end
 
 ---POINT_CAM_AT_COORD `0xE3C5BF3D6B74C6CB`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Point cam at coord, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function PointCamAtCoord(player, cam)
----    InvokeNative(player, 'POINT_CAM_AT_COORD', cam, { x = 215.0, y = -810.0, z = 30.7 })
----end
----```
 ---@param cam integer Cam
 ---@param coords Vector3 Vector3
 function Native_Cam.POINT_CAM_AT_COORD(cam, coords) end
@@ -3124,27 +2866,11 @@ function Native_Cam.RENDER_SCRIPT_CAMS(render, ease, easeTime, p3, p4, rendering
 function Native_Cam.REQUEST_META_PED_COMPONENT(entity0, b1, b2, i3) end
 
 ---SET_CAM_ACTIVE `0x9EC7FF3778D6A435`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam active, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamActive(player, cam)
----    InvokeNative(player, 'SET_CAM_ACTIVE', cam, true)
----end
----```
 ---@param cam integer Cam
 ---@param active boolean BOOL
 function Native_Cam.SET_CAM_ACTIVE(cam, active) end
 
 ---SET_CAM_ACTIVE_WITH_INTERP `0x783E537074EA51D6`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam active with interp, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamActiveWithInterp(player, cam)
----    InvokeNative(player, 'SET_CAM_ACTIVE_WITH_INTERP', cam, cam, 2000, 0, 0)
----end
----```
 ---@param camTo integer Cam
 ---@param camFrom integer Cam
 ---@param duration integer int
@@ -3153,14 +2879,6 @@ function Native_Cam.SET_CAM_ACTIVE(cam, active) end
 function Native_Cam.SET_CAM_ACTIVE_WITH_INTERP(camTo, camFrom, duration, easeLocation, easeRotation) end
 
 ---SET_CAM_CONTROLS_MINI_MAP_HEADING `0x59FFED67E470C31A`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam controls mini map heading, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamControlsMiniMapHeading(player, cam)
----    InvokeNative(player, 'SET_CAM_CONTROLS_MINI_MAP_HEADING', cam, true)
----end
----```
 ---@param cam integer Cam
 ---@param toggle boolean BOOL
 function Native_Cam.SET_CAM_CONTROLS_MINI_MAP_HEADING(cam, toggle) end
@@ -3172,53 +2890,21 @@ function Native_Cam.SET_CAM_CONTROLS_MINI_MAP_HEADING(cam, toggle) end
 function Native_Cam.SET_CAM_COORD(cam, pos, b2) end
 
 ---SET_CAM_FAR_CLIP `0x09CFDEEEA1CD7E84`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam far clip, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamFarClip(player, cam)
----    InvokeNative(player, 'SET_CAM_FAR_CLIP', cam, 1000.0)
----end
----```
 ---@param cam integer Cam
 ---@param farClip number float
 function Native_Cam.SET_CAM_FAR_CLIP(cam, farClip) end
 
 ---SET_CAM_FOV `0x77262BD6D89991A6`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam fov, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamFov(player, cam)
----    InvokeNative(player, 'SET_CAM_FOV', cam, 50.0)
----end
----```
 ---@param cam integer Cam
 ---@param fieldOfView number float
 function Native_Cam.SET_CAM_FOV(cam, fieldOfView) end
 
 ---SET_CAM_MOTION_BLUR_STRENGTH `0x9BE7E061BA0276EC`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam motion blur strength, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamMotionBlurStrength(player, cam)
----    InvokeNative(player, 'SET_CAM_MOTION_BLUR_STRENGTH', cam, 0.5)
----end
----```
 ---@param cam integer Cam
 ---@param strength number float
 function Native_Cam.SET_CAM_MOTION_BLUR_STRENGTH(cam, strength) end
 
 ---SET_CAM_NEAR_CLIP `0x8D59EC9B56DBFD7D`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Set cam near clip, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function SetCamNearClip(player, cam)
----    InvokeNative(player, 'SET_CAM_NEAR_CLIP', cam, 0.15)
----end
----```
 ---@param cam integer Cam
 ---@param nearClip number float
 function Native_Cam.SET_CAM_NEAR_CLIP(cam, nearClip) end
@@ -3245,24 +2931,17 @@ function Native_Cam.SET_CAM_ROT(cam, rotationRadians, rotationOrder, b3) end
 
 ---SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE `0x3B5BB7C7A8F1CA0A`. Name known: corroborated. [Reference](docs/natives/CAM.md)
 ---
----**Set gameplay cam shake amplitude, from a server script**
+---**Shake the player's gameplay camera**
 ---```lua
----RegisterCommand('setgameplaycamshakeamplitude', function(player)
----    InvokeNative(player, 'SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE', 0.5)
----end, false)
+---Command.Register('set-gameplay-cam-shake-amplitude', function(player)
+---    if not player then return end
+---    player.Native.Cam.SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(1.0)
+---end)
 ---```
 ---@param amplitude number float
 function Native_Cam.SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(amplitude) end
 
 ---SHAKE_CAM `0x2FAF2B180658430A`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Shake cam, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function ShakeCam(player, cam)
----    InvokeNative(player, 'SHAKE_CAM', cam, 0, 0.5)
----end
----```
 ---@param cam integer Cam
 ---@param type integer int
 ---@param amplitude number float
@@ -3274,13 +2953,6 @@ function Native_Cam.SHAKE_CAM(cam, type, amplitude) end
 function Native_Cam.SHAKE_CINEMATIC_CAM(shakeType, amount) end
 
 ---SHAKE_GAMEPLAY_CAM `0xAFADFAD6264CE4B9`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Shake gameplay cam, from a server script**
----```lua
----RegisterCommand('shakegameplaycam', function(player)
----    InvokeNative(player, 'SHAKE_GAMEPLAY_CAM', 0.0 --[[ SHAKE_NAME ]], 1.0)
----end, false)
----```
 ---@param shakeName integer int
 ---@param intensity number float
 function Native_Cam.SHAKE_GAMEPLAY_CAM(shakeName, intensity) end
@@ -3291,14 +2963,6 @@ function Native_Cam.SHAKE_GAMEPLAY_CAM(shakeName, intensity) end
 function Native_Cam.SHAKE_SCRIPT_GLOBAL(i0, f1) end
 
 ---STOP_CAM_POINTING `0xCA838E0E35E4CF5C`. Name known: corroborated. [Reference](docs/natives/CAM.md)
----
----**Stop cam pointing, from a server script**
----```lua
------ cam: handle an earlier native gave this player
----local function StopCamPointing(player, cam)
----    InvokeNative(player, 'STOP_CAM_POINTING', cam)
----end
----```
 ---@param cam integer Cam
 function Native_Cam.STOP_CAM_POINTING(cam) end
 
@@ -3364,16 +3028,6 @@ function Native_Cam._DISABLE_CAM_ATTACHMENT(i0) end
 function Native_Cam._GET_MESSAGE_FOR_CHARACTER(i0, i1, i2) end
 
 ---_GET_OBJECT_FROM_DOOR_HASH `0x99F2649F4A35382E`. Name known: traced. [Reference](docs/natives/CAM.md)
----
----**Get object from door hash, from a server script**
----```lua
----RegisterCommand('getobjectfromdoorhash', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_OBJECT_FROM_DOOR_HASH', 'DOOR_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param doorHash integer|string Hash
 ---@return romevi.native.Handle? # Entity
 function Native_Cam._GET_OBJECT_FROM_DOOR_HASH(doorHash) end
@@ -3460,17 +3114,6 @@ function Native_Cam._HAS_CONTENT_COLLECTION_ITEM_FLAG(i0, entity1, i2) end
 function Native_Cam._HAS_CONTENT_LOADED() end
 
 ---_HAS_DOOR_BEEN_REGISTERED `0xFE4F0AC3A113154B`. Name known: traced. [Reference](docs/natives/CAM.md)
----
----**Has door been registered, from a server script**
----```lua
------ door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
----local function HasDoorBeenRegistered(player, door)
----    CreateThread(function()
----        local result = AwaitNative(player, '_HAS_DOOR_BEEN_REGISTERED', door)
----        print(result)
----    end)
----end
----```
 ---@param door integer Hash64
 ---@return boolean # BOOL
 function Native_Cam._HAS_DOOR_BEEN_REGISTERED(door) end
@@ -4081,11 +3724,12 @@ local Native_Clock = {}
 
 ---ADD_TO_CLOCK_TIME `0x88FE2CC95483DAE3`. Name known: corroborated. [Reference](docs/natives/CLOCK.md)
 ---
----**Add to clock time, from a server script**
+---**Move the game clock forward by 1 hour 30 minutes**
 ---```lua
----RegisterCommand('addtoclocktime', function(player)
----    InvokeNative(player, 'ADD_TO_CLOCK_TIME', 12, 30, 0)
----end, false)
+---Command.Register('add-to-clock-time', function(player)
+---    if not player then return end
+---    player.Native.Clock.ADD_TO_CLOCK_TIME(1, 30, 0)
+---end)
 ---```
 ---@param hours integer int
 ---@param minutes integer int
@@ -4094,11 +3738,12 @@ function Native_Clock.ADD_TO_CLOCK_TIME(hours, minutes, seconds) end
 
 ---ADVANCE_CLOCK_TIME_TO `0x1772F4E2FE7B8AF5`. Name known: corroborated. [Reference](docs/natives/CLOCK.md)
 ---
----**Advance clock time to, from a server script**
+---**Move the game clock forward to 08:00**
 ---```lua
----RegisterCommand('advanceclocktimeto', function(player)
----    InvokeNative(player, 'ADVANCE_CLOCK_TIME_TO', 12, 30, 0)
----end, false)
+---Command.Register('advance-clock-time-to', function(player)
+---    if not player then return end
+---    player.Native.Clock.ADVANCE_CLOCK_TIME_TO(8, 0, 0)
+---end)
 ---```
 ---@param hour integer int
 ---@param minute integer int
@@ -4107,112 +3752,104 @@ function Native_Clock.ADVANCE_CLOCK_TIME_TO(hour, minute, second) end
 
 ---GET_CLOCK_DAY_OF_MONTH `0x3ABB7F5A20D02869`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock day of month, from a server script**
+---**Print the day of the month on the game clock**
 ---```lua
----RegisterCommand('getclockdayofmonth', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_DAY_OF_MONTH')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-day-of-month', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_DAY_OF_MONTH()
+---    print('GET_CLOCK_DAY_OF_MONTH', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_DAY_OF_MONTH() end
 
 ---GET_CLOCK_DAY_OF_WEEK `0x804CFF89B22FD2B3`. Name known: verified-medium. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock day of week, from a server script**
+---**Print the day of the week on the game clock**
 ---```lua
----RegisterCommand('getclockdayofweek', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_DAY_OF_WEEK')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-day-of-week', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_DAY_OF_WEEK()
+---    print('GET_CLOCK_DAY_OF_WEEK', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_DAY_OF_WEEK() end
 
 ---GET_CLOCK_HOURS `0x3D4E6E6637D30DF7`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock hours, from a server script**
+---**Print the hour on the game clock**
 ---```lua
----RegisterCommand('getclockhours', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_HOURS')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-hours', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_HOURS()
+---    print('GET_CLOCK_HOURS', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_HOURS() end
 
 ---GET_CLOCK_MINUTES `0x47DC2440B1E9DDCE`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock minutes, from a server script**
+---**Print the minute on the game clock**
 ---```lua
----RegisterCommand('getclockminutes', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_MINUTES')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-minutes', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_MINUTES()
+---    print('GET_CLOCK_MINUTES', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_MINUTES() end
 
 ---GET_CLOCK_MONTH `0x86154E53D2BB1703`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock month, from a server script**
+---**Print the month on the game clock**
 ---```lua
----RegisterCommand('getclockmonth', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_MONTH')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-month', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_MONTH()
+---    print('GET_CLOCK_MONTH', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_MONTH() end
 
 ---GET_CLOCK_SECONDS `0x9D4A0F7F49EFE541`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock seconds, from a server script**
+---**Print the second on the game clock**
 ---```lua
----RegisterCommand('getclockseconds', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_SECONDS')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-seconds', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_SECONDS()
+---    print('GET_CLOCK_SECONDS', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_SECONDS() end
 
 ---GET_CLOCK_YEAR `0x73B5B7451EC9235D`. Name known: verified-high. [Reference](docs/natives/CLOCK.md)
 ---
----**Get clock year, from a server script**
+---**Print the year on the game clock**
 ---```lua
----RegisterCommand('getclockyear', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOCK_YEAR')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-clock-year', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_CLOCK_YEAR()
+---    print('GET_CLOCK_YEAR', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_CLOCK_YEAR() end
 
 ---GET_MILLISECONDS_PER_GAME_MINUTE `0x9AFE13AD1B3472ED`. Name known: corroborated. [Reference](docs/natives/CLOCK.md)
 ---
----**Get milliseconds per game minute, from a server script**
+---**Print how long a game minute lasts in milliseconds**
 ---```lua
----RegisterCommand('getmillisecondspergameminute', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_MILLISECONDS_PER_GAME_MINUTE')
----        print(result)
----    end)
----end, false)
+---Command.Register('get-milliseconds-per-game-minute', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Clock.GET_MILLISECONDS_PER_GAME_MINUTE()
+---    print('GET_MILLISECONDS_PER_GAME_MINUTE', result)
+---end)
 ---```
 ---@return integer # int
 function Native_Clock.GET_MILLISECONDS_PER_GAME_MINUTE() end
@@ -4227,11 +3864,12 @@ function Native_Clock.GET_POSIX_TIME(month, day, hour, minute, entity4) end
 
 ---PAUSE_CLOCK `0x6D40C881B2E5A6F3`. Name known: corroborated. [Reference](docs/natives/CLOCK.md)
 ---
----**Pause clock, from a server script**
+---**Freeze the game clock**
 ---```lua
----RegisterCommand('pauseclock', function(player)
----    InvokeNative(player, 'PAUSE_CLOCK', true, true)
----end, false)
+---Command.Register('pause-clock', function(player)
+---    if not player then return end
+---    player.Native.Clock.PAUSE_CLOCK(true, false)
+---end)
 ---```
 ---@param toggle boolean BOOL
 ---@param unused boolean BOOL
@@ -4239,11 +3877,12 @@ function Native_Clock.PAUSE_CLOCK(toggle, unused) end
 
 ---SET_CLOCK_DATE `0xA9D6BE1DFD52CF6D`. Name known: corroborated. [Reference](docs/natives/CLOCK.md)
 ---
----**Set clock date, from a server script**
+---**Set the game clock to 14 December 2026**
 ---```lua
----RegisterCommand('setclockdate', function(player)
----    InvokeNative(player, 'SET_CLOCK_DATE', 15, 6, 2026)
----end, false)
+---Command.Register('set-clock-date', function(player)
+---    if not player then return end
+---    player.Native.Clock.SET_CLOCK_DATE(14, 12, 2026)
+---end)
 ---```
 ---@param day integer int
 ---@param month integer int
@@ -4931,16 +4570,6 @@ function Native_Databinding._UI_IS_SOURCE_REGISTERED(hash0) end
 local Native_Datafile = {}
 
 ---PARSEDDATA_IS_FILE_LOADED `0x2B9FD3899FC53CA0`. Name known: corroborated. [Reference](docs/natives/DATAFILE.md)
----
----**Parseddata is file loaded, from a server script**
----```lua
----RegisterCommand('parseddataisfileloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'PARSEDDATA_IS_FILE_LOADED', 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param fileHandle integer int
 ---@return boolean # BOOL
 function Native_Datafile.PARSEDDATA_IS_FILE_LOADED(fileHandle) end
@@ -5131,80 +4760,30 @@ function Native_Debug._SET_PRINT_LEVEL(i0) end
 local Native_Decorator = {}
 
 ---DECOR_EXIST_ON `0xCB9B2320262E3240`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor exist on, from a server script**
----```lua
----RegisterCommand('decorexiston', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DECOR_EXIST_ON', ped, 0 --[[ PROPERTY_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param propertyName integer int
 ---@return boolean # BOOL
 function Native_Decorator.DECOR_EXIST_ON(entity, propertyName) end
 
 ---DECOR_GET_BOOL `0x8E544E68210C0E4F`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor get bool, from a server script**
----```lua
----RegisterCommand('decorgetbool', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DECOR_GET_BOOL', ped, 0 --[[ PROPERTY_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param propertyName integer int
 ---@return boolean # BOOL
 function Native_Decorator.DECOR_GET_BOOL(entity, propertyName) end
 
 ---DECOR_GET_INT `0x889D0264BB249D8D`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor get int, from a server script**
----```lua
----RegisterCommand('decorgetint', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DECOR_GET_INT', ped, 0 --[[ PROPERTY_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param propertyName integer int
 ---@return integer # int
 function Native_Decorator.DECOR_GET_INT(entity, propertyName) end
 
 ---DECOR_IS_REGISTERED_AS_TYPE `0x3F960D8D8DCAAD87`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor is registered as type, from a server script**
----```lua
----RegisterCommand('decorisregisteredastype', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DECOR_IS_REGISTERED_AS_TYPE', 0 --[[ PROPERTY_NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param propertyName integer int
 ---@param type integer int
 ---@return boolean # BOOL
 function Native_Decorator.DECOR_IS_REGISTERED_AS_TYPE(propertyName, type) end
 
 ---DECOR_REGISTER `0xB1C3C94CF4DAC29B`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor register, from a server script**
----```lua
----RegisterCommand('decorregister', function(player)
----    InvokeNative(player, 'DECOR_REGISTER', 0 --[[ PROPERTY_NAME ]], 0)
----end, false)
----```
 ---@param propertyName integer int
 ---@param type integer int
 function Native_Decorator.DECOR_REGISTER(propertyName, type) end
@@ -5213,17 +4792,6 @@ function Native_Decorator.DECOR_REGISTER(propertyName, type) end
 function Native_Decorator.DECOR_REGISTER_LOCK() end
 
 ---DECOR_REMOVE `0x85F775E2D4580A78`. Name known: corroborated. [Reference](docs/natives/DECORATOR.md)
----
----**Decor remove, from a server script**
----```lua
----RegisterCommand('decorremove', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DECOR_REMOVE', ped, 0 --[[ PROPERTY_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param propertyName integer int
 ---@return boolean # BOOL
@@ -5318,14 +4886,13 @@ function Native_Dlc.GET_IS_INITIAL_LOADING_SCREEN_ACTIVE() end
 
 ---GET_IS_LOADING_SCREEN_ACTIVE `0x6F9A64F38E2B40A7`. Name known: corroborated. [Reference](docs/natives/DLC.md)
 ---
----**Get is loading screen active, from a server script**
+---**Print whether the player's loading screen is active**
 ---```lua
----RegisterCommand('getisloadingscreenactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_IS_LOADING_SCREEN_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('loading', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Dlc.GET_IS_LOADING_SCREEN_ACTIVE()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Dlc.GET_IS_LOADING_SCREEN_ACTIVE() end
@@ -5382,14 +4949,12 @@ function Native_Entity.ATTACH_ENTITY_TO_ENTITY_PHYSICALLY(entity2, p18) end
 
 ---CLEAR_ENTITY_LAST_DAMAGE_ENTITY `0xB23102F044E65382`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Clear entity last damage entity, from a server script**
+---**Forget what last damaged the player's ped**
 ---```lua
----RegisterCommand('clearentitylastdamageentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_ENTITY_LAST_DAMAGE_ENTITY', ped)
----    end)
----end, false)
+---Command.Register('clearentitylastdamag', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.CLEAR_ENTITY_LAST_DAMAGE_ENTITY(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 function Native_Entity.CLEAR_ENTITY_LAST_DAMAGE_ENTITY(entity) end
@@ -5427,14 +4992,12 @@ function Native_Entity.DELETE_ENTITY(entity) end
 
 ---DETACH_ENTITY `0x4071352C9B321629`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Detach entity, from a server script**
+---**Detach the player's ped from what it is attached to**
 ---```lua
----RegisterCommand('detachentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'DETACH_ENTITY', ped, true, true)
----    end)
----end, false)
+---Command.Register('detachentity', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.DETACH_ENTITY(player, true, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param dynamic boolean BOOL
@@ -5443,15 +5006,13 @@ function Native_Entity.DETACH_ENTITY(entity, dynamic, collision) end
 
 ---DOES_ENTITY_BELONG_TO_THIS_SCRIPT `0x341ECCCD9DD4E67F`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Does entity belong to this script, from a server script**
+---**Print whether the player's ped belongs to the running script**
 ---```lua
----RegisterCommand('doesentitybelongtothisscript', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DOES_ENTITY_BELONG_TO_THIS_SCRIPT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('doesentitybelongtoth', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.DOES_ENTITY_BELONG_TO_THIS_SCRIPT(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5459,15 +5020,13 @@ function Native_Entity.DOES_ENTITY_BELONG_TO_THIS_SCRIPT(entity) end
 
 ---DOES_ENTITY_EXIST `0xD1F0E9882BD42914`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Does entity exist, from a server script**
+---**Print whether the player's ped exists in the game**
 ---```lua
----RegisterCommand('doesentityexist', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DOES_ENTITY_EXIST', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('doesentityexist', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.DOES_ENTITY_EXIST(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5475,15 +5034,13 @@ function Native_Entity.DOES_ENTITY_EXIST(entity) end
 
 ---DOES_ENTITY_HAVE_DRAWABLE `0x5650E9B5DFB780F2`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Does entity have drawable, from a server script**
+---**Print whether the player's ped has a drawable**
 ---```lua
----RegisterCommand('doesentityhavedrawable', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DOES_ENTITY_HAVE_DRAWABLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('doesentityhavedrawab', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.DOES_ENTITY_HAVE_DRAWABLE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5491,15 +5048,13 @@ function Native_Entity.DOES_ENTITY_HAVE_DRAWABLE(entity) end
 
 ---DOES_ENTITY_HAVE_PHYSICS `0x4D5F4AE35AED4C0E`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Does entity have physics, from a server script**
+---**Print whether the player's ped has physics**
 ---```lua
----RegisterCommand('doesentityhavephysics', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'DOES_ENTITY_HAVE_PHYSICS', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('doesentityhavephysic', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.DOES_ENTITY_HAVE_PHYSICS(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5512,14 +5067,12 @@ function Native_Entity.FORCE_ENTITY_AI_AND_ANIMATION_UPDATE(entity, p1) end
 
 ---FREEZE_ENTITY_POSITION `0x294E68AB82610485`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Freeze entity position, from a server script**
+---**Freeze the player's ped in place**
 ---```lua
----RegisterCommand('freezeentityposition', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'FREEZE_ENTITY_POSITION', ped, true)
----    end)
----end, false)
+---Command.Register('freezeentityposition', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.FREEZE_ENTITY_POSITION(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -5537,15 +5090,13 @@ function Native_Entity.GET_CAM_SPLINE_NODE_PHASE(i0) end
 
 ---GET_CARRIABLE_ENTITY_STATE `0x3C9102249E6EBDF6`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get carriable entity state, from a server script**
+---**Print the carry state of the player's ped**
 ---```lua
----RegisterCommand('getcarriableentitystate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_CARRIABLE_ENTITY_STATE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getcarriableentityst', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_CARRIABLE_ENTITY_STATE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -5571,32 +5122,19 @@ function Native_Entity.GET_ENTITY_ALBEDO(i0, i1, i2) end
 
 ---GET_ENTITY_ALPHA `0xB050D415E44AFE9D`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity alpha, from a server script**
+---**Print the player's ped transparency**
 ---```lua
----RegisterCommand('getentityalpha', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_ALPHA', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityalpha', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_ALPHA(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # int
 function Native_Entity.GET_ENTITY_ALPHA(entity) end
 
 ---GET_ENTITY_ANIM_CURRENT_TIME `0x61D7758C9D8ADFC7`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Get entity anim current time, from a server script**
----```lua
----RegisterCommand('getentityanimcurrenttime', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_ANIM_CURRENT_TIME', ped, 0 --[[ ANIM_DICT ]], 0 --[[ ANIM_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param animDict integer int
 ---@param animName integer int
@@ -5605,32 +5143,19 @@ function Native_Entity.GET_ENTITY_ANIM_CURRENT_TIME(entity, animDict, animName) 
 
 ---GET_ENTITY_ATTACHED_TO `0x75A99B7EA928EC77`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity attached to, from a server script**
+---**Print what the player's ped is attached to**
 ---```lua
----RegisterCommand('getentityattachedto', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_ATTACHED_TO', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityattachedto', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_ATTACHED_TO(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return romevi.native.Handle? # Entity
 function Native_Entity.GET_ENTITY_ATTACHED_TO(entity) end
 
 ---GET_ENTITY_BONE_INDEX_BY_NAME `0x3893EDB145357016`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Get entity bone index by name, from a server script**
----```lua
----RegisterCommand('getentityboneindexbyname', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_BONE_INDEX_BY_NAME', ped, 0 --[[ BONE_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param boneName integer int
 ---@return integer # int
@@ -5638,15 +5163,13 @@ function Native_Entity.GET_ENTITY_BONE_INDEX_BY_NAME(entity, boneName) end
 
 ---GET_ENTITY_CAN_BE_DAMAGED `0x0D0FFA028A20618C`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity can be damaged, from a server script**
+---**Print whether the player's ped can be damaged**
 ---```lua
----RegisterCommand('getentitycanbedamaged', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_CAN_BE_DAMAGED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentitycanbedamage', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_CAN_BE_DAMAGED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5654,15 +5177,13 @@ function Native_Entity.GET_ENTITY_CAN_BE_DAMAGED(entity) end
 
 ---GET_ENTITY_COLLISION_DISABLED `0xF0BA562555D0522C`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity collision disabled, from a server script**
+---**Print whether collision is off for the player's ped**
 ---```lua
----RegisterCommand('getentitycollisiondisabled', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_COLLISION_DISABLED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentitycollisiondi', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_COLLISION_DISABLED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5670,15 +5191,13 @@ function Native_Entity.GET_ENTITY_COLLISION_DISABLED(entity) end
 
 ---GET_ENTITY_COORDS `0x6C660BB25792A0F9`. Name known: verified-medium. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity coords, from a server script**
+---**Print the player's ped position**
 ---```lua
----RegisterCommand('getentitycoords', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('getentitycoords', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_COORDS(player, true)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param alive boolean BOOL
@@ -5687,15 +5206,13 @@ function Native_Entity.GET_ENTITY_COORDS(entity, alive) end
 
 ---GET_ENTITY_FORWARD_VECTOR `0xA44F6468DBED263F`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity forward vector, from a server script**
+---**Print the direction the player's ped faces**
 ---```lua
----RegisterCommand('getentityforwardvector', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_FORWARD_VECTOR', ped)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('getentityforwardvect', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_FORWARD_VECTOR(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return Vector3 # Vector3
@@ -5703,15 +5220,13 @@ function Native_Entity.GET_ENTITY_FORWARD_VECTOR(entity) end
 
 ---GET_ENTITY_HEADING `0x91D0AAF83DCF226A`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity heading, from a server script**
+---**Print the player's ped heading**
 ---```lua
----RegisterCommand('getentityheading', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_HEADING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityheading', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return number # float
@@ -5719,17 +5234,12 @@ function Native_Entity.GET_ENTITY_HEADING(entity) end
 
 ---GET_ENTITY_HEALTH `0x158C3F087DC97878`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----**Show the player's health on the page, from an in-game function**
+---**Print the player's ped health**
 ---```lua
----local Health = InGameFunction(function()
----    while true do
----        SendNUIMessage({ action = 'health', value = GET_ENTITY_HEALTH(PLAYER_PED_ID()) })
----        Wait(500)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    Health:run(source)
+---Command.Register('getentityhealth', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+---    print(result)
 ---end)
 ---```
 ---@param entity romevi.native.Entity Entity
@@ -5738,15 +5248,13 @@ function Native_Entity.GET_ENTITY_HEALTH(entity) end
 
 ---GET_ENTITY_HEIGHT `0xBB8B4C8AD6921437`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity height, from a server script**
+---**Print the player's ped height above a point**
 ---```lua
----RegisterCommand('getentityheight', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_HEIGHT', ped, { x = 215.0, y = -810.0, z = 30.7 }, true, true)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityheight', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_HEIGHT(player, Vector3(-990.0, -2700.0, 20.0), true, true)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param coords Vector3 Vector3
@@ -5763,15 +5271,13 @@ function Native_Entity.GET_ENTITY_HEIGHT_ABOVE_GROUND(entity, b1) end
 
 ---GET_ENTITY_LOD_DIST `0xD56B797C20DBF2F3`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity lod dist, from a server script**
+---**Print the player's ped level-of-detail distance**
 ---```lua
----RegisterCommand('getentityloddist', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_LOD_DIST', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityloddist', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_LOD_DIST(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # int
@@ -5785,16 +5291,13 @@ function Native_Entity.GET_ENTITY_MAX_HEALTH(entity, p1) end
 
 ---GET_ENTITY_MODEL `0x6DEF2C9A2589560C`. Name known: xbox-abi-reviewed. [Reference](docs/natives/ENTITY.md)
 ---
----**Check which car a player drives, from a server script**
+---**Print the model hash of the player's ped**
 ---```lua
----RegisterCommand('inairbus', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local car = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local model = AwaitNative(player, 'GET_ENTITY_MODEL', car)
----        print(model == GetModelKey('airbus'))
----    end)
----end, false)
+---Command.Register('getentitymodel', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_MODEL(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash64
@@ -5802,15 +5305,13 @@ function Native_Entity.GET_ENTITY_MODEL(entity) end
 
 ---GET_ENTITY_POPULATION_TYPE `0x492847A4521D779D`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity population type, from a server script**
+---**Print the population type of the player's ped**
 ---```lua
----RegisterCommand('getentitypopulationtype', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_POPULATION_TYPE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentitypopulationt', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_POPULATION_TYPE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -5818,15 +5319,13 @@ function Native_Entity.GET_ENTITY_POPULATION_TYPE(entity) end
 
 ---GET_ENTITY_PROOFS `0x05EF7715930F2528`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity proofs, from a server script**
+---**Print which damage the player's ped is proof against**
 ---```lua
----RegisterCommand('getentityproofs', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_PROOFS', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityproofs', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_PROOFS(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -5858,15 +5357,13 @@ function Native_Entity.GET_ENTITY_SCRIPT(entity) end
 
 ---GET_ENTITY_SPEED `0x5ACC207E04945AEF`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity speed, from a server script**
+---**Print the player's ped speed**
 ---```lua
----RegisterCommand('getentityspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_SPEED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityspeed', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_SPEED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return number # float
@@ -5880,15 +5377,13 @@ function Native_Entity.GET_ENTITY_SPEED_VECTOR(entity, relative) end
 
 ---GET_ENTITY_SUBMERGED_LEVEL `0xC02617CEB5883C08`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity submerged level, from a server script**
+---**Print how deep in water the player's ped is**
 ---```lua
----RegisterCommand('getentitysubmergedlevel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_SUBMERGED_LEVEL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentitysubmergedle', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_SUBMERGED_LEVEL(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return number # float
@@ -5896,15 +5391,13 @@ function Native_Entity.GET_ENTITY_SUBMERGED_LEVEL(entity) end
 
 ---GET_ENTITY_TYPE `0x5B994B1F68096953`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity type, from a server script**
+---**Print the entity type of the player's ped**
 ---```lua
----RegisterCommand('getentitytype', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_TYPE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentitytype', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_TYPE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -5912,15 +5405,13 @@ function Native_Entity.GET_ENTITY_TYPE(entity) end
 
 ---GET_ENTITY_UPRIGHT_VALUE `0xAE9F3C41A9C67419`. Name known: verified-medium. [Reference](docs/natives/ENTITY.md)
 ---
----**Get entity upright value, from a server script**
+---**Print how upright the player's ped is**
 ---```lua
----RegisterCommand('getentityuprightvalue', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ENTITY_UPRIGHT_VALUE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getentityuprightvalu', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_ENTITY_UPRIGHT_VALUE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return number # float
@@ -5928,15 +5419,13 @@ function Native_Entity.GET_ENTITY_UPRIGHT_VALUE(entity) end
 
 ---GET_IS_ANIMAL `0x0BAB99D665EFF0E3`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Get is animal, from a server script**
+---**Print whether the player's ped is an animal**
 ---```lua
----RegisterCommand('getisanimal', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_IS_ANIMAL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getisanimal', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_IS_ANIMAL(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -5964,15 +5453,13 @@ function Native_Entity.GET_MATCHING_ENTITIES(volume, itemSet, entityType, p3, p4
 
 ---GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS `0xD3651963B68394E5`. Name known: verified-high. [Reference](docs/natives/ENTITY.md)
 ---
----**Get offset from entity given world coords, from a server script**
+---**Convert a world point to an offset from the player's ped**
 ---```lua
----RegisterCommand('getoffsetfromentitygivenworldcoords', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS', ped, { x = 215.0, y = -810.0, z = 30.7 })
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('getoffsetfromentityg', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(player, Vector3(-990.0, -2700.0, 20.0))
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param pos Vector3 Vector3
@@ -5981,15 +5468,13 @@ function Native_Entity.GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(entity, pos) en
 
 ---GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS `0x4F1ED7B7E7660CD7`. Name known: verified-high. [Reference](docs/natives/ENTITY.md)
 ---
----**Get offset from entity in world coords, from a server script**
+---**Print the world point two meters ahead of the player's ped**
 ---```lua
----RegisterCommand('getoffsetfromentityinworldcoords', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS', ped, { x = 215.0, y = -810.0, z = 30.7 })
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('getoffsetfromentityi', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(player, Vector3(0.0, 2.0, 0.0))
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param offset Vector3 Vector3
@@ -6002,34 +5487,12 @@ function Native_Entity.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(entity, offset) en
 function Native_Entity.GET_PED_INDEX_FROM_ENTITY_INDEX(entity0) end
 
 ---GET_WORLD_POSITION_OF_ENTITY_BONE `0xCB97E35A7D305AF1`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Get world position of entity bone, from a server script**
----```lua
----RegisterCommand('getworldpositionofentitybone', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_WORLD_POSITION_OF_ENTITY_BONE', ped, 0)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param boneIndex integer int
 ---@return Vector3 # Vector3
 function Native_Entity.GET_WORLD_POSITION_OF_ENTITY_BONE(entity, boneIndex) end
 
 ---HAS_ANIM_EVENT_FIRED `0xBFA0B5F8A7AE33B7`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Has anim event fired, from a server script**
----```lua
----RegisterCommand('hasanimeventfired', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_ANIM_EVENT_FIRED', ped, 'ACTION_HASH')
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param actionHash integer|string Hash
 ---@return boolean # BOOL
@@ -6037,15 +5500,13 @@ function Native_Entity.HAS_ANIM_EVENT_FIRED(entity, actionHash) end
 
 ---HAS_COLLISION_LOADED_AROUND_ENTITY `0xAD4630A3414E9FF6`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Has collision loaded around entity, from a server script**
+---**Print whether collision is loaded around the player's ped**
 ---```lua
----RegisterCommand('hascollisionloadedaroundentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_COLLISION_LOADED_AROUND_ENTITY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('hascollisionloadedar', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.HAS_COLLISION_LOADED_AROUND_ENTITY(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6058,15 +5519,13 @@ function Native_Entity.HAS_COLLISION_LOADED_AROUND_POSITION(vec0) end
 
 ---HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT `0x7F32DC598C4489C7`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Has entity been damaged by any object, from a server script**
+---**Print whether an object has damaged the player's ped**
 ---```lua
----RegisterCommand('hasentitybeendamagedbyanyobject', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('hasentitybeendamaged', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6074,15 +5533,13 @@ function Native_Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT(entity) end
 
 ---HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED `0xD2AD278166CB163B`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Has entity been damaged by any ped, from a server script**
+---**Print whether another ped has damaged the player's ped**
 ---```lua
----RegisterCommand('hasentitybeendamagedbyanyped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('hasentitybeendamaged', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6090,15 +5547,13 @@ function Native_Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED(entity) end
 
 ---HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE `0x219A3BDC96A283D9`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Has entity been damaged by any vehicle, from a server script**
+---**Print whether a vehicle has damaged the player's ped**
 ---```lua
----RegisterCommand('hasentitybeendamagedbyanyvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('hasentitybeendamaged', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6130,15 +5585,13 @@ function Native_Entity.HAS_ENTITY_CLEAR_LOS_TO_ENTITY(entity1, entity2, b2, trac
 
 ---HAS_ENTITY_COLLIDED_WITH_ANYTHING `0x38B06F0020E78AE1`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Has entity collided with anything, from a server script**
+---**Print whether the player's ped has hit anything**
 ---```lua
----RegisterCommand('hasentitycollidedwithanything', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_ENTITY_COLLIDED_WITH_ANYTHING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('hasentitycollidedwit', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.HAS_ENTITY_COLLIDED_WITH_ANYTHING(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6146,15 +5599,13 @@ function Native_Entity.HAS_ENTITY_COLLIDED_WITH_ANYTHING(entity) end
 
 ---IS_ENTITY_AN_OBJECT `0x5C8A0210F5D85AB9`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity an object, from a server script**
+---**Print whether the player's ped is an object**
 ---```lua
----RegisterCommand('isentityanobject', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_AN_OBJECT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityanobject', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_AN_OBJECT(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6162,15 +5613,13 @@ function Native_Entity.IS_ENTITY_AN_OBJECT(entity) end
 
 ---IS_ENTITY_ATTACHED `0x40A63F48119529C5`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity attached, from a server script**
+---**Print whether the player's ped is attached to anything**
 ---```lua
----RegisterCommand('isentityattached', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ATTACHED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityattached', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6178,15 +5627,13 @@ function Native_Entity.IS_ENTITY_ATTACHED(entity) end
 
 ---IS_ENTITY_ATTACHED_TO_ANY_OBJECT `0x870FE54CCF93E09E`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity attached to any object, from a server script**
+---**Print whether the player's ped is attached to an object**
 ---```lua
----RegisterCommand('isentityattachedtoanyobject', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ATTACHED_TO_ANY_OBJECT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityattachedtoan', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_OBJECT(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6194,15 +5641,13 @@ function Native_Entity.IS_ENTITY_ATTACHED_TO_ANY_OBJECT(entity) end
 
 ---IS_ENTITY_ATTACHED_TO_ANY_PED `0x12D3576537BEEAC2`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity attached to any ped, from a server script**
+---**Print whether the player's ped is attached to a ped**
 ---```lua
----RegisterCommand('isentityattachedtoanyped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ATTACHED_TO_ANY_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityattachedtoan', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_PED(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6210,15 +5655,13 @@ function Native_Entity.IS_ENTITY_ATTACHED_TO_ANY_PED(entity) end
 
 ---IS_ENTITY_ATTACHED_TO_ANY_VEHICLE `0xD18C98B6ED2091F2`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity attached to any vehicle, from a server script**
+---**Print whether the player's ped is attached to a vehicle**
 ---```lua
----RegisterCommand('isentityattachedtoanyvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ATTACHED_TO_ANY_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityattachedtoan', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_VEHICLE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6226,15 +5669,13 @@ function Native_Entity.IS_ENTITY_ATTACHED_TO_ANY_VEHICLE(entity) end
 
 ---IS_ENTITY_ATTACHED_TO_ENTITY `0x6B68FAC1EAB5C3AD`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity attached to entity, from a server script**
+---**Print whether the player's ped is attached to itself**
 ---```lua
----RegisterCommand('isentityattachedtoentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ATTACHED_TO_ENTITY', ped, ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isentityattachedtoen', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ENTITY(player, player)
+---    print(result)
+---end)
 ---```
 ---@param from romevi.native.Entity Entity
 ---@param to romevi.native.Entity Entity
@@ -6263,15 +5704,13 @@ function Native_Entity.IS_ENTITY_AT_ENTITY(entity1, entity2, vec2, p5, p6, p7) e
 
 ---IS_ENTITY_A_MISSION_ENTITY `0xB24B442EEC7E6F09`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity a mission entity, from a server script**
+---**Check whether a player's ped is a mission entity**
 ---```lua
----RegisterCommand('isentityamissionentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_A_MISSION_ENTITY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ismission', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_A_MISSION_ENTITY(player)
+---    print('IS_ENTITY_A_MISSION_ENTITY', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6279,15 +5718,13 @@ function Native_Entity.IS_ENTITY_A_MISSION_ENTITY(entity) end
 
 ---IS_ENTITY_A_PED `0xD225B15A307E896E`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity a ped, from a server script**
+---**Check whether a player is a ped**
 ---```lua
----RegisterCommand('isentityaped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_A_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isped', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_A_PED(player)
+---    print('IS_ENTITY_A_PED', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6295,15 +5732,13 @@ function Native_Entity.IS_ENTITY_A_PED(entity) end
 
 ---IS_ENTITY_A_VEHICLE `0xA03313B33C26950B`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity a vehicle, from a server script**
+---**Check whether a player is a vehicle**
 ---```lua
----RegisterCommand('isentityavehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_A_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isvehicle', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_A_VEHICLE(player)
+---    print('IS_ENTITY_A_VEHICLE', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6311,15 +5746,13 @@ function Native_Entity.IS_ENTITY_A_VEHICLE(entity) end
 
 ---IS_ENTITY_DEAD `0x18AFB44582A4E077`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity dead, from a server script**
+---**Check whether a player is dead in the game**
 ---```lua
----RegisterCommand('isentitydead', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_DEAD', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isdead', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_DEAD(player)
+---    print('IS_ENTITY_DEAD', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6327,15 +5760,13 @@ function Native_Entity.IS_ENTITY_DEAD(entity) end
 
 ---IS_ENTITY_IN_AIR `0xB68DFF497791C813`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity in air, from a server script**
+---**Check whether a player is in the air**
 ---```lua
----RegisterCommand('isentityinair', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_IN_AIR', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('inair', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_IN_AIR(player)
+---    print('IS_ENTITY_IN_AIR', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6353,15 +5784,13 @@ function Native_Entity.IS_ENTITY_IN_AREA(entity, vec1, vec2, p7, p8, p9) end
 
 ---IS_ENTITY_IN_WATER `0x53BB98DC221A3EDA`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity in water, from a server script**
+---**Check whether a player is in water**
 ---```lua
----RegisterCommand('isentityinwater', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_IN_WATER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('inwater', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_IN_WATER(player)
+---    print('IS_ENTITY_IN_WATER', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6369,15 +5798,13 @@ function Native_Entity.IS_ENTITY_IN_WATER(entity) end
 
 ---IS_ENTITY_OCCLUDED `0x7B9BA9DBEBFE7717`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity occluded, from a server script**
+---**Check whether a player is hidden from view**
 ---```lua
----RegisterCommand('isentityoccluded', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_OCCLUDED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('occluded', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_OCCLUDED(player)
+---    print('IS_ENTITY_OCCLUDED', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6385,32 +5812,19 @@ function Native_Entity.IS_ENTITY_OCCLUDED(entity) end
 
 ---IS_ENTITY_ON_SCREEN `0x272487E09EC3EA2A`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity on screen, from a server script**
+---**Check whether a player is on screen**
 ---```lua
----RegisterCommand('isentityonscreen', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ON_SCREEN', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('onscreen', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_ON_SCREEN(player)
+---    print('IS_ENTITY_ON_SCREEN', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
 function Native_Entity.IS_ENTITY_ON_SCREEN(entity) end
 
 ---IS_ENTITY_PLAYING_ANIM `0x593B6EB7211B62A3`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Is entity playing anim, from a server script**
----```lua
----RegisterCommand('isentityplayinganim', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_PLAYING_ANIM', ped, 0 --[[ ANIM_DICT ]], 0 --[[ ANIM_NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param animDict integer int
 ---@param animName integer int
@@ -6420,15 +5834,13 @@ function Native_Entity.IS_ENTITY_PLAYING_ANIM(entity, animDict, animName, taskFl
 
 ---IS_ENTITY_STATIC `0x5F09479E79B97520`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity static, from a server script**
+---**Check whether a player is static**
 ---```lua
----RegisterCommand('isentitystatic', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_STATIC', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isstatic', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_STATIC(player)
+---    print('IS_ENTITY_STATIC', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6436,15 +5848,13 @@ function Native_Entity.IS_ENTITY_STATIC(entity) end
 
 ---IS_ENTITY_TOUCHING_ENTITY `0xB3C37BDC65DCFB59`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity touching entity, from a server script**
+---**Check whether a player touches another player**
 ---```lua
----RegisterCommand('isentitytouchingentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_TOUCHING_ENTITY', ped, ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('touching', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_TOUCHING_ENTITY(player, player)
+---    print('IS_ENTITY_TOUCHING_ENTITY', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param targetEntity romevi.native.Entity Entity
@@ -6453,15 +5863,13 @@ function Native_Entity.IS_ENTITY_TOUCHING_ENTITY(entity, targetEntity) end
 
 ---IS_ENTITY_TOUCHING_MODEL `0x21468974D51C1437`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity touching model, from a server script**
+---**Check whether a player touches an airbus**
 ---```lua
----RegisterCommand('isentitytouchingmodel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_TOUCHING_MODEL', ped, 'MODEL_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('touchmodel', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_TOUCHING_MODEL(player, Hash.Model('airbus'))
+---    print('IS_ENTITY_TOUCHING_MODEL', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param modelHash integer|string Hash
@@ -6470,15 +5878,13 @@ function Native_Entity.IS_ENTITY_TOUCHING_MODEL(entity, modelHash) end
 
 ---IS_ENTITY_UPRIGHT `0x2B04D9A709095027`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity upright, from a server script**
+---**Check whether a player is upright**
 ---```lua
----RegisterCommand('isentityupright', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_UPRIGHT', ped, 45.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('upright', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_UPRIGHT(player, 30.0)
+---    print('IS_ENTITY_UPRIGHT', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param angle number float
@@ -6487,15 +5893,13 @@ function Native_Entity.IS_ENTITY_UPRIGHT(entity, angle) end
 
 ---IS_ENTITY_UPSIDEDOWN `0xBE5526B5EF621C25`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity upsidedown, from a server script**
+---**Check whether a player is upside down**
 ---```lua
----RegisterCommand('isentityupsidedown', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_UPSIDEDOWN', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('upsidedown', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_UPSIDEDOWN(player)
+---    print('IS_ENTITY_UPSIDEDOWN', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6503,15 +5907,13 @@ function Native_Entity.IS_ENTITY_UPSIDEDOWN(entity) end
 
 ---IS_ENTITY_VISIBLE `0x805BFB3500369134`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity visible, from a server script**
+---**Check whether a player is visible**
 ---```lua
----RegisterCommand('isentityvisible', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_VISIBLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('isvisible', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_VISIBLE(player)
+---    print('IS_ENTITY_VISIBLE', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6519,15 +5921,13 @@ function Native_Entity.IS_ENTITY_VISIBLE(entity) end
 
 ---IS_ENTITY_VISIBLE_TO_SCRIPT `0x1880CDE50DEC38DB`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity visible to script, from a server script**
+---**Check whether a player is visible to scripts**
 ---```lua
----RegisterCommand('isentityvisibletoscript', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_VISIBLE_TO_SCRIPT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('visibletoscript', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_VISIBLE_TO_SCRIPT(player)
+---    print('IS_ENTITY_VISIBLE_TO_SCRIPT', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6535,15 +5935,13 @@ function Native_Entity.IS_ENTITY_VISIBLE_TO_SCRIPT(entity) end
 
 ---IS_ENTITY_WAITING_FOR_WORLD_COLLISION `0x23CEEE22A1E33D17`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Is entity waiting for world collision, from a server script**
+---**Check whether a player waits for world collision**
 ---```lua
----RegisterCommand('isentitywaitingforworldcollision', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_WAITING_FOR_WORLD_COLLISION', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('waitcollision', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Entity.IS_ENTITY_WAITING_FOR_WORLD_COLLISION(player)
+---    print('IS_ENTITY_WAITING_FOR_WORLD_COLLISION', result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -6555,16 +5953,6 @@ function Native_Entity.IS_ENTITY_WAITING_FOR_WORLD_COLLISION(entity) end
 function Native_Entity.IS_MAP_ENTITY_PINNED(p0) end
 
 ---PIN_CLOSEST_MAP_ENTITY `0x75B661AD90CF97DA`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Pin closest map entity, from a server script**
----```lua
----RegisterCommand('pinclosestmapentity', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'PIN_CLOSEST_MAP_ENTITY', 'MODEL_NAME', { x = 215.0, y = -810.0, z = 30.7 }, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param modelHash integer|string Hash
 ---@param coords Vector3 Vector3
 ---@param flags integer int
@@ -6598,30 +5986,17 @@ function Native_Entity.REMOVE_MODEL_SWAP(coords, radius, originalModel, newModel
 
 ---RESET_ENTITY_ALPHA `0xB88626548BB4610B`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Reset entity alpha, from a server script**
+---**Reset a player's transparency**
 ---```lua
----RegisterCommand('resetentityalpha', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RESET_ENTITY_ALPHA', ped)
----    end)
----end, false)
+---Command.Register('resetalpha', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.RESET_ENTITY_ALPHA(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 function Native_Entity.RESET_ENTITY_ALPHA(entity) end
 
 ---SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT `0xA1F17A1773FC3294`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Script override entity loot table permanent, from a server script**
----```lua
----RegisterCommand('scriptoverrideentityloottablepermanent', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT', ped, 'LOOT_TABLE')
----        print(result)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param lootTable integer|string Hash
 ---@return boolean # BOOL
@@ -6644,14 +6019,12 @@ function Native_Entity.SET_BINK_MOVIE_VOLUME(i0, f1) end
 
 ---SET_CAN_AUTO_VAULT_ON_ENTITY `0x057706287F9B98BB`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set can auto vault on entity, from a server script**
+---**Allow auto vaulting onto a player**
 ---```lua
----RegisterCommand('setcanautovaultonentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_CAN_AUTO_VAULT_ON_ENTITY', ped, true)
----    end)
----end, false)
+---Command.Register('vault', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_CAN_AUTO_VAULT_ON_ENTITY(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6659,14 +6032,12 @@ function Native_Entity.SET_CAN_AUTO_VAULT_ON_ENTITY(entity, toggle) end
 
 ---SET_CAN_CLIMB_ON_ENTITY `0xF706C3B3DB512D59`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set can climb on entity, from a server script**
+---**Allow climbing onto a player**
 ---```lua
----RegisterCommand('setcanclimbonentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_CAN_CLIMB_ON_ENTITY', ped, true)
----    end)
----end, false)
+---Command.Register('climb', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_CAN_CLIMB_ON_ENTITY(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6674,14 +6045,12 @@ function Native_Entity.SET_CAN_CLIMB_ON_ENTITY(entity, toggle) end
 
 ---SET_ENTITY_ALPHA `0xE2618458F20896D4`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity alpha, from a server script**
+---**Make a player half transparent**
 ---```lua
----RegisterCommand('setentityalpha', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_ALPHA', ped, 200, true)
----    end)
----end, false)
+---Command.Register('ghost', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_ALPHA(player, 128, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param alphaLevel integer int
@@ -6695,14 +6064,12 @@ function Native_Entity.SET_ENTITY_ANGULAR_VELOCITY(entity, coords) end
 
 ---SET_ENTITY_AS_MISSION_ENTITY `0xF7D1A79123E63D77`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity as mission entity, from a server script**
+---**Make a player's ped a mission entity**
 ---```lua
----RegisterCommand('setentityasmissionentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_AS_MISSION_ENTITY', ped, true, true)
----    end)
----end, false)
+---Command.Register('mission', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_AS_MISSION_ENTITY(player, true, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param bScriptHostObject boolean BOOL
@@ -6715,14 +6082,12 @@ function Native_Entity.SET_ENTITY_AS_NO_LONGER_NEEDED(entity) end
 
 ---SET_ENTITY_CAN_BE_DAMAGED `0x46F179E0F2F92ADD`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity can be damaged, from a server script**
+---**Make a player unable to be damaged**
 ---```lua
----RegisterCommand('setentitycanbedamaged', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_CAN_BE_DAMAGED', ped, true)
----    end)
----end, false)
+---Command.Register('nodamage', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_CAN_BE_DAMAGED(player, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6730,14 +6095,13 @@ function Native_Entity.SET_ENTITY_CAN_BE_DAMAGED(entity, toggle) end
 
 ---SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP `0x79B61FEAF10E504E`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity can be damaged by relationship group, from a server script**
+---**Stop a relationship group damaging a player**
 ---```lua
----RegisterCommand('setentitycanbedamagedbyrelationshipgroup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP', ped, true, 'RELATIONSHIP_GROUP')
----    end)
----end, false)
+---local guards = RelationshipGroup.Create('guards')
+---Command.Register('guardsafe', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(player, false, guards.Hash)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param bCanBeDamaged boolean BOOL
@@ -6746,14 +6110,12 @@ function Native_Entity.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(entity, b
 
 ---SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS `0xD7B2F04892F60CD1`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity can be targeted without los, from a server script**
+---**Let a player be targeted without line of sight**
 ---```lua
----RegisterCommand('setentitycanbetargetedwithoutlos', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS', ped, true)
----    end)
----end, false)
+---Command.Register('targetable', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6773,14 +6135,12 @@ function Native_Entity.SET_ENTITY_COLLISION(entity, b1, toggle, keepPhysics) end
 
 ---SET_ENTITY_COMPLETELY_DISABLE_COLLISION `0xB7EC78A51FA7F137`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity completely disable collision, from a server script**
+---**Turn off all collision of a player**
 ---```lua
----RegisterCommand('setentitycompletelydisablecollision', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_COMPLETELY_DISABLE_COLLISION', ped, true, true)
----    end)
----end, false)
+---Command.Register('nocollision', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_COMPLETELY_DISABLE_COLLISION(player, true, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6808,14 +6168,12 @@ function Native_Entity.SET_ENTITY_COORDS_NO_OFFSET(entity, vec1, xAxis, yAxis, z
 
 ---SET_ENTITY_DYNAMIC `0x09931CBB0403BB8C`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity dynamic, from a server script**
+---**Make a player's entity dynamic**
 ---```lua
----RegisterCommand('setentitydynamic', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_DYNAMIC', ped, true)
----    end)
----end, false)
+---Command.Register('dynamic', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_DYNAMIC(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6823,14 +6181,12 @@ function Native_Entity.SET_ENTITY_DYNAMIC(entity, toggle) end
 
 ---SET_ENTITY_HAS_GRAVITY `0x5EF7C058F31248D7`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity has gravity, from a server script**
+---**Switch a player's gravity on**
 ---```lua
----RegisterCommand('setentityhasgravity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_HAS_GRAVITY', ped, true)
----    end)
----end, false)
+---Command.Register('gravity', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_HAS_GRAVITY(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6840,10 +6196,9 @@ function Native_Entity.SET_ENTITY_HAS_GRAVITY(entity, toggle) end
 ---
 ---**Turn a player to face north**
 ---```lua
----InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)
----    if ok then
----        InvokeNative(player, 'SET_ENTITY_HEADING', ped, 0.0)
----    end
+---Command.Register('north', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_HEADING(player, 0.0)
 ---end)
 ---```
 ---@param entity romevi.native.Entity Entity
@@ -6852,14 +6207,12 @@ function Native_Entity.SET_ENTITY_HEADING(entity, heading) end
 
 ---SET_ENTITY_HEALTH `0x742054EA53D89812`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----**Heal a player, from a server script**
+---**Heal a player**
 ---```lua
----RegisterCommand('heal', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200, nil, false, false)
----    end)
----end, false)
+---Command.Register('heal', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_HEALTH(player, 200, player, false, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param healthAmount integer int
@@ -6875,14 +6228,12 @@ function Native_Entity.SET_ENTITY_INITIAL_VELOCITY(entity0, vec1) end
 
 ---SET_ENTITY_INVINCIBLE `0x3BD903475A3C78C9`. Name known: verified-medium. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity invincible, from a server script**
+---**Make a player invincible**
 ---```lua
----RegisterCommand('setentityinvincible', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_INVINCIBLE', ped, true)
----    end)
----end, false)
+---Command.Register('god', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_INVINCIBLE(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6899,14 +6250,12 @@ function Native_Entity.SET_ENTITY_LIGHTS(entity) end
 
 ---SET_ENTITY_LOAD_COLLISION_FLAG `0x12B7F8D164611CE5`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity load collision flag, from a server script**
+---**Load collision around a player**
 ---```lua
----RegisterCommand('setentityloadcollisionflag', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_LOAD_COLLISION_FLAG', ped, true)
----    end)
----end, false)
+---Command.Register('loadcollision', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_LOAD_COLLISION_FLAG(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6914,14 +6263,12 @@ function Native_Entity.SET_ENTITY_LOAD_COLLISION_FLAG(entity, toggle) end
 
 ---SET_ENTITY_LOD_DIST `0x58378840A04BF80F`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity lod dist, from a server script**
+---**Set how far a player's model is drawn**
 ---```lua
----RegisterCommand('setentityloddist', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_LOD_DIST', ped, 1)
----    end)
----end, false)
+---Command.Register('loddist', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_LOD_DIST(player, 200)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param value integer int
@@ -6929,14 +6276,12 @@ function Native_Entity.SET_ENTITY_LOD_DIST(entity, value) end
 
 ---SET_ENTITY_MAX_HEALTH `0x7A68274AE9918309`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity max health, from a server script**
+---**Set a player's maximum health**
 ---```lua
----RegisterCommand('setentitymaxhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_MAX_HEALTH', ped, 1)
----    end)
----end, false)
+---Command.Register('maxhealth', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_MAX_HEALTH(player, 200)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param value integer int
@@ -6949,14 +6294,12 @@ function Native_Entity.SET_ENTITY_MAX_SPEED(entity, speed) end
 
 ---SET_ENTITY_NOWEAPONDECALS `0x7C4165E239B1A688`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity noweapondecals, from a server script**
+---**Stop weapon decals on a player**
 ---```lua
----RegisterCommand('setentitynoweapondecals', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_NOWEAPONDECALS', ped, true)
----    end)
----end, false)
+---Command.Register('nodecals', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_NOWEAPONDECALS(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6970,14 +6313,12 @@ function Native_Entity.SET_ENTITY_NO_COLLISION_ENTITY(entity1, entity2, thisFram
 
 ---SET_ENTITY_ONLY_DAMAGED_BY_PLAYER `0xCF6A2BCFB8CA6797`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity only damaged by player, from a server script**
+---**Let only players damage a player**
 ---```lua
----RegisterCommand('setentityonlydamagedbyplayer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_ONLY_DAMAGED_BY_PLAYER', ped, true)
----    end)
----end, false)
+---Command.Register('onlyplayers', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_ONLY_DAMAGED_BY_PLAYER(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -6990,16 +6331,6 @@ function Native_Entity.SET_ENTITY_ONLY_DAMAGED_BY_PLAYER(entity, toggle) end
 function Native_Entity.SET_ENTITY_ONLY_DAMAGED_BY_RELATIONSHIP_GROUP(entity, p1, relationshipGroup) end
 
 ---SET_ENTITY_PROOFS `0x9076F4470511F663`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
----
----**Set entity proofs, from a server script**
----```lua
----RegisterCommand('setentityproofs', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_PROOFS', ped, 0, true)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param proofsBitset integer int
 ---@param specialFlag boolean BOOL
@@ -7025,14 +6356,12 @@ function Native_Entity.SET_ENTITY_ROTATION(entity, rotationRadians, rotationOrde
 
 ---SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION `0x09FD360B8BF34B0C`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity should freeze waiting on collision, from a server script**
+---**Freeze a player while collision loads**
 ---```lua
----RegisterCommand('setentityshouldfreezewaitingoncollision', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION', ped, true)
----    end)
----end, false)
+---Command.Register('freezewait', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION(player, true)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -7045,14 +6374,12 @@ function Native_Entity.SET_ENTITY_TRAFFICLIGHT_OVERRIDE(entity, state) end
 
 ---SET_ENTITY_VELOCITY `0x91692E90E3664484`. Name known: corroborated. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity velocity, from a server script**
+---**Launch a player upward**
 ---```lua
----RegisterCommand('setentityvelocity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_VELOCITY', ped, { x = 215.0, y = -810.0, z = 30.7 })
----    end)
----end, false)
+---Command.Register('launch', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_VELOCITY(player, Vector3(0.0, 0.0, 10.0))
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param coords Vector3 Vector3
@@ -7060,14 +6387,12 @@ function Native_Entity.SET_ENTITY_VELOCITY(entity, coords) end
 
 ---SET_ENTITY_VISIBLE `0x37B27ED0E86B4B03`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----**Set entity visible, from a server script**
+---**Hide a player**
 ---```lua
----RegisterCommand('setentityvisible', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENTITY_VISIBLE', ped, true)
----    end)
----end, false)
+---Command.Register('hide', function(player, args)
+---    if not player then return end
+---    player.Native.Entity.SET_ENTITY_VISIBLE(player, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param toggle boolean BOOL
@@ -9022,16 +8347,6 @@ function Native_Event.ADD_SHOCKING_EVENT_AT_POSITION(i0, vec1, f2, f3, f4, f5, f
 function Native_Event.ADD_SHOCKING_EVENT_FOR_ENTITY(i0, vec1, f2, f3, f4, f5, f6, f7, f8, vec9, f10, f11, b12, i13, i14) end
 
 ---IS_SHOCKING_EVENT_IN_SPHERE `0xF9F29CAB624B81E9`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
----
----**Is shocking event in sphere, from a server script**
----```lua
----RegisterCommand('isshockingeventinsphere', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_SHOCKING_EVENT_IN_SPHERE', 0, { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----        print(result)
----    end)
----end, false)
----```
 ---@param eventType integer int
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -9048,56 +8363,34 @@ function Native_Event.REMOVE_ALL_SHOCKING_EVENTS(p0) end
 function Native_Event.REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE(eventType, p1) end
 
 ---REMOVE_SHOCKING_EVENT `0xAC5CBAA61744C33D`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
----
----**Remove shocking event, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function RemoveShockingEvent(player, handle)
----    CreateThread(function()
----        local result = AwaitNative(player, 'REMOVE_SHOCKING_EVENT', handle)
----        print(result)
----    end)
----end
----```
 ---@param event integer ScrHandle
 ---@return boolean # BOOL
 function Native_Event.REMOVE_SHOCKING_EVENT(event) end
 
 ---REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS `0x9ADBDF3A24DB6FDE`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
 ---
----**Remove shocking event spawn blocking areas, from a server script**
+---**Remove the shocking events' spawn blocking areas**
 ---```lua
----RegisterCommand('removeshockingeventspawnblockingareas', function(player)
----    InvokeNative(player, 'REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS')
----end, false)
+---Command.Register('clearareas', function(player)
+---    if not player then return end
+---    player.Native.Event.REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS()
+---end)
 ---```
 function Native_Event.REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS() end
 
 ---SET_DECISION_MAKER `0x3224705B751D067E`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
----
----**Set decision maker, from a server script**
----```lua
----RegisterCommand('setdecisionmaker', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DECISION_MAKER', ped, 'NAME')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param name integer|string Hash
 function Native_Event.SET_DECISION_MAKER(ped, name) end
 
 ---SET_DECISION_MAKER_TO_DEFAULT `0x7C7049199463A3C7`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
 ---
----**Set decision maker to default, from a server script**
+---**Give the player's ped the default decision maker**
 ---```lua
----RegisterCommand('setdecisionmakertodefault', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DECISION_MAKER_TO_DEFAULT', ped)
----    end)
----end, false)
+---Command.Register('defaultdm', function(player)
+---    if not player then return end
+---    player.Native.Event.SET_DECISION_MAKER_TO_DEFAULT(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Event.SET_DECISION_MAKER_TO_DEFAULT(ped) end
@@ -9107,11 +8400,12 @@ function Native_Event.SUPPRESS_AGITATION_EVENTS_NEXT_FRAME() end
 
 ---SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME `0xB1B1B1967B66B052`. Name known: corroborated. [Reference](docs/natives/EVENT.md)
 ---
----**Suppress shocking events next frame, from a server script**
+---**Suppress shocking events for the next frame**
 ---```lua
----RegisterCommand('suppressshockingeventsnextframe', function(player)
----    InvokeNative(player, 'SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME')
----end, false)
+---Command.Register('calm', function(player)
+---    if not player then return end
+---    player.Native.Event.SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME()
+---end)
 ---```
 function Native_Event.SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME() end
 
@@ -9350,14 +8644,13 @@ function Native_Fire.ADD_OWNED_EXPLOSION(ped, coords, explosionType, damageScale
 
 ---GET_CLOSEST_FIRE_POS `0x80BB7D9E49B9049A`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
 ---
----**Get closest fire pos, from a server script**
+---**Print the position of the closest fire**
 ---```lua
----RegisterCommand('getclosestfirepos', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOSEST_FIRE_POS', NativeOut('vector3'), { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
+---Command.Register('closestfire', function(player)
+---    if not player then return end
+---    local found, position = player.Native.Await.Fire.GET_CLOSEST_FIRE_POS(Native.Out('vector3'), Vector3(-990.0, -2700.0, 20.0))
+---    print(found, position)
+---end)
 ---```
 ---@param outPosition romevi.native.Out Vector3*
 ---@param coords Vector3 Vector3
@@ -9366,14 +8659,13 @@ function Native_Fire.GET_CLOSEST_FIRE_POS(outPosition, coords) end
 
 ---GET_NUMBER_OF_FIRES_IN_RANGE `0x0519E1F7069E8439`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
 ---
----**Get number of fires in range, from a server script**
+---**Count the fires within 50 metres of a point**
 ---```lua
----RegisterCommand('getnumberoffiresinrange', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NUMBER_OF_FIRES_IN_RANGE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('firecount', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Fire.GET_NUMBER_OF_FIRES_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 50.0)
+---    print(result)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -9382,15 +8674,13 @@ function Native_Fire.GET_NUMBER_OF_FIRES_IN_RANGE(coords, radius) end
 
 ---IS_ENTITY_ON_FIRE `0x31DA83C1E4283C8E`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
 ---
----**Is entity on fire, from a server script**
+---**Print whether the player is on fire**
 ---```lua
----RegisterCommand('isentityonfire', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ENTITY_ON_FIRE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('onfire', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Fire.IS_ENTITY_ON_FIRE(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -9411,16 +8701,6 @@ function Native_Fire.IS_EXPLOSION_ACTIVE_IN_AREA(explosionType, vec1, vec2) end
 function Native_Fire.IS_EXPLOSION_IN_AREA(explosionType, vec1, vec2) end
 
 ---IS_EXPLOSION_IN_SPHERE `0x27D3446F29D227B9`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
----
----**Is explosion in sphere, from a server script**
----```lua
----RegisterCommand('isexplosioninsphere', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_EXPLOSION_IN_SPHERE', 0, { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----        print(result)
----    end)
----end, false)
----```
 ---@param explosionType integer int
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -9428,16 +8708,6 @@ function Native_Fire.IS_EXPLOSION_IN_AREA(explosionType, vec1, vec2) end
 function Native_Fire.IS_EXPLOSION_IN_SPHERE(explosionType, coords, radius) end
 
 ---START_ENTITY_FIRE `0x5BB297DD3B238BE7`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
----
----**Start entity fire, from a server script**
----```lua
----RegisterCommand('startentityfire', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'START_ENTITY_FIRE', ped, 1.0, 0, 0)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param intensity number float
 ---@param boneIndex integer int
@@ -9461,11 +8731,12 @@ function Native_Fire.STOP_ENTITY_FIRE(entity0, p0, p1) end
 
 ---STOP_FIRE_IN_RANGE `0x42BDE8F724C70DB8`. Name known: corroborated. [Reference](docs/natives/FIRE.md)
 ---
----**Stop fire in range, from a server script**
+---**Put out the fires within 50 metres of a point**
 ---```lua
----RegisterCommand('stopfireinrange', function(player)
----    InvokeNative(player, 'STOP_FIRE_IN_RANGE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----end, false)
+---Command.Register('putout', function(player)
+---    if not player then return end
+---    player.Native.Fire.STOP_FIRE_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 50.0)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -9600,11 +8871,12 @@ function Native_Graphics.ANIMPOSTFX_IS_PRELOADING_BY_STACKHASH(effectNameHash) e
 
 ---ANIMPOSTFX_STOP_ALL `0xB39B02DE99A9F5F2`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Animpostfx stop all, from a server script**
+---**Stop every screen effect for the player**
 ---```lua
----RegisterCommand('animpostfxstopall', function(player)
----    InvokeNative(player, 'ANIMPOSTFX_STOP_ALL')
----end, false)
+---Command.Register('fxoff', function(player)
+---    if not player then return end
+---    player.Native.Graphics.ANIMPOSTFX_STOP_ALL()
+---end)
 ---```
 function Native_Graphics.ANIMPOSTFX_STOP_ALL() end
 
@@ -9614,25 +8886,25 @@ function Native_Graphics.BEGIN_CREATE_MISSION_CREATOR_PHOTO_PREVIEW() end
 
 ---BEGIN_TAKE_HIGH_QUALITY_PHOTO `0x5FE4CB1E5EA4003F`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Begin take high quality photo, from a server script**
+---**Begin taking a high quality photo**
 ---```lua
----RegisterCommand('begintakehighqualityphoto', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'BEGIN_TAKE_HIGH_QUALITY_PHOTO')
----        print(result)
----    end)
----end, false)
+---Command.Register('photo', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.BEGIN_TAKE_HIGH_QUALITY_PHOTO()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Graphics.BEGIN_TAKE_HIGH_QUALITY_PHOTO() end
 
 ---CLEAR_TIMECYCLE_MODIFIER `0x29CB6E04F1C0B50D`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Clear timecycle modifier, from a server script**
+---**Clear the player's timecycle modifier**
 ---```lua
----RegisterCommand('cleartimecyclemodifier', function(player)
----    InvokeNative(player, 'CLEAR_TIMECYCLE_MODIFIER')
----end, false)
+---Command.Register('cleartc', function(player)
+---    if not player then return end
+---    player.Native.Graphics.CLEAR_TIMECYCLE_MODIFIER()
+---end)
 ---```
 function Native_Graphics.CLEAR_TIMECYCLE_MODIFIER() end
 
@@ -9642,25 +8914,26 @@ function Native_Graphics.CLEAR_TV_CHANNEL_PLAYLIST(i0) end
 
 ---CREATE_TRACKED_POINT `0xA839634604BFA34C`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Create tracked point, from a server script**
+---**Create a tracked point and print its handle**
 ---```lua
----RegisterCommand('createtrackedpoint', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'CREATE_TRACKED_POINT')
----        print(result)
----    end)
----end, false)
+---Command.Register('newpoint', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+---    print(result)
+---end)
 ---```
 ---@return integer # Hash
 function Native_Graphics.CREATE_TRACKED_POINT() end
 
 ---DESTROY_TRACKED_POINT `0xEF6070E3C85A66DD`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Destroy tracked point, from a server script**
+---**Destroy a tracked point after creating it**
 ---```lua
----RegisterCommand('destroytrackedpoint', function(player)
----    InvokeNative(player, 'DESTROY_TRACKED_POINT', 0)
----end, false)
+---Command.Register('droppoint', function(player)
+---    if not player then return end
+---    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+---    player.Native.Graphics.DESTROY_TRACKED_POINT(point)
+---end)
 ---```
 ---@param point integer int
 function Native_Graphics.DESTROY_TRACKED_POINT(point) end
@@ -9675,11 +8948,12 @@ function Native_Graphics.DISABLE_DOWNWASH_PTFX(b0) end
 
 ---DISABLE_ENTITYMASK `0x5C23C2F2A366875D`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Disable entitymask, from a server script**
+---**Disable the entity mask**
 ---```lua
----RegisterCommand('disableentitymask', function(player)
----    InvokeNative(player, 'DISABLE_ENTITYMASK')
----end, false)
+---Command.Register('maskoff', function(player)
+---    if not player then return end
+---    player.Native.Graphics.DISABLE_ENTITYMASK()
+---end)
 ---```
 function Native_Graphics.DISABLE_ENTITYMASK() end
 
@@ -9701,16 +8975,6 @@ function Native_Graphics.DISABLE_VEHICLE_DISTANTLIGHTS(any0) end
 function Native_Graphics.DOES_LATEST_BRIEF_STRING_EXIST(p0) end
 
 ---DOES_PARTICLE_FX_LOOPED_EXIST `0x9E1770D5622A500A`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Does particle fx looped exist, from a server script**
----```lua
----RegisterCommand('doesparticlefxloopedexist', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_PARTICLE_FX_LOOPED_EXIST', 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param ptfxHandle integer int
 ---@return boolean # BOOL
 function Native_Graphics.DOES_PARTICLE_FX_LOOPED_EXIST(ptfxHandle) end
@@ -9736,17 +9000,18 @@ function Native_Graphics.DRAW_BINK_MOVIE(binkMovie, p1, p2, p3, p4, p5, r, g, b,
 
 ---DRAW_LIGHT_WITH_RANGE `0xF206D80B2D261FB3`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Draw light with range, from an in-game function**
+---**Draw a white light with a 10 metre range every frame**
 ---```lua
----local DrawLightWithRange = InGameFunction(function()
----    while true do
----        DRAW_LIGHT_WITH_RANGE({ x = 215.0, y = -810.0, z = 30.7 }, 255, 128, 0, 25.0, 1.0)
----        Wait(0)
+---local light = InGameFunction(function()
+---    for _ = 1, 300 do
+---        Native.Graphics.DRAW_LIGHT_WITH_RANGE(Vector3(-990.0, -2700.0, 22.0), 255, 255, 255, 10.0, 5.0)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    DrawLightWithRange:run(source)
+---Command.Register('light', function(player)
+---    if not player then return end
+---    light:Run(player)
 ---end)
 ---```
 ---@param pos Vector3 Vector3
@@ -9778,11 +9043,12 @@ function Native_Graphics.DRAW_SPRITE_ARX_WITH_UV(any0, any1, f2, f3, f4, f5, f6,
 
 ---ENABLE_ENTITYMASK `0x85AB03EB0552DC21`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Enable entitymask, from a server script**
+---**Enable the entity mask**
 ---```lua
----RegisterCommand('enableentitymask', function(player)
----    InvokeNative(player, 'ENABLE_ENTITYMASK')
----end, false)
+---Command.Register('maskon', function(player)
+---    if not player then return end
+---    player.Native.Graphics.ENABLE_ENTITYMASK()
+---end)
 ---```
 function Native_Graphics.ENABLE_ENTITYMASK() end
 
@@ -9795,11 +9061,12 @@ function Native_Graphics.ENABLE_PROCOBJ_CREATION() end
 
 ---END_PETROL_TRAIL_DECALS `0x6CC0C4A9F1ED9551`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**End petrol trail decals, from a server script**
+---**End the petrol trail decals**
 ---```lua
----RegisterCommand('endpetroltraildecals', function(player)
----    InvokeNative(player, 'END_PETROL_TRAIL_DECALS')
----end, false)
+---Command.Register('endtrail', function(player)
+---    if not player then return end
+---    player.Native.Graphics.END_PETROL_TRAIL_DECALS()
+---end)
 ---```
 function Native_Graphics.END_PETROL_TRAIL_DECALS() end
 
@@ -9814,11 +9081,12 @@ function Native_Graphics.FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR(i0, b1) end
 
 ---FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO `0xC690FFD52BAAB827`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Free memory for high quality photo, from a server script**
+---**Free the memory held for a high quality photo**
 ---```lua
----RegisterCommand('freememoryforhighqualityphoto', function(player)
----    InvokeNative(player, 'FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO')
----end, false)
+---Command.Register('freephoto', function(player)
+---    if not player then return end
+---    player.Native.Graphics.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+---end)
 ---```
 function Native_Graphics.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO() end
 
@@ -9840,56 +9108,52 @@ function Native_Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(worldPosition, outScr
 
 ---GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO `0x8BF6DC7C2999C13C`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Get status of save high quality photo, from a server script**
+---**Print the status of saving a high quality photo**
 ---```lua
----RegisterCommand('getstatusofsavehighqualityphoto', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO')
----        print(result)
----    end)
----end, false)
+---Command.Register('savestatus', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Graphics.GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO() end
 
 ---GET_STATUS_OF_SORTED_LIST_OPERATION `0x8BF742F34D776B32`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Get status of sorted list operation, from a server script**
+---**Print the status of the sorted photo list operation**
 ---```lua
----RegisterCommand('getstatusofsortedlistoperation', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_STATUS_OF_SORTED_LIST_OPERATION')
----        print(result)
----    end)
----end, false)
+---Command.Register('liststatus', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.GET_STATUS_OF_SORTED_LIST_OPERATION()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Graphics.GET_STATUS_OF_SORTED_LIST_OPERATION() end
 
 ---GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO `0xC334E8DAB5C258B3`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Get status of take high quality photo, from a server script**
+---**Print the status of taking a high quality photo**
 ---```lua
----RegisterCommand('getstatusoftakehighqualityphoto', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO')
----        print(result)
----    end)
----end, false)
+---Command.Register('takestatus', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Graphics.GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO() end
 
 ---GET_TIMECYCLE_MODIFIER_INDEX `0x6C1D4C2C58FAC6BD`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Get timecycle modifier index, from a server script**
+---**Print the player's timecycle modifier index**
 ---```lua
----RegisterCommand('gettimecyclemodifierindex', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_TIMECYCLE_MODIFIER_INDEX')
----        print(result)
----    end)
----end, false)
+---Command.Register('tcindex', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.GET_TIMECYCLE_MODIFIER_INDEX()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Graphics.GET_TIMECYCLE_MODIFIER_INDEX() end
@@ -9913,14 +9177,14 @@ function Native_Graphics.IS_TRACKED_POINT_VALID(i0) end
 
 ---IS_TRACKED_POINT_VISIBLE `0xEA604B72344FA945`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Is tracked point visible, from a server script**
+---**Check whether a new tracked point is visible**
 ---```lua
----RegisterCommand('istrackedpointvisible', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_TRACKED_POINT_VISIBLE', 0)
----        print(result)
----    end)
----end, false)
+---Command.Register('pointseen', function(player)
+---    if not player then return end
+---    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+---    local visible = player.Native.Await.Graphics.IS_TRACKED_POINT_VISIBLE(point)
+---    print(visible)
+---end)
 ---```
 ---@param point integer int
 ---@return boolean # BOOL
@@ -9932,14 +9196,13 @@ function Native_Graphics.PLAY_BINK_MOVIE(i0) end
 
 ---QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS `0x778CB5815BD120E1`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Queue operation to create sorted list of photos, from a server script**
+---**Queue the creation of a sorted list of photos**
 ---```lua
----RegisterCommand('queueoperationtocreatesortedlistofphotos', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS')
----        print(result)
----    end)
----end, false)
+---Command.Register('sortphotos', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics.QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Graphics.QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS() end
@@ -9949,25 +9212,10 @@ function Native_Graphics.QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS() end
 function Native_Graphics.RELEASE_BINK_MOVIE(i0) end
 
 ---REMOVE_DECAL `0xD14F4477B658DFAA`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Remove decal, from a server script**
----```lua
----RegisterCommand('removedecal', function(player)
----    InvokeNative(player, 'REMOVE_DECAL', 0)
----end, false)
----```
 ---@param decal integer int
 function Native_Graphics.REMOVE_DECAL(decal) end
 
 ---REMOVE_DECALS_FROM_OBJECT `0x1FFECEBF04768D45`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Remove decals from object, from a server script**
----```lua
------ object: handle an earlier native gave this player
----local function RemoveDecalsFromObject(player, object)
----    InvokeNative(player, 'REMOVE_DECALS_FROM_OBJECT', object)
----end
----```
 ---@param obj romevi.native.Entity Object
 function Native_Graphics.REMOVE_DECALS_FROM_OBJECT(obj) end
 
@@ -9977,11 +9225,12 @@ function Native_Graphics.REMOVE_DECALS_FROM_VEHICLE(vehicle) end
 
 ---REMOVE_DECALS_IN_RANGE `0xFD6FD4BF7921A605`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Remove decals in range, from a server script**
+---**Remove the decals within 10 metres of a position**
 ---```lua
----RegisterCommand('removedecalsinrange', function(player)
----    InvokeNative(player, 'REMOVE_DECALS_IN_RANGE', { x = 215.0, y = -810.0, z = 30.7 }, 25.0)
----end, false)
+---Command.Register('cleandecals', function(player)
+---    if not player then return end
+---    player.Native.Graphics.REMOVE_DECALS_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 10.0)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param range number float
@@ -9998,11 +9247,12 @@ function Native_Graphics.REMOVE_PARTICLE_FX_FROM_ENTITY(entity0) end
 
 ---REMOVE_PARTICLE_FX_IN_RANGE `0x359DC497784A6FA1`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Remove particle fx in range, from a server script**
+---**Remove the particle effects within 10 metres of a position**
 ---```lua
----RegisterCommand('removeparticlefxinrange', function(player)
----    InvokeNative(player, 'REMOVE_PARTICLE_FX_IN_RANGE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----end, false)
+---Command.Register('cleanfx', function(player)
+---    if not player then return end
+---    player.Native.Graphics.REMOVE_PARTICLE_FX_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 10.0)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -10024,26 +9274,17 @@ function Native_Graphics.REMOVE_VEHICLE_CREW_EMBLEM(vehicle, p1) end
 function Native_Graphics.REQUEST_STREAMED_TEXTURE_DICT(textureDict, p1) end
 
 ---RESET_PARTICLE_FX_OVERRIDE `0x0818D210D8B4C254`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Reset particle fx override, from a server script**
----```lua
----RegisterCommand('resetparticlefxoverride', function(player)
----    InvokeNative(player, 'RESET_PARTICLE_FX_OVERRIDE', 0 --[[ NAME ]])
----end, false)
----```
 ---@param name integer int
 function Native_Graphics.RESET_PARTICLE_FX_OVERRIDE(name) end
 
 ---SAVE_HIGH_QUALITY_PHOTO `0x8949756EA89C6027`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Save high quality photo, from a server script**
+---**Save the high quality photo**
 ---```lua
----RegisterCommand('savehighqualityphoto', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SAVE_HIGH_QUALITY_PHOTO', true)
----        print(result)
----    end)
----end, false)
+---Command.Register('savephoto', function(player)
+---    if not player then return end
+---    player.Native.Graphics.SAVE_HIGH_QUALITY_PHOTO(false)
+---end)
 ---```
 ---@param unused boolean BOOL
 ---@return boolean # BOOL
@@ -10054,13 +9295,6 @@ function Native_Graphics.SAVE_HIGH_QUALITY_PHOTO(unused) end
 function Native_Graphics.SET_NIGHTVISION(enabled) end
 
 ---SET_PARTICLE_FX_LOOPED_ALPHA `0xDCB08FAB77879189`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set particle fx looped alpha, from a server script**
----```lua
----RegisterCommand('setparticlefxloopedalpha', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_LOOPED_ALPHA', 0, 0.5)
----end, false)
----```
 ---@param ptfxHandle integer int
 ---@param alpha number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_ALPHA(ptfxHandle, alpha) end
@@ -10087,60 +9321,41 @@ function Native_Graphics.SET_PARTICLE_FX_LOOPED_EMITTER_SIZE(i0, b1, entity2) en
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_EVOLUTION(ptfxHandle, propertyName, amount, noNetwork) end
 
 ---SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST `0x25F5285564FB2B8E`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set particle fx looped far clip dist, from a server script**
----```lua
----RegisterCommand('setparticlefxloopedfarclipdist', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST', 0, 25.0)
----end, false)
----```
 ---@param ptfxHandle integer int
 ---@param range number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST(ptfxHandle, range) end
 
 ---SET_PARTICLE_FX_LOOPED_OFFSETS `0x36B017C42C5B56A0`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set particle fx looped offsets, from a server script**
----```lua
----RegisterCommand('setparticlefxloopedoffsets', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_LOOPED_OFFSETS', 0, { x = 215.0, y = -810.0, z = 30.7 }, { x = 215.0, y = -810.0, z = 30.7 })
----end, false)
----```
 ---@param ptfxHandle integer int
 ---@param coords Vector3 Vector3
 ---@param rot Vector3 Vector3
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_OFFSETS(ptfxHandle, coords, rot) end
 
 ---SET_PARTICLE_FX_LOOPED_SCALE `0x672F6C48E561E3F2`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set particle fx looped scale, from a server script**
----```lua
----RegisterCommand('setparticlefxloopedscale', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_LOOPED_SCALE', 0, 1.0)
----end, false)
----```
 ---@param ptfxHandle integer int
 ---@param scale number float
 function Native_Graphics.SET_PARTICLE_FX_LOOPED_SCALE(ptfxHandle, scale) end
 
 ---SET_PARTICLE_FX_NON_LOOPED_ALPHA `0x58FD9315175CA6C7`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Set particle fx non looped alpha, from a server script**
+---**Make the next particle effect half transparent**
 ---```lua
----RegisterCommand('setparticlefxnonloopedalpha', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_NON_LOOPED_ALPHA', 0.5)
----end, false)
+---Command.Register('fxalpha', function(player)
+---    if not player then return end
+---    player.Native.Graphics.SET_PARTICLE_FX_NON_LOOPED_ALPHA(0.5)
+---end)
 ---```
 ---@param alpha number float
 function Native_Graphics.SET_PARTICLE_FX_NON_LOOPED_ALPHA(alpha) end
 
 ---SET_PARTICLE_FX_NON_LOOPED_COLOUR `0x9A885CA49F47A412`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Set particle fx non looped colour, from a server script**
+---**Tint the next particle effect red**
 ---```lua
----RegisterCommand('setparticlefxnonloopedcolour', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_NON_LOOPED_COLOUR', 1.0, 0.5, 0.0)
----end, false)
+---Command.Register('fxcolour', function(player)
+---    if not player then return end
+---    player.Native.Graphics.SET_PARTICLE_FX_NON_LOOPED_COLOUR(1.0, 0.0, 0.0)
+---end)
 ---```
 ---@param r number float
 ---@param g number float
@@ -10148,25 +9363,11 @@ function Native_Graphics.SET_PARTICLE_FX_NON_LOOPED_ALPHA(alpha) end
 function Native_Graphics.SET_PARTICLE_FX_NON_LOOPED_COLOUR(r, g, b) end
 
 ---SET_PARTICLE_FX_OVERRIDE `0x6163816A418EE5E9`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set particle fx override, from a server script**
----```lua
----RegisterCommand('setparticlefxoverride', function(player)
----    InvokeNative(player, 'SET_PARTICLE_FX_OVERRIDE', 0 --[[ OLD_ASSET ]], 0 --[[ NEW_ASSET ]])
----end, false)
----```
 ---@param oldAsset integer int
 ---@param newAsset integer int
 function Native_Graphics.SET_PARTICLE_FX_OVERRIDE(oldAsset, newAsset) end
 
 ---SET_SCRIPT_GFX_DRAW_ORDER `0xE374C7EB303387C6`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set script gfx draw order, from a server script**
----```lua
----RegisterCommand('setscriptgfxdraworder', function(player)
----    InvokeNative(player, 'SET_SCRIPT_GFX_DRAW_ORDER', 0)
----end, false)
----```
 ---@param drawOrder integer int
 function Native_Graphics.SET_SCRIPT_GFX_DRAW_ORDER(drawOrder) end
 
@@ -10184,22 +9385,25 @@ function Native_Graphics.SET_TIMECYCLE_MODIFIER(modifierNameHash) end
 
 ---SET_TIMECYCLE_MODIFIER_STRENGTH `0x3AB3C0C80248B363`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Set timecycle modifier strength, from a server script**
+---**Set the timecycle modifier to half strength**
 ---```lua
----RegisterCommand('settimecyclemodifierstrength', function(player)
----    InvokeNative(player, 'SET_TIMECYCLE_MODIFIER_STRENGTH', 0.5)
----end, false)
+---Command.Register('tcstrength', function(player)
+---    if not player then return end
+---    player.Native.Graphics.SET_TIMECYCLE_MODIFIER_STRENGTH(0.5)
+---end)
 ---```
 ---@param strength number float
 function Native_Graphics.SET_TIMECYCLE_MODIFIER_STRENGTH(strength) end
 
 ---SET_TRACKED_POINT_INFO `0xBFB2B0D309025C2B`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Set tracked point info, from a server script**
+---**Place a tracked point with a 2 metre radius**
 ---```lua
----RegisterCommand('settrackedpointinfo', function(player)
----    InvokeNative(player, 'SET_TRACKED_POINT_INFO', 0, { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----end, false)
+---Command.Register('setpoint', function(player)
+---    if not player then return end
+---    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+---    player.Native.Graphics.SET_TRACKED_POINT_INFO(point, Vector3(-990.0, -2700.0, 20.0), 2.0)
+---end)
 ---```
 ---@param point integer int
 ---@param coords Vector3 Vector3
@@ -10208,23 +9412,17 @@ function Native_Graphics.SET_TRACKED_POINT_INFO(point, coords, radius) end
 
 ---SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER `0xDF26AA2B44938F80`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Set transition out of timecycle modifier, from a server script**
+---**Fade the timecycle modifier out over 2 seconds**
 ---```lua
----RegisterCommand('settransitionoutoftimecyclemodifier', function(player)
----    InvokeNative(player, 'SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER', 0.5)
----end, false)
+---Command.Register('tcout', function(player)
+---    if not player then return end
+---    player.Native.Graphics.SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER(2.0)
+---end)
 ---```
 ---@param strength number float
 function Native_Graphics.SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER(strength) end
 
 ---SET_TRANSITION_TIMECYCLE_MODIFIER `0x0B7E27F3006D85F6`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Set transition timecycle modifier, from a server script**
----```lua
----RegisterCommand('settransitiontimecyclemodifier', function(player)
----    InvokeNative(player, 'SET_TRANSITION_TIMECYCLE_MODIFIER', 0.0 --[[ MODIFIER_NAME ]], 1.0)
----end, false)
----```
 ---@param modifierName integer int
 ---@param transition number float
 function Native_Graphics.SET_TRANSITION_TIMECYCLE_MODIFIER(modifierName, transition) end
@@ -10247,13 +9445,6 @@ function Native_Graphics.STOP_PARTICLE_FX_LOOPED(ptfxHandle, p1) end
 function Native_Graphics.UI3DSCENE_CLEAR_PATCHED_DATA() end
 
 ---USE_PARTICLE_FX_ASSET `0x3DCB22ED5EF24F80`. Name known: corroborated. [Reference](docs/natives/GRAPHICS.md)
----
----**Use particle fx asset, from a server script**
----```lua
----RegisterCommand('useparticlefxasset', function(player)
----    InvokeNative(player, 'USE_PARTICLE_FX_ASSET', 0 --[[ NAME ]])
----end, false)
----```
 ---@param name integer int
 function Native_Graphics.USE_PARTICLE_FX_ASSET(name) end
 
@@ -10551,14 +9742,13 @@ function Native_Graphics._ENABLE_PED_GROUP_INDEPENDENCE(ped0) end
 
 ---_GET_ASPECT_RATIO `0xF9F0FE6C20641BA6`. Name known: verified-medium. [Reference](docs/natives/GRAPHICS.md)
 ---
----**Get aspect ratio, from a server script**
+---**Print the player's screen aspect ratio**
 ---```lua
----RegisterCommand('getaspectratio', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_ASPECT_RATIO')
----        print(result)
----    end)
----end, false)
+---Command.Register('aspect', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Graphics._GET_ASPECT_RATIO()
+---    print(result)
+---end)
 ---```
 ---@return number # float
 function Native_Graphics._GET_ASPECT_RATIO() end
@@ -11537,40 +10727,29 @@ local Native_Hud = {}
 
 ---BUSYSPINNER_IS_ON `0x209EC5DE7DC4084E`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Busyspinner is on, from a server script**
+---**Print whether the busy spinner is showing**
 ---```lua
----RegisterCommand('busyspinnerison', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'BUSYSPINNER_IS_ON')
----        print(result)
----    end)
----end, false)
+---Command.Register('spinneron', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Hud.BUSYSPINNER_IS_ON()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Hud.BUSYSPINNER_IS_ON() end
 
 ---BUSYSPINNER_OFF `0xF157B2F9A70BBE46`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Busyspinner off, from a server script**
+---**Turn the busy spinner off**
 ---```lua
----RegisterCommand('busyspinneroff', function(player)
----    InvokeNative(player, 'BUSYSPINNER_OFF')
----end, false)
+---Command.Register('spinneroff', function(player)
+---    if not player then return end
+---    player.Native.Hud.BUSYSPINNER_OFF()
+---end)
 ---```
 function Native_Hud.BUSYSPINNER_OFF() end
 
 ---DOES_BLIP_EXIST `0xBF7F4C4E327D05E8`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Does blip exist, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function DoesBlipExist(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_BLIP_EXIST', blip)
----        print(result)
----    end)
----end
----```
 ---@param blip integer Blip
 ---@return boolean # BOOL
 function Native_Hud.DOES_BLIP_EXIST(blip) end
@@ -11586,17 +10765,6 @@ function Native_Hud.DOES_TEXT_BLOCK_EXIST(i0) end
 function Native_Hud.DOES_TEXT_LABEL_EXIST(i0) end
 
 ---GET_BLIP_COORDS `0x684259FCDFE3CE68`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Get blip coords, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function GetBlipCoords(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_BLIP_COORDS', blip)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
----```
 ---@param blip integer Blip
 ---@return Vector3 # Vector3
 function Native_Hud.GET_BLIP_COORDS(blip) end
@@ -11613,14 +10781,17 @@ function Native_Hud.GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID() end
 
 ---GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION `0x710EF4BD4C637E9D`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Get hud screen position from world position, from a server script**
+---**Print where a world position lands on the screen**
 ---```lua
----RegisterCommand('gethudscreenpositionfromworldposition', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION', { x = 215.0, y = -810.0, z = 30.7 }, NativeOut('vector3'), NativeOut('vector3'))
----        print(result)
----    end)
----end, false)
+---local project = InGameFunction(function()
+---    local ok, x, y = Native.Hud.GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION(Vector3(-990.0, -2700.0, 20.0), Native.Out('float'), Native.Out('float'))
+---    print(ok, x, y)
+---end)
+---
+---Command.Register('project', function(player)
+---    if not player then return end
+---    project:Run(player)
+---end)
 ---```
 ---@param world Vector3 Vector3
 ---@param screenX romevi.native.Out Vector3*
@@ -11630,14 +10801,13 @@ function Native_Hud.GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION(world, screenX, 
 
 ---IS_WAYPOINT_ACTIVE `0x3954A11BDFD4E440`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Is waypoint active, from a server script**
+---**Print whether the player has a waypoint set**
 ---```lua
----RegisterCommand('iswaypointactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WAYPOINT_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('haswaypoint', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Hud.IS_WAYPOINT_ACTIVE()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Hud.IS_WAYPOINT_ACTIVE() end
@@ -11650,17 +10820,6 @@ function Native_Hud.OPEN_REPORTUGC_MENU() end
 function Native_Hud.REMOVE_BLIP(blip) end
 
 ---SET_BLIP_COORDS `0x1DC2B631B0098B0A`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Set blip coords, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function SetBlipCoords(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SET_BLIP_COORDS', blip, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end
----```
 ---@param blip integer Blip
 ---@param pos Vector3 Vector3
 ---@return boolean # BOOL
@@ -11672,17 +10831,6 @@ function Native_Hud.SET_BLIP_COORDS(blip, pos) end
 function Native_Hud.SET_BLIP_NAME_TO_PLAYER_NAME(blip, i1) end
 
 ---SET_BLIP_SCALE `0x84D05DA82C78BBE9`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Set blip scale, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function SetBlipScale(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SET_BLIP_SCALE', blip, 1.0)
----        print(result)
----    end)
----end
----```
 ---@param blip integer Blip
 ---@param scale number float
 ---@return boolean # BOOL
@@ -11715,23 +10863,17 @@ function Native_Hud.SET_MINIMAP_HIDE_FOW(b0) end
 function Native_Hud.SET_RADAR_ZOOM_TO_DISTANCE(f0) end
 
 ---SET_TEXT_RENDER_ID `0xD72A98A81AAF321E`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Set text render id, from a server script**
----```lua
----RegisterCommand('settextrenderid', function(player)
----    InvokeNative(player, 'SET_TEXT_RENDER_ID', 0)
----end, false)
----```
 ---@param renderId integer int
 function Native_Hud.SET_TEXT_RENDER_ID(renderId) end
 
 ---SET_WAYPOINT_OFF `0xFDF2CBC60573BE17`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Set waypoint off, from a server script**
+---**Clear the player's waypoint**
 ---```lua
----RegisterCommand('setwaypointoff', function(player)
----    InvokeNative(player, 'SET_WAYPOINT_OFF')
----end, false)
+---Command.Register('nowaypoint', function(player)
+---    if not player then return end
+---    player.Native.Hud.SET_WAYPOINT_OFF()
+---end)
 ---```
 function Native_Hud.SET_WAYPOINT_OFF() end
 
@@ -11755,13 +10897,6 @@ function Native_Hud.TEXT_BLOCK_IS_STREAMED(i0) end
 function Native_Hud.TEXT_BLOCK_REQUEST(i0) end
 
 ---TRIGGER_SONAR_BLIP `0xC3203F118D22BCD0`. Name known: corroborated. [Reference](docs/natives/HUD.md)
----
----**Trigger sonar blip, from a server script**
----```lua
----RegisterCommand('triggersonarblip', function(player)
----    InvokeNative(player, 'TRIGGER_SONAR_BLIP', 0.0 --[[ TYPE_NAME ]], 215.0, -810.0, 30.7)
----end, false)
----```
 ---@param typeHash integer|string Hash
 ---@param x number float
 ---@param y number float
@@ -11795,11 +10930,12 @@ function Native_Hud.UI_PROMPT_SET_TEXT(i0, i1) end
 
 ---UNLOCK_MINIMAP_ANGLE `0xE8643D5FAC8C2171`. Name known: corroborated. [Reference](docs/natives/HUD.md)
 ---
----**Unlock minimap angle, from a server script**
+---**Unlock the minimap angle**
 ---```lua
----RegisterCommand('unlockminimapangle', function(player)
----    InvokeNative(player, 'UNLOCK_MINIMAP_ANGLE')
----end, false)
+---Command.Register('unlockmap', function(player)
+---    if not player then return end
+---    player.Native.Hud.UNLOCK_MINIMAP_ANGLE()
+---end)
 ---```
 function Native_Hud.UNLOCK_MINIMAP_ANGLE() end
 
@@ -12794,14 +11930,15 @@ function Native_Interior.ACTIVATE_INTERIOR_ENTITY_SET(interior, entitySetName, p
 
 ---CLEAR_ROOM_FOR_ENTITY `0x4035EC575E89D2A4`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Clear room for entity, from a server script**
+---**Clear the room of the player's ped**
 ---```lua
----RegisterCommand('clearroomforentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_ROOM_FOR_ENTITY', ped)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    Native.Interior.CLEAR_ROOM_FOR_ENTITY(Native.Player.PLAYER_PED_ID())
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 function Native_Interior.CLEAR_ROOM_FOR_ENTITY(entity) end
@@ -12818,17 +11955,6 @@ function Native_Interior.DEACTIVATE_INTERIOR_ENTITY_SET(interior, entitySetName,
 function Native_Interior.DISABLE_INTERIOR(i0, i1) end
 
 ---FORCE_ROOM_FOR_ENTITY `0xB36896BA43D65676`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
----
----**Force room for entity, from a server script**
----```lua
------ interior: handle an earlier native gave this player
----local function ForceRoomForEntity(player, interior)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'FORCE_ROOM_FOR_ENTITY', ped, interior, 'ROOM_NAME')
----    end)
----end
----```
 ---@param entity romevi.native.Entity Entity
 ---@param interior integer Interior
 ---@param roomHashKey integer|string Hash
@@ -12836,30 +11962,22 @@ function Native_Interior.FORCE_ROOM_FOR_ENTITY(entity, interior, roomHashKey) en
 
 ---GET_INTERIOR_AT_COORDS `0xA3B96F8F322C9361`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get interior at coords, from a server script**
+---**Get the interior at a position in the player's game**
 ---```lua
----RegisterCommand('getinterioratcoords', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_INTERIOR_AT_COORDS', { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_AT_COORDS(Vector3(-990.0, -2700.0, 20.0))
+---    print(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@return integer # Interior
 function Native_Interior.GET_INTERIOR_AT_COORDS(coords) end
 
 ---GET_INTERIOR_AT_COORDS_WITH_TYPE `0x5CC4EC3F5529E8F5`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
----
----**Get interior at coords with type, from a server script**
----```lua
----RegisterCommand('getinterioratcoordswithtype', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_INTERIOR_AT_COORDS_WITH_TYPE', { x = 215.0, y = -810.0, z = 30.7 }, 'TEXT')
----        print(result)
----    end)
----end, false)
----```
 ---@param coords Vector3 Vector3
 ---@param interiorType romevi.native.Out const char*
 ---@return integer # Interior
@@ -12867,14 +11985,16 @@ function Native_Interior.GET_INTERIOR_AT_COORDS_WITH_TYPE(coords, interiorType) 
 
 ---GET_INTERIOR_FROM_COLLISION `0xDE705969AFAB2E5A`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get interior from collision, from a server script**
+---**Get the interior from collision at a position**
 ---```lua
----RegisterCommand('getinteriorfromcollision', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_INTERIOR_FROM_COLLISION', { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_COLLISION(Vector3(-990.0, -2700.0, 20.0))
+---    print(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@return integer # Interior
@@ -12882,15 +12002,16 @@ function Native_Interior.GET_INTERIOR_FROM_COLLISION(coords) end
 
 ---GET_INTERIOR_FROM_ENTITY `0xA89B909E4BE89767`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get interior from entity, from a server script**
+---**Get the interior of the player's ped**
 ---```lua
----RegisterCommand('getinteriorfromentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_INTERIOR_FROM_ENTITY', ped)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    print(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Interior
@@ -12898,26 +12019,33 @@ function Native_Interior.GET_INTERIOR_FROM_ENTITY(entity) end
 
 ---GET_INTERIOR_FROM_PRIMARY_VIEW `0x0EDA39AA4375D7E0`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get interior from primary view, from a server script**
+---**Get the interior of the primary view in the player's game**
 ---```lua
----RegisterCommand('getinteriorfromprimaryview', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_INTERIOR_FROM_PRIMARY_VIEW')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_PRIMARY_VIEW()
+---    print(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # Interior
 function Native_Interior.GET_INTERIOR_FROM_PRIMARY_VIEW() end
 
 ---GET_INTERIOR_LOCATION_AND_NAMEHASH `0xC3D4FD797BAE1782`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get interior location and namehash, from a server script**
+---**Get the location and name hash of an interior**
 ---```lua
------ interior: handle an earlier native gave this player
----local function GetInteriorLocationAndNamehash(player, interior)
----    InvokeNative(player, 'GET_INTERIOR_LOCATION_AND_NAMEHASH', interior, NativeOut('vector3'), NativeOut('int'))
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    local ok, location, nameHash = Native.Interior.GET_INTERIOR_LOCATION_AND_NAMEHASH(interior, Native.Out('vector3'), Native.Out('int'))
+---    print(ok, location, nameHash)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param interior integer Interior
 ---@param position romevi.native.Out Vector3*
@@ -12926,15 +12054,16 @@ function Native_Interior.GET_INTERIOR_LOCATION_AND_NAMEHASH(interior, position, 
 
 ---GET_KEY_FOR_ENTITY_IN_ROOM `0x61E0B9FCD8284908`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get key for entity in room, from a server script**
+---**Get the room key the player's ped is in**
 ---```lua
----RegisterCommand('getkeyforentityinroom', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_KEY_FOR_ENTITY_IN_ROOM', ped)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local key = Native.Interior.GET_KEY_FOR_ENTITY_IN_ROOM(Native.Player.PLAYER_PED_ID())
+---    print(key)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -12946,15 +12075,16 @@ function Native_Interior.GET_ROOM_KEY_FOR_GAME_VIEWPORT() end
 
 ---GET_ROOM_KEY_FROM_ENTITY `0x14AD5039F891B91F`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Get room key from entity, from a server script**
+---**Get the room key of the player's ped**
 ---```lua
----RegisterCommand('getroomkeyfromentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ROOM_KEY_FROM_ENTITY', ped)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local key = Native.Interior.GET_ROOM_KEY_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    print(key)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # Hash
@@ -12962,31 +12092,22 @@ function Native_Interior.GET_ROOM_KEY_FROM_ENTITY(entity) end
 
 ---IS_COLLISION_MARKED_OUTSIDE `0xAE81DA4D0D6EC694`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Is collision marked outside, from a server script**
+---**Check whether collision at a position is outside**
 ---```lua
----RegisterCommand('iscollisionmarkedoutside', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_COLLISION_MARKED_OUTSIDE', { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local outside = Native.Interior.IS_COLLISION_MARKED_OUTSIDE(Vector3(-990.0, -2700.0, 20.0))
+---    print(outside)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@return boolean # BOOL
 function Native_Interior.IS_COLLISION_MARKED_OUTSIDE(coords) end
 
 ---IS_INTERIOR_ENTITY_SET_ACTIVE `0xEDA0A7BDCD7EF35D`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
----
----**Is interior entity set active, from a server script**
----```lua
------ interior: handle an earlier native gave this player
----local function IsInteriorEntitySetActive(player, interior)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_INTERIOR_ENTITY_SET_ACTIVE', interior, 0 --[[ ENTITY_SET_NAME ]])
----        print(result)
----    end)
----end
----```
 ---@param interior integer Interior
 ---@param entitySetName integer int
 ---@return boolean # BOOL
@@ -12994,15 +12115,17 @@ function Native_Interior.IS_INTERIOR_ENTITY_SET_ACTIVE(interior, entitySetName) 
 
 ---IS_INTERIOR_READY `0x2BA240376BEA9F2D`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Is interior ready, from a server script**
+---**Check whether an interior is ready**
 ---```lua
------ interior: handle an earlier native gave this player
----local function IsInteriorReady(player, interior)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_INTERIOR_READY', interior)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    local ready = Native.Interior.IS_INTERIOR_READY(interior)
+---    print(ready)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param interior integer Interior
 ---@return boolean # BOOL
@@ -13015,15 +12138,17 @@ function Native_Interior.IS_INTERIOR_SCENE(ped0) end
 
 ---IS_VALID_INTERIOR `0xA6086093FE83E4CE`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Is valid interior, from a server script**
+---**Check whether an interior is valid**
 ---```lua
------ interior: handle an earlier native gave this player
----local function IsValidInterior(player, interior)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_VALID_INTERIOR', interior)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    local valid = Native.Interior.IS_VALID_INTERIOR(interior)
+---    print(valid)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param interior integer Interior
 ---@return boolean # BOOL
@@ -13031,27 +12156,32 @@ function Native_Interior.IS_VALID_INTERIOR(interior) end
 
 ---PIN_INTERIOR_IN_MEMORY `0x4097FE9742C2CC15`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Pin interior in memory, from a server script**
+---**Pin an interior in memory**
 ---```lua
------ interior: handle an earlier native gave this player
----local function PinInteriorInMemory(player, interior)
----    InvokeNative(player, 'PIN_INTERIOR_IN_MEMORY', interior)
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    Native.Interior.PIN_INTERIOR_IN_MEMORY(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param interior integer Interior
 function Native_Interior.PIN_INTERIOR_IN_MEMORY(interior) end
 
 ---RETAIN_ENTITY_IN_INTERIOR `0xA0E940A3A429E98C`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Retain entity in interior, from a server script**
+---**Retain the player's ped in an interior**
 ---```lua
------ interior: handle an earlier native gave this player
----local function RetainEntityInInterior(player, interior)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RETAIN_ENTITY_IN_INTERIOR', ped, interior)
----    end)
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    Native.Interior.RETAIN_ENTITY_IN_INTERIOR(Native.Player.PLAYER_PED_ID(), interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param interior integer Interior
@@ -13064,12 +12194,16 @@ function Native_Interior.SET_INTERIOR_ACTIVE(i0, i1) end
 
 ---UNPIN_INTERIOR `0x7EB09FAAF802E5F4`. Name known: corroborated. [Reference](docs/natives/INTERIOR.md)
 ---
----**Unpin interior, from a server script**
+---**Unpin an interior from memory**
 ---```lua
------ interior: handle an earlier native gave this player
----local function UnpinInterior(player, interior)
----    InvokeNative(player, 'UNPIN_INTERIOR', interior)
----end
+---local fn = InGameFunction(function()
+---    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+---    Native.Interior.UNPIN_INTERIOR(interior)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param interior integer Interior
 function Native_Interior.UNPIN_INTERIOR(interior) end
@@ -14490,74 +13624,51 @@ function Native_Itemset.CREATE_ITEMSET(p0) end
 
 ---DESTROY_ITEMSET `0xEFAB646D8ED43960`. Name known: corroborated. [Reference](docs/natives/ITEMSET.md)
 ---
----**Destroy itemset, from a server script**
+---**Destroy an itemset after printing its size**
 ---```lua
------ handle: handle an earlier native gave this player
----local function DestroyItemset(player, handle)
----    InvokeNative(player, 'DESTROY_ITEMSET', handle)
----end
+---local run = InGameFunction(function()
+---    local itemset = Native.Itemset.CREATE_ITEMSET(true)
+---    print(Native.Itemset.GET_ITEMSET_SIZE(itemset))
+---    Native.Itemset.DESTROY_ITEMSET(itemset)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    run:Run(player)
+---end)
 ---```
 ---@param itemset integer ScrHandle
 function Native_Itemset.DESTROY_ITEMSET(itemset) end
 
 ---GET_INDEXED_ITEM_IN_ITEMSET `0xF05489EDD8A5D1D3`. Name known: corroborated. [Reference](docs/natives/ITEMSET.md)
----
----**Get indexed item in itemset, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function GetIndexedItemInItemset(player, handle)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_INDEXED_ITEM_IN_ITEMSET', 0, handle)
----        print(result)
----    end)
----end
----```
 ---@param index integer int
 ---@param itemset integer ScrHandle
 ---@return integer # ScrHandle
 function Native_Itemset.GET_INDEXED_ITEM_IN_ITEMSET(index, itemset) end
 
 ---GET_ITEMSET_SIZE `0x539FE756AA0D1C8A`. Name known: corroborated. [Reference](docs/natives/ITEMSET.md)
----
----**Get itemset size, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function GetItemsetSize(player, handle)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_ITEMSET_SIZE', handle)
----        print(result)
----    end)
----end
----```
 ---@param itemset integer ScrHandle
 ---@return integer # int
 function Native_Itemset.GET_ITEMSET_SIZE(itemset) end
 
 ---IS_ITEMSET_VALID `0xAC10A3892CF89A2E`. Name known: corroborated. [Reference](docs/natives/ITEMSET.md)
 ---
----**Is itemset valid, from a server script**
+---**Print whether a new itemset is valid**
 ---```lua
------ handle: handle an earlier native gave this player
----local function IsItemsetValid(player, handle)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_ITEMSET_VALID', handle)
----        print(result)
----    end)
----end
+---local run = InGameFunction(function()
+---    local itemset = Native.Itemset.CREATE_ITEMSET(true)
+---    print(Native.Itemset.IS_ITEMSET_VALID(itemset))
+---    Native.Itemset.DESTROY_ITEMSET(itemset)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    run:Run(player)
+---end)
 ---```
 ---@param itemset integer ScrHandle
 ---@return boolean # BOOL
 function Native_Itemset.IS_ITEMSET_VALID(itemset) end
 
 ---REMOVE_FROM_ITEMSET `0x4BD623DB3A455BCD`. Name known: corroborated. [Reference](docs/natives/ITEMSET.md)
----
----**Remove from itemset, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function RemoveFromItemset(player, handle)
----    InvokeNative(player, 'REMOVE_FROM_ITEMSET', handle, handle)
----end
----```
 ---@param item integer ScrHandle
 ---@param itemset integer ScrHandle
 function Native_Itemset.REMOVE_FROM_ITEMSET(item, itemset) end
@@ -14582,15 +13693,13 @@ local Native_Law = {}
 
 ---ARE_WITNESSES_ACTIVE `0xD7790B74961E7E88`. Name known: corroborated. [Reference](docs/natives/LAW.md)
 ---
----**Are witnesses active, from a server script**
+---**Print whether witnesses see the player**
 ---```lua
----RegisterCommand('arewitnessesactive', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'ARE_WITNESSES_ACTIVE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('witnesses', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Law.ARE_WITNESSES_ACTIVE(player)
+---    print(result)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -14598,15 +13707,13 @@ function Native_Law.ARE_WITNESSES_ACTIVE(player) end
 
 ---GET_WANTED_SCORE `0xB7E09B7422A029FE`. Name known: corroborated. [Reference](docs/natives/LAW.md)
 ---
----**Get wanted score, from a server script**
+---**Print the wanted score of the player**
 ---```lua
----RegisterCommand('getwantedscore', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_WANTED_SCORE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('wantedscore', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Law.GET_WANTED_SCORE(player)
+---    print(result)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 ---@return integer # int
@@ -14620,17 +13727,6 @@ function Native_Law.GET_WANTED_SCORE(player) end
 function Native_Law.IS_LAW_INCIDENT_ACTIVE(player, i1, b2) end
 
 ---NUM_CRIMES_SUPPRESSED `0x6E0B837F3F717FB3`. Name known: corroborated. [Reference](docs/natives/LAW.md)
----
----**Num crimes suppressed, from a server script**
----```lua
----RegisterCommand('numcrimessuppressed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'NUM_CRIMES_SUPPRESSED', ped, 'CRIME_TYPE')
----        print(result)
----    end)
----end, false)
----```
 ---@param player romevi.native.Entity Ped
 ---@param crimeType integer|string Hash
 ---@return integer # int
@@ -15438,14 +14534,13 @@ local Native_Localization = {}
 
 ---GET_CURRENT_LANGUAGE `0x397CA033246E825A`. Name known: corroborated. [Reference](docs/natives/LOCALIZATION.md)
 ---
----**Get current language, from a server script**
+---**Print the language of the player's game**
 ---```lua
----RegisterCommand('getcurrentlanguage', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CURRENT_LANGUAGE')
----        print(result)
----    end)
----end, false)
+---Command.Register('language', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Localization.GET_CURRENT_LANGUAGE()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Localization.GET_CURRENT_LANGUAGE() end
@@ -15459,16 +14554,6 @@ function Native_Localization.GET_CURRENT_LANGUAGE() end
 local Native_Map = {}
 
 ---BLIP_ADD_FOR_COORDS `0x09692FFDAAB262AC`. Name known: corroborated. [Reference](docs/natives/MAP.md)
----
----**Blip add for coords, from a server script**
----```lua
----RegisterCommand('blipaddforcoords', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'BLIP_ADD_FOR_COORDS', 'BLIP_HASH', { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
----```
 ---@param blipHash integer|string Hash
 ---@param coords Vector3 Vector3
 ---@return integer # Blip
@@ -15493,34 +14578,12 @@ function Native_Map.BLIP_ADD_FOR_ENTITY(blipHash, entity, hash2, i3, vec4, b5) e
 function Native_Map.BLIP_ADD_FOR_RADIUS(blipHash, coords, radius, b3) end
 
 ---BLIP_ADD_MODIFIER `0x40E921D099D2C9B5`. Name known: corroborated. [Reference](docs/natives/MAP.md)
----
----**Blip add modifier, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function BlipAddModifier(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'BLIP_ADD_MODIFIER', blip, 'MODIFIER_NAME')
----        print(result)
----    end)
----end
----```
 ---@param blip integer Blip
 ---@param modifierHash integer|string Hash
 ---@return boolean # BOOL
 function Native_Map.BLIP_ADD_MODIFIER(blip, modifierHash) end
 
 ---BLIP_REMOVE_MODIFIER `0xC2873E904FA62842`. Name known: corroborated. [Reference](docs/natives/MAP.md)
----
----**Blip remove modifier, from a server script**
----```lua
------ blip: handle an earlier native gave this player
----local function BlipRemoveModifier(player, blip)
----    CreateThread(function()
----        local result = AwaitNative(player, 'BLIP_REMOVE_MODIFIER', blip, 'MODIFIER_NAME')
----        print(result)
----    end)
----end
----```
 ---@param blip integer Blip
 ---@param modifierHash integer|string Hash
 ---@return boolean # BOOL
@@ -15535,13 +14598,6 @@ function Native_Map.CLEAR_GPS_PLAYER_WAYPOINT() end
 function Native_Map.MAP_ENABLE_REGION_BLIP(hash0, hash1) end
 
 ---RESET_MINIMAP_FOW `0x9388A28D14C34CC7`. Name known: corroborated. [Reference](docs/natives/MAP.md)
----
----**Reset minimap fow, from a server script**
----```lua
----RegisterCommand('resetminimapfow', function(player)
----    InvokeNative(player, 'RESET_MINIMAP_FOW', 'NAME')
----end, false)
----```
 ---@param hash integer|string Hash
 function Native_Map.RESET_MINIMAP_FOW(hash) end
 
@@ -15802,11 +14858,12 @@ function Native_Misc.ACTIVATE_GOAL_CONTEXT(i0) end
 
 ---CLEAR_AREA `0x15882A4EC477D569`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Clear area, from a server script**
+---**Clear the area around a player's spawn**
 ---```lua
----RegisterCommand('cleararea', function(player)
----    InvokeNative(player, 'CLEAR_AREA', { x = 215.0, y = -810.0, z = 30.7 }, 5.0, 0)
----end, false)
+---Player.OnSpawned(function(player)
+---    local at = Vector3(-990.0, -2700.0, 20.0)
+---    player.Native.Misc.CLEAR_AREA(at, 50.0, 0)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -15815,11 +14872,11 @@ function Native_Misc.CLEAR_AREA(coords, radius, flag) end
 
 ---CLEAR_OVERRIDE_WEATHER `0x9001C33C7F5C670E`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Clear override weather, from a server script**
+---**Clear the weather override**
 ---```lua
----RegisterCommand('clearoverrideweather', function(player)
----    InvokeNative(player, 'CLEAR_OVERRIDE_WEATHER')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.CLEAR_OVERRIDE_WEATHER()
+---end)
 ---```
 function Native_Misc.CLEAR_OVERRIDE_WEATHER() end
 
@@ -15828,11 +14885,11 @@ function Native_Misc.CLEAR_SCENARIO_SPAWN_HISTORY() end
 
 ---CLEAR_WEATHER_TYPE_PERSIST `0xECE1B51627A201A3`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Clear weather type persist, from a server script**
+---**Clear the persisting weather type**
 ---```lua
----RegisterCommand('clearweathertypepersist', function(player)
----    InvokeNative(player, 'CLEAR_WEATHER_TYPE_PERSIST')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.CLEAR_WEATHER_TYPE_PERSIST()
+---end)
 ---```
 function Native_Misc.CLEAR_WEATHER_TYPE_PERSIST() end
 
@@ -15841,13 +14898,6 @@ function Native_Misc.CLEAR_WEATHER_TYPE_PERSIST() end
 function Native_Misc.DEACTIVATE_GOAL_CONTEXT(i0) end
 
 ---DELETE_INCIDENT `0x9551F511A302F0F2`. Name known: corroborated. [Reference](docs/natives/MISC.md)
----
----**Delete incident, from a server script**
----```lua
----RegisterCommand('deleteincident', function(player)
----    InvokeNative(player, 'DELETE_INCIDENT', 1)
----end, false)
----```
 ---@param incidentId integer int
 function Native_Misc.DELETE_INCIDENT(incidentId) end
 
@@ -15857,24 +14907,22 @@ function Native_Misc.FIRE_SINGLE_BULLET(args) end
 
 ---FORCE_LIGHTNING_FLASH `0xAEF05F7FC9624A4D`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Force lightning flash, from a server script**
+---**Force a lightning flash**
 ---```lua
----RegisterCommand('forcelightningflash', function(player)
----    InvokeNative(player, 'FORCE_LIGHTNING_FLASH')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.FORCE_LIGHTNING_FLASH()
+---end)
 ---```
 function Native_Misc.FORCE_LIGHTNING_FLASH() end
 
 ---GET_ANGLE_BETWEEN_2D_VECTORS `0x79F684442F201E3B`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get angle between 2d vectors, from a server script**
+---**Get the angle between two 2D vectors**
 ---```lua
----RegisterCommand('getanglebetween2dvectors', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_ANGLE_BETWEEN_2D_VECTORS', 1.0, 1.0, 1.0, 1.0)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_ANGLE_BETWEEN_2D_VECTORS(1.0, 0.0, 0.0, 1.0)
+---    print('angle', value)
+---end)
 ---```
 ---@param x1 number float
 ---@param y1 number float
@@ -15907,11 +14955,16 @@ function Native_Misc.GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE(ped, weaponHa
 
 ---GET_CURR_WEATHER_STATE `0xCBD0EB0DF539864D`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get curr weather state, from a server script**
+---**Read the current weather state**
 ---```lua
----RegisterCommand('getcurrweatherstate', function(player)
----    InvokeNative(player, 'GET_CURR_WEATHER_STATE', NativeOut('int'), NativeOut('int'), NativeOut('vector3'))
----end, false)
+---local fn = InGameFunction(function()
+---    local _, first, second, percent = Native.Misc.GET_CURR_WEATHER_STATE(Native.Out('int'), Native.Out('int'), Native.Out('vector3'))
+---    print(first, second, percent)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param weatherType1 romevi.native.Out Hash*
 ---@param weatherType2 romevi.native.Out Hash*
@@ -15920,42 +14973,36 @@ function Native_Misc.GET_CURR_WEATHER_STATE(weatherType1, weatherType2, percentW
 
 ---GET_FRAME_COUNT `0x030EFF3E882056A7`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get frame count, from a server script**
+---**Print the game's frame count**
 ---```lua
----RegisterCommand('getframecount', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_FRAME_COUNT')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_FRAME_COUNT()
+---    print('frames', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Misc.GET_FRAME_COUNT() end
 
 ---GET_FRAME_TIME `0xEB31C3C7A18DFDD6`. Name known: verified-high. [Reference](docs/natives/MISC.md)
 ---
----**Get frame time, from a server script**
+---**Print the last frame's time**
 ---```lua
----RegisterCommand('getframetime', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_FRAME_TIME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_FRAME_TIME()
+---    print('frame time', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_FRAME_TIME() end
 
 ---GET_GAME_TIMER `0x582C0998B0981713`. Name known: verified-high. [Reference](docs/natives/MISC.md)
 ---
----**Get game timer, from a server script**
+---**Print the game timer**
 ---```lua
----RegisterCommand('getgametimer', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GAME_TIMER')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_GAME_TIMER()
+---    print('timer', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Misc.GET_GAME_TIMER() end
@@ -15974,14 +15021,12 @@ function Native_Misc.GET_HASH_KEY(string) end
 
 ---GET_HEADING_FROM_VECTOR_2D `0x06D8E39DC72ADFD0`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get heading from vector 2d, from a server script**
+---**Get the heading of a 2D direction**
 ---```lua
----RegisterCommand('getheadingfromvector2d', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_HEADING_FROM_VECTOR_2D', 1.0, 1.0)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_HEADING_FROM_VECTOR_2D(0.0, 1.0)
+---    print('heading', value)
+---end)
 ---```
 ---@param dx number float
 ---@param dy number float
@@ -16010,28 +15055,24 @@ function Native_Misc.GET_MODEL_DIMENSIONS(modelKey, minimum, maximum) end
 
 ---GET_NEXT_WEATHER_TYPE_HASH_NAME `0x09D5557CAEFDE2C9`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get next weather type hash name, from a server script**
+---**Print the hash of the next weather type**
 ---```lua
----RegisterCommand('getnextweathertypehashname', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NEXT_WEATHER_TYPE_HASH_NAME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME()
+---    print('next weather', value)
+---end)
 ---```
 ---@return integer # Hash
 function Native_Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME() end
 
 ---GET_PREV_WEATHER_TYPE_HASH_NAME `0x4358CD16B414BD51`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get prev weather type hash name, from a server script**
+---**Print the hash of the previous weather type**
 ---```lua
----RegisterCommand('getprevweathertypehashname', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PREV_WEATHER_TYPE_HASH_NAME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_PREV_WEATHER_TYPE_HASH_NAME()
+---    print('previous weather', value)
+---end)
 ---```
 ---@return integer # Hash
 function Native_Misc.GET_PREV_WEATHER_TYPE_HASH_NAME() end
@@ -16049,14 +15090,12 @@ function Native_Misc.GET_PROJECTILE_OF_PROJECTILE_TYPE_WITHIN_DISTANCE(ped, weap
 
 ---GET_RAIN_LEVEL `0x3ECFDDB46CE4A0B3`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get rain level, from a server script**
+---**Print the rain level**
 ---```lua
----RegisterCommand('getrainlevel', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_RAIN_LEVEL')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_RAIN_LEVEL()
+---    print('rain', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_RAIN_LEVEL() end
@@ -16071,84 +15110,72 @@ function Native_Misc.GET_RATIO_OF_CLOSEST_POINT_ON_LINE(vec0, vec1, vec2, b3) en
 
 ---GET_REAL_WORLD_TIME `0x7F4740FDD1FC90FB`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get real world time, from a server script**
+---**Print the real world time**
 ---```lua
----RegisterCommand('getrealworldtime', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_REAL_WORLD_TIME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_REAL_WORLD_TIME()
+---    print('real time', value)
+---end)
 ---```
 ---@return integer # Hash
 function Native_Misc.GET_REAL_WORLD_TIME() end
 
 ---GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS `0x3A7999839CDE6897`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get script time within frame in microseconds, from a server script**
+---**Print the script time used in this frame**
 ---```lua
----RegisterCommand('getscripttimewithinframeinmicroseconds', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS()
+---    print('microseconds', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS() end
 
 ---GET_SNOW_LEVEL `0xBE41E8F6E1A28D8F`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get snow level, from a server script**
+---**Print the snow level**
 ---```lua
----RegisterCommand('getsnowlevel', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SNOW_LEVEL')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_SNOW_LEVEL()
+---    print('snow', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_SNOW_LEVEL() end
 
 ---GET_SYSTEM_TIME `0xE81CA5834180DDAB`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get system time, from a server script**
+---**Print the system time**
 ---```lua
----RegisterCommand('getsystemtime', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SYSTEM_TIME')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_SYSTEM_TIME()
+---    print('system time', value)
+---end)
 ---```
 ---@return integer # int
 function Native_Misc.GET_SYSTEM_TIME() end
 
 ---GET_SYSTEM_TIME_STEP `0x51C501E3C0CE8D01`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get system time step, from a server script**
+---**Print the system time step**
 ---```lua
----RegisterCommand('getsystemtimestep', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SYSTEM_TIME_STEP')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_SYSTEM_TIME_STEP()
+---    print('step', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_SYSTEM_TIME_STEP() end
 
 ---GET_WIND_SPEED `0xFBEEAF5B004818B1`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Get wind speed, from a server script**
+---**Print the wind speed**
 ---```lua
----RegisterCommand('getwindspeed', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_WIND_SPEED')
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.GET_WIND_SPEED()
+---    print('wind', value)
+---end)
 ---```
 ---@return number # float
 function Native_Misc.GET_WIND_SPEED() end
@@ -16198,14 +15225,12 @@ function Native_Misc.IS_AREA_OCCUPIED(vec0, vec1, b2, b3, b4, b5, b6, entity7, b
 
 ---IS_BULLET_IN_AREA `0x788D286139AD02CF`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Is bullet in area, from a server script**
+---**Check for a bullet near a spot**
 ---```lua
----RegisterCommand('isbulletinarea', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_BULLET_IN_AREA', { x = 215.0, y = -810.0, z = 30.7 }, 5.0, true)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local value = player.Native.Await.Misc.IS_BULLET_IN_AREA(Vector3(-990.0, -2700.0, 20.0), 25.0, false)
+---    print('bullet near', value)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -16249,14 +15274,13 @@ function Native_Misc.IS_PROJECTILE_TYPE_IN_AREA(vec0, vec1, weaponType, isPlayer
 
 ---IS_PROJECTILE_TYPE_WITHIN_DISTANCE `0x26129B3B0AE36455`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Is projectile type within distance, from a server script**
+---**Check for a projectile near a spot**
 ---```lua
----RegisterCommand('isprojectiletypewithindistance', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_PROJECTILE_TYPE_WITHIN_DISTANCE', { x = 215.0, y = -810.0, z = 30.7 }, 0.0 --[[ PROJECTILE_HASH ]], 5.0, true)
----        print(result)
----    end)
----end, false)
+---Command.Register('projectile', function(player, args)
+---    if not player then return end
+---    local near = player.Native.Await.Misc.IS_PROJECTILE_TYPE_WITHIN_DISTANCE(Vector3(-990.0, -2700.0, 20.0), args[1], 25.0, false)
+---    print('projectile near', near)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param projectileHash integer|string Hash
@@ -16280,11 +15304,11 @@ function Native_Misc.LOG10(f0) end
 
 ---NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME `0x7A229EFFC2F1539C`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Network set script is safe for network game, from a server script**
+---**Mark the script as safe for a network game**
 ---```lua
----RegisterCommand('networksetscriptissafefornetworkgame', function(player)
----    InvokeNative(player, 'NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME')
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()
+---end)
 ---```
 function Native_Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME() end
 
@@ -16299,11 +15323,12 @@ function Native_Misc.REMOVE_POP_MULTIPLIER_SPHERE(i0, b1) end
 
 ---SET_CURR_WEATHER_STATE `0x5E2192A205C1C357`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set curr weather state, from a server script**
+---**Set the weather state from two weather hashes**
 ---```lua
----RegisterCommand('setcurrweatherstate', function(player)
----    InvokeNative(player, 'SET_CURR_WEATHER_STATE', 'WEATHER_TYPE1', 0.0 --[[ WEATHER_TYPE2 ]], 1.0, true)
----end, false)
+---Command.Register('weatherstate', function(player, args)
+---    if not player then return end
+---    player.Native.Misc.SET_CURR_WEATHER_STATE(args[1], args[2], 0.5, true)
+---end)
 ---```
 ---@param weatherType1 integer|string Hash
 ---@param weatherType2 integer|string Hash
@@ -16313,11 +15338,11 @@ function Native_Misc.SET_CURR_WEATHER_STATE(weatherType1, weatherType2, percentW
 
 ---SET_GAME_PAUSED `0xD74E21B50513F772`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set game paused, from a server script**
+---**Pause the game**
 ---```lua
----RegisterCommand('setgamepaused', function(player)
----    InvokeNative(player, 'SET_GAME_PAUSED', true)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.SET_GAME_PAUSED(true)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Misc.SET_GAME_PAUSED(toggle) end
@@ -16332,11 +15357,11 @@ function Native_Misc.SET_MISSION_FLAG(toggle) end
 
 ---SET_RAIN `0xD97CF029E6C203FA`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set rain, from a server script**
+---**Make it rain**
 ---```lua
----RegisterCommand('setrain', function(player)
----    InvokeNative(player, 'SET_RAIN', 1.0)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.SET_RAIN(0.8)
+---end)
 ---```
 ---@param intensity number float
 function Native_Misc.SET_RAIN(intensity) end
@@ -16356,22 +15381,22 @@ function Native_Misc.SET_STUNT_JUMPS_CAN_TRIGGER(toggle) end
 
 ---SET_THIS_SCRIPT_CAN_BE_PAUSED `0x860915E7CDEAC891`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set this script can be paused, from a server script**
+---**Let the script be paused**
 ---```lua
----RegisterCommand('setthisscriptcanbepaused', function(player)
----    InvokeNative(player, 'SET_THIS_SCRIPT_CAN_BE_PAUSED', true)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(toggle) end
 
 ---SET_TIME_SCALE `0xAF7AB7A9697D509F`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set time scale, from a server script**
+---**Slow time down**
 ---```lua
----RegisterCommand('settimescale', function(player)
----    InvokeNative(player, 'SET_TIME_SCALE', 1.0)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.SET_TIME_SCALE(0.5)
+---end)
 ---```
 ---@param timeScale number float
 function Native_Misc.SET_TIME_SCALE(timeScale) end
@@ -16392,11 +15417,11 @@ function Native_Misc.SET_WIND_DIRECTION(direction) end
 
 ---SET_WIND_SPEED `0x23FB56602FF3D27D`. Name known: corroborated. [Reference](docs/natives/MISC.md)
 ---
----**Set wind speed, from a server script**
+---**Set the wind speed**
 ---```lua
----RegisterCommand('setwindspeed', function(player)
----    InvokeNative(player, 'SET_WIND_SPEED', 10.0)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Misc.SET_WIND_SPEED(5.0)
+---end)
 ---```
 ---@param speed number float
 function Native_Misc.SET_WIND_SPEED(speed) end
@@ -20899,42 +19924,50 @@ function Native_Network.GET_CLOUD_TIME_AS_INT() end
 
 ---GET_NETWORK_TIME `0x605594B785AB7801`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Get network time, from a server script**
+---**Get the network time**
 ---```lua
----RegisterCommand('getnetworktime', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NETWORK_TIME')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local time = Native.Network.GET_NETWORK_TIME()
+---    print(time)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.GET_NETWORK_TIME() end
 
 ---GET_NETWORK_TIME_ACCURATE `0x06DFF16076FDC044`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Get network time accurate, from a server script**
+---**Get the accurate network time**
 ---```lua
----RegisterCommand('getnetworktimeaccurate', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NETWORK_TIME_ACCURATE')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local time = Native.Network.GET_NETWORK_TIME_ACCURATE()
+---    print(time)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.GET_NETWORK_TIME_ACCURATE() end
 
 ---GET_TIME_DIFFERENCE `0xE2B9000F5D3903FC`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Get time difference, from a server script**
+---**Get the difference between two network times**
 ---```lua
----RegisterCommand('gettimedifference', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_TIME_DIFFERENCE', 1, 1)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local timeA = Native.Network.GET_NETWORK_TIME()
+---    local timeB = Native.Network.GET_NETWORK_TIME()
+---    local diff = Native.Network.GET_TIME_DIFFERENCE(timeA, timeB)
+---    print(diff)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param timeA integer int
 ---@param timeB integer int
@@ -20953,43 +19986,48 @@ function Native_Network.NETWORK_BAIL(any0) end
 
 ---NETWORK_CAN_BAIL `0x7B86339EA7F31BBC`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network can bail, from a server script**
+---**Check whether the player's game can bail**
 ---```lua
----RegisterCommand('networkcanbail', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'NETWORK_CAN_BAIL')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_CAN_BAIL()
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.NETWORK_CAN_BAIL() end
 
 ---NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL `0x8B21E109D57EED56`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network check access and alert if fail, from a server script**
+---**Check network access in the player's game**
 ---```lua
----RegisterCommand('networkcheckaccessandalertiffail', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL()
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL() end
 
 ---NETWORK_GET_ENTITY_IS_NETWORKED `0xB8623387387D86A6`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network get entity is networked, from a server script**
+---**Check whether the player's ped is networked**
 ---```lua
----RegisterCommand('networkgetentityisnetworked', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'NETWORK_GET_ENTITY_IS_NETWORKED', ped)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_GET_ENTITY_IS_NETWORKED(Native.Player.PLAYER_PED_ID())
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return integer # int
@@ -21006,15 +20044,16 @@ function Native_Network.NETWORK_GET_PLAYER_FROM_GAMER_HANDLE(gamerHandle) end
 
 ---NETWORK_GET_PLAYER_INDEX_FROM_PED `0xDA9EFD8793F1D1FE`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network get player index from ped, from a server script**
+---**Get the player index of the player's ped**
 ---```lua
----RegisterCommand('networkgetplayerindexfromped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'NETWORK_GET_PLAYER_INDEX_FROM_PED', ped)
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_GET_PLAYER_INDEX_FROM_PED(Native.Player.PLAYER_PED_ID())
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -21022,14 +20061,16 @@ function Native_Network.NETWORK_GET_PLAYER_INDEX_FROM_PED(ped) end
 
 ---NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT `0x9616ACA1D6EF9966`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network get this script is network script, from a server script**
+---**Check whether this script is a network script**
 ---```lua
----RegisterCommand('networkgetthisscriptisnetworkscript', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT()
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT() end
@@ -21040,13 +20081,6 @@ function Native_Network.NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT() end
 function Native_Network.NETWORK_HANDLE_FROM_FRIEND(friendIndex, gamerHandle) end
 
 ---NETWORK_HANDLE_FROM_MEMBER_ID `0x29E1A3B35F02DE41`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
----
----**Network handle from member id, from a server script**
----```lua
----RegisterCommand('networkhandlefrommemberid', function(player)
----    InvokeNative(player, 'NETWORK_HANDLE_FROM_MEMBER_ID', 0 --[[ TEXT ]], 13)
----end, false)
----```
 ---@param memberId romevi.native.Out const char*
 ---@param gamerHandleSize integer int
 function Native_Network.NETWORK_HANDLE_FROM_MEMBER_ID(memberId, gamerHandleSize) end
@@ -21062,13 +20096,6 @@ function Native_Network.NETWORK_HANDLE_FROM_PLAYER(player, gamerHandle) end
 function Native_Network.NETWORK_HANDLE_FROM_STRING(str0, any1) end
 
 ---NETWORK_HANDLE_FROM_USER_ID `0x078513A3232AE227`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
----
----**Network handle from user id, from a server script**
----```lua
----RegisterCommand('networkhandlefromuserid', function(player)
----    InvokeNative(player, 'NETWORK_HANDLE_FROM_USER_ID', 0 --[[ TEXT ]], 13)
----end, false)
----```
 ---@param userId romevi.native.Out const char*
 ---@param gamerHandleSize integer int
 function Native_Network.NETWORK_HANDLE_FROM_USER_ID(userId, gamerHandleSize) end
@@ -21080,14 +20107,16 @@ function Native_Network.NETWORK_HASH_FROM_GAMER_HANDLE(gamerHandle) end
 
 ---NETWORK_HAS_AGE_RESTRICTIONS `0x766B9DF8ECAC0781`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network has age restrictions, from a server script**
+---**Check whether the player's game has age restrictions**
 ---```lua
----RegisterCommand('networkhasagerestrictions', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'NETWORK_HAS_AGE_RESTRICTIONS')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local restricted = Native.Network.NETWORK_HAS_AGE_RESTRICTIONS()
+---    print(restricted)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Network.NETWORK_HAS_AGE_RESTRICTIONS() end
@@ -21113,14 +20142,16 @@ function Native_Network.NETWORK_IS_HANDLE_VALID(gamerHandle) end
 
 ---NETWORK_IS_HOST_OF_THIS_SCRIPT `0x19F9E54A7C32665E`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network is host of this script, from a server script**
+---**Check whether the player's game hosts this script**
 ---```lua
----RegisterCommand('networkishostofthisscript', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'NETWORK_IS_HOST_OF_THIS_SCRIPT')
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local result = Native.Network.NETWORK_IS_HOST_OF_THIS_SCRIPT()
+---    print(result)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Network.NETWORK_IS_HOST_OF_THIS_SCRIPT() end
@@ -21167,11 +20198,15 @@ function Native_Network.NETWORK_SET_LOCAL_PLAYER_INVINCIBLE_TIME(any0) end
 
 ---NETWORK_SET_SCRIPT_READY_FOR_EVENTS `0xC7A904DF8538ADEF`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network set script ready for events, from a server script**
+---**Mark the script ready for network events**
 ---```lua
----RegisterCommand('networksetscriptreadyforevents', function(player)
----    InvokeNative(player, 'NETWORK_SET_SCRIPT_READY_FOR_EVENTS', true)
----end, false)
+---local fn = InGameFunction(function()
+---    Native.Network.NETWORK_SET_SCRIPT_READY_FOR_EVENTS(true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Network.NETWORK_SET_SCRIPT_READY_FOR_EVENTS(toggle) end
@@ -21181,23 +20216,20 @@ function Native_Network.NETWORK_SET_SCRIPT_READY_FOR_EVENTS(toggle) end
 function Native_Network.NETWORK_SET_VEHICLE_DRIVEN_LOCATION(b0) end
 
 ---NETWORK_SPAWN_CONFIG_SET_FLAGS `0xDABC8A2006B5F2A4`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
----
----**Network spawn config set flags, from a server script**
----```lua
----RegisterCommand('networkspawnconfigsetflags', function(player)
----    InvokeNative(player, 'NETWORK_SPAWN_CONFIG_SET_FLAGS', 0)
----end, false)
----```
 ---@param flags integer int
 function Native_Network.NETWORK_SPAWN_CONFIG_SET_FLAGS(flags) end
 
 ---NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET `0x0951D0CBA6A88866`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
 ---
----**Network spawn config set ground to root offset, from a server script**
+---**Set the network spawn ground-to-root offset**
 ---```lua
----RegisterCommand('networkspawnconfigsetgroundtorootoffset', function(player)
----    InvokeNative(player, 'NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET', 1.0)
----end, false)
+---local fn = InGameFunction(function()
+---    Native.Network.NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET(0.5)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param offset number float
 function Native_Network.NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET(offset) end
@@ -21222,16 +20254,6 @@ function Native_Network.NETWORK_TRY_ACCESS_TUNABLE_BOOL_HASH(tunableContext, tun
 function Native_Network.NETWORK_TRY_ACCESS_TUNABLE_INT_HASH(tunableContext, tunableName, defaultValue) end
 
 ---NETWORK_UNREGISTER_NETWORKED_ENTITY `0x446FC7298C97197C`. Name known: corroborated. [Reference](docs/natives/NETWORK.md)
----
----**Network unregister networked entity, from a server script**
----```lua
----RegisterCommand('networkunregisternetworkedentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'NETWORK_UNREGISTER_NETWORKED_ENTITY', ped)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 function Native_Network.NETWORK_UNREGISTER_NETWORKED_ENTITY(entity) end
 
@@ -21713,15 +20735,16 @@ function Native_Object.DOES_OBJECT_OF_TYPE_EXIST_AT_COORDS(coords, radius, hash,
 
 ---DOES_PICKUP_EXIST `0x52BF8B2E503E358A`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Does pickup exist, from a server script**
+---**Check whether a pickup exists in the player's game**
 ---```lua
------ pickup: handle an earlier native gave this player
----local function DoesPickupExist(player, pickup)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_PICKUP_EXIST', pickup)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    print(Native.Object.DOES_PICKUP_EXIST(entity))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param pickup romevi.native.Entity Pickup
 ---@return boolean # BOOL
@@ -21729,15 +20752,17 @@ function Native_Object.DOES_PICKUP_EXIST(pickup) end
 
 ---DOES_PICKUP_OBJECT_EXIST `0x0825515C26104924`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Does pickup object exist, from a server script**
+---**Check whether the object of a pickup exists in the player's game**
 ---```lua
------ object: handle an earlier native gave this player
----local function DoesPickupObjectExist(player, object)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_PICKUP_OBJECT_EXIST', object)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    local obj = Native.Object.GET_PICKUP_OBJECT(entity)
+---    print(Native.Object.DOES_PICKUP_OBJECT_EXIST(obj))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param pickupObject romevi.native.Entity Object
 ---@return boolean # BOOL
@@ -21750,12 +20775,16 @@ function Native_Object.DOOR_SYSTEM_GET_IS_PHYSICS_LOADED(p0) end
 
 ---FIX_OBJECT_FRAGMENT `0xB83742EA063E97EC`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Fix object fragment, from a server script**
+---**Repair a broken object in the player's game**
 ---```lua
------ object: handle an earlier native gave this player
----local function FixObjectFragment(player, object)
----    InvokeNative(player, 'FIX_OBJECT_FRAGMENT', object)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.FIX_OBJECT_FRAGMENT(entity)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 function Native_Object.FIX_OBJECT_FRAGMENT(object) end
@@ -21791,15 +20820,16 @@ function Native_Object.GET_OFFSET_FROM_COORD_AND_HEADING_IN_WORLD_COORDS(vec0, x
 
 ---GET_PICKUP_OBJECT `0x9CF4DA51AF6643AA`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Get pickup object, from a server script**
+---**Print the object of a pickup in the player's game**
 ---```lua
------ pickup: handle an earlier native gave this player
----local function GetPickupObject(player, pickup)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PICKUP_OBJECT', pickup)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    print(Native.Object.GET_PICKUP_OBJECT(entity))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param pickup romevi.native.Entity Pickup
 ---@return romevi.native.Handle? # Object
@@ -21826,15 +20856,17 @@ function Native_Object.IS_COMMERCE_DATA_VALID() end
 
 ---IS_DOOR_CLOSED `0xEEBA5EB63ACE1175`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----**Is door closed, from a server script**
+---**Print whether a gate is closed in the player's game**
 ---```lua
------ door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
----local function IsDoorClosed(player, door)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_DOOR_CLOSED', door)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+---    print(Native.Object.IS_DOOR_CLOSED(door))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param door integer Hash64
 ---@return boolean # BOOL
@@ -21857,12 +20889,16 @@ function Native_Object.IS_POINT_IN_ANGLED_AREA(entity0, vec1, vec2, width, debug
 
 ---ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE `0x0E606D855241B7F6`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Only clean up object when out of range, from a server script**
+---**Clean up an object only once it is out of range**
 ---```lua
------ object: handle an earlier native gave this player
----local function OnlyCleanUpObjectWhenOutOfRange(player, object)
----    InvokeNative(player, 'ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE', object)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE(entity)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 function Native_Object.ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE(object) end
@@ -21886,12 +20922,16 @@ function Native_Object.REMOVE_OBJECT_HIGH_DETAIL_MODEL(object) end
 
 ---REMOVE_PICKUP `0x5132D54DCD772753`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Remove pickup, from a server script**
+---**Remove a pickup from the player's game**
 ---```lua
------ pickup: handle an earlier native gave this player
----local function RemovePickup(player, pickup)
----    InvokeNative(player, 'REMOVE_PICKUP', pickup)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.REMOVE_PICKUP(entity)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param pickup romevi.native.Entity Pickup
 function Native_Object.REMOVE_PICKUP(pickup) end
@@ -21906,12 +20946,16 @@ function Native_Object.ROTATE_OBJECT(object0, f1, f2, b3) end
 
 ---SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN `0x106F150ABF9EC807`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Set activate object physics as soon as it is unfrozen, from a server script**
+---**Activate an object's physics once it is unfrozen**
 ---```lua
------ object: handle an earlier native gave this player
----local function SetActivateObjectPhysicsAsSoonAsItIsUnfrozen(player, object)
----    InvokeNative(player, 'SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN', object, true)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN(entity, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@param toggle boolean BOOL
@@ -21934,12 +20978,16 @@ function Native_Object.SET_FORCE_OBJECT_THIS_FRAME(coords, p3) end
 
 ---SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY `0x34C22E2DB27629F8`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Set object allow low lod buoyancy, from a server script**
+---**Allow low-detail buoyancy for an object**
 ---```lua
------ object: handle an earlier native gave this player
----local function SetObjectAllowLowLodBuoyancy(player, object)
----    InvokeNative(player, 'SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY', object, true)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY(entity, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@param toggle boolean BOOL
@@ -21947,12 +20995,16 @@ function Native_Object.SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY(object, toggle) end
 
 ---SET_OBJECT_FORCE_VEHICLES_TO_AVOID `0x309B4C55880CC0D3`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Set object force vehicles to avoid, from a server script**
+---**Make vehicles drive around an object**
 ---```lua
------ object: handle an earlier native gave this player
----local function SetObjectForceVehiclesToAvoid(player, object)
----    InvokeNative(player, 'SET_OBJECT_FORCE_VEHICLES_TO_AVOID', object, true)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.SET_OBJECT_FORCE_VEHICLES_TO_AVOID(entity, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@param toggle boolean BOOL
@@ -21981,12 +21033,16 @@ function Native_Object.SET_OBJECT_SPEED_BOOST_AMOUNT(object, p1) end
 
 ---SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS `0xAAEF5A2D1490E564`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Set object takes damage from colliding with buildings, from a server script**
+---**Let an object take damage from hitting buildings**
 ---```lua
------ object: handle an earlier native gave this player
----local function SetObjectTakesDamageFromCollidingWithBuildings(player, object)
----    InvokeNative(player, 'SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS', object, true)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS(entity, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@param enabled boolean BOOL
@@ -21994,12 +21050,16 @@ function Native_Object.SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS(obj
 
 ---SET_OBJECT_TARGETTABLE `0xF0A5027E758C6E96`. Name known: corroborated. [Reference](docs/natives/OBJECT.md)
 ---
----**Set object targettable, from a server script**
+---**Make an object targettable in the player's game**
 ---```lua
------ object: handle an earlier native gave this player
----local function SetObjectTargettable(player, object)
----    InvokeNative(player, 'SET_OBJECT_TARGETTABLE', object, true)
----end
+---local fn = InGameFunction(function(entity)
+---    Native.Object.SET_OBJECT_TARGETTABLE(entity, true)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@param targettable boolean BOOL
@@ -22244,31 +21304,22 @@ function Native_Object._GET_DOOR_ENTITY_HEALTH(ref0) end
 
 ---_GET_DOOR_FROM_ENTITY `0x00D31BCE46639701`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----**Get door from entity, from a server script**
+---**Print the door of a gate object in the player's game**
 ---```lua
------ object: handle an earlier native gave this player
----local function GetDoorFromEntity(player, object)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_DOOR_FROM_ENTITY', object)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    print(Native.Object._GET_DOOR_FROM_ENTITY(entity))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 ---@return integer # Hash64
 function Native_Object._GET_DOOR_FROM_ENTITY(object) end
 
 ---_GET_DOOR_FROM_HASH `0xB8F41C8FCC445A9F`. Name known: traced. [Reference](docs/natives/OBJECT.md)
----
----**Get door from hash, from a server script**
----```lua
----RegisterCommand('getdoorfromhash', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_DOOR_FROM_HASH', 'DOOR_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param doorHash integer|string Hash
 ---@return integer # Hash64
 function Native_Object._GET_DOOR_FROM_HASH(doorHash) end
@@ -22281,15 +21332,17 @@ function Native_Object._GET_DOOR_IS_FLAG_SET(any0, any1) end
 
 ---_GET_DOOR_OPEN_RATIO `0x568293CB26F4DBBC`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----**Get door open ratio, from a server script**
+---**Print how far a gate is open in the player's game**
 ---```lua
------ door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
----local function GetDoorOpenRatio(player, door)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_DOOR_OPEN_RATIO', door)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+---    print(Native.Object._GET_DOOR_OPEN_RATIO(door))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param door integer Hash64
 ---@return number # float
@@ -22438,15 +21491,17 @@ function Native_Object._IS_DYNAMIC_OBJECT(object0) end
 
 ---_IS_LOCKED_DOOR `0x3ADEA79DDF95AD81`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----**Is locked door, from a server script**
+---**Print whether a gate is locked in the player's game**
 ---```lua
------ door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
----local function IsLockedDoor(player, door)
----    CreateThread(function()
----        local result = AwaitNative(player, '_IS_LOCKED_DOOR', door)
----        print(result)
----    end)
----end
+---local fn = InGameFunction(function(entity)
+---    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+---    print(Native.Object._IS_LOCKED_DOOR(door))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    fn:Run(player, entity)
+---end)
 ---```
 ---@param door integer Hash64
 ---@return boolean # BOOL
@@ -22621,14 +21676,6 @@ function Native_Object._SET_DOOR_FLAGS(any0, any1) end
 function Native_Object._SET_DOOR_FLAG_ENABLED(any0, any1, b2) end
 
 ---_SET_DOOR_LOCK_STATE `0x1DE879FD25AF2169`. Name known: traced. [Reference](docs/natives/OBJECT.md)
----
----**Set door lock state, from a server script**
----```lua
------ door: a door's 64-bit handle, from _GET_DOOR_FROM_ENTITY in this player's game
----local function SetDoorLockState(player, door)
----    InvokeNative(player, '_SET_DOOR_LOCK_STATE', door, 1)
----end
----```
 ---@param door integer Hash64
 ---@param lockState integer int
 function Native_Object._SET_DOOR_LOCK_STATE(door, lockState) end
@@ -23037,40 +22084,12 @@ function Native_Object._UPDATE_FISHING_ROD_FISH_STRENGTH(entity0, f1) end
 local Native_Pad = {}
 
 ---DISABLE_CONTROL_ACTION `0xF863094301664992`. Name known: verified-high. [Reference](docs/natives/PAD.md)
----
----**Disable control action, from an in-game function**
----```lua
----local DisableControlAction = InGameFunction(function()
----    while true do
----        DISABLE_CONTROL_ACTION(0, 'NAME', true)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    DisableControlAction:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@param disableRelatedActions boolean BOOL
 function Native_Pad.DISABLE_CONTROL_ACTION(control, action, disableRelatedActions) end
 
 ---ENABLE_CONTROL_ACTION `0xA29B3EAACAEDDFDA`. Name known: verified-high. [Reference](docs/natives/PAD.md)
----
----**Enable control action, from an in-game function**
----```lua
----local EnableControlAction = InGameFunction(function()
----    while true do
----        ENABLE_CONTROL_ACTION(0, 'NAME', true)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    EnableControlAction:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@param enableRelatedActions boolean BOOL
@@ -23078,18 +22097,12 @@ function Native_Pad.ENABLE_CONTROL_ACTION(control, action, enableRelatedActions)
 
 ---GET_CONTROL_HOW_LONG_AGO `0x6D512745282DD0AA`. Name known: corroborated. [Reference](docs/natives/PAD.md)
 ---
----**Get control how long ago, from an in-game function**
+---**Print how long ago the player's pad last had input**
 ---```lua
----local GetControlHowLongAgo = InGameFunction(function()
----    while true do
----        local result = GET_CONTROL_HOW_LONG_AGO(0)
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    GetControlHowLongAgo:run(source)
+---Command.Register('padago', function(player)
+---    if not player then return end
+---    local ms = player.Native.Await.Pad.GET_CONTROL_HOW_LONG_AGO(0)
+---    print(ms)
 ---end)
 ---```
 ---@param control integer int
@@ -23097,147 +22110,42 @@ function Native_Pad.ENABLE_CONTROL_ACTION(control, action, enableRelatedActions)
 function Native_Pad.GET_CONTROL_HOW_LONG_AGO(control) end
 
 ---GET_CONTROL_NORMAL `0xACD84A9C13C36472`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Get control normal, from an in-game function**
----```lua
----local GetControlNormal = InGameFunction(function()
----    while true do
----        local result = GET_CONTROL_NORMAL(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    GetControlNormal:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return number # float
 function Native_Pad.GET_CONTROL_NORMAL(control, action) end
 
 ---GET_CONTROL_UNBOUND_NORMAL `0x13ADF63AA47B2F63`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Get control unbound normal, from an in-game function**
----```lua
----local GetControlUnboundNormal = InGameFunction(function()
----    while true do
----        local result = GET_CONTROL_UNBOUND_NORMAL(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    GetControlUnboundNormal:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return number # float
 function Native_Pad.GET_CONTROL_UNBOUND_NORMAL(control, action) end
 
 ---GET_CONTROL_VALUE `0x9792D3D826A18617`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Get control value, from an in-game function**
----```lua
----local GetControlValue = InGameFunction(function()
----    while true do
----        local result = GET_CONTROL_VALUE(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    GetControlValue:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return integer # Hash
 function Native_Pad.GET_CONTROL_VALUE(control, action) end
 
 ---IS_CONTROL_JUST_PRESSED `0xE224B6D0A7FBE8EF`. Name known: verified-high. [Reference](docs/natives/PAD.md)
----
----**Is control just pressed, from an in-game function**
----```lua
----local IsControlJustPressed = InGameFunction(function()
----    while true do
----        local result = IS_CONTROL_JUST_PRESSED(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsControlJustPressed:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return boolean # BOOL
 function Native_Pad.IS_CONTROL_JUST_PRESSED(control, action) end
 
 ---IS_CONTROL_JUST_RELEASED `0x62C7BE19AF06BFDA`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Is control just released, from an in-game function**
----```lua
----local IsControlJustReleased = InGameFunction(function()
----    while true do
----        local result = IS_CONTROL_JUST_RELEASED(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsControlJustReleased:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return boolean # BOOL
 function Native_Pad.IS_CONTROL_JUST_RELEASED(control, action) end
 
 ---IS_CONTROL_PRESSED `0x6A8DA5B50C5DE432`. Name known: verified-high. [Reference](docs/natives/PAD.md)
----
----**Is control pressed, from an in-game function**
----```lua
----local IsControlPressed = InGameFunction(function()
----    while true do
----        local result = IS_CONTROL_PRESSED(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsControlPressed:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return boolean # BOOL
 function Native_Pad.IS_CONTROL_PRESSED(control, action) end
 
 ---IS_CONTROL_RELEASED `0x0C7788229B711C18`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Is control released, from an in-game function**
----```lua
----local IsControlReleased = InGameFunction(function()
----    while true do
----        local result = IS_CONTROL_RELEASED(0, 'NAME')
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsControlReleased:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@return boolean # BOOL
@@ -23245,18 +22153,12 @@ function Native_Pad.IS_CONTROL_RELEASED(control, action) end
 
 ---IS_LOOK_INVERTED `0xED7FFEF28849EDAC`. Name known: corroborated. [Reference](docs/natives/PAD.md)
 ---
----**Is look inverted, from an in-game function**
+---**Print whether the player has the look axis inverted**
 ---```lua
----local IsLookInverted = InGameFunction(function()
----    while true do
----        local result = IS_LOOK_INVERTED()
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsLookInverted:run(source)
+---Command.Register('lookinverted', function(player)
+---    if not player then return end
+---    local inverted = player.Native.Await.Pad.IS_LOOK_INVERTED()
+---    print(inverted)
 ---end)
 ---```
 ---@return boolean # BOOL
@@ -23264,18 +22166,12 @@ function Native_Pad.IS_LOOK_INVERTED() end
 
 ---IS_USING_KEYBOARD_AND_MOUSE `0xD81D48E75A8E2B98`. Name known: corroborated. [Reference](docs/natives/PAD.md)
 ---
----**Is using keyboard and mouse, from an in-game function**
+---**Print whether the player uses a keyboard and mouse**
 ---```lua
----local IsUsingKeyboardAndMouse = InGameFunction(function()
----    while true do
----        local result = IS_USING_KEYBOARD_AND_MOUSE(0)
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    IsUsingKeyboardAndMouse:run(source)
+---Command.Register('usingmouse', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Pad.IS_USING_KEYBOARD_AND_MOUSE(0)
+---    print(result)
 ---end)
 ---```
 ---@param control integer int
@@ -23284,17 +22180,11 @@ function Native_Pad.IS_USING_KEYBOARD_AND_MOUSE(control) end
 
 ---SET_CONTROL_SHAKE `0xECA72F2AB74C7793`. Name known: corroborated. [Reference](docs/natives/PAD.md)
 ---
----**Set control shake, from an in-game function**
+---**Shake the player's pad for one second**
 ---```lua
----local SetControlShake = InGameFunction(function()
----    while true do
----        SET_CONTROL_SHAKE(0, 2000, 100)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    SetControlShake:run(source)
+---Command.Register('padshake', function(player)
+---    if not player then return end
+---    player.Native.Pad.SET_CONTROL_SHAKE(0, 1000, 128)
 ---end)
 ---```
 ---@param control integer int
@@ -23303,21 +22193,6 @@ function Native_Pad.IS_USING_KEYBOARD_AND_MOUSE(control) end
 function Native_Pad.SET_CONTROL_SHAKE(control, duration, frequency) end
 
 ---SET_CONTROL_VALUE_NEXT_FRAME `0x045C4FA1175DA798`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Set control value next frame, from an in-game function**
----```lua
----local SetControlValueNextFrame = InGameFunction(function()
----    while true do
----        local result = SET_CONTROL_VALUE_NEXT_FRAME(0, 'NAME', 1.0)
----        print(result)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    SetControlValueNextFrame:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 ---@param value number float
@@ -23325,37 +22200,17 @@ function Native_Pad.SET_CONTROL_SHAKE(control, duration, frequency) end
 function Native_Pad.SET_CONTROL_VALUE_NEXT_FRAME(control, action, value) end
 
 ---SET_INPUT_EXCLUSIVE `0x11D6124E121B891A`. Name known: corroborated. [Reference](docs/natives/PAD.md)
----
----**Set input exclusive, from an in-game function**
----```lua
----local SetInputExclusive = InGameFunction(function()
----    while true do
----        SET_INPUT_EXCLUSIVE(0, 'NAME')
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    SetInputExclusive:run(source)
----end)
----```
 ---@param control integer int
 ---@param action integer|string Hash
 function Native_Pad.SET_INPUT_EXCLUSIVE(control, action) end
 
 ---STOP_CONTROL_SHAKE `0xA1732372C73E95CF`. Name known: corroborated. [Reference](docs/natives/PAD.md)
 ---
----**Stop control shake, from an in-game function**
+---**Stop the shaking of the player's pad**
 ---```lua
----local StopControlShake = InGameFunction(function()
----    while true do
----        STOP_CONTROL_SHAKE(0)
----        Wait(0)
----    end
----end)
----
----AddEventHandler('romevi:playerSpawned', function()
----    StopControlShake:run(source)
+---Command.Register('padstop', function(player)
+---    if not player then return end
+---    player.Native.Pad.STOP_CONTROL_SHAKE(0)
 ---end)
 ---```
 ---@param control integer int
@@ -23645,14 +22500,13 @@ function Native_Pathfind.ADD_NAVMESH_REQUIRED_REGION(x, y, radius) end
 
 ---ARE_ALL_NAVMESH_REGIONS_LOADED `0xE6B5C5157BEA26A4`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Are all navmesh regions loaded, from a server script**
+---**Print whether the player's game has loaded every navmesh region**
 ---```lua
----RegisterCommand('areallnavmeshregionsloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'ARE_ALL_NAVMESH_REGIONS_LOADED')
----        print(result)
----    end)
----end, false)
+---Command.Register('navmesh', function(player)
+---    if not player then return end
+---    local loaded = player.Native.Await.Pathfind.ARE_ALL_NAVMESH_REGIONS_LOADED()
+---    print(loaded)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Pathfind.ARE_ALL_NAVMESH_REGIONS_LOADED() end
@@ -23664,14 +22518,13 @@ function Native_Pathfind.DOES_NAVMESH_BLOCKING_OBJECT_EXIST(p0) end
 
 ---GET_APPROX_FLOOR_FOR_POINT `0xB0D1AE7ACC9AEE5C`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Get approx floor for point, from a server script**
+---**Print the approximate floor at a point**
 ---```lua
----RegisterCommand('getapproxfloorforpoint', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_APPROX_FLOOR_FOR_POINT', 215.0, -810.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('floor', function(player)
+---    if not player then return end
+---    local floor = player.Native.Await.Pathfind.GET_APPROX_FLOOR_FOR_POINT(-990.0, -2700.0)
+---    print(floor)
+---end)
 ---```
 ---@param x number float
 ---@param y number float
@@ -23680,14 +22533,13 @@ function Native_Pathfind.GET_APPROX_FLOOR_FOR_POINT(x, y) end
 
 ---GET_APPROX_HEIGHT_FOR_POINT `0x12754704D63DB404`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Get approx height for point, from a server script**
+---**Print the approximate height at a point**
 ---```lua
----RegisterCommand('getapproxheightforpoint', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_APPROX_HEIGHT_FOR_POINT', 215.0, -810.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('height', function(player)
+---    if not player then return end
+---    local height = player.Native.Await.Pathfind.GET_APPROX_HEIGHT_FOR_POINT(-990.0, -2700.0)
+---    print(height)
+---end)
 ---```
 ---@param x number float
 ---@param y number float
@@ -23718,28 +22570,26 @@ function Native_Pathfind.GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(coords, outPositi
 
 ---GET_GPS_BLIP_ROUTE_FOUND `0x41605FF979625534`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Get gps blip route found, from a server script**
+---**Print whether the player's route on the map was found**
 ---```lua
----RegisterCommand('getgpsbliproutefound', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GPS_BLIP_ROUTE_FOUND')
----        print(result)
----    end)
----end, false)
+---Command.Register('routefound', function(player)
+---    if not player then return end
+---    local found = player.Native.Await.Pathfind.GET_GPS_BLIP_ROUTE_FOUND()
+---    print(found)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Pathfind.GET_GPS_BLIP_ROUTE_FOUND() end
 
 ---GET_GPS_BLIP_ROUTE_LENGTH `0x0A37557A444BA3C3`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Get gps blip route length, from a server script**
+---**Print the length of the player's route on the map**
 ---```lua
----RegisterCommand('getgpsbliproutelength', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_GPS_BLIP_ROUTE_LENGTH')
----        print(result)
----    end)
----end, false)
+---Command.Register('routelength', function(player)
+---    if not player then return end
+---    local length = player.Native.Await.Pathfind.GET_GPS_BLIP_ROUTE_LENGTH()
+---    print(length)
+---end)
 ---```
 ---@return integer # int
 function Native_Pathfind.GET_GPS_BLIP_ROUTE_LENGTH() end
@@ -23802,16 +22652,6 @@ function Native_Pathfind.GET_PROP_FOR_SCENARIO_POINT(entity0, any1) end
 function Native_Pathfind.GET_RANDOM_VEHICLE_NODE(coords, radius, p4, p5, p6, outPosition, nodeId) end
 
 ---GET_SAFE_COORD_FOR_PED `0x75BE663549E37178`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
----
----**Get safe coord for ped, from a server script**
----```lua
----RegisterCommand('getsafecoordforped', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SAFE_COORD_FOR_PED', { x = 215.0, y = -810.0, z = 30.7 }, true, NativeOut('vector3'), 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param coords Vector3 Vector3
 ---@param onGround boolean BOOL
 ---@param outPosition romevi.native.Out Vector3*
@@ -23821,11 +22661,13 @@ function Native_Pathfind.GET_SAFE_COORD_FOR_PED(coords, onGround, outPosition, f
 
 ---GET_STREET_NAME_AT_COORD `0x4B3E1B3FD14BEF8D`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Get street name at coord, from a server script**
+---**Print the street hashes at a point**
 ---```lua
----RegisterCommand('getstreetnameatcoord', function(player)
----    InvokeNative(player, 'GET_STREET_NAME_AT_COORD', { x = 215.0, y = -810.0, z = 30.7 }, NativeOut('int'), NativeOut('int'))
----end, false)
+---Command.Register('street', function(player)
+---    if not player then return end
+---    local _, streetName, crossingRoad = player.Native.Await.Pathfind.GET_STREET_NAME_AT_COORD(Vector3(-990.0, -2700.0, 20.0), Native.Out('int'), Native.Out('int'))
+---    print(streetName, crossingRoad)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param streetName romevi.native.Out Hash*
@@ -23838,28 +22680,11 @@ function Native_Pathfind.GET_STREET_NAME_AT_COORD(coords, streetName, crossingRo
 function Native_Pathfind.GET_VEHICLE_NODE_IS_GPS_ALLOWED(nodeID) end
 
 ---GET_VEHICLE_NODE_IS_SWITCHED_OFF `0x2083D368D7ACC242`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
----
----**Get vehicle node is switched off, from a server script**
----```lua
----RegisterCommand('getvehiclenodeisswitchedoff', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VEHICLE_NODE_IS_SWITCHED_OFF', 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param nodeID integer int
 ---@return integer # int
 function Native_Pathfind.GET_VEHICLE_NODE_IS_SWITCHED_OFF(nodeID) end
 
 ---GET_VEHICLE_NODE_POSITION `0xDB211E0471728D00`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
----
----**Get vehicle node position, from a server script**
----```lua
----RegisterCommand('getvehiclenodeposition', function(player)
----    InvokeNative(player, 'GET_VEHICLE_NODE_POSITION', 1, NativeOut('vector3'))
----end, false)
----```
 ---@param nodeId integer int
 ---@param outPosition romevi.native.Out Vector3*
 function Native_Pathfind.GET_VEHICLE_NODE_POSITION(nodeId, outPosition) end
@@ -23879,16 +22704,14 @@ function Native_Pathfind.IS_NAVMESH_LOADED_IN_AREA(vec0, entity1) end
 
 ---IS_POINT_ON_ROAD `0x03AC94F6EDA40B54`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
 ---
----**Is point on road, from a server script**
+---**Print whether a point lies on a road for a new vehicle**
 ---```lua
----RegisterCommand('ispointonroad', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_POINT_ON_ROAD', { x = 215.0, y = -810.0, z = 30.7 }, vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('onroad', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local onRoad = player.Native.Await.Pathfind.IS_POINT_ON_ROAD(Vector3(-990.0, -2700.0, 20.0), vehicle)
+---    print(onRoad)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param vehicle romevi.native.Entity Vehicle
@@ -23896,16 +22719,6 @@ function Native_Pathfind.IS_NAVMESH_LOADED_IN_AREA(vec0, entity1) end
 function Native_Pathfind.IS_POINT_ON_ROAD(coords, vehicle) end
 
 ---IS_VEHICLE_NODE_ID_VALID `0x0B0F4C34A7D65FD5`. Name known: corroborated. [Reference](docs/natives/PATHFIND.md)
----
----**Is vehicle node id valid, from a server script**
----```lua
----RegisterCommand('isvehiclenodeidvalid', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_VEHICLE_NODE_ID_VALID', 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param vehicleNodeId integer int
 ---@return boolean # BOOL
 function Native_Pathfind.IS_VEHICLE_NODE_ID_VALID(vehicleNodeId) end
@@ -24211,14 +23024,16 @@ local Native_Ped = {}
 
 ---ADD_RELATIONSHIP_GROUP `0xD6A6DBC9C781CF9A`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----**Add relationship group, from a server script**
+---**Create a relationship group in the player's game**
 ---```lua
----RegisterCommand('addrelationshipgroup', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'ADD_RELATIONSHIP_GROUP', 'NAME', NativeOut('int'))
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, group = Native.Ped.ADD_RELATIONSHIP_GROUP('romevi_group', Native.Out('int'))
+---    print(ok, group)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param name integer|string Hash
 ---@param groupHash romevi.native.Out Hash*
@@ -24243,16 +23058,6 @@ function Native_Ped.APPLY_DAMAGE_TO_PED(ped, damageAmount, p2, entity3, p3, weap
 function Native_Ped.APPLY_PED_BLOOD_DAMAGE_BY_ZONE(ped, p1, p2, p3, p4) end
 
 ---APPLY_PED_DAMAGE_PACK `0x7734F6C0B9206E78`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Apply ped damage pack, from a server script**
----```lua
----RegisterCommand('applypeddamagepack', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'APPLY_PED_DAMAGE_PACK', ped, 0.0 --[[ DAMAGE_PACK_HASH ]], 1.0, 1.0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param damagePackHash integer|string Hash
 ---@param damage number float
@@ -24261,15 +23066,13 @@ function Native_Ped.APPLY_PED_DAMAGE_PACK(ped, damagePackHash, damage, mult) end
 
 ---CAN_PED_IN_COMBAT_SEE_TARGET `0x9EF2F8DE152BD21C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Can ped in combat see target, from a server script**
+---**Print whether the player's ped in combat can see its target**
 ---```lua
----RegisterCommand('canpedincombatseetarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'CAN_PED_IN_COMBAT_SEE_TARGET', ped, ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('can_ped_in_combat_see_target', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.CAN_PED_IN_COMBAT_SEE_TARGET(player, player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param target romevi.native.Entity Ped
@@ -24278,15 +23081,13 @@ function Native_Ped.CAN_PED_IN_COMBAT_SEE_TARGET(ped, target) end
 
 ---CAN_PED_SEE_PED_CACHED `0x7D27C5CF626B8C34`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Can ped see ped cached, from a server script**
+---**Check whether the player's ped can see another ped**
 ---```lua
----RegisterCommand('canpedseepedcached', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'CAN_PED_SEE_PED_CACHED', ped, ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('can_ped_see_ped_cached', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.CAN_PED_SEE_PED_CACHED(player, player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param targetPed romevi.native.Entity Ped
@@ -24303,14 +23104,12 @@ function Native_Ped.CLEAR_AREA_OF_PEDS(vec0, f1, b2, b3, b4) end
 
 ---CLEAR_FACIAL_IDLE_ANIM_OVERRIDE `0xE114E7D08D9DA933`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Clear facial idle anim override, from a server script**
+---**Clear the facial idle animation override of the player's ped**
 ---```lua
----RegisterCommand('clearfacialidleanimoverride', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_FACIAL_IDLE_ANIM_OVERRIDE', ped)
----    end)
----end, false)
+---Command.Register('clear_facial_idle_anim_override', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.CLEAR_FACIAL_IDLE_ANIM_OVERRIDE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.CLEAR_FACIAL_IDLE_ANIM_OVERRIDE(ped) end
@@ -24322,14 +23121,12 @@ function Native_Ped.CLEAR_FLOATING_HELP(i0, i1) end
 
 ---CLEAR_PED_BLOOD_DAMAGE `0x5A5BA7E8701DD98A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Clear ped blood damage, from a server script**
+---**Clear the blood from the player's ped**
 ---```lua
----RegisterCommand('clearpedblooddamage', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PED_BLOOD_DAMAGE', ped)
----    end)
----end, false)
+---Command.Register('clear_ped_blood_damage', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.CLEAR_PED_BLOOD_DAMAGE(ped) end
@@ -24351,14 +23148,12 @@ function Native_Ped.CLEAR_PED_DECORATIONS(ped0) end
 
 ---CLEAR_PED_ENV_DIRT `0x597BAD5A9A7A26AA`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Clear ped env dirt, from a server script**
+---**Clean the dirt off the player's ped**
 ---```lua
----RegisterCommand('clearpedenvdirt', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PED_ENV_DIRT', ped)
----    end)
----end, false)
+---Command.Register('clear_ped_env_dirt', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.CLEAR_PED_ENV_DIRT(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.CLEAR_PED_ENV_DIRT(ped) end
@@ -24370,14 +23165,12 @@ function Native_Ped.CLEAR_PED_TARGET_ACTION_DISABLE_FLAG(ped0, i1) end
 
 ---CLEAR_PED_WETNESS `0x255BC181638DF889`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Clear ped wetness, from a server script**
+---**Dry the player's ped**
 ---```lua
----RegisterCommand('clearpedwetness', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PED_WETNESS', ped)
----    end)
----end, false)
+---Command.Register('clear_ped_wetness', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.CLEAR_PED_WETNESS(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.CLEAR_PED_WETNESS(ped) end
@@ -24386,49 +23179,17 @@ function Native_Ped.CLEAR_PED_WETNESS(ped) end
 function Native_Ped.CLEAR_POP_CONTROL_SPHERE() end
 
 ---CLEAR_RAGDOLL_BLOCKING_FLAGS `0x302FF5B42792EFE0`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Clear ragdoll blocking flags, from a server script**
----```lua
----RegisterCommand('clearragdollblockingflags', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_RAGDOLL_BLOCKING_FLAGS', ped, 'BLOCKING_FLAG')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param blockingFlag integer|string Hash
 function Native_Ped.CLEAR_RAGDOLL_BLOCKING_FLAGS(ped, blockingFlag) end
 
 ---COUNT_PEDS_IN_COMBAT_WITH_TARGET `0x72FB8748ABF848D7`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Count peds in combat with target, from a server script**
----```lua
----RegisterCommand('countpedsincombatwithtarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'COUNT_PEDS_IN_COMBAT_WITH_TARGET', ped, 'FLAG')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer|string Hash
 ---@return integer # int
 function Native_Ped.COUNT_PEDS_IN_COMBAT_WITH_TARGET(ped, flag) end
 
 ---COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS `0xF54FF834CC94C2DF`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Count peds in combat with target within radius, from a server script**
----```lua
----RegisterCommand('countpedsincombatwithtargetwithinradius', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS', ped, { x = 215.0, y = -810.0, z = 30.7 }, 5.0, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -24451,14 +23212,13 @@ function Native_Ped.CREATE_GRAVITY_WELL(i0, entity1, f2, f3, f4, f5, f6, f7, b8)
 
 ---CREATE_GROUP `0xF011E5C26FC8F141`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Create group, from a server script**
+---**Create a ped group and print its handle**
 ---```lua
----RegisterCommand('creategroup', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'CREATE_GROUP', 1)
----        print(result)
----    end)
----end, false)
+---Command.Register('create_group', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.CREATE_GROUP(0)
+---    print(result)
+---end)
 ---```
 ---@param unused integer int
 ---@return romevi.native.Handle? # Entity
@@ -24486,14 +23246,12 @@ function Native_Ped.DISABLE_PED_HEATSCALE_OVERRIDE(ped) end
 
 ---DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR `0x31DD415D8CC3782B`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Disable ped injured on ground behaviour, from a server script**
+---**Stop the player's ped from lying injured on the ground**
 ---```lua
----RegisterCommand('disablepedinjuredongroundbehaviour', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR', ped)
----    end)
----end, false)
+---Command.Register('disable_ped_injured_on_ground_behaviour', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR(ped) end
@@ -24513,17 +23271,6 @@ function Native_Ped.DROP_AMBIENT_PROP(ped) end
 function Native_Ped.EXPLODE_PED_HEAD(ped, weaponHash) end
 
 ---FIND_ALL_ATTACHED_CARRIABLE_ENTITIES `0xC5BC713F4A53174D`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Find all attached carriable entities, from a server script**
----```lua
------ itemSet: handle an earlier native gave this player
----local function FindAllAttachedCarriableEntities(player, itemSet)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'FIND_ALL_ATTACHED_CARRIABLE_ENTITIES', ped, itemSet)
----    end)
----end
----```
 ---@param ped romevi.native.Entity Ped
 ---@param itemset integer ItemSet
 function Native_Ped.FIND_ALL_ATTACHED_CARRIABLE_ENTITIES(ped, itemset) end
@@ -24534,14 +23281,12 @@ function Native_Ped.FORCE_ALL_HEADING_VALUES_TO_ALIGN(ped0) end
 
 ---FORCE_INSTANT_LEG_IK_SETUP `0x0592F83B12C38952`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Force instant leg ik setup, from a server script**
+---**Set up the leg IK of the player's ped at once**
 ---```lua
----RegisterCommand('forceinstantlegiksetup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'FORCE_INSTANT_LEG_IK_SETUP', ped)
----    end)
----end, false)
+---Command.Register('force_instant_leg_ik_setup', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.FORCE_INSTANT_LEG_IK_SETUP(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.FORCE_INSTANT_LEG_IK_SETUP(ped) end
@@ -24553,17 +23298,6 @@ function Native_Ped.FORCE_INSTANT_LEG_IK_SETUP(ped) end
 function Native_Ped.FORCE_PED_AI_AND_ANIMATION_UPDATE(ped, p1, p2) end
 
 ---FORCE_PED_MOTION_STATE `0xB0A8F2350D769A2F`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Force ped motion state, from a server script**
----```lua
----RegisterCommand('forcepedmotionstate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'FORCE_PED_MOTION_STATE', ped, false --[[ MOTION_STATE_HASH ]], true, 1, true)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param motionStateHash integer|string Hash
 ---@param shouldReset boolean BOOL
@@ -24574,14 +23308,12 @@ function Native_Ped.FORCE_PED_MOTION_STATE(ped, motionStateHash, shouldReset, up
 
 ---FORCE_PED_TO_OPEN_PARACHUTE `0xF4B8DDDEE91BD17F`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Force ped to open parachute, from a server script**
+---**Open the parachute of the player's ped**
 ---```lua
----RegisterCommand('forcepedtoopenparachute', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'FORCE_PED_TO_OPEN_PARACHUTE', ped)
----    end)
----end, false)
+---Command.Register('force_ped_to_open_parachute', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.FORCE_PED_TO_OPEN_PARACHUTE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.FORCE_PED_TO_OPEN_PARACHUTE(ped) end
@@ -24612,15 +23344,13 @@ function Native_Ped.GET_COMBAT_FLOAT(ped, p1) end
 
 ---GET_CURRENT_TARGET_FOR_PED `0x6BFF5F4A3299015D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get current target for ped, from a server script**
+---**Print the current target of the player's ped**
 ---```lua
----RegisterCommand('getcurrenttargetforped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_CURRENT_TARGET_FOR_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_current_target_for_ped', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_CURRENT_TARGET_FOR_PED(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Entity
@@ -24646,15 +23376,13 @@ function Native_Ped.GET_IS_PED_RESPONDING_TO_POSITIVE_INTERACTION(ped, player) e
 
 ---GET_JACK_TARGET `0x6042CBD2AB795862`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get jack target, from a server script**
+---**Print the ped the player's ped is jacking**
 ---```lua
----RegisterCommand('getjacktarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_JACK_TARGET', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_jack_target', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_JACK_TARGET(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Ped
@@ -24667,15 +23395,13 @@ function Native_Ped.GET_LOOTING_PICKUP_TARGET_ENTITY(ped) end
 
 ---GET_MELEE_TARGET_FOR_PED `0xED6802C6E75C1611`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get melee target for ped, from a server script**
+---**Print the melee target of the player's ped**
 ---```lua
----RegisterCommand('getmeleetargetforped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_MELEE_TARGET_FOR_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_melee_target_for_ped', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_MELEE_TARGET_FOR_PED(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Ped
@@ -24683,15 +23409,13 @@ function Native_Ped.GET_MELEE_TARGET_FOR_PED(ped) end
 
 ---GET_PEDS_JACKER `0x93E1FB3064ED723C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get peds jacker, from a server script**
+---**Print the ped that is jacking the player's ped**
 ---```lua
----RegisterCommand('getpedsjacker', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PEDS_JACKER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_peds_jacker', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PEDS_JACKER(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Ped
@@ -24699,15 +23423,13 @@ function Native_Ped.GET_PEDS_JACKER(ped) end
 
 ---GET_PED_ACCURACY `0x1343F329C80B52A9`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped accuracy, from a server script**
+---**Print the shooting accuracy of the player's ped**
 ---```lua
----RegisterCommand('getpedaccuracy', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_ACCURACY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_accuracy', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_ACCURACY(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -24731,51 +23453,18 @@ function Native_Ped.GET_PED_AS_GROUP_MEMBER(entity0, memberNumber) end
 function Native_Ped.GET_PED_ATTITUDE(ped0, i1) end
 
 ---GET_PED_BLACKBOARD_SCRIPT_BOOL `0x6D246732B6ED201B`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Get ped blackboard script bool, from a server script**
----```lua
----RegisterCommand('getpedblackboardscriptbool', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_BOOL', ped, 0 --[[ VARIABLE_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param variableName integer int
 ---@return boolean # BOOL
 function Native_Ped.GET_PED_BLACKBOARD_SCRIPT_BOOL(ped, variableName) end
 
 ---GET_PED_BLACKBOARD_SCRIPT_FLOAT `0xBACEE1485D602FF2`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Get ped blackboard script float, from a server script**
----```lua
----RegisterCommand('getpedblackboardscriptfloat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_FLOAT', ped, 0 --[[ VARIABLE_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param variableName integer int
 ---@return number # float
 function Native_Ped.GET_PED_BLACKBOARD_SCRIPT_FLOAT(ped, variableName) end
 
 ---GET_PED_BLACKBOARD_SCRIPT_INT `0x67070F9848E46E4C`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Get ped blackboard script int, from a server script**
----```lua
----RegisterCommand('getpedblackboardscriptint', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_BLACKBOARD_SCRIPT_INT', ped, 0 --[[ VARIABLE_NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param variableName integer int
 ---@return integer # int
@@ -24796,15 +23485,13 @@ function Native_Ped.GET_PED_BONE_INDEX(ped, boneTag) end
 
 ---GET_PED_CAUSE_OF_DEATH `0x4D2D23A6E9001BD5`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped cause of death, from a server script**
+---**Print the cause of death of the player's ped**
 ---```lua
----RegisterCommand('getpedcauseofdeath', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_CAUSE_OF_DEATH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_cause_of_death', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_CAUSE_OF_DEATH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -24812,15 +23499,13 @@ function Native_Ped.GET_PED_CAUSE_OF_DEATH(ped) end
 
 ---GET_PED_COMBAT_MOVEMENT `0x03514C0A2156DBED`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped combat movement, from a server script**
+---**Print the combat movement setting of the player's ped**
 ---```lua
----RegisterCommand('getpedcombatmovement', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_COMBAT_MOVEMENT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_combat_movement', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_COMBAT_MOVEMENT(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -24828,15 +23513,13 @@ function Native_Ped.GET_PED_COMBAT_MOVEMENT(ped) end
 
 ---GET_PED_COMBAT_RANGE `0x2471D05F0626080D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped combat range, from a server script**
+---**Print the combat range setting of the player's ped**
 ---```lua
----RegisterCommand('getpedcombatrange', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_COMBAT_RANGE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_combat_range', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_COMBAT_RANGE(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -24856,15 +23539,16 @@ function Native_Ped.GET_PED_CROUCH_MOVEMENT(entity0, ped) end
 
 ---GET_PED_CURRENT_MOVE_BLEND_RATIO `0x2D3AC8F409FE9A1E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped current move blend ratio, from a server script**
+---**Print the move blend ratio of the player's ped**
 ---```lua
----RegisterCommand('getpedcurrentmoveblendratio', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_CURRENT_MOVE_BLEND_RATIO', ped, NativeOut('vector3'), NativeOut('vector3'))
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, x, y = Native.Ped.GET_PED_CURRENT_MOVE_BLEND_RATIO(Native.Player.PLAYER_PED_ID(), Native.Out('vector3'), Native.Out('vector3'))
+---    print(ok, x, y)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param speedX romevi.native.Out Vector3*
@@ -24880,15 +23564,13 @@ function Native_Ped.GET_PED_DEFENSIVE_AREA_POSITION(ped, p1) end
 
 ---GET_PED_GRAPPLE_STATE `0x68E5597FDCEE0EA2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped grapple state, from a server script**
+---**Print the grapple state of the player's ped**
 ---```lua
----RegisterCommand('getpedgrapplestate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_GRAPPLE_STATE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_grapple_state', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_GRAPPLE_STATE(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -24896,15 +23578,13 @@ function Native_Ped.GET_PED_GRAPPLE_STATE(ped) end
 
 ---GET_PED_GROUP_INDEX `0x4B18598A0E9D1ECC`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped group index, from a server script**
+---**Print the group the player's ped belongs to**
 ---```lua
----RegisterCommand('getpedgroupindex', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_GROUP_INDEX', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_group_index', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_GROUP_INDEX(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Entity
@@ -24912,15 +23592,13 @@ function Native_Ped.GET_PED_GROUP_INDEX(ped) end
 
 ---GET_PED_IS_BEING_GRAPPLED `0x4A74FBEAC42030DA`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped is being grappled, from a server script**
+---**Print whether the player's ped is being grappled**
 ---```lua
----RegisterCommand('getpedisbeinggrappled', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_IS_BEING_GRAPPLED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_is_being_grappled', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_IS_BEING_GRAPPLED(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -24933,15 +23611,13 @@ function Native_Ped.GET_PED_IS_DOING_COMBAT_ROLL(ped) end
 
 ---GET_PED_IS_GRAPPLING `0xEE449C98F1661C40`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped is grappling, from a server script**
+---**Print whether the player's ped is grappling**
 ---```lua
----RegisterCommand('getpedisgrappling', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_IS_GRAPPLING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_is_grappling', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_IS_GRAPPLING(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -24949,15 +23625,16 @@ function Native_Ped.GET_PED_IS_GRAPPLING(ped) end
 
 ---GET_PED_LAST_DAMAGE_BONE `0x42615B6328A69F09`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped last damage bone, from a server script**
+---**Print the bone that last took damage on the player's ped**
 ---```lua
----RegisterCommand('getpedlastdamagebone', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_LAST_DAMAGE_BONE', ped, NativeOut('int'))
----        print(result)
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, bone = Native.Ped.GET_PED_LAST_DAMAGE_BONE(Native.Player.PLAYER_PED_ID(), Native.Out('int'))
+---    print(ok, bone)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param outBone romevi.native.Out int*
@@ -24966,15 +23643,13 @@ function Native_Ped.GET_PED_LAST_DAMAGE_BONE(ped, outBone) end
 
 ---GET_PED_MAX_HEALTH `0x17CDB10CB8FF5BE9`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped max health, from a server script**
+---**Print the maximum health of the player's ped**
 ---```lua
----RegisterCommand('getpedmaxhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_MAX_HEALTH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_max_health', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_MAX_HEALTH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -24982,15 +23657,13 @@ function Native_Ped.GET_PED_MAX_HEALTH(ped) end
 
 ---GET_PED_MONEY `0x45784518C096EBA4`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped money, from a server script**
+---**Print the money the player's ped carries**
 ---```lua
----RegisterCommand('getpedmoney', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_MONEY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_money', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_MONEY(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -25009,15 +23682,13 @@ function Native_Ped.GET_PED_NEARBY_VEHICLES(ped, sizeAndVehs) end
 
 ---GET_PED_PARACHUTE_STATE `0x833686498630267D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped parachute state, from a server script**
+---**Print the parachute state of the player's ped**
 ---```lua
----RegisterCommand('getpedparachutestate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_PARACHUTE_STATE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_parachute_state', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_PARACHUTE_STATE(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -25030,15 +23701,13 @@ function Native_Ped.GET_PED_QUALITY(ped0) end
 
 ---GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH `0xE84E1C71BD022F0F`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped relationship group default hash, from a server script**
+---**Print the default relationship group of the player's ped**
 ---```lua
----RegisterCommand('getpedrelationshipgroupdefaulthash', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_relationship_group_default_hash', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -25046,15 +23715,13 @@ function Native_Ped.GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(ped) end
 
 ---GET_PED_RELATIONSHIP_GROUP_HASH `0x9D26A0FB82422FB7`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped relationship group hash, from a server script**
+---**Print the relationship group of the player's ped**
 ---```lua
----RegisterCommand('getpedrelationshipgrouphash', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_RELATIONSHIP_GROUP_HASH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_relationship_group_hash', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_RELATIONSHIP_GROUP_HASH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -25062,15 +23729,13 @@ function Native_Ped.GET_PED_RELATIONSHIP_GROUP_HASH(ped) end
 
 ---GET_PED_SOURCE_OF_DEATH `0x147B8D736C3749B2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped source of death, from a server script**
+---**Print what killed the player's ped**
 ---```lua
----RegisterCommand('getpedsourceofdeath', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_SOURCE_OF_DEATH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_source_of_death', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_SOURCE_OF_DEATH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Entity
@@ -25078,15 +23743,13 @@ function Native_Ped.GET_PED_SOURCE_OF_DEATH(ped) end
 
 ---GET_PED_TIME_OF_DEATH `0xCEE51675E1677E84`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get ped time of death, from a server script**
+---**Print when the player's ped died**
 ---```lua
----RegisterCommand('getpedtimeofdeath', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_TIME_OF_DEATH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_time_of_death', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_PED_TIME_OF_DEATH(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -25110,15 +23773,13 @@ function Native_Ped.GET_RELATIONSHIP_BETWEEN_PEDS(ped1, ped2) end
 
 ---GET_SEAT_PED_IS_TRYING_TO_ENTER `0x29BE432D90B37A53`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get seat ped is trying to enter, from a server script**
+---**Print the vehicle seat the player's ped is trying to enter**
 ---```lua
----RegisterCommand('getseatpedistryingtoenter', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_SEAT_PED_IS_TRYING_TO_ENTER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_seat_ped_is_trying_to_enter', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_SEAT_PED_IS_TRYING_TO_ENTER(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -25126,15 +23787,13 @@ function Native_Ped.GET_SEAT_PED_IS_TRYING_TO_ENTER(ped) end
 
 ---GET_SEAT_PED_IS_USING `0xDDD5FF1AB18934A8`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Get seat ped is using, from a server script**
+---**Print the vehicle seat the player's ped is sitting in**
 ---```lua
----RegisterCommand('getseatpedisusing', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_SEAT_PED_IS_USING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_seat_ped_is_using', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.GET_SEAT_PED_IS_USING(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -25165,17 +23824,6 @@ function Native_Ped.GIVE_PED_HASH_COMMAND(ped0, b1, i2) end
 function Native_Ped.GIVE_PED_PICKUP_OBJECT(ped0, object1, b2) end
 
 ---HAS_MOTION_TYPE_ASSET_LOADED `0x5E332FCB7AB4364E`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Has motion type asset loaded, from a server script**
----```lua
----RegisterCommand('hasmotiontypeassetloaded', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'HAS_MOTION_TYPE_ASSET_LOADED', 'NAME_HASH', ped)
----        print(result)
----    end)
----end, false)
----```
 ---@param nameHash integer|string Hash
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25183,25 +23831,24 @@ function Native_Ped.HAS_MOTION_TYPE_ASSET_LOADED(nameHash, ped) end
 
 ---INSTANTLY_FILL_PED_POPULATION `0xF06B837EB8A6338C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Instantly fill ped population, from a server script**
+---**Fill the streets with pedestrians at once**
 ---```lua
----RegisterCommand('instantlyfillpedpopulation', function(player)
----    InvokeNative(player, 'INSTANTLY_FILL_PED_POPULATION')
----end, false)
+---Command.Register('instantly_fill_ped_population', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.INSTANTLY_FILL_PED_POPULATION()
+---end)
 ---```
 function Native_Ped.INSTANTLY_FILL_PED_POPULATION() end
 
 ---IS_ANY_HOSTILE_PED_NEAR_POINT `0x4DAD90609788D24D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is any hostile ped near point, from a server script**
+---**Print whether a hostile ped is within 30 m of the spawn point**
 ---```lua
----RegisterCommand('isanyhostilepednearpoint', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_ANY_HOSTILE_PED_NEAR_POINT', ped, { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_any_hostile_ped_near_point', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_ANY_HOSTILE_PED_NEAR_POINT(player, Vector3(-990.0, -2700.0, 20.0), 30.0)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -25216,14 +23863,13 @@ function Native_Ped.IS_CONVERSATION_PED_DEAD(ped) end
 
 ---IS_INSTANTLY_FILL_PED_POPULATION_FINISHED `0x01333AB0F11C0F28`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is instantly fill ped population finished, from a server script**
+---**Print whether the pedestrian population has finished filling**
 ---```lua
----RegisterCommand('isinstantlyfillpedpopulationfinished', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_INSTANTLY_FILL_PED_POPULATION_FINISHED')
----        print(result)
----    end)
----end, false)
+---Command.Register('is_instantly_fill_ped_population_finished', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_INSTANTLY_FILL_PED_POPULATION_FINISHED()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Ped.IS_INSTANTLY_FILL_PED_POPULATION_FINISHED() end
@@ -25236,15 +23882,13 @@ function Native_Ped.IS_META_PED_USING_COMPONENT(ped0, i1) end
 
 ---IS_PED_AIMING_FROM_COVER `0x95CCFF1AC6674ED8`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped aiming from cover, from a server script**
+---**Print whether the player's ped is aiming from cover**
 ---```lua
----RegisterCommand('ispedaimingfromcover', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_AIMING_FROM_COVER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_aiming_from_cover', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_AIMING_FROM_COVER(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -25252,15 +23896,13 @@ function Native_Ped.IS_PED_AIMING_FROM_COVER(ped) end
 
 ---IS_PED_A_PLAYER `0x73934974EDACB3CB`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped a player, from a server script**
+---**Print whether the player's ped belongs to a player**
 ---```lua
----RegisterCommand('ispedaplayer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_A_PLAYER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_a_player', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_A_PLAYER(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25268,15 +23910,13 @@ function Native_Ped.IS_PED_A_PLAYER(ped) end
 
 ---IS_PED_BEING_JACKED `0x20E676EC65B6801D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped being jacked, from a server script**
+---**Print whether the player's ped is being jacked**
 ---```lua
----RegisterCommand('ispedbeingjacked', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_BEING_JACKED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_being_jacked', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_BEING_JACKED(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25284,15 +23924,13 @@ function Native_Ped.IS_PED_BEING_JACKED(ped) end
 
 ---IS_PED_BEING_STEALTH_KILLED `0x2163A20D79C4DC10`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped being stealth killed, from a server script**
+---**Print whether the player's ped is being stealth killed**
 ---```lua
----RegisterCommand('ispedbeingstealthkilled', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_BEING_STEALTH_KILLED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_being_stealth_killed', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_BEING_STEALTH_KILLED(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25312,15 +23950,13 @@ function Native_Ped.IS_PED_CARRYING_SOMETHING(ped, hash1) end
 
 ---IS_PED_CLIMBING `0xB74019DCAC1734B0`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped climbing, from a server script**
+---**Print whether the player's ped is climbing**
 ---```lua
----RegisterCommand('ispedclimbing', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_CLIMBING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_climbing', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_CLIMBING(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25328,15 +23964,13 @@ function Native_Ped.IS_PED_CLIMBING(ped) end
 
 ---IS_PED_DEAD_OR_DYING `0x7736AFC7CCE82124`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped dead or dying, from a server script**
+---**Print whether the player's ped is dead or dying**
 ---```lua
----RegisterCommand('ispeddeadordying', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_DEAD_OR_DYING', ped, true)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_dead_or_dying', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_DEAD_OR_DYING(player, true)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param checkMeleeDeathFlags boolean BOOL
@@ -25351,15 +23985,13 @@ function Native_Ped.IS_PED_DEFENSIVE_AREA_ACTIVE(ped, p1) end
 
 ---IS_PED_DIVING `0x901064EEAAD847DB`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped diving, from a server script**
+---**Print whether the player's ped is diving**
 ---```lua
----RegisterCommand('ispeddiving', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_DIVING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_ped_diving', function(player, args)
+---    if not player then return end
+---    local result = player.Native.Await.Ped.IS_PED_DIVING(player)
+---    print(result)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25367,15 +23999,12 @@ function Native_Ped.IS_PED_DIVING(ped) end
 
 ---IS_PED_DOING_DRIVEBY `0xE4070D404D3F7933`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped doing driveby, from a server script**
+---**Print whether the player's ped is doing driveby**
 ---```lua
----RegisterCommand('ispeddoingdriveby', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_DOING_DRIVEBY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_DOING_DRIVEBY(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25388,15 +24017,12 @@ function Native_Ped.IS_PED_DUCKING(ped) end
 
 ---IS_PED_ENTERING_ANY_TRANSPORT `0x06D92CB2E2B94BE8`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped entering any transport, from a server script**
+---**Print whether the player's ped is entering any transport**
 ---```lua
----RegisterCommand('ispedenteringanytransport', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_ENTERING_ANY_TRANSPORT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_ENTERING_ANY_TRANSPORT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25410,15 +24036,12 @@ function Native_Ped.IS_PED_EVASIVE_DIVING(ped, evadingEntity) end
 
 ---IS_PED_FACING_PED `0xF5ABA55C28E9B624`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped facing ped, from a server script**
+---**Print whether the player's ped is facing ped**
 ---```lua
----RegisterCommand('ispedfacingped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_FACING_PED', ped, ped, 45.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_FACING_PED(player, player, 90.0))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param otherPed romevi.native.Entity Ped
@@ -25428,15 +24051,12 @@ function Native_Ped.IS_PED_FACING_PED(ped, otherPed, angle) end
 
 ---IS_PED_FALLING `0x0E3B205C046D5EFD`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped falling, from a server script**
+---**Print whether the player's ped is falling**
 ---```lua
----RegisterCommand('ispedfalling', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_FALLING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_FALLING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25444,15 +24064,12 @@ function Native_Ped.IS_PED_FALLING(ped) end
 
 ---IS_PED_FALLING_OVER `0x79213F09C1A6D2FB`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped falling over, from a server script**
+---**Print whether the player's ped is falling over**
 ---```lua
----RegisterCommand('ispedfallingover', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_FALLING_OVER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_FALLING_OVER(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25460,15 +24077,12 @@ function Native_Ped.IS_PED_FALLING_OVER(ped) end
 
 ---IS_PED_FATALLY_INJURED `0xA912A57F27C6BAF8`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped fatally injured, from a server script**
+---**Print whether the player's ped is fatally injured**
 ---```lua
----RegisterCommand('ispedfatallyinjured', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_FATALLY_INJURED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_FATALLY_INJURED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25476,15 +24090,12 @@ function Native_Ped.IS_PED_FATALLY_INJURED(ped) end
 
 ---IS_PED_FLEEING `0xC7E07B7D44331FF4`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped fleeing, from a server script**
+---**Print whether the player's ped is fleeing**
 ---```lua
----RegisterCommand('ispedfleeing', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_FLEEING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_FLEEING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25497,15 +24108,12 @@ function Native_Ped.IS_PED_GESTURING(ped0) end
 
 ---IS_PED_GETTING_INTO_A_VEHICLE `0xA8DDB87144F9D4D4`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped getting into a vehicle, from a server script**
+---**Print whether the player's ped is getting into a vehicle**
 ---```lua
----RegisterCommand('ispedgettingintoavehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_GETTING_INTO_A_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_GETTING_INTO_A_VEHICLE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25513,15 +24121,12 @@ function Native_Ped.IS_PED_GETTING_INTO_A_VEHICLE(ped) end
 
 ---IS_PED_GOING_INTO_COVER `0xC81A652A609A243A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped going into cover, from a server script**
+---**Print whether the player's ped is going into cover**
 ---```lua
----RegisterCommand('ispedgoingintocover', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_GOING_INTO_COVER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_GOING_INTO_COVER(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -25554,15 +24159,12 @@ function Native_Ped.IS_PED_HELMET_VISOR_UP(ped) end
 
 ---IS_PED_HUMAN `0x566D8862467FF9E2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped human, from a server script**
+---**Print whether the player's ped is human**
 ---```lua
----RegisterCommand('ispedhuman', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_HUMAN', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_HUMAN(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25575,15 +24177,12 @@ function Native_Ped.IS_PED_INCAPACITATED(ped0) end
 
 ---IS_PED_INVESTIGATING `0xADB747C08A7C562C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped investigating, from a server script**
+---**Print whether the player's ped is investigating**
 ---```lua
----RegisterCommand('ispedinvestigating', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_INVESTIGATING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_INVESTIGATING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25599,15 +24198,12 @@ function Native_Ped.IS_PED_IN_ANY_VEHICLE(ped, b1, b2, atGetIn) end
 
 ---IS_PED_IN_COMBAT `0x9959D871B7A60E03`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped in combat, from a server script**
+---**Print whether the player's ped is in combat**
 ---```lua
----RegisterCommand('ispedincombat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_IN_COMBAT', ped, ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_IN_COMBAT(player, player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param target romevi.native.Entity Ped
@@ -25622,15 +24218,12 @@ function Native_Ped.IS_PED_IN_GROUP(ped, b1) end
 
 ---IS_PED_IN_MELEE_COMBAT `0xE152AEA6B1DF64D3`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped in melee combat, from a server script**
+---**Print whether the player's ped is in melee combat**
 ---```lua
----RegisterCommand('ispedinmeleecombat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_IN_MELEE_COMBAT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_IN_MELEE_COMBAT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25638,15 +24231,12 @@ function Native_Ped.IS_PED_IN_MELEE_COMBAT(ped) end
 
 ---IS_PED_IN_PARACHUTE_FREE_FALL `0xF0E3EDFF82317425`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped in parachute free fall, from a server script**
+---**Print whether the player's ped is in parachute free fall**
 ---```lua
----RegisterCommand('ispedinparachutefreefall', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_IN_PARACHUTE_FREE_FALL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_IN_PARACHUTE_FREE_FALL(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25663,15 +24253,12 @@ function Native_Ped.IS_PED_IN_VEHICLE(ped, vehicle, b2, b3, atGetIn) end
 
 ---IS_PED_JACKING `0xE2049E25B51B006E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped jacking, from a server script**
+---**Print whether the player's ped is jacking**
 ---```lua
----RegisterCommand('ispedjacking', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_JACKING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_JACKING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25679,15 +24266,12 @@ function Native_Ped.IS_PED_JACKING(ped) end
 
 ---IS_PED_JUMPING `0xFF5F4068312543A6`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped jumping, from a server script**
+---**Print whether the player's ped is jumping**
 ---```lua
----RegisterCommand('ispedjumping', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_JUMPING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_JUMPING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25695,15 +24279,12 @@ function Native_Ped.IS_PED_JUMPING(ped) end
 
 ---IS_PED_JUMPING_OUT_OF_VEHICLE `0xDFBB49C9BCC22001`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped jumping out of vehicle, from a server script**
+---**Print whether the player's ped is jumping out of vehicle**
 ---```lua
----RegisterCommand('ispedjumpingoutofvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_JUMPING_OUT_OF_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_JUMPING_OUT_OF_VEHICLE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25716,32 +24297,18 @@ function Native_Ped.IS_PED_LANDING(ped0) end
 
 ---IS_PED_MALE `0x8B7745B99260A055`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped male, from a server script**
+---**Print whether the player's ped is male**
 ---```lua
----RegisterCommand('ispedmale', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_MALE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_MALE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
 function Native_Ped.IS_PED_MALE(ped) end
 
 ---IS_PED_MODEL `0xCA75A408362AA4E5`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Is ped model, from a server script**
----```lua
----RegisterCommand('ispedmodel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_MODEL', ped, 'MODEL_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param modelHash integer|string Hash
 ---@return boolean # BOOL
@@ -25754,15 +24321,12 @@ function Native_Ped.IS_PED_ON_ANY_BIKE(ped) end
 
 ---IS_PED_ON_FOOT `0x4C80A64DFE011982`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped on foot, from a server script**
+---**Print whether the player's ped is on foot**
 ---```lua
----RegisterCommand('ispedonfoot', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_ON_FOOT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_ON_FOOT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25794,15 +24358,12 @@ function Native_Ped.IS_PED_PERFORMING_MELEE_ACTION(ped, p1, p2) end
 
 ---IS_PED_RAGDOLL `0xA7E3A4AAB81B1688`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped ragdoll, from a server script**
+---**Print whether the player's ped is ragdoll**
 ---```lua
----RegisterCommand('ispedragdoll', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_RAGDOLL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_RAGDOLL(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25810,15 +24371,12 @@ function Native_Ped.IS_PED_RAGDOLL(ped) end
 
 ---IS_PED_READY_TO_RENDER `0x273014C35F437051`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped ready to render, from a server script**
+---**Print whether the player's ped is ready to render**
 ---```lua
----RegisterCommand('ispedreadytorender', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_READY_TO_RENDER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_READY_TO_RENDER(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25826,32 +24384,18 @@ function Native_Ped.IS_PED_READY_TO_RENDER(ped) end
 
 ---IS_PED_RELOADING `0x739BA6AEDB4EFF39`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped reloading, from a server script**
+---**Print whether the player's ped is reloading**
 ---```lua
----RegisterCommand('ispedreloading', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_RELOADING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_RELOADING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
 function Native_Ped.IS_PED_RELOADING(ped) end
 
 ---IS_PED_RESPONDING_TO_EVENT `0x8A378F979DA488B2`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Is ped responding to event, from a server script**
----```lua
----RegisterCommand('ispedrespondingtoevent', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_RESPONDING_TO_EVENT', ped, 'EVENT_TYPE')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param eventType integer|string Hash
 ---@return boolean # BOOL
@@ -25859,15 +24403,12 @@ function Native_Ped.IS_PED_RESPONDING_TO_EVENT(ped, eventType) end
 
 ---IS_PED_RESPONDING_TO_THREAT `0xBCC0D32988ADA440`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped responding to threat, from a server script**
+---**Print whether the player's ped is responding to threat**
 ---```lua
----RegisterCommand('ispedrespondingtothreat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_RESPONDING_TO_THREAT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_RESPONDING_TO_THREAT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25886,15 +24427,12 @@ function Native_Ped.IS_PED_RUNNING_MOBILE_PHONE_TASK(ped, b1) end
 
 ---IS_PED_SHOOTING `0x32F80E5ECB9E97D7`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped shooting, from a server script**
+---**Print whether the player's ped is shooting**
 ---```lua
----RegisterCommand('ispedshooting', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_SHOOTING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_SHOOTING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25902,33 +24440,18 @@ function Native_Ped.IS_PED_SHOOTING(ped) end
 
 ---IS_PED_SITTING_IN_ANY_VEHICLE `0x124601077D955A79`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped sitting in any vehicle, from a server script**
+---**Print whether the player's ped is sitting in any vehicle**
 ---```lua
----RegisterCommand('ispedsittinginanyvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_SITTING_IN_ANY_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_SITTING_IN_ANY_VEHICLE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
 function Native_Ped.IS_PED_SITTING_IN_ANY_VEHICLE(ped) end
 
 ---IS_PED_SITTING_IN_VEHICLE `0x86DCF03D57F755E2`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Is ped sitting in vehicle, from a server script**
----```lua
----RegisterCommand('ispedsittinginvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_PED_SITTING_IN_VEHICLE', ped, vehicle)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
@@ -25936,15 +24459,12 @@ function Native_Ped.IS_PED_SITTING_IN_VEHICLE(ped, vehicle) end
 
 ---IS_PED_STOPPED `0x0B475DEBACF6BB09`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped stopped, from a server script**
+---**Print whether the player's ped is stopped**
 ---```lua
----RegisterCommand('ispedstopped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_STOPPED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_STOPPED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25952,15 +24472,12 @@ function Native_Ped.IS_PED_STOPPED(ped) end
 
 ---IS_PED_SWIMMING `0xED6A4B3D621CD89C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped swimming, from a server script**
+---**Print whether the player's ped is swimming**
 ---```lua
----RegisterCommand('ispedswimming', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_SWIMMING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_SWIMMING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25968,15 +24485,12 @@ function Native_Ped.IS_PED_SWIMMING(ped) end
 
 ---IS_PED_SWIMMING_UNDER_WATER `0xAC66D0CB3FDB7965`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped swimming under water, from a server script**
+---**Print whether the player's ped is swimming under water**
 ---```lua
----RegisterCommand('ispedswimmingunderwater', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_SWIMMING_UNDER_WATER', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_SWIMMING_UNDER_WATER(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -25984,15 +24498,12 @@ function Native_Ped.IS_PED_SWIMMING_UNDER_WATER(ped) end
 
 ---IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE `0x201A0973BB2D72A2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped trying to enter a locked vehicle, from a server script**
+---**Print whether the player's ped is trying to enter a locked vehicle**
 ---```lua
----RegisterCommand('ispedtryingtoenteralockedvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -26000,15 +24511,12 @@ function Native_Ped.IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE(ped) end
 
 ---IS_PED_USING_ACTION_MODE `0x2F7A08BAFF18CB97`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped using action mode, from a server script**
+---**Print whether the player's ped is using action mode**
 ---```lua
----RegisterCommand('ispedusingactionmode', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_USING_ACTION_MODE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_USING_ACTION_MODE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -26021,17 +24529,6 @@ function Native_Ped.IS_PED_USING_ACTION_MODE(ped) end
 function Native_Ped.IS_PED_USING_ANY_SCENARIO(ped, b1) end
 
 ---IS_PED_USING_SCENARIO_HASH `0xA837DD93CB2953EE`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Is ped using scenario hash, from a server script**
----```lua
----RegisterCommand('ispedusingscenariohash', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_USING_SCENARIO_HASH', ped, 'SCENARIO_HASH')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param scenarioHash integer|string Hash
 ---@return boolean # BOOL
@@ -26045,15 +24542,12 @@ function Native_Ped.IS_PED_USING_THIS_SCENARIO(ped, entity1) end
 
 ---IS_PED_VAULTING `0x0A8CF4A1EE838F2E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Is ped vaulting, from a server script**
+---**Print whether the player's ped is vaulting**
 ---```lua
----RegisterCommand('ispedvaulting', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_VAULTING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('check', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.IS_PED_VAULTING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -26080,29 +24574,17 @@ function Native_Ped.KNOCK_OFF_PED_PROP(ped, p1, p2, p3, p4) end
 
 ---KNOCK_PED_OFF_VEHICLE `0x83D657BEBA443458`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Knock ped off vehicle, from a server script**
+---**Knock the player's ped off its vehicle**
 ---```lua
----RegisterCommand('knockpedoffvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'KNOCK_PED_OFF_VEHICLE', ped)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.KNOCK_PED_OFF_VEHICLE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.KNOCK_PED_OFF_VEHICLE(ped) end
 
 ---PLAY_FACIAL_ANIM `0x5363FF121E19A357`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Play facial anim, from a server script**
----```lua
----RegisterCommand('playfacialanim', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'PLAY_FACIAL_ANIM', ped, 0 --[[ ANIM_NAME ]], 0 --[[ ANIM_DICT ]])
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param animName integer int
 ---@param animDict integer int
@@ -26147,14 +24629,12 @@ function Native_Ped.REMOVE_GROUP(entity0) end
 
 ---REMOVE_PED_DEFENSIVE_AREA `0xEF8BAF568B2B1FD7`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Remove ped defensive area, from a server script**
+---**Remove the defensive area of the player's ped**
 ---```lua
----RegisterCommand('removepeddefensivearea', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'REMOVE_PED_DEFENSIVE_AREA', ped, true)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.REMOVE_PED_DEFENSIVE_AREA(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26162,14 +24642,12 @@ function Native_Ped.REMOVE_PED_DEFENSIVE_AREA(ped, toggle) end
 
 ---REMOVE_PED_FROM_GROUP `0x04EB943D128BFF80`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Remove ped from group, from a server script**
+---**Take the player's ped out of its group**
 ---```lua
----RegisterCommand('removepedfromgroup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'REMOVE_PED_FROM_GROUP', ped)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.REMOVE_PED_FROM_GROUP(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.REMOVE_PED_FROM_GROUP(ped) end
@@ -26185,13 +24663,6 @@ function Native_Ped.REMOVE_PED_FROM_MOUNT(ped, p1, p2) end
 function Native_Ped.REMOVE_PED_PREFERRED_COVER_SET(ped0) end
 
 ---REMOVE_RELATIONSHIP_GROUP `0x54C6C25D4945DBBB`. Name known: traced. [Reference](docs/natives/PED.md)
----
----**Remove relationship group, from a server script**
----```lua
----RegisterCommand('removerelationshipgroup', function(player)
----    InvokeNative(player, 'REMOVE_RELATIONSHIP_GROUP', 'GROUP_HASH')
----end, false)
----```
 ---@param groupHash integer|string Hash
 function Native_Ped.REMOVE_RELATIONSHIP_GROUP(groupHash) end
 
@@ -26202,11 +24673,12 @@ function Native_Ped.REMOVE_SCENARIO_BLOCKING_AREA(p0, p1) end
 
 ---REMOVE_SCENARIO_BLOCKING_AREAS `0x756D65B62C8BFE28`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Remove scenario blocking areas, from a server script**
+---**Remove every scenario blocking area**
 ---```lua
----RegisterCommand('removescenarioblockingareas', function(player)
----    InvokeNative(player, 'REMOVE_SCENARIO_BLOCKING_AREAS')
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.REMOVE_SCENARIO_BLOCKING_AREAS()
+---end)
 ---```
 function Native_Ped.REMOVE_SCENARIO_BLOCKING_AREAS() end
 
@@ -26221,11 +24693,12 @@ function Native_Ped.REQUEST_PED_VISIBILITY_TRACKING(ped0) end
 
 ---RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER `0x2E29C3C0B91A9583`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Reset ai melee weapon damage modifier, from a server script**
+---**Reset the melee weapon damage of AI peds**
 ---```lua
----RegisterCommand('resetaimeleeweapondamagemodifier', function(player)
----    InvokeNative(player, 'RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER')
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER()
+---end)
 ---```
 function Native_Ped.RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER() end
 
@@ -26235,53 +24708,48 @@ function Native_Ped.RESET_AI_WEAPON_DAMAGE_MODIFIER(ped0) end
 
 ---RESET_PED_LAST_VEHICLE `0x9572274444721730`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Reset ped last vehicle, from a server script**
+---**Forget the last vehicle of the player's ped**
 ---```lua
----RegisterCommand('resetpedlastvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RESET_PED_LAST_VEHICLE', ped)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.RESET_PED_LAST_VEHICLE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.RESET_PED_LAST_VEHICLE(ped) end
 
 ---RESURRECT_PED `0x74639FCA8E43717C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Resurrect ped, from a server script**
+---**Bring the player's ped back to life**
 ---```lua
----RegisterCommand('resurrectped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RESURRECT_PED', ped)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.RESURRECT_PED(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.RESURRECT_PED(ped) end
 
 ---REVIVE_INJURED_PED `0x773266317275327C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Revive injured ped, from a server script**
+---**Revive the player's injured ped**
 ---```lua
----RegisterCommand('reviveinjuredped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'REVIVE_INJURED_PED', ped)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.REVIVE_INJURED_PED(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.REVIVE_INJURED_PED(ped) end
 
 ---SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER `0x22BE8DAB99B9F212`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ai melee weapon damage modifier, from a server script**
+---**Halve the melee weapon damage of AI peds**
 ---```lua
----RegisterCommand('setaimeleeweapondamagemodifier', function(player)
----    InvokeNative(player, 'SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER', 1.0)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(0.5)
+---end)
 ---```
 ---@param modifier number float
 function Native_Ped.SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(modifier) end
@@ -26297,14 +24765,12 @@ function Native_Ped.SET_ALLOW_LOCKON_TO_PED_IF_FRIENDLY(ped0, b1) end
 
 ---SET_BLOCKING_OF_NON_TEMPORARY_EVENTS `0x9268240B607556B2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set blocking of non temporary events, from a server script**
+---**Make the player's ped ignore events around it**
 ---```lua
----RegisterCommand('setblockingofnontemporaryevents', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_BLOCKING_OF_NON_TEMPORARY_EVENTS', ped, true)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26327,25 +24793,24 @@ function Native_Ped.SET_CORPSE_RAGDOLL_FRICTION(ped, p1) end
 
 ---SET_CREATE_RANDOM_COPS `0xFDB2AC92EFD1974D`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set create random cops, from a server script**
+---**Stop random cops from spawning**
 ---```lua
----RegisterCommand('setcreaterandomcops', function(player)
----    InvokeNative(player, 'SET_CREATE_RANDOM_COPS', true)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_CREATE_RANDOM_COPS(false)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Ped.SET_CREATE_RANDOM_COPS(toggle) end
 
 ---SET_DRIVER_ABILITY `0xFBD03A3C4E6A0057`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set driver ability, from a server script**
+---**Make the player's ped a skilled driver**
 ---```lua
----RegisterCommand('setdriverability', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVER_ABILITY', ped, 1.0)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_DRIVER_ABILITY(player, 1.0)
+---end)
 ---```
 ---@param driver romevi.native.Entity Ped
 ---@param ability number float
@@ -26353,14 +24818,12 @@ function Native_Ped.SET_DRIVER_ABILITY(driver, ability) end
 
 ---SET_DRIVER_AGGRESSIVENESS `0x35EFB1C358CE09F7`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set driver aggressiveness, from a server script**
+---**Make the player's ped drive moderately aggressively**
 ---```lua
----RegisterCommand('setdriveraggressiveness', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVER_AGGRESSIVENESS', ped, 1.0)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_DRIVER_AGGRESSIVENESS(player, 0.5)
+---end)
 ---```
 ---@param driver romevi.native.Entity Ped
 ---@param aggressiveness number float
@@ -26368,14 +24831,12 @@ function Native_Ped.SET_DRIVER_AGGRESSIVENESS(driver, aggressiveness) end
 
 ---SET_DRIVER_RACING_MODIFIER `0xF15B4D68212A50A5`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set driver racing modifier, from a server script**
+---**Make the player's ped drive like a racer**
 ---```lua
----RegisterCommand('setdriverracingmodifier', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVER_RACING_MODIFIER', ped, 1.0)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_DRIVER_RACING_MODIFIER(player, 1.0)
+---end)
 ---```
 ---@param driver romevi.native.Entity Ped
 ---@param modifier number float
@@ -26383,14 +24844,12 @@ function Native_Ped.SET_DRIVER_RACING_MODIFIER(driver, modifier) end
 
 ---SET_ENABLE_BOUND_ANKLES `0xA3A703D13AD1F07A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set enable bound ankles, from a server script**
+---**Bind the ankles of the player's ped**
 ---```lua
----RegisterCommand('setenableboundankles', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ENABLE_BOUND_ANKLES', ped, true)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_ENABLE_BOUND_ANKLES(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26458,14 +24917,12 @@ function Native_Ped.SET_PED_ALERTNESS(ped0, i1) end
 
 ---SET_PED_ARMOUR `0x344739AAF8F29535`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----**Set ped armour, from a server script**
+---**Give the player's ped 50 armour**
 ---```lua
----RegisterCommand('setpedarmour', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_ARMOUR', ped, 100)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_ARMOUR(player, 50)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param amount integer int
@@ -26489,14 +24946,12 @@ function Native_Ped.SET_PED_BOUNDS_ORIENTATION(ped, p2) end
 
 ---SET_PED_CAN_ARM_IK `0xEC4B37BE93C4B292`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can arm ik, from a server script**
+---**Let the player's ped use arm IK**
 ---```lua
----RegisterCommand('setpedcanarmik', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_ARM_IK', ped, true)
----    end)
----end, false)
+---Command.Register('run', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_ARM_IK(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26508,30 +24963,18 @@ function Native_Ped.SET_PED_CAN_ARM_IK(ped, toggle) end
 function Native_Ped.SET_PED_CAN_BE_INCAPACITATED(ped0, b1) end
 
 ---SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE `0xE4B883B7859ACA96`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped can be knocked off vehicle, from a server script**
----```lua
----RegisterCommand('setpedcanbeknockedoffvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param state integer int
 function Native_Ped.SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(ped, state) end
 
 ---SET_PED_CAN_BE_TARGETED_WHEN_INJURED `0x067870A89C73FC4F`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can be targeted when injured, from a server script**
+---**Let others target the player's ped while it is injured**
 ---```lua
----RegisterCommand('setpedcanbetargetedwheninjured', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_BE_TARGETED_WHEN_INJURED', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_BE_TARGETED_WHEN_INJURED(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26539,14 +24982,12 @@ function Native_Ped.SET_PED_CAN_BE_TARGETED_WHEN_INJURED(ped, toggle) end
 
 ---SET_PED_CAN_HEAD_IK `0xD3AACF233EE3E7F6`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can head ik, from a server script**
+---**Stop the player's ped from turning its head toward things**
 ---```lua
----RegisterCommand('setpedcanheadik', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_HEAD_IK', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_HEAD_IK(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26554,14 +24995,12 @@ function Native_Ped.SET_PED_CAN_HEAD_IK(ped, toggle) end
 
 ---SET_PED_CAN_PLAY_AMBIENT_ANIMS `0x66DA58F19C8C2ECB`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can play ambient anims, from a server script**
+---**Stop the player's ped from playing ambient animations**
 ---```lua
----RegisterCommand('setpedcanplayambientanims', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_PLAY_AMBIENT_ANIMS', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_PLAY_AMBIENT_ANIMS(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26569,14 +25008,12 @@ function Native_Ped.SET_PED_CAN_PLAY_AMBIENT_ANIMS(ped, toggle) end
 
 ---SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS `0xEADAB8BFF14FA7A2`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can play ambient base anims, from a server script**
+---**Stop the player's ped from playing ambient base animations**
 ---```lua
----RegisterCommand('setpedcanplayambientbaseanims', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26590,14 +25027,12 @@ function Native_Ped.SET_PED_CAN_PLAY_GESTURE_ANIMS(ped, p1, p2) end
 
 ---SET_PED_CAN_RAGDOLL `0xA95AB1D54ED7C88F`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can ragdoll, from a server script**
+---**Stop the player's ped from falling into a ragdoll**
 ---```lua
----RegisterCommand('setpedcanragdoll', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_RAGDOLL', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_RAGDOLL(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26605,14 +25040,12 @@ function Native_Ped.SET_PED_CAN_RAGDOLL(ped, toggle) end
 
 ---SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT `0x16F545DA2066C11A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can ragdoll from player impact, from a server script**
+---**Stop the player's ped from ragdolling when players bump it**
 ---```lua
----RegisterCommand('setpedcanragdollfromplayerimpact', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26626,14 +25059,12 @@ function Native_Ped.SET_PED_CAN_TELEPORT_TO_GROUP_LEADER(pedHandle, entity1, tog
 
 ---SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT `0xF9BCB98713B97913`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped can use auto conversation lookat, from a server script**
+---**Let the player's ped look at who it talks to**
 ---```lua
----RegisterCommand('setpedcanuseautoconversationlookat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26646,62 +25077,22 @@ function Native_Ped.SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT(ped, toggle) end
 function Native_Ped.SET_PED_CAPSULE(ped, value, b2) end
 
 ---SET_PED_COMBAT_ABILITY `0xC94D0257389DD3F2`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped combat ability, from a server script**
----```lua
----RegisterCommand('setpedcombatability', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_COMBAT_ABILITY', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param abilityLevel integer int
 function Native_Ped.SET_PED_COMBAT_ABILITY(ped, abilityLevel) end
 
 ---SET_PED_COMBAT_ATTRIBUTES `0xF86A1FE660886B8C`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped combat attributes, from a server script**
----```lua
----RegisterCommand('setpedcombatattributes', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_COMBAT_ATTRIBUTES', ped, 1, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param attributeId integer int
 ---@param enabled boolean BOOL
 function Native_Ped.SET_PED_COMBAT_ATTRIBUTES(ped, attributeId, enabled) end
 
 ---SET_PED_COMBAT_MOVEMENT `0x65042FA8B2635EFF`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped combat movement, from a server script**
----```lua
----RegisterCommand('setpedcombatmovement', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_COMBAT_MOVEMENT', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param combatMovement integer int
 function Native_Ped.SET_PED_COMBAT_MOVEMENT(ped, combatMovement) end
 
 ---SET_PED_COMBAT_RANGE `0x4DC1B684C39F98B8`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped combat range, from a server script**
----```lua
----RegisterCommand('setpedcombatrange', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_COMBAT_RANGE', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param combatRange integer int
 function Native_Ped.SET_PED_COMBAT_RANGE(ped, combatRange) end
@@ -26732,14 +25123,12 @@ function Native_Ped.SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(multiplier) end
 
 ---SET_PED_DESIRED_HEADING `0xD557018F55A58131`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped desired heading, from a server script**
+---**Turn the player's ped to heading 90**
 ---```lua
----RegisterCommand('setpeddesiredheading', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_DESIRED_HEADING', ped, 90.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_DESIRED_HEADING(player, 90.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param heading number float
@@ -26756,16 +25145,6 @@ function Native_Ped.SET_PED_DIES_WHEN_INJURED(ped0, b1) end
 function Native_Ped.SET_PED_EMISSIVE_SCALE(ped, intensity) end
 
 ---SET_PED_FIRING_PATTERN `0x5ED52756653A880A`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped firing pattern, from a server script**
----```lua
----RegisterCommand('setpedfiringpattern', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_FIRING_PATTERN', ped, 'PATTERN_HASH')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param patternHash integer|string Hash
 function Native_Ped.SET_PED_FIRING_PATTERN(ped, patternHash) end
@@ -26778,14 +25157,12 @@ function Native_Ped.SET_PED_FLEE_ATTRIBUTES(ped, attributeFlags, enable) end
 
 ---SET_PED_GRAVITY `0x495269F5600BB849`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped gravity, from a server script**
+---**Turn gravity off for the player's ped**
 ---```lua
----RegisterCommand('setpedgravity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_GRAVITY', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_GRAVITY(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26793,31 +25170,18 @@ function Native_Ped.SET_PED_GRAVITY(ped, toggle) end
 
 ---SET_PED_GROUP_MEMBER_PASSENGER_INDEX `0x139430C3F4224726`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped group member passenger index, from a server script**
+---**Set the passenger index of the player's ped in its group**
 ---```lua
----RegisterCommand('setpedgroupmemberpassengerindex', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_GROUP_MEMBER_PASSENGER_INDEX', ped, 0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_GROUP_MEMBER_PASSENGER_INDEX(player, 1)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param index integer int
 function Native_Ped.SET_PED_GROUP_MEMBER_PASSENGER_INDEX(ped, index) end
 
 ---SET_PED_INTO_VEHICLE `0x61E3F9C208A4F29D`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped into vehicle, from a server script**
----```lua
----RegisterCommand('setpedintovehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_PED_INTO_VEHICLE', ped, vehicle, 0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param seatIndex integer int
@@ -26830,60 +25194,36 @@ function Native_Ped.SET_PED_IS_IGNORED_BY_AUTO_OPEN_DOORS(ped, p1) end
 
 ---SET_PED_KEEP_TASK `0xF043FD1068E2C789`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped keep task, from a server script**
+---**Keep the current task of the player's ped**
 ---```lua
----RegisterCommand('setpedkeeptask', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_KEEP_TASK', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_KEEP_TASK(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
 function Native_Ped.SET_PED_KEEP_TASK(ped, toggle) end
 
 ---SET_PED_LASSO_HOGTIE_FLAG `0xF3E72068519FFBED`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped lasso hogtie flag, from a server script**
----```lua
----RegisterCommand('setpedlassohogtieflag', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_LASSO_HOGTIE_FLAG', ped, 0, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param flagId integer int
 ---@param value boolean BOOL
 function Native_Ped.SET_PED_LASSO_HOGTIE_FLAG(ped, flagId, value) end
 
 ---SET_PED_LEG_IK_MODE `0x900601423C690A47`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped leg ik mode, from a server script**
----```lua
----RegisterCommand('setpedlegikmode', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_LEG_IK_MODE', ped, 0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param mode integer int
 function Native_Ped.SET_PED_LEG_IK_MODE(ped, mode) end
 
 ---SET_PED_MAX_HEALTH `0xB0CBE62C0A09C873`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----**Set ped max health, from a server script**
+---**Set the maximum health of the player's ped to 200**
 ---```lua
----RegisterCommand('setpedmaxhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_MAX_HEALTH', ped, 1)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_MAX_HEALTH(player, 200)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param value integer int
@@ -26896,14 +25236,12 @@ function Native_Ped.SET_PED_MAX_MOVE_BLEND_RATIO(ped, value) end
 
 ---SET_PED_MAX_TIME_IN_WATER `0xF99DEEC2BC37AE96`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped max time in water, from a server script**
+---**Let the player's ped stay in water for 30 seconds**
 ---```lua
----RegisterCommand('setpedmaxtimeinwater', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_MAX_TIME_IN_WATER', ped, 1.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_MAX_TIME_IN_WATER(player, 30.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param value number float
@@ -26911,14 +25249,12 @@ function Native_Ped.SET_PED_MAX_TIME_IN_WATER(ped, value) end
 
 ---SET_PED_MAX_TIME_UNDERWATER `0xD7261ADD945BD73A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped max time underwater, from a server script**
+---**Let the player's ped stay underwater for 60 seconds**
 ---```lua
----RegisterCommand('setpedmaxtimeunderwater', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_MAX_TIME_UNDERWATER', ped, 1.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_MAX_TIME_UNDERWATER(player, 60.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param value number float
@@ -26931,14 +25267,12 @@ function Native_Ped.SET_PED_MIN_MOVE_BLEND_RATIO(ped0, f1) end
 
 ---SET_PED_MONEY `0x797B3E4A563769F1`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped money, from a server script**
+---**Give the player's ped 500 in cash**
 ---```lua
----RegisterCommand('setpedmoney', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_MONEY', ped, 100)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_MONEY(player, 500)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param amount integer int
@@ -26946,14 +25280,12 @@ function Native_Ped.SET_PED_MONEY(ped, amount) end
 
 ---SET_PED_MOVE_RATE_OVERRIDE `0x5AF5C62EF7A407F0`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped move rate override, from a server script**
+---**Make the player's ped move 20 percent faster**
 ---```lua
----RegisterCommand('setpedmoverateoverride', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_MOVE_RATE_OVERRIDE', ped, 1.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_MOVE_RATE_OVERRIDE(player, 1.2)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param value number float
@@ -26972,14 +25304,12 @@ function Native_Ped.SET_PED_PATH_CLIMB_COST_MODIFIER(ped0, f1) end
 
 ---SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE `0x58A512C26B26B40E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped plays head on horn anim when dies in vehicle, from a server script**
+---**Make the player's ped fall on the horn when it dies in a vehicle**
 ---```lua
----RegisterCommand('setpedplaysheadonhornanimwhendiesinvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE', ped, true)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -26987,14 +25317,16 @@ function Native_Ped.SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE(ped, to
 
 ---SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH `0xAE786617524C0DF9`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped relationship group default hash, from a server script**
+---**Give the player's ped a new default relationship group**
 ---```lua
----RegisterCommand('setpedrelationshipgroupdefaulthash', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH', ped, 'NAME')
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, group = Native.Ped.ADD_RELATIONSHIP_GROUP('romevi_group', Native.Out('int'))
+---    Native.Ped.SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(Native.Player.PLAYER_PED_ID(), group)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param hash integer|string Hash
@@ -27002,14 +25334,16 @@ function Native_Ped.SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(ped, hash) end
 
 ---SET_PED_RELATIONSHIP_GROUP_HASH `0x7D62226D37F58B53`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----**Set ped relationship group hash, from a server script**
+---**Put the player's ped in a new relationship group**
 ---```lua
----RegisterCommand('setpedrelationshipgrouphash', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_RELATIONSHIP_GROUP_HASH', ped, 'NAME')
----    end)
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, group = Native.Ped.ADD_RELATIONSHIP_GROUP('romevi_group', Native.Out('int'))
+---    Native.Ped.SET_PED_RELATIONSHIP_GROUP_HASH(Native.Player.PLAYER_PED_ID(), group)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param hash integer|string Hash
@@ -27017,31 +25351,18 @@ function Native_Ped.SET_PED_RELATIONSHIP_GROUP_HASH(ped, hash) end
 
 ---SET_PED_SHOOT_RATE `0x66F8AD239EB25FDD`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped shoot rate, from a server script**
+---**Set how fast the player's ped shoots**
 ---```lua
----RegisterCommand('setpedshootrate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_SHOOT_RATE', ped, 1)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_SHOOT_RATE(player, 100)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param shootRate integer int
 function Native_Ped.SET_PED_SHOOT_RATE(ped, shootRate) end
 
 ---SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT `0x81C4E1157FDF6D4F`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped should play combat scenario exit, from a server script**
----```lua
----RegisterCommand('setpedshouldplaycombatscenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT', ped, { x = 215.0, y = -810.0, z = 30.7 }, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param lookIntensity integer int
@@ -27050,15 +25371,12 @@ function Native_Ped.SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT(ped, coords, lookIn
 
 ---SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT `0x1F7B846F1396CA14`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped should play directed normal scenario exit, from a server script**
+---**Make the player's ped leave a scenario toward a point**
 ---```lua
----RegisterCommand('setpedshouldplaydirectednormalscenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT', ped, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT(player, Vector3(-990.0, -2700.0, 20.0)))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -27073,17 +25391,6 @@ function Native_Ped.SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT(ped, coord
 function Native_Ped.SET_PED_SHOULD_PLAY_EMOTIONAL_SCENARIO_EXIT(ped, coords, lookIntensity) end
 
 ---SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT `0x13CCE58F11127050`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped should play flee scenario exit, from a server script**
----```lua
----RegisterCommand('setpedshouldplayfleescenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT', ped, { x = 215.0, y = -810.0, z = 30.7 }, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param lookIntensity integer int
@@ -27092,44 +25399,29 @@ function Native_Ped.SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT(ped, coords, lookInte
 
 ---SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT `0xADDBC5CF0E3FC5AC`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped should play immediate scenario exit, from a server script**
+---**Make the player's ped leave its scenario at once**
 ---```lua
----RegisterCommand('setpedshouldplayimmediatescenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT', ped)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT(ped) end
 
 ---SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT `0xB0D524675C56D663`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped should play normal scenario exit, from a server script**
+---**Make the player's ped leave its scenario normally**
 ---```lua
----RegisterCommand('setpedshouldplaynormalscenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT', ped)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Ped.SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT(ped) end
 
 ---SET_PED_SHOULD_PLAY_QUICK_SCENARIO_EXIT `0x6D68EE83B9C7FCBD`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped should play quick scenario exit, from a server script**
----```lua
----RegisterCommand('setpedshouldplayquickscenarioexit', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_PED_SHOULD_PLAY_QUICK_SCENARIO_EXIT', ped, { x = 215.0, y = -810.0, z = 30.7 }, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param lookIntensity integer int
@@ -27147,14 +25439,12 @@ function Native_Ped.SET_PED_SPHERE_DEFENSIVE_AREA(ped, coords, radius, p5, p6, p
 
 ---SET_PED_SWEAT `0xA69C82E0D84FBFA0`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped sweat, from a server script**
+---**Make the player's ped sweat**
 ---```lua
----RegisterCommand('setpedsweat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_SWEAT', ped, 1.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_SWEAT(player, 50.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param sweat number float
@@ -27166,16 +25456,6 @@ function Native_Ped.SET_PED_SWEAT(ped, sweat) end
 function Native_Ped.SET_PED_TARGET_ACTION_DISABLE_FLAG(ped0, i1) end
 
 ---SET_PED_TARGET_LOSS_RESPONSE `0x67DC25B5F8FC46F8`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ped target loss response, from a server script**
----```lua
----RegisterCommand('setpedtargetlossresponse', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_TARGET_LOSS_RESPONSE', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param responseType integer int
 function Native_Ped.SET_PED_TARGET_LOSS_RESPONSE(ped, responseType) end
@@ -27198,18 +25478,18 @@ function Native_Ped.SET_PED_USING_ACTION_MODE(ped, p1, p2) end
 
 ---SET_PED_WETNESS_ENABLED_THIS_FRAME `0xF84ACFE64AB7A1B6`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped wetness enabled this frame, from an in-game function**
+---**Let the player's ped get wet for the next 100 frames**
 ---```lua
----local SetPedWetnessEnabledThisFrame = InGameFunction(function()
----    while true do
----        local ped = PLAYER_PED_ID()
----        SET_PED_WETNESS_ENABLED_THIS_FRAME(ped)
----        Wait(0)
+---local fn = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    for i = 1, 100 do
+---        Native.Ped.SET_PED_WETNESS_ENABLED_THIS_FRAME(ped)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetPedWetnessEnabledThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
 ---end)
 ---```
 ---@param ped romevi.native.Entity Ped
@@ -27217,14 +25497,12 @@ function Native_Ped.SET_PED_WETNESS_ENABLED_THIS_FRAME(ped) end
 
 ---SET_PED_WETNESS_HEIGHT `0x2DA8E55FBB349BB8`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set ped wetness height, from a server script**
+---**Soak the player's ped up to the given wetness height**
 ---```lua
----RegisterCommand('setpedwetnessheight', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_WETNESS_HEIGHT', ped, 1.0)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SET_PED_WETNESS_HEIGHT(player, 1.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param height number float
@@ -27237,28 +25515,11 @@ function Native_Ped.SET_PED_WETNESS_HEIGHT(ped, height) end
 function Native_Ped.SET_POP_CONTROL_SPHERE_THIS_FRAME(coords, min, max) end
 
 ---SET_RAGDOLL_BLOCKING_FLAGS `0x988D727BD996A138`. Name known: corroborated. [Reference](docs/natives/PED.md)
----
----**Set ragdoll blocking flags, from a server script**
----```lua
----RegisterCommand('setragdollblockingflags', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_RAGDOLL_BLOCKING_FLAGS', ped, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param blockingFlag integer int
 function Native_Ped.SET_RAGDOLL_BLOCKING_FLAGS(ped, blockingFlag) end
 
 ---SET_RELATIONSHIP_BETWEEN_GROUPS `0xC8A5C85240DA1476`. Name known: traced. [Reference](docs/natives/PED.md)
----
----**Set relationship between groups, from a server script**
----```lua
----RegisterCommand('setrelationshipbetweengroups', function(player)
----    InvokeNative(player, 'SET_RELATIONSHIP_BETWEEN_GROUPS', 1, 'GROUP1', 'GROUP2')
----end, false)
----```
 ---@param relationship integer int
 ---@param group1 integer|string Hash
 ---@param group2 integer|string Hash
@@ -27271,17 +25532,17 @@ function Native_Ped.SET_RELATIONSHIP_GROUP_AFFECTS_WANTED_LEVEL(group, p1) end
 
 ---SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME `0x5E3FC76785AA9EBC`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Set scenario ped density multiplier this frame, from an in-game function**
+---**Halve the density of scenario peds for 100 frames**
 ---```lua
----local SetScenarioPedDensityMultiplierThisFrame = InGameFunction(function()
----    while true do
----        SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(1.5)
----        Wait(0)
+---local fn = InGameFunction(function()
+---    for i = 1, 100 do
+---        Native.Ped.SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(0.5)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetScenarioPedDensityMultiplierThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
 ---end)
 ---```
 ---@param multiplier number float
@@ -27294,35 +25555,39 @@ function Native_Ped.SET_SCRIPTED_ANIM_SEAT_OFFSET(ped, p1) end
 
 ---SPAWNPOINTS_CANCEL_SEARCH `0x6B8D5607011B5ABA`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints cancel search, from a server script**
+---**Cancel the running spawn point search**
 ---```lua
----RegisterCommand('spawnpointscancelsearch', function(player)
----    InvokeNative(player, 'SPAWNPOINTS_CANCEL_SEARCH')
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    player.Native.Ped.SPAWNPOINTS_CANCEL_SEARCH()
+---end)
 ---```
 function Native_Ped.SPAWNPOINTS_CANCEL_SEARCH() end
 
 ---SPAWNPOINTS_GET_NUM_SEARCH_RESULTS `0x73BB503D59CA3EE4`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints get num search results, from a server script**
+---**Print how many spawn points the search found**
 ---```lua
----RegisterCommand('spawnpointsgetnumsearchresults', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SPAWNPOINTS_GET_NUM_SEARCH_RESULTS')
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.SPAWNPOINTS_GET_NUM_SEARCH_RESULTS())
+---end)
 ---```
 ---@return integer # int
 function Native_Ped.SPAWNPOINTS_GET_NUM_SEARCH_RESULTS() end
 
 ---SPAWNPOINTS_GET_SEARCH_RESULT `0x380A916FD7F381C5`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints get search result, from a server script**
+---**Print the first spawn point the search found**
 ---```lua
----RegisterCommand('spawnpointsgetsearchresult', function(player)
----    InvokeNative(player, 'SPAWNPOINTS_GET_SEARCH_RESULT', 1, NativeOut('vector3'), NativeOut('vector3'), NativeOut('vector3'))
----end, false)
+---local fn = InGameFunction(function()
+---    local ok, x, y, z = Native.Ped.SPAWNPOINTS_GET_SEARCH_RESULT(0, Native.Out('vector3'), Native.Out('vector3'), Native.Out('vector3'))
+---    print(x, y, z)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
+---end)
 ---```
 ---@param randomInt integer int
 ---@param x romevi.native.Out Vector3*
@@ -27332,42 +25597,36 @@ function Native_Ped.SPAWNPOINTS_GET_SEARCH_RESULT(randomInt, x, y, z) end
 
 ---SPAWNPOINTS_IS_SEARCH_ACTIVE `0x69FFE0A1C398AF96`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints is search active, from a server script**
+---**Print whether a spawn point search is running**
 ---```lua
----RegisterCommand('spawnpointsissearchactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SPAWNPOINTS_IS_SEARCH_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_ACTIVE())
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Ped.SPAWNPOINTS_IS_SEARCH_ACTIVE() end
 
 ---SPAWNPOINTS_IS_SEARCH_COMPLETE `0xCD5AC2445A790414`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints is search complete, from a server script**
+---**Print whether the spawn point search is complete**
 ---```lua
----RegisterCommand('spawnpointsissearchcomplete', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SPAWNPOINTS_IS_SEARCH_COMPLETE')
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_COMPLETE())
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Ped.SPAWNPOINTS_IS_SEARCH_COMPLETE() end
 
 ---SPAWNPOINTS_IS_SEARCH_FAILED `0x57F5E86D0BBA2172`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Spawnpoints is search failed, from a server script**
+---**Print whether the spawn point search failed**
 ---```lua
----RegisterCommand('spawnpointsissearchfailed', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SPAWNPOINTS_IS_SEARCH_FAILED')
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_FAILED())
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Ped.SPAWNPOINTS_IS_SEARCH_FAILED() end
@@ -27389,15 +25648,12 @@ function Native_Ped.STOP_PED_WEAPON_FIRING_WHEN_DROPPED(ped0) end
 
 ---TIME_SINCE_PED_LAST_SHOT `0x38D4FA96D7A2C93A`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Time since ped last shot, from a server script**
+---**Print how long ago the player's ped last shot**
 ---```lua
----RegisterCommand('timesincepedlastshot', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'TIME_SINCE_PED_LAST_SHOT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.TIME_SINCE_PED_LAST_SHOT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return number # float
@@ -27451,15 +25707,12 @@ function Native_Ped.VI_SET_PED_WEAPON_AND_PICKUP_KEYS(ped, weaponSpecKey, pickup
 
 ---WAS_PED_KILLED_BY_STEALTH `0x588E4FFF067FF55E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Was ped killed by stealth, from a server script**
+---**Print whether the player's ped was killed by stealth**
 ---```lua
----RegisterCommand('waspedkilledbystealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'WAS_PED_KILLED_BY_STEALTH', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.WAS_PED_KILLED_BY_STEALTH(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -27467,15 +25720,12 @@ function Native_Ped.WAS_PED_KILLED_BY_STEALTH(ped) end
 
 ---WAS_PED_KILLED_BY_TAKEDOWN `0xC638CB8380F71D9F`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Was ped killed by takedown, from a server script**
+---**Print whether the player's ped was killed by a takedown**
 ---```lua
----RegisterCommand('waspedkilledbytakedown', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'WAS_PED_KILLED_BY_TAKEDOWN', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.WAS_PED_KILLED_BY_TAKEDOWN(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -27483,15 +25733,12 @@ function Native_Ped.WAS_PED_KILLED_BY_TAKEDOWN(ped) end
 
 ---WAS_PED_KNOCKED_OUT `0x153112DE9E89808C`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Was ped knocked out, from a server script**
+---**Print whether the player's ped was knocked out**
 ---```lua
----RegisterCommand('waspedknockedout', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'WAS_PED_KNOCKED_OUT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.WAS_PED_KNOCKED_OUT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -27499,15 +25746,12 @@ function Native_Ped.WAS_PED_KNOCKED_OUT(ped) end
 
 ---WAS_PED_SKELETON_UPDATED `0x1F007AA6EE4B663E`. Name known: corroborated. [Reference](docs/natives/PED.md)
 ---
----**Was ped skeleton updated, from a server script**
+---**Print whether the skeleton of the player's ped was updated**
 ---```lua
----RegisterCommand('waspedskeletonupdated', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'WAS_PED_SKELETON_UPDATED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped.WAS_PED_SKELETON_UPDATED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -28324,14 +26568,12 @@ function Native_Ped._GET_NUM_ACTIVE_BULLET_BATCHES_FOR_PED(ped0) end
 
 ---_GET_NUM_FREE_SLOTS_IN_PED_POOL `0x356EA71DCEC88712`. Name known: verified-high. [Reference](docs/natives/PED.md)
 ---
----**Get num free slots in ped pool, from a server script**
+---**Print how many free slots the ped pool has**
 ---```lua
----RegisterCommand('getnumfreeslotsinpedpool', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, '_GET_NUM_FREE_SLOTS_IN_PED_POOL')
----        print(result)
----    end)
----end, false)
+---Command.Register('t', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Ped._GET_NUM_FREE_SLOTS_IN_PED_POOL())
+---end)
 ---```
 ---@return integer # Hash
 function Native_Ped._GET_NUM_FREE_SLOTS_IN_PED_POOL() end
@@ -32140,14 +30382,12 @@ local Native_Physics = {}
 
 ---ACTIVATE_PHYSICS `0x0F1DF8CF8EFCEE52`. Name known: corroborated. [Reference](docs/natives/PHYSICS.md)
 ---
----**Activate physics, from a server script**
+---**Wake the physics of the player's ped**
 ---```lua
----RegisterCommand('activatephysics', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'ACTIVATE_PHYSICS', ped)
----    end)
----end, false)
+---Command.Register('wake', function(player)
+---    if not player then return end
+---    player.Native.Physics.ACTIVATE_PHYSICS(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 function Native_Physics.ACTIVATE_PHYSICS(entity) end
@@ -32164,42 +30404,24 @@ function Native_Physics.BREAK_ENTITY_GLASS(entity, vec1, p1, vec3, p8, p9, p10) 
 
 ---GET_CGOFFSET `0x585CC9ED7DEB5B4A`. Name known: corroborated. [Reference](docs/natives/PHYSICS.md)
 ---
----**Get cgoffset, from a server script**
+---**Print the centre of gravity offset of the player's ped**
 ---```lua
----RegisterCommand('getcgoffset', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_CGOFFSET', ped)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end, false)
+---Command.Register('cgoffset', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Physics.GET_CGOFFSET(player)
+---    print(result)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return Vector3 # Vector3
 function Native_Physics.GET_CGOFFSET(entity) end
 
 ---SET_DISABLE_BREAKING `0x9DF182A4A313E57B`. Name known: corroborated. [Reference](docs/natives/PHYSICS.md)
----
----**Set disable breaking, from a server script**
----```lua
------ object: handle an earlier native gave this player
----local function SetDisableBreaking(player, object)
----    InvokeNative(player, 'SET_DISABLE_BREAKING', object, true)
----end
----```
 ---@param object romevi.native.Entity Object
 ---@param toggle boolean BOOL
 function Native_Physics.SET_DISABLE_BREAKING(object, toggle) end
 
 ---SET_DISABLE_FRAG_DAMAGE `0xDE3E9304FE45C512`. Name known: corroborated. [Reference](docs/natives/PHYSICS.md)
----
----**Set disable frag damage, from a server script**
----```lua
------ object: handle an earlier native gave this player
----local function SetDisableFragDamage(player, object)
----    InvokeNative(player, 'SET_DISABLE_FRAG_DAMAGE', object, true)
----end
----```
 ---@param object romevi.native.Entity Object
 ---@param toggle boolean BOOL
 function Native_Physics.SET_DISABLE_FRAG_DAMAGE(object, toggle) end
@@ -32375,14 +30597,12 @@ function Native_Player.CHANGE_PLAYER_PED(playerIndex, replacementPed, b2, b3, b4
 
 ---CLEAR_PLAYER_WANTED_LEVEL `0x6D738559B1B46693`. Name known: verified-medium. [Reference](docs/natives/PLAYER.md)
 ---
----**Clear player wanted level, from a server script**
+---**Clear the wanted level of the player**
 ---```lua
----RegisterCommand('clearplayerwantedlevel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PLAYER_WANTED_LEVEL', ped)
----    end)
----end, false)
+---Command.Register('clearwanted', function(player)
+---    if not player then return end
+---    player.Native.Player.CLEAR_PLAYER_WANTED_LEVEL(player)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 function Native_Player.CLEAR_PLAYER_WANTED_LEVEL(player) end
@@ -32398,15 +30618,13 @@ function Native_Player.GET_DEADEYE_ABILITY_DEPLETION_DELAY() end
 
 ---GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY `0xC4007492FEC69C85`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Get discoverable name hash and type for entity, from a server script**
+---**Print the discoverable name hash of the player's ped**
 ---```lua
----RegisterCommand('getdiscoverablenamehashandtypeforentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY', ped, NativeOut('int'))
----        print(result)
----    end)
----end, false)
+---Command.Register('discoverable', function(player)
+---    if not player then return end
+---    local hash = player.Native.Await.Player.GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY(player, Native.Out('int'))
+---    print(hash)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param type romevi.native.Out Hash*
@@ -32429,28 +30647,26 @@ function Native_Player.GET_LOCAL_PLAYER_GAMEPAD_AIM_STATE() end
 
 ---GET_MAX_WANTED_LEVEL `0x1D4867B52FB3052E`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Get max wanted level, from a server script**
+---**Print the highest wanted level**
 ---```lua
----RegisterCommand('getmaxwantedlevel', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_MAX_WANTED_LEVEL')
----        print(result)
----    end)
----end, false)
+---Command.Register('maxwanted', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.GET_MAX_WANTED_LEVEL()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Player.GET_MAX_WANTED_LEVEL() end
 
 ---GET_PLAYERS_LAST_VEHICLE `0xF4F4E615D069188D`. Name known: verified-medium. [Reference](docs/natives/PLAYER.md)
 ---
----**Get players last vehicle, from a server script**
+---**Print the vehicle the player drove last**
 ---```lua
----RegisterCommand('getplayerslastvehicle', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PLAYERS_LAST_VEHICLE')
----        print(result)
----    end)
----end, false)
+---Command.Register('lastvehicle', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.GET_PLAYERS_LAST_VEHICLE()
+---    print(result)
+---end)
 ---```
 ---@return romevi.native.Handle? # Vehicle
 function Native_Player.GET_PLAYERS_LAST_VEHICLE() end
@@ -32462,14 +30678,13 @@ function Native_Player.GET_PLAYER_GROUP(i0) end
 
 ---GET_PLAYER_INDEX `0x26A8372BB81C7A4F`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Get player index, from a server script**
+---**Print the player's index in their game**
 ---```lua
----RegisterCommand('getplayerindex', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PLAYER_INDEX')
----        print(result)
----    end)
----end, false)
+---Command.Register('playerindex', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.GET_PLAYER_INDEX()
+---    print(result)
+---end)
 ---```
 ---@return integer # int
 function Native_Player.GET_PLAYER_INDEX() end
@@ -32495,15 +30710,13 @@ function Native_Player.GET_PLAYER_TARGET_ENTITY(playerIndex, outEntity) end
 
 ---GET_PLAYER_WANTED_LEVEL `0xF6740262543ACD06`. Name known: verified-medium. [Reference](docs/natives/PLAYER.md)
 ---
----**Get player wanted level, from a server script**
+---**Print the wanted level of the player**
 ---```lua
----RegisterCommand('getplayerwantedlevel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PLAYER_WANTED_LEVEL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('wanted', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.GET_PLAYER_WANTED_LEVEL(player)
+---    print(result)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 ---@return integer # int
@@ -32545,14 +30758,13 @@ function Native_Player.GET_WANTED_LEVEL_RADIUS(i0) end
 
 ---GET_WANTED_LEVEL_THRESHOLD `0x708270F8E4E5C4CA`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Get wanted level threshold, from a server script**
+---**Print the threshold of wanted level 2**
 ---```lua
----RegisterCommand('getwantedlevelthreshold', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_WANTED_LEVEL_THRESHOLD', 2)
----        print(result)
----    end)
----end, false)
+---Command.Register('threshold', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.GET_WANTED_LEVEL_THRESHOLD(2)
+---    print(result)
+---end)
 ---```
 ---@param wantedLevel integer int
 ---@return integer # int
@@ -32622,29 +30834,26 @@ function Native_Player.IS_PLAYER_TARGETTING_ENTITY(i0, entity, p2) end
 
 ---IS_PLAYER_TELEPORT_ACTIVE `0x787C014AF7A11514`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Is player teleport active, from a server script**
+---**Print whether the player's teleport is active**
 ---```lua
----RegisterCommand('isplayerteleportactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_PLAYER_TELEPORT_ACTIVE')
----        print(result)
----    end)
----end, false)
+---Command.Register('teleportactive', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.IS_PLAYER_TELEPORT_ACTIVE()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Player.IS_PLAYER_TELEPORT_ACTIVE() end
 
 ---IS_PLAYER_WANTED_LEVEL_GREATER `0xDBCDB3C91E3F52B3`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Is player wanted level greater, from a server script**
+---**Print whether the player's wanted level is above 1**
 ---```lua
----RegisterCommand('isplayerwantedlevelgreater', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PLAYER_WANTED_LEVEL_GREATER', ped, 2)
----        print(result)
----    end)
----end, false)
+---Command.Register('wantedabove', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.IS_PLAYER_WANTED_LEVEL_GREATER(player, 1)
+---    print(result)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 ---@param wantedLevel integer int
@@ -32669,14 +30878,13 @@ function Native_Player.PLAYER_ID() end
 
 ---PLAYER_PED_ID `0x6471F11FF69D8A77`. Name known: verified-medium. [Reference](docs/natives/PLAYER.md)
 ---
----**Player ped id, from a server script**
+---**Print the handle of the player's ped in their game**
 ---```lua
----RegisterCommand('playerpedid', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'PLAYER_PED_ID')
----        print(result)
----    end)
----end, false)
+---Command.Register('pedhandle', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Player.PLAYER_PED_ID()
+---    print(result)
+---end)
 ---```
 ---@return romevi.native.Handle? # Ped
 function Native_Player.PLAYER_PED_ID() end
@@ -32685,13 +30893,6 @@ function Native_Player.PLAYER_PED_ID() end
 function Native_Player.REMOVE_SCRIPT_FIRE_POSITION() end
 
 ---REPORT_CRIME `0xF787567009FC7988`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
----
----**Report crime, from a server script**
----```lua
----RegisterCommand('reportcrime', function(player)
----    InvokeNative(player, 'REPORT_CRIME', 1)
----end, false)
----```
 ---@param wantedLvlThresh integer int
 function Native_Player.REPORT_CRIME(wantedLvlThresh) end
 
@@ -32702,14 +30903,12 @@ function Native_Player.REPORT_POLICE_SPOTTED_PLAYER(player, i1) end
 
 ---RESET_PLAYER_ARREST_STATE `0x3CE0E8AFED6E86CE`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Reset player arrest state, from a server script**
+---**Reset the arrest state of the player**
 ---```lua
----RegisterCommand('resetplayerarreststate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RESET_PLAYER_ARREST_STATE', ped)
----    end)
----end, false)
+---Command.Register('resetarrest', function(player)
+---    if not player then return end
+---    player.Native.Player.RESET_PLAYER_ARREST_STATE(player)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 function Native_Player.RESET_PLAYER_ARREST_STATE(player) end
@@ -32720,14 +30919,12 @@ function Native_Player.RESET_PLAYER_INPUT_GAIT(i0) end
 
 ---RESET_WANTED_LEVEL_DIFFICULTY `0x7174F351F9D2EB0E`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Reset wanted level difficulty, from a server script**
+---**Reset the wanted level difficulty of the player**
 ---```lua
----RegisterCommand('resetwantedleveldifficulty', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'RESET_WANTED_LEVEL_DIFFICULTY', ped)
----    end)
----end, false)
+---Command.Register('resetdifficulty', function(player)
+---    if not player then return end
+---    player.Native.Player.RESET_WANTED_LEVEL_DIFFICULTY(player)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 function Native_Player.RESET_WANTED_LEVEL_DIFFICULTY(player) end
@@ -32739,18 +30936,18 @@ function Native_Player.SET_AIR_DRAG_MULTIPLIER_FOR_PLAYERS_VEHICLE(i0, multiplie
 
 ---SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME `0x8192C08DE98AD255`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Set all neutral random peds flee this frame, from an in-game function**
+---**Keep neutral street pedestrians fleeing from the player**
 ---```lua
----local SetAllNeutralRandomPedsFleeThisFrame = InGameFunction(function()
+---local fleeAll = InGameFunction(function()
+---    local playerPed = Native.Player.PLAYER_PED_ID()
 ---    while true do
----        local ped = PLAYER_PED_ID()
----        SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME(ped)
----        Wait(0)
+---        Native.Player.SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME(playerPed)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetAllNeutralRandomPedsFleeThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fleeAll:Run(player)
 ---end)
 ---```
 ---@param player romevi.native.Entity Ped
@@ -32758,18 +30955,18 @@ function Native_Player.SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME(player) end
 
 ---SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME `0xD0E214F52A3E6759`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Set all random peds flee this frame, from an in-game function**
+---**Keep all street pedestrians fleeing from the player**
 ---```lua
----local SetAllRandomPedsFleeThisFrame = InGameFunction(function()
+---local fleeAll = InGameFunction(function()
+---    local playerPed = Native.Player.PLAYER_PED_ID()
 ---    while true do
----        local ped = PLAYER_PED_ID()
----        SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(ped)
----        Wait(0)
+---        Native.Player.SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(playerPed)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetAllRandomPedsFleeThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fleeAll:Run(player)
 ---end)
 ---```
 ---@param player romevi.native.Entity Ped
@@ -32798,14 +30995,12 @@ function Native_Player.SET_DISPATCH_COPS_FOR_PLAYER(i0, b1) end
 
 ---SET_EVERYONE_IGNORE_PLAYER `0x76DA47ADCB9CF589`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Set everyone ignore player, from a server script**
+---**Make everyone ignore the player**
 ---```lua
----RegisterCommand('seteveryoneignoreplayer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_EVERYONE_IGNORE_PLAYER', ped, true)
----    end)
----end, false)
+---Command.Register('ignoreme', function(player)
+---    if not player then return end
+---    player.Native.Player.SET_EVERYONE_IGNORE_PLAYER(player, true)
+---end)
 ---```
 ---@param player romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -32813,11 +31008,12 @@ function Native_Player.SET_EVERYONE_IGNORE_PLAYER(player, toggle) end
 
 ---SET_MAX_WANTED_LEVEL `0x11DC91E6D75B42D3`. Name known: verified-high. [Reference](docs/natives/PLAYER.md)
 ---
----**Set max wanted level, from a server script**
+---**Cap the wanted level at 3 for the player's game**
 ---```lua
----RegisterCommand('setmaxwantedlevel', function(player)
----    InvokeNative(player, 'SET_MAX_WANTED_LEVEL', 1)
----end, false)
+---Command.Register('capwanted', function(player)
+---    if not player then return end
+---    player.Native.Player.SET_MAX_WANTED_LEVEL(3)
+---end)
 ---```
 ---@param maxWantedLevel integer int
 function Native_Player.SET_MAX_WANTED_LEVEL(maxWantedLevel) end
@@ -32923,11 +31119,12 @@ function Native_Player.START_PLAYER_TELEPORT(i0, coords, heading, b3, b4, p5, p6
 
 ---STOP_PLAYER_TELEPORT `0xB99FE417F7A7479E`. Name known: corroborated. [Reference](docs/natives/PLAYER.md)
 ---
----**Stop player teleport, from a server script**
+---**Stop the player's teleport**
 ---```lua
----RegisterCommand('stopplayerteleport', function(player)
----    InvokeNative(player, 'STOP_PLAYER_TELEPORT')
----end, false)
+---Command.Register('stopteleport', function(player)
+---    if not player then return end
+---    player.Native.Player.STOP_PLAYER_TELEPORT()
+---end)
 ---```
 function Native_Player.STOP_PLAYER_TELEPORT() end
 
@@ -36510,40 +34707,21 @@ function Native_Population.DISABLE_AMBIENT_ROAD_POPULATION(b0, unk) end
 
 ---ENABLE_AMBIENT_ROAD_POPULATION `0x1ADD715E436F420B`. Name known: corroborated. [Reference](docs/natives/POPULATION.md)
 ---
----**Enable ambient road population, from a server script**
+---**Enable the ambient road population for the player**
 ---```lua
----RegisterCommand('enableambientroadpopulation', function(player)
----    InvokeNative(player, 'ENABLE_AMBIENT_ROAD_POPULATION')
----end, false)
+---Command.Register('roadtraffic', function(player)
+---    if not player then return end
+---    player.Native.Population.ENABLE_AMBIENT_ROAD_POPULATION()
+---end)
 ---```
 function Native_Population.ENABLE_AMBIENT_ROAD_POPULATION() end
 
 ---GET_NUM_MODELS_IN_POPULATION_SET `0x2F1B8A9B5E1CE8E1`. Name known: corroborated. [Reference](docs/natives/POPULATION.md)
----
----**Get num models in population set, from a server script**
----```lua
----RegisterCommand('getnummodelsinpopulationset', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_NUM_MODELS_IN_POPULATION_SET', 'POPULATION_SET_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param popSetHash integer|string Hash
 ---@return integer # Hash
 function Native_Population.GET_NUM_MODELS_IN_POPULATION_SET(popSetHash) end
 
 ---GET_PED_MODEL_NAME_IN_POPULATION_SET `0xCC48EC61C1505E3A`. Name known: corroborated. [Reference](docs/natives/POPULATION.md)
----
----**Get ped model name in population set, from a server script**
----```lua
----RegisterCommand('getpedmodelnameinpopulationset', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_PED_MODEL_NAME_IN_POPULATION_SET', 0 --[[ POPULATION_SET_NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param popSetHash integer|string Hash
 ---@param index integer int
 ---@return integer # Hash
@@ -36866,16 +35044,6 @@ function Native_Script.BG_START_CONTEXT_HASH(i0) end
 function Native_Script.DOES_SCRIPT_EXIST(scriptName) end
 
 ---DOES_SCRIPT_WITH_NAME_HASH_EXIST `0x609D7D7B5CB1768B`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
----
----**Does script with name hash exist, from a server script**
----```lua
----RegisterCommand('doesscriptwithnamehashexist', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_SCRIPT_WITH_NAME_HASH_EXIST', 'SCRIPT_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param scriptHash integer|string Hash
 ---@return boolean # BOOL
 function Native_Script.DOES_SCRIPT_WITH_NAME_HASH_EXIST(scriptHash) end
@@ -36890,42 +35058,49 @@ function Native_Script.GET_EVENT_DATA(i0, i1, any2, i3) end
 
 ---GET_HASH_OF_THIS_SCRIPT_NAME `0xA3D9B69F43D36D80`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Get hash of this script name, from a server script**
+---**Print the hash of the name of the script running in the game**
 ---```lua
----RegisterCommand('gethashofthisscriptname', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_HASH_OF_THIS_SCRIPT_NAME')
----        print(result)
----    end)
----end, false)
+---local showHash = InGameFunction(function()
+---    print(Native.Script.GET_HASH_OF_THIS_SCRIPT_NAME())
+---end)
+---
+---Command.Register('scripthash', function(player)
+---    if not player then return end
+---    showHash:Run(player)
+---end)
 ---```
 ---@return integer # Hash
 function Native_Script.GET_HASH_OF_THIS_SCRIPT_NAME() end
 
 ---GET_ID_OF_THIS_THREAD `0x9410969FAAADA3CB`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Get id of this thread, from a server script**
+---**Print the id of the thread running in the game**
 ---```lua
----RegisterCommand('getidofthisthread', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_ID_OF_THIS_THREAD')
----        print(result)
----    end)
----end, false)
+---local showId = InGameFunction(function()
+---    print(Native.Script.GET_ID_OF_THIS_THREAD())
+---end)
+---
+---Command.Register('threadid', function(player)
+---    if not player then return end
+---    showId:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Script.GET_ID_OF_THIS_THREAD() end
 
 ---IS_THREAD_ACTIVE `0x27059BE8B91651C9`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Is thread active, from a server script**
+---**Print whether the running thread is active**
 ---```lua
----RegisterCommand('isthreadactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_THREAD_ACTIVE', 0, true)
----        print(result)
----    end)
----end, false)
+---local showActive = InGameFunction(function()
+---    local threadId = Native.Script.GET_ID_OF_THIS_THREAD()
+---    print(Native.Script.IS_THREAD_ACTIVE(threadId, false))
+---end)
+---
+---Command.Register('threadactive', function(player)
+---    if not player then return end
+---    showActive:Run(player)
+---end)
 ---```
 ---@param threadId integer int
 ---@param ignoreKilledState boolean BOOL
@@ -36934,39 +35109,49 @@ function Native_Script.IS_THREAD_ACTIVE(threadId, ignoreKilledState) end
 
 ---IS_THREAD_EXIT_REQUESTED `0x1CF8044161B109EA`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Is thread exit requested, from a server script**
+---**Print whether the running thread was asked to exit**
 ---```lua
----RegisterCommand('isthreadexitrequested', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_THREAD_EXIT_REQUESTED')
----        print(result)
----    end)
----end, false)
+---local showExit = InGameFunction(function()
+---    print(Native.Script.IS_THREAD_EXIT_REQUESTED())
+---end)
+---
+---Command.Register('threadexit', function(player)
+---    if not player then return end
+---    showExit:Run(player)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Script.IS_THREAD_EXIT_REQUESTED() end
 
 ---SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID `0x817C8283C31C04E9`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Script thread iterator get next thread id, from a server script**
+---**Print the first thread id of the iterator over the game's threads**
 ---```lua
----RegisterCommand('scriptthreaditeratorgetnextthreadid', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID')
----        print(result)
----    end)
----end, false)
+---local firstThread = InGameFunction(function()
+---    Native.Script.SCRIPT_THREAD_ITERATOR_RESET()
+---    print(Native.Script.SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID())
+---end)
+---
+---Command.Register('threadfirst', function(player)
+---    if not player then return end
+---    firstThread:Run(player)
+---end)
 ---```
 ---@return integer # int
 function Native_Script.SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID() end
 
 ---SCRIPT_THREAD_ITERATOR_RESET `0x232797B2C6C7D147`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Script thread iterator reset, from a server script**
+---**Reset the iterator over the game's threads**
 ---```lua
----RegisterCommand('scriptthreaditeratorreset', function(player)
----    InvokeNative(player, 'SCRIPT_THREAD_ITERATOR_RESET')
----end, false)
+---local resetIterator = InGameFunction(function()
+---    Native.Script.SCRIPT_THREAD_ITERATOR_RESET()
+---end)
+---
+---Command.Register('threadreset', function(player)
+---    if not player then return end
+---    resetIterator:Run(player)
+---end)
 ---```
 function Native_Script.SCRIPT_THREAD_ITERATOR_RESET() end
 
@@ -36976,44 +35161,32 @@ function Native_Script.SET_GLOBAL_BLOCK_CAN_BE_ACCESSED(i0) end
 
 ---SET_NO_LOADING_SCREEN `0x55FC706AA347CEA9`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Set no loading screen, from a server script**
+---**Turn off the loading screen in the player's game**
 ---```lua
----RegisterCommand('setnoloadingscreen', function(player)
----    InvokeNative(player, 'SET_NO_LOADING_SCREEN', true)
----end, false)
+---Command.Register('noloading', function(player)
+---    if not player then return end
+---    player.Native.Script.SET_NO_LOADING_SCREEN(true)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Script.SET_NO_LOADING_SCREEN(toggle) end
 
 ---SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED `0x9837C9E1AF8DC5EA`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
----
----**Set script with name hash as no longer needed, from a server script**
----```lua
----RegisterCommand('setscriptwithnamehashasnolongerneeded', function(player)
----    InvokeNative(player, 'SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED', 'SCRIPT_NAME')
----end, false)
----```
 ---@param scriptHash integer|string Hash
 function Native_Script.SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED(scriptHash) end
 
 ---SHUTDOWN_LOADING_SCREEN `0x7779252003E86281`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
 ---
----**Shutdown loading screen, from a server script**
+---**Shut down the loading screen in the player's game**
 ---```lua
----RegisterCommand('shutdownloadingscreen', function(player)
----    InvokeNative(player, 'SHUTDOWN_LOADING_SCREEN')
----end, false)
+---Command.Register('endloading', function(player)
+---    if not player then return end
+---    player.Native.Script.SHUTDOWN_LOADING_SCREEN()
+---end)
 ---```
 function Native_Script.SHUTDOWN_LOADING_SCREEN() end
 
 ---TERMINATE_THREAD `0xBF15E5AD7812AD51`. Name known: corroborated. [Reference](docs/natives/SCRIPT.md)
----
----**Terminate thread, from a server script**
----```lua
----RegisterCommand('terminatethread', function(player)
----    InvokeNative(player, 'TERMINATE_THREAD', 0)
----end, false)
----```
 ---@param threadId integer int
 function Native_Script.TERMINATE_THREAD(threadId) end
 
@@ -38714,17 +36887,6 @@ function Native_Shapetest.GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL(i0, ref1, ref
 function Native_Shapetest.START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(vec0, vec1, flags, entity, p8) end
 
 ---START_SHAPE_TEST_BOX `0x3BBFE2E701B99E9D`. Name known: corroborated. [Reference](docs/natives/SHAPETEST.md)
----
----**Start shape test box, from a server script**
----```lua
----RegisterCommand('startshapetestbox', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'START_SHAPE_TEST_BOX', { x = 215.0, y = -810.0, z = 30.7 }, { x = 215.0, y = -810.0, z = 30.7 }, { x = 215.0, y = -810.0, z = 30.7 }, 2, 0, ped, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param pos Vector3 Vector3
 ---@param dimensions Vector3 Vector3
 ---@param rot Vector3 Vector3
@@ -38829,16 +36991,6 @@ function Native_Stats.CHAL_ADD_GOAL_PROGRESS_FLOAT_BY_SCORE_ID(i0, f1) end
 function Native_Stats.CHAL_ADD_GOAL_PROGRESS_INT_BY_SCORE_ID(i0, i1) end
 
 ---CHAL_IS_GOAL_ACTIVE `0x68691478FB253C6D`. Name known: corroborated. [Reference](docs/natives/STATS.md)
----
----**Chal is goal active, from a server script**
----```lua
----RegisterCommand('chalisgoalactive', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'CHAL_IS_GOAL_ACTIVE', 'CHAL_HASH', 'GOAL_HASH')
----        print(result)
----    end)
----end, false)
----```
 ---@param chalHash integer|string Hash
 ---@param goalHash integer|string Hash
 ---@return boolean # BOOL
@@ -39429,34 +37581,35 @@ local Native_Streaming = {}
 
 ---CLEAR_FOCUS `0x1B6C104179335083`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Clear focus, from a server script**
+---**Give the streaming focus back to the player**
 ---```lua
----RegisterCommand('clearfocus', function(player)
----    InvokeNative(player, 'CLEAR_FOCUS')
----end, false)
+---Command.Register('clearfocus', function(player)
+---    if not player then return end
+---    player.Native.Streaming.CLEAR_FOCUS()
+---end)
 ---```
 function Native_Streaming.CLEAR_FOCUS() end
 
 ---CLEAR_HD_AREA `0xB1AD8D7227C4DDBC`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Clear hd area, from a server script**
+---**Clear the high detail area**
 ---```lua
----RegisterCommand('clearhdarea', function(player)
----    InvokeNative(player, 'CLEAR_HD_AREA')
----end, false)
+---Command.Register('clearhd', function(player)
+---    if not player then return end
+---    player.Native.Streaming.CLEAR_HD_AREA()
+---end)
 ---```
 function Native_Streaming.CLEAR_HD_AREA() end
 
 ---DOES_ANIM_DICT_EXIST `0xF280EAF2AC80BB34`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
----**Does anim dict exist, from a server script**
+---**Print whether an animation dictionary exists (the name is a placeholder)**
 ---```lua
----RegisterCommand('doesanimdictexist', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_ANIM_DICT_EXIST', 'ANIM_DICT')
----        print(result)
----    end)
----end, false)
+---Command.Register('dictexists', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Streaming.DOES_ANIM_DICT_EXIST('your@dictionary')
+---    print(result)
+---end)
 ---```
 ---@param animDict integer|string Hash
 ---@return boolean # BOOL
@@ -39474,14 +37627,13 @@ function Native_Streaming.GET_NUMBER_OF_STREAMING_REQUESTS() end
 
 ---HAS_ANIM_DICT_LOADED `0xFF64BF35D8009017`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
----**Has anim dict loaded, from a server script**
+---**Print whether an animation dictionary is loaded (the name is a placeholder)**
 ---```lua
----RegisterCommand('hasanimdictloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_ANIM_DICT_LOADED', 'ANIM_DICT')
----        print(result)
----    end)
----end, false)
+---Command.Register('dictloaded', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Streaming.HAS_ANIM_DICT_LOADED('your@dictionary')
+---    print(result)
+---end)
 ---```
 ---@param animDict integer|string Hash
 ---@return boolean # BOOL
@@ -39493,16 +37645,6 @@ function Native_Streaming.HAS_ANIM_DICT_LOADED(animDict) end
 function Native_Streaming.HAS_ANIM_SET_LOADED(animSet) end
 
 ---HAS_CLIP_SET_LOADED `0x25E33C4DE0DC2949`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Has clip set loaded, from a server script**
----```lua
----RegisterCommand('hasclipsetloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_CLIP_SET_LOADED', 0 --[[ CLIP_SET ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param clipSet integer int
 ---@return boolean # BOOL
 function Native_Streaming.HAS_CLIP_SET_LOADED(clipSet) end
@@ -39519,16 +37661,6 @@ function Native_Streaming.HAS_COLLISION_FOR_MODEL_LOADED(model, ped1) end
 function Native_Streaming.HAS_MODEL_LOADED(modelKey) end
 
 ---HAS_NAMED_PTFX_ASSET_LOADED `0x6EC70A299A448D0D`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Has named ptfx asset loaded, from a server script**
----```lua
----RegisterCommand('hasnamedptfxassetloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_NAMED_PTFX_ASSET_LOADED', 'FX_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param fxNameHash integer|string Hash
 ---@return boolean # BOOL
 function Native_Streaming.HAS_NAMED_PTFX_ASSET_LOADED(fxNameHash) end
@@ -39577,14 +37709,13 @@ function Native_Streaming.IS_MODEL_VALID(modelKey) end
 
 ---IS_PLAYER_SWITCH_IN_PROGRESS `0xAD6886E212DF34E0`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Is player switch in progress, from a server script**
+---**Print whether a player switch is in progress**
 ---```lua
----RegisterCommand('isplayerswitchinprogress', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_PLAYER_SWITCH_IN_PROGRESS')
----        print(result)
----    end)
----end, false)
+---Command.Register('switching', function(player)
+---    if not player then return end
+---    local result = player.Native.Await.Streaming.IS_PLAYER_SWITCH_IN_PROGRESS()
+---    print(result)
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Streaming.IS_PLAYER_SWITCH_IN_PROGRESS() end
@@ -39625,11 +37756,12 @@ function Native_Streaming.OVERRIDE_LODSCALE_THIS_FRAME(f0) end
 
 ---REMOVE_ANIM_DICT `0xAC5CC2B9B89CEBAF`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
----**Remove anim dict, from a server script**
+---**Release an animation dictionary (the name is a placeholder)**
 ---```lua
----RegisterCommand('removeanimdict', function(player)
----    InvokeNative(player, 'REMOVE_ANIM_DICT', 'ANIM_DICT')
----end, false)
+---Command.Register('dropdict', function(player)
+---    if not player then return end
+---    player.Native.Streaming.REMOVE_ANIM_DICT('your@dictionary')
+---end)
 ---```
 ---@param animDict integer|string Hash
 function Native_Streaming.REMOVE_ANIM_DICT(animDict) end
@@ -39639,13 +37771,6 @@ function Native_Streaming.REMOVE_ANIM_DICT(animDict) end
 function Native_Streaming.REMOVE_ANIM_SET(animSet) end
 
 ---REMOVE_CLIP_SET `0x1183290F7E805E4E`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Remove clip set, from a server script**
----```lua
----RegisterCommand('removeclipset', function(player)
----    InvokeNative(player, 'REMOVE_CLIP_SET', 0 --[[ CLIP_SET ]])
----end, false)
----```
 ---@param clipSet integer int
 function Native_Streaming.REMOVE_CLIP_SET(clipSet) end
 
@@ -39654,56 +37779,45 @@ function Native_Streaming.REMOVE_CLIP_SET(clipSet) end
 function Native_Streaming.REMOVE_IPL_HASH(iplKey) end
 
 ---REMOVE_NAMED_PTFX_ASSET `0x61E37E5D0DF7997D`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Remove named ptfx asset, from a server script**
----```lua
----RegisterCommand('removenamedptfxasset', function(player)
----    InvokeNative(player, 'REMOVE_NAMED_PTFX_ASSET', 'FX_NAME')
----end, false)
----```
 ---@param fxNameHash integer|string Hash
 function Native_Streaming.REMOVE_NAMED_PTFX_ASSET(fxNameHash) end
 
 ---REQUEST_ADDITIONAL_COLLISION_AT_COORD `0xAF2E76B07C5728E9`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Request additional collision at coord, from a server script**
+---**Request more collision at a place**
 ---```lua
----RegisterCommand('requestadditionalcollisionatcoord', function(player)
----    InvokeNative(player, 'REQUEST_ADDITIONAL_COLLISION_AT_COORD', { x = 215.0, y = -810.0, z = 30.7 })
----end, false)
+---Command.Register('morecollision', function(player)
+---    if not player then return end
+---    player.Native.Streaming.REQUEST_ADDITIONAL_COLLISION_AT_COORD(Vector3(-990.0, -2700.0, 20.0))
+---end)
 ---```
 ---@param coords Vector3 Vector3
 function Native_Streaming.REQUEST_ADDITIONAL_COLLISION_AT_COORD(coords) end
 
 ---REQUEST_ANIM_DICT `0xCDE06B4B579D5D52`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
----**Request anim dict, from a server script**
+---**Request an animation dictionary (the name is a placeholder)**
 ---```lua
----RegisterCommand('requestanimdict', function(player)
----    InvokeNative(player, 'REQUEST_ANIM_DICT', 'ANIM_DICT')
----end, false)
+---Command.Register('loaddict', function(player)
+---    if not player then return end
+---    player.Native.Streaming.REQUEST_ANIM_DICT('your@dictionary')
+---end)
 ---```
 ---@param animDict integer|string Hash
 function Native_Streaming.REQUEST_ANIM_DICT(animDict) end
 
 ---REQUEST_CLIP_SET `0x857DFED91089EE4A`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Request clip set, from a server script**
----```lua
----RegisterCommand('requestclipset', function(player)
----    InvokeNative(player, 'REQUEST_CLIP_SET', 0 --[[ CLIP_SET ]])
----end, false)
----```
 ---@param clipSet integer int
 function Native_Streaming.REQUEST_CLIP_SET(clipSet) end
 
 ---REQUEST_COLLISION_AT_COORD `0x9D5FCC36F5C8DF0E`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Request collision at coord, from a server script**
+---**Request collision at a place**
 ---```lua
----RegisterCommand('requestcollisionatcoord', function(player)
----    InvokeNative(player, 'REQUEST_COLLISION_AT_COORD', { x = 215.0, y = -810.0, z = 30.7 })
----end, false)
+---Command.Register('collision', function(player)
+---    if not player then return end
+---    player.Native.Streaming.REQUEST_COLLISION_AT_COORD(Vector3(-990.0, -2700.0, 20.0))
+---end)
 ---```
 ---@param coords Vector3 Vector3
 function Native_Streaming.REQUEST_COLLISION_AT_COORD(coords) end
@@ -39718,31 +37832,23 @@ function Native_Streaming.REQUEST_IPL_HASH(iplKey) end
 
 ---REQUEST_MODEL `0x9DB903CF05D701C5`. Name known: xbox-abi-reviewed. [Reference](docs/natives/STREAMING.md)
 ---
----**Load a model by its name, from an in-game function**
+---**Request the airbus model in the player's game**
 ---```lua
----local LoadModel = InGameFunction(function(name)
----    if not IS_MODEL_VALID(name) then return false end
----    REQUEST_MODEL(name, false)
----    while not HAS_MODEL_LOADED(name) do Wait(0) end
----    return true
+---local loadModel = InGameFunction(function()
+---    Native.Streaming.REQUEST_MODEL('airbus', false)
+---    Thread.Wait(500)
+---    print('Asked for the model')
 ---end)
 ---
----RegisterCommand('loadairbus', function(player)
----    LoadModel:run(player, 'airbus')
----end, false)
+---Player.OnSpawned(function(player)
+---    loadModel:Run(player)
+---end)
 ---```
 ---@param modelKey integer|string Hash64
 ---@param unusedTrailingFlag boolean BOOL
 function Native_Streaming.REQUEST_MODEL(modelKey, unusedTrailingFlag) end
 
 ---REQUEST_NAMED_PTFX_ASSET `0x43F2B1700D4DCAC4`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
----
----**Request named ptfx asset, from a server script**
----```lua
----RegisterCommand('requestnamedptfxasset', function(player)
----    InvokeNative(player, 'REQUEST_NAMED_PTFX_ASSET', 'FX_NAME')
----end, false)
----```
 ---@param fxNameHash integer|string Hash
 function Native_Streaming.REQUEST_NAMED_PTFX_ASSET(fxNameHash) end
 
@@ -39756,25 +37862,24 @@ function Native_Streaming.SET_FAR_DRAW_VEHICLES(b0) end
 
 ---SET_FOCUS_ENTITY `0x70B42CF66AA5122A`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Set focus entity, from a server script**
+---**Focus streaming on the player's ped**
 ---```lua
----RegisterCommand('setfocusentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_FOCUS_ENTITY', ped)
----    end)
----end, false)
+---Command.Register('focusme', function(player)
+---    if not player then return end
+---    player.Native.Streaming.SET_FOCUS_ENTITY(player)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 function Native_Streaming.SET_FOCUS_ENTITY(entity) end
 
 ---SET_FOCUS_POS_AND_VEL `0x99BABF1DDA091077`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Set focus pos and vel, from a server script**
+---**Focus streaming on a place**
 ---```lua
----RegisterCommand('setfocusposandvel', function(player)
----    InvokeNative(player, 'SET_FOCUS_POS_AND_VEL', { x = 215.0, y = -810.0, z = 30.7 }, { x = 215.0, y = -810.0, z = 30.7 })
----end, false)
+---Command.Register('focuspos', function(player)
+---    if not player then return end
+---    player.Native.Streaming.SET_FOCUS_POS_AND_VEL(Vector3(-990.0, -2700.0, 20.0), Vector3(0.0, 0.0, 0.0))
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param offset Vector3 Vector3
@@ -39782,11 +37887,12 @@ function Native_Streaming.SET_FOCUS_POS_AND_VEL(coords, offset) end
 
 ---SET_HD_AREA `0x05CA34B247746FA5`. Name known: corroborated. [Reference](docs/natives/STREAMING.md)
 ---
----**Set hd area, from a server script**
+---**Make a place high detail**
 ---```lua
----RegisterCommand('sethdarea', function(player)
----    InvokeNative(player, 'SET_HD_AREA', { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----end, false)
+---Command.Register('hdarea', function(player)
+---    if not player then return end
+---    player.Native.Streaming.SET_HD_AREA(Vector3(-990.0, -2700.0, 20.0), 50.0)
+---end)
 ---```
 ---@param coords Vector3 Vector3
 ---@param radius number float
@@ -40355,13 +38461,6 @@ local Native_System = {}
 function Native_System.SETTIMERA(ref0) end
 
 ---SET_THIS_THREAD_PRIORITY `0x0D120D5EBD49A211`. Name known: corroborated. [Reference](docs/natives/SYSTEM.md)
----
----**Set this thread priority, from a server script**
----```lua
----RegisterCommand('setthisthreadpriority', function(player)
----    InvokeNative(player, 'SET_THIS_THREAD_PRIORITY', 1)
----end, false)
----```
 ---@param priority integer int
 function Native_System.SET_THIS_THREAD_PRIORITY(priority) end
 
@@ -40408,13 +38507,6 @@ function Native_Task.ADD_COVER_POINT(i0, vec1, f2, i3, i4, i5, b6) end
 function Native_Task.ADD_FLEE_TARGET_PED(ped, targetPed, p2) end
 
 ---ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES `0x48E9D1E42AFFD287`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Assisted movement set route properties, from a server script**
----```lua
----RegisterCommand('assistedmovementsetrouteproperties', function(player)
----    InvokeNative(player, 'ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES', 1, 1)
----end, false)
----```
 ---@param route integer int
 ---@param props integer int
 function Native_Task.ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES(route, props) end
@@ -40427,14 +38519,12 @@ function Native_Task.CAN_START_ITEM_INTERACTION(ped, ref1) end
 
 ---CLEAR_PED_SECONDARY_TASK `0x06DF28F8E8931309`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Clear ped secondary task, from a server script**
+---**Clear the secondary task of the player**
 ---```lua
----RegisterCommand('clearpedsecondarytask', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PED_SECONDARY_TASK', ped)
----    end)
----end, false)
+---Command.Register('clearpedsecondarytas', function(player, args)
+---    if not player then return end
+---    player.Native.Task.CLEAR_PED_SECONDARY_TASK(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.CLEAR_PED_SECONDARY_TASK(ped) end
@@ -40453,22 +38543,27 @@ function Native_Task.CLEAR_PED_TASKS_IMMEDIATELY(ped, p1, resetCrouch) end
 
 ---CLEAR_SEQUENCE_TASK `0x63B77273C7BEBDD1`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Clear sequence task, from a server script**
+---**Clear a task sequence**
 ---```lua
----RegisterCommand('clearsequencetask', function(player)
----    InvokeNative(player, 'CLEAR_SEQUENCE_TASK', NativeOut('int'))
----end, false)
+---Command.Register('clearsequencetask', function(player, args)
+---    if not player then return end
+---    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+---    print(sequence)
+---    player.Native.Task.CLEAR_SEQUENCE_TASK(Native.Out('int'))
+---end)
 ---```
 ---@param taskSequenceId romevi.native.Out int*
 function Native_Task.CLEAR_SEQUENCE_TASK(taskSequenceId) end
 
 ---CLOSE_SEQUENCE_TASK `0x619C9F34C618D436`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Close sequence task, from a server script**
+---**Close a task sequence**
 ---```lua
----RegisterCommand('closesequencetask', function(player)
----    InvokeNative(player, 'CLOSE_SEQUENCE_TASK', 0)
----end, false)
+---Command.Register('closesequencetask', function(player, args)
+---    if not player then return end
+---    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+---    player.Native.Task.CLOSE_SEQUENCE_TASK(sequence)
+---end)
 ---```
 ---@param taskSequenceId integer int
 function Native_Task.CLOSE_SEQUENCE_TASK(taskSequenceId) end
@@ -40498,14 +38593,12 @@ function Native_Task.CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY(entity0, enti
 
 ---CUFF_PED `0x69182E8B867EFC85`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Cuff ped, from a server script**
+---**Cuff the player**
 ---```lua
----RegisterCommand('cuffped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CUFF_PED', ped)
----    end)
----end, false)
+---Command.Register('cuffped', function(player, args)
+---    if not player then return end
+---    player.Native.Task.CUFF_PED(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.CUFF_PED(ped) end
@@ -40542,16 +38635,14 @@ function Native_Task.FIND_SCENARIO_OF_TYPE_HASH(vec0, scenarioType, distance, p5
 
 ---GET_ACTIVE_VEHICLE_MISSION_TYPE `0x1A12B354ACB51459`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get active vehicle mission type, from a server script**
+---**Print the mission type of the vehicle the player sits in**
 ---```lua
----RegisterCommand('getactivevehiclemissiontype', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_ACTIVE_VEHICLE_MISSION_TYPE', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('getactivevehiclemiss', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Task.GET_ACTIVE_VEHICLE_MISSION_TYPE(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # Hash
@@ -40559,15 +38650,12 @@ function Native_Task.GET_ACTIVE_VEHICLE_MISSION_TYPE(vehicle) end
 
 ---GET_IS_CARRIABLE_ENTITY `0xBC363069F33018D4`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get is carriable entity, from a server script**
+---**Print whether the player is a carriable entity**
 ---```lua
----RegisterCommand('getiscarriableentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_IS_CARRIABLE_ENTITY', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getiscarriableentity', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_IS_CARRIABLE_ENTITY(player))
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@return boolean # BOOL
@@ -40579,33 +38667,12 @@ function Native_Task.GET_IS_CARRIABLE_ENTITY(entity) end
 function Native_Task.GET_IS_PED_AIMING_IN_THE_AIR(ped0) end
 
 ---GET_IS_TASK_ACTIVE `0x3855BEAA4F89FCCE`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Get is task active, from a server script**
----```lua
----RegisterCommand('getistaskactive', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_IS_TASK_ACTIVE', ped, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param taskType integer int
 ---@return boolean # BOOL
 function Native_Task.GET_IS_TASK_ACTIVE(ped, taskType) end
 
 ---GET_IS_WAYPOINT_RECORDING_LOADED `0x5FF9C3A234B17417`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Get is waypoint recording loaded, from a server script**
----```lua
----RegisterCommand('getiswaypointrecordingloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_IS_WAYPOINT_RECORDING_LOADED', 0 --[[ NAME ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param name integer int
 ---@return boolean # BOOL
 function Native_Task.GET_IS_WAYPOINT_RECORDING_LOADED(name) end
@@ -40624,32 +38691,18 @@ function Native_Task.GET_ITEM_INTERACTION_PROMPT_PROGRESS(ped0, b1) end
 
 ---GET_ITEM_INTERACTION_STATE `0x390A1492955C235D`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get item interaction state, from a server script**
+---**Print the item interaction state of the player**
 ---```lua
----RegisterCommand('getiteminteractionstate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_ITEM_INTERACTION_STATE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getiteminteractionst', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_ITEM_INTERACTION_STATE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
 function Native_Task.GET_ITEM_INTERACTION_STATE(ped) end
 
 ---GET_NAVMESH_ROUTE_DISTANCE_REMAINING `0x238B29D2390A3F43`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Get navmesh route distance remaining, from a server script**
----```lua
----RegisterCommand('getnavmeshroutedistanceremaining', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_NAVMESH_ROUTE_DISTANCE_REMAINING', ped, NativeOut('vector3'), NativeOut('bool'))
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param distanceRemaining romevi.native.Out Vector3*
 ---@param isPathReady romevi.native.Out BOOL*
@@ -40658,15 +38711,12 @@ function Native_Task.GET_NAVMESH_ROUTE_DISTANCE_REMAINING(ped, distanceRemaining
 
 ---GET_NAVMESH_ROUTE_RESULT `0xC7D5F0579CD17CE0`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get navmesh route result, from a server script**
+---**Print the navmesh route result of the player**
 ---```lua
----RegisterCommand('getnavmeshrouteresult', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_NAVMESH_ROUTE_RESULT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getnavmeshrouteresul', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_NAVMESH_ROUTE_RESULT(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -40674,15 +38724,12 @@ function Native_Task.GET_NAVMESH_ROUTE_RESULT(ped) end
 
 ---GET_PED_DESIRED_MOVE_BLEND_RATIO `0x357AEC127AE82B59`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get ped desired move blend ratio, from a server script**
+---**Print the desired move blend ratio of the player**
 ---```lua
----RegisterCommand('getpeddesiredmoveblendratio', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_DESIRED_MOVE_BLEND_RATIO', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getpeddesiredmoveble', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_PED_DESIRED_MOVE_BLEND_RATIO(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return number # float
@@ -40690,15 +38737,12 @@ function Native_Task.GET_PED_DESIRED_MOVE_BLEND_RATIO(ped) end
 
 ---GET_PED_WAYPOINT_PROGRESS `0xAFFE1F6BD8DF5558`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get ped waypoint progress, from a server script**
+---**Print how far the player is along a waypoint recording**
 ---```lua
----RegisterCommand('getpedwaypointprogress', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_PED_WAYPOINT_PROGRESS', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getpedwaypointprogre', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_PED_WAYPOINT_PROGRESS(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -40712,33 +38756,11 @@ function Native_Task.GET_PED_WAYPOINT_PROGRESS(ped) end
 function Native_Task.GET_SCENARIO_POINTS_IN_AREA(pos, radius, scenariosInRadius) end
 
 ---GET_SCRIPTED_COVER_POINT_COORDS `0x03D5C17AA6B5EFD7`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Get scripted cover point coords, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function GetScriptedCoverPointCoords(player, handle)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_SCRIPTED_COVER_POINT_COORDS', handle)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
----```
 ---@param coverpoint integer ScrHandle
 ---@return Vector3 # Vector3
 function Native_Task.GET_SCRIPTED_COVER_POINT_COORDS(coverpoint) end
 
 ---GET_SCRIPT_TASK_STATUS `0x79CD772A880E4147`. Name known: traced. [Reference](docs/natives/TASK.md)
----
----**Get script task status, from a server script**
----```lua
----RegisterCommand('getscripttaskstatus', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_SCRIPT_TASK_STATUS', ped, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param taskId integer int
 ---@return integer # int
@@ -40746,15 +38768,12 @@ function Native_Task.GET_SCRIPT_TASK_STATUS(ped, taskId) end
 
 ---GET_SEQUENCE_PROGRESS `0x01E1CACCFF56FEF3`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get sequence progress, from a server script**
+---**Print the sequence progress of the player**
 ---```lua
----RegisterCommand('getsequenceprogress', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_SEQUENCE_PROGRESS', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('getsequenceprogress', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.GET_SEQUENCE_PROGRESS(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -40762,16 +38781,14 @@ function Native_Task.GET_SEQUENCE_PROGRESS(ped) end
 
 ---GET_VEHICLE_WAYPOINT_PROGRESS `0x03991EA667DB3007`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get vehicle waypoint progress, from a server script**
+---**Print the waypoint progress of the vehicle the player sits in**
 ---```lua
----RegisterCommand('getvehiclewaypointprogress', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_WAYPOINT_PROGRESS', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('getvehiclewaypointpr', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_PROGRESS(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # int
@@ -40779,32 +38796,20 @@ function Native_Task.GET_VEHICLE_WAYPOINT_PROGRESS(vehicle) end
 
 ---GET_VEHICLE_WAYPOINT_TARGET_POINT `0x7461A442BE949D53`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Get vehicle waypoint target point, from a server script**
+---**Print the waypoint target point of the vehicle the player sits in**
 ---```lua
----RegisterCommand('getvehiclewaypointtargetpoint', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_WAYPOINT_TARGET_POINT', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('getvehiclewaypointta', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_TARGET_POINT(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # int
 function Native_Task.GET_VEHICLE_WAYPOINT_TARGET_POINT(vehicle) end
 
 ---GET_WAYPOINT_DISTANCE_ALONG_ROUTE `0x789C1B685A4896FA`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Get waypoint distance along route, from a server script**
----```lua
----RegisterCommand('getwaypointdistancealongroute', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_WAYPOINT_DISTANCE_ALONG_ROUTE', 0 --[[ NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param name integer int
 ---@param point integer int
 ---@return number # float
@@ -40812,14 +38817,12 @@ function Native_Task.GET_WAYPOINT_DISTANCE_ALONG_ROUTE(name, point) end
 
 ---IS_MOVE_BLEND_RATIO_RUNNING `0xFE6656C62B279C93`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is move blend ratio running, from a server script**
+---**Print whether a move blend ratio of 2.0 is running**
 ---```lua
----RegisterCommand('ismoveblendratiorunning', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_MOVE_BLEND_RATIO_RUNNING', 2.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('ismoveblendratiorunn', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_RUNNING(2.0))
+---end)
 ---```
 ---@param moveBlendRatio number float
 ---@return boolean # BOOL
@@ -40827,14 +38830,12 @@ function Native_Task.IS_MOVE_BLEND_RATIO_RUNNING(moveBlendRatio) end
 
 ---IS_MOVE_BLEND_RATIO_SPRINTING `0x0567EB1DDB5D528B`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is move blend ratio sprinting, from a server script**
+---**Print whether a move blend ratio of 3.0 is sprinting**
 ---```lua
----RegisterCommand('ismoveblendratiosprinting', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_MOVE_BLEND_RATIO_SPRINTING', 2.0)
----        print(result)
----    end)
----end, false)
+---Command.Register('ismoveblendratiospri', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_SPRINTING(3.0))
+---end)
 ---```
 ---@param moveBlendRatio number float
 ---@return boolean # BOOL
@@ -40842,15 +38843,12 @@ function Native_Task.IS_MOVE_BLEND_RATIO_SPRINTING(moveBlendRatio) end
 
 ---IS_PED_ACTIVE_IN_SCENARIO `0x7D37D33C55ECA06B`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped active in scenario, from a server script**
+---**Print whether the player is active in a scenario**
 ---```lua
----RegisterCommand('ispedactiveinscenario', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_ACTIVE_IN_SCENARIO', ped, true)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedactiveinscenari', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_ACTIVE_IN_SCENARIO(player, true))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param scenario boolean BOOL
@@ -40859,15 +38857,12 @@ function Native_Task.IS_PED_ACTIVE_IN_SCENARIO(ped, scenario) end
 
 ---IS_PED_BEING_ARRESTED `0xBA0129776F5F60C5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped being arrested, from a server script**
+---**Print whether the player is being arrested**
 ---```lua
----RegisterCommand('ispedbeingarrested', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_BEING_ARRESTED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedbeingarrested', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_BEING_ARRESTED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # int
@@ -40880,15 +38875,12 @@ function Native_Task.IS_PED_BEING_HOGTIED(ped0) end
 
 ---IS_PED_CUFFED `0x436EF97A8B1AA64C`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped cuffed, from a server script**
+---**Print whether the player is cuffed**
 ---```lua
----RegisterCommand('ispedcuffed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_CUFFED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedcuffed', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_CUFFED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40902,15 +38894,12 @@ function Native_Task.IS_PED_EXITING_SCENARIO(ped, p1) end
 
 ---IS_PED_GETTING_UP `0x0D0FF113D58B1E2A`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped getting up, from a server script**
+---**Print whether the player is getting up**
 ---```lua
----RegisterCommand('ispedgettingup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_GETTING_UP', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedgettingup', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_GETTING_UP(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40918,15 +38907,12 @@ function Native_Task.IS_PED_GETTING_UP(ped) end
 
 ---IS_PED_IN_WRITHE `0xD91829BF21492ADE`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped in writhe, from a server script**
+---**Print whether the player is in writhe**
 ---```lua
----RegisterCommand('ispedinwrithe', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_IN_WRITHE', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedinwrithe', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_IN_WRITHE(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40934,15 +38920,12 @@ function Native_Task.IS_PED_IN_WRITHE(ped) end
 
 ---IS_PED_RUNNING `0xE890D75D3AD79003`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped running, from a server script**
+---**Print whether the player is running**
 ---```lua
----RegisterCommand('ispedrunning', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_RUNNING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedrunning', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_RUNNING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40956,15 +38939,12 @@ function Native_Task.IS_PED_RUNNING_TASK_ITEM_INTERACTION(ped, b1) end
 
 ---IS_PED_SPRINTING `0xD3F03E97A81BA832`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped sprinting, from a server script**
+---**Print whether the player is sprinting**
 ---```lua
----RegisterCommand('ispedsprinting', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_SPRINTING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedsprinting', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_SPRINTING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40972,15 +38952,12 @@ function Native_Task.IS_PED_SPRINTING(ped) end
 
 ---IS_PED_STILL `0x1070FE7F53D6DAC1`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped still, from a server script**
+---**Print whether the player is standing still**
 ---```lua
----RegisterCommand('ispedstill', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_STILL', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedstill', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_STILL(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -40988,15 +38965,12 @@ function Native_Task.IS_PED_STILL(ped) end
 
 ---IS_PED_STRAFING `0xD21B81F61BA480DD`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped strafing, from a server script**
+---**Print whether the player is strafing**
 ---```lua
----RegisterCommand('ispedstrafing', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_STRAFING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedstrafing', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_STRAFING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -41004,32 +38978,18 @@ function Native_Task.IS_PED_STRAFING(ped) end
 
 ---IS_PED_WALKING `0xD464F8E521B3E7B4`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Is ped walking, from a server script**
+---**Print whether the player is walking**
 ---```lua
----RegisterCommand('ispedwalking', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_WALKING', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ispedwalking', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.IS_PED_WALKING(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
 function Native_Task.IS_PED_WALKING(ped) end
 
 ---IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED `0xC23A649B1FC4C0D2`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Is waypoint playback going on for ped, from a server script**
----```lua
----RegisterCommand('iswaypointplaybackgoingonforped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED', ped, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param waypointRecording integer int
 ---@return boolean # BOOL
@@ -41043,38 +39003,37 @@ function Native_Task.IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_VEHICLE(p0, p1) end
 
 ---MAKE_OBJECT_NOT_CARRIABLE `0xD6F67CB29840312D`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Make object not carriable, from a server script**
+---**Make the player no longer carriable**
 ---```lua
------ object: handle an earlier native gave this player
----local function MakeObjectNotCarriable(player, object)
----    InvokeNative(player, 'MAKE_OBJECT_NOT_CARRIABLE', object)
----end
+---Command.Register('makeobjectnotcarriab', function(player, args)
+---    if not player then return end
+---    player.Native.Task.MAKE_OBJECT_NOT_CARRIABLE(player)
+---end)
 ---```
 ---@param object romevi.native.Entity Object
 function Native_Task.MAKE_OBJECT_NOT_CARRIABLE(object) end
 
 ---OPEN_SEQUENCE_TASK `0xD9461ED4177AB5BC`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Open sequence task, from a server script**
+---**Open a task sequence**
 ---```lua
----RegisterCommand('opensequencetask', function(player)
----    InvokeNative(player, 'OPEN_SEQUENCE_TASK', NativeOut('int'))
----end, false)
+---Command.Register('opensequencetask', function(player, args)
+---    if not player then return end
+---    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+---    print(sequence)
+---end)
 ---```
 ---@param taskSequenceId romevi.native.Out int*
 function Native_Task.OPEN_SEQUENCE_TASK(taskSequenceId) end
 
 ---PED_HAS_USE_SCENARIO_TASK `0x37863328D6A1C331`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Ped has use scenario task, from a server script**
+---**Print whether the player has a use scenario task**
 ---```lua
----RegisterCommand('pedhasusescenariotask', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'PED_HAS_USE_SCENARIO_TASK', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('pedhasusescenariotas', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Task.PED_HAS_USE_SCENARIO_TASK(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -41086,36 +39045,14 @@ function Native_Task.PED_HAS_USE_SCENARIO_TASK(ped) end
 function Native_Task.PLAY_ENTITY_SCRIPTED_ANIM(entity, args) end
 
 ---REMOVE_COVER_POINT `0xC276E8EA51D7836D`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Remove cover point, from a server script**
----```lua
------ handle: handle an earlier native gave this player
----local function RemoveCoverPoint(player, handle)
----    InvokeNative(player, 'REMOVE_COVER_POINT', handle)
----end
----```
 ---@param coverpoint integer ScrHandle
 function Native_Task.REMOVE_COVER_POINT(coverpoint) end
 
 ---REMOVE_WAYPOINT_RECORDING `0x5E3DA23700E474B5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Remove waypoint recording, from a server script**
----```lua
----RegisterCommand('removewaypointrecording', function(player)
----    InvokeNative(player, 'REMOVE_WAYPOINT_RECORDING', 0 --[[ NAME ]])
----end, false)
----```
 ---@param name integer int
 function Native_Task.REMOVE_WAYPOINT_RECORDING(name) end
 
 ---REQUEST_WAYPOINT_RECORDING `0x4D84A86D611049D1`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Request waypoint recording, from a server script**
----```lua
----RegisterCommand('requestwaypointrecording', function(player)
----    InvokeNative(player, 'REQUEST_WAYPOINT_RECORDING', 0 --[[ NAME ]])
----end, false)
----```
 ---@param name integer int
 function Native_Task.REQUEST_WAYPOINT_RECORDING(name) end
 
@@ -41139,44 +39076,30 @@ function Native_Task.SET_COVER_TASK_TARGET(any0, any1, any2, any3, any4, any5, a
 
 ---SET_DRIVE_TASK_CRUISE_SPEED `0x82CE26F7A3647B42`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set drive task cruise speed, from a server script**
+---**Set the drive task cruise speed of the player to 20.0**
 ---```lua
----RegisterCommand('setdrivetaskcruisespeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVE_TASK_CRUISE_SPEED', ped, 20.0)
----    end)
----end, false)
+---Command.Register('setdrivetaskcruisesp', function(player, args)
+---    if not player then return end
+---    player.Native.Task.SET_DRIVE_TASK_CRUISE_SPEED(player, 20.0)
+---end)
 ---```
 ---@param driver romevi.native.Entity Ped
 ---@param cruiseSpeed number float
 function Native_Task.SET_DRIVE_TASK_CRUISE_SPEED(driver, cruiseSpeed) end
 
 ---SET_DRIVE_TASK_DRIVING_STYLE `0x827750982531E41C`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Set drive task driving style, from a server script**
----```lua
----RegisterCommand('setdrivetaskdrivingstyle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVE_TASK_DRIVING_STYLE', ped, 'DRIVING_STYLE')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param drivingStyle integer|string Hash
 function Native_Task.SET_DRIVE_TASK_DRIVING_STYLE(ped, drivingStyle) end
 
 ---SET_DRIVE_TASK_MAX_CRUISE_SPEED `0x460F48B9BFB5A556`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set drive task max cruise speed, from a server script**
+---**Set the drive task max cruise speed of the player to 30.0**
 ---```lua
----RegisterCommand('setdrivetaskmaxcruisespeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_DRIVE_TASK_MAX_CRUISE_SPEED', ped, 1.0)
----    end)
----end, false)
+---Command.Register('setdrivetaskmaxcruis', function(player, args)
+---    if not player then return end
+---    player.Native.Task.SET_DRIVE_TASK_MAX_CRUISE_SPEED(player, 30.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param maxCruiseSpeed number float
@@ -41193,15 +39116,14 @@ function Native_Task.SET_FLEEING_VEHICLES_USE_SWITCHED_OFF_NODES(b0) end
 
 ---SET_MOUNTED_WEAPON_TARGET `0xD392D44633276DE6`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set mounted weapon target, from a server script**
+---**Aim the mounted weapon of the player at a position**
 ---```lua
----RegisterCommand('setmountedweapontarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_MOUNTED_WEAPON_TARGET', ped, ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 })
----    end)
----end, false)
+---Command.Register('setmountedweapontarg', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Task.SET_MOUNTED_WEAPON_TARGET(player, nil, vehicle, Vector3(-990.0, -2700.0, 20.0))
+---end)
 ---```
 ---@param shootingPed romevi.native.Entity Ped
 ---@param targetPed romevi.native.Entity Ped
@@ -41216,14 +39138,12 @@ function Native_Task.SET_NEXT_DESIRED_MOVE_STATE(vehicle0, nextMoveState) end
 
 ---SET_PED_DESIRED_MOVE_BLEND_RATIO `0x8E96ED3AE167D537`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set ped desired move blend ratio, from a server script**
+---**Make the player walk by setting the move blend ratio to 1.0**
 ---```lua
----RegisterCommand('setpeddesiredmoveblendratio', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_PED_DESIRED_MOVE_BLEND_RATIO', ped, 1.0)
----    end)
----end, false)
+---Command.Register('setpeddesiredmoveble', function(player, args)
+---    if not player then return end
+---    player.Native.Task.SET_PED_DESIRED_MOVE_BLEND_RATIO(player, 1.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param newMoveBlendRatio number float
@@ -41235,27 +39155,19 @@ function Native_Task.SET_RADAR_ZOOM(i0) end
 
 ---SET_SEQUENCE_TO_REPEAT `0x5BE1B518A738F30C`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set sequence to repeat, from a server script**
+---**Make a task sequence repeat**
 ---```lua
----RegisterCommand('setsequencetorepeat', function(player)
----    InvokeNative(player, 'SET_SEQUENCE_TO_REPEAT', 0, 1)
----end, false)
+---Command.Register('setsequencetorepeat', function(player, args)
+---    if not player then return end
+---    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+---    player.Native.Task.SET_SEQUENCE_TO_REPEAT(sequence, true)
+---end)
 ---```
 ---@param taskSequenceId integer int
 ---@param repeatMode integer int
 function Native_Task.SET_SEQUENCE_TO_REPEAT(taskSequenceId, repeatMode) end
 
 ---SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG `0xC9F2CE183399A553`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Set task vehicle chase behavior flag, from a server script**
----```lua
----RegisterCommand('settaskvehiclechasebehaviorflag', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG', ped, 0, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@param set boolean BOOL
@@ -41263,14 +39175,12 @@ function Native_Task.SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG(ped, flag, set) end
 
 ---SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE `0x5341B1229C649BD0`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Set task vehicle chase ideal pursuit distance, from a server script**
+---**Set the ideal pursuit distance of the player to 10.0**
 ---```lua
----RegisterCommand('settaskvehiclechaseidealpursuitdistance', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE', ped, 1.0)
----    end)
----end, false)
+---Command.Register('settaskvehiclechasei', function(player, args)
+---    if not player then return end
+---    player.Native.Task.SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE(player, 10.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param distance number float
@@ -41283,14 +39193,12 @@ function Native_Task.SET_TEAM_CARRIABLE_ENTITY(ped0, i1) end
 
 ---STOP_ANIM_PLAYBACK `0x2DC73A2E11F7366D`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Stop anim playback, from a server script**
+---**Stop the animation playback of the player**
 ---```lua
----RegisterCommand('stopanimplayback', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'STOP_ANIM_PLAYBACK', ped, 1, true)
----    end)
----end, false)
+---Command.Register('stopanimplayback', function(player, args)
+---    if not player then return end
+---    player.Native.Task.STOP_ANIM_PLAYBACK(player, 0, false)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param priority integer int
@@ -41298,16 +39206,6 @@ function Native_Task.SET_TEAM_CARRIABLE_ENTITY(ped0, i1) end
 function Native_Task.STOP_ANIM_PLAYBACK(entity, priority, secondary) end
 
 ---STOP_ANIM_TASK `0x2BF15FF56800C95E`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Stop anim task, from a server script**
----```lua
----RegisterCommand('stopanimtask', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'STOP_ANIM_TASK', ped, 1, 1, 1.0)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param animDictionary integer int
 ---@param animationName integer int
@@ -41320,14 +39218,12 @@ function Native_Task.SWAP_REINS_FOR_PEDS(ped0) end
 
 ---TASK_ACHIEVE_HEADING `0x6780E0C26C46C5C8`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task achieve heading, from a server script**
+---**Turn the player to face heading 90.0**
 ---```lua
----RegisterCommand('taskachieveheading', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_ACHIEVE_HEADING', ped, 90.0, 5000)
----    end)
----end, false)
+---Command.Register('taskachieveheading', function(player, args)
+---    if not player then return end
+---    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param heading number float
@@ -41350,14 +39246,14 @@ function Native_Task.TASK_ANIMAL_UNALERTED(ped, p1, p2, p3, p4) end
 
 ---TASK_ARREST_PED `0xE87A8D4E0C465875`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task arrest ped, from a server script**
+---**Make the player arrest another player named in the command**
 ---```lua
----RegisterCommand('taskarrestped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_ARREST_PED', ped, ped)
----    end)
----end, false)
+---Command.Register('taskarrestped', function(player, args)
+---    if not player then return end
+---    local target = Player.Get(args[1])
+---    if not target then return end
+---    player.Native.Task.TASK_ARREST_PED(player, target)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param target romevi.native.Entity Ped
@@ -41370,17 +39266,6 @@ function Native_Task.TASK_ARREST_PED(ped, target) end
 function Native_Task.TASK_BARK(ped, barkAtTarget, b2) end
 
 ---TASK_BOAT_MISSION `0xED8319C0EA379FEC`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task boat mission, from a server script**
----```lua
----RegisterCommand('taskboatmission', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_BOAT_MISSION', ped, vehicle, vehicle, ped, { x = 215.0, y = -810.0, z = 30.7 }, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 1)
----    end)
----end, false)
----```
 ---@param pedDriver romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param targetVehicle romevi.native.Entity Vehicle
@@ -41394,16 +39279,6 @@ function Native_Task.TASK_BARK(ped, barkAtTarget, b2) end
 function Native_Task.TASK_BOAT_MISSION(pedDriver, vehicle, targetVehicle, targetPed, coords, mission, maxSpeed, drivingStyle, targetReached, boatFlags) end
 
 ---TASK_CARRIABLE `0x0CA3380A0F4B08A6`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task carriable, from a server script**
----```lua
----RegisterCommand('taskcarriable', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_CARRIABLE', ped, 'CARRY_CONFIG', ped, 0 --[[ CARRIABLE_SLOT ]], 0)
----    end)
----end, false)
----```
 ---@param entity romevi.native.Entity Entity
 ---@param carryConfig integer|string Hash
 ---@param carrier romevi.native.Entity Ped
@@ -41413,42 +39288,36 @@ function Native_Task.TASK_CARRIABLE(entity, carryConfig, carrier, carriableSlot,
 
 ---TASK_CLEAR_DEFENSIVE_AREA `0xCE2E6E826A593B95`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task clear defensive area, from a server script**
+---**Clear the defensive area of the player**
 ---```lua
----RegisterCommand('taskcleardefensivearea', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_CLEAR_DEFENSIVE_AREA', ped)
----    end)
----end, false)
+---Command.Register('taskcleardefensivear', function(player, args)
+---    if not player then return end
+---    player.Native.Task.TASK_CLEAR_DEFENSIVE_AREA(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.TASK_CLEAR_DEFENSIVE_AREA(ped) end
 
 ---TASK_CLEAR_LOOK_AT `0x4E646976F07FB0E2`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task clear look at, from a server script**
+---**Stop the player looking at anything**
 ---```lua
----RegisterCommand('taskclearlookat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_CLEAR_LOOK_AT', ped)
----    end)
----end, false)
+---Command.Register('taskclearlookat', function(player, args)
+---    if not player then return end
+---    player.Native.Task.TASK_CLEAR_LOOK_AT(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.TASK_CLEAR_LOOK_AT(ped) end
 
 ---TASK_CLIMB `0xBCAEED0E7626033D`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task climb, from a server script**
+---**Make the player climb**
 ---```lua
----RegisterCommand('taskclimb', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_CLIMB', ped, true)
----    end)
----end, false)
+---Command.Register('taskclimb', function(player, args)
+---    if not player then return end
+---    player.Native.Task.TASK_CLIMB(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param usePlayerLaunchForce boolean BOOL
@@ -41524,17 +39393,6 @@ function Native_Task.TASK_CONFRONT(targetPed, p2) end
 function Native_Task.TASK_COWER(ped, duration, pedToCowerFrom, p3) end
 
 ---TASK_DRIVE_BY `0xD88C5E8ED0750F17`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task drive by, from a server script**
----```lua
----RegisterCommand('taskdriveby', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_DRIVE_BY', ped, ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 1.0, 1, true, 'FIRING_PATTERN')
----    end)
----end, false)
----```
 ---@param driverPed romevi.native.Entity Ped
 ---@param targetPed romevi.native.Entity Ped
 ---@param targetVehicle romevi.native.Entity Vehicle
@@ -41558,15 +39416,12 @@ function Native_Task.TASK_ENTER_ANIM_SCENE(ped, animScene) end
 
 ---TASK_ENTER_VEHICLE `0xB92F63573DF1AF55`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----**Task enter vehicle, from a server script**
+---**Make the player walk to a new vehicle and get in as its driver**
 ---```lua
----RegisterCommand('taskentervehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_ENTER_VEHICLE', ped, vehicle, 5000, 0, 10.0, 0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition() + Vector3(5.0, 0.0, 0.0))
+---    player.Native.Task.TASK_ENTER_VEHICLE(player, vehicle, 10000, -1, 1.0, 0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
@@ -41627,14 +39482,12 @@ function Native_Task.TASK_FLYING_CIRCLE(ped, p3, vec2, p5, p6) end
 
 ---TASK_FLY_AWAY `0xA5C3D6831795AC84`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task fly away, from a server script**
+---**Make a guard fly away from the player**
 ---```lua
----RegisterCommand('taskflyaway', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_FLY_AWAY', ped, ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_FLY_AWAY(guard, player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param fleeFromTarget romevi.native.Entity Ped
@@ -41677,14 +39530,11 @@ function Native_Task.TASK_FOLLOW_ENTITY_WHILE_AIMING_AT_ENTITY(ped0, entity1, en
 
 ---TASK_FOLLOW_NAV_MESH_TO_COORD `0xB1BB46ECEA2C5862`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task follow nav mesh to coord, from a server script**
+---**Send the player along the nav mesh facing north**
 ---```lua
----RegisterCommand('taskfollownavmeshtocoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_FOLLOW_NAV_MESH_TO_COORD', ped, 1.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, 0.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param targetHeading number float
@@ -41740,16 +39590,6 @@ function Native_Task.TASK_FOLLOW_TO_OFFSET_OF_ENTITY(ped, entity, offset, moveme
 function Native_Task.TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED(ped, any1, any2, any3, any4, ref5, any6, any7, any8, ref9, any10, any11, p1) end
 
 ---TASK_FORCE_MOTION_STATE `0x0010E854B0FA91E5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task force motion state, from a server script**
----```lua
----RegisterCommand('taskforcemotionstate', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_FORCE_MOTION_STATE', ped, false --[[ STATE ]], true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param state integer|string Hash
 ---@param forceRestart boolean BOOL
@@ -41812,16 +39652,6 @@ function Native_Task.TASK_GO_STRAIGHT_TO_COORD(ped, x, y, z, moveBlendSpeedY, re
 function Native_Task.TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY(ped, entity, coords, moveBlendRatio, i4, time) end
 
 ---TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD `0xE14CCE035AAAB87F`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task go to coord and aim at hated entities near coord, from a server script**
----```lua
----RegisterCommand('taskgotocoordandaimathatedentitiesnearcoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD', ped, { x = 215.0, y = -810.0, z = 30.7 }, { x = 215.0, y = -810.0, z = 30.7 }, 1.0, 20.0, 1, 1, 'FIRING_PATTERN')
----    end)
----end, false)
----```
 ---@param pedHandle romevi.native.Entity Ped
 ---@param goToLocation Vector3 Vector3
 ---@param focusLocation Vector3 Vector3
@@ -41843,17 +39673,6 @@ function Native_Task.TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD(pedHa
 function Native_Task.TASK_GO_TO_COORD_ANY_MEANS(ped, coords, speed, entity, p6, walkingStyle, p8) end
 
 ---TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS `0x3024E436E22BA061`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task go to coord any means extra params, from a server script**
----```lua
----RegisterCommand('taskgotocoordanymeansextraparams', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS', ped, { x = 215.0, y = -810.0, z = 30.7 }, 2.0, vehicle, true, 0.0 --[[ DRIVING_FLAGS ]], 1.0, 1.0, 1.0, 1, 1.0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
 ---@param moveBlendRatio number float
@@ -41909,14 +39728,12 @@ function Native_Task.TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY(entity0, vec1, enti
 
 ---TASK_GO_TO_ENTITY `0x14F2E77D95F8EDBA`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task go to entity, from a server script**
+---**Make a guard walk to the player**
 ---```lua
----RegisterCommand('taskgotoentity', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_GO_TO_ENTITY', ped, ped, 2000, 2.0, 1.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_GO_TO_ENTITY(guard, player, 10000, 1.0, 2.0)
+---end)
 ---```
 ---@param entity romevi.native.Entity Entity
 ---@param target romevi.native.Entity Entity
@@ -41926,16 +39743,6 @@ function Native_Task.TASK_GO_TO_COORD_WHILE_AIMING_AT_ENTITY(entity0, vec1, enti
 function Native_Task.TASK_GO_TO_ENTITY(entity, target, duration, moveBlendRatio, slowDownDistance) end
 
 ---TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD `0x48C6231AFB8FE7CD`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task go to entity while aiming at coord, from a server script**
----```lua
----RegisterCommand('taskgotoentitywhileaimingatcoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD', ped, ped, { x = 215.0, y = -810.0, z = 30.7 }, 1.0, 1.0, 1, 1, 'FIRING_PATTERN')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param entity romevi.native.Entity Entity
 ---@param aim Vector3 Vector3
@@ -41964,14 +39771,12 @@ function Native_Task.TASK_GRAPPLE(p6) end
 
 ---TASK_GUARD_ASSIGNED_DEFENSIVE_AREA `0x420677642D5DF811`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task guard assigned defensive area, from a server script**
+---**Make a guard defend a spot**
 ---```lua
----RegisterCommand('taskguardassigneddefensivearea', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_GUARD_ASSIGNED_DEFENSIVE_AREA', ped, { x = 215.0, y = -810.0, z = 30.7 }, 90.0, 10.0, 1)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(guard, Vector3(-990.0, -2700.0, 20.0), 90.0, 10.0, 60000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -41982,14 +39787,12 @@ function Native_Task.TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(ped, coords, heading, ma
 
 ---TASK_GUARD_CURRENT_POSITION `0x8D1C034BB5A75B85`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task guard current position, from a server script**
+---**Make a guard hold where it stands**
 ---```lua
----RegisterCommand('taskguardcurrentposition', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_GUARD_CURRENT_POSITION', ped, 10.0, 1.0, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_GUARD_CURRENT_POSITION(guard, 10.0, 5.0, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param maxPatrolProximity number float
@@ -41999,14 +39802,12 @@ function Native_Task.TASK_GUARD_CURRENT_POSITION(ped, maxPatrolProximity, defens
 
 ---TASK_HANDS_UP `0x865806EF0D154CE6`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task hands up, from a server script**
+---**Make a guard raise their hands at the player for 5 seconds**
 ---```lua
----RegisterCommand('taskhandsup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_HANDS_UP', ped, 2000, ped, 1, 0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_HANDS_UP(guard, 5000, player, 1000, 0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param duration integer int
@@ -42016,16 +39817,6 @@ function Native_Task.TASK_GUARD_CURRENT_POSITION(ped, maxPatrolProximity, defens
 function Native_Task.TASK_HANDS_UP(ped, duration, facingPed, timeToFacePed, flags) end
 
 ---TASK_HELI_CHASE `0xC72F525F537C4E24`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task heli chase, from a server script**
----```lua
----RegisterCommand('taskhelichase', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_HELI_CHASE', ped, ped, { x = 215.0, y = -810.0, z = 30.7 })
----    end)
----end, false)
----```
 ---@param pilot romevi.native.Entity Ped
 ---@param entityToFollow romevi.native.Entity Entity
 ---@param coords Vector3 Vector3
@@ -42057,14 +39848,11 @@ function Native_Task.TASK_INVESTIGATE(ped, vec1, p4, p5) end
 
 ---TASK_JUMP `0xFB1F984EF51BF79E`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task jump, from a server script**
+---**Make the player jump**
 ---```lua
----RegisterCommand('taskjump', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_JUMP', ped, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_JUMP(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param unused boolean BOOL
@@ -42105,14 +39893,12 @@ function Native_Task.TASK_LEAD_AND_CONVERSE(entity0, ped1, ref2, any3, any4, any
 
 ---TASK_LEAVE_ANY_VEHICLE `0xC090DDB8AFB2AB20`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task leave any vehicle, from a server script**
+---**Make the player get out of their vehicle**
 ---```lua
----RegisterCommand('taskleaveanyvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_LEAVE_ANY_VEHICLE', ped, 1, 0)
----    end)
----end, false)
+---Command.Register('getout', function(player)
+---    if not player then return end
+---    player.Native.Task.TASK_LEAVE_ANY_VEHICLE(player, 0, 0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param delayTime integer int
@@ -42145,15 +39931,12 @@ function Native_Task.TASK_MELEE(p6) end
 
 ---TASK_OPEN_VEHICLE_DOOR `0x5B775F9D69A86E56`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task open vehicle door, from a server script**
+---**Make the player open a vehicle's door**
 ---```lua
----RegisterCommand('taskopenvehicledoor', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_OPEN_VEHICLE_DOOR', ped, vehicle, 1, 0, 10.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.TASK_OPEN_VEHICLE_DOOR(player, vehicle, 5000, -1, 1.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
@@ -42170,45 +39953,23 @@ function Native_Task.TASK_PARACHUTE(ped, unusedFlag1, unusedFlag2) end
 
 ---TASK_PAUSE `0x4F356FBD18C5D992`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task pause, from a server script**
+---**Make a guard pause for two seconds**
 ---```lua
----RegisterCommand('taskpause', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_PAUSE', ped, 1000)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_PAUSE(guard, 2000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param ms integer int
 function Native_Task.TASK_PAUSE(ped, ms) end
 
 ---TASK_PERFORM_SEQUENCE `0x26F275C4A545C679`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task perform sequence, from a server script**
----```lua
----RegisterCommand('taskperformsequence', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_PERFORM_SEQUENCE', ped, 0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param taskSequenceId integer int
 function Native_Task.TASK_PERFORM_SEQUENCE(ped, taskSequenceId) end
 
 ---TASK_PERFORM_SEQUENCE_FROM_PROGRESS `0x8CFDCB0F76DDE4E9`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task perform sequence from progress, from a server script**
----```lua
----RegisterCommand('taskperformsequencefromprogress', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_PERFORM_SEQUENCE_FROM_PROGRESS', ped, 1, 1, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param taskIndex integer int
 ---@param progress1 integer int
@@ -42217,14 +39978,12 @@ function Native_Task.TASK_PERFORM_SEQUENCE_FROM_PROGRESS(ped, taskIndex, progres
 
 ---TASK_PERSISTENT_CHARACTER `0x42763C27BC6E8FF3`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task persistent character, from a server script**
+---**Keep a guard in the world**
 ---```lua
----RegisterCommand('taskpersistentcharacter', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_PERSISTENT_CHARACTER', ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_PERSISTENT_CHARACTER(guard)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.TASK_PERSISTENT_CHARACTER(ped) end
@@ -42290,26 +40049,16 @@ function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_COVER(ped, coords, timeout, p5, 
 function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE(p6) end
 
 ---TASK_PUT_PED_DIRECTLY_INTO_MELEE `0x789001C6E3932EB5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task put ped directly into melee, from a server script**
----```lua
----RegisterCommand('taskputpeddirectlyintomelee', function(player)
----    InvokeNative(player, 'TASK_PUT_PED_DIRECTLY_INTO_MELEE', 1)
----end, false)
----```
 ---@param aiCombatFlags integer int
 function Native_Task.TASK_PUT_PED_DIRECTLY_INTO_MELEE(aiCombatFlags) end
 
 ---TASK_RAPPEL_FROM_HELI `0xED06E9B6F696C4FC`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task rappel from heli, from a server script**
+---**Make the player rappel from a helicopter**
 ---```lua
----RegisterCommand('taskrappelfromheli', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_RAPPEL_FROM_HELI', ped, 1.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_RAPPEL_FROM_HELI(player, 10.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param minHeightAboveGround number float
@@ -42327,14 +40076,11 @@ function Native_Task.TASK_REACT(ped, reactingTo, coords, reactionNameHash, p6, p
 
 ---TASK_RELOAD_WEAPON `0xA94632D29D2D6E90`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task reload weapon, from a server script**
+---**Make the player reload**
 ---```lua
----RegisterCommand('taskreloadweapon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_RELOAD_WEAPON', ped, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_RELOAD_WEAPON(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param drawWeapon boolean BOOL
@@ -42350,14 +40096,12 @@ function Native_Task.TASK_SEEK_CLEAR_LOS_TO_ENTITY(ped, entity, p2, p3, p4) end
 
 ---TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS `0x677CE2966F2DEA9E`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task set blocking of non temporary events, from a server script**
+---**Make a guard ignore what happens around it**
 ---```lua
----RegisterCommand('tasksetblockingofnontemporaryevents', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS', ped, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(guard, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -42371,14 +40115,12 @@ function Native_Task.TASK_SET_CROUCH_MOVEMENT(entity0, i1, b2) end
 
 ---TASK_SET_SPHERE_DEFENSIVE_AREA `0x74AD565B6CC3F9AE`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task set sphere defensive area, from a server script**
+---**Give a guard a round area to defend**
 ---```lua
----RegisterCommand('tasksetspheredefensivearea', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_SET_SPHERE_DEFENSIVE_AREA', ped, { x = 215.0, y = -810.0, z = 30.7 }, 5.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_SET_SPHERE_DEFENSIVE_AREA(guard, Vector3(-990.0, -2700.0, 20.0), 15.0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -42404,17 +40146,6 @@ function Native_Task.TASK_SHOCKING_EVENT_REACT(ped, p1, p2) end
 function Native_Task.TASK_SHOOT_WITH_WEAPON(ped, args) end
 
 ---TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT `0x4259BC148557FDF6`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task shuffle to next vehicle seat, from a server script**
----```lua
----RegisterCommand('taskshuffletonextvehicleseat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT', ped, vehicle, 1)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param useAlternateShuffle integer int
@@ -42422,14 +40153,11 @@ function Native_Task.TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT(ped, vehicle, useAlternat
 
 ---TASK_SKY_DIVE `0x1AC94F5F9FE8C930`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task sky dive, from a server script**
+---**Make the player skydive**
 ---```lua
----RegisterCommand('taskskydive', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_SKY_DIVE', ped, true)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_SKY_DIVE(player, false)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param instant boolean BOOL
@@ -42437,14 +40165,11 @@ function Native_Task.TASK_SKY_DIVE(ped, instant) end
 
 ---TASK_STAND_STILL `0x126CE6A66E641EC1`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----**Task stand still, from a server script**
+---**Make the player stand still for three seconds**
 ---```lua
----RegisterCommand('taskstandstill', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_STAND_STILL', ped, 1000)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_STAND_STILL(player, 3000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param time integer int
@@ -42481,14 +40206,11 @@ function Native_Task.TASK_SWAP_FISHING_BAIT(ped, bait, ref2) end
 
 ---TASK_TURN_PED_TO_FACE_COORD `0xF53C7A8EE2256CF5`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task turn ped to face coord, from a server script**
+---**Turn the player toward a spot**
 ---```lua
----RegisterCommand('taskturnpedtofacecoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_TURN_PED_TO_FACE_COORD', ped, { x = 215.0, y = -810.0, z = 30.7 }, 2000)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_TURN_PED_TO_FACE_COORD(player, Vector3(-990.0, -2700.0, 20.0), 2000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -42559,14 +40281,11 @@ function Native_Task.TASK_USE_SCENARIO_POINT(ped, entity1, conditionalAnim, p3, 
 
 ---TASK_VEHICLE_AIM_AT_COORD `0x07BB43F0BB83E161`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task vehicle aim at coord, from a server script**
+---**Make the player's vehicle aim at a spot**
 ---```lua
----RegisterCommand('taskvehicleaimatcoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_VEHICLE_AIM_AT_COORD', ped, { x = 215.0, y = -810.0, z = 30.7 })
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_VEHICLE_AIM_AT_COORD(player, Vector3(-990.0, -2700.0, 20.0))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -42574,14 +40293,12 @@ function Native_Task.TASK_VEHICLE_AIM_AT_COORD(ped, coords) end
 
 ---TASK_VEHICLE_AIM_AT_PED `0xD4F74F681BE77AA6`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task vehicle aim at ped, from a server script**
+---**Make the player's vehicle aim at a guard**
 ---```lua
----RegisterCommand('taskvehicleaimatped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_VEHICLE_AIM_AT_PED', ped, ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_VEHICLE_AIM_AT_PED(player, guard)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param target romevi.native.Entity Ped
@@ -42604,17 +40321,6 @@ function Native_Task.TASK_VEHICLE_CHASE(driver, targetEnt, i2) end
 function Native_Task.TASK_VEHICLE_DRIVE_STRAIGHT_TO_POINT(driver, vehicle, coords, p5, p6, flag, b6) end
 
 ---TASK_VEHICLE_DRIVE_TO_COORD `0x9A6288581D5D55D0`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle drive to coord, from a server script**
----```lua
----RegisterCommand('taskvehicledrivetocoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_DRIVE_TO_COORD', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 786603, 0 --[[ VEHICLE_MODEL ]], 1, 1.0, 1.0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param coords Vector3 Vector3
@@ -42648,17 +40354,6 @@ function Native_Task.TASK_VEHICLE_DRIVE_TO_DESTINATION(driver, vehicle, coords, 
 function Native_Task.TASK_VEHICLE_DRIVE_WANDER(ped, vehicle, speed, drivingStyle, b4) end
 
 ---TASK_VEHICLE_ESCORT `0xA0CFDBFFF0591B48`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle escort, from a server script**
----```lua
----RegisterCommand('taskvehicleescort', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_ESCORT', ped, vehicle, vehicle, 786603, 5.0, 0.0 --[[ MIN_HEIGHT_ABOVE_TERRAIN ]], 20.0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param targetVehicle romevi.native.Entity Vehicle
@@ -42703,17 +40398,6 @@ function Native_Task.TASK_VEHICLE_FOLLOW(driver, vehicle, targetEntity, speed, d
 function Native_Task.TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING(entity0, entity1, i2, hash3, i4, i5, i6, f7, b8, f9, b10, i11, f12, i13, entity14, ref15, i16, f17, b18, f19, f20) end
 
 ---TASK_VEHICLE_GOTO_NAVMESH `0xC3101D11E6A5114E`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle goto navmesh, from a server script**
----```lua
----RegisterCommand('taskvehiclegotonavmesh', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_GOTO_NAVMESH', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 10.0, 0.0 --[[ BEHAVIOR_FLAG ]], 1.0)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param coords Vector3 Vector3
@@ -42723,17 +40407,6 @@ function Native_Task.TASK_VEHICLE_FOLLOW_WAYPOINT_RECORDING(entity0, entity1, i2
 function Native_Task.TASK_VEHICLE_GOTO_NAVMESH(ped, vehicle, coords, speed, behaviorFlag, stoppingRange) end
 
 ---TASK_VEHICLE_MISSION `0x10C943219A6BD81F`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle mission, from a server script**
----```lua
----RegisterCommand('taskvehiclemission', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_MISSION', ped, vehicle, vehicle, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
----    end)
----end, false)
----```
 ---@param driver romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param vehicleTarget romevi.native.Entity Vehicle
@@ -42746,17 +40419,6 @@ function Native_Task.TASK_VEHICLE_GOTO_NAVMESH(ped, vehicle, coords, speed, beha
 function Native_Task.TASK_VEHICLE_MISSION(driver, vehicle, vehicleTarget, missionType, cruiseSpeed, drivingStyle, targetReached, straightLineDistance, DriveAgainstTraffic) end
 
 ---TASK_VEHICLE_MISSION_COORS_TARGET `0x88CE073C0F50DF55`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle mission coors target, from a server script**
----```lua
----RegisterCommand('taskvehiclemissioncoorstarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_MISSION_COORS_TARGET', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 0, 20.0, 0.0 --[[ DRIVING_STYLE ]], 2.0, 10.0, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param coords Vector3 Vector3
@@ -42769,17 +40431,6 @@ function Native_Task.TASK_VEHICLE_MISSION(driver, vehicle, vehicleTarget, missio
 function Native_Task.TASK_VEHICLE_MISSION_COORS_TARGET(ped, vehicle, coords, mission, cruiseSpeed, drivingStyle, targetReached, straightLineDistance, DriveAgainstTraffic) end
 
 ---TASK_VEHICLE_MISSION_PED_TARGET `0x0EA29A856BABAD72`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle mission ped target, from a server script**
----```lua
----RegisterCommand('taskvehiclemissionpedtarget', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_MISSION_PED_TARGET', ped, vehicle, ped, 0, 30.0, 0.0 --[[ DRIVING_STYLE ]], 5.0, 10.0, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param pedTarget romevi.native.Entity Ped
@@ -42792,17 +40443,6 @@ function Native_Task.TASK_VEHICLE_MISSION_COORS_TARGET(ped, vehicle, coords, mis
 function Native_Task.TASK_VEHICLE_MISSION_PED_TARGET(ped, vehicle, pedTarget, missionType, maxSpeed, drivingStyle, minDistance, straightLineDistance, DriveAgainstTraffic) end
 
 ---TASK_VEHICLE_PARK `0x9715C8B1F0C1CB16`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle park, from a server script**
----```lua
----RegisterCommand('taskvehiclepark', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_PARK', ped, vehicle, { x = 215.0, y = -810.0, z = 30.7 }, 90.0, 0, 5.0, true)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param coords Vector3 Vector3
@@ -42814,14 +40454,11 @@ function Native_Task.TASK_VEHICLE_PARK(ped, vehicle, coords, heading, mode, radi
 
 ---TASK_VEHICLE_SHOOT_AT_COORD `0x2C636492AE6F8691`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task vehicle shoot at coord, from a server script**
+---**Make the player's vehicle shoot at a spot**
 ---```lua
----RegisterCommand('taskvehicleshootatcoord', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_VEHICLE_SHOOT_AT_COORD', ped, { x = 215.0, y = -810.0, z = 30.7 }, 1.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.TASK_VEHICLE_SHOOT_AT_COORD(player, Vector3(-990.0, -2700.0, 20.0), 0.5)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param coords Vector3 Vector3
@@ -42830,14 +40467,12 @@ function Native_Task.TASK_VEHICLE_SHOOT_AT_COORD(ped, coords, fireTolerance) end
 
 ---TASK_VEHICLE_SHOOT_AT_PED `0x778DEB27EF54EF84`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task vehicle shoot at ped, from a server script**
+---**Make the player's vehicle shoot at a guard**
 ---```lua
----RegisterCommand('taskvehicleshootatped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_VEHICLE_SHOOT_AT_PED', ped, ped, 1.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_VEHICLE_SHOOT_AT_PED(player, guard, 0.5)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param target romevi.native.Entity Ped
@@ -42845,17 +40480,6 @@ function Native_Task.TASK_VEHICLE_SHOOT_AT_COORD(ped, coords, fireTolerance) end
 function Native_Task.TASK_VEHICLE_SHOOT_AT_PED(ped, target, fireTolerance) end
 
 ---TASK_VEHICLE_TEMP_ACTION `0x4CC61ED63BD62311`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Task vehicle temp action, from a server script**
----```lua
----RegisterCommand('taskvehicletempaction', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_VEHICLE_TEMP_ACTION', ped, vehicle, 1, 1000)
----    end)
----end, false)
----```
 ---@param driver romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param action integer int
@@ -42864,14 +40488,12 @@ function Native_Task.TASK_VEHICLE_TEMP_ACTION(driver, vehicle, action, time) end
 
 ---TASK_WALK_AWAY `0xE197A706FB530538`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task walk away, from a server script**
+---**Make a guard walk away from the player**
 ---```lua
----RegisterCommand('taskwalkaway', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_WALK_AWAY', ped, ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_WALK_AWAY(guard, player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param entity romevi.native.Entity Entity
@@ -42903,14 +40525,12 @@ function Native_Task.TASK_WANDER_IN_VOLUME(ped, volume, p2, p3, p4) end
 
 ---TASK_WANDER_STANDARD `0xD8B095E444631F88`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----**Task wander standard, from a server script**
+---**Make a guard wander around**
 ---```lua
----RegisterCommand('taskwanderstandard', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'TASK_WANDER_STANDARD', ped, 90.0, 0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+---    player.Native.Task.TASK_WANDER_STANDARD(guard, 0.0, 0)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param heading number float
@@ -42924,15 +40544,12 @@ function Native_Task.TASK_WANDER_SWIM(ped, p1) end
 
 ---TASK_WARP_PED_INTO_VEHICLE `0xEE3A097B6582F6EB`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Task warp ped into vehicle, from a server script**
+---**Warp the player into a vehicle**
 ---```lua
----RegisterCommand('taskwarppedintovehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'TASK_WARP_PED_INTO_VEHICLE', ped, vehicle, 0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.TASK_WARP_PED_INTO_VEHICLE(player, vehicle, -1)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
@@ -42941,28 +40558,22 @@ function Native_Task.TASK_WARP_PED_INTO_VEHICLE(ped, vehicle, seat) end
 
 ---UNCUFF_PED `0x707803B098BF90D3`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Uncuff ped, from a server script**
+---**Uncuff the player**
 ---```lua
----RegisterCommand('uncuffped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'UNCUFF_PED', ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.UNCUFF_PED(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.UNCUFF_PED(ped) end
 
 ---UPDATE_TASK_HANDS_UP_DURATION `0x876C37CB56703502`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Update task hands up duration, from a server script**
+---**Lengthen the player's hands up**
 ---```lua
----RegisterCommand('updatetaskhandsupduration', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'UPDATE_TASK_HANDS_UP_DURATION', ped, 2000)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.UPDATE_TASK_HANDS_UP_DURATION(player, 10000)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param duration integer int
@@ -42985,16 +40596,12 @@ function Native_Task.USE_WAYPOINT_RECORDING_AS_ASSISTED_MOVEMENT_ROUTE(waypointR
 
 ---VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED `0xE74F4F76B292CF54`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Vehicle waypoint playback get is paused, from a server script**
+---**Print whether a vehicle's waypoint playback is paused**
 ---```lua
----RegisterCommand('vehiclewaypointplaybackgetispaused', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED', vehicle)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(player.Native.Await.Task.VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
@@ -43002,15 +40609,12 @@ function Native_Task.VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED(vehicle) end
 
 ---VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED `0x1F5BCE28EDE0FA6C`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Vehicle waypoint playback override speed, from a server script**
+---**Set a vehicle's waypoint playback speed**
 ---```lua
----RegisterCommand('vehiclewaypointplaybackoverridespeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED', vehicle, 10.0)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED(vehicle, 15.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param speed number float
@@ -43018,45 +40622,36 @@ function Native_Task.VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED(vehicle, speed) en
 
 ---VEHICLE_WAYPOINT_PLAYBACK_PAUSE `0x8C99943A75B1953C`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Vehicle waypoint playback pause, from a server script**
+---**Pause a vehicle's waypoint playback**
 ---```lua
----RegisterCommand('vehiclewaypointplaybackpause', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_PAUSE', vehicle)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_PAUSE(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Task.VEHICLE_WAYPOINT_PLAYBACK_PAUSE(vehicle) end
 
 ---VEHICLE_WAYPOINT_PLAYBACK_RESUME `0x87C62B6D23FB0355`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Vehicle waypoint playback resume, from a server script**
+---**Resume a vehicle's waypoint playback**
 ---```lua
----RegisterCommand('vehiclewaypointplaybackresume', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_RESUME', vehicle)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_RESUME(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Task.VEHICLE_WAYPOINT_PLAYBACK_RESUME(vehicle) end
 
 ---VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED `0x2D7B769CA314DA58`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Vehicle waypoint playback use default speed, from a server script**
+---**Return a vehicle's waypoint playback to its own speed**
 ---```lua
----RegisterCommand('vehiclewaypointplaybackusedefaultspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED', vehicle)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Task.VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(vehicle) end
@@ -43068,15 +40663,11 @@ function Native_Task.WAYPOINT_PLAYBACK_GET_IS_AIMING(ped) end
 
 ---WAYPOINT_PLAYBACK_GET_IS_PAUSED `0x2BC0FE348FEC8A58`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Waypoint playback get is paused, from a server script**
+---**Print whether the player's waypoint playback is paused**
 ---```lua
----RegisterCommand('waypointplaybackgetispaused', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'WAYPOINT_PLAYBACK_GET_IS_PAUSED', ped)
----        print(result)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    print(player.Native.Await.Task.WAYPOINT_PLAYBACK_GET_IS_PAUSED(player))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -43137,28 +40728,22 @@ function Native_Task.WAYPOINT_PLAYBACK_START_SHOOTING_AT_PED(ped, ped2, p2, hash
 
 ---WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING `0x14471D15B8105FBF`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Waypoint playback stop aiming or shooting, from a server script**
+---**Stop the player aiming during waypoint playback**
 ---```lua
----RegisterCommand('waypointplaybackstopaimingorshooting', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING', ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING(ped) end
 
 ---WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED `0x4ED2F7FF9A6627CB`. Name known: corroborated. [Reference](docs/natives/TASK.md)
 ---
----**Waypoint playback use default speed, from a server script**
+---**Return the player's waypoint playback to its own speed**
 ---```lua
----RegisterCommand('waypointplaybackusedefaultspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED', ped)
----    end)
----end, false)
+---Player.OnSpawned(function(player)
+---    player.Native.Task.WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Task.WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(ped) end
@@ -43173,16 +40758,6 @@ function Native_Task.WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(ped) end
 function Native_Task.WAYPOINT_RECORDING_GET_CLOSEST_WAYPOINT(name, coords, point, i3, i4) end
 
 ---WAYPOINT_RECORDING_GET_COORD `0xA36F4C9ED04768BF`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Waypoint recording get coord, from a server script**
----```lua
----RegisterCommand('waypointrecordinggetcoord', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_COORD', 0 --[[ NAME ]], 0, NativeOut('vector3'))
----        print(result)
----    end)
----end, false)
----```
 ---@param name integer int
 ---@param point integer int
 ---@param coord romevi.native.Out Vector3*
@@ -43190,32 +40765,12 @@ function Native_Task.WAYPOINT_RECORDING_GET_CLOSEST_WAYPOINT(name, coords, point
 function Native_Task.WAYPOINT_RECORDING_GET_COORD(name, point, coord) end
 
 ---WAYPOINT_RECORDING_GET_NUM_POINTS `0xFE5F8DCBACBCACD3`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Waypoint recording get num points, from a server script**
----```lua
----RegisterCommand('waypointrecordinggetnumpoints', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_NUM_POINTS', 0 --[[ NAME ]], NativeOut('int'))
----        print(result)
----    end)
----end, false)
----```
 ---@param name integer int
 ---@param points romevi.native.Out int*
 ---@return boolean # BOOL
 function Native_Task.WAYPOINT_RECORDING_GET_NUM_POINTS(name, points) end
 
 ---WAYPOINT_RECORDING_GET_SPEED_AT_POINT `0x43CC5356FFA9DD51`. Name known: corroborated. [Reference](docs/natives/TASK.md)
----
----**Waypoint recording get speed at point, from a server script**
----```lua
----RegisterCommand('waypointrecordinggetspeedatpoint', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'WAYPOINT_RECORDING_GET_SPEED_AT_POINT', 0 --[[ NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param name integer int
 ---@param point integer int
 ---@return number # float
@@ -45709,31 +43264,11 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped0, b1) end
 local Native_Txd = {}
 
 ---DOES_STREAMED_TXD_EXIST `0x883D2D2F45FE9C4D`. Name known: corroborated. [Reference](docs/natives/TXD.md)
----
----**Does streamed txd exist, from a server script**
----```lua
----RegisterCommand('doesstreamedtxdexist', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_STREAMED_TXD_EXIST', 'TXD_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param txdHash integer|string Hash
 ---@return boolean # BOOL
 function Native_Txd.DOES_STREAMED_TXD_EXIST(txdHash) end
 
 ---HAS_STREAMED_TXD_LOADED `0xEAF6001B418DA6E2`. Name known: corroborated. [Reference](docs/natives/TXD.md)
----
----**Has streamed txd loaded, from a server script**
----```lua
----RegisterCommand('hasstreamedtxdloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_STREAMED_TXD_LOADED', 'TXD_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param txdHash integer|string Hash
 ---@return boolean # BOOL
 function Native_Txd.HAS_STREAMED_TXD_LOADED(txdHash) end
@@ -46178,11 +43713,12 @@ function Native_Vehicle.CREATE_PICK_UP_ROPE_FOR_CARGOBOB(vehicle0, b1) end
 
 ---DELETE_ALL_TRAINS `0x7A0E80085CEDF5EC`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Delete all trains, from a server script**
+---**Delete every train in the world**
 ---```lua
----RegisterCommand('deletealltrains', function(player)
----    InvokeNative(player, 'DELETE_ALL_TRAINS')
----end, false)
+---Command.Register('deletetrains', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.DELETE_ALL_TRAINS()
+---end)
 ---```
 function Native_Vehicle.DELETE_ALL_TRAINS() end
 
@@ -46248,16 +43784,6 @@ function Native_Vehicle.EXPLODE_VEHICLE(vehicle, isAudible, isInvisible, entity3
 function Native_Vehicle.GET_BREAKABLE_VEHICLE_LOCK_OBJECT(vehicle0, i1) end
 
 ---GET_CLOSEST_VEHICLE `0xC9BAE7E4AD0BA2FC`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Get closest vehicle, from a server script**
----```lua
----RegisterCommand('getclosestvehicle', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_CLOSEST_VEHICLE', { x = 215.0, y = -810.0, z = 30.7 }, 5.0, 0 --[[ MODEL_NAME ]], 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param coords Vector3 Vector3
 ---@param radius number float
 ---@param modelHash integer|string Hash
@@ -46277,16 +43803,14 @@ function Native_Vehicle.GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(any0) end
 
 ---GET_DRIVER_OF_VEHICLE `0x9C8175D8D69C4A3E`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get driver of vehicle, from a server script**
+---**Print the driver of the player's vehicle**
 ---```lua
----RegisterCommand('getdriverofvehicle', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_DRIVER_OF_VEHICLE', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_driver_of_vehicle', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_DRIVER_OF_VEHICLE(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return romevi.native.Handle? # Ped
@@ -46334,16 +43858,14 @@ function Native_Vehicle.GET_LANDING_GEAR_STATE(vehicle) end
 
 ---GET_LAST_PED_IN_VEHICLE_SEAT `0x011502588BA7C4E6`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get last ped in vehicle seat, from a server script**
+---**Print the last ped that sat in the driver seat**
 ---```lua
----RegisterCommand('getlastpedinvehicleseat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_LAST_PED_IN_VEHICLE_SEAT', vehicle, 0)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_last_ped_in_vehicle_seat', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_LAST_PED_IN_VEHICLE_SEAT(vehicle, -1))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param seatIndex integer int
@@ -46367,16 +43889,14 @@ function Native_Vehicle.GET_NUMBER_OF_VEHICLE_DOORS(vehicle) end
 
 ---GET_PED_IN_VEHICLE_SEAT `0x8F49AC9944BF22DD`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get ped in vehicle seat, from a server script**
+---**Print the ped in the driver seat of the player's vehicle**
 ---```lua
----RegisterCommand('getpedinvehicleseat', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_PED_IN_VEHICLE_SEAT', vehicle, 0)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_ped_in_vehicle_seat', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_PED_IN_VEHICLE_SEAT(vehicle, -1))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param seatIndex integer int
@@ -46411,16 +43931,14 @@ function Native_Vehicle.GET_RANDOM_VEHICLE_IN_SPHERE(vec0, f1, any2, i3) end
 
 ---GET_TRAIN_CARRIAGE `0xB3246CD32F04F6C5`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get train carriage, from a server script**
+---**Print the first trailer of a train the player sits in**
 ---```lua
----RegisterCommand('gettraincarriage', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_TRAIN_CARRIAGE', vehicle, 1)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_train_carriage', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_TRAIN_CARRIAGE(vehicle, 1))
+---end)
 ---```
 ---@param train romevi.native.Entity Vehicle
 ---@param trailerNumber integer int
@@ -46440,16 +43958,14 @@ function Native_Vehicle.GET_VEHICLE_ATTACHED_TO_CARGOBOB(cargobob) end
 
 ---GET_VEHICLE_BODY_HEALTH `0x81CC3E91BDEEC47A`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle body health, from a server script**
+---**Print the body health of the player's vehicle**
 ---```lua
----RegisterCommand('getvehiclebodyhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_BODY_HEALTH', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_body_health', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_BODY_HEALTH(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return number # float
@@ -46489,16 +44005,14 @@ function Native_Vehicle.GET_VEHICLE_DOOR_ANGLE_RATIO(vehicle0, i1) end
 
 ---GET_VEHICLE_DOOR_LOCK_STATUS `0xB0DB962C379802EB`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle door lock status, from a server script**
+---**Print the door lock status of the player's vehicle**
 ---```lua
----RegisterCommand('getvehicledoorlockstatus', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_DOOR_LOCK_STATUS', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_door_lock_status', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_DOOR_LOCK_STATUS(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # int
@@ -46506,16 +44020,14 @@ function Native_Vehicle.GET_VEHICLE_DOOR_LOCK_STATUS(vehicle) end
 
 ---GET_VEHICLE_ENGINE_HEALTH `0xBC4DDF7E6F240053`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle engine health, from a server script**
+---**Print the engine health of the player's vehicle**
 ---```lua
----RegisterCommand('getvehicleenginehealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_ENGINE_HEALTH', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_engine_health', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_ENGINE_HEALTH(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return number # float
@@ -46528,16 +44040,14 @@ function Native_Vehicle.GET_VEHICLE_ENVEFF_SCALE(vehicle) end
 
 ---GET_VEHICLE_ESTIMATED_MAX_SPEED `0x6EAD60F401AD0CBB`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle estimated max speed, from a server script**
+---**Print the estimated top speed of the player's vehicle**
 ---```lua
----RegisterCommand('getvehicleestimatedmaxspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_ESTIMATED_MAX_SPEED', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_estimated_max_speed', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_ESTIMATED_MAX_SPEED(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return number # float
@@ -46561,16 +44071,14 @@ function Native_Vehicle.GET_VEHICLE_LAYOUT_HASH(vehicle) end
 
 ---GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS `0xEA19D1F9563AA0E3`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle max number of passengers, from a server script**
+---**Print how many passengers the player's vehicle can carry**
 ---```lua
----RegisterCommand('getvehiclemaxnumberofpassengers', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_max_number_of_passengers', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # int
@@ -46578,14 +44086,14 @@ function Native_Vehicle.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(vehicle) end
 
 ---GET_VEHICLE_MODEL_NUMBER_OF_SEATS `0x00C5E83C65A878C9`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle model number of seats, from a server script**
+---**Print the number of seats of the player's vehicle model**
 ---```lua
----RegisterCommand('getvehiclemodelnumberofseats', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VEHICLE_MODEL_NUMBER_OF_SEATS', 'MODEL_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('seatcount', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_MODEL_NUMBER_OF_SEATS(vehicle.Model))
+---end)
 ---```
 ---@param modelHash integer|string Hash
 ---@return integer # int
@@ -46598,16 +44106,14 @@ function Native_Vehicle.GET_VEHICLE_MODEL_VALUE(i0) end
 
 ---GET_VEHICLE_NUMBER_OF_PASSENGERS `0x8832864DA60C0E9A`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle number of passengers, from a server script**
+---**Print how many passengers are in the player's vehicle**
 ---```lua
----RegisterCommand('getvehiclenumberofpassengers', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_NUMBER_OF_PASSENGERS', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_number_of_passengers', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_NUMBER_OF_PASSENGERS(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return integer # int
@@ -46625,16 +44131,14 @@ function Native_Vehicle.GET_VEHICLE_NUM_OF_BROKEN_OFF_PARTS(vehicle) end
 
 ---GET_VEHICLE_PETROL_TANK_HEALTH `0x92AF6741E1A564CA`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Get vehicle petrol tank health, from a server script**
+---**Print the petrol tank health of the player's vehicle**
 ---```lua
----RegisterCommand('getvehiclepetroltankhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'GET_VEHICLE_PETROL_TANK_HEALTH', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('get_vehicle_petrol_tank_health', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.GET_VEHICLE_PETROL_TANK_HEALTH(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return number # float
@@ -46658,40 +44162,29 @@ function Native_Vehicle.GET_VEHICLE_TYRES_CAN_BURST(vehicle) end
 
 ---HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED `0xA1E703CED8FE2FE2`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Has instant fill vehicle population finished, from a server script**
+---**Print whether the street fill has finished**
 ---```lua
----RegisterCommand('hasinstantfillvehiclepopulationfinished', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED')
----        print(result)
----    end)
----end, false)
+---Command.Register('fillfinished', function(player, args)
+---    if not player then return end
+---    print(player.Native.Await.Vehicle.HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED())
+---end)
 ---```
 ---@return boolean # BOOL
 function Native_Vehicle.HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED() end
 
 ---HAS_VEHICLE_ASSET_LOADED `0xB436EC3746CA0CEA`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Has vehicle asset loaded, from a server script**
----```lua
----RegisterCommand('hasvehicleassetloaded', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'HAS_VEHICLE_ASSET_LOADED', 0 --[[ VEHICLE_ASSET ]])
----        print(result)
----    end)
----end, false)
----```
 ---@param vehicleAsset integer int
 ---@return boolean # BOOL
 function Native_Vehicle.HAS_VEHICLE_ASSET_LOADED(vehicleAsset) end
 
 ---INSTANTLY_FILL_VEHICLE_POPULATION `0xCFD94ED0E00FF24B`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Instantly fill vehicle population, from a server script**
+---**Fill the streets with traffic at once**
 ---```lua
----RegisterCommand('instantlyfillvehiclepopulation', function(player)
----    InvokeNative(player, 'INSTANTLY_FILL_VEHICLE_POPULATION')
----end, false)
+---Command.Register('fillstreets', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.INSTANTLY_FILL_VEHICLE_POPULATION()
+---end)
 ---```
 function Native_Vehicle.INSTANTLY_FILL_VEHICLE_POPULATION() end
 
@@ -46723,16 +44216,14 @@ function Native_Vehicle.IS_ENTITY_ATTACHED_TO_HANDLER_FRAME(vehicle, entity) end
 
 ---IS_ENTRY_POINT_FOR_SEAT_CLEAR `0x0B5C14A87F22334D`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is entry point for seat clear, from a server script**
+---**Print whether the entry point to the driver seat is clear**
 ---```lua
----RegisterCommand('isentrypointforseatclear', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_ENTRY_POINT_FOR_SEAT_CLEAR', ped, vehicle, 0, true, true)
----        print(result)
----    end)
----end, false)
+---Command.Register('entryclear', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_ENTRY_POINT_FOR_SEAT_CLEAR(player, vehicle, 0, false, true))
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param vehicle romevi.native.Entity Vehicle
@@ -46836,18 +44327,6 @@ function Native_Vehicle.IS_VEHICLE_A_CONVERTIBLE(vehicle, p1) end
 function Native_Vehicle.IS_VEHICLE_DOOR_DAMAGED(vehicle0, i1) end
 
 ---IS_VEHICLE_DOOR_FULLY_OPEN `0xC3856EF8851E6EEB`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Is vehicle door fully open, from a server script**
----```lua
----RegisterCommand('isvehicledoorfullyopen', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_DOOR_FULLY_OPEN', vehicle, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@return boolean # BOOL
@@ -46873,16 +44352,14 @@ function Native_Vehicle.IS_VEHICLE_HIGH_DETAIL(vehicle0) end
 
 ---IS_VEHICLE_IN_BURNOUT `0x03F9F3B7C0AFD657`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is vehicle in burnout, from a server script**
+---**Print whether the player's vehicle is doing a burnout**
 ---```lua
----RegisterCommand('isvehicleinburnout', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_IN_BURNOUT', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_vehicle_in_burnout', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_VEHICLE_IN_BURNOUT(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
@@ -46890,16 +44367,14 @@ function Native_Vehicle.IS_VEHICLE_IN_BURNOUT(vehicle) end
 
 ---IS_VEHICLE_MODEL `0x385DDBAAFFBA5AB1`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is vehicle model, from a server script**
+---**Print whether the player's vehicle is of its own model**
 ---```lua
----RegisterCommand('isvehiclemodel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_MODEL', vehicle, 'MODEL')
----        print(result)
----    end)
----end, false)
+---Command.Register('is_vehicle_model', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_VEHICLE_MODEL(vehicle, vehicle.Model))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param model integer|string Hash
@@ -46908,16 +44383,14 @@ function Native_Vehicle.IS_VEHICLE_MODEL(vehicle, model) end
 
 ---IS_VEHICLE_ON_ALL_WHEELS `0xD69AB11FF2A2EE6A`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is vehicle on all wheels, from a server script**
+---**Print whether the player's vehicle is on all its wheels**
 ---```lua
----RegisterCommand('isvehicleonallwheels', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_ON_ALL_WHEELS', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_vehicle_on_all_wheels', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_VEHICLE_ON_ALL_WHEELS(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
@@ -46935,16 +44408,14 @@ function Native_Vehicle.IS_VEHICLE_SEARCHLIGHT_ON(vehicle0) end
 
 ---IS_VEHICLE_SEAT_FREE `0x355B131B1FAD3E4E`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is vehicle seat free, from a server script**
+---**Print whether the driver seat of the player's vehicle is free**
 ---```lua
----RegisterCommand('isvehicleseatfree', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_SEAT_FREE', vehicle, 0)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_vehicle_seat_free', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_VEHICLE_SEAT_FREE(vehicle, -1))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param seatIndex integer int
@@ -46973,16 +44444,14 @@ function Native_Vehicle.IS_VEHICLE_STOLEN(vehicle) end
 
 ---IS_VEHICLE_STOPPED `0x8CECADBE873CCEE5`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Is vehicle stopped, from a server script**
+---**Print whether the player's vehicle has stopped**
 ---```lua
----RegisterCommand('isvehiclestopped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_STOPPED', vehicle)
----        print(result)
----    end)
----end, false)
+---Command.Register('is_vehicle_stopped', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    print(player.Native.Await.Vehicle.IS_VEHICLE_STOPPED(vehicle))
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
@@ -46999,18 +44468,6 @@ function Native_Vehicle.IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(vehicle) end
 function Native_Vehicle.IS_VEHICLE_STUCK_ON_ROOF(vehicle) end
 
 ---IS_VEHICLE_STUCK_TIMER_UP `0x6C6AFC3AE54568AC`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Is vehicle stuck timer up, from a server script**
----```lua
----RegisterCommand('isvehiclestucktimerup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_STUCK_TIMER_UP', vehicle, 1, 1000)
----        print(result)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param stuckType integer int
 ---@param ms integer int
@@ -47036,18 +44493,6 @@ function Native_Vehicle.IS_VEHICLE_WEAPON_DISABLED(vehicle) end
 function Native_Vehicle.IS_VEHICLE_WHEEL_DESTROYED(vehicle0, ref1) end
 
 ---IS_VEHICLE_WINDOW_INTACT `0xC1FA4ED3F186EF59`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Is vehicle window intact, from a server script**
----```lua
----RegisterCommand('isvehiclewindowintact', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local result = AwaitNative(player, 'IS_VEHICLE_WINDOW_INTACT', vehicle, 0)
----        print(result)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 ---@return boolean # BOOL
@@ -47064,15 +44509,14 @@ function Native_Vehicle.LOWER_FORKLIFT_FORKS(forklift) end
 
 ---MODIFY_VEHICLE_TOP_SPEED `0x8B353295CA526C73`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Modify vehicle top speed, from a server script**
+---**Raise the top speed of the player's vehicle**
 ---```lua
----RegisterCommand('modifyvehicletopspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'MODIFY_VEHICLE_TOP_SPEED', vehicle, 1.0)
----    end)
----end, false)
+---Command.Register('modify_vehicle_top_speed', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.MODIFY_VEHICLE_TOP_SPEED(vehicle, 40.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param value number float
@@ -47088,13 +44532,6 @@ function Native_Vehicle.RAISE_CONVERTIBLE_ROOF(vehicle0, b1) end
 function Native_Vehicle.REMOVE_PICK_UP_ROPE_FOR_CARGOBOB(vehicle0) end
 
 ---REMOVE_VEHICLE_ASSET `0xA4C70A527775B198`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Remove vehicle asset, from a server script**
----```lua
----RegisterCommand('removevehicleasset', function(player)
----    InvokeNative(player, 'REMOVE_VEHICLE_ASSET', 0 --[[ VEHICLE_ASSET ]])
----end, false)
----```
 ---@param vehicleAsset integer int
 function Native_Vehicle.REMOVE_VEHICLE_ASSET(vehicleAsset) end
 
@@ -47111,59 +44548,39 @@ function Native_Vehicle.REMOVE_VEHICLE_STUCK_CHECK(vehicle0) end
 function Native_Vehicle.REMOVE_VEHICLE_UPSIDEDOWN_CHECK(vehicle0) end
 
 ---REMOVE_VEHICLE_WINDOW `0xEA0D220E8BA0EA5D`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Remove vehicle window, from a server script**
----```lua
----RegisterCommand('removevehiclewindow', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'REMOVE_VEHICLE_WINDOW', vehicle, 0)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle.REMOVE_VEHICLE_WINDOW(vehicle, windowIndex) end
 
 ---REQUEST_VEHICLE_ASSET `0xB9F054C57E5EA7EE`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Request vehicle asset, from a server script**
----```lua
----RegisterCommand('requestvehicleasset', function(player)
----    InvokeNative(player, 'REQUEST_VEHICLE_ASSET', 0 --[[ VEHICLE_HASH ]], 0 --[[ VEHICLE_ASSET ]])
----end, false)
----```
 ---@param vehicleHash integer|string Hash
 ---@param vehicleAsset integer int
 function Native_Vehicle.REQUEST_VEHICLE_ASSET(vehicleHash, vehicleAsset) end
 
 ---REQUEST_VEHICLE_HIGH_DETAIL_MODEL `0x742DDCA87B47E108`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Request vehicle high detail model, from a server script**
+---**Load the high detail model of the player's vehicle**
 ---```lua
----RegisterCommand('requestvehiclehighdetailmodel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'REQUEST_VEHICLE_HIGH_DETAIL_MODEL', vehicle)
----    end)
----end, false)
+---Command.Register('request_vehicle_high_detail_model', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.REQUEST_VEHICLE_HIGH_DETAIL_MODEL(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.REQUEST_VEHICLE_HIGH_DETAIL_MODEL(vehicle) end
 
 ---RESET_VEHICLE_STUCK_TIMER `0x70827749DCD674B9`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Reset vehicle stuck timer, from a server script**
+---**Reset the stuck timer of the player's vehicle**
 ---```lua
----RegisterCommand('resetvehiclestucktimer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'RESET_VEHICLE_STUCK_TIMER', vehicle, 1)
----    end)
----end, false)
+---Command.Register('reset_vehicle_stuck_timer', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.RESET_VEHICLE_STUCK_TIMER(vehicle, 0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param nullAttributes integer int
@@ -47202,15 +44619,14 @@ function Native_Vehicle.SET_AIRCRAFT_PILOT_SKILL_NOISE_SCALAR(vehicle0, f1) end
 
 ---SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT `0x12821C6072CDCF5F`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set allow vehicle explodes on contact, from a server script**
+---**Let the player's vehicle explode on contact**
 ---```lua
----RegisterCommand('setallowvehicleexplodesoncontact', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_allow_vehicle_explodes_on_contact', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47218,11 +44634,12 @@ function Native_Vehicle.SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT(vehicle, toggle) e
 
 ---SET_ALL_VEHICLE_GENERATORS_ACTIVE `0x775FD3DBC2A69191`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set all vehicle generators active, from a server script**
+---**Turn on all vehicle generators**
 ---```lua
----RegisterCommand('setallvehiclegeneratorsactive', function(player)
----    InvokeNative(player, 'SET_ALL_VEHICLE_GENERATORS_ACTIVE')
----end, false)
+---Command.Register('generators', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.SET_ALL_VEHICLE_GENERATORS_ACTIVE()
+---end)
 ---```
 function Native_Vehicle.SET_ALL_VEHICLE_GENERATORS_ACTIVE() end
 
@@ -47250,15 +44667,14 @@ function Native_Vehicle.SET_BIKE_ON_STAND(vehicle0, f1, f2) end
 
 ---SET_BOAT_ANCHOR `0xFA46D9A65154FBB0`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set boat anchor, from a server script**
+---**Drop the anchor of the player's boat**
 ---```lua
----RegisterCommand('setboatanchor', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_BOAT_ANCHOR', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_boat_anchor', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_BOAT_ANCHOR(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47276,15 +44692,14 @@ function Native_Vehicle.SET_BOAT_IGNORE_LAND_PROBES(p0, p1) end
 
 ---SET_BOAT_LOW_LOD_ANCHOR_DISTANCE `0xAAF295601CD9EACD`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set boat low lod anchor distance, from a server script**
+---**Set the distance at which the player's boat is anchored at low detail**
 ---```lua
----RegisterCommand('setboatlowlodanchordistance', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_BOAT_LOW_LOD_ANCHOR_DISTANCE', vehicle, 1.0)
----    end)
----end, false)
+---Command.Register('set_boat_low_lod_anchor_distance', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(vehicle, 50.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param value number float
@@ -47298,15 +44713,14 @@ function Native_Vehicle.SET_BOAT_REMAINS_ANCHORED_WHILE_PLAYER_IS_DRIVER(vehicle
 
 ---SET_BOAT_SINKS_WHEN_WRECKED `0x5FEE15E29D592CE8`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set boat sinks when wrecked, from a server script**
+---**Make the player's boat sink when wrecked**
 ---```lua
----RegisterCommand('setboatsinkswhenwrecked', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_BOAT_SINKS_WHEN_WRECKED', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_boat_sinks_when_wrecked', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_BOAT_SINKS_WHEN_WRECKED(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47334,17 +44748,17 @@ function Native_Vehicle.SET_DISABLE_PRETEND_OCCUPANTS(vehicle0, b1) end
 
 ---SET_DISABLE_RANDOM_TRAINS_THIS_FRAME `0x178990082BD779FC`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set disable random trains this frame, from an in-game function**
+---**Keep random trains from spawning every frame**
 ---```lua
----local SetDisableRandomTrainsThisFrame = InGameFunction(function()
+---local fn = InGameFunction(function()
 ---    while true do
----        SET_DISABLE_RANDOM_TRAINS_THIS_FRAME(true)
----        Wait(0)
+---        Native.Vehicle.SET_DISABLE_RANDOM_TRAINS_THIS_FRAME(true)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetDisableRandomTrainsThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
 ---end)
 ---```
 ---@param toggle boolean BOOL
@@ -47352,15 +44766,14 @@ function Native_Vehicle.SET_DISABLE_RANDOM_TRAINS_THIS_FRAME(toggle) end
 
 ---SET_DISABLE_SUPERDUMMY `0x2646BDFDE8E92878`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set disable superdummy, from a server script**
+---**Keep the player's vehicle from becoming a superdummy**
 ---```lua
----RegisterCommand('setdisablesuperdummy', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_DISABLE_SUPERDUMMY', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_disable_superdummy', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_DISABLE_SUPERDUMMY(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param disable boolean BOOL
@@ -47368,15 +44781,14 @@ function Native_Vehicle.SET_DISABLE_SUPERDUMMY(vehicle, disable) end
 
 ---SET_DISABLE_VEHICLE_ENGINE_FIRES `0xD4F946A12EB911A0`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set disable vehicle engine fires, from a server script**
+---**Stop the engine of the player's vehicle from catching fire**
 ---```lua
----RegisterCommand('setdisablevehicleenginefires', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_DISABLE_VEHICLE_ENGINE_FIRES', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_disable_vehicle_engine_fires', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_DISABLE_VEHICLE_ENGINE_FIRES(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47384,15 +44796,14 @@ function Native_Vehicle.SET_DISABLE_VEHICLE_ENGINE_FIRES(vehicle, toggle) end
 
 ---SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE `0x5DFFE3EBA86A0418`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set disable vehicle petrol tank damage, from a server script**
+---**Stop the petrol tank of the player's vehicle from being damaged**
 ---```lua
----RegisterCommand('setdisablevehiclepetroltankdamage', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_disable_vehicle_petrol_tank_damage', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47400,15 +44811,14 @@ function Native_Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE(vehicle, toggle) 
 
 ---SET_DISABLE_VEHICLE_PETROL_TANK_FIRES `0xE64FB50048F67954`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set disable vehicle petrol tank fires, from a server script**
+---**Stop the petrol tank of the player's vehicle from catching fire**
 ---```lua
----RegisterCommand('setdisablevehiclepetroltankfires', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_DISABLE_VEHICLE_PETROL_TANK_FIRES', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_disable_vehicle_petrol_tank_fires', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_FIRES(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47420,17 +44830,6 @@ function Native_Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_FIRES(vehicle, toggle) e
 function Native_Vehicle.SET_DONT_ALLOW_PLAYER_TO_ENTER_VEHICLE_IF_LOCKED_FOR_PLAYER(vehicle, p1) end
 
 ---SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF `0xBDD07FB3F7E04629`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set door allowed to be broken off, from a server script**
----```lua
----RegisterCommand('setdoorallowedtobebrokenoff', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF', vehicle, 0, true)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param isBreakable boolean BOOL
@@ -47438,11 +44837,12 @@ function Native_Vehicle.SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF(vehicle, doorId, isBre
 
 ---SET_ENABLE_VEHICLE_SLIPSTREAMING `0x20D901CF8C0E1B09`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set enable vehicle slipstreaming, from a server script**
+---**Turn on vehicle slipstreaming**
 ---```lua
----RegisterCommand('setenablevehicleslipstreaming', function(player)
----    InvokeNative(player, 'SET_ENABLE_VEHICLE_SLIPSTREAMING', true)
----end, false)
+---Command.Register('slipstream', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.SET_ENABLE_VEHICLE_SLIPSTREAMING(true)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_ENABLE_VEHICLE_SLIPSTREAMING(toggle) end
@@ -47454,15 +44854,14 @@ function Native_Vehicle.SET_FORCE_HD_VEHICLE(vehicle, toggle) end
 
 ---SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET `0xE1E235938071D4EC`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set force vehicle engine damage by bullet, from a server script**
+---**Make bullets damage the engine of the player's vehicle**
 ---```lua
----RegisterCommand('setforcevehicleenginedamagebybullet', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET', vehicle, true)
----    end)
----end, false)
+---Command.Register('set_force_vehicle_engine_damage_by_bullet', function(player, args)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    player.Native.Vehicle.SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47500,17 +44899,17 @@ function Native_Vehicle.SET_MISSION_TRAIN_COORDS(train, coords, f2) end
 
 ---SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME `0xC729E2B501205689`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set parked vehicle density multiplier this frame, from an in-game function**
+---**Remove parked vehicles every frame**
 ---```lua
----local SetParkedVehicleDensityMultiplierThisFrame = InGameFunction(function()
+---local fn = InGameFunction(function()
 ---    while true do
----        SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(1.5)
----        Wait(0)
+---        Native.Vehicle.SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetParkedVehicleDensityMultiplierThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    fn:Run(player)
 ---end)
 ---```
 ---@param multiplier number float
@@ -47531,39 +44930,41 @@ function Native_Vehicle.SET_PLANE_TURBULENCE_MULTIPLIER(vehicle0, f1, b2) end
 
 ---SET_RANDOM_BOATS `0xB1C924780BB2BB92`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set random boats, from a server script**
+---**Stop random boats from spawning**
 ---```lua
----RegisterCommand('setrandomboats', function(player)
----    InvokeNative(player, 'SET_RANDOM_BOATS', true)
----end, false)
+---Command.Register('noboats', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.SET_RANDOM_BOATS(false)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_RANDOM_BOATS(toggle) end
 
 ---SET_RANDOM_TRAINS `0x817D5675EEA93911`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set random trains, from a server script**
+---**Stop random trains from spawning**
 ---```lua
----RegisterCommand('setrandomtrains', function(player)
----    InvokeNative(player, 'SET_RANDOM_TRAINS', true)
----end, false)
+---Command.Register('notrains', function(player, args)
+---    if not player then return end
+---    player.Native.Vehicle.SET_RANDOM_TRAINS(false)
+---end)
 ---```
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_RANDOM_TRAINS(toggle) end
 
 ---SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME `0x6F1E15F3E06E2BBB`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set random vehicle density multiplier this frame, from an in-game function**
+---**Thin out random traffic every frame**
 ---```lua
----local SetRandomVehicleDensityMultiplierThisFrame = InGameFunction(function()
+---local thin = InGameFunction(function()
 ---    while true do
----        SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(1.5)
----        Wait(0)
+---        Native.Vehicle.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.2)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetRandomVehicleDensityMultiplierThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    thin:Run(player)
 ---end)
 ---```
 ---@param multiplier number float
@@ -47584,49 +44985,16 @@ function Native_Vehicle.SET_TAXI_LIGHTS(vehicle0, b1) end
 function Native_Vehicle.SET_TRAILER_LEGS_RAISED(vehicle0) end
 
 ---SET_TRAIN_CRUISE_SPEED `0x169486C3FEFDE14D`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set train cruise speed, from a server script**
----```lua
----RegisterCommand('settraincruisespeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_TRAIN_CRUISE_SPEED', vehicle, 10.0)
----    end)
----end, false)
----```
 ---@param train romevi.native.Entity Vehicle
 ---@param speed number float
 function Native_Vehicle.SET_TRAIN_CRUISE_SPEED(train, speed) end
 
 ---SET_TRAIN_SPEED `0x0833504420459440`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set train speed, from a server script**
----```lua
----RegisterCommand('settrainspeed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_TRAIN_SPEED', vehicle, 10.0)
----    end)
----end, false)
----```
 ---@param train romevi.native.Entity Vehicle
 ---@param speed number float
 function Native_Vehicle.SET_TRAIN_SPEED(train, speed) end
 
 ---SET_TRAIN_STOPS_FOR_STATIONS `0x55E0FF6EBE7D3FC8`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set train stops for stations, from a server script**
----```lua
----RegisterCommand('settrainstopsforstations', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_TRAIN_STOPS_FOR_STATIONS', vehicle, true)
----    end)
----end, false)
----```
 ---@param train romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_TRAIN_STOPS_FOR_STATIONS(train, toggle) end
@@ -47658,15 +45026,13 @@ function Native_Vehicle.SET_VEHICLE_ACT_AS_IF_HIGH_SPEED_FOR_FRAG_SMASHING(vehic
 
 ---SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS `0x0598EEF1F76C2504`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle ai can use exclusive seats, from a server script**
+---**Let AI drivers use exclusive seats**
 ---```lua
----RegisterCommand('setvehicleaicanuseexclusiveseats', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47679,15 +45045,13 @@ function Native_Vehicle.SET_VEHICLE_ALARM(vehicle, state) end
 
 ---SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON `0x957CF746EDBF17A6`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle allow homing missle lockon, from a server script**
+---**Allow homing missiles to lock on to the car**
 ---```lua
----RegisterCommand('setvehicleallowhomingmisslelockon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47711,15 +45075,13 @@ function Native_Vehicle.SET_VEHICLE_AUTOMATICALLY_ATTACHES(vehicle, p1, p2) end
 
 ---SET_VEHICLE_BODY_HEALTH `0x0D73985FAA33551B`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle body health, from a server script**
+---**Set the car body health to full**
 ---```lua
----RegisterCommand('setvehiclebodyhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_BODY_HEALTH', vehicle, 1.0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_BODY_HEALTH(vehicle, 1000.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param value number float
@@ -47742,15 +45104,13 @@ function Native_Vehicle.SET_VEHICLE_BURNOUT(vehicle, toggle) end
 
 ---SET_VEHICLE_CAN_BE_TARGETTED `0x4BB523E9FADAB45F`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle can be targetted, from a server script**
+---**Let the car be targeted**
 ---```lua
----RegisterCommand('setvehiclecanbetargetted', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_CAN_BE_TARGETTED', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_CAN_BE_TARGETTED(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param state boolean BOOL
@@ -47763,15 +45123,13 @@ function Native_Vehicle.SET_VEHICLE_CAN_BE_USED_BY_FLEEING_PEDS(vehicle, toggle)
 
 ---SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED `0x17EEABE3B407ECE5`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle can be visibly damaged, from a server script**
+---**Stop the car from showing damage**
 ---```lua
----RegisterCommand('setvehiclecanbevisiblydamaged', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param state boolean BOOL
@@ -47779,15 +45137,13 @@ function Native_Vehicle.SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(vehicle, state) end
 
 ---SET_VEHICLE_CAN_BREAK `0x4B9B99EE3A1262A6`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle can break, from a server script**
+---**Make the car unbreakable**
 ---```lua
----RegisterCommand('setvehiclecanbreak', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_CAN_BREAK', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_CAN_BREAK(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47828,17 +45184,17 @@ function Native_Vehicle.SET_VEHICLE_DAMAGE_SCALES(vehicle0, b1, b2, b3, b4) end
 
 ---SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME `0x03D84ECC9F9C8B14`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle density multiplier this frame, from an in-game function**
+---**Thin out parked and driving traffic every frame**
 ---```lua
----local SetVehicleDensityMultiplierThisFrame = InGameFunction(function()
+---local thin = InGameFunction(function()
 ---    while true do
----        SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(1.5)
----        Wait(0)
+---        Native.Vehicle.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.5)
+---        Thread.Wait(0)
 ---    end
 ---end)
 ---
----AddEventHandler('romevi:playerSpawned', function()
----    SetVehicleDensityMultiplierThisFrame:run(source)
+---Player.OnSpawned(function(player)
+---    thin:Run(player)
 ---end)
 ---```
 ---@param multiplier number float
@@ -47846,15 +45202,13 @@ function Native_Vehicle.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(multiplier) en
 
 ---SET_VEHICLE_DIRT_LEVEL `0x116EA2F58A73CB9F`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle dirt level, from a server script**
+---**Make the car spotless**
 ---```lua
----RegisterCommand('setvehicledirtlevel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DIRT_LEVEL', vehicle, 1.0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_DIRT_LEVEL(vehicle, 0.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param dirtLevel number float
@@ -47871,32 +45225,19 @@ function Native_Vehicle.SET_VEHICLE_DISABLE_HEIGHT_MAP_AVOIDANCE(vehicle0, b1) e
 function Native_Vehicle.SET_VEHICLE_DISABLE_TOWING(vehicle0, b1) end
 
 ---SET_VEHICLE_DOORS_LOCKED `0xF8A2AA2669087595`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle doors locked, from a server script**
----```lua
----RegisterCommand('setvehicledoorslocked', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOORS_LOCKED', vehicle, 1)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorLockStatus integer int
 function Native_Vehicle.SET_VEHICLE_DOORS_LOCKED(vehicle, doorLockStatus) end
 
 ---SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS `0x56B70723DC7E6882`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle doors locked for all players, from a server script**
+---**Lock the car doors for all players**
 ---```lua
----RegisterCommand('setvehicledoorslockedforallplayers', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -47911,49 +45252,25 @@ function Native_Vehicle.SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER(any0, vehicle, playe
 
 ---SET_VEHICLE_DOORS_SHUT `0xA4EE0DA55B00329B`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle doors shut, from a server script**
+---**Close every door of the car at once**
 ---```lua
----RegisterCommand('setvehicledoorsshut', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOORS_SHUT', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_DOORS_SHUT(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param closeInstantly boolean BOOL
 function Native_Vehicle.SET_VEHICLE_DOORS_SHUT(vehicle, closeInstantly) end
 
 ---SET_VEHICLE_DOOR_BROKEN `0x5E39287F699930DF`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle door broken, from a server script**
----```lua
----RegisterCommand('setvehicledoorbroken', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOOR_BROKEN', vehicle, 0, true)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param deleteDoor boolean BOOL
 function Native_Vehicle.SET_VEHICLE_DOOR_BROKEN(vehicle, doorId, deleteDoor) end
 
 ---SET_VEHICLE_DOOR_CONTROL `0x457EB1302A80EF14`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle door control, from a server script**
----```lua
----RegisterCommand('setvehicledoorcontrol', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOOR_CONTROL', vehicle, 0, 10, 45.0)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param speed integer int
@@ -47969,17 +45286,6 @@ function Native_Vehicle.SET_VEHICLE_DOOR_CONTROL(vehicle, doorId, speed, angle) 
 function Native_Vehicle.SET_VEHICLE_DOOR_LATCHED(vehicle, doorId, p2, p3, p4) end
 
 ---SET_VEHICLE_DOOR_OPEN `0x5B98DBEDAAF31C6D`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle door open, from a server script**
----```lua
----RegisterCommand('setvehicledooropen', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOOR_OPEN', vehicle, 0, true, true)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param loose boolean BOOL
@@ -47993,17 +45299,6 @@ function Native_Vehicle.SET_VEHICLE_DOOR_OPEN(vehicle, doorId, loose, openInstan
 function Native_Vehicle.SET_VEHICLE_DOOR_OPEN_FOR_PATHFINDER(vehicle0, i1, b2) end
 
 ---SET_VEHICLE_DOOR_SHUT `0xE02F15F695C3DB46`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle door shut, from a server script**
----```lua
----RegisterCommand('setvehicledoorshut', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_DOOR_SHUT', vehicle, 0, true)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param closeInstantly boolean BOOL
@@ -48011,15 +45306,13 @@ function Native_Vehicle.SET_VEHICLE_DOOR_SHUT(vehicle, doorId, closeInstantly) e
 
 ---SET_VEHICLE_ENGINE_CAN_DEGRADE `0x58E3D977B71B3EC8`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle engine can degrade, from a server script**
+---**Stop the engine from degrading**
 ---```lua
----RegisterCommand('setvehicleenginecandegrade', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_ENGINE_CAN_DEGRADE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_ENGINE_CAN_DEGRADE(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48027,15 +45320,13 @@ function Native_Vehicle.SET_VEHICLE_ENGINE_CAN_DEGRADE(vehicle, toggle) end
 
 ---SET_VEHICLE_ENGINE_HEALTH `0x74B9AB107423A466`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle engine health, from a server script**
+---**Set the engine health to full**
 ---```lua
----RegisterCommand('setvehicleenginehealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_ENGINE_HEALTH', vehicle, 100.0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_ENGINE_HEALTH(vehicle, 1000.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param health number float
@@ -48043,15 +45334,13 @@ function Native_Vehicle.SET_VEHICLE_ENGINE_HEALTH(vehicle, health) end
 
 ---SET_VEHICLE_ENGINE_ON `0x3465D18749B305EB`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle engine on, from a server script**
+---**Start the car engine**
 ---```lua
----RegisterCommand('setvehicleengineon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_ENGINE_ON', vehicle, true, true, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_ENGINE_ON(vehicle, true, true, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param value boolean BOOL
@@ -48061,15 +45350,13 @@ function Native_Vehicle.SET_VEHICLE_ENGINE_ON(vehicle, value, instantly, disable
 
 ---SET_VEHICLE_EXCLUSIVE_DRIVER `0xC46B9C49394640ED`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle exclusive driver, from a server script**
+---**Make the player the exclusive driver**
 ---```lua
----RegisterCommand('setvehicleexclusivedriver', function(player)
----    CreateThread(function()
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_VEHICLE_EXCLUSIVE_DRIVER', vehicle, ped, 0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_EXCLUSIVE_DRIVER(vehicle, player, 0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param ped romevi.native.Entity Ped
@@ -48078,15 +45365,13 @@ function Native_Vehicle.SET_VEHICLE_EXCLUSIVE_DRIVER(vehicle, ped, index) end
 
 ---SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE `0x989E1E5C5BFD6C63`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle explodes on high explosion damage, from a server script**
+---**Let the car blow up under heavy explosions**
 ---```lua
----RegisterCommand('setvehicleexplodesonhighexplosiondamage', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48099,15 +45384,13 @@ function Native_Vehicle.SET_VEHICLE_EXTENDED_REMOVAL_RANGE(vehicle0, i1) end
 
 ---SET_VEHICLE_FIXED `0x562E51A9867EED7D`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle fixed, from a server script**
+---**Repair the car**
 ---```lua
----RegisterCommand('setvehiclefixed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_FIXED', vehicle)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_FIXED(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.SET_VEHICLE_FIXED(vehicle) end
@@ -48135,15 +45418,13 @@ function Native_Vehicle.SET_VEHICLE_GRAVITY(vehicle, toggle) end
 
 ---SET_VEHICLE_HANDBRAKE `0x3B1668EF6E41AE51`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle handbrake, from a server script**
+---**Pull the car handbrake**
 ---```lua
----RegisterCommand('setvehiclehandbrake', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_HANDBRAKE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_HANDBRAKE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48151,15 +45432,13 @@ function Native_Vehicle.SET_VEHICLE_HANDBRAKE(vehicle, toggle) end
 
 ---SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER `0x12C6863A44A5C057`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle has been owned by player, from a server script**
+---**Mark the car as owned by a player**
 ---```lua
----RegisterCommand('setvehiclehasbeenownedbyplayer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param owned boolean BOOL
@@ -48172,15 +45451,13 @@ function Native_Vehicle.SET_VEHICLE_HAS_MUTED_SIRENS(vehicle, muted) end
 
 ---SET_VEHICLE_HAS_STRONG_AXLES `0x5BA55E03DADDAC37`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle has strong axles, from a server script**
+---**Give the car strong axles**
 ---```lua
----RegisterCommand('setvehiclehasstrongaxles', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_HAS_STRONG_AXLES', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_HAS_STRONG_AXLES(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48188,15 +45465,13 @@ function Native_Vehicle.SET_VEHICLE_HAS_STRONG_AXLES(vehicle, toggle) end
 
 ---SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS `0xFD75FA0D36FC7AA1`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle has unbreakable lights, from a server script**
+---**Make the car lights unbreakable**
 ---```lua
----RegisterCommand('setvehiclehasunbreakablelights', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48219,17 +45494,6 @@ function Native_Vehicle.SET_VEHICLE_INACTIVE_DURING_PLAYBACK(vehicle0, b1) end
 function Native_Vehicle.SET_VEHICLE_INDICATOR_LIGHTS(vehicle, turnSignal, toggle) end
 
 ---SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED `0x6A33BF09560E28AE`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle individual doors locked, from a server script**
----```lua
----RegisterCommand('setvehicleindividualdoorslocked', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED', vehicle, 0, 1)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param doorId integer int
 ---@param doorLockStatus integer int
@@ -48237,15 +45501,13 @@ function Native_Vehicle.SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED(vehicle, doorId, doo
 
 ---SET_VEHICLE_INFLUENCES_WANTED_LEVEL `0x02AFE25D3E7BD0BF`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle influences wanted level, from a server script**
+---**Stop the car from raising the wanted level**
 ---```lua
----RegisterCommand('setvehicleinfluenceswantedlevel', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_INFLUENCES_WANTED_LEVEL', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_INFLUENCES_WANTED_LEVEL(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48258,15 +45520,13 @@ function Native_Vehicle.SET_VEHICLE_INTERIORLIGHT(vehicle, toggle) end
 
 ---SET_VEHICLE_IS_CONSIDERED_BY_PLAYER `0x93A7DA1AAB7FF2C7`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle is considered by player, from a server script**
+---**Stop the player from considering the car**
 ---```lua
----RegisterCommand('setvehicleisconsideredbyplayer', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_IS_CONSIDERED_BY_PLAYER', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48279,15 +45539,13 @@ function Native_Vehicle.SET_VEHICLE_IS_RACING(vehicle, toggle) end
 
 ---SET_VEHICLE_IS_STOLEN `0x200DA36593CD037E`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle is stolen, from a server script**
+---**Mark the car as stolen**
 ---```lua
----RegisterCommand('setvehicleisstolen', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_IS_STOLEN', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_IS_STOLEN(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param isStolen boolean BOOL
@@ -48300,32 +45558,19 @@ function Native_Vehicle.SET_VEHICLE_IS_WANTED(entity0, b1) end
 
 ---SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED `0x17C5DC7CEAB64580`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle keep engine on when abandoned, from a server script**
+---**Keep the engine running when nobody is inside**
 ---```lua
----RegisterCommand('setvehiclekeepengineonwhenabandoned', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED(vehicle, toggle) end
 
 ---SET_VEHICLE_LIGHTS `0x6AD351829D60F5F1`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
----
----**Set vehicle lights, from a server script**
----```lua
----RegisterCommand('setvehiclelights', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_LIGHTS', vehicle, 1)
----    end)
----end, false)
----```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param state integer int
 function Native_Vehicle.SET_VEHICLE_LIGHTS(vehicle, state) end
@@ -48337,15 +45582,13 @@ function Native_Vehicle.SET_VEHICLE_LIGHT_MULTIPLIER(vehicle, b1) end
 
 ---SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE `0x79114035708A6BE3`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle limit speed when player inactive, from a server script**
+---**Limit the car speed when its player is inactive**
 ---```lua
----RegisterCommand('setvehiclelimitspeedwhenplayerinactive', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48353,15 +45596,13 @@ function Native_Vehicle.SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE(vehicle, to
 
 ---SET_VEHICLE_LOD_MULTIPLIER `0x615133F0A0A1D4E4`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle lod multiplier, from a server script**
+---**Draw the car in detail from further away**
 ---```lua
----RegisterCommand('setvehiclelodmultiplier', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_LOD_MULTIPLIER', vehicle, 1.5)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_LOD_MULTIPLIER(vehicle, 2.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param multiplier number float
@@ -48414,15 +45655,13 @@ function Native_Vehicle.SET_VEHICLE_OUT_OF_CONTROL(vehicle, killDriver, explodeO
 
 ---SET_VEHICLE_PETROL_TANK_HEALTH `0x1C4136B3954D6E71`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle petrol tank health, from a server script**
+---**Set the petrol tank health to full**
 ---```lua
----RegisterCommand('setvehiclepetroltankhealth', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_PETROL_TANK_HEALTH', vehicle, 100.0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_PETROL_TANK_HEALTH(vehicle, 1000.0)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param health number float
@@ -48465,15 +45704,13 @@ function Native_Vehicle.SET_VEHICLE_SIREN(vehicle0, b1) end
 
 ---SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP `0x1F7F88DEDC5C5479`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle stays frozen when cleaned up, from a server script**
+---**Keep the car frozen when it is cleaned up**
 ---```lua
----RegisterCommand('setvehiclestaysfrozenwhencleanedup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48481,15 +45718,13 @@ function Native_Vehicle.SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP(vehicle, toggle
 
 ---SET_VEHICLE_STEER_BIAS `0x1611B03C7B2551EE`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle steer bias, from a server script**
+---**Pull the car slightly to the left**
 ---```lua
----RegisterCommand('setvehiclesteerbias', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_STEER_BIAS', vehicle, 1.0)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_STEER_BIAS(vehicle, -0.2)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param value number float
@@ -48497,15 +45732,13 @@ function Native_Vehicle.SET_VEHICLE_STEER_BIAS(vehicle, value) end
 
 ---SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE `0xB7AF8A9837B1EC7B`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle stop instantly when player inactive, from a server script**
+---**Stop the car at once when its player is inactive**
 ---```lua
----RegisterCommand('setvehiclestopinstantlywhenplayerinactive', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48513,15 +45746,13 @@ function Native_Vehicle.SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE(vehicle,
 
 ---SET_VEHICLE_STRONG `0x36077FC254CEAAEA`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle strong, from a server script**
+---**Make the car strong**
 ---```lua
----RegisterCommand('setvehiclestrong', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_STRONG', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_STRONG(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48545,15 +45776,13 @@ function Native_Vehicle.SET_VEHICLE_TURRET_SPEED_THIS_FRAME(vehicle0, f1) end
 
 ---SET_VEHICLE_TYRES_CAN_BURST `0xCAEF901A142F5B16`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle tyres can burst, from a server script**
+---**Make the car tyres unburstable**
 ---```lua
----RegisterCommand('setvehicletyrescanburst', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_TYRES_CAN_BURST', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_TYRES_CAN_BURST(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48573,15 +45802,13 @@ function Native_Vehicle.SET_VEHICLE_TYRE_FIXED(vehicle, tyreIndex) end
 
 ---SET_VEHICLE_UNDRIVEABLE `0x8EC5D56B9177B454`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle undriveable, from a server script**
+---**Make the car undriveable**
 ---```lua
----RegisterCommand('setvehicleundriveable', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_UNDRIVEABLE', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_UNDRIVEABLE(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48589,15 +45816,13 @@ function Native_Vehicle.SET_VEHICLE_UNDRIVEABLE(vehicle, toggle) end
 
 ---SET_VEHICLE_WHEELS_CAN_BREAK `0xFD8A04887C6EC83B`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle wheels can break, from a server script**
+---**Stop the car wheels from breaking**
 ---```lua
----RegisterCommand('setvehiclewheelscanbreak', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_WHEELS_CAN_BREAK', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK(vehicle, false)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param enabled boolean BOOL
@@ -48605,15 +45830,13 @@ function Native_Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK(vehicle, enabled) end
 
 ---SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP `0x8654434E3B9D386C`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Set vehicle wheels can break off when blow up, from a server script**
+---**Let the wheels break off when the car blows up**
 ---```lua
----RegisterCommand('setvehiclewheelscanbreakoffwhenblowup', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP', vehicle, true)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP(vehicle, true)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
@@ -48650,15 +45873,13 @@ function Native_Vehicle.START_VEHICLE_ALARM(vehicle0) end
 
 ---STOP_BRINGING_VEHICLE_TO_HALT `0x0225E7D183F9CCF4`. Name known: corroborated. [Reference](docs/natives/VEHICLE.md)
 ---
----**Stop bringing vehicle to halt, from a server script**
+---**Stop bringing the car to a halt**
 ---```lua
----RegisterCommand('stopbringingvehicletohalt', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local vehicle = AwaitNative(player, 'GET_VEHICLE_PED_IS_USING', ped, false)
----        InvokeNative(player, 'STOP_BRINGING_VEHICLE_TO_HALT', vehicle)
----    end)
----end, false)
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player.Native.Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle)
+---end)
 ---```
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle) end
@@ -51762,41 +48983,51 @@ local Native_Volume = {}
 
 ---CREATE_VOLUME_AGGREGATE `0x2ED60EF9A6090A3E`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Create volume aggregate, from a server script**
+---**Create a volume aggregate and print it**
 ---```lua
----RegisterCommand('createvolumeaggregate', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'CREATE_VOLUME_AGGREGATE')
----        print(result)
----    end)
----end, false)
+---local makeVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(volume)
+---end)
+---
+---Command.Register('volmake', function(player)
+---    if not player then return end
+---    makeVolume:Run(player)
+---end)
 ---```
 ---@return integer # Volume
 function Native_Volume.CREATE_VOLUME_AGGREGATE() end
 
 ---DELETE_VOLUME `0xA3B9C5ACBC079810`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Delete volume, from a server script**
+---**Delete a volume aggregate after creating it**
 ---```lua
------ volume: handle an earlier native gave this player
----local function DeleteVolume(player, volume)
----    InvokeNative(player, 'DELETE_VOLUME', volume)
----end
+---local dropVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    Native.Volume.DELETE_VOLUME(volume)
+---end)
+---
+---Command.Register('voldelete', function(player)
+---    if not player then return end
+---    dropVolume:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 function Native_Volume.DELETE_VOLUME(volume) end
 
 ---DOES_VOLUME_EXIST `0x124CCD5C6D5872F4`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Does volume exist, from a server script**
+---**Print whether a new volume aggregate exists**
 ---```lua
------ volume: handle an earlier native gave this player
----local function DoesVolumeExist(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'DOES_VOLUME_EXIST', volume)
----        print(result)
----    end)
----end
+---local checkVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(Native.Volume.DOES_VOLUME_EXIST(volume))
+---end)
+---
+---Command.Register('volexists', function(player)
+---    if not player then return end
+---    checkVolume:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@return boolean # BOOL
@@ -51804,46 +49035,40 @@ function Native_Volume.DOES_VOLUME_EXIST(volume) end
 
 ---GET_VOLUME_COORDS `0xC59D079908F0FFFE`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Get volume coords, from a server script**
+---**Print the coordinates of a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function GetVolumeCoords(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VOLUME_COORDS', volume)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
+---local showCoords = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(Native.Volume.GET_VOLUME_COORDS(volume))
+---end)
+---
+---Command.Register('volcoords', function(player)
+---    if not player then return end
+---    showCoords:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@return Vector3 # Vector3
 function Native_Volume.GET_VOLUME_COORDS(volume) end
 
 ---GET_VOLUME_LOCK_REQUEST_STATUS `0xBA0A7DFD4CC59FBC`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
----
----**Get volume lock request status, from a server script**
----```lua
----RegisterCommand('getvolumelockrequeststatus', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VOLUME_LOCK_REQUEST_STATUS', 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param volLockRequestId integer int
 ---@return integer # int
 function Native_Volume.GET_VOLUME_LOCK_REQUEST_STATUS(volLockRequestId) end
 
 ---GET_VOLUME_ROTATION `0xEB76EEDDE798A436`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Get volume rotation, from a server script**
+---**Print the rotation of a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function GetVolumeRotation(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VOLUME_ROTATION', volume)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
+---local showRotation = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(Native.Volume.GET_VOLUME_ROTATION(volume))
+---end)
+---
+---Command.Register('volrot', function(player)
+---    if not player then return end
+---    showRotation:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@return Vector3 # Vector3
@@ -51851,15 +49076,17 @@ function Native_Volume.GET_VOLUME_ROTATION(volume) end
 
 ---GET_VOLUME_SCALE `0xBE922981C1D5DA4D`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Get volume scale, from a server script**
+---**Print the scale of a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function GetVolumeScale(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_VOLUME_SCALE', volume)
----        print(('%.1f %.1f %.1f'):format(result.x, result.y, result.z))
----    end)
----end
+---local showScale = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(Native.Volume.GET_VOLUME_SCALE(volume))
+---end)
+---
+---Command.Register('volscale', function(player)
+---    if not player then return end
+---    showScale:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@return Vector3 # Vector3
@@ -51867,15 +49094,17 @@ function Native_Volume.GET_VOLUME_SCALE(volume) end
 
 ---IS_POINT_IN_VOLUME `0xEF3A3F140DA958AD`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Is point in volume, from a server script**
+---**Print whether a point is inside a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function IsPointInVolume(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_POINT_IN_VOLUME', volume, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end
+---local checkPoint = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    print(Native.Volume.IS_POINT_IN_VOLUME(volume, Vector3(-990.0, -2700.0, 20.0)))
+---end)
+---
+---Command.Register('volpoint', function(player)
+---    if not player then return end
+---    checkPoint:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@param coords Vector3 Vector3
@@ -51889,15 +49118,17 @@ function Native_Volume.REQUEST_VOLUME_LOCK_WITH_ARGS(any0) end
 
 ---SET_VOLUME_COORDS `0x9EA3CC21ABE47A89`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Set volume coords, from a server script**
+---**Move a new volume aggregate to a point**
 ---```lua
------ volume: handle an earlier native gave this player
----local function SetVolumeCoords(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SET_VOLUME_COORDS', volume, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end
+---local moveVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    Native.Volume.SET_VOLUME_COORDS(volume, Vector3(-990.0, -2700.0, 20.0))
+---end)
+---
+---Command.Register('volmove', function(player)
+---    if not player then return end
+---    moveVolume:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@param pos Vector3 Vector3
@@ -51906,15 +49137,17 @@ function Native_Volume.SET_VOLUME_COORDS(volume, pos) end
 
 ---SET_VOLUME_ROTATION `0xE4A90FBE5F830E4D`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Set volume rotation, from a server script**
+---**Rotate a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function SetVolumeRotation(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SET_VOLUME_ROTATION', volume, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end
+---local turnVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, 90.0))
+---end)
+---
+---Command.Register('volturn', function(player)
+---    if not player then return end
+---    turnVolume:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@param rot Vector3 Vector3
@@ -51923,15 +49156,17 @@ function Native_Volume.SET_VOLUME_ROTATION(volume, rot) end
 
 ---SET_VOLUME_SCALE `0x3BF81DC25B916742`. Name known: corroborated. [Reference](docs/natives/VOLUME.md)
 ---
----**Set volume scale, from a server script**
+---**Scale a new volume aggregate**
 ---```lua
------ volume: handle an earlier native gave this player
----local function SetVolumeScale(player, volume)
----    CreateThread(function()
----        local result = AwaitNative(player, 'SET_VOLUME_SCALE', volume, { x = 215.0, y = -810.0, z = 30.7 })
----        print(result)
----    end)
----end
+---local sizeVolume = InGameFunction(function()
+---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+---    Native.Volume.SET_VOLUME_SCALE(volume, Vector3(2.0, 2.0, 2.0))
+---end)
+---
+---Command.Register('volsize', function(player)
+---    if not player then return end
+---    sizeVolume:Run(player)
+---end)
 ---```
 ---@param volume integer Volume
 ---@param scale Vector3 Vector3
@@ -52172,16 +49407,6 @@ function Native_Water.GET_WATER_HEIGHT_NO_WAVES(coords, outHeight) end
 function Native_Water.SET_CALMED_WAVE_HEIGHT_SCALER(height) end
 
 ---TEST_VERTICAL_PROBE_AGAINST_ALL_WATER `0xE1CEBD1DD4CBAE05`. Name known: corroborated. [Reference](docs/natives/WATER.md)
----
----**Test vertical probe against all water, from a server script**
----```lua
----RegisterCommand('testverticalprobeagainstallwater', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'TEST_VERTICAL_PROBE_AGAINST_ALL_WATER', { x = 215.0, y = -810.0, z = 30.7 }, 0, NativeOut('vector3'))
----        print(result)
----    end)
----end, false)
----```
 ---@param coords Vector3 Vector3
 ---@param flags integer int
 ---@param waterHeight romevi.native.Out Vector3*
@@ -52246,14 +49471,12 @@ function Native_Weapon.CAN_USE_WEAPON_ON_PARACHUTE(i0) end
 
 ---CLEAR_PED_LAST_WEAPON_DAMAGE `0x39A0971BF78270B4`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Clear ped last weapon damage, from a server script**
+---**Clear the last weapon damage of the player's ped**
 ---```lua
----RegisterCommand('clearpedlastweapondamage', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'CLEAR_PED_LAST_WEAPON_DAMAGE', ped)
----    end)
----end, false)
+---Command.Register('clearlastdamage', function(player)
+---    if not player then return end
+---    player.Native.Weapon.CLEAR_PED_LAST_WEAPON_DAMAGE(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 function Native_Weapon.CLEAR_PED_LAST_WEAPON_DAMAGE(ped) end
@@ -52279,15 +49502,13 @@ function Native_Weapon.GET_BEST_PED_WEAPON(ped, p1, p2) end
 
 ---GET_CURRENT_PED_VEHICLE_WEAPON `0x32C7CD23EFE8A7D4`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Get current ped vehicle weapon, from a server script**
+---**Print the vehicle weapon the player's ped holds**
 ---```lua
----RegisterCommand('getcurrentpedvehicleweapon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_CURRENT_PED_VEHICLE_WEAPON', ped, NativeOut('int'))
----        print(result)
----    end)
----end, false)
+---Command.Register('vehicleweapon', function(player)
+---    if not player then return end
+---    local ok, weapon = player.Native.Await.Weapon.GET_CURRENT_PED_VEHICLE_WEAPON(player, Native.Out('int'))
+---    print(ok, weapon)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponHash romevi.native.Out Hash*
@@ -52310,15 +49531,13 @@ function Native_Weapon.GET_CURRENT_PED_WEAPON_ENTITY_INDEX(ped, attachPoint) end
 
 ---GET_MAX_AMMO `0x85DF36CC23E9EDD3`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Get max ammo, from a server script**
+---**Print the most ammo the player's ped can carry for a weapon**
 ---```lua
----RegisterCommand('getmaxammo', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_MAX_AMMO', ped, NativeOut('int'), 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('maxammo', function(player)
+---    if not player then return end
+---    local ok, ammo = player.Native.Await.Weapon.GET_MAX_AMMO(player, Native.Out('int'), 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(ok, ammo)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param ammo romevi.native.Out int*
@@ -52335,15 +49554,13 @@ function Native_Weapon.GET_MAX_AMMO_BY_TYPE(ped0, ref1, i2) end
 
 ---GET_MAX_AMMO_IN_CLIP `0x15769D055C723003`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Get max ammo in clip, from a server script**
+---**Print the size of a weapon's clip**
 ---```lua
----RegisterCommand('getmaxammoinclip', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_MAX_AMMO_IN_CLIP', ped, 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('clipsize', function(player)
+---    if not player then return end
+---    local size = player.Native.Await.Weapon.GET_MAX_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(size)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponHash integer|string Hash
@@ -52378,14 +49595,13 @@ function Native_Weapon.GET_PED_WEAPON_GUID_AT_ATTACH_POINT(ped, outGuid, attachP
 
 ---GET_WEAPONTYPE_GROUP `0xAE6600DA1235EB35`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Get weapontype group, from a server script**
+---**Print the group of a weapon**
 ---```lua
----RegisterCommand('getweapontypegroup', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'GET_WEAPONTYPE_GROUP', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('typegroup', function(player)
+---    if not player then return end
+---    local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(group)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return integer # Hash
@@ -52393,15 +49609,13 @@ function Native_Weapon.GET_WEAPONTYPE_GROUP(weaponHash) end
 
 ---GET_WEAPON_OBJECT_FROM_PED `0x4BFA2EE339598764`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Get weapon object from ped, from a server script**
+---**Print the object of the weapon in the player's hands**
 ---```lua
----RegisterCommand('getweaponobjectfromped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'GET_WEAPON_OBJECT_FROM_PED', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('handobject', function(player)
+---    if not player then return end
+---    local object = player.Native.Await.Weapon.GET_WEAPON_OBJECT_FROM_PED(player)
+---    print(object)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return romevi.native.Handle? # Object
@@ -52448,17 +49662,6 @@ function Native_Weapon.HIDE_PED_WEAPON_FOR_SCRIPTED_CUTSCENE(ped, toggle) end
 function Native_Weapon.IS_FLASH_LIGHT_ON(ped0) end
 
 ---IS_PED_ARMED `0xF5C1568E3496F097`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
----
----**Is ped armed, from a server script**
----```lua
----RegisterCommand('ispedarmed', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_ARMED', ped, 1)
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param typeFlags integer int
 ---@return boolean # BOOL
@@ -52466,15 +49669,13 @@ function Native_Weapon.IS_PED_ARMED(ped, typeFlags) end
 
 ---IS_PED_CARRYING_WEAPON `0x2BD74AAD0D65E791`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is ped carrying weapon, from a server script**
+---**Print whether the player's ped carries a weapon**
 ---```lua
----RegisterCommand('ispedcarryingweapon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_CARRYING_WEAPON', ped, 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('carrying', function(player)
+---    if not player then return end
+---    local carrying = player.Native.Await.Weapon.IS_PED_CARRYING_WEAPON(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(carrying)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponHash integer|string Hash
@@ -52488,15 +49689,13 @@ function Native_Weapon.IS_PED_IN_ANY_BOAT(ped0) end
 
 ---IS_PED_WEAPON_READY_TO_SHOOT `0x0D0D98B647F35D6B`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is ped weapon ready to shoot, from a server script**
+---**Print whether the player's weapon is ready to shoot**
 ---```lua
----RegisterCommand('ispedweaponreadytoshoot', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'IS_PED_WEAPON_READY_TO_SHOOT', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('ready', function(player)
+---    if not player then return end
+---    local ready = player.Native.Await.Weapon.IS_PED_WEAPON_READY_TO_SHOOT(player)
+---    print(ready)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -52504,14 +49703,13 @@ function Native_Weapon.IS_PED_WEAPON_READY_TO_SHOOT(ped) end
 
 ---IS_WEAPON_A_GUN `0x114246A28FA41D68`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon a gun, from a server script**
+---**Print whether a weapon is a gun**
 ---```lua
----RegisterCommand('isweaponagun', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_A_GUN', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponagun', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_A_GUN('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52519,14 +49717,13 @@ function Native_Weapon.IS_WEAPON_A_GUN(weaponHash) end
 
 ---IS_WEAPON_MELEE_WEAPON `0x2BDFBF256A6C7C23`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon melee weapon, from a server script**
+---**Print whether a weapon is a melee weapon**
 ---```lua
----RegisterCommand('isweaponmeleeweapon', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_MELEE_WEAPON', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponmeleeweapon', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_MELEE_WEAPON('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52534,14 +49731,13 @@ function Native_Weapon.IS_WEAPON_MELEE_WEAPON(weaponHash) end
 
 ---IS_WEAPON_PISTOL `0xCE1125492239B0A1`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon pistol, from a server script**
+---**Print whether a weapon is a pistol**
 ---```lua
----RegisterCommand('isweaponpistol', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_PISTOL', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponpistol', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_PISTOL('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52554,14 +49750,13 @@ function Native_Weapon.IS_WEAPON_REPEATER(weaponHash) end
 
 ---IS_WEAPON_REVOLVER `0xA57DCD443DED0E2F`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon revolver, from a server script**
+---**Print whether a weapon is a revolver**
 ---```lua
----RegisterCommand('isweaponrevolver', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_REVOLVER', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponrevolver', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_REVOLVER('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52569,14 +49764,13 @@ function Native_Weapon.IS_WEAPON_REVOLVER(weaponHash) end
 
 ---IS_WEAPON_RIFLE `0x81403BDFF57DCE84`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon rifle, from a server script**
+---**Print whether a weapon is a rifle**
 ---```lua
----RegisterCommand('isweaponrifle', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_RIFLE', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponrifle', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_RIFLE('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52584,14 +49778,13 @@ function Native_Weapon.IS_WEAPON_RIFLE(weaponHash) end
 
 ---IS_WEAPON_SHOTGUN `0xB1316A2A38AC79E8`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon shotgun, from a server script**
+---**Print whether a weapon is a shotgun**
 ---```lua
----RegisterCommand('isweaponshotgun', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_SHOTGUN', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponshotgun', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_SHOTGUN('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52599,14 +49792,13 @@ function Native_Weapon.IS_WEAPON_SHOTGUN(weaponHash) end
 
 ---IS_WEAPON_VALID `0xA30CCB4C6C838EE9`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Is weapon valid, from a server script**
+---**Print whether a weapon is a valid weapon**
 ---```lua
----RegisterCommand('isweaponvalid', function(player)
----    CreateThread(function()
----        local result = AwaitNative(player, 'IS_WEAPON_VALID', 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
+---Command.Register('isweaponvalid', function(player)
+---    if not player then return end
+---    local answer = player.Native.Await.Weapon.IS_WEAPON_VALID('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print(answer)
+---end)
 ---```
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -52628,15 +49820,12 @@ function Native_Weapon.MAKE_PED_DROP_WEAPON(ped, p1, attachPoint, p3, p4) end
 
 ---MAKE_PED_RELOAD `0x008104EC861E1AEE`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Make ped reload, from a server script**
+---**Make the player's ped reload**
 ---```lua
----RegisterCommand('makepedreload', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'MAKE_PED_RELOAD', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('reload', function(player)
+---    if not player then return end
+---    player.Native.Weapon.MAKE_PED_RELOAD(player)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
@@ -52649,14 +49838,12 @@ function Native_Weapon.REMOVE_ALL_PROJECTILES_OF_TYPE(hash0, b1) end
 
 ---SET_ALLOW_ANY_WEAPON_DROP `0x9827464987FCF387`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Set allow any weapon drop, from a server script**
+---**Let the player's ped drop any weapon**
 ---```lua
----RegisterCommand('setallowanyweapondrop', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, 'SET_ALLOW_ANY_WEAPON_DROP', ped, true)
----    end)
----end, false)
+---Command.Register('dropany', function(player)
+---    if not player then return end
+---    player.Native.Weapon.SET_ALLOW_ANY_WEAPON_DROP(player, true)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
@@ -52664,15 +49851,12 @@ function Native_Weapon.SET_ALLOW_ANY_WEAPON_DROP(ped, toggle) end
 
 ---SET_AMMO_IN_CLIP `0x29A34B68232D56CB`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
 ---
----**Set ammo in clip, from a server script**
+---**Fill the player's clip with 12 rounds**
 ---```lua
----RegisterCommand('setammoinclip', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_AMMO_IN_CLIP', ped, 0 --[[ WEAPON_NAME ]], 1)
----        print(result)
----    end)
----end, false)
+---Command.Register('fillclip', function(player)
+---    if not player then return end
+---    player.Native.Weapon.SET_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 12)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponHash integer|string Hash
@@ -52681,17 +49865,6 @@ function Native_Weapon.SET_ALLOW_ANY_WEAPON_DROP(ped, toggle) end
 function Native_Weapon.SET_AMMO_IN_CLIP(ped, weaponHash, ammo) end
 
 ---SET_CURRENT_PED_VEHICLE_WEAPON `0x3D3C62558A3AA67C`. Name known: corroborated. [Reference](docs/natives/WEAPON.md)
----
----**Set current ped vehicle weapon, from a server script**
----```lua
----RegisterCommand('setcurrentpedvehicleweapon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, 'SET_CURRENT_PED_VEHICLE_WEAPON', ped, 'WEAPON_NAME')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponHash integer|string Hash
 ---@return boolean # BOOL
@@ -53062,15 +50235,13 @@ function Native_Weapon._GET_MODIFIER_KEYS_OF_OBJECT(object0, ref1) end
 
 ---_GET_PED_CURRENT_HELD_WEAPON `0xA8FED2547BDA3A0F`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
----**Get ped current held weapon, from a server script**
+---**Print the weapon the player's ped holds**
 ---```lua
----RegisterCommand('getpedcurrentheldweapon', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, '_GET_PED_CURRENT_HELD_WEAPON', ped)
----        print(result)
----    end)
----end, false)
+---Command.Register('held', function(player)
+---    if not player then return end
+---    local weapon = player.Native.Await.Weapon._GET_PED_CURRENT_HELD_WEAPON(player)
+---    print(weapon)
+---end)
 ---```
 ---@param ped romevi.native.Entity Ped
 ---@return integer # Hash
@@ -53138,16 +50309,6 @@ function Native_Weapon._GET_WEAPON_OBJECT_GUID(object0, any1) end
 function Native_Weapon._GET_WIELDED_PED_WEAPON(ped0, b1) end
 
 ---_GIVE_WEAPON_COLLECTION_TO_PED `0x338DA2FB7665FB50`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----
----**Give weapon collection to ped, from a server script**
----```lua
----RegisterCommand('giveweaponcollectiontoped', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        InvokeNative(player, '_GIVE_WEAPON_COLLECTION_TO_PED', ped, 'COLLECTION_HASH', 'REASON_HASH')
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param collectionHash integer|string Hash32
 ---@param reasonHash integer|string Hash32
@@ -53368,17 +50529,6 @@ function Native_Weapon._REMOVE_ALL_PROJECTILES_OWNED_BY_PED(ped0) end
 function Native_Weapon._REMOVE_PED_WEAPONS_OF_TYPE(ped0, i1, any2) end
 
 ---_REMOVE_WEAPON_FROM_PED_BY_GUID `0x6E7EEB7AAE3C48EA`. Name known: traced. [Reference](docs/natives/WEAPON.md)
----
----**Remove weapon from ped by guid, from a server script**
----```lua
----RegisterCommand('removeweaponfrompedbyguid', function(player)
----    CreateThread(function()
----        local ped = AwaitNative(player, 'PLAYER_PED_ID')
----        local result = AwaitNative(player, '_REMOVE_WEAPON_FROM_PED_BY_GUID', ped, NativeOut(4), 'REMOVE_REASON')
----        print(result)
----    end)
----end, false)
----```
 ---@param ped romevi.native.Entity Ped
 ---@param weaponGuid romevi.native.Out InventoryGuid*
 ---@param removeReason integer|string Hash32

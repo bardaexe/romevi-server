@@ -190,6 +190,15 @@
 ---weather of bucket 0, freezing its clock or closing it is a mistake, and raises.
 ---
 ---Wherever a bucket is asked for, its number works too. `tostring(bucket)` gives `Bucket 3`.
+---
+---**Move a player who spawns into their own bucket**
+---```lua
+---Player.OnSpawned(function(player)
+---    local bucket = Bucket.Get(player.Id + 100)
+---    player:SetBucket(bucket)
+---    print(player.Name, 'is in', tostring(bucket))
+---end)
+---```
 ---@class Bucket
 ---@field Id integer Its number.
 local Bucket_methods = {}
@@ -197,10 +206,27 @@ local Bucket_methods = {}
 ---Whether it holds anything or has settings.
 ---
 ---Bucket 0 always is. A bucket that closed is not, until something opens it again.
+---
+---**Print whether bucket 5 is open**
+---```lua
+---Command.Register('isopen', function()
+---    print('Bucket 5 open:', Bucket.Get(5):IsOpen())
+---end)
+---```
 ---@return boolean
 function Bucket_methods:IsOpen() end
 
 ---The players in it, by id.
+---
+---**Print the names of the players in the player's bucket**
+---```lua
+---Command.Register('here', function(player)
+---    if not player then return end
+---    for _, other in ipairs(player:GetBucket():GetPlayers()) do
+---        print(other.Name)
+---    end
+---end)
+---```
 ---@return Player[]
 function Bucket_methods:GetPlayers() end
 
@@ -208,6 +234,13 @@ function Bucket_methods:GetPlayers() end
 ---
 ---On in every bucket until a resource turns it off. Turned off, the cars and pedestrians of its
 ---streets leave the world at once.
+---
+---**Turn off the traffic and pedestrians of bucket 5**
+---```lua
+---Command.Register('quietstreets', function()
+---    Bucket.Get(5):SetPopulationEnabled(false)
+---end)
+---```
 ---@param enabled boolean
 ---@return boolean # True.
 function Bucket_methods:SetPopulationEnabled(enabled) end
@@ -217,6 +250,13 @@ function Bucket_methods:SetPopulationEnabled(enabled) end
 ---- `'inactive'`, the default: cars they drive off in, and their streets' population.
 ---- `'relaxed'`: their streets' population, but no car of their own.
 ---- `'strict'`: neither; only what resources make.
+---
+---**Let only resources make things in bucket 5**
+---```lua
+---Command.Register('lockdown', function()
+---    Bucket.Get(5):SetEntityLockdown('strict')
+---end)
+---```
 ---@param mode 'inactive'|'relaxed'|'strict'
 ---@return boolean # True.
 function Bucket_methods:SetEntityLockdown(mode) end
@@ -224,12 +264,26 @@ function Bucket_methods:SetEntityLockdown(mode) end
 ---Its weather's hash.
 ---
 ---Nil while the game chooses its own weather. For bucket 0, the server's weather.
+---
+---**Print the weather hash of bucket 5**
+---```lua
+---Command.Register('weather', function()
+---    print('Weather hash:', Bucket.Get(5):GetWeather())
+---end)
+---```
 ---@return integer?
 function Bucket_methods:GetWeather() end
 
 ---Sets its weather.
 ---
 ---Its players' games change to it at once. Not bucket 0, which has the server's weather.
+---
+---**Set clear weather in bucket 5**
+---```lua
+---Command.Register('clear', function()
+---    Bucket.Get(5):SetWeather('CLEAR')
+---end)
+---```
 ---@param weather string|integer The weather's name (`'CLEAR'`, `'RAIN'`) or its hash.
 ---@return boolean # True.
 function Bucket_methods:SetWeather(weather) end
@@ -237,6 +291,14 @@ function Bucket_methods:SetWeather(weather) end
 ---Its time of day: the hour and the minute.
 ---
 ---For bucket 0, the server's.
+---
+---**Print the time of day in bucket 5**
+---```lua
+---Command.Register('time', function()
+---    local hour, minute = Bucket.Get(5):GetTime()
+---    print(hour, minute)
+---end)
+---```
 ---@return integer # The hour, 0 to 23.
 ---@return integer # The minute, 0 to 59.
 function Bucket_methods:GetTime() end
@@ -245,6 +307,13 @@ function Bucket_methods:GetTime() end
 ---
 ---Its clock goes on from there, unless it is frozen, when it stays there. Not bucket 0, which has
 ---the server's time.
+---
+---**Set bucket 5 to noon**
+---```lua
+---Command.Register('noon', function()
+---    Bucket.Get(5):SetTime(12, 0)
+---end)
+---```
 ---@param hour integer 0 to 23.
 ---@param minute integer 0 to 59.
 ---@return boolean # True.
@@ -253,6 +322,15 @@ function Bucket_methods:SetTime(hour, minute) end
 ---Stops or starts its clock.
 ---
 ---Stopped, its time stays where it is now until it is set or started again. Not bucket 0.
+---
+---**Stop the clock of bucket 5 at midnight**
+---```lua
+---Command.Register('midnight', function()
+---    local bucket = Bucket.Get(5)
+---    bucket:SetTime(0, 0)
+---    bucket:SetTimeFrozen(true)
+---end)
+---```
 ---@param frozen boolean True stops it; false starts it again.
 ---@return boolean # True.
 function Bucket_methods:SetTimeFrozen(frozen) end
@@ -262,6 +340,14 @@ function Bucket_methods:SetTimeFrozen(frozen) end
 ---Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
 ---objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
 ---again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0.
+---
+---**Close bucket 5 and send its players to bucket 0**
+---```lua
+---Command.Register('closebucket', function()
+---    local wasOpen = Bucket.Get(5):Close()
+---    print('Was open:', wasOpen)
+---end)
+---```
 ---@return boolean # Whether it was open.
 function Bucket_methods:Close() end
 
@@ -270,6 +356,20 @@ function Bucket_methods:Close() end
 Bucket = {}
 
 ---Whether a value is a `Bucket`.
+---
+---**Describe a bucket or any other value**
+---```lua
+---local function describe(value)
+---    if Bucket.Is(value) then
+---        return 'bucket ' .. value.Id
+---    end
+---    return tostring(value)
+---end
+---
+---Command.Register('describe', function()
+---    print(describe(Bucket.Get(5)))
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Bucket.Is(value) end
@@ -277,11 +377,28 @@ function Bucket.Is(value) end
 ---The bucket with this number.
 ---
 ---Always an object, the same one for a number: a bucket needs no creating.
+---
+---**Print the number of bucket 5**
+---```lua
+---Command.Register('bucket', function()
+---    local bucket = Bucket.Get(5)
+---    print('Bucket number:', bucket.Id)
+---end)
+---```
 ---@param number integer|Bucket 0 to 4294967295. A bucket gives itself.
 ---@return Bucket
 function Bucket.Get(number) end
 
 ---The open buckets, by number: bucket 0 first.
+---
+---**Print every open bucket**
+---```lua
+---Command.Register('buckets', function()
+---    for _, bucket in ipairs(Bucket.All()) do
+---        print(tostring(bucket))
+---    end
+---end)
+---```
 ---@return Bucket[]
 function Bucket.All() end
 
@@ -289,11 +406,26 @@ function Bucket.All() end
 ---
 ---By `bucket:Close()`, or on its own when no player was in it for the server's idle time. Its
 ---players are in bucket 0 already and its entities are gone.
+---
+---**Print the number of every bucket that closes**
+---```lua
+---Bucket.OnClosed(function(bucket)
+---    print(tostring(bucket), 'closed')
+---end)
+---```
 ---@param fn fun(bucket: Bucket) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Bucket.OnClosed(fn) end
 
 ---Commands the console and players run.
+---
+---**Register a command that greets the player who runs it**
+---```lua
+---Command.Register('hello', function(player)
+---    if not player then return end
+---    print('Hello,', player.Name)
+---end)
+---```
 ---@class Command
 Command = {}
 
@@ -315,6 +447,13 @@ Command = {}
 ---option's `help`; at most 16 params and 16 options; a param's or option's name, and an option's
 ---`value`, is 1 to 32 letters, digits, `_` or `-`; a param has at most 32 `choices`, each such a
 ---word. Required params come before optional ones, and a `'text'` param comes last.
+---
+---**Register a command that repeats its words**
+---```lua
+---Command.Register('say', function(player, args, raw)
+---    print('Words:', #args, 'Line:', raw)
+---end)
+---```
 ---@param name string One word, up to 64 bytes.
 ---@param handler fun(player: Player?, args: any[], raw: string, options: table<string, string|boolean>): any What it returns answers whoever ran the command.
 ---@param options? CommandOptions
@@ -323,6 +462,17 @@ function Command.Register(name, handler, options) end
 ---Runs a command line as this resource (`resource.<name>`).
 ---
 ---The server runs it after this tick, if this resource is allowed the command.
+---
+---**Run a command of this resource from a timer**
+---```lua
+---Command.Register('ping', function()
+---    print('pong')
+---end)
+---
+---Timer.After(1000, function()
+---    Command.Run('ping')
+---end)
+---```
 ---@param line string One line of up to 1023 characters.
 ---@return boolean # True: it will run.
 function Command.Run(line) end
@@ -332,6 +482,13 @@ function Command.Run(line) end
 ---The server's own answers (a refusal, a usage, the result of `kick`) and every command's reply to
 ---a player (what its handler returned) come here, so that a chat resource can show them in its
 ---page.
+---
+---**Print every reply a command gives a player**
+---```lua
+---Command.OnReply(function(player, text)
+---    print(player.Name, 'was told:', text)
+---end)
+---```
 ---@param fn fun(player: Player, text: string) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Command.OnReply(fn) end
@@ -352,24 +509,60 @@ function Command.OnReply(fn) end
 ---  Blobs are not supported.
 ---- Attaching another database, pragmas and loading extensions are refused.
 ---- An SQL error raises, with SQLite's message. `pcall` catches it.
+---
+---**Make a table and save each joining player's name**
+---```lua
+---Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+---Player.OnJoining(function(player)
+---    Database.Insert('INSERT INTO demo_visits (name) VALUES (?)', { player.Name })
+---end)
+---```
 ---@class Database
 Database = {}
 
 ---Runs a query; its rows.
 ---
 ---Each row is a table by column name; a column that is `NULL` is nil.
+---
+---**Print every saved visit**
+---```lua
+---Command.Register('visits', function()
+---    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+---    for _, row in ipairs(Database.Query('SELECT name FROM demo_visits')) do
+---        print(row.name)
+---    end
+---end)
+---```
 ---@param sql string A statement, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order.
 ---@return table[] # The rows; an empty list when there are none.
 function Database.Query(sql, params) end
 
 ---Runs a query; the first column of its first row.
+---
+---**Print how many visits are saved**
+---```lua
+---Command.Register('count', function()
+---    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+---    print(Database.Scalar('SELECT COUNT(*) FROM demo_visits'))
+---end)
+---```
 ---@param sql string A statement, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order.
 ---@return any # Nil when there is no row, or the value is `NULL`.
 function Database.Scalar(sql, params) end
 
 ---Runs an insert; the new row's id.
+---
+---**Save a visit and print its row id**
+---```lua
+---Command.Register('visit', function(player)
+---    if not player then return end
+---    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+---    local id = Database.Insert('INSERT INTO demo_visits (name) VALUES (?)', { player.Name })
+---    print('Row', id)
+---end)
+---```
 ---@param sql string An `INSERT`, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order.
 ---@return integer # The `rowid` of the row it made.
@@ -378,6 +571,14 @@ function Database.Insert(sql, params) end
 ---Runs any other statement; how many rows it changed.
 ---
 ---For `UPDATE`, `DELETE` and the statements that make tables and indexes (which change none).
+---
+---**Delete every saved visit and print how many went**
+---```lua
+---Command.Register('clearvisits', function()
+---    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+---    print(Database.Execute('DELETE FROM demo_visits'), 'rows deleted')
+---end)
+---```
 ---@param sql string A statement, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order.
 ---@return integer
@@ -387,6 +588,17 @@ function Database.Execute(sql, params) end
 ---
 ---Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
 ---error. They share one 100 ms.
+---
+---**Make a table and save two rows together**
+---```lua
+---Command.Register('seed', function()
+---    Database.Transaction({
+---        { sql = 'CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)' },
+---        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'first' } },
+---        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'second' } },
+---    })
+---end)
+---```
 ---@param statements DatabaseStatement[]
 ---@return boolean # True.
 function Database.Transaction(statements) end
@@ -402,25 +614,62 @@ function Database.Transaction(statements) end
 ---The ROME VI launcher updates Discord at most every 15 seconds, the latest presence winning, so
 ---setting one often costs nothing. What a resource set goes when it stops, and a player's when they
 ---leave. A value that breaks one of Discord's limits is an error that names the field.
+---
+---**Show a presence on every player's Discord profile**
+---```lua
+---Discord.SetDefaultPresence({
+---    details = 'Driving around',
+---    state = 'Having fun',
+---})
+---```
 ---@class Discord
 Discord = {}
 
 ---Sets this resource's presence for one player; it replaces what the resource set for them before.
+---
+---**Show each spawned player's name on their Discord profile**
+---```lua
+---Player.OnSpawned(function(player)
+---    Discord.SetPresence(player, { details = 'Playing as ' .. player.Name })
+---end)
+---```
 ---@param player Player|integer The player, or their id.
 ---@param presence DiscordPresence
 ---@return boolean # False when the player is not here.
 function Discord.SetPresence(player, presence) end
 
 ---Sets this resource's presence for everyone, now and later; a player's own fields win over it.
+---
+---**Set one presence for everyone**
+---```lua
+---Command.Register('presence', function()
+---    Discord.SetDefaultPresence({ details = 'Event night', state = 'Join us' })
+---end)
+---```
 ---@param presence DiscordPresence
 function Discord.SetDefaultPresence(presence) end
 
 ---Removes what this resource set for one player.
+---
+---**Clear a player's presence when they ask**
+---```lua
+---Command.Register('clearpresence', function(player)
+---    if not player then return end
+---    Discord.ClearPresence(player)
+---end)
+---```
 ---@param player Player|integer The player, or their id.
 ---@return boolean # False when the player is not here.
 function Discord.ClearPresence(player) end
 
 ---Removes what this resource set for everyone.
+---
+---**Clear the presence set for everyone**
+---```lua
+---Command.Register('clearall', function()
+---    Discord.ClearDefaultPresence()
+---end)
+---```
 function Discord.ClearDefaultPresence() end
 
 ---A door of the map that the server keeps locked or unlocked for everyone.
@@ -428,21 +677,53 @@ function Discord.ClearDefaultPresence() end
 ---A resource names its doors; the names are its own, so two resources can each have a door called
 ---`'gate'`. Opening an unlocked door is each game's own. A resource's doors go back to the game
 ---when it stops.
+---
+---**Add a gate door and lock it**
+---```lua
+---Command.Register('lockgate', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    door:SetLocked(true)
+---end)
+---```
 ---@class Door
 ---@field Name string Its name.
 local Door_methods = {}
 
 ---Whether it is locked.
+---
+---**Print whether the gate is locked**
+---```lua
+---Command.Register('gatelocked', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    print('Locked:', door:IsLocked())
+---end)
+---```
 ---@return boolean
 function Door_methods:IsLocked() end
 
 ---Locks or unlocks it; every game near it applies that.
+---
+---**Unlock the gate for everyone**
+---```lua
+---Command.Register('opengate', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    door:SetLocked(false)
+---end)
+---```
 ---@param locked boolean
 ---@return boolean
 ---@return reason?
 function Door_methods:SetLocked(locked) end
 
 ---Gives the door back to the game.
+---
+---**Give the gate back to the game**
+---```lua
+---Command.Register('freegate', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    door:Remove()
+---end)
+---```
 ---@return boolean # False when it was already removed.
 function Door_methods:Remove() end
 
@@ -451,6 +732,14 @@ function Door_methods:Remove() end
 Door = {}
 
 ---Whether a value is a `Door`.
+---
+---**Check whether a door is known by its name**
+---```lua
+---Command.Register('door', function(player, args)
+---    local door = Door.Get(args[1])
+---    print(args[1], 'is a door:', Door.Is(door))
+---end, { params = { { name = 'name' } } })
+---```
 ---@param value any Anything.
 ---@return boolean
 function Door.Is(value) end
@@ -459,6 +748,14 @@ function Door.Is(value) end
 ---
 ---The door starts unlocked. Adding a name again moves that door, and unlocks it. Raises when the
 ---place is off the map or the model is not one.
+---
+---**Put the gate under the server's lock**
+---```lua
+---Command.Register('addgate', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    print('Added', door.Name)
+---end)
+---```
 ---@param name string 1 to 64 bytes.
 ---@param model string|integer The door's model: its name or its 64-bit key (`Hash.Model(name)`).
 ---@param position Vector3|Vector4|table A point near the door.
@@ -466,11 +763,27 @@ function Door.Is(value) end
 function Door.Add(name, model, position) end
 
 ---This resource's door of that name.
+---
+---**Find the gate again by its name**
+---```lua
+---Command.Register('gate', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    print(Door.Get('gate') == door)
+---end)
+---```
 ---@param name string
 ---@return Door?
 function Door.Get(name) end
 
 ---This resource's doors, by name.
+---
+---**Print how many doors this resource keeps**
+---```lua
+---Command.Register('doors', function(player)
+---    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+---    print(#Door.All(), 'doors')
+---end)
+---```
 ---@return Door[]
 function Door.All() end
 
@@ -482,6 +795,15 @@ function Door.All() end
 ---
 ---When an entity has left the world, its properties still read; its `Get...` methods return nil,
 ---its `Is...` methods false, and anything that would change it returns `false, 'gone'`.
+---
+---**Print the kind and position of every entity in the world**
+---```lua
+---Command.Register('entities', function()
+---    for _, entity in ipairs(Entity.All()) do
+---        print(entity.Id, entity.Kind, entity:GetPosition())
+---    end
+---end)
+---```
 ---@class Entity
 ---@field Id integer Its id, the same in every resource.
 ---@field Kind 'vehicle'|'ped'|'object'|'pickup' What it is.
@@ -489,52 +811,151 @@ function Door.All() end
 local Entity_methods = {}
 
 ---Whether it is still in the world.
+---
+---**Check whether a new vehicle is in the world**
+---```lua
+---Command.Register('check', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:Exists())
+---end)
+---```
 ---@return boolean
 function Entity_methods:Exists() end
 
 ---Removes it for everyone.
+---
+---**Remove every vehicle from the world**
+---```lua
+---Command.Register('clearcars', function()
+---    for _, vehicle in ipairs(Vehicle.All()) do
+---        vehicle:Delete()
+---    end
+---end)
+---```
 ---@return boolean # False when it was already gone.
 function Entity_methods:Delete() end
 
 ---Where it is.
+---
+---**Print where a new vehicle is**
+---```lua
+---Command.Register('where', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:GetPosition())
+---end)
+---```
 ---@return Vector3?
 function Entity_methods:GetPosition() end
 
 ---Puts it there in every game.
+---
+---**Move a new vehicle to a fixed place**
+---```lua
+---Command.Register('movecar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+---end)
+---```
 ---@param position Vector3|Vector4|table A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`.
 ---@return boolean
 ---@return reason?
 function Entity_methods:SetPosition(position) end
 
 ---Its heading, in degrees.
+---
+---**Print the heading of a new vehicle**
+---```lua
+---Command.Register('heading', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition(), 90.0)
+---    print(vehicle:GetHeading())
+---end)
+---```
 ---@return number?
 function Entity_methods:GetHeading() end
 
 ---Turns it.
+---
+---**Turn a new vehicle to face 180 degrees**
+---```lua
+---Command.Register('turncar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetHeading(180.0)
+---end)
+---```
 ---@param heading number Degrees, the game's heading.
 ---@return boolean
 ---@return reason?
 function Entity_methods:SetHeading(heading) end
 
 ---Its velocity, in metres per second.
+---
+---**Print the velocity of a new vehicle**
+---```lua
+---Command.Register('velocity', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:GetVelocity())
+---end)
+---```
 ---@return Vector3?
 function Entity_methods:GetVelocity() end
 
 ---Sets its velocity.
+---
+---**Launch a new vehicle upward**
+---```lua
+---Command.Register('launch', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetVelocity(Vector3(0.0, 0.0, 10.0))
+---end)
+---```
 ---@param velocity Vector3|table Metres per second along each axis.
 ---@return boolean
 ---@return reason?
 function Entity_methods:SetVelocity(velocity) end
 
 ---Its speed, in metres per second.
+---
+---**Print the speed of every vehicle**
+---```lua
+---Command.Register('speeds', function()
+---    for _, vehicle in ipairs(Vehicle.All()) do
+---        print(vehicle.Id, vehicle:GetSpeed(), 'm/s')
+---    end
+---end)
+---```
 ---@return number?
 function Entity_methods:GetSpeed() end
 
 ---The routing bucket it is in.
+---
+---**Print the bucket a new vehicle is in**
+---```lua
+---Command.Register('carbucket', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:GetBucket().Id)
+---end)
+---```
 ---@return Bucket? # Nil when the entity is gone.
 function Entity_methods:GetBucket() end
 
 ---Moves it to another routing bucket.
+---
+---**Put a new vehicle into bucket 1**
+---```lua
+---Command.Register('hidecar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetBucket(1)
+---end)
+---```
 ---@param bucket Bucket|integer A bucket or its number, 0 to 4294967295.
 ---@return boolean
 ---@return reason?
@@ -544,14 +965,43 @@ function Entity_methods:SetBucket(bucket) end
 ---
 ---The `Player` whose game brought it in (a car they drove off in), the name of the resource that
 ---created it, or nil for one of the streets' own.
+---
+---**Print who brought each new entity into the world**
+---```lua
+---Entity.OnCreated(function(entity)
+---    local creator = entity:GetCreator()
+---    print(entity.Kind, 'created by', creator)
+---end)
+---```
 ---@return Player|string|nil # A player, a resource's name, or nil.
 function Entity_methods:GetCreator() end
 
 ---The player whose game simulates it now.
+---
+---**Print which player's game simulates each vehicle**
+---```lua
+---Command.Register('simulators', function()
+---    for _, vehicle in ipairs(Vehicle.All()) do
+---        local simulator = vehicle:GetSimulator()
+---        print(vehicle.Id, simulator and simulator.Name or 'nobody')
+---    end
+---end)
+---```
 ---@return Player? # Nil when no game does.
 function Entity_methods:GetSimulator() end
 
 ---Whether it came from the game's own traffic and pedestrians.
+---
+---**Count the vehicles that came from the streets**
+---```lua
+---Command.Register('streetcars', function()
+---    local count = 0
+---    for _, vehicle in ipairs(Vehicle.All()) do
+---        if vehicle:IsFromStreets() then count = count + 1 end
+---    end
+---    print(count, 'vehicles from the streets')
+---end)
+---```
 ---@return boolean
 function Entity_methods:IsFromStreets() end
 
@@ -562,6 +1012,15 @@ function Entity_methods:IsFromStreets() end
 ---- `'creator'`: as `'resource'`, and also when the player who brought it in leaves.
 ---- `'forever'`: only when a resource deletes it. It stays when its resource stops, and a dead
 ---  ped stays in the world.
+---
+---**Keep a new vehicle in the world until a resource deletes it**
+---```lua
+---Command.Register('keepcar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetLifetime('forever')
+---end)
+---```
 ---@param mode 'resource'|'creator'|'forever'
 ---@return boolean
 ---@return reason?
@@ -574,22 +1033,56 @@ Entity = {}
 ---Whether a value is an entity: a `Vehicle`, `Ped`, `Object` or `Pickup`.
 ---
 ---A `Player` is not an entity: `Entity.Is(player)` is false.
+---
+---**Check whether a player is in a vehicle**
+---```lua
+---Command.Register('invehicle', function(player)
+---    if not player then return end
+---    print(player.Name, 'is in a vehicle:', Entity.Is(player:GetVehicle()))
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Entity.Is(value) end
 
 ---The entity with this id, as an object of its own class.
+---
+---**Print the kind of the entity whose id is given**
+---```lua
+---Command.Register('whatis', function(player, args)
+---    local entity = Entity.Get(args[1])
+---    if entity then
+---        print(entity.Kind)
+---    else
+---        print('No entity with that id')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
 ---@param id integer An entity's id: 1048576 and up.
 ---@return Vehicle|Ped|Object|Pickup|nil # Nil when there is none.
 function Entity.Get(id) end
 
 ---Every shared entity, by id.
+---
+---**Count the entities in the world**
+---```lua
+---Command.Register('count', function()
+---    print(#Entity.All(), 'entities in the world')
+---end)
+---```
 ---@return Entity[]
 function Entity.All() end
 
 ---An entity came into the world.
 ---
 ---Made by a resource, or brought in by a player's game.
+---
+---**Print every entity that comes into the world**
+---```lua
+---Entity.OnCreated(function(entity, creator)
+---    print(entity.Kind, entity.Id, 'created by', creator)
+---end)
+---```
 ---@param fn fun(entity: Vehicle|Ped|Object|Pickup, creator: Player|string|nil) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnCreated(fn) end
@@ -606,11 +1099,25 @@ function Entity.OnCreated(fn) end
 ---- `'collected'`: a pickup that does not come back was taken;
 ---- `'unseen'`: one of the streets' own had nobody near it;
 ---- `'bucket-closed'`: its routing bucket was closed.
+---
+---**Print every entity that leaves the world and why**
+---```lua
+---Entity.OnRemoved(function(entity, reason)
+---    print(entity.Kind, entity.Id, 'removed:', reason)
+---end)
+---```
 ---@param fn fun(entity: Vehicle|Ped|Object|Pickup, reason: 'deleted'|'abandoned'|'owner-left'|'resource-stopped'|'dead'|'collected'|'unseen'|'bucket-closed') The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnRemoved(fn) end
 
 ---Another game simulates an entity now.
+---
+---**Print when another game starts simulating an entity**
+---```lua
+---Entity.OnSimulatorChanged(function(entity, simulator, previous)
+---    print(entity.Id, 'now simulated by', simulator and simulator.Name or 'nobody')
+---end)
+---```
 ---@param fn fun(entity: Vehicle|Ped|Object|Pickup, simulator: Player?, previous: Player?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnSimulatorChanged(fn) end
@@ -620,12 +1127,30 @@ function Entity.OnSimulatorChanged(fn) end
 ---Names are 1 to 64 characters; by convention `resource:what` (`bank:paid`). An event is delivered
 ---at the next server tick to every resource that hears it, this one included, in the order they
 ---started. Values cross as for exports.
+---
+---**Hear an event and raise it after a second**
+---```lua
+---Event.On('bank:paid', function(amount)
+---    print('Paid', amount)
+---end)
+---
+---Timer.After(1000, function()
+---    Event.Emit('bank:paid', 50)
+---end)
+---```
 ---@class Event
 Event = {}
 
 ---Hears an event.
 ---
 ---The handler runs as a thread, and may wait.
+---
+---**Print what each welcome event carries**
+---```lua
+---Event.On('shop:welcome', function(name)
+---    print('Welcome to the shop,', name)
+---end)
+---```
 ---@param name string
 ---@param fn fun(...: any) Gets what was emitted.
 ---@return Handler
@@ -634,6 +1159,17 @@ function Event.On(name, fn) end
 ---Raises an event for every resource that hears it, this one included.
 ---
 ---At most 256 events wait for the next tick.
+---
+---**Raise an event when a player spawns**
+---```lua
+---Event.On('shop:welcome', function(name)
+---    print('Welcome,', name)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    Event.Emit('shop:welcome', player.Name)
+---end)
+---```
 ---@param name string
 ---@param ... any What the handlers get.
 function Event.Emit(name, ...) end
@@ -642,10 +1178,27 @@ function Event.Emit(name, ...) end
 ---
 ---Every shot a player's game reports is judged by the server, which lowers the target's health and
 ---tells the games. These rules change how it judges. The rules a resource set go when it stops.
+---
+---**Make the pistol hit harder and stop team damage**
+---```lua
+---Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 40)
+---Fight.SetFriendlyFire(false)
+---Player.OnSpawned(function(player)
+---    player:SetTeam('red')
+---end)
+---```
 ---@class Fight
 Fight = {}
 
 ---A weapon's damage per hit.
+---
+---**Set the pistol's damage per hit**
+---```lua
+---Resource.OnStarted(function(name)
+---    Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 25)
+---    print('Pistol damage set')
+---end)
+---```
 ---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
 ---@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the server's own table.
 ---@return boolean
@@ -654,6 +1207,14 @@ function Fight.SetWeaponDamage(weapon, damage) end
 ---Whether players of the same team (`player:SetTeam`) can hurt each other.
 ---
 ---On until a resource turns it off.
+---
+---**Forbid players of the same team to hurt each other**
+---```lua
+---Fight.SetFriendlyFire(false)
+---Player.OnSpawned(function(player)
+---    player:SetTeam('blue')
+---end)
+---```
 ---@param enabled boolean
 ---@return boolean
 function Fight.SetFriendlyFire(enabled) end
@@ -661,6 +1222,14 @@ function Fight.SetFriendlyFire(enabled) end
 ---A place where nobody is hurt.
 ---
 ---A circle on the ground around the position, at any height. The same name again moves it.
+---
+---**Make a safe zone where nobody is hurt**
+---```lua
+---Resource.OnStarted(function(name)
+---    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+---    print('Safe zone added')
+---end)
+---```
 ---@param name string 1 to 64 bytes.
 ---@param position Vector3|Vector4|table Its centre, on the map.
 ---@param radius number In metres, up to 10000.
@@ -668,6 +1237,14 @@ function Fight.SetFriendlyFire(enabled) end
 function Fight.AddSafeZone(name, position, radius) end
 
 ---Removes a safe zone this resource added.
+---
+---**Remove the safe zone with a command**
+---```lua
+---Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+---Command.Register('unsafe', function()
+---    print('Removed:', Fight.RemoveSafeZone('spawn'))
+---end)
+---```
 ---@param name string
 ---@return boolean # False when this resource had no zone of this name.
 function Fight.RemoveSafeZone(name) end
@@ -675,18 +1252,50 @@ function Fight.RemoveSafeZone(name) end
 ---What registering a hook or an event handler returns.
 ---
 ---A resource's handlers go when it stops. A resource has at most 256.
+---
+---**Keep the handler an event returns**
+---```lua
+---local handler = Event.On('bank:paid', function(amount)
+---    print('Paid', amount)
+---end)
+---
+---print('Handler kept:', handler ~= nil)
+---```
 ---@class Handler
 local Handler_methods = {}
 
 ---Takes the handler off.
+---
+---**Hear an event once, then take the handler off**
+---```lua
+---local handler
+---handler = Event.On('bank:paid', function(amount)
+---    print('Paid', amount)
+---    handler:Remove()
+---end)
+---```
 ---@return boolean # False when it already was.
 function Handler_methods:Remove() end
 
 ---The game's numbers for names.
+---
+---**Print the hash of a weather name**
+---```lua
+---Command.Register('hash', function()
+---    print(Hash.Of('CLEAR'))
+---end)
+---```
 ---@class Hash
 Hash = {}
 
 ---The game's 32-bit hash of a name: weapons, relationship groups, controls, weather.
+---
+---**Print the hash of a weapon name**
+---```lua
+---Command.Register('hashof', function()
+---    print(Hash.Of('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
+---end)
+---```
 ---@param name string
 ---@return integer
 function Hash.Of(name) end
@@ -694,6 +1303,13 @@ function Hash.Of(name) end
 ---A model's 64-bit key: vehicles, peds, objects.
 ---
 ---Not the same number as `Hash.Of`.
+---
+---**Print the key of a vehicle model**
+---```lua
+---Command.Register('modelkey', function()
+---    print(Hash.Model('airbus'))
+---end)
+---```
 ---@param name string
 ---@return integer
 function Hash.Model(name) end
@@ -711,10 +1327,30 @@ function Hash.Model(name) end
 ---
 ---An address that is not `http://` or `https://`, a method that is not one word, or a header HTTP
 ---cannot carry is an error in the script.
+---
+---**Fetch a web page and print its status**
+---```lua
+---Command.Register('ping', function()
+---    local response = Http.Get('https://example.com/hello.txt'):Await()
+---    print('Status:', response.status)
+---end)
+---```
 ---@class Http
 Http = {}
 
 ---Sends a `GET` request.
+---
+---**Fetch a text file and print it**
+---```lua
+---Command.Register('fetch', function()
+---    local response = Http.Get('https://example.com/hello.txt'):Await()
+---    if response.ok then
+---        print(response.body)
+---    else
+---        print('No answer:', response.status, response.error)
+---    end
+---end)
+---```
 ---
 ---See: ref:shape/HttpResponse
 ---@param url string An `http://` or `https://` address.
@@ -728,6 +1364,14 @@ function Http.Get(url, headers) end
 ---application/json` unless the headers name a content type; vectors become objects of their
 ---fields, and an API object in it is an error.
 ---
+---**Post a table as JSON when a player spawns**
+---```lua
+---Player.OnSpawned(function(player)
+---    local response = Http.Post('https://example.com/spawns', { name = player.Name }):Await()
+---    print('Logged spawn:', response.status)
+---end)
+---```
+---
 ---See: ref:shape/HttpResponse
 ---@param url string An `http://` or `https://` address.
 ---@param body string|table What to send.
@@ -740,6 +1384,19 @@ function Http.Post(url, body, headers) end
 ---`method` is `'GET'` if left out. A table body is sent as JSON, as `Http.Post` does. With
 ---`followRedirects = false` a redirect is answered as it is (its status and `location` header)
 ---instead of being followed. A key the options do not have is an error that names the closest one.
+---
+---**Send a PUT request without following redirects**
+---```lua
+---Command.Register('update', function()
+---    local response = Http.Request({
+---        url = 'https://example.com/item',
+---        method = 'PUT',
+---        body = 'hello',
+---        followRedirects = false,
+---    }):Await()
+---    print(response.status)
+---end)
+---```
 ---
 ---See: ref:shape/HttpResponse
 ---@param options HttpRequestOptions
@@ -772,6 +1429,17 @@ function Http.Request(options) end
 ---have it. A handle does not cross back: one in a result or a report is an error. A resource
 ---defines at most 256 in-game functions, of 64 KiB each and 1 MiB together, and has at most 64 runs
 ---going in one game and 4096 in all.
+---
+---**Report the game's time from a player's game**
+---```lua
+---local readTime = InGameFunction(function()
+---    return Timer.Now()
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'game time', readTime:Run(player):Await())
+---end)
+---```
 ---@class InGameFunction
 local InGameFunction_methods = {}
 
@@ -781,12 +1449,32 @@ local InGameFunction_methods = {}
 ---task waits until then, and what `task:Send` hands it goes after it. The task fails at once when
 ---the player is not in the server, and when the player leaves before it ends; a thread awaiting it
 ---then ends quietly.
+---
+---**Run a function in one player's game with an argument**
+---```lua
+---local greet = InGameFunction(function(name)
+---    print('Welcome, ' .. name)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    greet:Run(player, player.Name)
+---end)
+---```
 ---@param player Player|integer The player, or their id.
 ---@param ... any The function's arguments.
 ---@return Task
 function InGameFunction_methods:Run(player, ...) end
 
 ---Runs it in every player's game, and in the game of each player who joins later.
+---
+---**Run a function in every player's game**
+---```lua
+---local announce = InGameFunction(function(text)
+---    print(text)
+---end)
+---
+---announce:RunForAll('The server is up')
+---```
 ---@param ... any The function's arguments.
 ---@return TaskGroup
 function InGameFunction_methods:RunForAll(...) end
@@ -797,11 +1485,31 @@ function InGameFunction_methods:RunForAll(...) end
 InGameFunction = {}
 
 ---Whether a value is an `InGameFunction`.
+---
+---**Run a value in a player's game only if it is an in-game function**
+---```lua
+---local hello = InGameFunction(function()
+---    print('Hello from the game')
+---end)
+---
+---Player.OnSpawned(function(player)
+---    if InGameFunction.Is(hello) then hello:Run(player) end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function InGameFunction.Is(value) end
 
 ---Values as JSON text, and back.
+---
+---**Turn a table into JSON text and back**
+---```lua
+---Command.Register('roundtrip', function()
+---    local text = Json.Encode({ name = 'Ann', score = 3 })
+---    local value = Json.Decode(text)
+---    print(text, value.name)
+---end)
+---```
 ---@class Json
 Json = {}
 
@@ -809,6 +1517,13 @@ Json = {}
 ---
 ---A vector becomes an object of its fields: `{ "x": 1.0, "y": 2.0, "z": 3.0 }`. An API object, a
 ---function or a table that contains itself raises.
+---
+---**Print a position as JSON**
+---```lua
+---Player.OnSpawned(function(player)
+---    print(Json.Encode(player:GetPosition()))
+---end)
+---```
 ---@param value any
 ---@return string
 function Json.Encode(value) end
@@ -816,6 +1531,14 @@ function Json.Encode(value) end
 ---The value of JSON text.
 ---
 ---JSON's `null` is nil. Text that is not JSON raises.
+---
+---**Read a score from JSON text**
+---```lua
+---Command.Register('score', function()
+---    local data = Json.Decode('{"name":"Ann","score":3}')
+---    print(data.name, data.score)
+---end)
+---```
 ---@param text string
 ---@return any
 function Json.Decode(text) end
@@ -830,16 +1553,37 @@ function Json.Decode(text) end
 ---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
 ---in the game of each player who joins later. In an in-game function, `Key.IsDown`,
 ---`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---
+---**Tell the server when a player presses E**
+---```lua
+---Key.OnPressed('E', function(player)
+---    print(player.Name, 'pressed E')
+---end)
+---```
 ---@class Key
 Key = {}
 
 ---A player pressed the key.
+---
+---**Print the name of each player who presses F5**
+---```lua
+---Key.OnPressed('F5', function(player)
+---    print(player.Name, 'pressed F5')
+---end)
+---```
 ---@param key string|integer The key.
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Key.OnPressed(key, fn) end
 
 ---A player let the key go.
+---
+---**Print the name of each player who lets go of F5**
+---```lua
+---Key.OnReleased('F5', function(player)
+---    print(player.Name, 'released F5')
+---end)
+---```
 ---@param key string|integer The key.
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
@@ -865,6 +1609,17 @@ function Key.OnReleased(key, fn) end
 ---in that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an
 ---entity: the game's own value for it, which means something only in that game while the entity
 ---lives, and which can be given back to that game's natives.
+---
+---**Read a player's health from their game**
+---```lua
+---local readHealth = InGameFunction(function()
+---    return Native.Entity.GET_ENTITY_HEALTH(Native.Player.PLAYER_PED_ID())
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'has', readHealth:Run(player):Await(), 'health')
+---end)
+---```
 ---@class Native
 Native = {}
 
@@ -873,6 +1628,19 @@ Native = {}
 ---What the native wrote comes back after its own result, in the order of the parameters. `kind` is
 ---`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a
 ---number of 8-byte cells from 1 to 32 (a list of whole numbers comes back).
+---
+---**Read the weapon a player holds into an out argument**
+---```lua
+---local readWeapon = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local ok, weapon = Native.Weapon.GET_CURRENT_PED_WEAPON(ped, Native.Out('int'), 1, false)
+---    return weapon
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'holds weapon', readWeapon:Run(player):Await())
+---end)
+---```
 ---@param kind? 'int'|'float'|'bool'|'vector3'|'entity'|integer What the native writes; 'int' when left out.
 ---@return romevi.native.Out
 function Native.Out(kind) end
@@ -887,6 +1655,13 @@ function Native.Out(kind) end
 ---
 ---Inside an in-game function the page is the one in that player's game, so its members there take
 ---no player.
+---
+---**Send a message to the page of each player who spawns**
+---```lua
+---Player.OnSpawned(function(player)
+---    Nui.Send(player, { text = 'Welcome, ' .. player.Name })
+---end)
+---```
 ---@class Nui
 Nui = {}
 
@@ -895,6 +1670,13 @@ Nui = {}
 ---Sent as JSON, up to 256 KiB: a table, a string, a number or a boolean. Vectors become objects of
 ---their fields; an API object in it is an error (send its id). A page hears messages once it has
 ---loaded, so a page that needs data at once should ask for it with `Nui.call` when it is ready.
+---
+---**Tell a player's page their name**
+---```lua
+---Player.OnSpawned(function(player)
+---    Nui.Send(player, { name = player.Name })
+---end)
+---```
 ---
 ---See: ref:page/onMessage, ref:function/Nui.SendAll
 ---@param player Player|integer The player, or their id.
@@ -906,6 +1688,13 @@ function Nui.Send(player, data) end
 ---
 ---As `Nui.Send`, to everyone in the server's world.
 ---
+---**Send every page a message from a command**
+---```lua
+---Command.Register('announce', function()
+---    Nui.SendAll({ text = 'Server restart soon' })
+---end)
+---```
+---
 ---See: ref:function/Nui.Send
 ---@param data any What each page's handler gets.
 function Nui.SendAll(data) end
@@ -914,6 +1703,18 @@ function Nui.SendAll(data) end
 ---
 ---While the page has the keyboard the game gets none. The page keeps it until the server gives it
 ---back, so always give the player a way out (a Close button, or Escape) that calls the server.
+---
+---**Give a player's page the keyboard and mouse, and take it back**
+---```lua
+---Command.Register('menu', function(player)
+---    if not player then return end
+---    Nui.SetFocus(player, true, true)
+---end)
+---
+---Nui.OnCallback('close', function(player)
+---    Nui.SetFocus(player, false)
+---end)
+---```
 ---@param player Player|integer The player, or their id.
 ---@param focus boolean True gives the page the keyboard; false gives it back to the game.
 ---@param cursor? boolean Show a cursor and give the page the mouse too. False if left out.
@@ -930,6 +1731,13 @@ function Nui.SetFocus(player, focus, cursor) end
 ---Names are 1 to 64 letters, digits, `_`, `-`, `.`, `:` or `/`. With two handlers for one name, the
 ---first to finish answers.
 ---
+---**Answer the page's request for the player's name**
+---```lua
+---Nui.OnCallback('getName', function(player, data)
+---    return { name = player.Name }
+---end)
+---```
+---
 ---See: ref:page/call
 ---@param name string The name the page calls.
 ---@param fn fun(player: Player, data: any) The handler.
@@ -940,14 +1748,41 @@ function Nui.OnCallback(name, fn) end
 ---
 ---An `Entity`. A physical object is simulated by a game near it; a frozen one by nobody, and is
 ---exactly where the server put it. A `Pickup` is an `Object` too.
+---
+---**Place a barrier where the player stands**
+---```lua
+---Command.Register('barrier', function(player)
+---    if not player then return end
+---    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+---    print('Placed object', object.Id)
+---end)
+---```
 ---@class Object : Entity
 local Object_methods = {}
 
 ---Whether it is held in place.
+---
+---**Print whether a new object is held in place**
+---```lua
+---Command.Register('isfrozen', function(player)
+---    if not player then return end
+---    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+---    print('Frozen:', object:IsFrozen())
+---end)
+---```
 ---@return boolean
 function Object_methods:IsFrozen() end
 
 ---Holds it in place, or lets physics have it.
+---
+---**Hold a new barrier exactly where it was put**
+---```lua
+---Command.Register('fixbarrier', function(player)
+---    if not player then return end
+---    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+---    object:SetFrozen(true)
+---end)
+---```
 ---@param on boolean
 ---@return boolean
 ---@return reason?
@@ -958,6 +1793,15 @@ function Object_methods:SetFrozen(on) end
 Object = {}
 
 ---Whether a value is an `Object`; a `Pickup` is one too.
+---
+---**Print each object that is created**
+---```lua
+---Entity.OnCreated(function(entity)
+---    if Object.Is(entity) then
+---        print('An object was created:', entity.Model)
+---    end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Object.Is(value) end
@@ -965,17 +1809,46 @@ function Object.Is(value) end
 ---A new object, exactly there.
 ---
 ---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---
+---**Create a barrier at a fixed place**
+---```lua
+---Command.Register('placebarrier', function()
+---    local object = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+---    print('Created object', object.Id)
+---end)
+---```
 ---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
 ---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
 ---@return Object
 function Object.Create(model, position) end
 
 ---The object with this id: a `Pickup` for a pickup.
+---
+---**Print the position of the object whose id is given**
+---```lua
+---Command.Register('objectinfo', function(player, args)
+---    local object = Object.Get(args[1])
+---    if object then
+---        print(object:GetPosition())
+---    else
+---        print('No object with that id')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
 ---@param id integer
 ---@return Object? # Nil when there is none, or it is not an object.
 function Object.Get(id) end
 
 ---Every shared object, pickups among them, by id.
+---
+---**Print the id of every object**
+---```lua
+---Command.Register('objects', function()
+---    for _, object in ipairs(Object.All()) do
+---        print(object.Id)
+---    end
+---end)
+---```
 ---@return Object[]
 function Object.All() end
 
@@ -987,60 +1860,158 @@ function Object.All() end
 ---A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
 ---`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
 ---else's, `'bucket'` when its target is in another routing bucket.
+---
+---**Create a guard ped and print its health**
+---```lua
+---Command.Register('guard', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print(ped.Id, ped:GetHealth())
+---end)
+---```
 ---@class Ped : Entity
 local Ped_methods = {}
 
 ---Its health, in the game's units.
+---
+---**Print a new ped's health**
+---```lua
+---Command.Register('pedhp', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Health:', ped:GetHealth())
+---end)
+---```
 ---@return number?
 function Ped_methods:GetHealth() end
 
 ---Sets its health; 0 kills it.
 ---
 ---At most its maximum. A kill this way is nobody's. A dead ped stays dead.
+---
+---**Halve a new ped's health**
+---```lua
+---Command.Register('hurtped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetHealth(ped:GetHealth() / 2)
+---end)
+---```
 ---@param health number 0 to 1000.
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetHealth(health) end
 
 ---Its maximum health.
+---
+---**Print a new ped's maximum health**
+---```lua
+---Command.Register('pedmax', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Max health:', ped:GetMaxHealth())
+---end)
+---```
 ---@return number?
 function Ped_methods:GetMaxHealth() end
 
 ---Sets its maximum health.
+---
+---**Make a tougher ped**
+---```lua
+---Command.Register('toughped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetMaxHealth(500)
+---    ped:SetHealth(500)
+---end)
+---```
 ---@param max number 1 to 1000.
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetMaxHealth(max) end
 
 ---Its armour.
+---
+---**Print a new ped's armour**
+---```lua
+---Command.Register('pedarmour', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Armour:', ped:GetArmour())
+---end)
+---```
 ---@return number?
 function Ped_methods:GetArmour() end
 
 ---Sets its armour.
+---
+---**Give a new ped full armour**
+---```lua
+---Command.Register('armoredped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetArmour(100)
+---end)
+---```
 ---@param armour number 0 to 100.
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetArmour(armour) end
 
 ---Whether it is dead or dying.
+---
+---**Kill a ped and ask whether it is dead**
+---```lua
+---Command.Register('killped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetHealth(0)
+---    print('Dead:', ped:IsDead())
+---end)
+---```
 ---@return boolean
 function Ped_methods:IsDead() end
 
 ---Whether hits leave its health alone.
+---
+---**Print whether a new ped is invincible**
+---```lua
+---Command.Register('pedinv', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Invincible:', ped:IsInvincible())
+---end)
+---```
 ---@return boolean
 function Ped_methods:IsInvincible() end
 
 ---Makes hits leave its health alone, or not.
+---
+---**Make a ped that hits cannot hurt**
+---```lua
+---Command.Register('stoneped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetInvincible(true)
+---end)
+---```
 ---@param on boolean
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetInvincible(on) end
 
 ---Whether it is held in place.
+---
+---**Print whether a new ped is held in place**
+---```lua
+---Command.Register('pedfrozen', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Frozen:', ped:IsFrozen())
+---end)
+---```
 ---@return boolean
 function Ped_methods:IsFrozen() end
 
 ---Holds it in place, or lets it go.
+---
+---**Hold a new ped in place**
+---```lua
+---Command.Register('freezeped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetFrozen(true)
+---end)
+---```
 ---@param on boolean
 ---@return boolean
 ---@return reason?
@@ -1049,39 +2020,109 @@ function Ped_methods:SetFrozen(on) end
 ---Puts a weapon in its hands.
 ---
 ---A ped holds one weapon: this one replaces the one before.
+---
+---**Give a new ped a pistol**
+---```lua
+---Command.Register('armedped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---end)
+---```
 ---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its hash.
 ---@return boolean
 ---@return reason?
 function Ped_methods:GiveWeapon(weapon) end
 
 ---Takes its weapon.
+---
+---**Give a ped a pistol, then take it away**
+---```lua
+---Command.Register('disarmped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    ped:RemoveWeapon()
+---end)
+---```
 ---@return boolean
 ---@return reason?
 function Ped_methods:RemoveWeapon() end
 
 ---The hash of the weapon it holds.
+---
+---**Print the weapon hash a ped holds**
+---```lua
+---Command.Register('pedweapon', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    print('Holds', ped:GetWeapon())
+---end)
+---```
 ---@return integer? # Nil when it holds none.
 function Ped_methods:GetWeapon() end
 
 ---Its relationship group.
+---
+---**Print the relationship group of a ped**
+---```lua
+---Command.Register('pedgroup', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetGroup('guards')
+---    print(ped:GetGroup().Name)
+---end)
+---```
 ---@return RelationshipGroup? # Nil when it has the game's own for its model.
 function Ped_methods:GetGroup() end
 
 ---Puts it in a relationship group.
+---
+---**Put a new ped in the group guards**
+---```lua
+---Command.Register('groupped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:SetGroup('guards')
+---end)
+---```
 ---@param group RelationshipGroup|string A group, or a group's name: a group of that name is made when there is none.
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetGroup(group) end
 
 ---The vehicle it sits in.
+---
+---**Print whether a driver ped sits in a vehicle**
+---```lua
+---Command.Register('pedcar', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+---    print(ped:GetVehicle() == vehicle)
+---end)
+---```
 ---@return Vehicle?
 function Ped_methods:GetVehicle() end
 
 ---The seat it sits in.
+---
+---**Print the seat a driver ped sits in**
+---```lua
+---Command.Register('pedseat', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+---    print('Seat:', ped:GetSeat())
+---end)
+---```
 ---@return integer?
 function Ped_methods:GetSeat() end
 
 ---Seats it at once.
+---
+---**Seat a new ped in an airbus at once**
+---```lua
+---Command.Register('seatped', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:PutInVehicle(vehicle)
+---end)
+---```
 ---@param vehicle Vehicle|integer The vehicle, or its id.
 ---@param seat? integer -1 (the driver's, if left out) to 15.
 ---@return boolean
@@ -1089,16 +2130,41 @@ function Ped_methods:GetSeat() end
 function Ped_methods:PutInVehicle(vehicle, seat) end
 
 ---Orders it to stand where it is.
+---
+---**Order a new ped to stand still**
+---```lua
+---Command.Register('standped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:StandStill()
+---end)
+---```
 ---@return boolean
 ---@return reason?
 function Ped_methods:StandStill() end
 
 ---Orders it to walk around as the streets' people do.
+---
+---**Order a new ped to wander around**
+---```lua
+---Command.Register('wanderped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Wander()
+---end)
+---```
 ---@return boolean
 ---@return reason?
 function Ped_methods:Wander() end
 
 ---Orders it to go somewhere, by whatever way it finds.
+---
+---**Order a new ped to run to the player**
+---```lua
+---Command.Register('comeped', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:GoTo(player:GetPosition(), 2)
+---end)
+---```
 ---@param position Vector3|Vector4|table
 ---@param speed? number 1 walks (the default), 2 runs.
 ---@return boolean
@@ -1106,6 +2172,15 @@ function Ped_methods:Wander() end
 function Ped_methods:GoTo(position, speed) end
 
 ---Orders it to follow a player, a ped or a vehicle, until another order.
+---
+---**Order a new ped to follow the player**
+---```lua
+---Command.Register('followme', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Follow(player, 2)
+---end)
+---```
 ---@param target Player|Ped|Vehicle|integer A player, a ped or a vehicle, or its id.
 ---@param distance? number Metres behind it: 1 if left out.
 ---@param speed? number 1 walks (the default), 2 runs.
@@ -1114,6 +2189,15 @@ function Ped_methods:GoTo(position, speed) end
 function Ped_methods:Follow(target, distance, speed) end
 
 ---Orders it to follow a target, keeping to an offset from it.
+---
+---**Order a new ped to follow the player from their right**
+---```lua
+---Command.Register('flank', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:FollowAtOffset(player, Vector3(2.0, 0.0, 0.0))
+---end)
+---```
 ---@param target Player|Ped|Vehicle|integer A player, a ped or a vehicle, or its id.
 ---@param offset Vector3|table Metres to the target's right, ahead of it and above it.
 ---@param speed? number 1 walks (the default), 2 runs.
@@ -1124,6 +2208,15 @@ function Ped_methods:FollowAtOffset(target, offset, speed) end
 ---Orders it into a vehicle.
 ---
 ---The seat is the ped's at once (refused when someone has it), and it gets in.
+---
+---**Order a new ped into an airbus**
+---```lua
+---Command.Register('boardped', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:EnterVehicle(vehicle)
+---end)
+---```
 ---@param vehicle Vehicle|integer The vehicle, or its id.
 ---@param seat? integer -1 (the driver's, if left out) to 15.
 ---@return boolean
@@ -1131,6 +2224,15 @@ function Ped_methods:FollowAtOffset(target, offset, speed) end
 function Ped_methods:EnterVehicle(vehicle, seat) end
 
 ---Orders it out of its vehicle.
+---
+---**Order a driver ped out of its vehicle**
+---```lua
+---Command.Register('exitped', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+---    ped:LeaveVehicle()
+---end)
+---```
 ---@return boolean # False when it sits in none.
 ---@return reason?
 function Ped_methods:LeaveVehicle() end
@@ -1138,6 +2240,14 @@ function Ped_methods:LeaveVehicle() end
 ---Orders it to play an animation clip.
 ---
 ---By the game's dictionary and clip names, each 1 to 64 bytes.
+---
+---**Order a new ped to play an animation (placeholder names)**
+---```lua
+---Command.Register('animped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:PlayAnimation('your@dictionary', 'your_clip')
+---end)
+---```
 ---@param dictionary string
 ---@param name string The clip.
 ---@param options? AnimationOptions
@@ -1148,12 +2258,30 @@ function Ped_methods:PlayAnimation(dictionary, name, options) end
 ---Orders it to fight a player or another ped.
 ---
 ---Its game decides how it fights; the server decides what its hits do.
+---
+---**Order a new ped to attack the player**
+---```lua
+---Command.Register('attackme', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Attack(player)
+---end)
+---```
 ---@param target Player|Ped|integer A player or a ped, or its id.
 ---@return boolean
 ---@return reason?
 function Ped_methods:Attack(target) end
 
 ---Orders it to stop what it does.
+---
+---**Order a wandering ped to stop**
+---```lua
+---Command.Register('stopped', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Wander()
+---    ped:ClearTask()
+---end)
+---```
 ---@return boolean
 ---@return reason?
 function Ped_methods:ClearTask() end
@@ -1163,6 +2291,15 @@ function Ped_methods:ClearTask() end
 ---The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
 ---`'animation'` or `'combat'`; the number counts the orders it was given. Nil before its first
 ---order.
+---
+---**Print the task of a wandering ped**
+---```lua
+---Command.Register('pedtask', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Wander()
+---    print(ped:GetTask())
+---end)
+---```
 ---@return string? # The task's name.
 ---@return integer? # Its number.
 ---@return boolean? # Whether it ended.
@@ -1175,6 +2312,15 @@ Ped = {}
 ---Whether a value is a `Ped`.
 ---
 ---What tells a ped from a player where either can come, such as `death.killer` in `Player.OnDied`.
+---
+---**Print when a ped hurts a player**
+---```lua
+---Player.OnDamaged(function(player, hit)
+---    if Ped.Is(hit.attacker) then
+---        print(player.Name, 'was hurt by a ped for', hit.damage)
+---    end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Ped.Is(value) end
@@ -1182,6 +2328,15 @@ function Ped.Is(value) end
 ---A new ped with all its health.
 ---
 ---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---
+---**Create a guard ped in front of the player**
+---```lua
+---Command.Register('guard', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition(), 90.0)
+---    print('Created ped', ped.Id)
+---end)
+---```
 ---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
 ---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
 ---@param heading? number Degrees.
@@ -1191,6 +2346,15 @@ function Ped.Create(model, position, heading) end
 ---A new ped already seated.
 ---
 ---Raises when the seat is taken, the vehicle is gone, or the limit is reached.
+---
+---**Create a guard ped driving an airbus**
+---```lua
+---Command.Register('driver', function(player)
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+---    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+---    print('Driver', ped.Id, 'in seat', ped:GetSeat())
+---end)
+---```
 ---@param model string|integer A model's name or its 64-bit key.
 ---@param vehicle Vehicle|integer The vehicle, or its id.
 ---@param seat? integer -1 (the driver's, if left out) to 15.
@@ -1198,25 +2362,61 @@ function Ped.Create(model, position, heading) end
 function Ped.CreateInVehicle(model, vehicle, seat) end
 
 ---The ped with this id.
+---
+---**Find a ped by its id and print its health**
+---```lua
+---Command.Register('pedhealth', function(player, args)
+---    local ped = Ped.Get(args[1])
+---    if ped then print(ped:GetHealth()) end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
 ---@param id integer
 ---@return Ped? # Nil when there is none, or it is not a ped.
 function Ped.Get(id) end
 
 ---Every shared ped, by id.
+---
+---**Print how many shared peds there are**
+---```lua
+---Command.Register('peds', function(player)
+---    print(#Ped.All(), 'peds')
+---end)
+---```
 ---@return Ped[]
 function Ped.All() end
 
 ---The server lowered a ped's health.
+---
+---**Print each hit that lowers a ped's health**
+---```lua
+---Ped.OnDamaged(function(ped, hit)
+---    print('Ped', ped.Id, 'took', hit.damage, 'and has', hit.health)
+---end)
+---```
 ---@param fn fun(ped: Ped, hit: PedHit) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnDamaged(fn) end
 
 ---A ped died.
+---
+---**Print when a ped dies**
+---```lua
+---Ped.OnDied(function(ped, death)
+---    print('Ped', ped.Id, 'died with weapon', death.weapon)
+---end)
+---```
 ---@param fn fun(ped: Ped, death: PedDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnDied(fn) end
 
 ---A ped's task ended.
+---
+---**Print each task that ends**
+---```lua
+---Ped.OnTaskEnded(function(ped, task, number)
+---    print('Ped', ped.Id, 'ended task', task, number)
+---end)
+---```
 ---@param fn fun(ped: Ped, task: string, number: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnTaskEnded(fn) end
@@ -1225,10 +2425,25 @@ function Ped.OnTaskEnded(fn) end
 ---
 ---The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
 ---For this resource, `Resource.IsAllowed`.
+---
+---**Tell a player whether the moderators group may kick**
+---```lua
+---Command.Register('canmodkick', function()
+---    print(Permission.IsAllowed('group.mod', 'command.kick'))
+---end)
+---```
 ---@class Permission
 Permission = {}
 
 ---Whether a principal is allowed an object.
+---
+---**Ask whether the moderators group may kick**
+---```lua
+---Player.OnSpawned(function(player)
+---    local allowed = Permission.IsAllowed('group.mod', 'command.kick')
+---    print('Moderators may kick:', allowed)
+---end)
+---```
 ---@param principal string `group.mod`, `identifier.account:3f2a-77`, `resource.bank`.
 ---@param object string What is asked for: `command.kick`.
 ---@return boolean
@@ -1238,10 +2453,27 @@ function Permission.IsAllowed(principal, object) end
 ---
 ---An `Object`. A player in the world, alive and within 3 m of it takes it. What it gives is the
 ---resource's to decide, in `Pickup.OnCollected`.
+---
+---**Place a first-aid pickup that comes back after ten seconds**
+---```lua
+---Command.Register('medkit', function(player)
+---    if not player then return end
+---    Pickup.Create('prop_am_com_bag_firstaid_01a', player:GetPosition(), 10000)
+---end)
+---```
 ---@class Pickup : Object
 local Pickup_methods = {}
 
 ---Whether it is there to take now.
+---
+---**Print whether a new pickup is there to take**
+---```lua
+---Command.Register('available', function(player)
+---    if not player then return end
+---    local pickup = Pickup.Create('prop_am_com_bag_firstaid_01a', player:GetPosition(), 5000)
+---    print('Available:', pickup:IsAvailable())
+---end)
+---```
 ---@return boolean
 function Pickup_methods:IsAvailable() end
 
@@ -1250,6 +2482,17 @@ function Pickup_methods:IsAvailable() end
 Pickup = {}
 
 ---Whether a value is a `Pickup`.
+---
+---**Count the pickups that are created**
+---```lua
+---local count = 0
+---Entity.OnCreated(function(entity)
+---    if Pickup.Is(entity) then
+---        count = count + 1
+---        print('Pickups created:', count)
+---    end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Pickup.Is(value) end
@@ -1259,6 +2502,14 @@ function Pickup.Is(value) end
 ---After it is taken it is hidden and comes back after `respawnMs`; without one (or with 0) it
 ---leaves the world. Raises when the server or the resource is at its entity limit, or the place is
 ---off the map.
+---
+---**Create a pickup at a fixed place that does not come back**
+---```lua
+---Command.Register('dropbag', function()
+---    local pickup = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+---    print('Created pickup', pickup.Id)
+---end)
+---```
 ---@param model string|integer A model's name or its 64-bit key (`Hash.Model(name)`).
 ---@param position Vector3|Vector4|table
 ---@param respawnMs? integer Milliseconds, at most a day.
@@ -1266,11 +2517,32 @@ function Pickup.Is(value) end
 function Pickup.Create(model, position, respawnMs) end
 
 ---The pickup with this id.
+---
+---**Print whether the pickup whose id is given is available**
+---```lua
+---Command.Register('pickupinfo', function(player, args)
+---    local pickup = Pickup.Get(args[1])
+---    if pickup then
+---        print(pickup:IsAvailable())
+---    else
+---        print('No pickup with that id')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
 ---@param id integer
 ---@return Pickup? # Nil when there is none, or it is not a pickup.
 function Pickup.Get(id) end
 
 ---Every pickup, by id.
+---
+---**Print the id of every pickup**
+---```lua
+---Command.Register('pickups', function()
+---    for _, pickup in ipairs(Pickup.All()) do
+---        print(pickup.Id)
+---    end
+---end)
+---```
 ---@return Pickup[]
 function Pickup.All() end
 
@@ -1278,16 +2550,40 @@ function Pickup.All() end
 ---
 ---Return `false` to refuse: the pickup stays. One refusal is enough; every handler still runs. A
 ---handler that waits before it returns has allowed.
+---
+---**Refuse a pickup to a player with full health**
+---```lua
+---Pickup.OnPickingUp(function(pickup, player)
+---    if player:GetHealth() >= 100 then
+---        return false
+---    end
+---end)
+---```
 ---@param fn fun(pickup: Pickup, player: Player): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Pickup.OnPickingUp(fn) end
 
 ---A player has a pickup: give them what it is for.
+---
+---**Heal a player who collects a pickup**
+---```lua
+---Pickup.OnCollected(function(pickup, player)
+---    player:SetHealth(100)
+---    print(player.Name, 'collected pickup', pickup.Id)
+---end)
+---```
 ---@param fn fun(pickup: Pickup, player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Pickup.OnCollected(fn) end
 
 ---A pickup is back.
+---
+---**Print when a pickup is back**
+---```lua
+---Pickup.OnRespawned(function(pickup)
+---    print('Pickup', pickup.Id, 'is back')
+---end)
+---```
 ---@param fn fun(pickup: Pickup) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Pickup.OnRespawned(fn) end
@@ -1305,6 +2601,14 @@ function Pickup.OnRespawned(fn) end
 ---
 ---A `Player` is also accepted wherever an entity of their game is wanted: there is no separate
 ---"player ped" to ask for.
+---
+---**Greet every player who joins by name**
+---```lua
+---Player.OnJoining(function(player)
+---    print('Welcome', player.Name, 'id', player.Id)
+---    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+---end)
+---```
 ---@class Player
 ---@field Id integer The server's id for this player.
 ---@field Name string Their name.
@@ -1313,20 +2617,56 @@ function Pickup.OnRespawned(fn) end
 local Player_methods = {}
 
 ---Whether they are still on the server.
+---
+---**Print whether a player is still connected a little later**
+---```lua
+---Player.OnSpawned(function(player)
+---    Timer.After(5000, function()
+---        print(player.Name, 'connected:', player:IsConnected())
+---    end)
+---end)
+---```
 ---@return boolean
 function Player_methods:IsConnected() end
 
 ---Their identifiers, the account first.
 ---
 ---Put `identifier.` in front of one to name the player in an ACE (`identifier.account:3f2a-77`). Empty once they left.
+---
+---**Print the identifiers of every player who joins**
+---```lua
+---Player.OnJoining(function(player)
+---    for _, identifier in ipairs(player:GetIdentifiers()) do
+---        print(player.Name, identifier)
+---    end
+---end)
+---```
 ---@return string[]
 function Player_methods:GetIdentifiers() end
 
 ---Whether they are in `group.admin`.
+---
+---**Welcome admins in the console when they join**
+---```lua
+---Player.OnJoining(function(player)
+---    if player:IsAdmin() then
+---        print(player.Name, 'is an admin')
+---    end
+---end)
+---```
 ---@return boolean
 function Player_methods:IsAdmin() end
 
 ---Whether they are allowed an ACE object.
+---
+---**Let only players allowed to kick use a command**
+---```lua
+---Command.Register('boot', function(player, args)
+---    if not player then return end
+---    if not player:IsAllowed('command.kick') then return end
+---    args[1]:Kick('Booted')
+---end, { params = { { name = 'target', type = 'player' } } })
+---```
 ---@param object string Such as `'command.kick'`.
 ---@return boolean # False once they left.
 function Player_methods:IsAllowed(object) end
@@ -1334,6 +2674,13 @@ function Player_methods:IsAllowed(object) end
 ---Disconnects them.
 ---
 ---They leave with `Player.OnLeft`'s reason `'kicked'`.
+---
+---**Kick a player with a reason**
+---```lua
+---Command.Register('kick', function(player, args)
+---    args[1]:Kick('You were kicked')
+---end, { params = { { name = 'target', type = 'player' } }, restricted = true })
+---```
 ---@param reason? string Shown to them; up to 256 bytes.
 ---@return boolean # False once they left.
 function Player_methods:Kick(reason) end
@@ -1341,6 +2688,18 @@ function Player_methods:Kick(reason) end
 ---Runs a command line as this player, with their permissions.
 ---
 ---It runs after this tick. What the command answers them reaches `Command.OnReply`.
+---
+---**Run the count command as the player who joins**
+---```lua
+---Command.Register('count', function(player)
+---    if not player then return end
+---    print('Players online:', Player.Count())
+---end)
+---
+---Player.OnJoining(function(player)
+---    player:RunCommand('count')
+---end)
+---```
 ---@param line string One line of up to 1023 characters, with or without the leading `/`.
 ---@return boolean # True: it will run. False once they left.
 function Player_methods:RunCommand(line) end
@@ -1349,50 +2708,126 @@ function Player_methods:RunCommand(line) end
 ---
 ---`Player.OnSpawned` follows when their game has done it and others see them. It also brings a
 ---dead player back. A spawn ordered before their game reached the server's world waits until then.
+---
+---**Respawn a dead player with a command**
+---```lua
+---Command.Register('respawn', function(player)
+---    if not player then return end
+---    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+---end)
+---```
 ---@param position Vector3|Vector4|table A place on the map; a `Vector4`'s `w` is the heading.
 ---@param heading? number Degrees, the game's heading; 0 when left out.
 ---@return boolean # True: ordered. False once they left.
 function Player_methods:Spawn(position, heading) end
 
 ---Takes them out of the world; they stay connected, hidden.
+---
+---**Hide the player who runs a command**
+---```lua
+---Command.Register('hide', function(player)
+---    if not player then return end
+---    player:Despawn()
+---end)
+---```
 ---@return boolean # False once they left.
 function Player_methods:Despawn() end
 
 ---Whether they are in the world: their game confirmed a spawn, and they were not taken out since.
 ---
 ---False after `player:Despawn`, while a new spawn is on its way, and after their game reconnects. A dead player is still spawned.
+---
+---**Spawn a player only if they are not in the world**
+---```lua
+---Command.Register('enter', function(player)
+---    if not player then return end
+---    if not player:IsSpawned() then
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+---    end
+---end)
+---```
 ---@return boolean
 function Player_methods:IsSpawned() end
 
 ---Where they are.
+---
+---**Print where the player who runs a command is**
+---```lua
+---Command.Register('where', function(player)
+---    if not player then return end
+---    local position = player:GetPosition()
+---    if position then print(position.x, position.y, position.z) end
+---end)
+---```
 ---@return Vector3? # Nil before their game reported, and once they left.
 function Player_methods:GetPosition() end
 
 ---Moves them: their game is ordered to.
+---
+---**Move the player who runs a command to a fixed place**
+---```lua
+---Command.Register('home', function(player)
+---    if not player then return end
+---    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+---end)
+---```
 ---@param position Vector3|Vector4|table A place on the map.
 ---@return boolean
 ---@return reason?
 function Player_methods:SetPosition(position) end
 
 ---The routing bucket they are in.
+---
+---**Print the bucket number the player is in**
+---```lua
+---Command.Register('bucket', function(player)
+---    if not player then return end
+---    print('You are in bucket', player:GetBucket().Id)
+---end)
+---```
 ---@return Bucket? # Nil once they left.
 function Player_methods:GetBucket() end
 
 ---Moves them to another routing bucket.
 ---
 ---They leave any seat; what their game kept in the world is handed to others in the bucket they left.
+---
+---**Move the player to bucket 1**
+---```lua
+---Command.Register('private', function(player)
+---    if not player then return end
+---    player:SetBucket(1)
+---end)
+---```
 ---@param bucket Bucket|integer A bucket, or its number.
 ---@return boolean
 ---@return reason?
 function Player_methods:SetBucket(bucket) end
 
 ---The shared vehicle they sit in.
+---
+---**Print whether the player sits in a shared vehicle**
+---```lua
+---Command.Register('seated', function(player)
+---    if not player then return end
+---    local vehicle = player:GetVehicle()
+---    print(vehicle and ('in vehicle ' .. vehicle.Id) or 'on foot')
+---end)
+---```
 ---@return Vehicle? # Nil when they sit in none, and once they left.
 function Player_methods:GetVehicle() end
 
 ---The seat they sit in.
 ---
 ---The game's numbers: -1 the driver's, 0 and up the passengers'.
+---
+---**Print the seat the player sits in**
+---```lua
+---Command.Register('seat', function(player)
+---    if not player then return end
+---    print('Seat:', player:GetSeat())
+---end)
+---```
 ---@return integer? # Nil when they sit in no shared vehicle, and once they left.
 function Player_methods:GetSeat() end
 
@@ -1401,6 +2836,15 @@ function Player_methods:GetSeat() end
 ---Their game is ordered to, and whoever had the seat is put out. A locked door does not stop it, and
 ---neither does the distance. `Vehicle.OnEntered` follows, and `Vehicle.OnLeft` for whoever was put
 ---out.
+---
+---**Give the player a car and seat them in it**
+---```lua
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player:PutInVehicle(vehicle)
+---end)
+---```
 ---@param vehicle Vehicle|integer The vehicle, or its id.
 ---@param seat? integer -1 (the driver's, if left out) to 15.
 ---@return boolean
@@ -1410,28 +2854,68 @@ function Player_methods:PutInVehicle(vehicle, seat) end
 ---Takes them out of their vehicle; their game is ordered to.
 ---
 ---`Vehicle.OnLeft` follows.
+---
+---**Take the player out of their vehicle**
+---```lua
+---Command.Register('out', function(player)
+---    if not player then return end
+---    player:LeaveVehicle()
+---end)
+---```
 ---@return boolean # False when they sit in none, and once they left.
 function Player_methods:LeaveVehicle() end
 
 ---Their health, in the game's units, as the server keeps it.
+---
+---**Print the health of the player who runs a command**
+---```lua
+---Command.Register('health', function(player)
+---    if not player then return end
+---    print(player.Name, 'has', player:GetHealth(), 'health')
+---end)
+---```
 ---@return number? # Nil before their game reported, and once they left.
 function Player_methods:GetHealth() end
 
 ---Sets their health.
 ---
 ---At most their maximum. 0 kills them, nobody's kill: `Player.OnDied` follows with no killer. Their game and the games that see them are told.
+---
+---**Set the player's health to 50**
+---```lua
+---Command.Register('hurt', function(player)
+---    if not player then return end
+---    player:SetHealth(50)
+---end)
+---```
 ---@param health number In the game's units, 0 or more.
 ---@return boolean
 ---@return reason?
 function Player_methods:SetHealth(health) end
 
 ---Whether they are dead.
+---
+---**Print whether the player is dead**
+---```lua
+---Command.Register('dead', function(player)
+---    if not player then return end
+---    print(player.Name, 'dead:', player:IsDead())
+---end)
+---```
 ---@return boolean # False before their game reported, and once they left.
 function Player_methods:IsDead() end
 
 ---Their armour, as resources set it.
 ---
 ---0 until a resource sets it, and again after they die.
+---
+---**Print the player's armour**
+---```lua
+---Command.Register('armour', function(player)
+---    if not player then return end
+---    print(player.Name, 'has', player:GetArmour(), 'armour')
+---end)
+---```
 ---@return number
 function Player_methods:GetArmour() end
 
@@ -1439,6 +2923,13 @@ function Player_methods:GetArmour() end
 ---
 ---Their game is ordered at once, and again after each spawn it confirms. A death takes the armour:
 ---it is 0 afterwards until a resource sets it again.
+---
+---**Give every player who spawns full armour**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:SetArmour(100)
+---end)
+---```
 ---@param armour number 0 to 100, rounded to a whole number.
 ---@return boolean
 ---@return reason?
@@ -1448,6 +2939,13 @@ function Player_methods:SetArmour(armour) end
 ---
 ---The server keeps it and their game is ordered to give it and put it in hand, at once and again
 ---after each spawn their game confirms. Another call replaces it.
+---
+---**Give every player who spawns a pistol**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---end)
+---```
 ---@param weapon string|integer A weapon's `WEAPONSPEC_` name or its 32-bit hash.
 ---@return boolean
 ---@return reason?
@@ -1456,25 +2954,64 @@ function Player_methods:GiveWeapon(weapon) end
 ---Takes the weapon the server gave.
 ---
 ---The server no longer gives it at a spawn. In this version of the game, a weapon already given stays in their inventory.
+---
+---**Take the weapon the server gave the player**
+---```lua
+---Command.Register('disarm', function(player)
+---    if not player then return end
+---    player:RemoveWeapon()
+---end)
+---```
 ---@return boolean # False once they left.
 function Player_methods:RemoveWeapon() end
 
 ---The weapon the server gave.
+---
+---**Print the hash of the weapon the server gave**
+---```lua
+---Command.Register('held', function(player)
+---    if not player then return end
+---    print(player.Name, 'holds hash', player:GetWeapon())
+---end)
+---```
 ---@return integer? # Its 32-bit hash; nil when none was given or it was taken.
 function Player_methods:GetWeapon() end
 
 ---Their team, for friendly fire (`Fight.SetFriendlyFire`).
 ---
 ---The team goes when the resource that set it stops.
+---
+---**Put every player who spawns in the red team**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:SetTeam('red')
+---end)
+---```
 ---@param team? string A name of 1 to 64 bytes; nil for none.
 ---@return boolean # False once they left.
 function Player_methods:SetTeam(team) end
 
 ---Their team.
+---
+---**Print the team of the player who runs a command**
+---```lua
+---Command.Register('team', function(player)
+---    if not player then return end
+---    print(player.Name, 'is in team', player:GetTeam() or 'none')
+---end)
+---```
 ---@return string? # Nil when they have none.
 function Player_methods:GetTeam() end
 
 ---Sets them alight.
+---
+---**Set the player who runs a command alight**
+---```lua
+---Command.Register('burn', function(player)
+---    if not player then return end
+---    player:SetOnFire()
+---end)
+---```
 ---@param owner? Player|integer The player blamed for the fire's damage.
 ---@return boolean
 ---@return reason?
@@ -1484,6 +3021,16 @@ function Player_methods:SetOnFire(owner) end
 ---
 ---The task ends when everything is loaded, and fails after the timeout, naming what did not load,
 ---or at once for a model or dictionary the game does not have.
+---
+---**Load a vehicle model before spawning it**
+---```lua
+---Command.Register('car', function(player)
+---    if not player then return end
+---    player:Preload({ models = { 'airbus' } }):Await()
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player:PutInVehicle(vehicle)
+---end)
+---```
 ---@param what PreloadOptions What to load.
 ---@return Task
 function Player_methods:Preload(what) end
@@ -1507,6 +3054,14 @@ function Player_methods:DisableControls(controls, pad) end
 ---license, gets every field refused at once. The promise rejects only when the portal cannot be
 ---reached. A name that is not a field is an error in the script.
 ---
+---**Print the username a player shares with the server**
+---```lua
+---Player.OnJoining(function(player)
+---    local profile = player:GetProfile({ 'username' }):Await()
+---    print(player.Name, profile.shared.username or 'not shared')
+---end)
+---```
+---
 ---See: ref:shape/Profile
 ---@param fields ('avatar'|'username'|'nickname'|'email'|'about')[] The fields wanted; one name alone is taken too.
 ---@return Promise # Resolves with a `Profile`.
@@ -1519,16 +3074,44 @@ Player = {}
 ---Whether a value is a `Player`.
 ---
 ---What tells a player from a ped where either can come, such as `death.killer` in `Player.OnDied` or `hit.attacker` in `Player.OnDamaged`. A player's id is a number, not a `Player`: `Player.Is(3)` is false.
+---
+---**Tell a player's death by another player from one by a ped**
+---```lua
+---Player.OnDied(function(player, death)
+---    if Player.Is(death.killer) then
+---        print(player.Name, 'was killed by', death.killer.Name)
+---    elseif death.killer then
+---        print(player.Name, 'was killed by a ped')
+---    end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Player.Is(value) end
 
 ---The player with this id.
+---
+---**Kick the player whose id is given**
+---```lua
+---Command.Register('kickid', function(player, args)
+---    local target = Player.Get(args[1])
+---    if target then target:Kick('Removed by an admin') end
+---end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+---```
 ---@param id integer The server's id for the player.
 ---@return Player? # Nil when no player of this id is connected.
 function Player.Get(id) end
 
 ---The connected player of this portal account.
+---
+---**Print the name of the player of an account**
+---```lua
+---Command.Register('who', function(player, args)
+---    if not player then return end
+---    local target = Player.GetByAccount(args[1])
+---    print(target and target.Name or 'nobody')
+---end)
+---```
 ---@param account string As `player.Account` gives it (`account:3f2a-77`), with or without `account:`.
 ---@return Player? # Nil when nobody of this account is connected.
 function Player.GetByAccount(account) end
@@ -1536,16 +3119,41 @@ function Player.GetByAccount(account) end
 ---Every player on the server, by id.
 ---
 ---Also at the top level of a script: a resource that starts while players are here sees them from its first line.
+---
+---**Print the name of every player on the server**
+---```lua
+---Command.Register('players', function(player)
+---    if not player then return end
+---    for _, other in ipairs(Player.All()) do
+---        print(other.Id, other.Name)
+---    end
+---end)
+---```
 ---@return Player[]
 function Player.All() end
 
 ---How many players are on the server.
+---
+---**Print how many players are on the server**
+---```lua
+---Command.Register('count', function(player)
+---    if not player then return end
+---    print('Players online:', Player.Count())
+---end)
+---```
 ---@return integer
 function Player.Count() end
 
 ---A player's game reached the server's world.
 ---
 ---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.
+---
+---**Spawn every player who joins**
+---```lua
+---Player.OnJoining(function(player)
+---    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+---end)
+---```
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnJoining(fn) end
@@ -1553,21 +3161,52 @@ function Player.OnJoining(fn) end
 ---A player is gone.
 ---
 ---The object's `Id`, `Name` and `Account` still read. A game that reconnected is heard as `'reconnected'`, followed by `Player.OnJoining` for the same player.
+---
+---**Print who left and why**
+---```lua
+---Player.OnLeft(function(player, reason)
+---    print(player.Name, 'left:', reason)
+---end)
+---```
 ---@param fn fun(player: Player, reason: 'disconnected'|'reconnected'|'kicked') The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnLeft(fn) end
 
 ---A player's game confirmed a spawn: they are in the world and others see them.
+---
+---**Give every player who spawns a pistol and full armour**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+---    player:SetArmour(100)
+---end)
+---```
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnSpawned(fn) end
 
 ---The server lowered a player's health.
+---
+---**Print each hit a player takes**
+---```lua
+---Player.OnDamaged(function(player, hit)
+---    print(player.Name, 'took', hit.damage, 'and has', hit.health, 'left')
+---end)
+---```
 ---@param fn fun(player: Player, hit: PlayerHit) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDamaged(fn) end
 
 ---A player died.
+---
+---**Respawn a player a few seconds after they die**
+---```lua
+---Player.OnDied(function(player, death)
+---    Timer.After(5000, function()
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    end)
+---end)
+---```
 ---@param fn fun(player: Player, death: PlayerDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDied(fn) end
@@ -1580,30 +3219,86 @@ function Player.OnDied(fn) end
 ---A rejection that nothing handles by the end of the tick (no `Then` with a second function, no
 ---`Await`, no promise built on it) is logged as the resource's error, with the traceback of where
 ---it was rejected. A task's failures are not: they are on the console already.
+---
+---**Make a promise, settle it later and wait for it**
+---```lua
+---Command.Register('later', function()
+---    local pending = Promise.New()
+---    Timer.After(500, function() pending:Resolve('done') end)
+---    print(pending:Await())
+---end)
+---```
 ---@class Promise
 local Promise_methods = {}
 
 ---Settles it with values.
+---
+---**Resolve a promise from a timer**
+---```lua
+---Command.Register('resolve', function()
+---    local pending = Promise.New()
+---    Timer.After(500, function() pending:Resolve('hello') end)
+---    print(pending:Await())
+---end)
+---```
 ---@param ... any
 function Promise_methods:Resolve(...) end
 
 ---Settles it as failed.
+---
+---**Reject a promise and catch the reason**
+---```lua
+---Command.Register('reject', function()
+---    local pending = Promise.New()
+---    pending:Reject('no luck')
+---    local ok, reason = pcall(function() return pending:Await() end)
+---    print(ok, reason)
+---end)
+---```
 ---@param reason any
 function Promise_methods:Reject(reason) end
 
 ---Calls one of the two when it settles; returns a promise of what that returns.
 ---
 ---The functions run when it settles, in the code that settled it: they should not wait.
+---
+---**Print the value of a promise when it arrives**
+---```lua
+---Command.Register('then', function()
+---    local pending = Promise.New()
+---    pending:Then(function(value) print('Got', value) end)
+---    pending:Resolve(42)
+---end)
+---```
 ---@param onResolved? fun(...: any): any
 ---@param onRejected? fun(reason: any): any
 ---@return Promise
 function Promise_methods:Then(onResolved, onRejected) end
 
 ---Waits in this thread until it settles; returns its values, or raises its reason.
+---
+---**Wait in a command for a promise to resolve**
+---```lua
+---Command.Register('wait', function()
+---    local pending = Promise.New()
+---    Timer.After(500, function() pending:Resolve('ok') end)
+---    print('Answer:', pending:Await())
+---end)
+---```
 ---@return any # Its values.
 function Promise_methods:Await() end
 
 ---Whether it is still pending, resolved or rejected.
+---
+---**Print a promise's state before and after it settles**
+---```lua
+---Command.Register('state', function()
+---    local pending = Promise.New()
+---    print(pending:GetState())
+---    pending:Resolve(1)
+---    print(pending:GetState())
+---end)
+---```
 ---@return 'pending'|'resolved'|'rejected'
 function Promise_methods:GetState() end
 
@@ -1612,26 +3307,74 @@ function Promise_methods:GetState() end
 Promise = {}
 
 ---Whether a value is a `Promise`; a `Task` is one too.
+---
+---**Check whether a value can be awaited**
+---```lua
+---local answer = Promise.New()
+---print(Promise.Is(answer))
+---print(Promise.Is({}))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Promise.Is(value) end
 
 ---A new pending promise.
+---
+---**Make a promise whose executor resolves it**
+---```lua
+---Command.Register('make', function()
+---    local pending = Promise.New(function(resolve)
+---        resolve('ready')
+---    end)
+---    print(pending:Await())
+---end)
+---```
 ---@param executor? fun(resolve: fun(...: any), reject: fun(reason: any)) Called at once; an error in it rejects.
 ---@return Promise
 function Promise.New(executor) end
 
 ---Resolves with the list of every result, in order; rejects with the first failure.
+---
+---**Wait for two promises at once**
+---```lua
+---Command.Register('both', function()
+---    local first = Promise.New(function(resolve) resolve(1) end)
+---    local second = Promise.New(function(resolve) resolve(2) end)
+---    local results = Promise.All({ first, second }):Await()
+---    print(results[1], results[2])
+---end)
+---```
 ---@param promises any[] Promises, or values taken as they are.
 ---@return Promise
 function Promise.All(promises) end
 
 ---Settles as the first of them to settle does.
+---
+---**Take the answer of whichever promise settles first**
+---```lua
+---Command.Register('race', function()
+---    local slow = Promise.New()
+---    local fast = Promise.New()
+---    Timer.After(1000, function() slow:Resolve('slow') end)
+---    Timer.After(100, function() fast:Resolve('fast') end)
+---    print(Promise.First({ slow, fast }):Await())
+---end)
+---```
 ---@param promises any[]
 ---@return Promise
 function Promise.First(promises) end
 
 ---`Promise.All` of `fn(item)` for each item.
+---
+---**Double each number through a promise**
+---```lua
+---Command.Register('double', function()
+---    local results = Promise.Map({ 1, 2, 3 }, function(item)
+---        return item * 2
+---    end):Await()
+---    print(results[1], results[2], results[3])
+---end)
+---```
 ---@param items any[]
 ---@param fn fun(item: any): any
 ---@return Promise
@@ -1642,23 +3385,57 @@ function Promise.Map(items, fn) end
 ---Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies
 ---them. A feeling is one way: how a group feels about another, from `'companion'` (fights at its
 ---side) to `'hate'` (attacks it on sight).
+---
+---**Make the guards hate the gangsters**
+---```lua
+---Command.Register('feud', function(player)
+---    local guards = RelationshipGroup.Create('guards')
+---    guards:SetFeeling('gangsters', 'hate')
+---end)
+---```
 ---@class RelationshipGroup
 ---@field Name string Its name.
 ---@field Hash integer Its 32-bit hash, as natives want it.
 local RelationshipGroup_methods = {}
 
 ---How this group feels about another (one way).
+---
+---**Make the guards like the player group**
+---```lua
+---Command.Register('befriend', function(player)
+---    local guards = RelationshipGroup.Create('guards')
+---    guards:SetFeeling('PLAYER', 'like')
+---end)
+---```
 ---@param other RelationshipGroup|string The other group, or its name.
 ---@param feeling 'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'
 ---@return boolean
 function RelationshipGroup_methods:SetFeeling(other, feeling) end
 
 ---How this group feels about another.
+---
+---**Print how the guards feel about the player group**
+---```lua
+---Command.Register('feeling', function(player)
+---    local guards = RelationshipGroup.Create('guards')
+---    guards:SetFeeling('PLAYER', 'like')
+---    print(guards:GetFeeling('PLAYER'))
+---end)
+---```
 ---@param other RelationshipGroup|string The other group, or its name.
 ---@return string? # The feeling, or nil when none was set.
 function RelationshipGroup_methods:GetFeeling(other) end
 
 ---Forgets how this group feels about another.
+---
+---**Make the guards forget how they feel about players**
+---```lua
+---Command.Register('forget', function(player)
+---    local guards = RelationshipGroup.Create('guards')
+---    guards:SetFeeling('PLAYER', 'like')
+---    guards:ClearFeeling('PLAYER')
+---end)
+---```
 ---@param other RelationshipGroup|string The other group, or its name.
 ---@return boolean # False when no feeling was set.
 function RelationshipGroup_methods:ClearFeeling(other) end
@@ -1668,6 +3445,14 @@ function RelationshipGroup_methods:ClearFeeling(other) end
 RelationshipGroup = {}
 
 ---Whether a value is a `RelationshipGroup`.
+---
+---**Check that a relationship group was made**
+---```lua
+---Resource.OnStarted(function(name)
+---    local guards = RelationshipGroup.Create('guards')
+---    print('Made a group:', RelationshipGroup.Is(guards))
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function RelationshipGroup.Is(value) end
@@ -1675,11 +3460,27 @@ function RelationshipGroup.Is(value) end
 ---A new group, or the one of that name.
 ---
 ---Raises when the name is not 1 to 64 letters, digits and underscores.
+---
+---**Create a group called guards**
+---```lua
+---Command.Register('makegroup', function(player)
+---    local group = RelationshipGroup.Create('guards')
+---    print(group.Name)
+---end)
+---```
 ---@param name string
 ---@return RelationshipGroup
 function RelationshipGroup.Create(name) end
 
 ---The group of that name or hash.
+---
+---**Find the group called guards**
+---```lua
+---Command.Register('findgroup', function(player)
+---    RelationshipGroup.Create('guards')
+---    print(RelationshipGroup.Get('guards').Hash)
+---end)
+---```
 ---@param name string|integer Its name, or its 32-bit hash.
 ---@return RelationshipGroup? # Nil when no resource made it (`PLAYER` is always there).
 function RelationshipGroup.Get(name) end
@@ -1693,11 +3494,26 @@ function RelationshipGroup.Get(name) end
 ---under `dependencies` in the manifest so they start first.
 ---
 ---In an in-game function only `Resource.Name` is there.
+---
+---**Print the name of this resource when a player spawns**
+---```lua
+---Player.OnSpawned(function(player)
+---    print(Resource.Name, 'saw', player.Name, 'spawn')
+---end)
+---```
 ---@class Resource
 ---@field Name string This resource's name.
 Resource = {}
 
 ---The text of one of this resource's own files.
+---
+---**Print the text of a data file of this resource**
+---```lua
+---Command.Register('items', function()
+---    local text = Resource.LoadFile('data/items.json')
+---    print(text or 'No such file')
+---end)
+---```
 ---@param path string From the resource's folder: `data/items.json`.
 ---@return string? # Nil when there is none.
 function Resource.LoadFile(path) end
@@ -1705,6 +3521,13 @@ function Resource.LoadFile(path) end
 ---Offers a function to other resources.
 ---
 ---At most 128.
+---
+---**Offer a function to other resources**
+---```lua
+---Resource.Export('add', function(a, b)
+---    return a + b
+---end)
+---```
 ---@param name string
 ---@param fn function
 function Resource.Export(name, fn) end
@@ -1713,16 +3536,38 @@ function Resource.Export(name, fn) end
 ---
 ---Raises when the resource is not running; calling an export of a resource that has stopped since
 ---raises too. The table is live: an export added later is there.
+---
+---**Call an export of a resource named bank**
+---```lua
+---Command.Register('total', function()
+---    local bank = Resource.Import('bank')
+---    print(bank.add(2, 3))
+---end)
+---```
 ---@param resource string
 ---@return table<string, function>
 function Resource.Import(resource) end
 
 ---Whether this resource (`resource.<name>`) is allowed an ACE object.
+---
+---**Print whether this resource may run the kick command**
+---```lua
+---Command.Register('mayiKick', function()
+---    print(Resource.IsAllowed('command.kick'))
+---end)
+---```
 ---@param object string
 ---@return boolean
 function Resource.IsAllowed(object) end
 
 ---A resource started, this one included.
+---
+---**Print the name of each resource that starts**
+---```lua
+---Resource.OnStarted(function(name)
+---    print('Started:', name)
+---end)
+---```
 ---@param fn fun(name: string) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Resource.OnStarted(fn) end
@@ -1730,6 +3575,13 @@ function Resource.OnStarted(fn) end
 ---A resource is stopping, this one included.
 ---
 ---The handler cannot wait.
+---
+---**Print the name of each resource that is stopping**
+---```lua
+---Resource.OnStopping(function(name)
+---    print('Stopping:', name)
+---end)
+---```
 ---@param fn fun(name: string) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Resource.OnStopping(fn) end
@@ -1738,6 +3590,13 @@ function Resource.OnStopping(fn) end
 ---
 ---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
 ---carry values between the run in the player's game and its `Task` on the server.
+---
+---**Print the server's name and slots**
+---```lua
+---Command.Register('info', function()
+---    print(Server.GetSetting('sv_hostname'), Server.GetSetting('sv_maxclients', 0))
+---end)
+---```
 ---@class Server
 Server = {}
 
@@ -1751,6 +3610,14 @@ Server = {}
 ---The result has the default's type: a number default gives a number, a boolean a boolean
 ---(`true`, `1`, `yes`, `on` and their opposites), a string or none a string. The default when it is
 ---not set or does not read as that type.
+---
+---**Read the number of player slots as a number**
+---```lua
+---Command.Register('slots', function()
+---    local slots = Server.GetSetting('sv_maxclients', 0)
+---    print('Slots:', slots)
+---end)
+---```
 ---@param name string
 ---@param default? string|number|boolean
 ---@return string|number|boolean|nil
@@ -1760,6 +3627,16 @@ function Server.GetSetting(name, default) end
 ---
 ---The server's own pace, at most 100 a second; not a clock. A handler that is still waiting when
 ---the next tick comes is not started again until it ends.
+---
+---**Print the milliseconds between ticks, once a second**
+---```lua
+---local last = 0
+---Server.OnTick(function(elapsedMs)
+---    if Timer.Now() - last < 1000 then return end
+---    last = Timer.Now()
+---    print('Tick took', elapsedMs, 'ms')
+---end)
+---```
 ---@param fn fun(elapsedMs: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Server.OnTick(fn) end
@@ -1771,6 +3648,16 @@ function Server.OnTick(fn) end
 ---there after the resource or the server restarts. Saving and reading return at once.
 ---
 ---For rows, lists that grow, or anything to search, use `Database`.
+---
+---**Count how many times each player has spawned**
+---```lua
+---Player.OnSpawned(function(player)
+---    local key = 'spawns_' .. player.Id
+---    local count = (Storage.Get(key) or 0) + 1
+---    Storage.Set(key, count)
+---    print(player.Name, 'spawned', count, 'times')
+---end)
+---```
 ---@class Storage
 Storage = {}
 
@@ -1779,6 +3666,14 @@ Storage = {}
 ---A table is saved as JSON: a list stays a list, a table of names stays a table of names, and a
 ---vector becomes a table with `x`, `y` and `z`. An API object, a function, or a table that contains
 ---itself cannot be saved, and raises.
+---
+---**Save a welcome message that survives restarts**
+---```lua
+---Command.Register('setwelcome', function(player, args, raw)
+---    Storage.Set('welcome', raw)
+---    print('Saved:', raw)
+---end)
+---```
 ---@param key string 1 to 128 bytes.
 ---@param value string|number|boolean|table|nil Up to 64 KiB as JSON. Nil removes the key.
 function Storage.Set(key, value) end
@@ -1786,6 +3681,13 @@ function Storage.Set(key, value) end
 ---What was saved under a key; nil when nothing is.
 ---
 ---A table comes back as a new table with the same contents; a vector saved comes back as a table with `x`, `y` and `z`.
+---
+---**Print the saved welcome message**
+---```lua
+---Command.Register('welcome', function()
+---    print(Storage.Get('welcome') or 'Nothing saved yet')
+---end)
+---```
 ---@param key string 1 to 128 bytes.
 ---@return any
 function Storage.Get(key) end
@@ -1795,12 +3697,28 @@ function Storage.Get(key) end
 ---The cars and pedestrians the game makes around each player are proposed to the server, which
 ---shares those it takes with everyone nearby. A resource can keep models out, or decide each
 ---proposal itself.
+---
+---**Keep a model out of the shared streets**
+---```lua
+---Streets.SetModelAllowed('airbus', false)
+---Streets.OnProposed(function(player, proposal)
+---    print(player.Name, 'proposes a', proposal.kind)
+---end)
+---```
 ---@class Streets
 Streets = {}
 
 ---Keeps a model out of the shared streets, or lets it back in.
 ---
 ---A model this resource kept out comes back when it stops.
+---
+---**Keep the airbus out of the shared streets**
+---```lua
+---Resource.OnStarted(function(name)
+---    Streets.SetModelAllowed('airbus', false)
+---    print('Airbus kept out')
+---end)
+---```
 ---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`).
 ---@param allowed boolean
 ---@return boolean
@@ -1810,6 +3728,13 @@ function Streets.SetModelAllowed(model, allowed) end
 ---
 ---Return `false` to keep it out. The proposal is put to resources only while one has a handler. A
 ---car kept out takes its driver and passengers with it.
+---
+---**Refuse every pedestrian the streets propose**
+---```lua
+---Streets.OnProposed(function(player, proposal)
+---    if proposal.kind == 'ped' then return false end
+---end)
+---```
 ---@param fn fun(player: Player, proposal: StreetProposal): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Streets.OnProposed(fn) end
@@ -1819,6 +3744,18 @@ function Streets.OnProposed(fn) end
 ---It resolves with what the function returned and rejects with its error, or with why the run
 ---ended: the player left, the resource stopped, or it was cancelled. A run that failed in the game
 ---is said on the console too.
+---
+---**Wait for a function's result from a player's game**
+---```lua
+---local getPed = InGameFunction(function()
+---    return Native.Player.PLAYER_PED_ID() ~= 0
+---end)
+---
+---Player.OnSpawned(function(player)
+---    local task = getPed:Run(player)
+---    print(player.Name, 'has a ped:', task:Await())
+---end)
+---```
 ---@class Task : Promise
 ---@field Player Player? The player whose game runs it; nil once they left.
 local Task_methods = {}
@@ -1827,12 +3764,39 @@ local Task_methods = {}
 ---
 ---Raises the function's error when it failed. When the player left or the resource stopped, the
 ---waiting thread ends quietly, with one line in the debug log.
+---
+---**Wait for what a function returns in the game**
+---```lua
+---local addUp = InGameFunction(function(a, b)
+---    return a + b
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print('Sum from the game:', addUp:Run(player, 2, 3):Await())
+---end)
+---```
 ---@return any ___ # What the function returned.
 function Task_methods:Await() end
 
 ---`fn(data)` gets each `Server.Report(data)` of the run.
 ---
 ---Each call runs as a thread, so it may wait.
+---
+---**Print each report a running function sends**
+---```lua
+---local ticker = InGameFunction(function()
+---    while true do
+---        Server.Report({ at = Timer.Now() })
+---        Thread.Wait(1000)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    ticker:Run(player):OnReport(function(report)
+---        print(player.Name, 'tick at', report.at)
+---    end)
+---end)
+---```
 ---@param fn fun(data: any) The handler.
 ---@return Task
 function Task_methods:OnReport(fn) end
@@ -1840,35 +3804,128 @@ function Task_methods:OnReport(fn) end
 ---Hands the running function `data`: its `Server.OnMessage` handlers get it.
 ---
 ---As JSON, like the arguments. Nothing is sent once the run ended.
+---
+---**Send a message to a running function**
+---```lua
+---local listener = InGameFunction(function()
+---    Server.OnMessage(function(data)
+---        print('The server says', data.text)
+---    end)
+---    while true do Thread.Wait(1000) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    listener:Run(player):Send({ text = 'hello' })
+---end)
+---```
 ---@param data any What to send.
 ---@return Task
 function Task_methods:Send(data) end
 
 ---Stops the run in the game; the task rejects with 'cancelled'.
+---
+---**Stop a running function when a player types a command**
+---```lua
+---local loop = InGameFunction(function()
+---    while true do Thread.Wait(1000) end
+---end)
+---local runs = {}
+---
+---Player.OnSpawned(function(player)
+---    runs[player.Id] = loop:Run(player)
+---end)
+---
+---Command.Register('stop', function(player)
+---    if not player or not runs[player.Id] then return end
+---    print('Cancelled:', runs[player.Id]:Cancel())
+---end)
+---```
 ---@return boolean # False when it had ended already.
 function Task_methods:Cancel() end
 
 ---The runs of one in-game function in everyone's games, now and later. It has no end.
+---
+---**Run a function in every game and print its reports**
+---```lua
+---local hello = InGameFunction(function()
+---    Server.Report('hello')
+---end)
+---
+---hello:RunForAll():OnReport(function(player, data)
+---    print(player.Name, 'says', data)
+---end)
+---```
 ---@class TaskGroup
 local TaskGroup_methods = {}
 
 ---`fn(player, data)` gets each report of the runs, with the player it came from.
 ---
 ---Each call runs as a thread, so it may wait.
+---
+---**Print each report of a function running for everyone**
+---```lua
+---local ticker = InGameFunction(function()
+---    while true do
+---        Server.Report(Timer.Now())
+---        Thread.Wait(5000)
+---    end
+---end)
+---
+---ticker:RunForAll():OnReport(function(player, time)
+---    print(player.Name, 'reports', time)
+---end)
+---```
 ---@param fn fun(player: Player, data: any) The handler.
 ---@return TaskGroup
 function TaskGroup_methods:OnReport(fn) end
 
 ---Sends `data` to every run.
+---
+---**Send a message to every running copy of a function**
+---```lua
+---local listener = InGameFunction(function()
+---    Server.OnMessage(function(data) print(data) end)
+---    while true do Thread.Wait(1000) end
+---end)
+---local group = listener:RunForAll()
+---
+---Command.Register('say', function()
+---    group:Send('Hello everyone')
+---end)
+---```
 ---@param data any What to send.
 ---@return TaskGroup
 function TaskGroup_methods:Send(data) end
 
 ---Stops every run, and stops starting it for players who join.
+---
+---**Stop a function that runs for everyone**
+---```lua
+---local idle = InGameFunction(function()
+---    while true do Thread.Wait(1000) end
+---end)
+---local group = idle:RunForAll()
+---
+---Command.Register('stopall', function()
+---    print('Cancelled:', group:Cancel())
+---end)
+---```
 ---@return boolean # False when it was cancelled already.
 function TaskGroup_methods:Cancel() end
 
 ---The run in one player's game, or nil when there is none.
+---
+---**Get the run of a function in one player's game**
+---```lua
+---local idle = InGameFunction(function()
+---    while true do Thread.Wait(1000) end
+---end)
+---local group = idle:RunForAll()
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'has a run:', group:GetTask(player) ~= nil)
+---end)
+---```
 ---@param player Player|integer The player, or their id.
 ---@return Task?
 function TaskGroup_methods:GetTask(player) end
@@ -1882,17 +3939,45 @@ function TaskGroup_methods:GetTask(player) end
 ---
 ---In an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0
 ---waits for the next frame. A run that never waits is stopped.
+---
+---**Count to three, one second apart**
+---```lua
+---Thread.Create(function()
+---    for i = 1, 3 do
+---        print(i)
+---        Thread.Wait(1000)
+---    end
+---end)
+---```
 ---@class Thread
 Thread = {}
 
 ---Runs a function as a new thread, from the next server tick.
 ---
 ---A resource has at most 128 threads; handlers that are waiting and timers count.
+---
+---**Start a thread with an argument**
+---```lua
+---Thread.Create(function(name)
+---    Thread.Wait(500)
+---    print('Hello,', name)
+---end, 'world')
+---```
 ---@param fn function What the thread runs.
 ---@param ... any Passed to `fn`.
 function Thread.Create(fn, ...) end
 
 ---Pauses this thread.
+---
+---**Print a line every second after a command**
+---```lua
+---Command.Register('count', function()
+---    for i = 1, 3 do
+---        print('Second', i)
+---        Thread.Wait(1000)
+---    end
+---end)
+---```
 ---@param ms? integer Milliseconds; 0 or nothing waits for the next tick.
 function Thread.Wait(ms) end
 
@@ -1902,16 +3987,42 @@ function Thread.Wait(ms) end
 ---at most 128.
 ---
 ---In an in-game function only `Timer.Now` is there.
+---
+---**Say hello once after two seconds**
+---```lua
+---Timer.After(2000, function()
+---    print('Hello after two seconds')
+---end)
+---```
 ---@class Timer
 local Timer_methods = {}
 
 ---Stops it.
 ---
 ---A call that is already running goes on to its end.
+---
+---**Cancel a repeating timer after three calls**
+---```lua
+---local calls = 0
+---local timer
+---timer = Timer.Every(1000, function()
+---    calls = calls + 1
+---    print('Call', calls)
+---    if calls == 3 then timer:Cancel() end
+---end)
+---```
 ---@return boolean # False when it had already ended.
 function Timer_methods:Cancel() end
 
 ---Whether it will still call.
+---
+---**Print whether a timer will still call**
+---```lua
+---local timer = Timer.After(1000, function() print('late') end)
+---print(timer:IsActive())
+---timer:Cancel()
+---print(timer:IsActive())
+---```
 ---@return boolean
 function Timer_methods:IsActive() end
 
@@ -1920,11 +4031,30 @@ function Timer_methods:IsActive() end
 Timer = {}
 
 ---Whether a value is a `Timer`.
+---
+---**Cancel a value only if it is a timer**
+---```lua
+---local function stop(value)
+---    if Timer.Is(value) then value:Cancel() end
+---end
+---
+---local timer = Timer.After(5000, function() print('Too late') end)
+---stop(timer)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Timer.Is(value) end
 
 ---Calls a function once, after a delay.
+---
+---**Welcome a player five seconds after they spawn**
+---```lua
+---Player.OnSpawned(function(player)
+---    Timer.After(5000, function()
+---        print('Welcome,', player.Name)
+---    end)
+---end)
+---```
 ---@param ms integer Milliseconds, 0 or more.
 ---@param fn function What it calls.
 ---@return Timer
@@ -1934,12 +4064,26 @@ function Timer.After(ms, fn) end
 ---
 ---A call that is still waiting when the next is due is not started again until it ends. A call
 ---that is late does not make the next ones come sooner.
+---
+---**Print the number of players every ten seconds**
+---```lua
+---Timer.Every(10000, function()
+---    print('Players:', Player.Count())
+---end)
+---```
 ---@param ms integer Milliseconds between calls, 0 or more.
 ---@param fn function What it calls.
 ---@return Timer
 function Timer.Every(ms, fn) end
 
 ---Milliseconds since the server started; in an in-game function, the game's timer.
+---
+---**Print how long the server has run**
+---```lua
+---Command.Register('uptime', function()
+---    print('Up for', Timer.Now(), 'ms')
+---end)
+---```
 ---@return integer
 function Timer.Now() end
 
@@ -1948,6 +4092,13 @@ function Timer.Now() end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector2(1.0, 1.0)`.
+---
+---**Add two 2D vectors**
+---```lua
+---local sum = Vector2(1.0, 2.0) + Vector2(3.0, 4.0)
+---local result = sum
+---print('Result:', result)
+---```
 ---@class Vector2
 ---@field x number Its x.
 ---@field y number Its y.
@@ -1959,24 +4110,59 @@ function Timer.Now() end
 local Vector2_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 2D vector**
+---```lua
+---local vector = Vector2(3.0, 4.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector2_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 2D vector with length 1**
+---```lua
+---local vector = Vector2(3.0, 4.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector2_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print the distance between two 2D points**
+---```lua
+---local distance = Vector2(0.0, 0.0):Distance(Vector2(3.0, 4.0))
+---local result = distance
+---print('Result:', result)
+---```
 ---@param other Vector2
 ---@return number
 function Vector2_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 2D vectors**
+---```lua
+---local dot = Vector2(1.0, 0.0):Dot(Vector2(0.0, 1.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector2
 ---@return number
 function Vector2_methods:Dot(other) end
 
 ---Its numbers, as separate values.
+---
+---**Read the two numbers of a 2D vector**
+---```lua
+---local x, y = Vector2(1.5, 2.5):Unpack()
+---local result = x, y
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 function Vector2_methods:Unpack() end
@@ -1989,6 +4175,16 @@ Vector2 = {}
 ---Whether a value is a `Vector2`.
 ---
 ---A table with `x` and `y` is not one.
+---
+---**Accept a point as a Vector2 or a table**
+---```lua
+---local function toVector2(value)
+---    if Vector2.Is(value) then return value end
+---    return Vector2(value[1], value[2])
+---end
+---
+---print(toVector2({ 1.0, 2.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector2.Is(value) end
@@ -1998,6 +4194,14 @@ function Vector2.Is(value) end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector3(1.0, 1.0, 1.0)`.
+---
+---**Move a player's position up by two meters**
+---```lua
+---Command.Register('up', function(player)
+---    if not player then return end
+---    player:SetPosition(player:GetPosition() + Vector3(0.0, 0.0, 2.0))
+---end)
+---```
 ---@class Vector3
 ---@field x number Its x.
 ---@field y number Its y.
@@ -2010,33 +4214,83 @@ function Vector2.Is(value) end
 local Vector3_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 3D vector**
+---```lua
+---local vector = Vector3(1.0, 2.0, 2.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector3_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 3D vector with length 1**
+---```lua
+---local vector = Vector3(0.0, 0.0, 5.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector3
 function Vector3_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print how far a player is from a point**
+---```lua
+---Player.OnSpawned(function(player)
+---    local point = Vector3(-990.0, -2700.0, 20.0)
+---    print(player:GetPosition():Distance(point))
+---end)
+---```
 ---@param other Vector3
 ---@return number
 function Vector3_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 3D vectors**
+---```lua
+---local dot = Vector3(1.0, 0.0, 0.0):Dot(Vector3(0.0, 1.0, 0.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector3
 ---@return number
 function Vector3_methods:Dot(other) end
 
 ---The cross product.
+---
+---**Print the cross product of two 3D vectors**
+---```lua
+---local cross = Vector3(1.0, 0.0, 0.0):Cross(Vector3(0.0, 1.0, 0.0))
+---local result = cross
+---print('Result:', result)
+---```
 ---@param other Vector3
 ---@return Vector3
 function Vector3_methods:Cross(other) end
 
 ---Its first two numbers.
+---
+---**Drop the height of a 3D vector**
+---```lua
+---local flat = Vector3(1.0, 2.0, 3.0):ToVector2()
+---local result = flat
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector3_methods:ToVector2() end
 
 ---Its numbers, as separate values.
+---
+---**Read the three numbers of a 3D vector**
+---```lua
+---local x, y, z = Vector3(1.0, 2.0, 3.0):Unpack()
+---local result = x, y, z
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 ---@return number
@@ -2050,6 +4304,16 @@ Vector3 = {}
 ---Whether a value is a `Vector3`.
 ---
 ---A table with `x`, `y` and `z` is not one, though positions take it.
+---
+---**Accept a position as a Vector3 or a table**
+---```lua
+---local function toVector3(value)
+---    if Vector3.Is(value) then return value end
+---    return Vector3(value[1], value[2], value[3])
+---end
+---
+---print(toVector3({ 1.0, 2.0, 3.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector3.Is(value) end
@@ -2059,6 +4323,13 @@ function Vector3.Is(value) end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector4(1.0, 1.0, 1.0, 1.0)`. `w` is a heading, in degrees, where one follows a position.
+---
+---**Make a position with a heading**
+---```lua
+---local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+---local result = spot, spot.w
+---print('Result:', result)
+---```
 ---@class Vector4
 ---@field x number Its x.
 ---@field y number Its y.
@@ -2072,32 +4343,81 @@ function Vector3.Is(value) end
 local Vector4_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 4D vector**
+---```lua
+---local vector = Vector4(1.0, 2.0, 2.0, 4.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector4_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 4D vector with length 1**
+---```lua
+---local vector = Vector4(0.0, 0.0, 0.0, 5.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector4
 function Vector4_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print the distance between two 4D points**
+---```lua
+---local distance = Vector4(0.0, 0.0, 0.0, 0.0):Distance(Vector4(1.0, 2.0, 2.0, 0.0))
+---local result = distance
+---print('Result:', result)
+---```
 ---@param other Vector4
 ---@return number
 function Vector4_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 4D vectors**
+---```lua
+---local dot = Vector4(1.0, 0.0, 0.0, 0.0):Dot(Vector4(1.0, 5.0, 0.0, 0.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector4
 ---@return number
 function Vector4_methods:Dot(other) end
 
 ---Its first two numbers.
+---
+---**Take the first two numbers of a 4D vector**
+---```lua
+---local flat = Vector4(1.0, 2.0, 3.0, 4.0):ToVector2()
+---local result = flat
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector4_methods:ToVector2() end
 
 ---Its first three numbers.
+---
+---**Take the position out of a position with a heading**
+---```lua
+---local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+---local result = spot:ToVector3()
+---print('Result:', result)
+---```
 ---@return Vector3
 function Vector4_methods:ToVector3() end
 
 ---Its numbers, as separate values.
+---
+---**Read the four numbers of a 4D vector**
+---```lua
+---local x, y, z, w = Vector4(1.0, 2.0, 3.0, 4.0):Unpack()
+---local result = x, y, z, w
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 ---@return number
@@ -2112,6 +4432,16 @@ Vector4 = {}
 ---Whether a value is a `Vector4`.
 ---
 ---A table with `x`, `y`, `z` and `w` is not one.
+---
+---**Accept a position and heading as a Vector4 or a table**
+---```lua
+---local function toVector4(value)
+---    if Vector4.Is(value) then return value end
+---    return Vector4(value[1], value[2], value[3], value[4])
+---end
+---
+---print(toVector4({ 1.0, 2.0, 3.0, 90.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector4.Is(value) end
@@ -2120,61 +4450,171 @@ function Vector4.Is(value) end
 ---
 ---An `Entity`. Every game within range shows it; the game of its driver simulates it. Seats are
 ---the game's numbers: -1 is the driver's, 0 and up the passengers'.
+---
+---**Give the player a car and seat them in it**
+---```lua
+---Command.Register('car', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player:PutInVehicle(vehicle)
+---end)
+---```
 ---@class Vehicle : Entity
 local Vehicle_methods = {}
 
 ---Its engine's health: the game's -4000 to 1000.
+---
+---**Print the engine health of a new vehicle**
+---```lua
+---Command.Register('enginehealth', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:GetEngineHealth())
+---end)
+---```
 ---@return number?
 function Vehicle_methods:GetEngineHealth() end
 
 ---Sets its engine's health.
+---
+---**Give a new vehicle a damaged engine**
+---```lua
+---Command.Register('damageengine', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetEngineHealth(200.0)
+---end)
+---```
 ---@param health number -4000 to 1000.
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetEngineHealth(health) end
 
 ---Its body's health: 0 to 1000.
+---
+---**Print the body health of a new vehicle**
+---```lua
+---Command.Register('bodyhealth', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print(vehicle:GetBodyHealth())
+---end)
+---```
 ---@return number?
 function Vehicle_methods:GetBodyHealth() end
 
 ---Sets its body's health.
+---
+---**Give a new vehicle a damaged body**
+---```lua
+---Command.Register('damagebody', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetBodyHealth(300.0)
+---end)
+---```
 ---@param health number 0 to 1000.
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetBodyHealth(health) end
 
 ---Whether the engine runs.
+---
+---**Print whether a new vehicle's engine runs**
+---```lua
+---Command.Register('engine', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print('Engine on:', vehicle:IsEngineOn())
+---end)
+---```
 ---@return boolean
 function Vehicle_methods:IsEngineOn() end
 
 ---Starts or stops the engine.
+---
+---**Create a vehicle with its engine running**
+---```lua
+---Command.Register('runningcar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetEngineOn(true)
+---end)
+---```
 ---@param on boolean
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetEngineOn(on) end
 
 ---Whether it is locked.
+---
+---**Print whether a new vehicle is locked**
+---```lua
+---Command.Register('islocked', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    print('Locked:', vehicle:IsLocked())
+---end)
+---```
 ---@return boolean
 function Vehicle_methods:IsLocked() end
 
 ---Locks or unlocks it.
 ---
 ---A locked vehicle's seats are refused to anyone outside it.
+---
+---**Create a locked vehicle**
+---```lua
+---Command.Register('lockedcar', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:SetLocked(true)
+---end)
+---```
 ---@param locked boolean
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetLocked(locked) end
 
 ---Wrecks it; it stays in the world as a wreck.
+---
+---**Wreck a new vehicle**
+---```lua
+---Command.Register('wreck', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:Destroy()
+---end)
+---```
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:Destroy() end
 
 ---Whether it is a wreck.
+---
+---**Print whether a wrecked vehicle is destroyed**
+---```lua
+---Command.Register('wrecked', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    vehicle:Destroy()
+---    print('Destroyed:', vehicle:IsDestroyed())
+---end)
+---```
 ---@return boolean
 function Vehicle_methods:IsDestroyed() end
 
 ---Who sits in a seat.
+---
+---**Print who drives a new vehicle**
+---```lua
+---Command.Register('driver', function(player)
+---    if not player then return end
+---    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+---    player:PutInVehicle(vehicle)
+---    print(vehicle:GetOccupant(-1))
+---end)
+---```
 ---@param seat integer -1 for the driver's, 0 to 15 for the passengers'.
 ---@return Player|Ped|nil # Nil for an empty seat.
 function Vehicle_methods:GetOccupant(seat) end
@@ -2184,6 +4624,15 @@ function Vehicle_methods:GetOccupant(seat) end
 Vehicle = {}
 
 ---Whether a value is a `Vehicle`.
+---
+---**Print each vehicle that is created**
+---```lua
+---Entity.OnCreated(function(entity)
+---    if Vehicle.Is(entity) then
+---        print('A vehicle was created:', entity.Model)
+---    end
+---end)
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vehicle.Is(value) end
@@ -2191,6 +4640,14 @@ function Vehicle.Is(value) end
 ---A new vehicle.
 ---
 ---Raises when the server or the resource is at its entity limit, or the place is off the map.
+---
+---**Create a vehicle at a place, facing 90 degrees**
+---```lua
+---Command.Register('spawncar', function()
+---    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Created vehicle', vehicle.Id)
+---end)
+---```
 ---@param model string|integer A model's name (`'airbus'`) or its 64-bit key (`Hash.Model(name)`).
 ---@param position Vector3|Vector4|table Where. A `Vector4`'s `w` is the heading.
 ---@param heading? number Degrees.
@@ -2198,11 +4655,32 @@ function Vehicle.Is(value) end
 function Vehicle.Create(model, position, heading) end
 
 ---The vehicle with this id.
+---
+---**Print the engine health of the vehicle whose id is given**
+---```lua
+---Command.Register('carinfo', function(player, args)
+---    local vehicle = Vehicle.Get(args[1])
+---    if vehicle then
+---        print(vehicle:GetEngineHealth())
+---    else
+---        print('No vehicle with that id')
+---    end
+---end, { params = { { name = 'id', type = 'integer' } } })
+---```
 ---@param id integer
 ---@return Vehicle? # Nil when there is none, or it is not a vehicle.
 function Vehicle.Get(id) end
 
 ---Every shared vehicle, by id.
+---
+---**Print the id of every vehicle**
+---```lua
+---Command.Register('cars', function()
+---    for _, vehicle in ipairs(Vehicle.All()) do
+---        print(vehicle.Id)
+---    end
+---end)
+---```
 ---@return Vehicle[]
 function Vehicle.All() end
 
@@ -2210,6 +4688,14 @@ function Vehicle.All() end
 ---
 ---Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
 ---handler still runs. A handler that waits before it returns has allowed.
+---
+---**Refuse to share every car a player drove off in from the streets**
+---```lua
+---Vehicle.OnProposed(function(player, proposal)
+---    print(player.Name, 'proposed a car')
+---    return false
+---end)
+---```
 ---@param fn fun(player: Player, proposal: VehicleProposal): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnProposed(fn) end
@@ -2218,26 +4704,64 @@ function Vehicle.OnProposed(fn) end
 ---
 ---Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler
 ---that waits before it returns has allowed.
+---
+---**Refuse the driver's seat of every vehicle**
+---```lua
+---Vehicle.OnEntering(function(vehicle, player, seat)
+---    if seat == -1 then
+---        return false
+---    end
+---end)
+---```
 ---@param fn fun(vehicle: Vehicle, player: Player, seat: integer): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnEntering(fn) end
 
 ---A player sits in a seat.
+---
+---**Print who sits in which seat**
+---```lua
+---Vehicle.OnEntered(function(vehicle, player, seat, fromSeat)
+---    print(player.Name, 'sat in seat', seat)
+---end)
+---```
 ---@param fn fun(vehicle: Vehicle, player: Player, seat: integer, fromSeat: integer?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnEntered(fn) end
 
 ---A player left a seat.
+---
+---**Print who left which seat**
+---```lua
+---Vehicle.OnLeft(function(vehicle, player, seat)
+---    print(player.Name, 'left seat', seat)
+---end)
+---```
 ---@param fn fun(vehicle: Vehicle, player: Player, seat: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnLeft(fn) end
 
 ---A ped left a seat.
+---
+---**Print when a ped leaves a seat**
+---```lua
+---Vehicle.OnPedLeft(function(vehicle, ped, seat)
+---    print('Ped', ped.Id, 'left seat', seat)
+---end)
+---```
 ---@param fn fun(vehicle: Vehicle, ped: Ped, seat: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnPedLeft(fn) end
 
 ---A vehicle was wrecked.
+---
+---**Delete every vehicle that is wrecked**
+---```lua
+---Vehicle.OnDestroyed(function(vehicle)
+---    print('Vehicle', vehicle.Id, 'was wrecked')
+---    vehicle:Delete()
+---end)
+---```
 ---@param fn fun(vehicle: Vehicle) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnDestroyed(fn) end
@@ -2247,12 +4771,28 @@ function Vehicle.OnDestroyed(fn) end
 ---The server decides every explosion, rocket, grenade and fire a player's game reports, by the rules
 ---set here, and computes the damage to players from distance. Explosion types are the game's, 0 to
 ---1023. The rules a resource set go when it stops.
+---
+---**Explode where the player stands**
+---```lua
+---Command.Register('boom', function(player)
+---    if not player then return end
+---    World.CreateExplosion(player:GetPosition(), 0)
+---end)
+---```
 ---@class World
 World = {}
 
 ---An explosion of one of the game's types, shown in every game in range.
 ---
 ---Its damage is computed as any other's. `World.OnExplosion` hears it, with no reporter.
+---
+---**Make an explosion beside the player, blamed on them**
+---```lua
+---Command.Register('boom', function(player)
+---    if not player then return end
+---    World.CreateExplosion(player:GetPosition(), 0, { scale = 1.0, owner = player })
+---end)
+---```
 ---@param position Vector3|Vector4|table Where, on the map.
 ---@param type integer The explosion type, 0 to 1023.
 ---@param options? ExplosionOptions
@@ -2260,18 +4800,42 @@ World = {}
 function World.CreateExplosion(position, type, options) end
 
 ---A fire on the ground.
+---
+---**Start a fire where the player stands**
+---```lua
+---Command.Register('fire', function(player)
+---    if not player then return end
+---    World.StartFire(player:GetPosition(), player)
+---end)
+---```
 ---@param position Vector3|Vector4|table Where, on the map.
 ---@param owner? Player|integer The player blamed for its damage.
 ---@return boolean
 function World.StartFire(position, owner) end
 
 ---Whether players' games may cause an explosion type.
+---
+---**Forbid every explosion players' games cause**
+---```lua
+---Resource.OnStarted(function(name)
+---    World.SetExplosionAllowed('all', false)
+---    print('Explosions forbidden')
+---end)
+---```
 ---@param type integer|'all' An explosion type, or `'all'` for every type (each type's own setting is forgotten).
 ---@param allowed boolean
 ---@return boolean
 function World.SetExplosionAllowed(type, allowed) end
 
 ---An explosion type's damage at its centre, and how far it reaches.
+---
+---**Set the damage and reach of explosion type 0**
+---```lua
+---Resource.OnStarted(function(name)
+---    World.SetExplosionDamage(0, 30, 5.0)
+---    print('Explosion damage set')
+---end)
+---```
 ---@param type integer An explosion type.
 ---@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the server's own table.
 ---@param radius? number 0.5 to 100 metres, where the damage falls to nothing.
@@ -2279,12 +4843,28 @@ function World.SetExplosionAllowed(type, allowed) end
 function World.SetExplosionDamage(type, damage, radius) end
 
 ---Whether a weapon's rockets or grenades may be launched.
+---
+---**Forbid every rocket and grenade**
+---```lua
+---Resource.OnStarted(function(name)
+---    World.SetProjectileAllowed('all', false)
+---    print('Projectiles forbidden')
+---end)
+---```
 ---@param weapon string|integer|'all' A launcher or thrown weapon's `WEAPONSPEC_` name or 32-bit hash, or `'all'`.
 ---@param allowed boolean
 ---@return boolean
 function World.SetProjectileAllowed(weapon, allowed) end
 
 ---Whether players' games may start fires.
+---
+---**Forbid players' games to start fires**
+---```lua
+---Resource.OnStarted(function(name)
+---    World.SetFireAllowed(false)
+---    print('Fires forbidden')
+---end)
+---```
 ---@param allowed boolean
 ---@return boolean
 function World.SetFireAllowed(allowed) end
@@ -2292,6 +4872,14 @@ function World.SetFireAllowed(allowed) end
 ---A place where no explosion, launch or fire is taken.
 ---
 ---A circle on the ground around the position, at any height. The same name again moves it.
+---
+---**Make a place where no explosion or fire is taken**
+---```lua
+---Resource.OnStarted(function(name)
+---    World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+---    print('No-blast zone added')
+---end)
+---```
 ---@param name string 1 to 64 bytes.
 ---@param position Vector3|Vector4|table Its centre, on the map.
 ---@param radius number In metres, up to 10000.
@@ -2299,21 +4887,51 @@ function World.SetFireAllowed(allowed) end
 function World.AddNoBlastZone(name, position, radius) end
 
 ---Removes a zone this resource added.
+---
+---**Remove the no-blast zone with a command**
+---```lua
+---World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+---Command.Register('blast', function()
+---    print('Removed:', World.RemoveNoBlastZone('spawn'))
+---end)
+---```
 ---@param name string
 ---@return boolean # False when this resource had no zone of this name.
 function World.RemoveNoBlastZone(name) end
 
 ---The server took an explosion.
+---
+---**Print every explosion the server takes**
+---```lua
+---World.OnExplosion(function(explosion)
+---    local position = explosion.position
+---    print('Explosion type', explosion.type, 'at', position.x, position.y)
+---end)
+---```
 ---@param fn fun(explosion: WorldExplosion) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function World.OnExplosion(fn) end
 
 ---A player launched a rocket or threw a grenade, and the server took it.
+---
+---**Print who launched a rocket or threw a grenade**
+---```lua
+---World.OnProjectile(function(player, projectile)
+---    print(player.Name, 'launched weapon', projectile.weapon)
+---end)
+---```
 ---@param fn fun(player: Player, projectile: WorldProjectile) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function World.OnProjectile(fn) end
 
 ---The server took a fire.
+---
+---**Print each fire the server takes**
+---```lua
+---World.OnFire(function(fire)
+---    print('Fire at', fire.position.x, fire.position.y)
+---end)
+---```
 ---@param fn fun(fire: WorldFire) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function World.OnFire(fn) end

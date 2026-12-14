@@ -2094,32 +2094,49 @@ mod tests {
             .collect()
     }
 
-    /// Every call an example makes of a native with a 64-bit key, `InvokeNative(player, 'X',
-    /// ...)`, `AwaitNative(player, 'X', ...)` or `X(...)`, passes the argument check, with
-    /// what it gives literally (an expression stands for a value the parameter takes).
+    /// The natives' examples (`data/natives/examples/*.toml`), each file's text in one string.
+    fn native_examples() -> String {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/natives/examples");
+        let mut paths: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|e| e == "toml"))
+            .collect();
+        paths.sort();
+        paths
+            .iter()
+            .map(|path| std::fs::read_to_string(path).unwrap().replace("\r\n", "\n"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Every call an example makes of a native with a 64-bit key, `<Domain>.X(...)` (in an
+    /// in-game function, or through `player.Native` on the server), passes the argument check,
+    /// with what it gives literally (an expression stands for a value the parameter takes). Each
+    /// written example of such a native calls it.
     #[test]
     fn examples_of_natives_with_64_bit_keys_pass_the_argument_check() {
-        let examples = include_str!("../data/natives.examples.toml");
+        let examples = native_examples();
         let mut checked = 0;
+        let mut written = 0;
         for native in table().all() {
             if !native.parameters.iter().any(|p| p.kind == Kind::Hash64) {
                 continue;
             }
-            let quoted = format!("'{}'", native.name);
-            let global = format!("{}(", native.name);
-            let mut calls = Vec::new();
-            for (at, _) in examples.match_indices(&quoted) {
-                let before = examples[..at].trim_end();
-                if before.ends_with("Native(player,") {
-                    let after = examples[at + quoted.len()..].trim_start();
-                    calls.push(after.strip_prefix(',').unwrap_or(after));
+            // Its example, unless it is still `todo = true` (title only).
+            let header = format!("[[\"ref:native/{}\"]]", native.name);
+            if let Some(at) = examples.find(&header) {
+                let entry = &examples[at + header.len()..];
+                let entry = &entry[..entry.find("\n[[").unwrap_or(entry.len())];
+                if !entry.contains("\ntodo = true") {
+                    written += 1;
                 }
             }
-            for (at, _) in examples.match_indices(&global) {
-                let before = examples[..at].chars().next_back();
-                if !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '\'') {
-                    calls.push(&examples[at + global.len()..]);
-                }
+            let called = format!(".{}(", native.name);
+            let mut calls = Vec::new();
+            for (at, _) in examples.match_indices(&called) {
+                calls.push(&examples[at + called.len()..]);
             }
             for call in calls {
                 let given = example_arguments(call);
@@ -2148,6 +2165,6 @@ mod tests {
                 checked += 1;
             }
         }
-        assert!(checked >= 8, "{checked} calls");
+        assert!(checked >= written, "{checked} calls in {written} examples");
     }
 }

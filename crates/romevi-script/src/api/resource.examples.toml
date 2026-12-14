@@ -1,0 +1,79 @@
+# Examples of the entries resource.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Resource"]]
+title = "Print the name of this resource when a player spawns"
+lua = '''
+Player.OnSpawned(function(player)
+    print(Resource.Name, 'saw', player.Name, 'spawn')
+end)
+'''
+
+[["ref:function/Resource.LoadFile"]]
+title = "Print the text of a data file of this resource"
+lua = '''
+Command.Register('items', function()
+    local text = Resource.LoadFile('data/items.json')
+    print(text or 'No such file')
+end)
+'''
+
+[["ref:function/Resource.Export"]]
+title = "Offer a function to other resources"
+lua = '''
+Resource.Export('add', function(a, b)
+    return a + b
+end)
+'''
+
+[["ref:function/Resource.Import"]]
+title = "Call an export of a resource named bank"
+lua = '''
+Command.Register('total', function()
+    local bank = Resource.Import('bank')
+    print(bank.add(2, 3))
+end)
+'''
+
+[["ref:function/Resource.IsAllowed"]]
+title = "Print whether this resource may run the kick command"
+lua = '''
+Command.Register('mayiKick', function()
+    print(Resource.IsAllowed('command.kick'))
+end)
+'''
+
+[["ref:hook/Resource.OnStarted"]]
+title = "Print the name of each resource that starts"
+lua = '''
+Resource.OnStarted(function(name)
+    print('Started:', name)
+end)
+'''
+
+[["ref:hook/Resource.OnStopping"]]
+title = "Print the name of each resource that is stopping"
+lua = '''
+Resource.OnStopping(function(name)
+    print('Stopping:', name)
+end)
+'''
+
+[["ref:property/Resource.Name"]]
+title = "Print the name of this resource"
+lua = '''
+Command.Register('whoami', function()
+    print('This resource is', Resource.Name)
+end)
+'''

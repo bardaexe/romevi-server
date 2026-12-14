@@ -1,0 +1,94 @@
+# Examples of the entries key.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Key"]]
+title = "Tell the server when a player presses E"
+lua = '''
+Key.OnPressed('E', function(player)
+    print(player.Name, 'pressed E')
+end)
+'''
+
+[["ref:function/Key.IsDown@ingame"]]
+title = "Report each frame the player holds E"
+lua = '''
+local watchHold = InGameFunction(function()
+    while true do
+        if Key.IsDown('E') then
+            Server.Report('holding')
+        end
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    watchHold:Run(player):OnReport(function(data)
+        print(player.Name, data, 'E')
+    end)
+end)
+'''
+
+[["ref:function/Key.WasPressed@ingame"]]
+title = "Report when the player presses F5 in their game"
+lua = '''
+local watchPress = InGameFunction(function()
+    while true do
+        if Key.WasPressed('F5') then
+            Server.Report('pressed')
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    watchPress:Run(player):OnReport(function(data)
+        print(player.Name, data, 'F5')
+    end)
+end)
+'''
+
+[["ref:function/Key.WasReleased@ingame"]]
+title = "Report when the player lets go of E in their game"
+lua = '''
+local watchRelease = InGameFunction(function()
+    while true do
+        if Key.WasReleased('E') then
+            Server.Report('released')
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    watchRelease:Run(player):OnReport(function(data)
+        print(player.Name, data, 'E')
+    end)
+end)
+'''
+
+[["ref:hook/Key.OnPressed"]]
+title = "Print the name of each player who presses F5"
+lua = '''
+Key.OnPressed('F5', function(player)
+    print(player.Name, 'pressed F5')
+end)
+'''
+
+[["ref:hook/Key.OnReleased"]]
+title = "Print the name of each player who lets go of F5"
+lua = '''
+Key.OnReleased('F5', function(player)
+    print(player.Name, 'released F5')
+end)
+'''

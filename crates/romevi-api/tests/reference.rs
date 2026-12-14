@@ -63,6 +63,18 @@ fn docs_api_is_what_the_code_makes() {
     }
 }
 
+/// Rule 4 of the reference: every example follows the brief (docs/design/SCRIPT-API.md, section
+/// 10) and starts as a resource of its own without an error; with `examples::COVERAGE` on, every
+/// class, function, method and hook has one.
+#[test]
+fn every_example_follows_the_brief_and_starts() {
+    let root = romevi_api::root();
+    let report = romevi_api::examples::check_all(&root).unwrap_or_else(|error| panic!("{error:#}"));
+    if let Err(error) = report.result() {
+        panic!("{error:#}");
+    }
+}
+
 /// The starter server.cfg (`server.cfg.example`, written on a server's first run) shows every
 /// setting a server reads, so an owner sees each one in their own file.
 #[test]

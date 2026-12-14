@@ -1,0 +1,257 @@
+# Examples of the entries entity.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Entity"]]
+title = "Print the kind and position of every entity in the world"
+lua = '''
+Command.Register('entities', function()
+    for _, entity in ipairs(Entity.All()) do
+        print(entity.Id, entity.Kind, entity:GetPosition())
+    end
+end)
+'''
+
+[["ref:function/Entity.Get"]]
+title = "Print the kind of the entity whose id is given"
+lua = '''
+Command.Register('whatis', function(player, args)
+    local entity = Entity.Get(args[1])
+    if entity then
+        print(entity.Kind)
+    else
+        print('No entity with that id')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Entity.All"]]
+title = "Count the entities in the world"
+lua = '''
+Command.Register('count', function()
+    print(#Entity.All(), 'entities in the world')
+end)
+'''
+
+[["ref:method/Entity:Exists"]]
+title = "Check whether a new vehicle is in the world"
+lua = '''
+Command.Register('check', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:Exists())
+end)
+'''
+
+[["ref:method/Entity:Delete"]]
+title = "Remove every vehicle from the world"
+lua = '''
+Command.Register('clearcars', function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        vehicle:Delete()
+    end
+end)
+'''
+
+[["ref:method/Entity:GetPosition"]]
+title = "Print where a new vehicle is"
+lua = '''
+Command.Register('where', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:GetPosition())
+end)
+'''
+
+[["ref:method/Entity:SetPosition"]]
+title = "Move a new vehicle to a fixed place"
+lua = '''
+Command.Register('movecar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
+
+[["ref:method/Entity:GetHeading"]]
+title = "Print the heading of a new vehicle"
+lua = '''
+Command.Register('heading', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition(), 90.0)
+    print(vehicle:GetHeading())
+end)
+'''
+
+[["ref:method/Entity:SetHeading"]]
+title = "Turn a new vehicle to face 180 degrees"
+lua = '''
+Command.Register('turncar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetHeading(180.0)
+end)
+'''
+
+[["ref:method/Entity:GetVelocity"]]
+title = "Print the velocity of a new vehicle"
+lua = '''
+Command.Register('velocity', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:GetVelocity())
+end)
+'''
+
+[["ref:method/Entity:SetVelocity"]]
+title = "Launch a new vehicle upward"
+lua = '''
+Command.Register('launch', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetVelocity(Vector3(0.0, 0.0, 10.0))
+end)
+'''
+
+[["ref:method/Entity:GetSpeed"]]
+title = "Print the speed of every vehicle"
+lua = '''
+Command.Register('speeds', function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        print(vehicle.Id, vehicle:GetSpeed(), 'm/s')
+    end
+end)
+'''
+
+[["ref:method/Entity:GetBucket"]]
+title = "Print the bucket a new vehicle is in"
+lua = '''
+Command.Register('carbucket', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:GetBucket().Id)
+end)
+'''
+
+[["ref:method/Entity:SetBucket"]]
+title = "Put a new vehicle into bucket 1"
+lua = '''
+Command.Register('hidecar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetBucket(1)
+end)
+'''
+
+[["ref:method/Entity:GetCreator"]]
+title = "Print who brought each new entity into the world"
+lua = '''
+Entity.OnCreated(function(entity)
+    local creator = entity:GetCreator()
+    print(entity.Kind, 'created by', creator)
+end)
+'''
+
+[["ref:method/Entity:GetSimulator"]]
+title = "Print which player's game simulates each vehicle"
+lua = '''
+Command.Register('simulators', function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        local simulator = vehicle:GetSimulator()
+        print(vehicle.Id, simulator and simulator.Name or 'nobody')
+    end
+end)
+'''
+
+[["ref:method/Entity:IsFromStreets"]]
+title = "Count the vehicles that came from the streets"
+lua = '''
+Command.Register('streetcars', function()
+    local count = 0
+    for _, vehicle in ipairs(Vehicle.All()) do
+        if vehicle:IsFromStreets() then count = count + 1 end
+    end
+    print(count, 'vehicles from the streets')
+end)
+'''
+
+[["ref:method/Entity:SetLifetime"]]
+title = "Keep a new vehicle in the world until a resource deletes it"
+lua = '''
+Command.Register('keepcar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetLifetime('forever')
+end)
+'''
+
+[["ref:hook/Entity.OnCreated"]]
+title = "Print every entity that comes into the world"
+lua = '''
+Entity.OnCreated(function(entity, creator)
+    print(entity.Kind, entity.Id, 'created by', creator)
+end)
+'''
+
+[["ref:hook/Entity.OnRemoved"]]
+title = "Print every entity that leaves the world and why"
+lua = '''
+Entity.OnRemoved(function(entity, reason)
+    print(entity.Kind, entity.Id, 'removed:', reason)
+end)
+'''
+
+[["ref:hook/Entity.OnSimulatorChanged"]]
+title = "Print when another game starts simulating an entity"
+lua = '''
+Entity.OnSimulatorChanged(function(entity, simulator, previous)
+    print(entity.Id, 'now simulated by', simulator and simulator.Name or 'nobody')
+end)
+'''
+
+[["ref:property/Entity.Id"]]
+title = "Print the id of a new vehicle"
+lua = '''
+Command.Register('carid', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print('Vehicle id', vehicle.Id)
+end)
+'''
+
+[["ref:property/Entity.Kind"]]
+title = "Print the kind of every entity that comes into the world"
+lua = '''
+Entity.OnCreated(function(entity)
+    print('A', entity.Kind, 'came into the world')
+end)
+'''
+
+[["ref:property/Entity.Model"]]
+title = "Print the model key of a new vehicle"
+lua = '''
+Command.Register('carmodel', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle.Model == Hash.Model('airbus'))
+end)
+'''
+
+[["ref:function/Entity.Is"]]
+title = "Check whether a player is in a vehicle"
+lua = '''
+Command.Register('invehicle', function(player)
+    if not player then return end
+    print(player.Name, 'is in a vehicle:', Entity.Is(player:GetVehicle()))
+end)
+'''

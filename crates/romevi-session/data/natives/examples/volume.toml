@@ -1,0 +1,147 @@
+# Examples of the natives of `Native.Volume`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Volume.<NAME>(...)` inside an in-game function, or
+# `player.Native.Volume.<NAME>(...)` (`player.Native.Await.Volume.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CREATE_VOLUME_AGGREGATE"]]
+title = "Create a volume aggregate and print it"
+lua = '''
+local makeVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(volume)
+end)
+
+Command.Register('volmake', function(player)
+    if not player then return end
+    makeVolume:Run(player)
+end)
+'''
+
+[["ref:native/DELETE_VOLUME"]]
+title = "Delete a volume aggregate after creating it"
+lua = '''
+local dropVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    Native.Volume.DELETE_VOLUME(volume)
+end)
+
+Command.Register('voldelete', function(player)
+    if not player then return end
+    dropVolume:Run(player)
+end)
+'''
+
+[["ref:native/DOES_VOLUME_EXIST"]]
+title = "Print whether a new volume aggregate exists"
+lua = '''
+local checkVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(Native.Volume.DOES_VOLUME_EXIST(volume))
+end)
+
+Command.Register('volexists', function(player)
+    if not player then return end
+    checkVolume:Run(player)
+end)
+'''
+
+[["ref:native/GET_VOLUME_COORDS"]]
+title = "Print the coordinates of a new volume aggregate"
+lua = '''
+local showCoords = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(Native.Volume.GET_VOLUME_COORDS(volume))
+end)
+
+Command.Register('volcoords', function(player)
+    if not player then return end
+    showCoords:Run(player)
+end)
+'''
+
+[["ref:native/GET_VOLUME_ROTATION"]]
+title = "Print the rotation of a new volume aggregate"
+lua = '''
+local showRotation = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(Native.Volume.GET_VOLUME_ROTATION(volume))
+end)
+
+Command.Register('volrot', function(player)
+    if not player then return end
+    showRotation:Run(player)
+end)
+'''
+
+[["ref:native/GET_VOLUME_SCALE"]]
+title = "Print the scale of a new volume aggregate"
+lua = '''
+local showScale = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(Native.Volume.GET_VOLUME_SCALE(volume))
+end)
+
+Command.Register('volscale', function(player)
+    if not player then return end
+    showScale:Run(player)
+end)
+'''
+
+[["ref:native/IS_POINT_IN_VOLUME"]]
+title = "Print whether a point is inside a new volume aggregate"
+lua = '''
+local checkPoint = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    print(Native.Volume.IS_POINT_IN_VOLUME(volume, Vector3(-990.0, -2700.0, 20.0)))
+end)
+
+Command.Register('volpoint', function(player)
+    if not player then return end
+    checkPoint:Run(player)
+end)
+'''
+
+[["ref:native/SET_VOLUME_COORDS"]]
+title = "Move a new volume aggregate to a point"
+lua = '''
+local moveVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    Native.Volume.SET_VOLUME_COORDS(volume, Vector3(-990.0, -2700.0, 20.0))
+end)
+
+Command.Register('volmove', function(player)
+    if not player then return end
+    moveVolume:Run(player)
+end)
+'''
+
+[["ref:native/SET_VOLUME_ROTATION"]]
+title = "Rotate a new volume aggregate"
+lua = '''
+local turnVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, 90.0))
+end)
+
+Command.Register('volturn', function(player)
+    if not player then return end
+    turnVolume:Run(player)
+end)
+'''
+
+[["ref:native/SET_VOLUME_SCALE"]]
+title = "Scale a new volume aggregate"
+lua = '''
+local sizeVolume = InGameFunction(function()
+    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
+    Native.Volume.SET_VOLUME_SCALE(volume, Vector3(2.0, 2.0, 2.0))
+end)
+
+Command.Register('volsize', function(player)
+    if not player then return end
+    sizeVolume:Run(player)
+end)
+'''

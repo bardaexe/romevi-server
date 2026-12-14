@@ -1,0 +1,368 @@
+# Examples of the natives of `Native.Entity`, keyed by id (`ref:native/<NAME>`): part 2 of 2, IS_ENTITY_A_MISSION_ENTITY to SET_ENTITY_VISIBLE.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Entity.<NAME>(...)` inside an in-game function, or
+# `player.Native.Entity.<NAME>(...)` (`player.Native.Await.Entity.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_ENTITY_A_MISSION_ENTITY"]]
+title = "Check whether a player's ped is a mission entity"
+lua = '''
+Command.Register('ismission', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_A_MISSION_ENTITY(player)
+    print('IS_ENTITY_A_MISSION_ENTITY', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_A_PED"]]
+title = "Check whether a player is a ped"
+lua = '''
+Command.Register('isped', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_A_PED(player)
+    print('IS_ENTITY_A_PED', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_A_VEHICLE"]]
+title = "Check whether a player is a vehicle"
+lua = '''
+Command.Register('isvehicle', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_A_VEHICLE(player)
+    print('IS_ENTITY_A_VEHICLE', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_DEAD"]]
+title = "Check whether a player is dead in the game"
+lua = '''
+Command.Register('isdead', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_DEAD(player)
+    print('IS_ENTITY_DEAD', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_IN_AIR"]]
+title = "Check whether a player is in the air"
+lua = '''
+Command.Register('inair', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_IN_AIR(player)
+    print('IS_ENTITY_IN_AIR', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_IN_WATER"]]
+title = "Check whether a player is in water"
+lua = '''
+Command.Register('inwater', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_IN_WATER(player)
+    print('IS_ENTITY_IN_WATER', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_OCCLUDED"]]
+title = "Check whether a player is hidden from view"
+lua = '''
+Command.Register('occluded', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_OCCLUDED(player)
+    print('IS_ENTITY_OCCLUDED', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_ON_SCREEN"]]
+title = "Check whether a player is on screen"
+lua = '''
+Command.Register('onscreen', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ON_SCREEN(player)
+    print('IS_ENTITY_ON_SCREEN', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_STATIC"]]
+title = "Check whether a player is static"
+lua = '''
+Command.Register('isstatic', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_STATIC(player)
+    print('IS_ENTITY_STATIC', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_TOUCHING_ENTITY"]]
+title = "Check whether a player touches another player"
+lua = '''
+Command.Register('touching', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_TOUCHING_ENTITY(player, player)
+    print('IS_ENTITY_TOUCHING_ENTITY', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_TOUCHING_MODEL"]]
+title = "Check whether a player touches an airbus"
+lua = '''
+Command.Register('touchmodel', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_TOUCHING_MODEL(player, Hash.Model('airbus'))
+    print('IS_ENTITY_TOUCHING_MODEL', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_UPRIGHT"]]
+title = "Check whether a player is upright"
+lua = '''
+Command.Register('upright', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_UPRIGHT(player, 30.0)
+    print('IS_ENTITY_UPRIGHT', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_UPSIDEDOWN"]]
+title = "Check whether a player is upside down"
+lua = '''
+Command.Register('upsidedown', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_UPSIDEDOWN(player)
+    print('IS_ENTITY_UPSIDEDOWN', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_VISIBLE"]]
+title = "Check whether a player is visible"
+lua = '''
+Command.Register('isvisible', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_VISIBLE(player)
+    print('IS_ENTITY_VISIBLE', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_VISIBLE_TO_SCRIPT"]]
+title = "Check whether a player is visible to scripts"
+lua = '''
+Command.Register('visibletoscript', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_VISIBLE_TO_SCRIPT(player)
+    print('IS_ENTITY_VISIBLE_TO_SCRIPT', result)
+end)
+'''
+
+[["ref:native/IS_ENTITY_WAITING_FOR_WORLD_COLLISION"]]
+title = "Check whether a player waits for world collision"
+lua = '''
+Command.Register('waitcollision', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_WAITING_FOR_WORLD_COLLISION(player)
+    print('IS_ENTITY_WAITING_FOR_WORLD_COLLISION', result)
+end)
+'''
+
+
+[["ref:native/RESET_ENTITY_ALPHA"]]
+title = "Reset a player's transparency"
+lua = '''
+Command.Register('resetalpha', function(player, args)
+    if not player then return end
+    player.Native.Entity.RESET_ENTITY_ALPHA(player)
+end)
+'''
+
+[["ref:native/SET_CAN_AUTO_VAULT_ON_ENTITY"]]
+title = "Allow auto vaulting onto a player"
+lua = '''
+Command.Register('vault', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_CAN_AUTO_VAULT_ON_ENTITY(player, true)
+end)
+'''
+
+[["ref:native/SET_CAN_CLIMB_ON_ENTITY"]]
+title = "Allow climbing onto a player"
+lua = '''
+Command.Register('climb', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_CAN_CLIMB_ON_ENTITY(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_ALPHA"]]
+title = "Make a player half transparent"
+lua = '''
+Command.Register('ghost', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_ALPHA(player, 128, false)
+end)
+'''
+
+[["ref:native/SET_ENTITY_AS_MISSION_ENTITY"]]
+title = "Make a player's ped a mission entity"
+lua = '''
+Command.Register('mission', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_AS_MISSION_ENTITY(player, true, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_CAN_BE_DAMAGED"]]
+title = "Make a player unable to be damaged"
+lua = '''
+Command.Register('nodamage', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_CAN_BE_DAMAGED(player, false)
+end)
+'''
+
+[["ref:native/SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP"]]
+title = "Stop a relationship group damaging a player"
+lua = '''
+local guards = RelationshipGroup.Create('guards')
+Command.Register('guardsafe', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP(player, false, guards.Hash)
+end)
+'''
+
+[["ref:native/SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS"]]
+title = "Let a player be targeted without line of sight"
+lua = '''
+Command.Register('targetable', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_COMPLETELY_DISABLE_COLLISION"]]
+title = "Turn off all collision of a player"
+lua = '''
+Command.Register('nocollision', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_COMPLETELY_DISABLE_COLLISION(player, true, false)
+end)
+'''
+
+[["ref:native/SET_ENTITY_DYNAMIC"]]
+title = "Make a player's entity dynamic"
+lua = '''
+Command.Register('dynamic', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_DYNAMIC(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_HAS_GRAVITY"]]
+title = "Switch a player's gravity on"
+lua = '''
+Command.Register('gravity', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_HAS_GRAVITY(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_HEADING"]]
+title = "Turn a player to face north"
+lua = '''
+Command.Register('north', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_HEADING(player, 0.0)
+end)
+'''
+
+[["ref:native/SET_ENTITY_HEALTH"]]
+title = "Heal a player"
+lua = '''
+Command.Register('heal', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_HEALTH(player, 200, player, false, false)
+end)
+'''
+
+[["ref:native/SET_ENTITY_INVINCIBLE"]]
+title = "Make a player invincible"
+lua = '''
+Command.Register('god', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_INVINCIBLE(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_LOAD_COLLISION_FLAG"]]
+title = "Load collision around a player"
+lua = '''
+Command.Register('loadcollision', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_LOAD_COLLISION_FLAG(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_LOD_DIST"]]
+title = "Set how far a player's model is drawn"
+lua = '''
+Command.Register('loddist', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_LOD_DIST(player, 200)
+end)
+'''
+
+[["ref:native/SET_ENTITY_MAX_HEALTH"]]
+title = "Set a player's maximum health"
+lua = '''
+Command.Register('maxhealth', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_MAX_HEALTH(player, 200)
+end)
+'''
+
+[["ref:native/SET_ENTITY_NOWEAPONDECALS"]]
+title = "Stop weapon decals on a player"
+lua = '''
+Command.Register('nodecals', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_NOWEAPONDECALS(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_ONLY_DAMAGED_BY_PLAYER"]]
+title = "Let only players damage a player"
+lua = '''
+Command.Register('onlyplayers', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_ONLY_DAMAGED_BY_PLAYER(player, true)
+end)
+'''
+
+
+[["ref:native/SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION"]]
+title = "Freeze a player while collision loads"
+lua = '''
+Command.Register('freezewait', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION(player, true)
+end)
+'''
+
+[["ref:native/SET_ENTITY_VELOCITY"]]
+title = "Launch a player upward"
+lua = '''
+Command.Register('launch', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_VELOCITY(player, Vector3(0.0, 0.0, 10.0))
+end)
+'''
+
+[["ref:native/SET_ENTITY_VISIBLE"]]
+title = "Hide a player"
+lua = '''
+Command.Register('hide', function(player, args)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_VISIBLE(player, false)
+end)
+'''

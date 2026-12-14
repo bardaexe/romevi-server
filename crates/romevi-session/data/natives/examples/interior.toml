@@ -1,0 +1,191 @@
+# Examples of the natives of `Native.Interior`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Interior.<NAME>(...)` inside an in-game function, or
+# `player.Native.Interior.<NAME>(...)` (`player.Native.Await.Interior.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_ROOM_FOR_ENTITY"]]
+title = "Clear the room of the player's ped"
+lua = '''
+local fn = InGameFunction(function()
+    Native.Interior.CLEAR_ROOM_FOR_ENTITY(Native.Player.PLAYER_PED_ID())
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_INTERIOR_AT_COORDS"]]
+title = "Get the interior at a position in the player's game"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_AT_COORDS(Vector3(-990.0, -2700.0, 20.0))
+    print(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_INTERIOR_FROM_COLLISION"]]
+title = "Get the interior from collision at a position"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_COLLISION(Vector3(-990.0, -2700.0, 20.0))
+    print(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_INTERIOR_FROM_ENTITY"]]
+title = "Get the interior of the player's ped"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    print(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_INTERIOR_FROM_PRIMARY_VIEW"]]
+title = "Get the interior of the primary view in the player's game"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_PRIMARY_VIEW()
+    print(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_INTERIOR_LOCATION_AND_NAMEHASH"]]
+title = "Get the location and name hash of an interior"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    local ok, location, nameHash = Native.Interior.GET_INTERIOR_LOCATION_AND_NAMEHASH(interior, Native.Out('vector3'), Native.Out('int'))
+    print(ok, location, nameHash)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_KEY_FOR_ENTITY_IN_ROOM"]]
+title = "Get the room key the player's ped is in"
+lua = '''
+local fn = InGameFunction(function()
+    local key = Native.Interior.GET_KEY_FOR_ENTITY_IN_ROOM(Native.Player.PLAYER_PED_ID())
+    print(key)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_ROOM_KEY_FROM_ENTITY"]]
+title = "Get the room key of the player's ped"
+lua = '''
+local fn = InGameFunction(function()
+    local key = Native.Interior.GET_ROOM_KEY_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    print(key)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/IS_COLLISION_MARKED_OUTSIDE"]]
+title = "Check whether collision at a position is outside"
+lua = '''
+local fn = InGameFunction(function()
+    local outside = Native.Interior.IS_COLLISION_MARKED_OUTSIDE(Vector3(-990.0, -2700.0, 20.0))
+    print(outside)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/IS_INTERIOR_READY"]]
+title = "Check whether an interior is ready"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    local ready = Native.Interior.IS_INTERIOR_READY(interior)
+    print(ready)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/IS_VALID_INTERIOR"]]
+title = "Check whether an interior is valid"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    local valid = Native.Interior.IS_VALID_INTERIOR(interior)
+    print(valid)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/PIN_INTERIOR_IN_MEMORY"]]
+title = "Pin an interior in memory"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    Native.Interior.PIN_INTERIOR_IN_MEMORY(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/RETAIN_ENTITY_IN_INTERIOR"]]
+title = "Retain the player's ped in an interior"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    Native.Interior.RETAIN_ENTITY_IN_INTERIOR(Native.Player.PLAYER_PED_ID(), interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/UNPIN_INTERIOR"]]
+title = "Unpin an interior from memory"
+lua = '''
+local fn = InGameFunction(function()
+    local interior = Native.Interior.GET_INTERIOR_FROM_ENTITY(Native.Player.PLAYER_PED_ID())
+    Native.Interior.UNPIN_INTERIOR(interior)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''

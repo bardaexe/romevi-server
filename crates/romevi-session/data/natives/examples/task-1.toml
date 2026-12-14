@@ -1,0 +1,382 @@
+# Examples of the natives of `Native.Task`, keyed by id (`ref:native/<NAME>`): part 1 of 2, ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES to TASK_DRIVE_BY.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Task.<NAME>(...)` inside an in-game function, or
+# `player.Native.Task.<NAME>(...)` (`player.Native.Await.Task.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_PED_SECONDARY_TASK"]]
+title = "Clear the secondary task of the player"
+lua = '''
+Command.Register('clearpedsecondarytas', function(player, args)
+    if not player then return end
+    player.Native.Task.CLEAR_PED_SECONDARY_TASK(player)
+end)
+'''
+
+[["ref:native/CLEAR_SEQUENCE_TASK"]]
+title = "Clear a task sequence"
+lua = '''
+Command.Register('clearsequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    print(sequence)
+    player.Native.Task.CLEAR_SEQUENCE_TASK(Native.Out('int'))
+end)
+'''
+
+[["ref:native/CLOSE_SEQUENCE_TASK"]]
+title = "Close a task sequence"
+lua = '''
+Command.Register('closesequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    player.Native.Task.CLOSE_SEQUENCE_TASK(sequence)
+end)
+'''
+
+[["ref:native/CUFF_PED"]]
+title = "Cuff the player"
+lua = '''
+Command.Register('cuffped', function(player, args)
+    if not player then return end
+    player.Native.Task.CUFF_PED(player)
+end)
+'''
+
+[["ref:native/GET_ACTIVE_VEHICLE_MISSION_TYPE"]]
+title = "Print the mission type of the vehicle the player sits in"
+lua = '''
+Command.Register('getactivevehiclemiss', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_ACTIVE_VEHICLE_MISSION_TYPE(vehicle))
+end)
+'''
+
+[["ref:native/GET_IS_CARRIABLE_ENTITY"]]
+title = "Print whether the player is a carriable entity"
+lua = '''
+Command.Register('getiscarriableentity', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_IS_CARRIABLE_ENTITY(player))
+end)
+'''
+
+[["ref:native/GET_ITEM_INTERACTION_STATE"]]
+title = "Print the item interaction state of the player"
+lua = '''
+Command.Register('getiteminteractionst', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_ITEM_INTERACTION_STATE(player))
+end)
+'''
+
+[["ref:native/GET_NAVMESH_ROUTE_RESULT"]]
+title = "Print the navmesh route result of the player"
+lua = '''
+Command.Register('getnavmeshrouteresul', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_NAVMESH_ROUTE_RESULT(player))
+end)
+'''
+
+[["ref:native/GET_PED_DESIRED_MOVE_BLEND_RATIO"]]
+title = "Print the desired move blend ratio of the player"
+lua = '''
+Command.Register('getpeddesiredmoveble', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_PED_DESIRED_MOVE_BLEND_RATIO(player))
+end)
+'''
+
+[["ref:native/GET_PED_WAYPOINT_PROGRESS"]]
+title = "Print how far the player is along a waypoint recording"
+lua = '''
+Command.Register('getpedwaypointprogre', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_PED_WAYPOINT_PROGRESS(player))
+end)
+'''
+
+[["ref:native/GET_SEQUENCE_PROGRESS"]]
+title = "Print the sequence progress of the player"
+lua = '''
+Command.Register('getsequenceprogress', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_SEQUENCE_PROGRESS(player))
+end)
+'''
+
+[["ref:native/GET_VEHICLE_WAYPOINT_PROGRESS"]]
+title = "Print the waypoint progress of the vehicle the player sits in"
+lua = '''
+Command.Register('getvehiclewaypointpr', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_PROGRESS(vehicle))
+end)
+'''
+
+[["ref:native/GET_VEHICLE_WAYPOINT_TARGET_POINT"]]
+title = "Print the waypoint target point of the vehicle the player sits in"
+lua = '''
+Command.Register('getvehiclewaypointta', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_TARGET_POINT(vehicle))
+end)
+'''
+
+[["ref:native/IS_MOVE_BLEND_RATIO_RUNNING"]]
+title = "Print whether a move blend ratio of 2.0 is running"
+lua = '''
+Command.Register('ismoveblendratiorunn', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_RUNNING(2.0))
+end)
+'''
+
+[["ref:native/IS_MOVE_BLEND_RATIO_SPRINTING"]]
+title = "Print whether a move blend ratio of 3.0 is sprinting"
+lua = '''
+Command.Register('ismoveblendratiospri', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_SPRINTING(3.0))
+end)
+'''
+
+[["ref:native/IS_PED_ACTIVE_IN_SCENARIO"]]
+title = "Print whether the player is active in a scenario"
+lua = '''
+Command.Register('ispedactiveinscenari', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_ACTIVE_IN_SCENARIO(player, true))
+end)
+'''
+
+[["ref:native/IS_PED_BEING_ARRESTED"]]
+title = "Print whether the player is being arrested"
+lua = '''
+Command.Register('ispedbeingarrested', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_BEING_ARRESTED(player))
+end)
+'''
+
+[["ref:native/IS_PED_CUFFED"]]
+title = "Print whether the player is cuffed"
+lua = '''
+Command.Register('ispedcuffed', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_CUFFED(player))
+end)
+'''
+
+[["ref:native/IS_PED_GETTING_UP"]]
+title = "Print whether the player is getting up"
+lua = '''
+Command.Register('ispedgettingup', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_GETTING_UP(player))
+end)
+'''
+
+[["ref:native/IS_PED_IN_WRITHE"]]
+title = "Print whether the player is in writhe"
+lua = '''
+Command.Register('ispedinwrithe', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_IN_WRITHE(player))
+end)
+'''
+
+[["ref:native/IS_PED_RUNNING"]]
+title = "Print whether the player is running"
+lua = '''
+Command.Register('ispedrunning', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_RUNNING(player))
+end)
+'''
+
+[["ref:native/IS_PED_SPRINTING"]]
+title = "Print whether the player is sprinting"
+lua = '''
+Command.Register('ispedsprinting', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_SPRINTING(player))
+end)
+'''
+
+[["ref:native/IS_PED_STILL"]]
+title = "Print whether the player is standing still"
+lua = '''
+Command.Register('ispedstill', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_STILL(player))
+end)
+'''
+
+[["ref:native/IS_PED_STRAFING"]]
+title = "Print whether the player is strafing"
+lua = '''
+Command.Register('ispedstrafing', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_STRAFING(player))
+end)
+'''
+
+[["ref:native/IS_PED_WALKING"]]
+title = "Print whether the player is walking"
+lua = '''
+Command.Register('ispedwalking', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_WALKING(player))
+end)
+'''
+
+[["ref:native/MAKE_OBJECT_NOT_CARRIABLE"]]
+title = "Make the player no longer carriable"
+lua = '''
+Command.Register('makeobjectnotcarriab', function(player, args)
+    if not player then return end
+    player.Native.Task.MAKE_OBJECT_NOT_CARRIABLE(player)
+end)
+'''
+
+[["ref:native/OPEN_SEQUENCE_TASK"]]
+title = "Open a task sequence"
+lua = '''
+Command.Register('opensequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    print(sequence)
+end)
+'''
+
+[["ref:native/PED_HAS_USE_SCENARIO_TASK"]]
+title = "Print whether the player has a use scenario task"
+lua = '''
+Command.Register('pedhasusescenariotas', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.PED_HAS_USE_SCENARIO_TASK(player))
+end)
+'''
+
+[["ref:native/SET_DRIVE_TASK_CRUISE_SPEED"]]
+title = "Set the drive task cruise speed of the player to 20.0"
+lua = '''
+Command.Register('setdrivetaskcruisesp', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_DRIVE_TASK_CRUISE_SPEED(player, 20.0)
+end)
+'''
+
+[["ref:native/SET_DRIVE_TASK_MAX_CRUISE_SPEED"]]
+title = "Set the drive task max cruise speed of the player to 30.0"
+lua = '''
+Command.Register('setdrivetaskmaxcruis', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_DRIVE_TASK_MAX_CRUISE_SPEED(player, 30.0)
+end)
+'''
+
+[["ref:native/SET_MOUNTED_WEAPON_TARGET"]]
+title = "Aim the mounted weapon of the player at a position"
+lua = '''
+Command.Register('setmountedweapontarg', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Task.SET_MOUNTED_WEAPON_TARGET(player, nil, vehicle, Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
+
+[["ref:native/SET_PED_DESIRED_MOVE_BLEND_RATIO"]]
+title = "Make the player walk by setting the move blend ratio to 1.0"
+lua = '''
+Command.Register('setpeddesiredmoveble', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_PED_DESIRED_MOVE_BLEND_RATIO(player, 1.0)
+end)
+'''
+
+[["ref:native/SET_SEQUENCE_TO_REPEAT"]]
+title = "Make a task sequence repeat"
+lua = '''
+Command.Register('setsequencetorepeat', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    player.Native.Task.SET_SEQUENCE_TO_REPEAT(sequence, true)
+end)
+'''
+
+[["ref:native/SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE"]]
+title = "Set the ideal pursuit distance of the player to 10.0"
+lua = '''
+Command.Register('settaskvehiclechasei', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE(player, 10.0)
+end)
+'''
+
+[["ref:native/STOP_ANIM_PLAYBACK"]]
+title = "Stop the animation playback of the player"
+lua = '''
+Command.Register('stopanimplayback', function(player, args)
+    if not player then return end
+    player.Native.Task.STOP_ANIM_PLAYBACK(player, 0, false)
+end)
+'''
+
+[["ref:native/TASK_ACHIEVE_HEADING"]]
+title = "Turn the player to face heading 90.0"
+lua = '''
+Command.Register('taskachieveheading', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)
+end)
+'''
+
+[["ref:native/TASK_ARREST_PED"]]
+title = "Make the player arrest another player named in the command"
+lua = '''
+Command.Register('taskarrestped', function(player, args)
+    if not player then return end
+    local target = Player.Get(args[1])
+    if not target then return end
+    player.Native.Task.TASK_ARREST_PED(player, target)
+end)
+'''
+
+[["ref:native/TASK_CLEAR_DEFENSIVE_AREA"]]
+title = "Clear the defensive area of the player"
+lua = '''
+Command.Register('taskcleardefensivear', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLEAR_DEFENSIVE_AREA(player)
+end)
+'''
+
+[["ref:native/TASK_CLEAR_LOOK_AT"]]
+title = "Stop the player looking at anything"
+lua = '''
+Command.Register('taskclearlookat', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLEAR_LOOK_AT(player)
+end)
+'''
+
+[["ref:native/TASK_CLIMB"]]
+title = "Make the player climb"
+lua = '''
+Command.Register('taskclimb', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLIMB(player, false)
+end)
+'''

@@ -1,0 +1,55 @@
+# Examples of the natives of `Native.Pad`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Pad.<NAME>(...)` inside an in-game function, or
+# `player.Native.Pad.<NAME>(...)` (`player.Native.Await.Pad.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/GET_CONTROL_HOW_LONG_AGO"]]
+title = "Print how long ago the player's pad last had input"
+lua = '''
+Command.Register('padago', function(player)
+    if not player then return end
+    local ms = player.Native.Await.Pad.GET_CONTROL_HOW_LONG_AGO(0)
+    print(ms)
+end)
+'''
+
+[["ref:native/IS_LOOK_INVERTED"]]
+title = "Print whether the player has the look axis inverted"
+lua = '''
+Command.Register('lookinverted', function(player)
+    if not player then return end
+    local inverted = player.Native.Await.Pad.IS_LOOK_INVERTED()
+    print(inverted)
+end)
+'''
+
+[["ref:native/IS_USING_KEYBOARD_AND_MOUSE"]]
+title = "Print whether the player uses a keyboard and mouse"
+lua = '''
+Command.Register('usingmouse', function(player)
+    if not player then return end
+    local result = player.Native.Await.Pad.IS_USING_KEYBOARD_AND_MOUSE(0)
+    print(result)
+end)
+'''
+
+[["ref:native/SET_CONTROL_SHAKE"]]
+title = "Shake the player's pad for one second"
+lua = '''
+Command.Register('padshake', function(player)
+    if not player then return end
+    player.Native.Pad.SET_CONTROL_SHAKE(0, 1000, 128)
+end)
+'''
+
+[["ref:native/STOP_CONTROL_SHAKE"]]
+title = "Stop the shaking of the player's pad"
+lua = '''
+Command.Register('padstop', function(player)
+    if not player then return end
+    player.Native.Pad.STOP_CONTROL_SHAKE(0)
+end)
+'''

@@ -1,0 +1,123 @@
+# Examples of the natives of `Native.Clock`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Clock.<NAME>(...)` inside an in-game function, or
+# `player.Native.Clock.<NAME>(...)` (`player.Native.Await.Clock.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ADD_TO_CLOCK_TIME"]]
+title = "Move the game clock forward by 1 hour 30 minutes"
+lua = '''
+Command.Register('add-to-clock-time', function(player)
+    if not player then return end
+    player.Native.Clock.ADD_TO_CLOCK_TIME(1, 30, 0)
+end)
+'''
+
+[["ref:native/ADVANCE_CLOCK_TIME_TO"]]
+title = "Move the game clock forward to 08:00"
+lua = '''
+Command.Register('advance-clock-time-to', function(player)
+    if not player then return end
+    player.Native.Clock.ADVANCE_CLOCK_TIME_TO(8, 0, 0)
+end)
+'''
+
+[["ref:native/GET_CLOCK_DAY_OF_MONTH"]]
+title = "Print the day of the month on the game clock"
+lua = '''
+Command.Register('get-clock-day-of-month', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_DAY_OF_MONTH()
+    print('GET_CLOCK_DAY_OF_MONTH', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_DAY_OF_WEEK"]]
+title = "Print the day of the week on the game clock"
+lua = '''
+Command.Register('get-clock-day-of-week', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_DAY_OF_WEEK()
+    print('GET_CLOCK_DAY_OF_WEEK', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_HOURS"]]
+title = "Print the hour on the game clock"
+lua = '''
+Command.Register('get-clock-hours', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_HOURS()
+    print('GET_CLOCK_HOURS', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_MINUTES"]]
+title = "Print the minute on the game clock"
+lua = '''
+Command.Register('get-clock-minutes', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_MINUTES()
+    print('GET_CLOCK_MINUTES', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_MONTH"]]
+title = "Print the month on the game clock"
+lua = '''
+Command.Register('get-clock-month', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_MONTH()
+    print('GET_CLOCK_MONTH', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_SECONDS"]]
+title = "Print the second on the game clock"
+lua = '''
+Command.Register('get-clock-seconds', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_SECONDS()
+    print('GET_CLOCK_SECONDS', result)
+end)
+'''
+
+[["ref:native/GET_CLOCK_YEAR"]]
+title = "Print the year on the game clock"
+lua = '''
+Command.Register('get-clock-year', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_CLOCK_YEAR()
+    print('GET_CLOCK_YEAR', result)
+end)
+'''
+
+[["ref:native/GET_MILLISECONDS_PER_GAME_MINUTE"]]
+title = "Print how long a game minute lasts in milliseconds"
+lua = '''
+Command.Register('get-milliseconds-per-game-minute', function(player)
+    if not player then return end
+    local result = player.Native.Await.Clock.GET_MILLISECONDS_PER_GAME_MINUTE()
+    print('GET_MILLISECONDS_PER_GAME_MINUTE', result)
+end)
+'''
+
+[["ref:native/PAUSE_CLOCK"]]
+title = "Freeze the game clock"
+lua = '''
+Command.Register('pause-clock', function(player)
+    if not player then return end
+    player.Native.Clock.PAUSE_CLOCK(true, false)
+end)
+'''
+
+[["ref:native/SET_CLOCK_DATE"]]
+title = "Set the game clock to 14 December 2026"
+lua = '''
+Command.Register('set-clock-date', function(player)
+    if not player then return end
+    player.Native.Clock.SET_CLOCK_DATE(14, 12, 2026)
+end)
+'''

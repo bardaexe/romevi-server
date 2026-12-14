@@ -1,0 +1,387 @@
+# Examples of the natives of `Native.Vehicle`, keyed by id (`ref:native/<NAME>`): part 2 of 2, SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME to STOP_BRINGING_VEHICLE_TO_HALT.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Vehicle.<NAME>(...)` inside an in-game function, or
+# `player.Native.Vehicle.<NAME>(...)` (`player.Native.Await.Vehicle.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
+title = "Thin out random traffic every frame"
+lua = '''
+local thin = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.2)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    thin:Run(player)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS"]]
+title = "Let AI drivers use exclusive seats"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"]]
+title = "Allow homing missiles to lock on to the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_BODY_HEALTH"]]
+title = "Set the car body health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_BODY_HEALTH(vehicle, 1000.0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_CAN_BE_TARGETTED"]]
+title = "Let the car be targeted"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BE_TARGETTED(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED"]]
+title = "Stop the car from showing damage"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_CAN_BREAK"]]
+title = "Make the car unbreakable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BREAK(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
+title = "Thin out parked and driving traffic every frame"
+lua = '''
+local thin = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.5)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    thin:Run(player)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_DIRT_LEVEL"]]
+title = "Make the car spotless"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DIRT_LEVEL(vehicle, 0.0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS"]]
+title = "Lock the car doors for all players"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_DOORS_SHUT"]]
+title = "Close every door of the car at once"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DOORS_SHUT(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_ENGINE_CAN_DEGRADE"]]
+title = "Stop the engine from degrading"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_CAN_DEGRADE(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_ENGINE_HEALTH"]]
+title = "Set the engine health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_HEALTH(vehicle, 1000.0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_ENGINE_ON"]]
+title = "Start the car engine"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_ON(vehicle, true, true, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_EXCLUSIVE_DRIVER"]]
+title = "Make the player the exclusive driver"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_EXCLUSIVE_DRIVER(vehicle, player, 0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE"]]
+title = "Let the car blow up under heavy explosions"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_FIXED"]]
+title = "Repair the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_FIXED(vehicle)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_HANDBRAKE"]]
+title = "Pull the car handbrake"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HANDBRAKE(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER"]]
+title = "Mark the car as owned by a player"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_HAS_STRONG_AXLES"]]
+title = "Give the car strong axles"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_STRONG_AXLES(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS"]]
+title = "Make the car lights unbreakable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_INFLUENCES_WANTED_LEVEL"]]
+title = "Stop the car from raising the wanted level"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_INFLUENCES_WANTED_LEVEL(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_IS_CONSIDERED_BY_PLAYER"]]
+title = "Stop the player from considering the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_IS_STOLEN"]]
+title = "Mark the car as stolen"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_IS_STOLEN(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED"]]
+title = "Keep the engine running when nobody is inside"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE"]]
+title = "Limit the car speed when its player is inactive"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_LOD_MULTIPLIER"]]
+title = "Draw the car in detail from further away"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_LOD_MULTIPLIER(vehicle, 2.0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_PETROL_TANK_HEALTH"]]
+title = "Set the petrol tank health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_PETROL_TANK_HEALTH(vehicle, 1000.0)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP"]]
+title = "Keep the car frozen when it is cleaned up"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_STEER_BIAS"]]
+title = "Pull the car slightly to the left"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STEER_BIAS(vehicle, -0.2)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE"]]
+title = "Stop the car at once when its player is inactive"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_STRONG"]]
+title = "Make the car strong"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STRONG(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_TYRES_CAN_BURST"]]
+title = "Make the car tyres unburstable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_TYRES_CAN_BURST(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_UNDRIVEABLE"]]
+title = "Make the car undriveable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_UNDRIVEABLE(vehicle, true)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_WHEELS_CAN_BREAK"]]
+title = "Stop the car wheels from breaking"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK(vehicle, false)
+end)
+'''
+
+[["ref:native/SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP"]]
+title = "Let the wheels break off when the car blows up"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP(vehicle, true)
+end)
+'''
+
+[["ref:native/STOP_BRINGING_VEHICLE_TO_HALT"]]
+title = "Stop bringing the car to a halt"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle)
+end)
+'''

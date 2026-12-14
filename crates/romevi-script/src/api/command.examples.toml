@@ -1,0 +1,50 @@
+# Examples of the entries command.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Command"]]
+title = "Register a command that greets the player who runs it"
+lua = '''
+Command.Register('hello', function(player)
+    if not player then return end
+    print('Hello,', player.Name)
+end)
+'''
+
+[["ref:function/Command.Register"]]
+title = "Register a command that repeats its words"
+lua = '''
+Command.Register('say', function(player, args, raw)
+    print('Words:', #args, 'Line:', raw)
+end)
+'''
+
+[["ref:function/Command.Run"]]
+title = "Run a command of this resource from a timer"
+lua = '''
+Command.Register('ping', function()
+    print('pong')
+end)
+
+Timer.After(1000, function()
+    Command.Run('ping')
+end)
+'''
+
+[["ref:hook/Command.OnReply"]]
+title = "Print every reply a command gives a player"
+lua = '''
+Command.OnReply(function(player, text)
+    print(player.Name, 'was told:', text)
+end)
+'''

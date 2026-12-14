@@ -9,10 +9,13 @@
 //! and no file describes, or one a file describes that the code no longer has, fails the run.
 //!
 //! `cargo run -p romevi-api` writes `docs/api`; `cargo run -p romevi-api -- --check` (and the
-//! crate's test) fails when what is there is not what the code makes.
+//! crate's test) fails when what is there is not what the code makes, or when an example breaks
+//! the brief (`examples.rs`). `-- --examples <file>...` checks those examples files alone, and
+//! `-- --missing` lists the ids that have no example yet.
 pub mod build;
 pub mod classes;
 pub mod docs;
+pub mod examples;
 pub mod facts;
 pub mod luals;
 pub mod model;
@@ -34,12 +37,19 @@ pub const OUTPUT: &str = "docs/api";
 /// The JSON Schema of `romevi-api.json`.
 pub const SCHEMA: &str = include_str!("romevi-api.schema.json");
 
-/// Every file of `docs/api`, by its path there, as the code makes it now.
+/// Every file of `docs/api`, by its path there, as the code makes it now. The examples are
+/// checked without starting them (`examples::check_all` starts them too).
 pub fn generate(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     // The server's code runs here (a probe resource, server.cfg lines): its log is not ours.
     romevi_server::log::silence();
-    let api = build::build(root)?;
-    let mut json = serde_json::to_string_pretty(&api)?;
+    let reference = build::reference(root, None)?;
+    examples::check(&reference, false, None)?.result()?;
+    outputs(&reference.api)
+}
+
+/// The files of `docs/api` for `api`.
+pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
+    let mut json = serde_json::to_string_pretty(api)?;
     json.push('\n');
     Ok(BTreeMap::from([
         ("romevi-api.json".to_owned(), json),
@@ -47,9 +57,9 @@ pub fn generate(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
             "romevi-api.schema.json".to_owned(),
             SCHEMA.replace("\r\n", "\n"),
         ),
-        ("lua/server.lua".to_owned(), luals::side(&api, "server")),
-        ("lua/ingame.lua".to_owned(), luals::side(&api, "ingame")),
-        ("lua/natives.lua".to_owned(), luals::natives(&api)),
+        ("lua/server.lua".to_owned(), luals::side(api, "server")),
+        ("lua/ingame.lua".to_owned(), luals::side(api, "ingame")),
+        ("lua/natives.lua".to_owned(), luals::natives(api)),
     ]))
 }
 

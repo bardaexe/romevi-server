@@ -1,0 +1,27 @@
+# Examples of the natives of `Native.Law`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Law.<NAME>(...)` inside an in-game function, or
+# `player.Native.Law.<NAME>(...)` (`player.Native.Await.Law.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ARE_WITNESSES_ACTIVE"]]
+title = "Print whether witnesses see the player"
+lua = '''
+Command.Register('witnesses', function(player)
+    if not player then return end
+    local result = player.Native.Await.Law.ARE_WITNESSES_ACTIVE(player)
+    print(result)
+end)
+'''
+
+[["ref:native/GET_WANTED_SCORE"]]
+title = "Print the wanted score of the player"
+lua = '''
+Command.Register('wantedscore', function(player)
+    if not player then return end
+    local result = player.Native.Await.Law.GET_WANTED_SCORE(player)
+    print(result)
+end)
+'''

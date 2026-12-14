@@ -1,0 +1,216 @@
+# Examples of the natives of `Native.Cam`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Cam.<NAME>(...)` inside an in-game function, or
+# `player.Native.Cam.<NAME>(...)` (`player.Native.Await.Cam.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/GET_FINAL_RENDERED_CAM_COORD"]]
+title = "Print where the player's final camera is"
+lua = '''
+Command.Register('get-final-rendered-cam-coord', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_COORD()
+    print('GET_FINAL_RENDERED_CAM_COORD', result)
+end)
+'''
+
+[["ref:native/GET_FINAL_RENDERED_CAM_FOV"]]
+title = "Print the player's final camera field of view"
+lua = '''
+Command.Register('get-final-rendered-cam-fov', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_FOV()
+    print('GET_FINAL_RENDERED_CAM_FOV', result)
+end)
+'''
+
+[["ref:native/GET_FINAL_RENDERED_CAM_ROT"]]
+title = "Print the rotation of the player's final camera"
+lua = '''
+Command.Register('get-final-rendered-cam-rot', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_ROT(2)
+    print('GET_FINAL_RENDERED_CAM_ROT', result)
+end)
+'''
+
+[["ref:native/GET_GAMEPLAY_CAM_COORD"]]
+title = "Print where the player's gameplay camera is"
+lua = '''
+Command.Register('get-gameplay-cam-coord', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_COORD()
+    print('GET_GAMEPLAY_CAM_COORD', result)
+end)
+'''
+
+[["ref:native/GET_GAMEPLAY_CAM_FOV"]]
+title = "Print the player's gameplay camera field of view"
+lua = '''
+Command.Register('get-gameplay-cam-fov', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_FOV()
+    print('GET_GAMEPLAY_CAM_FOV', result)
+end)
+'''
+
+[["ref:native/GET_GAMEPLAY_CAM_RELATIVE_HEADING"]]
+title = "Print the gameplay camera heading relative to the player"
+lua = '''
+Command.Register('get-gameplay-cam-relative-heading', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_RELATIVE_HEADING()
+    print('GET_GAMEPLAY_CAM_RELATIVE_HEADING', result)
+end)
+'''
+
+[["ref:native/GET_GAMEPLAY_CAM_RELATIVE_PITCH"]]
+title = "Print the gameplay camera pitch relative to the player"
+lua = '''
+Command.Register('get-gameplay-cam-relative-pitch', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_RELATIVE_PITCH()
+    print('GET_GAMEPLAY_CAM_RELATIVE_PITCH', result)
+end)
+'''
+
+[["ref:native/IS_AIM_CAM_ACTIVE"]]
+title = "Print whether the player's aim camera is active"
+lua = '''
+Command.Register('is-aim-cam-active', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_AIM_CAM_ACTIVE()
+    print('IS_AIM_CAM_ACTIVE', result)
+end)
+'''
+
+[["ref:native/IS_CINEMATIC_CAM_RENDERING"]]
+title = "Print whether the cinematic camera is rendering"
+lua = '''
+Command.Register('is-cinematic-cam-rendering', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_CINEMATIC_CAM_RENDERING()
+    print('IS_CINEMATIC_CAM_RENDERING', result)
+end)
+'''
+
+[["ref:native/IS_FIRST_PERSON_AIM_CAM_ACTIVE"]]
+title = "Print whether the first person aim camera is active"
+lua = '''
+Command.Register('is-first-person-aim-cam-active', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_FIRST_PERSON_AIM_CAM_ACTIVE()
+    print('IS_FIRST_PERSON_AIM_CAM_ACTIVE', result)
+end)
+'''
+
+[["ref:native/IS_GAMEPLAY_CAM_LOOKING_BEHIND"]]
+title = "Print whether the gameplay camera looks behind the player"
+lua = '''
+Command.Register('is-gameplay-cam-looking-behind', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_LOOKING_BEHIND()
+    print('IS_GAMEPLAY_CAM_LOOKING_BEHIND', result)
+end)
+'''
+
+[["ref:native/IS_GAMEPLAY_CAM_RENDERING"]]
+title = "Print whether the gameplay camera is rendering"
+lua = '''
+Command.Register('is-gameplay-cam-rendering', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_RENDERING()
+    print('IS_GAMEPLAY_CAM_RENDERING', result)
+end)
+'''
+
+[["ref:native/IS_GAMEPLAY_CAM_SHAKING"]]
+title = "Print whether the gameplay camera is shaking"
+lua = '''
+Command.Register('is-gameplay-cam-shaking', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_GAMEPLAY_CAM_SHAKING()
+    print('IS_GAMEPLAY_CAM_SHAKING', result)
+end)
+'''
+
+[["ref:native/IS_INTERPOLATING_FROM_SCRIPT_CAMS"]]
+title = "Print whether the view is blending out of a script camera"
+lua = '''
+Command.Register('is-interpolating-from-script-cams', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_INTERPOLATING_FROM_SCRIPT_CAMS()
+    print('IS_INTERPOLATING_FROM_SCRIPT_CAMS', result)
+end)
+'''
+
+[["ref:native/IS_INTERPOLATING_TO_SCRIPT_CAMS"]]
+title = "Print whether the view is blending into a script camera"
+lua = '''
+Command.Register('is-interpolating-to-script-cams', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_INTERPOLATING_TO_SCRIPT_CAMS()
+    print('IS_INTERPOLATING_TO_SCRIPT_CAMS', result)
+end)
+'''
+
+[["ref:native/IS_SCREEN_FADED_IN"]]
+title = "Print whether the player's screen is fully faded in"
+lua = '''
+Command.Register('is-screen-faded-in', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_SCREEN_FADED_IN()
+    print('IS_SCREEN_FADED_IN', result)
+end)
+'''
+
+[["ref:native/IS_SCREEN_FADED_OUT"]]
+title = "Print whether the player's screen is fully faded out"
+lua = '''
+Command.Register('is-screen-faded-out', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_SCREEN_FADED_OUT()
+    print('IS_SCREEN_FADED_OUT', result)
+end)
+'''
+
+[["ref:native/IS_SCREEN_FADING_IN"]]
+title = "Print whether the player's screen is fading in"
+lua = '''
+Command.Register('is-screen-fading-in', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_SCREEN_FADING_IN()
+    print('IS_SCREEN_FADING_IN', result)
+end)
+'''
+
+[["ref:native/IS_SCREEN_FADING_OUT"]]
+title = "Print whether the player's screen is fading out"
+lua = '''
+Command.Register('is-screen-fading-out', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_SCREEN_FADING_OUT()
+    print('IS_SCREEN_FADING_OUT', result)
+end)
+'''
+
+[["ref:native/IS_SPHERE_VISIBLE"]]
+title = "Print whether a sphere near the spawn is in the player's view"
+lua = '''
+Command.Register('is-sphere-visible', function(player)
+    if not player then return end
+    local result = player.Native.Await.Cam.IS_SPHERE_VISIBLE(Vector3(-990.0, -2700.0, 20.0), 2.0)
+    print('IS_SPHERE_VISIBLE', result)
+end)
+'''
+
+[["ref:native/SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE"]]
+title = "Shake the player's gameplay camera"
+lua = '''
+Command.Register('set-gameplay-cam-shake-amplitude', function(player)
+    if not player then return end
+    player.Native.Cam.SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE(1.0)
+end)
+'''

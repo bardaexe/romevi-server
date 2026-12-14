@@ -1,0 +1,445 @@
+# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 2 of 3, IS_PED_DOING_DRIVEBY to SET_PED_CAN_ARM_IK.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Ped.<NAME>(...)` inside an in-game function, or
+# `player.Native.Ped.<NAME>(...)` (`player.Native.Await.Ped.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_PED_DOING_DRIVEBY"]]
+title = "Print whether the player's ped is doing driveby"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_DOING_DRIVEBY(player))
+end)
+'''
+
+[["ref:native/IS_PED_ENTERING_ANY_TRANSPORT"]]
+title = "Print whether the player's ped is entering any transport"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_ENTERING_ANY_TRANSPORT(player))
+end)
+'''
+
+[["ref:native/IS_PED_FACING_PED"]]
+title = "Print whether the player's ped is facing ped"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_FACING_PED(player, player, 90.0))
+end)
+'''
+
+[["ref:native/IS_PED_FALLING"]]
+title = "Print whether the player's ped is falling"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_FALLING(player))
+end)
+'''
+
+[["ref:native/IS_PED_FALLING_OVER"]]
+title = "Print whether the player's ped is falling over"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_FALLING_OVER(player))
+end)
+'''
+
+[["ref:native/IS_PED_FATALLY_INJURED"]]
+title = "Print whether the player's ped is fatally injured"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_FATALLY_INJURED(player))
+end)
+'''
+
+[["ref:native/IS_PED_FLEEING"]]
+title = "Print whether the player's ped is fleeing"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_FLEEING(player))
+end)
+'''
+
+[["ref:native/IS_PED_GETTING_INTO_A_VEHICLE"]]
+title = "Print whether the player's ped is getting into a vehicle"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_GETTING_INTO_A_VEHICLE(player))
+end)
+'''
+
+[["ref:native/IS_PED_GOING_INTO_COVER"]]
+title = "Print whether the player's ped is going into cover"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_GOING_INTO_COVER(player))
+end)
+'''
+
+[["ref:native/IS_PED_HUMAN"]]
+title = "Print whether the player's ped is human"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_HUMAN(player))
+end)
+'''
+
+[["ref:native/IS_PED_INVESTIGATING"]]
+title = "Print whether the player's ped is investigating"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_INVESTIGATING(player))
+end)
+'''
+
+[["ref:native/IS_PED_IN_COMBAT"]]
+title = "Print whether the player's ped is in combat"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_IN_COMBAT(player, player))
+end)
+'''
+
+[["ref:native/IS_PED_IN_MELEE_COMBAT"]]
+title = "Print whether the player's ped is in melee combat"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_IN_MELEE_COMBAT(player))
+end)
+'''
+
+[["ref:native/IS_PED_IN_PARACHUTE_FREE_FALL"]]
+title = "Print whether the player's ped is in parachute free fall"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_IN_PARACHUTE_FREE_FALL(player))
+end)
+'''
+
+[["ref:native/IS_PED_JACKING"]]
+title = "Print whether the player's ped is jacking"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_JACKING(player))
+end)
+'''
+
+[["ref:native/IS_PED_JUMPING"]]
+title = "Print whether the player's ped is jumping"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_JUMPING(player))
+end)
+'''
+
+[["ref:native/IS_PED_JUMPING_OUT_OF_VEHICLE"]]
+title = "Print whether the player's ped is jumping out of vehicle"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_JUMPING_OUT_OF_VEHICLE(player))
+end)
+'''
+
+[["ref:native/IS_PED_MALE"]]
+title = "Print whether the player's ped is male"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_MALE(player))
+end)
+'''
+
+
+[["ref:native/IS_PED_ON_FOOT"]]
+title = "Print whether the player's ped is on foot"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_ON_FOOT(player))
+end)
+'''
+
+[["ref:native/IS_PED_RAGDOLL"]]
+title = "Print whether the player's ped is ragdoll"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_RAGDOLL(player))
+end)
+'''
+
+[["ref:native/IS_PED_READY_TO_RENDER"]]
+title = "Print whether the player's ped is ready to render"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_READY_TO_RENDER(player))
+end)
+'''
+
+[["ref:native/IS_PED_RELOADING"]]
+title = "Print whether the player's ped is reloading"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_RELOADING(player))
+end)
+'''
+
+
+[["ref:native/IS_PED_RESPONDING_TO_THREAT"]]
+title = "Print whether the player's ped is responding to threat"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_RESPONDING_TO_THREAT(player))
+end)
+'''
+
+[["ref:native/IS_PED_SHOOTING"]]
+title = "Print whether the player's ped is shooting"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_SHOOTING(player))
+end)
+'''
+
+[["ref:native/IS_PED_SITTING_IN_ANY_VEHICLE"]]
+title = "Print whether the player's ped is sitting in any vehicle"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_SITTING_IN_ANY_VEHICLE(player))
+end)
+'''
+
+
+[["ref:native/IS_PED_STOPPED"]]
+title = "Print whether the player's ped is stopped"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_STOPPED(player))
+end)
+'''
+
+[["ref:native/IS_PED_SWIMMING"]]
+title = "Print whether the player's ped is swimming"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_SWIMMING(player))
+end)
+'''
+
+[["ref:native/IS_PED_SWIMMING_UNDER_WATER"]]
+title = "Print whether the player's ped is swimming under water"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_SWIMMING_UNDER_WATER(player))
+end)
+'''
+
+[["ref:native/IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE"]]
+title = "Print whether the player's ped is trying to enter a locked vehicle"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE(player))
+end)
+'''
+
+[["ref:native/IS_PED_USING_ACTION_MODE"]]
+title = "Print whether the player's ped is using action mode"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_USING_ACTION_MODE(player))
+end)
+'''
+
+
+[["ref:native/IS_PED_VAULTING"]]
+title = "Print whether the player's ped is vaulting"
+lua = '''
+Command.Register('check', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.IS_PED_VAULTING(player))
+end)
+'''
+
+[["ref:native/KNOCK_PED_OFF_VEHICLE"]]
+title = "Knock the player's ped off its vehicle"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.KNOCK_PED_OFF_VEHICLE(player)
+end)
+'''
+
+
+[["ref:native/REMOVE_PED_DEFENSIVE_AREA"]]
+title = "Remove the defensive area of the player's ped"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.REMOVE_PED_DEFENSIVE_AREA(player, true)
+end)
+'''
+
+[["ref:native/REMOVE_PED_FROM_GROUP"]]
+title = "Take the player's ped out of its group"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.REMOVE_PED_FROM_GROUP(player)
+end)
+'''
+
+
+[["ref:native/REMOVE_SCENARIO_BLOCKING_AREAS"]]
+title = "Remove every scenario blocking area"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.REMOVE_SCENARIO_BLOCKING_AREAS()
+end)
+'''
+
+[["ref:native/RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER"]]
+title = "Reset the melee weapon damage of AI peds"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER()
+end)
+'''
+
+[["ref:native/RESET_PED_LAST_VEHICLE"]]
+title = "Forget the last vehicle of the player's ped"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.RESET_PED_LAST_VEHICLE(player)
+end)
+'''
+
+[["ref:native/RESURRECT_PED"]]
+title = "Bring the player's ped back to life"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.RESURRECT_PED(player)
+end)
+'''
+
+[["ref:native/REVIVE_INJURED_PED"]]
+title = "Revive the player's injured ped"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.REVIVE_INJURED_PED(player)
+end)
+'''
+
+[["ref:native/SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER"]]
+title = "Halve the melee weapon damage of AI peds"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(0.5)
+end)
+'''
+
+[["ref:native/SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"]]
+title = "Make the player's ped ignore events around it"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(player, true)
+end)
+'''
+
+[["ref:native/SET_CREATE_RANDOM_COPS"]]
+title = "Stop random cops from spawning"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_CREATE_RANDOM_COPS(false)
+end)
+'''
+
+[["ref:native/SET_DRIVER_ABILITY"]]
+title = "Make the player's ped a skilled driver"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_DRIVER_ABILITY(player, 1.0)
+end)
+'''
+
+[["ref:native/SET_DRIVER_AGGRESSIVENESS"]]
+title = "Make the player's ped drive moderately aggressively"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_DRIVER_AGGRESSIVENESS(player, 0.5)
+end)
+'''
+
+[["ref:native/SET_DRIVER_RACING_MODIFIER"]]
+title = "Make the player's ped drive like a racer"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_DRIVER_RACING_MODIFIER(player, 1.0)
+end)
+'''
+
+[["ref:native/SET_ENABLE_BOUND_ANKLES"]]
+title = "Bind the ankles of the player's ped"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_ENABLE_BOUND_ANKLES(player, true)
+end)
+'''
+
+[["ref:native/SET_PED_ARMOUR"]]
+title = "Give the player's ped 50 armour"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_ARMOUR(player, 50)
+end)
+'''
+
+[["ref:native/SET_PED_CAN_ARM_IK"]]
+title = "Let the player's ped use arm IK"
+lua = '''
+Command.Register('run', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_ARM_IK(player, true)
+end)
+'''

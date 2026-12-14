@@ -1,0 +1,167 @@
+# Examples of the natives of `Native.Audio`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Audio.<NAME>(...)` inside an in-game function, or
+# `player.Native.Audio.<NAME>(...)` (`player.Native.Await.Audio.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+
+[["ref:native/AUDIO_IS_MUSIC_PLAYING"]]
+title = "Check whether music is playing"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.AUDIO_IS_MUSIC_PLAYING()
+    print('music playing', value)
+end)
+'''
+
+[["ref:native/CANCEL_ALL_POLICE_REPORTS"]]
+title = "Cancel all police reports"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.CANCEL_ALL_POLICE_REPORTS()
+end)
+'''
+
+[["ref:native/CLEAR_CONVERSATION_HISTORY"]]
+title = "Clear the conversation history"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.CLEAR_CONVERSATION_HISTORY()
+end)
+'''
+
+
+[["ref:native/DOES_PLAYER_VEH_HAVE_RADIO"]]
+title = "Check whether the player's vehicle has a radio"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.DOES_PLAYER_VEH_HAVE_RADIO()
+    print('has radio', value)
+end)
+'''
+
+[["ref:native/ENABLE_STALL_WARNING_SOUNDS"]]
+title = "Enable stall warning sounds in the player's vehicle"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.ENABLE_STALL_WARNING_SOUNDS(vehicle, true)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_MUSIC_PLAYTIME"]]
+title = "Print how long the music has played"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_MUSIC_PLAYTIME()
+    print('music time', value)
+end)
+'''
+
+[["ref:native/GET_NUM_UNLOCKED_RADIO_STATIONS"]]
+title = "Print the number of unlocked radio stations"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_NUM_UNLOCKED_RADIO_STATIONS()
+    print('stations', value)
+end)
+'''
+
+[["ref:native/GET_PLAYER_RADIO_STATION_INDEX"]]
+title = "Print the player's radio station index"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_PLAYER_RADIO_STATION_INDEX()
+    print('station', value)
+end)
+'''
+
+[["ref:native/GET_RADIO_STATION_NAME"]]
+title = "Get the name of a radio station"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_RADIO_STATION_NAME(0)
+    print('station name', value)
+end)
+'''
+
+[["ref:native/IS_AMBIENT_SPEECH_PLAYING"]]
+title = "Check whether ambient speech plays for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_AMBIENT_SPEECH_PLAYING(player)
+    print('ambient speech', value)
+end)
+'''
+
+[["ref:native/IS_ANY_SPEECH_PLAYING"]]
+title = "Check whether any speech plays for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_ANY_SPEECH_PLAYING(player)
+    print('speech', value)
+end)
+'''
+
+[["ref:native/IS_RADIO_RETUNING"]]
+title = "Check whether the radio is retuning"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_RADIO_RETUNING()
+    print('retuning', value)
+end)
+'''
+
+
+[["ref:native/SET_HORN_ENABLED"]]
+title = "Turn off the horn of the player's vehicle"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.SET_HORN_ENABLED(vehicle, false)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/SET_IS_SCRIPTED_SPEECH_DISABLED"]]
+title = "Disable scripted speech for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.SET_IS_SCRIPTED_SPEECH_DISABLED(player, true)
+end)
+'''
+
+[["ref:native/SET_SIREN_WITH_NO_DRIVER"]]
+title = "Allow the siren to run without a driver"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.SET_SIREN_WITH_NO_DRIVER(vehicle, true)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/SKIP_RADIO_FORWARD"]]
+title = "Skip the radio forward"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.SKIP_RADIO_FORWARD()
+end)
+'''
+
+

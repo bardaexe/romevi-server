@@ -1,0 +1,206 @@
+# Examples of the natives of `Native.Object`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Object.<NAME>(...)` inside an in-game function, or
+# `player.Native.Object.<NAME>(...)` (`player.Native.Await.Object.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DOES_PICKUP_EXIST"]]
+title = "Check whether a pickup exists in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    print(Native.Object.DOES_PICKUP_EXIST(entity))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/DOES_PICKUP_OBJECT_EXIST"]]
+title = "Check whether the object of a pickup exists in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    local obj = Native.Object.GET_PICKUP_OBJECT(entity)
+    print(Native.Object.DOES_PICKUP_OBJECT_EXIST(obj))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/FIX_OBJECT_FRAGMENT"]]
+title = "Repair a broken object in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.FIX_OBJECT_FRAGMENT(entity)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/GET_PICKUP_OBJECT"]]
+title = "Print the object of a pickup in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    print(Native.Object.GET_PICKUP_OBJECT(entity))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/IS_DOOR_CLOSED"]]
+title = "Print whether a gate is closed in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+    print(Native.Object.IS_DOOR_CLOSED(door))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE"]]
+title = "Clean up an object only once it is out of range"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE(entity)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/REMOVE_PICKUP"]]
+title = "Remove a pickup from the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.REMOVE_PICKUP(entity)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN"]]
+title = "Activate an object's physics once it is unfrozen"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY"]]
+title = "Allow low-detail buoyancy for an object"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/SET_OBJECT_FORCE_VEHICLES_TO_AVOID"]]
+title = "Make vehicles drive around an object"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.SET_OBJECT_FORCE_VEHICLES_TO_AVOID(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS"]]
+title = "Let an object take damage from hitting buildings"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/SET_OBJECT_TARGETTABLE"]]
+title = "Make an object targettable in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    Native.Object.SET_OBJECT_TARGETTABLE(entity, true)
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/_GET_DOOR_FROM_ENTITY"]]
+title = "Print the door of a gate object in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    print(Native.Object._GET_DOOR_FROM_ENTITY(entity))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/_GET_DOOR_OPEN_RATIO"]]
+title = "Print how far a gate is open in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+    print(Native.Object._GET_DOOR_OPEN_RATIO(door))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''
+
+[["ref:native/_IS_LOCKED_DOOR"]]
+title = "Print whether a gate is locked in the player's game"
+lua = '''
+local fn = InGameFunction(function(entity)
+    local door = Native.Object._GET_DOOR_FROM_ENTITY(entity)
+    print(Native.Object._IS_LOCKED_DOOR(door))
+end)
+
+Player.OnSpawned(function(player)
+    local entity = Object.Create('prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    fn:Run(player, entity)
+end)
+'''

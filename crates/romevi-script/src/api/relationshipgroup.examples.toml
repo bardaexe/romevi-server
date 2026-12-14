@@ -1,0 +1,94 @@
+# Examples of the entries relationshipgroup.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/RelationshipGroup"]]
+title = "Make the guards hate the gangsters"
+lua = '''
+Command.Register('feud', function(player)
+    local guards = RelationshipGroup.Create('guards')
+    guards:SetFeeling('gangsters', 'hate')
+end)
+'''
+
+[["ref:function/RelationshipGroup.Create"]]
+title = "Create a group called guards"
+lua = '''
+Command.Register('makegroup', function(player)
+    local group = RelationshipGroup.Create('guards')
+    print(group.Name)
+end)
+'''
+
+[["ref:function/RelationshipGroup.Get"]]
+title = "Find the group called guards"
+lua = '''
+Command.Register('findgroup', function(player)
+    RelationshipGroup.Create('guards')
+    print(RelationshipGroup.Get('guards').Hash)
+end)
+'''
+
+[["ref:method/RelationshipGroup:SetFeeling"]]
+title = "Make the guards like the player group"
+lua = '''
+Command.Register('befriend', function(player)
+    local guards = RelationshipGroup.Create('guards')
+    guards:SetFeeling('PLAYER', 'like')
+end)
+'''
+
+[["ref:method/RelationshipGroup:GetFeeling"]]
+title = "Print how the guards feel about the player group"
+lua = '''
+Command.Register('feeling', function(player)
+    local guards = RelationshipGroup.Create('guards')
+    guards:SetFeeling('PLAYER', 'like')
+    print(guards:GetFeeling('PLAYER'))
+end)
+'''
+
+[["ref:method/RelationshipGroup:ClearFeeling"]]
+title = "Make the guards forget how they feel about players"
+lua = '''
+Command.Register('forget', function(player)
+    local guards = RelationshipGroup.Create('guards')
+    guards:SetFeeling('PLAYER', 'like')
+    guards:ClearFeeling('PLAYER')
+end)
+'''
+
+[["ref:property/RelationshipGroup.Name"]]
+title = "Print the name of a group"
+lua = '''
+Command.Register('groupname', function(player)
+    print(RelationshipGroup.Create('guards').Name)
+end)
+'''
+
+[["ref:property/RelationshipGroup.Hash"]]
+title = "Print the hash of a group"
+lua = '''
+Command.Register('grouphash', function(player)
+    print(RelationshipGroup.Create('guards').Hash)
+end)
+'''
+
+[["ref:function/RelationshipGroup.Is"]]
+title = "Check that a relationship group was made"
+lua = '''
+Resource.OnStarted(function(name)
+    local guards = RelationshipGroup.Create('guards')
+    print('Made a group:', RelationshipGroup.Is(guards))
+end)
+'''

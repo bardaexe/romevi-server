@@ -96,21 +96,30 @@ fn internal(name: &str) -> bool {
     name.split(['.', ':']).any(|part| part.starts_with("__"))
 }
 
-/// Every Lua example must compile.
-pub fn check_lua(lua: &romevi_script::mlua::Lua, code: &str) -> Result<(), String> {
-    lua.load(code)
-        .set_name("=example")
-        .into_function()
-        .map(drop)
-        .map_err(|error| error.to_string())
+/// The reference as the code makes it, with the code's facts and the examples files it read.
+pub struct Reference {
+    pub api: Api,
+    pub facts: Facts,
+    pub examples: Vec<docs::LoadedExamples>,
 }
 
+/// The reference, with every examples file's examples attached (`examples.rs` checks them).
 pub fn build(root: &Path) -> anyhow::Result<Api> {
+    Ok(reference(root, None)?.api)
+}
+
+/// The reference, with the examples of every examples file, or only of `only` when given.
+pub fn reference(root: &Path, only: Option<&[std::path::PathBuf]>) -> anyhow::Result<Reference> {
     let facts = Facts::read(root)?;
     let files = docs::load(root)?;
-    let examples = docs::load_examples(root)?;
+    let examples = docs::load_examples(root, only)?;
     let natives = crate::natives::read(root)?;
-    assemble(&facts, &files, &examples, natives)
+    let api = assemble(&facts, &files, &examples, natives)?;
+    Ok(Reference {
+        api,
+        facts,
+        examples,
+    })
 }
 
 fn assemble(
@@ -134,15 +143,20 @@ fn assemble(
     let manifest = manifest(facts, files, &mut problems);
     let (aces, principals) = permissions(facts, files, &mut problems);
 
-    // Examples kept apart from the entries, by id.
-    let lua = romevi_script::mlua::Lua::new();
+    // Examples kept apart from the entries, by id; one still to be written is not shown. Every
+    // id must be an entry's; what an example says is checked in `examples.rs`.
     let mut by_id: BTreeMap<String, Vec<Example>> = BTreeMap::new();
+    let mut known: BTreeMap<String, &str> = BTreeMap::new();
     for file in example_files {
         for (id, example) in &file.examples {
-            by_id.entry(id.clone()).or_default().push(example.clone());
+            known.entry(id.clone()).or_insert(&file.path);
+            if !example.todo {
+                by_id.entry(id.clone()).or_default().push(example.clone());
+            }
         }
     }
     let mut take = |id: &str, into: &mut Vec<Example>| {
+        known.remove(id);
         if let Some(more) = by_id.remove(id) {
             into.extend(more);
         }
@@ -168,11 +182,7 @@ fn assemble(
     for native in &mut natives.entries {
         take(&native.id, &mut native.examples);
     }
-    for id in by_id.keys() {
-        let file = example_files
-            .iter()
-            .find(|f| f.examples.iter().any(|(i, _)| i == id))
-            .map_or("", |f| f.path.as_str());
+    for (id, file) in known {
         if id.starts_with("ref:native/") {
             problems.add(format!(
                 "{file}: examples for `{id}`: no native has that name"
@@ -181,43 +191,6 @@ fn assemble(
             problems.add(format!(
                 "{file}: `{id}` is not the id of a class, a member, a Lua global, a page member \
                  or a native"
-            ));
-        }
-    }
-    let mut all_examples: Vec<(&String, &Example)> = natives
-        .entries
-        .iter()
-        .flat_map(|n| n.examples.iter().map(move |e| (&n.id, e)))
-        .chain(
-            globals
-                .iter()
-                .flat_map(|g| g.examples.iter().map(move |e| (&g.id, e))),
-        )
-        .chain(
-            page.iter()
-                .flat_map(|p| p.examples.iter().map(move |e| (&p.id, e))),
-        )
-        .collect();
-    for class in &classes {
-        all_examples.extend(class.examples.iter().map(|e| (&class.id, e)));
-        for member in class.functions.iter().chain(&class.methods) {
-            all_examples.extend(member.examples.iter().map(|e| (&member.id, e)));
-        }
-        for property in &class.properties {
-            all_examples.extend(property.examples.iter().map(|e| (&property.id, e)));
-        }
-        for hook in &class.hooks {
-            all_examples.extend(hook.examples.iter().map(|e| (&hook.id, e)));
-        }
-    }
-    for (id, example) in all_examples {
-        if example.title.trim().is_empty() {
-            problems.add(format!("an example of `{id}` has no title"));
-        }
-        if let Err(why) = check_lua(&lua, &example.lua) {
-            problems.add(format!(
-                "the example \"{}\" of `{id}` is not valid Lua: {why}",
-                example.title
             ));
         }
     }

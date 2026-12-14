@@ -1,0 +1,252 @@
+# Examples of the natives of `Native.Graphics`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Graphics.<NAME>(...)` inside an in-game function, or
+# `player.Native.Graphics.<NAME>(...)` (`player.Native.Await.Graphics.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ANIMPOSTFX_STOP_ALL"]]
+title = "Stop every screen effect for the player"
+lua = '''
+Command.Register('fxoff', function(player)
+    if not player then return end
+    player.Native.Graphics.ANIMPOSTFX_STOP_ALL()
+end)
+'''
+
+[["ref:native/BEGIN_TAKE_HIGH_QUALITY_PHOTO"]]
+title = "Begin taking a high quality photo"
+lua = '''
+Command.Register('photo', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.BEGIN_TAKE_HIGH_QUALITY_PHOTO()
+    print(result)
+end)
+'''
+
+[["ref:native/CLEAR_TIMECYCLE_MODIFIER"]]
+title = "Clear the player's timecycle modifier"
+lua = '''
+Command.Register('cleartc', function(player)
+    if not player then return end
+    player.Native.Graphics.CLEAR_TIMECYCLE_MODIFIER()
+end)
+'''
+
+[["ref:native/CREATE_TRACKED_POINT"]]
+title = "Create a tracked point and print its handle"
+lua = '''
+Command.Register('newpoint', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+    print(result)
+end)
+'''
+
+[["ref:native/DESTROY_TRACKED_POINT"]]
+title = "Destroy a tracked point after creating it"
+lua = '''
+Command.Register('droppoint', function(player)
+    if not player then return end
+    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+    player.Native.Graphics.DESTROY_TRACKED_POINT(point)
+end)
+'''
+
+[["ref:native/DISABLE_ENTITYMASK"]]
+title = "Disable the entity mask"
+lua = '''
+Command.Register('maskoff', function(player)
+    if not player then return end
+    player.Native.Graphics.DISABLE_ENTITYMASK()
+end)
+'''
+
+[["ref:native/DRAW_LIGHT_WITH_RANGE"]]
+title = "Draw a white light with a 10 metre range every frame"
+lua = '''
+local light = InGameFunction(function()
+    for _ = 1, 300 do
+        Native.Graphics.DRAW_LIGHT_WITH_RANGE(Vector3(-990.0, -2700.0, 22.0), 255, 255, 255, 10.0, 5.0)
+        Thread.Wait(0)
+    end
+end)
+
+Command.Register('light', function(player)
+    if not player then return end
+    light:Run(player)
+end)
+'''
+
+[["ref:native/ENABLE_ENTITYMASK"]]
+title = "Enable the entity mask"
+lua = '''
+Command.Register('maskon', function(player)
+    if not player then return end
+    player.Native.Graphics.ENABLE_ENTITYMASK()
+end)
+'''
+
+[["ref:native/END_PETROL_TRAIL_DECALS"]]
+title = "End the petrol trail decals"
+lua = '''
+Command.Register('endtrail', function(player)
+    if not player then return end
+    player.Native.Graphics.END_PETROL_TRAIL_DECALS()
+end)
+'''
+
+[["ref:native/FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO"]]
+title = "Free the memory held for a high quality photo"
+lua = '''
+Command.Register('freephoto', function(player)
+    if not player then return end
+    player.Native.Graphics.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+end)
+'''
+
+[["ref:native/GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO"]]
+title = "Print the status of saving a high quality photo"
+lua = '''
+Command.Register('savestatus', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO()
+    print(result)
+end)
+'''
+
+[["ref:native/GET_STATUS_OF_SORTED_LIST_OPERATION"]]
+title = "Print the status of the sorted photo list operation"
+lua = '''
+Command.Register('liststatus', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.GET_STATUS_OF_SORTED_LIST_OPERATION()
+    print(result)
+end)
+'''
+
+[["ref:native/GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO"]]
+title = "Print the status of taking a high quality photo"
+lua = '''
+Command.Register('takestatus', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO()
+    print(result)
+end)
+'''
+
+[["ref:native/GET_TIMECYCLE_MODIFIER_INDEX"]]
+title = "Print the player's timecycle modifier index"
+lua = '''
+Command.Register('tcindex', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.GET_TIMECYCLE_MODIFIER_INDEX()
+    print(result)
+end)
+'''
+
+[["ref:native/IS_TRACKED_POINT_VISIBLE"]]
+title = "Check whether a new tracked point is visible"
+lua = '''
+Command.Register('pointseen', function(player)
+    if not player then return end
+    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+    local visible = player.Native.Await.Graphics.IS_TRACKED_POINT_VISIBLE(point)
+    print(visible)
+end)
+'''
+
+[["ref:native/QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS"]]
+title = "Queue the creation of a sorted list of photos"
+lua = '''
+Command.Register('sortphotos', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics.QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS()
+    print(result)
+end)
+'''
+
+[["ref:native/REMOVE_DECALS_IN_RANGE"]]
+title = "Remove the decals within 10 metres of a position"
+lua = '''
+Command.Register('cleandecals', function(player)
+    if not player then return end
+    player.Native.Graphics.REMOVE_DECALS_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 10.0)
+end)
+'''
+
+[["ref:native/REMOVE_PARTICLE_FX_IN_RANGE"]]
+title = "Remove the particle effects within 10 metres of a position"
+lua = '''
+Command.Register('cleanfx', function(player)
+    if not player then return end
+    player.Native.Graphics.REMOVE_PARTICLE_FX_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 10.0)
+end)
+'''
+
+[["ref:native/SAVE_HIGH_QUALITY_PHOTO"]]
+title = "Save the high quality photo"
+lua = '''
+Command.Register('savephoto', function(player)
+    if not player then return end
+    player.Native.Graphics.SAVE_HIGH_QUALITY_PHOTO(false)
+end)
+'''
+
+[["ref:native/SET_PARTICLE_FX_NON_LOOPED_ALPHA"]]
+title = "Make the next particle effect half transparent"
+lua = '''
+Command.Register('fxalpha', function(player)
+    if not player then return end
+    player.Native.Graphics.SET_PARTICLE_FX_NON_LOOPED_ALPHA(0.5)
+end)
+'''
+
+[["ref:native/SET_PARTICLE_FX_NON_LOOPED_COLOUR"]]
+title = "Tint the next particle effect red"
+lua = '''
+Command.Register('fxcolour', function(player)
+    if not player then return end
+    player.Native.Graphics.SET_PARTICLE_FX_NON_LOOPED_COLOUR(1.0, 0.0, 0.0)
+end)
+'''
+
+
+[["ref:native/SET_TIMECYCLE_MODIFIER_STRENGTH"]]
+title = "Set the timecycle modifier to half strength"
+lua = '''
+Command.Register('tcstrength', function(player)
+    if not player then return end
+    player.Native.Graphics.SET_TIMECYCLE_MODIFIER_STRENGTH(0.5)
+end)
+'''
+
+[["ref:native/SET_TRACKED_POINT_INFO"]]
+title = "Place a tracked point with a 2 metre radius"
+lua = '''
+Command.Register('setpoint', function(player)
+    if not player then return end
+    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
+    player.Native.Graphics.SET_TRACKED_POINT_INFO(point, Vector3(-990.0, -2700.0, 20.0), 2.0)
+end)
+'''
+
+[["ref:native/SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER"]]
+title = "Fade the timecycle modifier out over 2 seconds"
+lua = '''
+Command.Register('tcout', function(player)
+    if not player then return end
+    player.Native.Graphics.SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER(2.0)
+end)
+'''
+
+[["ref:native/_GET_ASPECT_RATIO"]]
+title = "Print the player's screen aspect ratio"
+lua = '''
+Command.Register('aspect', function(player)
+    if not player then return end
+    local result = player.Native.Await.Graphics._GET_ASPECT_RATIO()
+    print(result)
+end)
+'''

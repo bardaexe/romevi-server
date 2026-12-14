@@ -1,0 +1,78 @@
+# Examples of the natives of `Native.Pathfind`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Pathfind.<NAME>(...)` inside an in-game function, or
+# `player.Native.Pathfind.<NAME>(...)` (`player.Native.Await.Pathfind.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ARE_ALL_NAVMESH_REGIONS_LOADED"]]
+title = "Print whether the player's game has loaded every navmesh region"
+lua = '''
+Command.Register('navmesh', function(player)
+    if not player then return end
+    local loaded = player.Native.Await.Pathfind.ARE_ALL_NAVMESH_REGIONS_LOADED()
+    print(loaded)
+end)
+'''
+
+[["ref:native/GET_APPROX_FLOOR_FOR_POINT"]]
+title = "Print the approximate floor at a point"
+lua = '''
+Command.Register('floor', function(player)
+    if not player then return end
+    local floor = player.Native.Await.Pathfind.GET_APPROX_FLOOR_FOR_POINT(-990.0, -2700.0)
+    print(floor)
+end)
+'''
+
+[["ref:native/GET_APPROX_HEIGHT_FOR_POINT"]]
+title = "Print the approximate height at a point"
+lua = '''
+Command.Register('height', function(player)
+    if not player then return end
+    local height = player.Native.Await.Pathfind.GET_APPROX_HEIGHT_FOR_POINT(-990.0, -2700.0)
+    print(height)
+end)
+'''
+
+[["ref:native/GET_GPS_BLIP_ROUTE_FOUND"]]
+title = "Print whether the player's route on the map was found"
+lua = '''
+Command.Register('routefound', function(player)
+    if not player then return end
+    local found = player.Native.Await.Pathfind.GET_GPS_BLIP_ROUTE_FOUND()
+    print(found)
+end)
+'''
+
+[["ref:native/GET_GPS_BLIP_ROUTE_LENGTH"]]
+title = "Print the length of the player's route on the map"
+lua = '''
+Command.Register('routelength', function(player)
+    if not player then return end
+    local length = player.Native.Await.Pathfind.GET_GPS_BLIP_ROUTE_LENGTH()
+    print(length)
+end)
+'''
+
+[["ref:native/GET_STREET_NAME_AT_COORD"]]
+title = "Print the street hashes at a point"
+lua = '''
+Command.Register('street', function(player)
+    if not player then return end
+    local _, streetName, crossingRoad = player.Native.Await.Pathfind.GET_STREET_NAME_AT_COORD(Vector3(-990.0, -2700.0, 20.0), Native.Out('int'), Native.Out('int'))
+    print(streetName, crossingRoad)
+end)
+'''
+
+[["ref:native/IS_POINT_ON_ROAD"]]
+title = "Print whether a point lies on a road for a new vehicle"
+lua = '''
+Command.Register('onroad', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local onRoad = player.Native.Await.Pathfind.IS_POINT_ON_ROAD(Vector3(-990.0, -2700.0, 20.0), vehicle)
+    print(onRoad)
+end)
+'''

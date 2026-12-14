@@ -1,0 +1,225 @@
+# Examples of the entries ingamefunction.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/InGameFunction"]]
+title = "Report the game's time from a player's game"
+lua = '''
+local readTime = InGameFunction(function()
+    return Timer.Now()
+end)
+
+Player.OnSpawned(function(player)
+    print(player.Name, 'game time', readTime:Run(player):Await())
+end)
+'''
+
+[["ref:method/InGameFunction:Run"]]
+title = "Run a function in one player's game with an argument"
+lua = '''
+local greet = InGameFunction(function(name)
+    print('Welcome, ' .. name)
+end)
+
+Player.OnSpawned(function(player)
+    greet:Run(player, player.Name)
+end)
+'''
+
+[["ref:method/InGameFunction:RunForAll"]]
+title = "Run a function in every player's game"
+lua = '''
+local announce = InGameFunction(function(text)
+    print(text)
+end)
+
+announce:RunForAll('The server is up')
+'''
+
+[["ref:method/Player:Preload"]]
+title = "Load a vehicle model before spawning it"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    player:Preload({ models = { 'airbus' } }):Await()
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
+'''
+
+[["ref:class/Task"]]
+title = "Wait for a function's result from a player's game"
+lua = '''
+local getPed = InGameFunction(function()
+    return Native.Player.PLAYER_PED_ID() ~= 0
+end)
+
+Player.OnSpawned(function(player)
+    local task = getPed:Run(player)
+    print(player.Name, 'has a ped:', task:Await())
+end)
+'''
+
+[["ref:method/Task:Await"]]
+title = "Wait for what a function returns in the game"
+lua = '''
+local addUp = InGameFunction(function(a, b)
+    return a + b
+end)
+
+Player.OnSpawned(function(player)
+    print('Sum from the game:', addUp:Run(player, 2, 3):Await())
+end)
+'''
+
+[["ref:method/Task:OnReport"]]
+title = "Print each report a running function sends"
+lua = '''
+local ticker = InGameFunction(function()
+    while true do
+        Server.Report({ at = Timer.Now() })
+        Thread.Wait(1000)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    ticker:Run(player):OnReport(function(report)
+        print(player.Name, 'tick at', report.at)
+    end)
+end)
+'''
+
+[["ref:method/Task:Send"]]
+title = "Send a message to a running function"
+lua = '''
+local listener = InGameFunction(function()
+    Server.OnMessage(function(data)
+        print('The server says', data.text)
+    end)
+    while true do Thread.Wait(1000) end
+end)
+
+Player.OnSpawned(function(player)
+    listener:Run(player):Send({ text = 'hello' })
+end)
+'''
+
+[["ref:method/Task:Cancel"]]
+title = "Stop a running function when a player types a command"
+lua = '''
+local loop = InGameFunction(function()
+    while true do Thread.Wait(1000) end
+end)
+local runs = {}
+
+Player.OnSpawned(function(player)
+    runs[player.Id] = loop:Run(player)
+end)
+
+Command.Register('stop', function(player)
+    if not player or not runs[player.Id] then return end
+    print('Cancelled:', runs[player.Id]:Cancel())
+end)
+'''
+
+[["ref:property/Task.Player"]]
+title = "Print the player whose game runs a task"
+lua = '''
+local idle = InGameFunction(function()
+    while true do Thread.Wait(1000) end
+end)
+
+Player.OnSpawned(function(player)
+    local task = idle:Run(player)
+    print('Running in the game of', task.Player.Name)
+end)
+'''
+
+[["ref:class/TaskGroup"]]
+title = "Run a function in every game and print its reports"
+lua = '''
+local hello = InGameFunction(function()
+    Server.Report('hello')
+end)
+
+hello:RunForAll():OnReport(function(player, data)
+    print(player.Name, 'says', data)
+end)
+'''
+
+[["ref:method/TaskGroup:OnReport"]]
+title = "Print each report of a function running for everyone"
+lua = '''
+local ticker = InGameFunction(function()
+    while true do
+        Server.Report(Timer.Now())
+        Thread.Wait(5000)
+    end
+end)
+
+ticker:RunForAll():OnReport(function(player, time)
+    print(player.Name, 'reports', time)
+end)
+'''
+
+[["ref:method/TaskGroup:Send"]]
+title = "Send a message to every running copy of a function"
+lua = '''
+local listener = InGameFunction(function()
+    Server.OnMessage(function(data) print(data) end)
+    while true do Thread.Wait(1000) end
+end)
+local group = listener:RunForAll()
+
+Command.Register('say', function()
+    group:Send('Hello everyone')
+end)
+'''
+
+[["ref:method/TaskGroup:Cancel"]]
+title = "Stop a function that runs for everyone"
+lua = '''
+local idle = InGameFunction(function()
+    while true do Thread.Wait(1000) end
+end)
+local group = idle:RunForAll()
+
+Command.Register('stopall', function()
+    print('Cancelled:', group:Cancel())
+end)
+'''
+
+[["ref:method/TaskGroup:GetTask"]]
+title = "Get the run of a function in one player's game"
+lua = '''
+local idle = InGameFunction(function()
+    while true do Thread.Wait(1000) end
+end)
+local group = idle:RunForAll()
+
+Player.OnSpawned(function(player)
+    print(player.Name, 'has a run:', group:GetTask(player) ~= nil)
+end)
+'''
+
+[["ref:function/InGameFunction.Is"]]
+title = "Run a value in a player's game only if it is an in-game function"
+lua = '''
+local hello = InGameFunction(function()
+    print('Hello from the game')
+end)
+
+Player.OnSpawned(function(player)
+    if InGameFunction.Is(hello) then hello:Run(player) end
+end)
+'''

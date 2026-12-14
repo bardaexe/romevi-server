@@ -1,0 +1,16 @@
+# Examples of the natives of `Native.Population`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Population.<NAME>(...)` inside an in-game function, or
+# `player.Native.Population.<NAME>(...)` (`player.Native.Await.Population.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ENABLE_AMBIENT_ROAD_POPULATION"]]
+title = "Enable the ambient road population for the player"
+lua = '''
+Command.Register('roadtraffic', function(player)
+    if not player then return end
+    player.Native.Population.ENABLE_AMBIENT_ROAD_POPULATION()
+end)
+'''

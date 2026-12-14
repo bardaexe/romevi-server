@@ -2307,6 +2307,30 @@ Phase 6 took these:
   wants `[[event]]` for internal events only; the docs (HOSTING.md, the site, READMEs, the
   extension's README and changelog) are phase 8's.
 
+Phase 7's tooling (before the examples were written) took these:
+
+- Every `*.api.toml` has its `*.examples.toml` beside it, and an entry's example goes in the one
+  beside the file that describes it (`defined_in`): `ref:method/Player:GetProfile` in
+  `profile.examples.toml`. The natives' examples are one file per domain in
+  `crates/romevi-session/data/natives/examples/` (`ped.toml`; a big domain is split, `ped-1.toml`
+  to `ped-3.toml`), and a native's example is in a file of its own domain. The format stays
+  `[["<id>"]]` with `title`, `lua` and, for a page, `page`.
+- An example still to be written is `todo = true` with its title only: it is neither shown nor
+  checked, and counts as missing. The old natives' examples became such entries, their titles
+  kept; their old code is gone.
+- Rule 4 lives in `crates/romevi-api/src/examples.rs`. Besides 8.5's words it checks what 10.1
+  says a machine can: no `...`, no weapon, model, weather, key, animation or web address but rule
+  5's (or one the entry's own reference text quotes), no world position farther than 30 m from
+  rule 5's, none of the deleted API's names (even as a local), no other platform named, and the
+  example's length. The length is 3 to 12 non-blank lines, and 16 for an example that defines an
+  in-game function: the brief's own model of one (10.2) has 13.
+- Each example starts in the server's resource host, as a resource of its own whose manifest is
+  `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
+  `surface::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
+- Coverage (every class, function, method and hook has an example, and no native's is todo) is
+  `COVERAGE` in `examples.rs`, on since the examples were written. `-- --missing` lists what is
+  missing; `-- --examples <file>...` checks those files alone, for one writer's batch.
+
 Writing the documentation (phase 8) showed gaps, closed with these:
 
 - **A command answers by returning.** What a `Command.Register` handler returns when it ends,

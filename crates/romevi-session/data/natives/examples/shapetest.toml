@@ -1,0 +1,7 @@
+# Examples of the natives of `Native.Shapetest`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Shapetest.<NAME>(...)` inside an in-game function, or
+# `player.Native.Shapetest.<NAME>(...)` (`player.Native.Await.Shapetest.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.

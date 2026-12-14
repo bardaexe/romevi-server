@@ -176,18 +176,50 @@
 ---What registering a hook or an event handler returns.
 ---
 ---A resource's handlers go when it stops. A resource has at most 256.
+---
+---**Keep the handler an event returns**
+---```lua
+---local handler = Event.On('bank:paid', function(amount)
+---    print('Paid', amount)
+---end)
+---
+---print('Handler kept:', handler ~= nil)
+---```
 ---@class Handler
 local Handler_methods = {}
 
 ---Takes the handler off.
+---
+---**Hear an event once, then take the handler off**
+---```lua
+---local handler
+---handler = Event.On('bank:paid', function(amount)
+---    print('Paid', amount)
+---    handler:Remove()
+---end)
+---```
 ---@return boolean # False when it already was.
 function Handler_methods:Remove() end
 
 ---The game's numbers for names.
+---
+---**Print the hash of a weather name**
+---```lua
+---Command.Register('hash', function()
+---    print(Hash.Of('CLEAR'))
+---end)
+---```
 ---@class Hash
 Hash = {}
 
 ---The game's 32-bit hash of a name: weapons, relationship groups, controls, weather.
+---
+---**Print the hash of a weapon name**
+---```lua
+---Command.Register('hashof', function()
+---    print(Hash.Of('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
+---end)
+---```
 ---@param name string
 ---@return integer
 function Hash.Of(name) end
@@ -195,11 +227,27 @@ function Hash.Of(name) end
 ---A model's 64-bit key: vehicles, peds, objects.
 ---
 ---Not the same number as `Hash.Of`.
+---
+---**Print the key of a vehicle model**
+---```lua
+---Command.Register('modelkey', function()
+---    print(Hash.Model('airbus'))
+---end)
+---```
 ---@param name string
 ---@return integer
 function Hash.Model(name) end
 
 ---Values as JSON text, and back.
+---
+---**Turn a table into JSON text and back**
+---```lua
+---Command.Register('roundtrip', function()
+---    local text = Json.Encode({ name = 'Ann', score = 3 })
+---    local value = Json.Decode(text)
+---    print(text, value.name)
+---end)
+---```
 ---@class Json
 Json = {}
 
@@ -207,6 +255,13 @@ Json = {}
 ---
 ---A vector becomes an object of its fields: `{ "x": 1.0, "y": 2.0, "z": 3.0 }`. An API object, a
 ---function or a table that contains itself raises.
+---
+---**Print a position as JSON**
+---```lua
+---Player.OnSpawned(function(player)
+---    print(Json.Encode(player:GetPosition()))
+---end)
+---```
 ---@param value any
 ---@return string
 function Json.Encode(value) end
@@ -214,6 +269,14 @@ function Json.Encode(value) end
 ---The value of JSON text.
 ---
 ---JSON's `null` is nil. Text that is not JSON raises.
+---
+---**Read a score from JSON text**
+---```lua
+---Command.Register('score', function()
+---    local data = Json.Decode('{"name":"Ann","score":3}')
+---    print(data.name, data.score)
+---end)
+---```
 ---@param text string
 ---@return any
 function Json.Decode(text) end
@@ -228,20 +291,81 @@ function Json.Decode(text) end
 ---On the server, `Key.OnPressed` and `Key.OnReleased` watch a key in every player's game, now and
 ---in the game of each player who joins later. In an in-game function, `Key.IsDown`,
 ---`Key.WasPressed` and `Key.WasReleased` read the keys of that frame.
+---
+---**Tell the server when a player presses E**
+---```lua
+---Key.OnPressed('E', function(player)
+---    print(player.Name, 'pressed E')
+---end)
+---```
 ---@class Key
 Key = {}
 
 ---Whether the key is held now.
+---
+---**Report each frame the player holds E**
+---```lua
+---local watchHold = InGameFunction(function()
+---    while true do
+---        if Key.IsDown('E') then
+---            Server.Report('holding')
+---        end
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    watchHold:Run(player):OnReport(function(data)
+---        print(player.Name, data, 'E')
+---    end)
+---end)
+---```
 ---@param key string|integer The key.
 ---@return boolean
 function Key.IsDown(key) end
 
 ---Whether the key went down since the frame before.
+---
+---**Report when the player presses F5 in their game**
+---```lua
+---local watchPress = InGameFunction(function()
+---    while true do
+---        if Key.WasPressed('F5') then
+---            Server.Report('pressed')
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    watchPress:Run(player):OnReport(function(data)
+---        print(player.Name, data, 'F5')
+---    end)
+---end)
+---```
 ---@param key string|integer The key.
 ---@return boolean
 function Key.WasPressed(key) end
 
 ---Whether the key went up since the frame before.
+---
+---**Report when the player lets go of E in their game**
+---```lua
+---local watchRelease = InGameFunction(function()
+---    while true do
+---        if Key.WasReleased('E') then
+---            Server.Report('released')
+---        end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    watchRelease:Run(player):OnReport(function(data)
+---        print(player.Name, data, 'E')
+---    end)
+---end)
+---```
 ---@param key string|integer The key.
 ---@return boolean
 function Key.WasReleased(key) end
@@ -266,6 +390,17 @@ function Key.WasReleased(key) end
 ---in that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an
 ---entity: the game's own value for it, which means something only in that game while the entity
 ---lives, and which can be given back to that game's natives.
+---
+---**Read a player's health from their game**
+---```lua
+---local readHealth = InGameFunction(function()
+---    return Native.Entity.GET_ENTITY_HEALTH(Native.Player.PLAYER_PED_ID())
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'has', readHealth:Run(player):Await(), 'health')
+---end)
+---```
 ---@class Native
 Native = {}
 
@@ -274,6 +409,19 @@ Native = {}
 ---What the native wrote comes back after its own result, in the order of the parameters. `kind` is
 ---`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a
 ---number of 8-byte cells from 1 to 32 (a list of whole numbers comes back).
+---
+---**Read the weapon a player holds into an out argument**
+---```lua
+---local readWeapon = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    local ok, weapon = Native.Weapon.GET_CURRENT_PED_WEAPON(ped, Native.Out('int'), 1, false)
+---    return weapon
+---end)
+---
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'holds weapon', readWeapon:Run(player):Await())
+---end)
+---```
 ---@param kind? 'int'|'float'|'bool'|'vector3'|'entity'|integer What the native writes; 'int' when left out.
 ---@return romevi.native.Out
 function Native.Out(kind) end
@@ -288,16 +436,46 @@ function Native.Out(kind) end
 ---
 ---Inside an in-game function the page is the one in that player's game, so its members there take
 ---no player.
+---
+---**Send a message to the page of each player who spawns**
+---```lua
+---Player.OnSpawned(function(player)
+---    Nui.Send(player, { text = 'Welcome, ' .. player.Name })
+---end)
+---```
 ---@class Nui
 Nui = {}
 
 ---Sends the page a message: its `Nui.onMessage` handler gets `data`.
 ---
 ---Sent as JSON. At most 256 messages and focus changes a frame, all together.
+---
+---**Send the page a message from inside the player's game**
+---```lua
+---local greet = InGameFunction(function()
+---    Nui.Send({ text = 'Hello from the game' })
+---end)
+---
+---Player.OnSpawned(function(player)
+---    greet:Run(player)
+---end)
+---```
 ---@param data any What to send.
 function Nui.Send(data) end
 
 ---Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game.
+---
+---**Give the page the keyboard and mouse from inside the game**
+---```lua
+---local openPage = InGameFunction(function()
+---    Nui.SetFocus(true, true)
+---end)
+---
+---Command.Register('page', function(player)
+---    if not player then return end
+---    openPage:Run(player)
+---end)
+---```
 ---@param focus boolean Whether the page has the keyboard.
 ---@param cursor? boolean Whether it has the mouse too.
 function Nui.SetFocus(focus, cursor) end
@@ -306,6 +484,20 @@ function Nui.SetFocus(focus, cursor) end
 ---
 ---The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64
 ---names in one game; names are 1 to 64 characters.
+---
+---**Answer the page's call inside the player's game**
+---```lua
+---local listen = InGameFunction(function()
+---    Nui.OnCallback('ping', function(data)
+---        return 'pong'
+---    end)
+---    while true do Thread.Wait(1000) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    listen:Run(player)
+---end)
+---```
 ---@param name string The callback's name.
 ---@param fn fun(data: any) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
@@ -320,6 +512,13 @@ function Nui.OnCallback(name, fn) end
 ---under `dependencies` in the manifest so they start first.
 ---
 ---In an in-game function only `Resource.Name` is there.
+---
+---**Print the name of this resource when a player spawns**
+---```lua
+---Player.OnSpawned(function(player)
+---    print(Resource.Name, 'saw', player.Name, 'spawn')
+---end)
+---```
 ---@class Resource
 ---@field Name string This resource's name.
 Resource = {}
@@ -328,6 +527,13 @@ Resource = {}
 ---
 ---In an in-game function `Server.Report` and `Server.OnMessage` are there, and nothing else: they
 ---carry values between the run in the player's game and its `Task` on the server.
+---
+---**Print the server's name and slots**
+---```lua
+---Command.Register('info', function()
+---    print(Server.GetSetting('sv_hostname'), Server.GetSetting('sv_maxclients', 0))
+---end)
+---```
 ---@class Server
 Server = {}
 
@@ -336,6 +542,19 @@ Server = {}
 ---The value goes as JSON, up to 16 KiB: tables, strings, numbers, booleans and vectors. A handle
 ---cannot be sent; it means nothing outside this game. At most 30 reports a second leave one game,
 ---all functions together: past that the report is dropped and this returns false.
+---
+---**Report the game's time from the player's game**
+---```lua
+---local reportTime = InGameFunction(function()
+---    Server.Report({ now = Timer.Now() })
+---end)
+---
+---Player.OnSpawned(function(player)
+---    reportTime:Run(player):OnReport(function(report)
+---        print(player.Name, 'game time', report.now)
+---    end)
+---end)
+---```
 ---@param data any What to send.
 ---@return boolean # False when the report was dropped.
 function Server.Report(data) end
@@ -344,6 +563,20 @@ function Server.Report(data) end
 ---
 ---Messages that arrive while the run waits are handed over at its next frame, before it goes on.
 ---A handler cannot wait. The handlers go when the run ends.
+---
+---**Print in the player's game what the server sends**
+---```lua
+---local listen = InGameFunction(function()
+---    Server.OnMessage(function(data)
+---        print('Server says', data)
+---    end)
+---    Thread.Wait(5000)
+---end)
+---
+---Player.OnSpawned(function(player)
+---    listen:Run(player):Send('welcome')
+---end)
+---```
 ---@param fn fun(data: any) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Server.OnMessage(fn) end
@@ -357,10 +590,30 @@ function Server.OnMessage(fn) end
 ---
 ---In an in-game function only `Thread.Wait` is there: it pauses the run in the player's game, and 0
 ---waits for the next frame. A run that never waits is stopped.
+---
+---**Count to three, one second apart**
+---```lua
+---Thread.Create(function()
+---    for i = 1, 3 do
+---        print(i)
+---        Thread.Wait(1000)
+---    end
+---end)
+---```
 ---@class Thread
 Thread = {}
 
 ---Pauses this thread.
+---
+---**Print a line every second after a command**
+---```lua
+---Command.Register('count', function()
+---    for i = 1, 3 do
+---        print('Second', i)
+---        Thread.Wait(1000)
+---    end
+---end)
+---```
 ---@param ms? integer Milliseconds; 0 or nothing waits for the next tick.
 function Thread.Wait(ms) end
 
@@ -370,6 +623,13 @@ function Thread.Wait(ms) end
 ---at most 128.
 ---
 ---In an in-game function only `Timer.Now` is there.
+---
+---**Say hello once after two seconds**
+---```lua
+---Timer.After(2000, function()
+---    print('Hello after two seconds')
+---end)
+---```
 ---@class Timer
 local Timer_methods = {}
 
@@ -378,6 +638,13 @@ local Timer_methods = {}
 Timer = {}
 
 ---Milliseconds since the server started; in an in-game function, the game's timer.
+---
+---**Print how long the server has run**
+---```lua
+---Command.Register('uptime', function()
+---    print('Up for', Timer.Now(), 'ms')
+---end)
+---```
 ---@return integer
 function Timer.Now() end
 
@@ -386,6 +653,13 @@ function Timer.Now() end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector2(1.0, 1.0)`.
+---
+---**Add two 2D vectors**
+---```lua
+---local sum = Vector2(1.0, 2.0) + Vector2(3.0, 4.0)
+---local result = sum
+---print('Result:', result)
+---```
 ---@class Vector2
 ---@field x number Its x.
 ---@field y number Its y.
@@ -397,24 +671,59 @@ function Timer.Now() end
 local Vector2_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 2D vector**
+---```lua
+---local vector = Vector2(3.0, 4.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector2_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 2D vector with length 1**
+---```lua
+---local vector = Vector2(3.0, 4.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector2_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print the distance between two 2D points**
+---```lua
+---local distance = Vector2(0.0, 0.0):Distance(Vector2(3.0, 4.0))
+---local result = distance
+---print('Result:', result)
+---```
 ---@param other Vector2
 ---@return number
 function Vector2_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 2D vectors**
+---```lua
+---local dot = Vector2(1.0, 0.0):Dot(Vector2(0.0, 1.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector2
 ---@return number
 function Vector2_methods:Dot(other) end
 
 ---Its numbers, as separate values.
+---
+---**Read the two numbers of a 2D vector**
+---```lua
+---local x, y = Vector2(1.5, 2.5):Unpack()
+---local result = x, y
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 function Vector2_methods:Unpack() end
@@ -427,6 +736,16 @@ Vector2 = {}
 ---Whether a value is a `Vector2`.
 ---
 ---A table with `x` and `y` is not one.
+---
+---**Accept a point as a Vector2 or a table**
+---```lua
+---local function toVector2(value)
+---    if Vector2.Is(value) then return value end
+---    return Vector2(value[1], value[2])
+---end
+---
+---print(toVector2({ 1.0, 2.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector2.Is(value) end
@@ -436,6 +755,14 @@ function Vector2.Is(value) end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector3(1.0, 1.0, 1.0)`.
+---
+---**Move a player's position up by two meters**
+---```lua
+---Command.Register('up', function(player)
+---    if not player then return end
+---    player:SetPosition(player:GetPosition() + Vector3(0.0, 0.0, 2.0))
+---end)
+---```
 ---@class Vector3
 ---@field x number Its x.
 ---@field y number Its y.
@@ -448,33 +775,83 @@ function Vector2.Is(value) end
 local Vector3_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 3D vector**
+---```lua
+---local vector = Vector3(1.0, 2.0, 2.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector3_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 3D vector with length 1**
+---```lua
+---local vector = Vector3(0.0, 0.0, 5.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector3
 function Vector3_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print how far a player is from a point**
+---```lua
+---Player.OnSpawned(function(player)
+---    local point = Vector3(-990.0, -2700.0, 20.0)
+---    print(player:GetPosition():Distance(point))
+---end)
+---```
 ---@param other Vector3
 ---@return number
 function Vector3_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 3D vectors**
+---```lua
+---local dot = Vector3(1.0, 0.0, 0.0):Dot(Vector3(0.0, 1.0, 0.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector3
 ---@return number
 function Vector3_methods:Dot(other) end
 
 ---The cross product.
+---
+---**Print the cross product of two 3D vectors**
+---```lua
+---local cross = Vector3(1.0, 0.0, 0.0):Cross(Vector3(0.0, 1.0, 0.0))
+---local result = cross
+---print('Result:', result)
+---```
 ---@param other Vector3
 ---@return Vector3
 function Vector3_methods:Cross(other) end
 
 ---Its first two numbers.
+---
+---**Drop the height of a 3D vector**
+---```lua
+---local flat = Vector3(1.0, 2.0, 3.0):ToVector2()
+---local result = flat
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector3_methods:ToVector2() end
 
 ---Its numbers, as separate values.
+---
+---**Read the three numbers of a 3D vector**
+---```lua
+---local x, y, z = Vector3(1.0, 2.0, 3.0):Unpack()
+---local result = x, y, z
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 ---@return number
@@ -488,6 +865,16 @@ Vector3 = {}
 ---Whether a value is a `Vector3`.
 ---
 ---A table with `x`, `y` and `z` is not one, though positions take it.
+---
+---**Accept a position as a Vector3 or a table**
+---```lua
+---local function toVector3(value)
+---    if Vector3.Is(value) then return value end
+---    return Vector3(value[1], value[2], value[3])
+---end
+---
+---print(toVector3({ 1.0, 2.0, 3.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector3.Is(value) end
@@ -497,6 +884,13 @@ function Vector3.Is(value) end
 ---A value, not an object: two vectors with the same numbers are equal (`==`), and a vector never
 ---changes. `a + b`, `a - b`, `-a`, `a * n` and `a / n` make new ones; `tostring` gives
 ---`Vector4(1.0, 1.0, 1.0, 1.0)`. `w` is a heading, in degrees, where one follows a position.
+---
+---**Make a position with a heading**
+---```lua
+---local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+---local result = spot, spot.w
+---print('Result:', result)
+---```
 ---@class Vector4
 ---@field x number Its x.
 ---@field y number Its y.
@@ -510,32 +904,81 @@ function Vector3.Is(value) end
 local Vector4_methods = {}
 
 ---Its length.
+---
+---**Print the length of a 4D vector**
+---```lua
+---local vector = Vector4(1.0, 2.0, 2.0, 4.0)
+---local result = vector:Length()
+---print('Result:', result)
+---```
 ---@return number
 function Vector4_methods:Length() end
 
 ---The same direction, length 1.
+---
+---**Print a 4D vector with length 1**
+---```lua
+---local vector = Vector4(0.0, 0.0, 0.0, 5.0)
+---local result = vector:Normalized()
+---print('Result:', result)
+---```
 ---@return Vector4
 function Vector4_methods:Normalized() end
 
 ---The distance between two points.
+---
+---**Print the distance between two 4D points**
+---```lua
+---local distance = Vector4(0.0, 0.0, 0.0, 0.0):Distance(Vector4(1.0, 2.0, 2.0, 0.0))
+---local result = distance
+---print('Result:', result)
+---```
 ---@param other Vector4
 ---@return number
 function Vector4_methods:Distance(other) end
 
 ---The dot product.
+---
+---**Print the dot product of two 4D vectors**
+---```lua
+---local dot = Vector4(1.0, 0.0, 0.0, 0.0):Dot(Vector4(1.0, 5.0, 0.0, 0.0))
+---local result = dot
+---print('Result:', result)
+---```
 ---@param other Vector4
 ---@return number
 function Vector4_methods:Dot(other) end
 
 ---Its first two numbers.
+---
+---**Take the first two numbers of a 4D vector**
+---```lua
+---local flat = Vector4(1.0, 2.0, 3.0, 4.0):ToVector2()
+---local result = flat
+---print('Result:', result)
+---```
 ---@return Vector2
 function Vector4_methods:ToVector2() end
 
 ---Its first three numbers.
+---
+---**Take the position out of a position with a heading**
+---```lua
+---local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+---local result = spot:ToVector3()
+---print('Result:', result)
+---```
 ---@return Vector3
 function Vector4_methods:ToVector3() end
 
 ---Its numbers, as separate values.
+---
+---**Read the four numbers of a 4D vector**
+---```lua
+---local x, y, z, w = Vector4(1.0, 2.0, 3.0, 4.0):Unpack()
+---local result = x, y, z, w
+---print('Result:', result)
+---```
 ---@return number
 ---@return number
 ---@return number
@@ -550,6 +993,16 @@ Vector4 = {}
 ---Whether a value is a `Vector4`.
 ---
 ---A table with `x`, `y`, `z` and `w` is not one.
+---
+---**Accept a position and heading as a Vector4 or a table**
+---```lua
+---local function toVector4(value)
+---    if Vector4.Is(value) then return value end
+---    return Vector4(value[1], value[2], value[3], value[4])
+---end
+---
+---print(toVector4({ 1.0, 2.0, 3.0, 90.0 }))
+---```
 ---@param value any Anything.
 ---@return boolean
 function Vector4.Is(value) end

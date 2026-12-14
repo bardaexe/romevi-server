@@ -1,0 +1,121 @@
+# Examples of the entries nui.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Nui"]]
+title = "Send a message to the page of each player who spawns"
+lua = '''
+Player.OnSpawned(function(player)
+    Nui.Send(player, { text = 'Welcome, ' .. player.Name })
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.text
+})
+'''
+
+[["ref:function/Nui.Send"]]
+title = "Tell a player's page their name"
+lua = '''
+Player.OnSpawned(function(player)
+    Nui.Send(player, { name = player.Name })
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.name
+})
+'''
+
+[["ref:function/Nui.SendAll"]]
+title = "Send every page a message from a command"
+lua = '''
+Command.Register('announce', function()
+    Nui.SendAll({ text = 'Server restart soon' })
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.text
+})
+'''
+
+[["ref:function/Nui.SetFocus"]]
+title = "Give a player's page the keyboard and mouse, and take it back"
+lua = '''
+Command.Register('menu', function(player)
+    if not player then return end
+    Nui.SetFocus(player, true, true)
+end)
+
+Nui.OnCallback('close', function(player)
+    Nui.SetFocus(player, false)
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {})
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') Nui.call('close')
+})
+'''
+
+[["ref:hook/Nui.OnCallback"]]
+title = "Answer the page's request for the player's name"
+lua = '''
+Nui.OnCallback('getName', function(player, data)
+    return { name = player.Name }
+end)
+'''
+page = '''
+Nui.call('getName').then(function(answer) {
+    document.body.textContent = answer.name
+})
+'''
+
+[["ref:page/call"]]
+title = "Ask the server for the player's name from the page"
+lua = '''
+Nui.OnCallback('getName', function(player)
+    return player.Name
+end)
+'''
+page = '''
+Nui.call('getName').then(function(name) {
+    document.body.textContent = name
+})
+'''
+
+[["ref:page/onMessage"]]
+title = "Show each message the server sends the page"
+lua = '''
+Player.OnSpawned(function(player)
+    Nui.Send(player, 'Hello from the server')
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data
+})
+'''
+
+[["ref:page/resource"]]
+title = "Show the name of the resource whose page this is"
+lua = '''
+Player.OnSpawned(function(player)
+    Nui.Send(player, 'page ready')
+end)
+'''
+page = '''
+document.body.textContent = Nui.resource
+'''

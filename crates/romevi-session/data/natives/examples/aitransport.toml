@@ -1,0 +1,21 @@
+# Examples of the natives of `Native.Aitransport`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Aitransport.<NAME>(...)` inside an in-game function, or
+# `player.Native.Aitransport.<NAME>(...)` (`player.Native.Await.Aitransport.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_PED_EXITING_TRANSPORT"]]
+title = "Print whether the player's ped is exiting its vehicle"
+lua = '''
+local run = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    print(Native.Aitransport.IS_PED_EXITING_TRANSPORT(ped, vehicle))
+end)
+
+Player.OnSpawned(function(player)
+    run:Run(player)
+end)
+'''

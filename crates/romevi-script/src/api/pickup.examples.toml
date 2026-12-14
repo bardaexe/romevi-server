@@ -1,0 +1,103 @@
+# Examples of the entries pickup.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Pickup"]]
+title = "Place a first-aid pickup that comes back after ten seconds"
+lua = '''
+Command.Register('medkit', function(player)
+    if not player then return end
+    Pickup.Create('prop_am_com_bag_firstaid_01a', player:GetPosition(), 10000)
+end)
+'''
+
+[["ref:function/Pickup.Create"]]
+title = "Create a pickup at a fixed place that does not come back"
+lua = '''
+Command.Register('dropbag', function()
+    local pickup = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-990.0, -2700.0, 20.0))
+    print('Created pickup', pickup.Id)
+end)
+'''
+
+[["ref:function/Pickup.Get"]]
+title = "Print whether the pickup whose id is given is available"
+lua = '''
+Command.Register('pickupinfo', function(player, args)
+    local pickup = Pickup.Get(args[1])
+    if pickup then
+        print(pickup:IsAvailable())
+    else
+        print('No pickup with that id')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Pickup.All"]]
+title = "Print the id of every pickup"
+lua = '''
+Command.Register('pickups', function()
+    for _, pickup in ipairs(Pickup.All()) do
+        print(pickup.Id)
+    end
+end)
+'''
+
+[["ref:method/Pickup:IsAvailable"]]
+title = "Print whether a new pickup is there to take"
+lua = '''
+Command.Register('available', function(player)
+    if not player then return end
+    local pickup = Pickup.Create('prop_am_com_bag_firstaid_01a', player:GetPosition(), 5000)
+    print('Available:', pickup:IsAvailable())
+end)
+'''
+
+[["ref:hook/Pickup.OnPickingUp"]]
+title = "Refuse a pickup to a player with full health"
+lua = '''
+Pickup.OnPickingUp(function(pickup, player)
+    if player:GetHealth() >= 100 then
+        return false
+    end
+end)
+'''
+
+[["ref:hook/Pickup.OnCollected"]]
+title = "Heal a player who collects a pickup"
+lua = '''
+Pickup.OnCollected(function(pickup, player)
+    player:SetHealth(100)
+    print(player.Name, 'collected pickup', pickup.Id)
+end)
+'''
+
+[["ref:hook/Pickup.OnRespawned"]]
+title = "Print when a pickup is back"
+lua = '''
+Pickup.OnRespawned(function(pickup)
+    print('Pickup', pickup.Id, 'is back')
+end)
+'''
+
+[["ref:function/Pickup.Is"]]
+title = "Count the pickups that are created"
+lua = '''
+local count = 0
+Entity.OnCreated(function(entity)
+    if Pickup.Is(entity) then
+        count = count + 1
+        print('Pickups created:', count)
+    end
+end)
+'''

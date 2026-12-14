@@ -1,0 +1,163 @@
+# Examples of the natives of `Native.Network`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Network.<NAME>(...)` inside an in-game function, or
+# `player.Native.Network.<NAME>(...)` (`player.Native.Await.Network.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/GET_NETWORK_TIME"]]
+title = "Get the network time"
+lua = '''
+local fn = InGameFunction(function()
+    local time = Native.Network.GET_NETWORK_TIME()
+    print(time)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_NETWORK_TIME_ACCURATE"]]
+title = "Get the accurate network time"
+lua = '''
+local fn = InGameFunction(function()
+    local time = Native.Network.GET_NETWORK_TIME_ACCURATE()
+    print(time)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/GET_TIME_DIFFERENCE"]]
+title = "Get the difference between two network times"
+lua = '''
+local fn = InGameFunction(function()
+    local timeA = Native.Network.GET_NETWORK_TIME()
+    local timeB = Native.Network.GET_NETWORK_TIME()
+    local diff = Native.Network.GET_TIME_DIFFERENCE(timeA, timeB)
+    print(diff)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_CAN_BAIL"]]
+title = "Check whether the player's game can bail"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_CAN_BAIL()
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL"]]
+title = "Check network access in the player's game"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL()
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_GET_ENTITY_IS_NETWORKED"]]
+title = "Check whether the player's ped is networked"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_GET_ENTITY_IS_NETWORKED(Native.Player.PLAYER_PED_ID())
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_GET_PLAYER_INDEX_FROM_PED"]]
+title = "Get the player index of the player's ped"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_GET_PLAYER_INDEX_FROM_PED(Native.Player.PLAYER_PED_ID())
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT"]]
+title = "Check whether this script is a network script"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT()
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_HAS_AGE_RESTRICTIONS"]]
+title = "Check whether the player's game has age restrictions"
+lua = '''
+local fn = InGameFunction(function()
+    local restricted = Native.Network.NETWORK_HAS_AGE_RESTRICTIONS()
+    print(restricted)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_IS_HOST_OF_THIS_SCRIPT"]]
+title = "Check whether the player's game hosts this script"
+lua = '''
+local fn = InGameFunction(function()
+    local result = Native.Network.NETWORK_IS_HOST_OF_THIS_SCRIPT()
+    print(result)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_SET_SCRIPT_READY_FOR_EVENTS"]]
+title = "Mark the script ready for network events"
+lua = '''
+local fn = InGameFunction(function()
+    Native.Network.NETWORK_SET_SCRIPT_READY_FOR_EVENTS(true)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
+
+[["ref:native/NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET"]]
+title = "Set the network spawn ground-to-root offset"
+lua = '''
+local fn = InGameFunction(function()
+    Native.Network.NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET(0.5)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''

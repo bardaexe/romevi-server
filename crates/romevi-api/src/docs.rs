@@ -75,14 +75,22 @@ pub struct Return {
     pub doc: String,
 }
 
+/// One example of an entry: what the server script is (`lua`, pasted into the `server.lua` of a
+/// resource whose manifest is `script 'server.lua'`), and for a page example the page's
+/// JavaScript. An example still to be written is `todo = true` with its title only: it is not
+/// shown, and counts as missing.
 #[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Example {
     pub title: String,
+    #[serde(default)]
     pub lua: String,
     /// A page example's JavaScript, beside its server script.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
+    /// Still to be written.
+    #[serde(default, skip_serializing)]
+    pub todo: bool,
 }
 
 fn server() -> Vec<String> {
@@ -441,6 +449,10 @@ pub struct Loaded {
     pub doc: DocFile,
 }
 
+/// Where the natives' examples are, from the root: one file per domain (`ped.toml`), or several
+/// for a big one (`ped-1.toml`, `ped-2.toml`), each named for the domain of its natives.
+pub const NATIVE_EXAMPLES: &str = "crates/romevi-session/data/natives/examples";
+
 /// Examples by id: `[["ref:native/SET_ENTITY_HEALTH"]]` tables of `title` and `lua`.
 pub struct LoadedExamples {
     pub path: String,
@@ -492,22 +504,38 @@ pub fn load(root: &Path) -> anyhow::Result<Vec<Loaded>> {
         .collect()
 }
 
-/// Every `*.examples.toml` under `crates/`.
-pub fn load_examples(root: &Path) -> anyhow::Result<Vec<LoadedExamples>> {
+/// Every examples file: each `*.examples.toml` under `crates/` (beside the `*.api.toml` whose
+/// entries it shows) and each `*.toml` of [`NATIVE_EXAMPLES`].
+pub fn example_paths(root: &Path) -> anyhow::Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
     find(&root.join("crates"), ".examples.toml", &mut paths)?;
+    let natives = root.join(NATIVE_EXAMPLES);
+    if natives.is_dir() {
+        find(&natives, ".toml", &mut paths)?;
+    }
+    Ok(paths)
+}
+
+/// Every examples file ([`example_paths`]), or only those of `only` when given.
+pub fn load_examples(root: &Path, only: Option<&[PathBuf]>) -> anyhow::Result<Vec<LoadedExamples>> {
+    let paths = match only {
+        Some(only) => only.to_vec(),
+        None => example_paths(root)?,
+    };
     paths
         .into_iter()
         .map(|path| {
             // Git may check text out with CRLF line ends: the reference is the same either way.
-            let text = std::fs::read_to_string(&path)?.replace("\r\n", "\n");
+            let text = std::fs::read_to_string(&path)
+                .map_err(|error| anyhow::anyhow!("{}: {error}", relative(root, &path)))?
+                .replace("\r\n", "\n");
             let table: toml::Table = toml::from_str(&text)
                 .map_err(|error| anyhow::anyhow!("{}: {error}", relative(root, &path)))?;
             let mut examples = Vec::new();
             for (id, value) in table {
                 let list: Vec<Example> = value.try_into().map_err(|error| {
                     anyhow::anyhow!(
-                        "{}: `{id}` is a list of {{ title, lua }}: {error}",
+                        "{}: `{id}` is a list of {{ title, lua }} ([[\"{id}\"]] tables): {error}",
                         relative(root, &path)
                     )
                 })?;

@@ -27,6 +27,37 @@ mod streams_tests;
 #[cfg(test)]
 mod tests;
 
+/// Start each resource of `names` in `root` alone, as the server starts resources, with `world`'s
+/// entity functions; tick it once and stop it (`crate::surface::start_scripts`). For each, none
+/// when it started, ran its first tick and stopped without an error, or what went wrong.
+pub(crate) fn try_resources(
+    root: PathBuf,
+    database: PathBuf,
+    world: Weak<Shared>,
+    names: &[String],
+) -> anyhow::Result<Vec<Option<String>>> {
+    let mut host = host::Host::with_assets(root, database, Vec::new(), Assets::new(), Some(world))?;
+    let mut results = Vec::with_capacity(names.len());
+    for (at, name) in names.iter().enumerate() {
+        host.runtime.errors.clear();
+        if let Err(error) = host.console(&format!("start {name}")) {
+            results.push(Some(format!("{error:#}")));
+            continue;
+        }
+        // A top level that waits goes on in the next tick.
+        let now = Duration::from_secs(at as u64 + 1);
+        host.runtime.tick(now, Duration::from_millis(100));
+        host.outgoing();
+        let stopped = host.console(&format!("stop {name}"));
+        let mut errors: Vec<String> = host.runtime.errors.drain(..).collect();
+        if let Err(error) = stopped {
+            errors.push(format!("{error:#}"));
+        }
+        results.push((!errors.is_empty()).then(|| errors.join("\n")));
+    }
+    Ok(results)
+}
+
 /// What a server script sees (`crate::surface`): the globals of the resource `probe` in `root`,
 /// started as the server starts resources, with `world`'s entity functions, and the classes its
 /// class helper recorded.
