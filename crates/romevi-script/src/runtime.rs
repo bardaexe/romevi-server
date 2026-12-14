@@ -363,6 +363,9 @@ pub struct Runtime {
     pub(crate) now: Duration,
     /// When `Server.OnTick` last fired.
     pub(crate) last_tick: Option<Duration>,
+    /// The players as the server last told them ([`Runtime::set_players`]): a resource that
+    /// starts sees them from its first line.
+    players: Mutex<Vec<ScriptPlayer>>,
 }
 
 impl Runtime {
@@ -388,6 +391,7 @@ impl Runtime {
             order: Vec::new(),
             now: Duration::ZERO,
             last_tick: None,
+            players: Mutex::default(),
         }
     }
 
@@ -484,6 +488,18 @@ impl Runtime {
             Side::Client => Sandbox::for_game(Arc::clone(&self.budget))?,
         });
         let initialized = (|| {
+            // Who is here, before any of its scripts runs.
+            resource
+                .state
+                .lock()
+                .map_err(|error| mlua::Error::runtime(error.to_string()))?
+                .players
+                .clone_from(
+                    &*self
+                        .players
+                        .lock()
+                        .map_err(|error| mlua::Error::runtime(error.to_string()))?,
+                );
             crate::api::install(
                 &resource,
                 (name, self.side),
@@ -636,7 +652,12 @@ impl Runtime {
         self.resources.keys().cloned().collect()
     }
 
+    /// The players the server lists for scripts: every running resource's, and those a resource
+    /// that starts later sees from its first line.
     pub fn set_players(&self, players: &[ScriptPlayer]) {
+        if let Ok(mut kept) = self.players.lock() {
+            *kept = players.to_vec();
+        }
         for resource in self.resources.values() {
             if let Ok(mut state) = resource.state.lock() {
                 state.players = players.to_vec();

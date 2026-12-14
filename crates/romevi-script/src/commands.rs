@@ -9,7 +9,8 @@ impl Runtime {
         let mut words = raw.split_whitespace();
         let name = words.next().unwrap_or_default().trim_start_matches('/');
         let words: Vec<_> = words.collect();
-        for resource in self.resources.values() {
+        let mut quiet = None;
+        for (owner, resource) in &self.resources {
             let (command, spec, players, modern) = {
                 let state = resource
                     .state
@@ -59,7 +60,15 @@ impl Runtime {
                     ]),
                 );
                 lua.globals().set("source", 0)?;
-                let values = result?;
+                let values = match result {
+                    // A handler that waited on a player who left ends quietly (1.8), also
+                    // before its first wait.
+                    Err(error) if modern && error.to_string().contains(crate::failure::QUIET) => {
+                        quiet = Some(format!("{owner}/{error}"));
+                        break;
+                    }
+                    result => result?,
+                };
                 if thread.status() == mlua::ThreadStatus::Resumable && modern {
                     // `Command.Register`'s handlers run as threads, and may wait.
                     crate::classes::keep_waiting(&resource.state, thread, &values)?;
@@ -70,6 +79,10 @@ impl Runtime {
                 }
                 return Ok(());
             }
+        }
+        if let Some(ended) = quiet {
+            self.record(ended);
+            return Ok(());
         }
         Err(mlua::Error::runtime("unknown command"))
     }

@@ -1245,9 +1245,21 @@ impl Host {
                     }
                 }
                 self.start_loaded(loaded);
-                let players = self.players.values().cloned().collect();
-                self.players.clear();
-                self.players(players);
+                // The players stay, and every resource saw them from its first line. The old
+                // `playerJoining` is handed out again for each of them; `Player.OnJoining` is
+                // not: it is for a player who arrives, and a script that wants those already
+                // here loops `Player.All()`.
+                let here: Vec<u64> = self.players.keys().copied().collect();
+                for id in here {
+                    self.runtime.player_joined(id);
+                    self.runtime.lifecycle(
+                        &Event {
+                            name: "playerJoining".into(),
+                            args: Vec::new(),
+                        },
+                        id,
+                    );
+                }
             }
             _ => {
                 self.runtime.command(0, line, true)?;

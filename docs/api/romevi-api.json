@@ -33,8 +33,8 @@
     "events": 45,
     "functions": 225,
     "globals": 0,
-    "manifest": 41,
-    "members": 281,
+    "manifest": 42,
+    "members": 285,
     "natives": 6829,
     "old_classes": 7,
     "page": 3,
@@ -2304,7 +2304,7 @@
             "server"
           ],
           "summary": "Runs it in one player's game, as a thread there, with these arguments.",
-          "description": "The task fails at once when the player is not in the server, and when the player leaves while it\nruns; a thread awaiting it then ends quietly.",
+          "description": "A player whose game is still getting ready (they just arrived) has the run as soon as it is: the\ntask waits until then, and what `task:Send` hands it goes after it. The task fails at once when\nthe player is not in the server, and when the player leaves before it ends; a thread awaiting it\nthen ends quietly.",
           "params": [
             {
               "name": "player",
@@ -4721,7 +4721,7 @@
             "server"
           ],
           "summary": "The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.",
-          "description": "`player.Native.Ped.NAME(...)` sends the call and goes on: it returns nothing, works anywhere,\nand calls to one player arrive in the order they were made. `player.Native.Await.Ped.NAME(...)`\nsends it and waits, in the running thread, for the game's answer: the native's result, then what\nits `Native.Out` arguments got.\n\nThe awaiting form raises when the game does not answer within 10 seconds or the native failed\nthere, for example because the game does not have an entity it was given. If the player leaves\nwhile it waits, the thread ends quietly, with one line in the debug log. A resource has at most\n512 calls waiting for an answer and 1024 queued; one more raises. A native changes one game:\nwhat the server keeps (health, armour, weapons, positions) is changed with the classes' own\nmethods, so that every game agrees.",
+          "description": "`player.Native.Ped.NAME(...)` sends the call and goes on: it returns nothing, works anywhere,\nand calls to one player arrive in the order they were made. `player.Native.Await.Ped.NAME(...)`\nsends it and waits, in the running thread, for the game's answer: the native's result, then what\nits `Native.Out` arguments got. A player whose game is still getting ready (they just arrived)\ngets the calls as soon as it is.\n\nThe awaiting form raises when the game does not answer within 10 seconds or the native failed\nthere, for example because the game does not have an entity it was given. If the player leaves\nwhile it waits, the thread ends quietly, with one line in the debug log. A resource has at most\n512 calls waiting for an answer and 1024 queued; one more raises. A native changes one game:\nwhat the server keeps (health, armour, weapons, positions) is changed with the classes' own\nmethods, so that every game agrees.",
           "since": null,
           "see": [],
           "examples": [],
@@ -4796,7 +4796,7 @@
             "server"
           ],
           "summary": "Every player on the server, by id.",
-          "description": "",
+          "description": "Also at the top level of a script: a resource that starts while players are here sees them from its first line.",
           "params": [],
           "returns": [
             {
@@ -5183,6 +5183,117 @@
           "reasons": [
             "gone"
           ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetVehicle",
+          "name": "GetVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "The shared vehicle they sit in.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vehicle?",
+              "doc": "Nil when they sit in none, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSeat",
+          "name": "GetSeat",
+          "sides": [
+            "server"
+          ],
+          "summary": "The seat they sit in.",
+          "description": "The game's numbers: -1 the driver's, 0 and up the passengers'.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when they sit in no shared vehicle, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:PutInVehicle",
+          "name": "PutInVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Seats them in a shared vehicle at once.",
+          "description": "Their game is ordered to, and whoever had the seat is put out. A locked door does not stop it, and\nneither does the distance. `Vehicle.OnEntered` follows, and `Vehicle.OnLeft` for whoever was put\nout.",
+          "params": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The vehicle, or its id."
+            },
+            {
+              "name": "seat",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "-1 (the driver's, if left out) to 15."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "bucket"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:LeaveVehicle",
+          "name": "LeaveVehicle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes them out of their vehicle; their game is ordered to.",
+          "description": "`Vehicle.OnLeft` follows.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they sit in none, and once they left."
+            }
+          ],
+          "reasons": [],
           "waits": false,
           "since": null,
           "see": [],
@@ -5620,7 +5731,7 @@
           ],
           "asks": false,
           "summary": "A player's game reached the server's world.",
-          "description": "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects.",
+          "description": "They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.",
           "since": null,
           "see": [],
           "examples": [],
@@ -22339,6 +22450,20 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.rs"
+    },
+    {
+      "id": "ref:manifest/scripts",
+      "name": "scripts",
+      "aliases": [
+        "script"
+      ],
+      "status": "read",
+      "summary": "The resource's scripts, run in this order when it starts.",
+      "description": "They run on the server. Paths are written out in full from the resource's folder: no wildcards and\nno other resource's files (depend on that resource and use what it exports instead).",
+      "takes": "list",
+      "example": "scripts { 'config.lua', 'server.lua' }",
+      "see": [],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
       "id": "ref:manifest/server_export",

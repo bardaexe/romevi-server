@@ -1,20 +1,10 @@
-// The page side. It hears the server through 'message' events and calls it with fetch(), the
-// same way a FiveM page talks to its client script; here the other end is server.lua.
-
-const resource = GetParentResourceName();
-
-function call(name, data) {
-  return fetch(`https://${resource}/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data || {}),
-  }).then((response) => response.json());
-}
+// The page side. It hears the server through Nui.onMessage and calls it with Nui.call; the
+// other end is server.lua.
 
 const $ = (id) => document.getElementById(id);
+document.title = Nui.resource;
 
-window.addEventListener('message', (event) => {
-  const data = event.data || {};
+Nui.onMessage((data) => {
   if (data.action === 'hud') {
     $('hud-text').textContent = data.text;
     $('hud').hidden = false;
@@ -29,20 +19,19 @@ window.addEventListener('message', (event) => {
   }
 });
 
-$('click').addEventListener('click', () => {
-  call('click', { note: $('note').value }).then((answer) => {
-    $('clicks').textContent = answer.clicks;
-  });
+$('click').addEventListener('click', async () => {
+  const answer = await Nui.call('click', { note: $('note').value });
+  $('clicks').textContent = answer.clicks;
 });
 
-$('close').addEventListener('click', () => call('close'));
+$('close').addEventListener('click', () => Nui.call('close'));
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !$('panel').hidden) call('close');
+  if (event.key === 'Escape' && !$('panel').hidden) Nui.call('close');
 });
 
 // Tell the server the page has loaded; messages sent before this are not heard.
-call('ready').then((answer) => {
+Nui.call('ready').then((answer) => {
   $('name').textContent = answer.name;
   $('clicks').textContent = answer.clicks;
 });
