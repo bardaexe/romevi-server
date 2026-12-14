@@ -23,7 +23,8 @@ name = "OnProposed"
 summary = "A player's game proposes a pedestrian or a car of the streets."
 description = """
 Return `false` to keep it out. The proposal is put to resources only while one has a handler. A
-car kept out takes its driver and passengers with it.
+car kept out takes its driver and passengers with it, and someone kept out of a car takes the
+car. Parked and empty cars are proposed too, and every seat's occupant.
 """
 asks = true
 args = [
@@ -38,4 +39,6 @@ fields = [
   { name = "model", type = "integer", doc = "The model's 64-bit key." },
   { name = "kind", type = "'vehicle'|'ped'" },
   { name = "position", type = "Vector3", doc = "Where it is." },
+  { name = "parked", type = "boolean?", doc = "For a car: nobody in it, its engine off and at rest. Nil for a pedestrian." },
+  { name = "seat", type = "integer?", doc = "For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car." },
 ]

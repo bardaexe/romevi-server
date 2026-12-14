@@ -1,14 +1,16 @@
 //! What the shared world costs at 8, 32, 64 and 128 players with populated streets: headless games
 //! on loopback TCP, each syncing every 50 ms as the game does, walking, proposing what its
-//! population made in its cells and reporting what it simulates. Ignored by default; run with
+//! population made in its cells and reporting what it simulates. The population is pedestrians
+//! and single drivers' cars, or car parks and full cars (parked empty cars, and cars with a
+//! driver and three passengers). Ignored by default; run with
 //! `cargo test --release -p romevi-server --lib streets::load -- --ignored --nocapture`.
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::{Kind, PackedBody, Report};
+use romevi_session::entity::{Kind, PackedBody, Report, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS, ToServer};
-use romevi_session::{Connection, Listener, PlayerId, Transform};
+use romevi_session::{Connection, DRIVER, Listener, PlayerId, Transform};
 
 use crate::entities;
 
@@ -24,7 +26,17 @@ enum Layout {
     Spread,
 }
 
+/// What the games' population makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mix {
+    /// Pedestrians, and cars proposed without their people.
+    Walkers,
+    /// Parked empty cars, and cars with a driver and three passengers.
+    CarParks,
+}
+
 struct Game {
+    mix: Mix,
     connection: Connection,
     stream: Listener,
     id: PlayerId,
@@ -126,7 +138,7 @@ impl Game {
             }
             self.reference += 1;
             let vehicle = attempt % 3 == 0;
-            entities.push(Ambient {
+            let one = Ambient {
                 reference: self.reference,
                 kind: if vehicle { Kind::Vehicle } else { Kind::Ped }.code(),
                 model: if vehicle { 0xC0FFEE } else { 0xBEEF },
@@ -137,7 +149,37 @@ impl Game {
                 body: if vehicle { 1000.0 } else { 0.0 },
                 flags: 0,
                 seat: None,
-            });
+            };
+            if self.mix == Mix::Walkers || !vehicle {
+                entities.push(one);
+                continue;
+            }
+            // A car park's car, or a full car.
+            if attempt % 2 == 0 {
+                entities.push(Ambient {
+                    velocity: [0.0; 3],
+                    flags: status::PARKED,
+                    ..one
+                });
+                continue;
+            }
+            if entities.len() + 5 > MAX_STREET_PROPOSALS {
+                continue;
+            }
+            let car = one.reference;
+            entities.push(one);
+            for seat in DRIVER..3 {
+                self.reference += 1;
+                entities.push(Ambient {
+                    reference: self.reference,
+                    kind: Kind::Ped.code(),
+                    model: 0xBEEF,
+                    engine: 200.0,
+                    body: 0.0,
+                    seat: Some((car, seat)),
+                    ..one
+                });
+            }
         }
         if !entities.is_empty() {
             self.connection
@@ -150,6 +192,7 @@ impl Game {
 struct Row {
     players: usize,
     layout: Layout,
+    mix: Mix,
     syncs_per_second: f64,
     micros_per_sync: f64,
     core_share: f64,
@@ -163,7 +206,7 @@ struct Row {
     shown: f64,
 }
 
-fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row {
+fn run(players: usize, layout: Layout, mix: Mix, warm: Duration, measure: Duration) -> Row {
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: players.max(2),
@@ -202,6 +245,7 @@ fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row
                 ],
             };
             Game {
+                mix,
                 id: connection.player_id,
                 connection,
                 stream,
@@ -267,6 +311,7 @@ fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row
     Row {
         players,
         layout,
+        mix,
         syncs_per_second: delta(0) / seconds,
         micros_per_sync: delta(1) / delta(0) / 1000.0,
         core_share: delta(1) / 1e9 / seconds,
@@ -284,20 +329,27 @@ fn run(players: usize, layout: Layout, warm: Duration, measure: Duration) -> Row
 fn cost_at_8_32_64_and_128_players() {
     crate::log::set_level(crate::log::Level::Warn);
     println!(
-        "players layout   syncs/s  µs/sync  core%  locked µs  lock%  in B/s/player  out B/s/player  street entities  shown/view"
+        "players layout   mix       syncs/s  µs/sync  core%  locked µs  lock%  in B/s/player  out B/s/player  street entities  shown/view"
     );
-    for layout in [Layout::Spread, Layout::Crowded] {
+    let runs = [
+        (Layout::Spread, Mix::Walkers),
+        (Layout::Crowded, Mix::Walkers),
+        (Layout::Crowded, Mix::CarParks),
+    ];
+    for (layout, mix) in runs {
         for players in [8, 32, 64, 128] {
             let row = run(
                 players,
                 layout,
+                mix,
                 Duration::from_secs(8),
                 Duration::from_secs(10),
             );
             println!(
-                "{:>7} {:<8} {:>7.0} {:>8.1} {:>6.1} {:>10.1} {:>6.1} {:>14.0} {:>15.0} {:>16} {:>11.1}",
+                "{:>7} {:<8} {:<8} {:>7.0} {:>8.1} {:>6.1} {:>10.1} {:>6.1} {:>14.0} {:>15.0} {:>16} {:>11.1}",
                 row.players,
                 format!("{:?}", row.layout),
+                format!("{:?}", row.mix),
                 row.syncs_per_second,
                 row.micros_per_sync,
                 row.core_share * 100.0,

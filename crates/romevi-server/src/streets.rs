@@ -29,7 +29,10 @@
 //!   `street_cell_vehicles` a cell (12 and 8, scaled by `population_crowd` and
 //!   `population_traffic`), `street_player_peds` and `street_player_vehicles` what one game
 //!   simulates of them (48 and 32), and [`MAX_STREETS`] in all (half the world's entities, so
-//!   resources keep room). A ped proposed in a vehicle of the same proposal sits in it.
+//!   resources keep room). A ped proposed in a vehicle of the same proposal sits in it, in any
+//!   seat; it counts with the car, not against the pedestrians' limits (only the server's), and
+//!   is refused as its car was when the car is. Parked and empty cars are proposed like any
+//!   other; a parked one carries `status::PARKED`.
 //! - **Cleanup.** The streets' own leave the world once no player in it has been within
 //!   [`relevant`] for [`GRACE`], and a dead pedestrian or a wreck after
 //!   `ped_dead_remove_seconds`, as any dead ped. Resources hear of them when a player deals
@@ -44,7 +47,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task};
+use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
@@ -287,15 +290,28 @@ pub(crate) fn settle(
 ) -> Vec<Answer> {
     let mut answers = Vec::new();
     let mut accepted: BTreeMap<u32, EntityId> = BTreeMap::new();
+    let mut refused: BTreeMap<u32, Refusal> = BTreeMap::new();
     let mut ordered: Vec<&Ambient> = proposals.iter().collect();
     ordered.sort_by_key(|p| p.kind != Kind::Vehicle.code());
     for proposal in ordered {
-        let answer = match settle_one(registry, player, at, proposal, limits, &accepted) {
+        // Someone in a car that was refused is refused as it was: it goes, or stays, with it.
+        let theirs = proposal
+            .seat
+            .and_then(|(car, _)| refused.get(&car))
+            .copied();
+        let outcome = match theirs {
+            Some(code) => Err(code),
+            None => settle_one(registry, player, at, proposal, limits, &accepted),
+        };
+        let answer = match outcome {
             Ok(id) => {
                 accepted.insert(proposal.reference, id);
                 Answer::Accepted(proposal.reference, id)
             }
-            Err(code) => Answer::Refused(proposal.reference, code),
+            Err(code) => {
+                refused.insert(proposal.reference, code);
+                Answer::Refused(proposal.reference, code)
+            }
         };
         answers.push(answer);
     }
@@ -358,19 +374,25 @@ fn settle_one(
     {
         return Err(Refusal::Duplicate);
     }
+    // Someone in a car is counted with the car: a cell's and a game's pedestrians are those
+    // on foot. Everything counts against the server's limit.
     let (per_cell, per_player) = limits.of(kind);
+    let on_foot = |e: &entities::Entity| {
+        e.kind != Kind::Ped || registry.seat_of(entities::holder(e.id)).is_none()
+    };
     let in_cell = registry
         .in_cell(cell)
-        .filter(|e| e.ambient() && e.kind == kind && e.bucket == bucket)
+        .filter(|e| e.ambient() && e.kind == kind && e.bucket == bucket && on_foot(e))
         .count();
     let simulated = registry
         .simulated_by(player)
         .into_iter()
         .filter_map(|id| registry.get(id))
-        .filter(|e| e.ambient() && e.kind == kind)
+        .filter(|e| e.ambient() && e.kind == kind && on_foot(e))
         .count();
     let all = registry.all().filter(|e| e.ambient()).count();
-    if in_cell >= per_cell || simulated >= per_player || all >= MAX_STREETS {
+    let counted = seat.is_none() && (in_cell >= per_cell || simulated >= per_player);
+    if counted || all >= MAX_STREETS {
         return Err(Refusal::Limit);
     }
     // A pedestrian walks about; a driver is left to drive (its simulating game has it drive
@@ -468,15 +490,18 @@ impl Shared {
             .filter(|p| !self.street_model_refused(p.model))
             .filter_map(|p| {
                 let kind = Kind::from_code(p.kind)?;
-                let event = Event::new(
-                    STREET_ENTITY,
-                    vec![json!({
-                        "model": p.model as i64,
-                        "kind": kind.name(),
-                        "position": p.position,
-                    })],
-                )
-                .ok()?;
+                let mut body = json!({
+                    "model": p.model as i64,
+                    "kind": kind.name(),
+                    "position": p.position,
+                });
+                if kind == Kind::Vehicle {
+                    body["parked"] = json!(p.flags & status::PARKED != 0);
+                }
+                if let Some((_, seat)) = p.seat {
+                    body["seat"] = json!(seat);
+                }
+                let event = Event::new(STREET_ENTITY, vec![body]).ok()?;
                 Some((p.reference, event))
             })
             .collect()

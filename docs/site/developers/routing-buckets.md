@@ -84,7 +84,7 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 
 | Method | What it does |
 | --- | --- |
-| [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; off, the bucket's street cars and pedestrians leave the world at once. |
+| [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; off, the bucket's street cars and pedestrians leave the world at once, its players' games make no more, and each removes what its own streets had already made. Only the game's own street population goes: never a player, a car a player drives, or anything a resource or the server made. This holds whether the owner shares the streets or not. |
 | [`bucket:SetEntityLockdown(mode)`](ref:method/Bucket:SetEntityLockdown) | What its players' games may bring into the world. `'inactive'` (the default): cars they drive off in, and their streets' population. `'relaxed'`: their streets' population, but no car of their own. `'strict'`: neither; only what resources make. |
 | [`bucket:GetWeather()`](ref:method/Bucket:GetWeather) | Its weather's hash; nil while the game chooses its own weather. For bucket 0, the server's. |
 | [`bucket:SetWeather(weather)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once. **Not bucket 0.** |

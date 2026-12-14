@@ -1800,6 +1800,14 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         Streets.OnProposed(function(player, proposal)
             assert(proposal.kind == 'ped' or proposal.kind == 'vehicle')
             assert(proposal.position.z ~= nil)
+            -- A car says whether it is parked; someone in a car names the seat.
+            if proposal.kind == 'vehicle' then
+                assert(proposal.parked == (proposal.model == 0x5555))
+                assert(proposal.seat == nil)
+            else
+                assert(proposal.parked == nil)
+                assert(proposal.seat == (proposal.model == 0x4444 and 2 or nil))
+            end
             if proposal.model == 0x3333 and proposal.position.x > 100.0 then return false end
         end)
         "#,
@@ -1838,13 +1846,26 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
             ambient(2, 0x2222, 0.0),
             ambient(3, 0x3333, 50.0),
             ambient(4, 0x3333, 150.0),
+            romevi_session::packet::Ambient {
+                kind: romevi_session::entity::Kind::Vehicle.code(),
+                flags: romevi_session::entity::status::PARKED,
+                ..ambient(5, 0x5555, 20.0)
+            },
+            romevi_session::packet::Ambient {
+                kind: romevi_session::entity::Kind::Vehicle.code(),
+                ..ambient(6, 0x6666, 30.0)
+            },
+            romevi_session::packet::Ambient {
+                seat: Some((6, 2)),
+                ..ambient(7, 0x4444, 30.0)
+            },
         ],
     };
     host.players(vec![player(1)]);
     let events = server.shared.street_events(&asked);
     assert_eq!(
         events.iter().map(|(r, _)| *r).collect::<Vec<_>>(),
-        [2, 3, 4],
+        [2, 3, 4, 5, 6, 7],
         "a model refused already is not asked about"
     );
     let cancelled: Vec<u32> = events

@@ -66,6 +66,8 @@ fields = [
   { name = "model", type = "integer", doc = "Its 64-bit model key, as `entity.Model` and `Hash.Model(name)` give it." },
   { name = "kind", type = "string", doc = "`vehicle` or `ped`." },
   { name = "position", type = "number[]", doc = "`{x, y, z}`." },
+  { name = "parked", type = "boolean", doc = "A car only: nobody in it, its engine off and at rest." },
+  { name = "seat", type = "integer", doc = "Someone in a car of the same proposal only: the seat (-1 the driver's, 0 and up the passengers')." },
 ]
 see = ["ref:hook/Streets.OnProposed", "ref:function/Streets.SetModelAllowed"]
 

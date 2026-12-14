@@ -481,11 +481,14 @@ server shares them, so two players standing together see one crowd, not two.
   step). A game deletes what its own population makes in cells another game populates, and shows
   that game's instead.
 - **What is taken.** A game proposes what its population made in its own cells, within 150 m of
-  its player; the server takes it unless another of its kind is within 2 m (a double), the cell
+  its player: pedestrians, cars on the move, and parked and empty cars, each car with everyone in
+  its seats. The server takes it unless another of its kind is within 2 m (a double), the cell
   or the game is full, or the server holds 2048 of them already (half the world's entities, so
   resources keep room). How full: `street_cell_peds` (12) and `street_cell_vehicles` (8) a cell,
   scaled by `population_crowd` and `population_traffic`; `street_player_peds` (48) and
-  `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0
+  `street_player_vehicles` (32) for what one game simulates of them. People in a car count with
+  the car: the pedestrian limits count pedestrians on foot, so a full bus is taken whole, and
+  only the server's 2048 counts everyone. A parked car counts as a car. Both cell limits at 0
   (`set street_cell_peds 0` and `set street_cell_vehicles 0`) turn the sharing off everywhere,
   whatever a resource does to a routing bucket: each game's streets are its own.
 - **A routing bucket without population** (`bucket:SetPopulationEnabled(false)`) has empty
@@ -513,8 +516,9 @@ server shares them, so two players standing together see one crowd, not two.
   back; the refusal lasts while the resource runs (any resource refusing a model keeps it out).
   For a finer rule, register `Streets.OnProposed(fn)` and return `false`: it is asked for each
   pedestrian and car a game proposes, unless its model is refused already, with
-  `(player, proposal)`: `proposal.model`, `proposal.kind` (`'ped'` or `'vehicle'`) and
-  `proposal.position`. It runs for every proposal, so keep the handler short, and leave it out
+  `(player, proposal)`: `proposal.model`, `proposal.kind` (`'ped'` or `'vehicle'`),
+  `proposal.position`, `proposal.parked` (a car: nobody in it, its engine off, at rest) and
+  `proposal.seat` (someone in a car: -1 the driver's seat, 0 and up the passengers'). It runs for every proposal, so keep the handler short, and leave it out
   when the model list is enough: with no handler nothing is asked. A refused car takes its
   people with it, and a refused driver or passenger its car. The proposing game deletes what
   was refused, so nobody sees it.
@@ -555,6 +559,15 @@ does, each walking, proposing what "its population" made and reporting what it s
 | 32 | all within 100 m | 640 | 165 µs | 34 µs | 10.6 % | 2.2 % | 3.2 KB/s | 19.9 KB/s | 103 | 101 |
 | 64 | all within 100 m | 1280 | 159 µs | 30 µs | 20.3 % | 3.9 % | 2.8 KB/s | 21.8 KB/s | 108 | 107 |
 | 128 | all within 100 m | 2560 | 164 µs | 31 µs | 41.9 % | 8.0 % | 1.5 KB/s | 21.9 KB/s | 103 | 100 |
+| 8 | all within 100 m, car parks and full cars | 161 | 383 µs | 95 µs | 6.2 % | 1.5 % | 11.6 KB/s | 20.1 KB/s | 275 | 272 |
+| 32 | all within 100 m, car parks and full cars | 642 | 299 µs | 54 µs | 19.2 % | 3.5 % | 6.8 KB/s | 20.0 KB/s | 169 | 169 |
+| 64 | all within 100 m, car parks and full cars | 1281 | 293 µs | 52 µs | 37.5 % | 6.6 % | 6.6 KB/s | 21.8 KB/s | 169 | 164 |
+| 128 | all within 100 m, car parks and full cars | 2561 | 319 µs | 54 µs | 81.5 % | 13.9 % | 3.4 KB/s | 21.9 KB/s | 169 | 166 |
+
+The last four rows propose parked empty cars and cars with a driver and three passengers instead
+of pedestrians and single cars (measured on 2026-12-14): seated people make a crowd's streets
+fuller (a full bus counts as one car against the cell's limits), and a sync costs about half as
+much again; what a player receives stays near 22 KB/s.
 
 The time is measured inside the server's sync handler and includes waiting for the world's
 lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
@@ -571,9 +584,16 @@ the lock is let go, so the rest of a sync runs side by side on the CPU's cores.
 The console's `status` shows what syncs cost on your server, and how much of it is under the
 world's lock.
 
-**Not tried in the game.** How the game is asked for its own pedestrians and cars (it gives no
-list of them: a game looks around its player with `GET_CLOSEST_PED` and `GET_CLOSEST_VEHICLE`),
-whether that finds them all, and how the deletions in other players' cells look.
+**How a game finds its population.** A player's game reads its own lists of pedestrians and cars
+from memory four times a second, checks every entry against itself, and does nothing with a
+list that does not add up (its log says why, once). It deals only with what the game itself
+made for its streets: never a player, a stand-in, a copy of a shared entity, the player's own
+car, or anything a resource or the server made.
+
+**Not tried in the game yet.** All of it runs only in the game, and the game was not run while
+it was built: the reading of the lists, which entries are the game's own population, and how
+deleting in other players' cells and emptying a routing bucket look. The game's log
+(`framework.log`) writes a `census:` line a minute that shows whether the reading is right.
 
 ### Routing buckets
 

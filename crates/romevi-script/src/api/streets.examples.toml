@@ -31,9 +31,11 @@ end)
 '''
 
 [["ref:hook/Streets.OnProposed"]]
-title = "Refuse every pedestrian the streets propose"
+title = "Keep parked cars and pedestrians on foot out of the shared streets"
 lua = '''
 Streets.OnProposed(function(player, proposal)
-    if proposal.kind == 'ped' then return false end
+    if proposal.parked then return false end
+    if proposal.kind == 'ped' and proposal.seat == nil then return false end
+    if proposal.seat == -1 then print(player.Name, 'proposes a driver') end
 end)
 '''

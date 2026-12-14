@@ -178,7 +178,13 @@ Each game writes `framework.log`, in the game build's folder under `framework\ho
 - in-game functions' `print` output and errors;
 - page script errors, and sites a page was refused;
 - natives refused for a bad argument, naming the native, the parameter and the resource, and
-  natives that were not made because the game does not have the entity they name.
+  natives that were not made because the game does not have the entity they name;
+- why the game ended, when a native failed while it held the game's native lock (the resource and
+  the native are named; the server's console shows the player leaving with the same reason);
+- a `census:` line a minute while in the world: how many pedestrians and cars the game has, as
+  read from its memory for the shared streets, and `census check:` lines comparing that reading
+  with what the game's natives say. A line that says `DISAGREE`, `MISSES` or `not trusted` is
+  worth reporting.
 
 An in-game function's failure is also printed on the server console with your file and line, and
 rejects its task, so you rarely need the player's log for that.

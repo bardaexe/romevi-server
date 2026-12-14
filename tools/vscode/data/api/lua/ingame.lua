@@ -139,6 +139,8 @@
 ---@field model integer The model's 64-bit key.
 ---@field kind 'vehicle'|'ped'
 ---@field position Vector3 Where it is.
+---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
+---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal

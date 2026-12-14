@@ -224,24 +224,45 @@ hiding pickups.
 
 ## Shared streets
 
-Phase 5 (`romevi-client/src/streets.rs`; the server's `streets.rs`). The game's own population
-fills the streets, and the server shares it: two players together see one crowd.
+Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/pools.rs`; the server's
+`streets.rs`). The game's own population fills the streets, and the server shares it: two
+players together see one crowd.
 
+- **Settings.** `street_cell_peds 0` with `street_cell_vehicles 0` turns sharing off, whatever a
+  routing bucket says: each game's population is its own. A routing bucket whose population a
+  resource turned off is empty: its games are told so (`empty`), set every density to 0, and
+  sweep away what their own population made.
 - **Cells.** The server tells each game the 128 m cells it populates (`romevi:streets`
-  `{on, size, cells, peds, vehicles}`), whenever they change. Until it does, or with `on` false,
-  the game's population is its own.
-- **Finding the population.** The game gives no list of its pedestrians and cars: every 250 ms
-  the game looks at 4 points of a ring around its player (31 points out to 120 m) for the
-  nearest pedestrian and car (`GET_CLOSEST_PED`, `GET_CLOSEST_VEHICLE`), skipping the player,
-  players, mission entities (every copy is one) and what it already proposed or kept.
+  `{on, empty, size, cells, peds, vehicles}`), whenever they change. Until it does, or with `on`
+  false, the game's population is its own.
+- **Finding the population.** Every 250 ms the framework reads the game's vehicle and ped pools
+  directly (the census: guarded reads, no native, no game lock). Each entity's kind byte and own
+  handle are checked against its slot, and the census is refused, and logged once, when the
+  slots marked live differ from the pool's count, when the count changed while read, or when most
+  slots fail their checks. Only the game's ambient population is dealt with: population types 2
+  to 5, two censuses in a row, never the player's ped, car or last car, the cars the player
+  kept, any copy or stand-in (by address), nor what `IS_ENTITY_A_MISSION_ENTITY` says a script
+  owns. An entity's script value is made the way the game's natives make one, under the native
+  lock, and kept only when it names the same entity back. Nothing probes the world with
+  `GET_CLOSEST_*`.
 - **Proposals.** What is in the game's own cells, within 140 m, is proposed (`street.propose`,
-  at most 32 a packet): kind, model, place, rotation, velocity, health; a car with its driver
-  (`GET_PED_IN_VEHICLE_SEAT`), the driver naming the car's reference. What is in another
-  game's cell is deleted (its copy stands for it). `romevi:street` `{accepted: [[reference,
-  entity]], refused: [[reference, code]]}` answers: an accepted one becomes the copy of the
-  shared entity once the views list it (`vehicles::adopt`, `peds::adopt`, before the frame's
-  copies are made); one refused as a double (12), as another game's (11), over the limits (5)
-  or by a resource (4) is deleted; one refused otherwise stays the game's own and is not proposed for 30 s.
+  at most 32 a packet, nearest first): kind, model, place, rotation, velocity, health. Parked and
+  empty cars are proposed like any other; a car with nobody in it, its engine off and at rest
+  carries `status::PARKED`, which the game that simulates it keeps while that holds. A car comes
+  with every seat's occupant (`GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS`, `GET_PED_IN_VEHICLE_SEAT`
+  per seat, each occupant found in the census), each naming the car's reference and its seat; a
+  car someone not of the population sits in is left alone. What is in another game's cell is
+  deleted (its copy stands for it). `romevi:street` `{accepted: [[reference, entity]], refused:
+  [[reference, code]]}` answers: an accepted one becomes the copy of the shared entity once the
+  views list it (`vehicles::adopt`, `peds::adopt`, before the frame's copies are made); one
+  refused as a double (12), as another game's (11), over the limits (5) or by a resource (4) is
+  deleted; one refused otherwise stays the game's own and is not proposed for 30 s. Someone in a
+  car is refused as the car was. What the census no longer finds is forgotten.
+- **Limits.** Someone in a car counts with the car: a cell's and a game's pedestrian limits
+  count pedestrians on foot only; the server's limit (half the world's entities) counts all.
+- **Deleting.** Every deletion is checked at a census a second later: one still there is made
+  the framework's (`SET_ENTITY_AS_MISSION_ENTITY`) and deleted again; one still there after that
+  is left alone. The log counts each outcome.
 - **Spread.** Where players stand together, the server hands street entities from the game
   that proposed them to the others of the crowd, to even out what each simulates; a game takes
   one up as it takes any hand-over (a new generation naming it the simulator).
@@ -249,11 +270,19 @@ fills the streets, and the server shares it: two players together see one crowd.
   A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
   generation; a pedestrian it simulates gets the server's task, wander.
 
-Not tried in the game yet: any of it. In particular `GET_CLOSEST_PED`'s and
-`GET_CLOSEST_VEHICLE`'s arguments in this build (their flags and the model key), whether they
-ever give back mission entities or the dead, how many of the game's population the probing finds,
-how deleting pedestrians in other players' cells looks, adopting the game's own ped or car as a
-copy (mission entity, invincible when not simulated), and the drivers' wander.
+Verified without the game: the pool, entity, seat-component and native-lock layouts by
+disassembly of the supported build (`GAME.md`, "The entity pools and seats" and "The native
+lock"); the census's self-checks, the seat lookup and the lock rule by unit tests over fake
+memory; the server's handling of settings, empty buckets, every seat, parked cars and limits by
+its tests, and its cost with car parks and full cars by the load test.
+
+To be confirmed in the game: the `census:` diagnostic in `framework.log` (pool counts, the
+population types the game uses, seat components, memory against `GET_ENTITY_COORDS` and
+`GET_PED_IN_VEHICLE_SEAT`); that types 2 to 5 are the population and nothing a script made; that
+the ped pool the seats name is the pool table's; whether a plain `DELETE_ENTITY` removes the
+game's own (the log's counts); how deleting in other players' cells and sweeping an empty
+bucket look; adopting the game's own ped or car as a copy; the drivers' wander; and how many
+script values the game can hold for its population.
 
 ## Fights
 

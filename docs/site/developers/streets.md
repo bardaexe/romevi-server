@@ -14,8 +14,11 @@ one crowd, not two. The owner sets how busy the streets are in `server.cfg`; a r
 what may come in with the [`Streets`](ref:class/Streets) group and, per routing bucket, with
 [`Bucket`](ref:class/Bucket).
 
-How the game is asked for its pedestrians and cars, and how the deletions look, have not been
-tried in the game yet.
+Each player's game reads its own lists of pedestrians and cars from memory, checks every entry,
+and does nothing with a list that does not add up. It only ever deals with what the game made for
+its streets: never a player, a copy of a shared entity, the player's own car, or anything a
+resource or the server made. This has **not been tried in the game yet**: the reading, which
+entries count as the game's own, and how the deletions look.
 
 ## How it works
 
@@ -25,7 +28,10 @@ tried in the game yet.
 - A game **proposes** what its population made in its own cells. The server takes it unless it
   is a double, the cell or the game is full, the server holds 2048 street entities already (half
   of the world's 4096, so resources keep room), or a resource refuses it.
-- Cars come with their drivers.
+- Cars come with everyone in their seats: the driver and every passenger. Parked and empty cars
+  are shared too.
+- People in a car count with the car: a cell's and a game's pedestrian limits count pedestrians
+  on foot, so a full bus is taken whole. Only the server's 2048 counts everyone.
 - One of them leaves the world 5 seconds after no player is within 250 m (pedestrians) or 300 m
   (cars). A dead pedestrian or a wreck stays for
   [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds).
@@ -89,6 +95,16 @@ end)
   | `model` | The model's 64-bit key: compare it with `Hash.Model(name)`. |
   | `kind` | `'vehicle'` or `'ped'`. |
   | `position` | Where it is: a `Vector3`. |
+  | `parked` | For a car: `true` when nobody is in it, its engine is off and it is at rest. `nil` for a pedestrian. |
+  | `seat` | For someone in a car of the same proposal: the seat, `-1` the driver's and `0` and up the passengers'. `nil` on foot, and for a car. |
+
+  ```lua
+  Streets.OnProposed(function(player, proposal)
+      if proposal.parked then return false end
+      if proposal.seat == -1 then print(player.Name, 'brings a driver') end
+  end)
+  ```
+
 
 - It is asked for each pedestrian and car a game proposes, unless its model is kept out already.
 - **A car kept out takes its driver and passengers with it, and a driver or passenger kept out
@@ -107,7 +123,7 @@ A routing bucket can turn its streets off, or keep its players' games from bring
 
 | Method | Meaning |
 | --- | --- |
-| [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; turned off, the cars and pedestrians of its streets leave the world at once. |
+| [`bucket:SetPopulationEnabled(enabled)`](ref:method/Bucket:SetPopulationEnabled) | Whether its players' streets have the game's own traffic and pedestrians. On in every bucket until a resource turns it off; turned off, the cars and pedestrians of its streets leave the world at once, its players' games make none, and each removes what its own streets had made. Nothing a resource or the server made is removed. |
 | [`bucket:SetEntityLockdown(mode)`](ref:method/Bucket:SetEntityLockdown) | What its players' games may bring into the world: `'inactive'` (the default) cars they drive off in and their streets' population; `'relaxed'` their streets' population but no car of their own; `'strict'` neither, only what resources make. A bucket in `'strict'` lockdown takes no proposal. |
 
 ```lua
@@ -137,7 +153,9 @@ value the server uses:
 | [`street_player_vehicles`](ref:setting/street_player_vehicles) | How many cars one player's game simulates at most. | 32 |
 | [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) | How long a dead pedestrian or a street wreck stays; 0 for ever. | 60 |
 
-With both cell limits at 0 the streets are not shared: each game's streets are its own.
+With both cell limits at 0 the streets are not shared: each game's streets are its own, whatever
+a resource does to a routing bucket. A routing bucket with its population off still has empty
+streets.
 
 ```lua
 Command.Register('density', function()

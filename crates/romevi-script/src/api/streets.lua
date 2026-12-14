@@ -30,5 +30,10 @@ Streets:Hook('OnProposed', { asks = true, from = function(id, proposal)
     if type(at) == 'table' and type(at[1]) == 'number' then
         position = api.Vector(3, at[1], at[2], at[3])
     end
-    return player, { model = proposal.model, kind = proposal.kind, position = position }
+    local seat = proposal.seat
+    if math.type(seat) ~= 'integer' then seat = nil end
+    local parked
+    if proposal.kind == 'vehicle' then parked = proposal.parked == true end
+    return player, { model = proposal.model, kind = proposal.kind, position = position,
+        parked = parked, seat = seat }
 end })

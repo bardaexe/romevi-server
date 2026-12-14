@@ -130,12 +130,21 @@ within a few seconds.
 
 **Shared streets.** Every player sees the same pedestrians and traffic. The players' own
 games make them, at your densities, and the server shares them, so two players standing
-together see one crowd, not two. The cell limits are scaled by `population_crowd` and
-`population_traffic`. Setting **both** cell limits to 0 turns sharing off: each game's
-streets are its own again. The server holds at most 2048 street entities in all, half of the
-world's 4096, so resources keep room.
+together see one crowd, not two. Moving cars, parked cars and everyone sitting in a car are
+shared. The cell limits are scaled by `population_crowd` and `population_traffic`. People in a
+car count with the car, not against the pedestrian limits. Setting **both** cell limits to 0
+turns sharing off: each game's streets are its own again, whatever a resource does to a routing
+bucket. The server holds at most 2048 street entities in all, half of the world's 4096, so
+resources keep room.
 
-The shared streets have **not been tried in the game yet**.
+A routing bucket a resource turned the population off in has empty streets either way: its
+players' games make no pedestrians or traffic and remove what their own streets had made, and
+nothing a resource or the server made.
+
+The shared streets have **not been tried in the game yet**. Each player's game reads its own
+pedestrians and cars from memory and checks what it reads; its log (`framework.log`, in the
+game build's folder under `framework\home\`) writes a `census:` line once a minute that shows whether the reading is
+right.
 
 What it costs, measured on loopback with simulated players (one desktop CPU core counted; the
 work is spread over the CPU's cores):
@@ -147,6 +156,8 @@ work is spread over the CPU's cores):
 | 64 | groups of 4 | 22.8 % | 17.1 KB/s |
 | 128 | groups of 4 | 39.0 % | 14.4 KB/s |
 | 128 | all within 100 m | 41.9 % | 21.9 KB/s |
+| 32 | all within 100 m, car parks and full cars | 19.2 % | 20.0 KB/s |
+| 128 | all within 100 m, car parks and full cars | 81.5 % | 21.9 KB/s |
 
 What one player receives levels off near 22 KB/s however many are near. The console's
 `status` shows what synchronisation costs on your own server, and how much of it holds the

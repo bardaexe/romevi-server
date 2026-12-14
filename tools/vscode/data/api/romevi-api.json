@@ -8391,13 +8391,13 @@
           ],
           "asks": true,
           "summary": "A player's game proposes a pedestrian or a car of the streets.",
-          "description": "Return `false` to keep it out. The proposal is put to resources only while one has a handler. A\ncar kept out takes its driver and passengers with it.",
+          "description": "Return `false` to keep it out. The proposal is put to resources only while one has a handler. A\ncar kept out takes its driver and passengers with it, and someone kept out of a car takes the\ncar. Parked and empty cars are proposed too, and every seat's occupant.",
           "since": null,
           "see": [],
           "examples": [
             {
-              "title": "Refuse every pedestrian the streets propose",
-              "lua": "Streets.OnProposed(function(player, proposal)\n    if proposal.kind == 'ped' then return false end\nend)\n"
+              "title": "Keep parked cars and pedestrians on foot out of the shared streets",
+              "lua": "Streets.OnProposed(function(player, proposal)\n    if proposal.parked then return false end\n    if proposal.kind == 'ped' and proposal.seat == nil then return false end\n    if proposal.seat == -1 then print(player.Name, 'proposes a driver') end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/streets.api.toml"
@@ -12127,6 +12127,18 @@
           "type": "Vector3",
           "optional": false,
           "doc": "Where it is."
+        },
+        {
+          "name": "parked",
+          "type": "boolean?",
+          "optional": false,
+          "doc": "For a car: nobody in it, its engine off and at rest. Nil for a pedestrian."
+        },
+        {
+          "name": "seat",
+          "type": "integer?",
+          "optional": false,
+          "doc": "For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car."
         }
       ],
       "since": null,
@@ -13480,6 +13492,18 @@
           "type": "number[]",
           "optional": false,
           "doc": "`{x, y, z}`."
+        },
+        {
+          "name": "parked",
+          "type": "boolean",
+          "optional": false,
+          "doc": "A car only: nobody in it, its engine off and at rest."
+        },
+        {
+          "name": "seat",
+          "type": "integer",
+          "optional": false,
+          "doc": "Someone in a car of the same proposal only: the seat (-1 the driver's, 0 and up the passengers')."
         }
       ],
       "since": null,

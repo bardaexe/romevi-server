@@ -260,6 +260,162 @@ fn traffic_comes_with_its_driver_and_a_player_takes_it() {
     );
 }
 
+/// Every seat's occupant comes with its car; people in cars count with the car, not against a
+/// cell's or a game's pedestrians (only the server's own limit); a seat the protocol does not
+/// have, or one taken, is refused.
+#[test]
+fn every_seat_comes_with_its_car_and_counts_with_it() {
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    registry.maintain(Instant::now(), &[at(1, 10.0, 10.0)], lifetimes());
+    let here = Some([10.0, 10.0, 0.0]);
+    // A bus full: the driver and fifteen passengers, more than the cell's 4 pedestrians and the
+    // game's 6.
+    let mut proposal = vec![car(1, 20.0, 20.0)];
+    for seat in DRIVER..MAX_SEAT {
+        proposal.push(Ambient {
+            seat: Some((1, seat)),
+            ..ped(100 + (seat + 1) as u32, 20.0, 20.0)
+        });
+    }
+    let answers = settle(&mut registry, one, here, &proposal, LIMITS);
+    assert!(
+        answers.iter().all(|a| matches!(a, Answer::Accepted(..))),
+        "{answers:?}"
+    );
+    let Answer::Accepted(_, bus) = answers[0] else {
+        panic!("{answers:?}");
+    };
+    for answer in &answers[1..] {
+        let Answer::Accepted(reference, ped) = answer else {
+            unreachable!()
+        };
+        let seat = (*reference - 100) as i8 - 1;
+        assert_eq!(registry.seat_of(entities::holder(*ped)), Some((bus, seat)));
+    }
+    // The cell's pedestrians on foot are still none: four walk in.
+    let walkers: Vec<Ambient> = (0..5)
+        .map(|i| ped(200 + i, 30.0 + 5.0 * i as f32, 30.0))
+        .collect();
+    let answers = settle(&mut registry, one, here, &walkers, LIMITS);
+    assert_eq!(
+        answers.last(),
+        Some(&Answer::Refused(204, Refusal::Limit)),
+        "{answers:?}"
+    );
+    assert_eq!(
+        answers
+            .iter()
+            .filter(|a| matches!(a, Answer::Accepted(..)))
+            .count(),
+        4
+    );
+    // A seat past the last, and a seat taken.
+    let answers = settle(
+        &mut registry,
+        one,
+        here,
+        &[
+            car(1, -20.0, 20.0),
+            Ambient {
+                seat: Some((1, MAX_SEAT + 1)),
+                ..ped(2, -20.0, 20.0)
+            },
+            Ambient {
+                seat: Some((1, 0)),
+                ..ped(3, -20.0, 20.0)
+            },
+            Ambient {
+                seat: Some((1, 0)),
+                ..ped(4, -20.0, 20.0)
+            },
+        ],
+        LIMITS,
+    );
+    assert_eq!(answers[1], Answer::Refused(2, Refusal::Seat));
+    assert!(matches!(answers[2], Answer::Accepted(3, _)));
+    assert_eq!(answers[3], Answer::Refused(4, Refusal::Taken));
+}
+
+/// Someone in a car that was refused is refused as the car was: the game deletes them together,
+/// or keeps them together.
+#[test]
+fn people_in_a_refused_car_are_refused_as_it_was() {
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    let players = [at(1, 10.0, 10.0), at(2, 300.0, 10.0)];
+    registry.maintain(Instant::now(), &players, lifetimes());
+    let here = Some([10.0, 10.0, 0.0]);
+    let answers = settle(
+        &mut registry,
+        one,
+        here,
+        &[
+            // Too far, and in player 2's cell.
+            car(1, 10.0, 200.0),
+            Ambient {
+                seat: Some((1, DRIVER)),
+                ..ped(2, 10.0, 200.0)
+            },
+            car(3, 150.0, 20.0),
+            Ambient {
+                seat: Some((3, 1)),
+                ..ped(4, 150.0, 20.0)
+            },
+        ],
+        LIMITS,
+    );
+    assert_eq!(
+        answers,
+        [
+            Answer::Refused(1, Refusal::TooFar),
+            Answer::Refused(3, Refusal::NotYours),
+            Answer::Refused(2, Refusal::TooFar),
+            Answer::Refused(4, Refusal::NotYours),
+        ]
+    );
+}
+
+/// A parked car is proposed like any other, empty, and keeps its flag; a flag the protocol does
+/// not know is dropped.
+#[test]
+fn a_parked_car_is_taken_empty_and_stays_parked() {
+    use romevi_session::entity::status;
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    registry.maintain(Instant::now(), &[at(1, 10.0, 10.0)], lifetimes());
+    let parked = Ambient {
+        flags: status::PARKED | 0x8000,
+        ..car(1, 20.0, 20.0)
+    };
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[parked, car(2, 40.0, 20.0)],
+        LIMITS,
+    );
+    let [Answer::Accepted(1, parked), Answer::Accepted(2, moving)] = answers[..] else {
+        panic!("{answers:?}");
+    };
+    let flags = |id| registry.get(id).unwrap().body.unpack().unwrap().flags;
+    assert_eq!(flags(parked), status::PARKED);
+    assert_eq!(flags(moving), 0);
+    assert!(registry.get(parked).unwrap().seats.is_empty());
+    // Parked cars count against the cell's cars like any other: the cell holds 2.
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[Ambient {
+            flags: status::PARKED,
+            ..car(3, 60.0, 20.0)
+        }],
+        LIMITS,
+    );
+    assert_eq!(answers, [Answer::Refused(3, Refusal::Limit)]);
+}
+
 #[test]
 fn the_streets_own_go_when_nobody_is_near_quietly() {
     let mut registry = Registry::default();

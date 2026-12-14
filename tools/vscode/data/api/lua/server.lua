@@ -139,6 +139,8 @@
 ---@field model integer The model's 64-bit key.
 ---@field kind 'vehicle'|'ped'
 ---@field position Vector3 Where it is.
+---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
+---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal
@@ -3727,12 +3729,15 @@ function Streets.SetModelAllowed(model, allowed) end
 ---A player's game proposes a pedestrian or a car of the streets.
 ---
 ---Return `false` to keep it out. The proposal is put to resources only while one has a handler. A
----car kept out takes its driver and passengers with it.
+---car kept out takes its driver and passengers with it, and someone kept out of a car takes the
+---car. Parked and empty cars are proposed too, and every seat's occupant.
 ---
----**Refuse every pedestrian the streets propose**
+---**Keep parked cars and pedestrians on foot out of the shared streets**
 ---```lua
 ---Streets.OnProposed(function(player, proposal)
----    if proposal.kind == 'ped' then return false end
+---    if proposal.parked then return false end
+---    if proposal.kind == 'ped' and proposal.seat == nil then return false end
+---    if proposal.seat == -1 then print(player.Name, 'proposes a driver') end
 ---end)
 ---```
 ---@param fn fun(player: Player, proposal: StreetProposal): boolean? The handler: return false to refuse.
