@@ -267,8 +267,8 @@ pub enum ToServer {
     /// add its burn damage on top.
     #[serde(rename = "game.hooks")]
     Hooks { on: bool },
-    /// The game is ending itself, and why: its memory for natives ran out while `resource`
-    /// ran `native` (both when known). Sent once, if the connection allows, before the game
+    /// The game is ending itself, and why: its memory for natives ran out, or a native faulted
+    /// holding the game's native lock, while `resource` ran `native` (both when known). Sent once, if the connection allows, before the game
     /// leaves the server and closes.
     #[serde(rename = "game.ended")]
     Ended {

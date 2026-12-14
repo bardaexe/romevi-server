@@ -254,6 +254,14 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     }
 }
 
+/// The cars of the player's own this game keeps: never proposed, never removed.
+pub(crate) fn kept() -> Vec<u128> {
+    VEHICLES
+        .lock()
+        .map(|vehicles| vehicles.kept.iter().copied().collect())
+        .unwrap_or_default()
+}
+
 /// Where `player`'s stand-in sits, when it sits in a copy of a shared vehicle.
 pub(crate) fn rider(player: PlayerId) -> Option<(u128, i8)> {
     VEHICLES.lock().ok()?.riders.get(&player).copied()
@@ -265,8 +273,9 @@ fn guid(entity: &Value) -> Option<u128> {
         .filter(|guid| *guid != 0)
 }
 
-/// A vehicle's state as the game has it.
-fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
+/// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
+/// a parked car stays parked while nobody drives it, its engine is off and it is at rest.
+pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     let position = game.vector("GET_ENTITY_COORDS", &[vehicle.clone(), json!(true)])?;
     let rotation = game
         .vector("GET_ENTITY_ROTATION", &[vehicle.clone(), json!(2)])
@@ -295,6 +304,9 @@ fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     if engine <= -4000.0 {
         flags |= status::DESTROYED;
     }
+    if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
+        flags |= status::PARKED;
+    }
     let state = State {
         position,
         rotation,
@@ -304,6 +316,21 @@ fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
         flags,
     };
     state.valid().then_some(state)
+}
+
+/// The most a parked car moves, in metres a second.
+const AT_REST: f32 = 0.5;
+
+/// Whether a car is parked: its engine off (`flags` as read), at rest, and nobody at the wheel.
+pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3]) -> bool {
+    flags & status::ENGINE == 0
+        && velocity.iter().map(|v| v * v).sum::<f32>().sqrt() < AT_REST
+        && game
+            .entity(
+                "GET_PED_IN_VEHICLE_SEAT",
+                &[vehicle.clone(), json!(romevi_session::DRIVER)],
+            )
+            .is_none()
 }
 
 /// Put a copy where the server has it.

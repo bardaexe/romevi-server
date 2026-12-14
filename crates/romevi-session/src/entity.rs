@@ -368,8 +368,11 @@ pub mod status {
     pub const SIREN: u16 = 1 << 2;
     /// Wrecked: it does not drive any more.
     pub const DESTROYED: u16 = 1 << 3;
+    /// Parked: nobody in it, the engine off, at rest. Set by the game that proposed it from the
+    /// streets, and kept by the game that simulates it while that holds.
+    pub const PARKED: u16 = 1 << 4;
     /// Every flag this protocol knows; others are dropped when a body is read.
-    pub const KNOWN: u16 = (1 << 4) - 1;
+    pub const KNOWN: u16 = (1 << 5) - 1;
 }
 
 /// The farthest from the map's centre a coordinate may be.
@@ -603,7 +606,7 @@ mod tests {
             velocity: [20.0, -3.33, 0.0],
             engine: 999.6,
             body: 512.2,
-            flags: status::ENGINE | status::LIGHTS | 0x8000,
+            flags: status::ENGINE | status::LIGHTS | status::PARKED | 0x8000,
         };
         let packed = PackedBody::pack(&body).unwrap();
         let back = packed.unpack().unwrap();
@@ -611,7 +614,7 @@ mod tests {
         assert!((back.rotation[2] - 179.99).abs() < 0.01);
         assert!((back.velocity[1] + 3.33).abs() < 0.01);
         assert_eq!((back.engine, back.body), (1000.0, 512.0));
-        assert_eq!(back.flags, status::ENGINE | status::LIGHTS);
+        assert_eq!(back.flags, status::ENGINE | status::LIGHTS | status::PARKED);
         assert_eq!(PackedBody::pack(&back).unwrap(), packed);
         for bad in [
             Body {
