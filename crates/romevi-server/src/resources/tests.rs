@@ -2538,10 +2538,13 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
         local Clock = InGameFunction(function(hour) while true do Thread.Wait(1000) end end)
         local Effects = InGameFunction(function(accuracy) return accuracy * 2 end)
         Key.OnPressed('F5', function(player) end)
-        Player.OnJoining(function(player)
+        local function join(player)
             Clock:Run(player, 12)
             player:Spawn(Vector3(1.0, 2.0, 10.0), 0.0)
-        end)
+        end
+        Player.OnJoining(join)
+        -- Started again with players in (a refresh): those already here.
+        for _, player in ipairs(Player.All()) do join(player) end
         Player.OnSpawned(function(player)
             Effects:Run(player, 21):Then(function(doubled)
                 seen('effects', true, doubled)

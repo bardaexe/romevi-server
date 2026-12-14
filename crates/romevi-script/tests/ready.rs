@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 fn bundle(script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {

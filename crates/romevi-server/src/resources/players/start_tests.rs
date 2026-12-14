@@ -35,7 +35,7 @@ impl Fixture {
         ));
         let root = path.join("late");
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(root.join("server.lua"), SCRIPT).unwrap();
         Self(path)
     }
