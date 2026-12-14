@@ -1,11 +1,10 @@
 //! Named audio/network/speech workers with bounded queues; the title thread never waits.
 use crate::{
     VoiceError,
-    client::{Client, VoiceIdentity},
+    client::{Channel, Client},
     control,
 };
 use std::{
-    net::SocketAddr,
     path::PathBuf,
     sync::{
         Arc,
@@ -21,8 +20,10 @@ mod conversation;
 mod playback;
 
 pub struct Config {
-    pub address: SocketAddr,
-    pub identity: VoiceIdentity,
+    /// A new stream of the game's connection to the server, for the voice channel.
+    pub channel: Box<dyn Channel>,
+    /// The session protocol's version (`romevi_session::VERSION`).
+    pub version: String,
     pub speech_home: PathBuf,
     pub task_file: PathBuf,
     pub companion: u64,
@@ -97,7 +98,7 @@ pub fn start(config: Config) -> Result<Handle, VoiceError> {
     thread::Builder::new()
         .name("romevi-voice-network".into())
         .spawn(move || {
-            let mut client = match Client::attach(config.address, config.identity) {
+            let mut client = match Client::attach_over(config.channel, &config.version) {
                 Ok(client) => client,
                 Err(error) => {
                     report(format!(

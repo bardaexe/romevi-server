@@ -1,5 +1,6 @@
-//! The server's handlers over a byte stream that is not a socket (`romevi_session::memory`):
-//! every conversation is a stream whose first line says what it is, whatever carries it.
+//! The server's handlers over a byte stream that is not a QUIC stream (`romevi_session::memory`):
+//! every conversation is a stream whose first line says what it is, whatever carries it. The
+//! streams of one [`Link`] are those of one connection.
 use super::*;
 use romevi_session::{
     datagram::{self, MOTION, Packet},
@@ -8,8 +9,6 @@ use romevi_session::{
     parse_snapshot,
     state::Sync,
 };
-
-const HOME: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
 
 fn server() -> Server {
     Server::bind(ServerOptions {
@@ -20,16 +19,22 @@ fn server() -> Server {
     .unwrap()
 }
 
-/// A new in-memory stream to the server, served as a connection from this PC is.
-fn open_raw(server: &Server) -> (Pipe, thread::JoinHandle<Result<(), Error>>) {
+/// A connection made of in-memory streams.
+fn connection() -> Arc<Link> {
+    Arc::new(Link::new(None))
+}
+
+/// A new in-memory stream of `link` to the server.
+fn open_raw(server: &Server, link: &Arc<Link>) -> (Pipe, thread::JoinHandle<Result<(), Error>>) {
     let (ours, theirs) = memory::pipe();
     let shared = Arc::clone(&server.shared);
-    let side = thread::spawn(move || shared.serve_wire(Wire::over(theirs)?, HOME));
+    let link = Arc::clone(link);
+    let side = thread::spawn(move || shared.serve_wire(Wire::over(theirs)?, &link));
     (ours, side)
 }
 
-fn open(server: &Server) -> (Wire<Pipe>, thread::JoinHandle<Result<(), Error>>) {
-    let (ours, side) = open_raw(server);
+fn open(server: &Server, link: &Arc<Link>) -> (Wire<Pipe>, thread::JoinHandle<Result<(), Error>>) {
+    let (ours, side) = open_raw(server, link);
     (Wire::over(ours).unwrap(), side)
 }
 
@@ -50,7 +55,8 @@ fn ended_quietly(side: thread::JoinHandle<Result<(), Error>>) {
 #[test]
 fn a_look_at_the_server_works_over_any_stream() {
     let server = server();
-    let (mut wire, side) = open(&server);
+    let link = connection();
+    let (mut wire, side) = open(&server, &link);
     wire.write("PUBLIC 1").unwrap();
     let answer = wire.read().unwrap();
     let info: Info = discovery::decode(answer.strip_prefix("SERVER 1 ").unwrap()).unwrap();
@@ -58,7 +64,7 @@ fn a_look_at_the_server_works_over_any_stream() {
     assert_eq!((info.protocol.as_str(), info.capacity), (VERSION, 4));
     side.join().unwrap().unwrap();
 
-    let (mut wire, side) = open(&server);
+    let (mut wire, side) = open(&server, &link);
     wire.write(&format!("INSPECT {VERSION} -")).unwrap();
     assert!(
         parse_snapshot(&wire.read().unwrap())
@@ -68,7 +74,7 @@ fn a_look_at_the_server_works_over_any_stream() {
     );
     side.join().unwrap().unwrap();
 
-    let (mut wire, side) = open(&server);
+    let (mut wire, side) = open(&server, &link);
     wire.write("INSPECT 1 -").unwrap();
     assert_eq!(wire.read().unwrap(), "ERROR version");
     side.join().unwrap().unwrap();
@@ -77,7 +83,14 @@ fn a_look_at_the_server_works_over_any_stream() {
 #[test]
 fn a_game_plays_over_in_memory_streams() {
     let server = server();
-    let (mut session, side) = open(&server);
+    let link = connection();
+    // A push stream before the seat: nothing to listen for.
+    let (mut push, pushing) = open(&server, &link);
+    push.write(&format!("LISTEN {VERSION}")).unwrap();
+    assert_eq!(push.read().unwrap(), "ERROR key");
+    pushing.join().unwrap().unwrap();
+
+    let (mut session, side) = open(&server, &link);
     session
         .write(&format!("JOIN {VERSION} {PLAYER_ROLE} alpha -"))
         .unwrap();
@@ -91,8 +104,30 @@ fn a_game_plays_over_in_memory_streams() {
         .write(&format!("LOADED {} {FREE_ROAM}", roster.world_epoch))
         .unwrap();
     assert_eq!(session.read().unwrap(), "OK");
+    // Motion is not a frame any more (datagrams carry it), nor are the old upkeep frames.
+    for gone in ["SYNC 1", "DATAGRAM", "KEEPALIVE"] {
+        session.write(gone).unwrap();
+        assert!(session.read().unwrap().starts_with("ERROR "), "{gone}");
+    }
 
-    // A sync and its view: raw bytes after a frame, both ways.
+    // A second control stream on the same connection is refused.
+    let (mut second, seconding) = open(&server, &link);
+    second
+        .write(&format!("JOIN {VERSION} {PLAYER_ROLE} beta -"))
+        .unwrap();
+    assert_eq!(second.read().unwrap(), "ERROR bad-frame");
+    seconding.join().unwrap().unwrap();
+
+    // The push stream, on a stream of its own: the seat is the connection's.
+    let (mut push, pushing) = open(&server, &link);
+    push.write(&format!("LISTEN {VERSION} {token}")).unwrap();
+    assert_eq!(push.read().unwrap(), "ERROR bad-frame");
+    pushing.join().unwrap().unwrap();
+    let (mut push, pushing) = open(&server, &link);
+    push.write(&format!("LISTEN {VERSION}")).unwrap();
+    assert_eq!(push.read().unwrap(), "LISTENING");
+
+    // A sync and its view, as datagrams of the seat's connection.
     let sync = Sync {
         epoch: roster.world_epoch,
         sequence: 1,
@@ -102,57 +137,40 @@ fn a_game_plays_over_in_memory_streams() {
         reports: Vec::new(),
     }
     .encode(None);
-    session
-        .write_with_bytes(&format!("SYNC {}", sync.len()), &sync)
-        .unwrap();
-    let view = session.read().unwrap();
-    let length: usize = view.strip_prefix("VIEW ").unwrap().parse().unwrap();
-    assert!(!session.read_bytes(length).unwrap().is_empty());
-
-    // The push stream, on a stream of its own.
-    let (mut push, pushing) = open(&server);
-    push.write(&format!("LISTEN {VERSION} {token}")).unwrap();
-    assert_eq!(push.read().unwrap(), "LISTENING");
-
-    // The seat's datagrams must come from where its session stream came from.
     let datagram = |sequence| {
-        datagram::encode(
-            &Packet {
-                lane: MOTION,
-                response: false,
-                player: id,
-                sequence,
-                part: 0,
-                count: 1,
-                payload: &sync,
-            },
-            &datagram::key(&token),
-        )
+        datagram::encode(&Packet {
+            lane: MOTION,
+            response: false,
+            sequence,
+            part: 0,
+            count: 1,
+            payload: &sync,
+        })
         .unwrap()
     };
+    let member = Requester {
+        id: PlayerId::new(id),
+        connection: server.shared.lobby.lock().unwrap().seats[&PlayerId::new(id)].connection,
+    };
     let now = Instant::now();
-    assert!(matches!(
-        server
-            .shared
-            .datagram_answer("192.0.2.1:45000".parse().unwrap(), &datagram(1), now),
-        Err(Error::Key)
-    ));
-    assert!(
-        !server
-            .shared
-            .datagram_answer((HOME, 45000).into(), &datagram(1), now)
-            .unwrap()
-            .is_empty()
-    );
+    let parts = server
+        .shared
+        .datagram_answer(&member, &datagram(1), now)
+        .unwrap();
+    assert!(!parts.is_empty());
+    let first = datagram::decode(&parts[0]).unwrap();
+    assert!(first.response);
+    assert_eq!((first.lane, first.sequence), (MOTION, 1));
 
-    // The session stream ends: the seat is kept, and taken back on a new stream.
+    // The session stream ends: the seat is kept, and taken back on a new connection.
     drop(session);
     ended_quietly(side);
     {
         let lobby = server.shared.lobby.lock().unwrap();
         assert!(lobby.seats[&PlayerId::new(id)].left.is_some());
     }
-    let (mut session, side) = open(&server);
+    let other = connection();
+    let (mut session, side) = open(&server, &other);
     session.write(&format!("RESUME {VERSION} {token}")).unwrap();
     let (again, renewed) = joined(&session.read().unwrap());
     assert_eq!(again, id);
@@ -160,6 +178,13 @@ fn a_game_plays_over_in_memory_streams() {
     // The old push stream's seat is held on another connection now: it ends.
     drop(push);
     let _ = pushing.join().unwrap();
+    // And the old connection's datagrams no longer act for it.
+    assert!(matches!(
+        server
+            .shared
+            .datagram_answer(&member, &datagram(2), now + Duration::from_secs(1)),
+        Err(Error::Key)
+    ));
     drop(session);
     ended_quietly(side);
 }
@@ -168,20 +193,21 @@ fn a_game_plays_over_in_memory_streams() {
 fn voice_attaches_over_any_stream() {
     let server = server();
     server.set_voice(30.0).unwrap();
-    let (mut session, side) = open(&server);
+    let link = connection();
+    // No seat on the connection yet: refused.
+    let (stream, voicing) = open_raw(&server, &link);
+    assert!(matches!(
+        romevi_voice::client::Client::attach_over(stream, VERSION),
+        Err(romevi_voice::VoiceError::Authentication)
+    ));
+    voicing.join().unwrap().unwrap();
+    let (mut session, side) = open(&server, &link);
     session
         .write(&format!("JOIN {VERSION} {PLAYER_ROLE} alpha -"))
         .unwrap();
-    let (id, token) = joined(&session.read().unwrap());
-    let (stream, voicing) = open_raw(&server);
-    let mut voice = romevi_voice::client::Client::attach_over(
-        stream,
-        romevi_voice::client::VoiceIdentity {
-            version: VERSION.into(),
-            token,
-        },
-    )
-    .unwrap();
+    let (id, _) = joined(&session.read().unwrap());
+    let (stream, voicing) = open_raw(&server, &link);
+    let mut voice = romevi_voice::client::Client::attach_over(stream, VERSION).unwrap();
     assert_eq!(voice.player, id);
     // Not in the world yet: no position to hear from.
     assert!(matches!(
@@ -192,4 +218,33 @@ fn voice_attaches_over_any_stream() {
     ended_quietly(voicing);
     drop(session);
     ended_quietly(side);
+}
+
+#[test]
+fn an_oversized_push_or_line_ends_the_stream_and_requests_keep_their_gap() {
+    let server = server();
+    let (mut session, side) = open(&server, &connection());
+    session
+        .write(&format!("JOIN {VERSION} {PLAYER_ROLE} alpha -"))
+        .unwrap();
+    joined(&session.read().unwrap());
+    // Requests are spaced at least MIN_REQUEST_GAP apart.
+    let started = Instant::now();
+    for _ in 0..5 {
+        session.write("POLL").unwrap();
+        session.read().unwrap();
+    }
+    assert!(started.elapsed() >= MIN_REQUEST_GAP * 4);
+    // A PUSH larger than a packet may be: refused, and the stream ends.
+    session
+        .write(&format!("PUSH {}", romevi_session::packet::MAX_PACKET + 1))
+        .unwrap();
+    assert_eq!(session.read().unwrap(), "ERROR bad-frame");
+    side.join().unwrap().unwrap();
+    // A line longer than a frame may be: the stream ends.
+    let (ours, side) = open_raw(&server, &connection());
+    let mut raw = ours;
+    let line = format!("{}\n", "a".repeat(romevi_session::FRAME_LIMIT + 1));
+    let _ = std::io::Write::write_all(&mut raw, line.as_bytes());
+    assert!(side.join().unwrap().is_err());
 }

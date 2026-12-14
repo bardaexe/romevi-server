@@ -100,7 +100,8 @@ fn other_protocol_versions_roles_and_story_frames_are_refused() {
         "JOIN 13 guest guest -",
         "JOIN 14 guest guest -",
         "JOIN 15 guest guest -",
-        "JOIN 17 guest guest -",
+        "JOIN 16 guest guest -",
+        "JOIN 18 guest guest -",
         "JOIN 3 guest guest -",
     ] {
         assert!(matches!(join(lobby, frame), Err(Error::Version)), "{frame}");
@@ -138,20 +139,20 @@ fn the_server_fills_to_its_capacity() {
 }
 
 #[test]
-fn a_keepalive_is_answered_and_changes_nothing() {
-    // Given: a member whose players' state goes over UDP, so nothing else uses its connection.
+fn the_upkeep_frames_of_the_old_protocol_are_gone() {
+    // A connection says it is there itself, and motion goes as datagrams: KEEPALIVE, DATAGRAM
+    // and SYNC are not requests any more, and change nothing.
     let server = bind(2);
     let lobby = &server.shared;
     let member = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
     let before = lobby.state(None).expect("before");
-    // When: the game says it is there. Then: the server answers OK, and the world is as it was.
-    assert_eq!(
-        lobby.request(&member, "KEEPALIVE").expect("keepalive"),
-        "OK"
-    );
+    for frame in ["KEEPALIVE", "DATAGRAM", "SYNC 10"] {
+        assert!(
+            matches!(lobby.request(&member, frame), Err(Error::BadFrame)),
+            "{frame}"
+        );
+    }
     assert_eq!(lobby.state(None).expect("after"), before);
-    // A keepalive with fields is not one.
-    assert!(lobby.request(&member, "KEEPALIVE now").is_err());
 }
 
 #[test]

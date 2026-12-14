@@ -11,6 +11,8 @@ publish = false
 
 [workspace.dependencies]
 romevi-session = { path = "crates/romevi-session" }
+# The game's DLL links it without the server's certificate maker (`server` feature).
+romevi-quic = { path = "crates/romevi-quic", default-features = false }
 romevi-abi = { path = "crates/romevi-abi" }
 romevi-game = { path = "crates/romevi-game" }
 romevi-nui = { path = "crates/romevi-nui" }

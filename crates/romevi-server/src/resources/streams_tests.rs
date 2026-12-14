@@ -1,7 +1,7 @@
 //! The streams of the scripting API together (docs/design/SCRIPT-API.md, 8.3.2): one resource on
 //! the new API only that uses players (3a), entities (3b), buckets and storage (3c), the web
 //! (3d), natives (3e) and in-game functions (3f) at once, in the test host on a real server with
-//! a game joined over loopback TCP. The test answers for the game's scripts: its natives' results
+//! a game joined over loopback (QUIC). The test answers for the game's scripts: its natives' results
 //! and its function's report and end.
 use super::buckets::tests::{Folder, join, listed, serve, tick};
 use super::host::{Host, Outgoing};

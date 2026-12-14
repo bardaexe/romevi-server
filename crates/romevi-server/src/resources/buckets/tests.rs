@@ -1,5 +1,5 @@
 //! The `Bucket` class as resources use it: real resources in the test host on a real server, with
-//! a game joined over loopback TCP; and `Bucket.OnClosed` through the server's own resource worker.
+//! a game joined over loopback (QUIC); and `Bucket.OnClosed` through the server's own resource worker.
 use super::super::host::Host;
 use crate::{Server, ServerOptions};
 use romevi_session::{Connection, Transform};
@@ -60,7 +60,7 @@ impl Drop for Folder {
     }
 }
 
-/// A server on loopback TCP with a world (weather 7).
+/// A server on loopback (QUIC) with a world (weather 7).
 pub(in crate::resources) fn serve() -> Server {
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
@@ -71,16 +71,7 @@ pub(in crate::resources) fn serve() -> Server {
     server
         .set_world(std::path::Path::new(":memory:"), Some(7))
         .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let serving = Arc::clone(&server.shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
+    server.serve_in_background();
     server
 }
 

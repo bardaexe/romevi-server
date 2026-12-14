@@ -12,10 +12,15 @@
 
 use std::{
     io,
-    net::{SocketAddr, TcpStream},
+    net::SocketAddr,
     str::FromStr,
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+/// The transport: QUIC connections, streams and datagrams, the server's key and how a game
+/// trusts it.
+pub use romevi_quic as quic;
+use romevi_quic::{Close, Reason, Trust};
 
 pub mod blast;
 pub mod bones;
@@ -34,20 +39,14 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// The session protocol. The client reports what its title observes and
 /// applies what the server decides; it makes no game decision itself.
 ///
-/// There is one mode, free roam: every player is an equal member of the
-/// server's world. The words older protocols had for other modes stay on the
-/// wire: `STATE` names the mode [`MODE`] and every player has the role
-/// [`PLAYER_ROLE`].
+/// Everything travels over one QUIC connection a game makes to the server's UDP port (ALPN
+/// `romevi/1`, TLS 1.3, the server's key pinned: [`quic::Trust`]). Each conversation is a
+/// bidirectional stream the game opens, and its first line says what it is:
 ///
-/// - `JOIN 16 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 16
-///   <token>` takes the same seat back after a dropped connection.
+/// - The control stream: `JOIN 17 guest <name> <key> [ticket] [lease]`, answered `JOINED <id>
+///   <token>`; `RESUME 17 <token>` on a new connection takes the same seat back after the last
+///   one was lost. One control stream a connection; the connection holds the seat from then on.
 /// - `POLL`, answered with `STATE`: the roster (who is on the server, by id and name).
-/// - `KEEPALIVE`, answered `OK`, every 2 seconds: the server ends a connection quiet for 5, and
-///   while `SYNC` goes over UDP nothing else may use this one that long.
-/// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state and the
-///   entities it simulates), answered `VIEW <length>` and its bytes ([`state::View`]: the
-///   players and entities near it). Over UDP
-///   ([`datagram`]) the same bytes travel without the frame.
 /// - `LOADED <epoch> free-roam`: the title is in that world in free roam, its
 ///   own story ended (the client ends every game script but its own once the
 ///   player is in control). Until it says so, the server sends this client no
@@ -55,7 +54,7 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   `LOADED` without `free-roam` is refused with `ERROR story`, and a player
 ///   who has not reached free roam within [`FREE_ROAM_WITHIN`] is removed with
 ///   the same error.
-/// - `INSPECT 16 <key>`: read the roster without taking a seat.
+/// - `INSPECT 17 <key>` (on a stream of its own): read the roster without taking a seat.
 /// - `RESOURCES`, answered `RESOURCES <count>` and `<name>:<version>` for each running
 ///   resource (its version is the hash of its page), and `EVENT romevi:spawned <args>`,
 ///   answered `OK`: the game is in the world after a spawn. A resource's scripts stay on the
@@ -67,14 +66,21 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   BLAKE3 hash.
 /// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
 ///
-/// What the server sends a player on its own comes over a second connection, the push stream
-/// ([`Connection::listen`]): `LISTEN 16 <token>` with the seat's token, answered `LISTENING`,
+/// Players' state goes as QUIC datagrams ([`datagram`]): a game's sync ([`state::Sync`]: its own
+/// player's state and the entities it simulates) and the server's view in answer
+/// ([`state::View`]: the players and entities near it), in up to nine parts.
+///
+/// What the server sends a player on its own comes on a second stream, the push stream
+/// ([`Connection::listen`]): `LISTEN 17` (the seat is the connection's), answered `LISTENING`,
 /// and then, as soon as each is ready, `EVENTS <token>...` (resource events, oldest first, as
 /// [`resource::Event::token`] writes them) and `DATA <length>` followed by packets
-/// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes); `PING` when
-/// nothing was sent for a while. A stream ends when its seat is taken back on another
-/// connection. A server or client of another version answers `ERROR version`, and the client
-/// never falls back.
+/// ([`packet::ToClient`], one a line, at most [`packet::MAX_PACKET`] bytes). A stream ends when
+/// its seat is taken back on another connection. A server or client of another version answers
+/// `ERROR version`, and the client never falls back.
+///
+/// The server ends a connection with a code ([`quic::Close`]): a kick, a ban, the story, the
+/// launcher's lease, the seat taken back elsewhere, the server stopping. A game reads the code as
+/// the matching [`Error`] at once, with no request of its own in flight.
 ///
 /// Protocol 12 replaced polling with the push stream: `STATE` carries no events (`~`) or
 /// packet count (`+`) and `PULL` is gone. It also removed `NEARBY`, `HITS`, `WORLD` and the
@@ -114,8 +120,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// gone (a page comes by `UI`/`BLOB`), `EVENT` takes only `romevi:spawned`, the push stream
 /// carries no resource events for games' scripts, and every in-game function runs with the
 /// API's values (the task id's API bit is gone).
-/// Protocols 12, 13, 14 and 15 never shipped: a game and a server talk only when both are 16.
-pub const VERSION: &str = "16";
+/// Protocol 17 moves everything onto one QUIC connection on the server's UDP port: TCP is gone.
+/// The control and push streams are streams of that connection (`LISTEN` and `VOICEJOIN` carry
+/// no token any more), players' state goes only as datagrams with an 8-byte header (no MAC:
+/// TLS authenticates them), and `SYNC`/`VIEW` frames, `DATAGRAM`, `KEEPALIVE` and `PING` are
+/// gone (the transport keeps the connection alive). The game pins the server's key; the
+/// server closes a connection with a code when it removes a player.
+/// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
+/// and a server talk only when both are 17.
+pub const VERSION: &str = "17";
 pub mod datagram;
 pub mod discovery;
 pub mod memory;
@@ -142,9 +155,6 @@ pub const FREE_ROAM: &str = "free-roam";
 pub const RECONNECT_WINDOW: Duration = Duration::from_secs(60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
-/// How often a game whose connection is otherwise quiet says it is there
-/// ([`Connection::keep_alive`]): well inside [`FRAME_TIMEOUT`].
-pub const KEEPALIVE_EVERY: Duration = Duration::from_secs(2);
 
 /// The only game mode: the word `STATE`, the server list and the portal use.
 pub const MODE: &str = "free-roam";
@@ -314,7 +324,7 @@ pub struct Snapshot {
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Io(#[from] io::Error),
+    Io(io::Error),
     #[error("invalid session message")]
     BadFrame,
     #[error("incompatible session protocol")]
@@ -339,6 +349,38 @@ pub enum Error {
     Resource,
     #[error("Your game did not leave the story for free roam. Restart it from the launcher.")]
     Story,
+    /// The server's key is not the one the game was given for it (the pin).
+    #[error(
+        "This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner."
+    )]
+    Identity,
+}
+
+/// An I/O error; one that ended a QUIC connection reads as what ended it: the server's close
+/// code (a kick, a ban, the story, the launcher, too many connections), the server's key not
+/// being the pinned one, or no common protocol. Anything else stays [`Error::Io`].
+impl From<io::Error> for Error {
+    fn from(error: io::Error) -> Self {
+        let known = Reason::of(&error).and_then(|reason| match reason {
+            Reason::Identity => Some(Self::Identity),
+            Reason::Version => Some(Self::Version),
+            reason => match reason.close()? {
+                Close::Kicked => Some(Self::Kicked),
+                Close::Banned => Some(Self::Banned),
+                Close::Story => Some(Self::Story),
+                Close::Launcher => Some(Self::Launcher),
+                Close::Full => Some(Self::Full),
+                Close::Left | Close::Replaced | Close::Stopping => None,
+            },
+        });
+        known.unwrap_or(Self::Io(error))
+    }
+}
+
+impl From<Reason> for Error {
+    fn from(reason: Reason) -> Self {
+        io::Error::from(reason).into()
+    }
 }
 
 impl Error {
@@ -357,6 +399,7 @@ impl Error {
             Self::Rate => "rate",
             Self::Resource => "resource",
             Self::Story => "story",
+            Self::Identity => "identity",
         }
     }
 
@@ -374,6 +417,7 @@ impl Error {
             "rate" => Self::Rate,
             "resource" => Self::Resource,
             "story" => Self::Story,
+            "identity" => Self::Identity,
             _ => Self::BadFrame,
         }
     }
@@ -427,15 +471,34 @@ pub const MAX_DATA: usize = if resource::ui::BLOB_CHUNK > packet::MAX_PACKET {
     packet::MAX_PACKET
 };
 
+/// A game's connection to a server: one QUIC connection, its control stream, the `MOTION`
+/// lane of its datagrams, and the seat it holds.
 pub struct Connection {
-    datagrams: Option<datagram::Client>,
-    deltas: Deltas,
+    quic: romevi_quic::Connection,
     wire: Wire,
+    lane: datagram::Lane,
+    deltas: Deltas,
     pub player_id: PlayerId,
     address: SocketAddr,
+    /// Whom the game trusts as this server: the same again when it takes the seat back.
+    trust: Trust,
     /// The secret that takes this seat back after the connection drops,
     /// chosen by the server. Never logged or shown.
     token: String,
+}
+
+/// A new QUIC connection to `address` (its own endpoint, a socket of the server's address
+/// family), trusted as `trust` says.
+pub fn connect(address: SocketAddr, trust: Trust) -> Result<romevi_quic::Connection, Error> {
+    let endpoint = romevi_quic::Endpoint::client_for(address, romevi_quic::Config::game())?;
+    Ok(endpoint.connect(address, trust)?)
+}
+
+/// A connection and its control stream.
+fn control(address: SocketAddr, trust: Trust) -> Result<(romevi_quic::Connection, Wire), Error> {
+    let quic = connect(address, trust)?;
+    let wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+    Ok((quic, wire))
 }
 
 /// A session token is opaque to the client: one word of at most 64 ASCII
@@ -466,13 +529,9 @@ fn parse_joined(frame: &str) -> Result<(PlayerId, String), Error> {
 }
 
 impl Connection {
-    /// Opaque credential for an authenticated companion channel. Never log it
-    /// or send it to any address other than this connection's server.
-    pub fn channel_identity(&self) -> (SocketAddr, &str, &str) {
-        (self.address, VERSION, &self.token)
-    }
-    /// Join the server at `address`. A server of another protocol version
-    /// refuses with `Error::Version`.
+    /// Join the server at `address`, a loopback address, trusting whatever key it has (a test,
+    /// a tool on the server's own PC). A server of another protocol version refuses with
+    /// `Error::Version`.
     pub fn join(address: SocketAddr, name: &str, key: &str) -> Result<Self, Error> {
         Self::join_as(address, name, key, None)
     }
@@ -486,10 +545,15 @@ impl Connection {
         key: &str,
         ticket: Option<&str>,
     ) -> Result<Self, Error> {
-        Self::join_with_launcher(address, name, key, ticket, None)
+        Self::join_with_launcher(address, Trust::Loopback, name, key, ticket, None)
     }
+
+    /// Join the server at `address`, trusted as `trust` says (the key the launcher was given
+    /// for it), with the launcher's sign-in ticket and lease. With the wrong key nothing is
+    /// sent and the answer is `Error::Identity`.
     pub fn join_with_launcher(
         address: SocketAddr,
+        trust: Trust,
         name: &str,
         key: &str,
         ticket: Option<&str>,
@@ -500,7 +564,6 @@ impl Connection {
         if let Some(ticket) = ticket {
             validate_ticket(ticket)?;
         }
-        let mut wire = Wire::new(TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?)?;
         let key = if key.is_empty() { "-" } else { key };
         let ticket = ticket.map(|t| format!(" {t}")).unwrap_or_default();
         let launcher = match launcher {
@@ -514,16 +577,19 @@ impl Connection {
             Some(_) => return Err(Error::Launcher),
             None => String::new(),
         };
+        let (quic, mut wire) = control(address, trust)?;
         wire.write(&format!(
             "JOIN {VERSION} {PLAYER_ROLE} {name} {key}{ticket}{launcher}"
         ))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         Ok(Self {
-            datagrams: None,
-            deltas: Deltas::default(),
+            quic,
             wire,
+            lane: datagram::Lane::new(Instant::now()),
+            deltas: Deltas::default(),
             player_id,
             address,
+            trust,
             token,
         })
     }
@@ -533,16 +599,71 @@ impl Connection {
     /// after that this fails and the client must join again. The server
     /// issues a new token each time.
     pub fn resume(&mut self) -> Result<(), Error> {
-        let mut wire = Wire::new(TcpStream::connect_timeout(&self.address, CONNECT_TIMEOUT)?)?;
+        let (quic, mut wire) = control(self.address, self.trust)?;
         wire.write(&format!("RESUME {VERSION} {}", self.token))?;
         let (player_id, token) = parse_joined(&wire.read()?)?;
         if player_id != self.player_id {
             return Err(Error::BadFrame);
         }
+        self.quic = quic;
         self.wire = wire;
         self.token = token;
-        self.datagrams = None;
+        self.lane = datagram::Lane::new(Instant::now());
         self.deltas.clear();
+        Ok(())
+    }
+
+    /// Join on a connection already made (a tool's own endpoint, a test's lossy link): its
+    /// server is trusted as the connection proved it. [`Connection::resume`] connects again to
+    /// the same address from a new socket.
+    pub fn join_over(quic: romevi_quic::Connection, name: &str, key: &str) -> Result<Self, Error> {
+        validate_name(name)?;
+        validate_key(key)?;
+        let address = quic.remote_address().ok_or(Error::Identity)?;
+        let trust = quic.server_key().map_or(Trust::Loopback, Trust::Key);
+        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)?;
+        let key = if key.is_empty() { "-" } else { key };
+        wire.write(&format!("JOIN {VERSION} {PLAYER_ROLE} {name} {key}"))?;
+        let (player_id, token) = parse_joined(&wire.read()?)?;
+        Ok(Self {
+            quic,
+            wire,
+            lane: datagram::Lane::new(Instant::now()),
+            deltas: Deltas::default(),
+            player_id,
+            address,
+            trust,
+            token,
+        })
+    }
+
+    /// Move the connection to a new local port (a new network, a router that forgot it): the
+    /// server checks the new path and the seat stays the connection's.
+    pub fn rebind(&self) -> Result<(), Error> {
+        Ok(self.quic.endpoint().rebind()?)
+    }
+
+    /// The server's key, as its connection proved it.
+    pub fn server_key(&self) -> Option<quic::Fingerprint> {
+        self.quic.server_key()
+    }
+
+    /// Why the connection ended, once it has.
+    pub fn closed(&self) -> Option<Error> {
+        self.quic.closed().map(Error::from)
+    }
+
+    /// A new stream on this connection for a companion channel (voice): its first line says
+    /// what it is, and the seat is the connection's.
+    pub fn open_stream(&self) -> Result<quic::Stream, Error> {
+        Ok(self.quic.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?)
+    }
+
+    /// The datagrams that arrived: answers to this game's syncs, kept until taken.
+    fn receive(&mut self, now: Instant) -> Result<(), Error> {
+        while let Some(bytes) = self.quic.try_recv_datagram()? {
+            self.lane.incoming(&bytes, now)?;
+        }
         Ok(())
     }
 
@@ -554,8 +675,7 @@ impl Connection {
 
     /// Send this game's player's state (`pose`, numbered `sequence`, in the world of
     /// `world_epoch`) and read the players near it: the views that arrived since the last call,
-    /// oldest first. Over UDP an answer arrives later, so a call may return none; over TCP each
-    /// call returns the answer to it.
+    /// oldest first. Datagrams carry both, so an answer arrives later: a call may return none.
     pub fn synchronize(
         &mut self,
         world_epoch: u64,
@@ -575,51 +695,84 @@ impl Connection {
         pose: Option<Transform>,
         simulated: &[entity::Report],
     ) -> Result<Vec<Update>, Error> {
+        self.send_sync(world_epoch, sequence, pose, simulated)?;
+        Ok(self.views())
+    }
+
+    /// [`Connection::synchronize_with`], waiting up to `timeout` for the view that answers it
+    /// (a tool's or a test's: the game never waits). The sync goes as soon as the lane allows,
+    /// again if no answer came within a quarter of a second; the newest view is returned.
+    pub fn synchronize_waiting(
+        &mut self,
+        world_epoch: u64,
+        sequence: u32,
+        pose: Option<Transform>,
+        simulated: &[entity::Report],
+        timeout: Duration,
+    ) -> Result<Update, Error> {
+        let deadline = Instant::now() + timeout;
+        let mut again = Instant::now();
+        loop {
+            let now = Instant::now();
+            if now >= again {
+                if self.send_sync(world_epoch, sequence, pose, simulated)? {
+                    again = now + Duration::from_millis(250);
+                } else {
+                    again = now + Duration::from_millis(5);
+                }
+            }
+            if let Some(update) = self.views().pop() {
+                return Ok(update);
+            }
+            if now >= deadline {
+                return Err(io::Error::new(io::ErrorKind::TimedOut, "no view came").into());
+            }
+            match self.quic.recv_datagram(Some(again.min(deadline))) {
+                Ok(bytes) => self.lane.incoming(&bytes, Instant::now())?,
+                Err(error)
+                    if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+
+    /// Send this game's state as a sync datagram if the lane allows one now; whether it went.
+    fn send_sync(
+        &mut self,
+        world_epoch: u64,
+        sequence: u32,
+        pose: Option<Transform>,
+        simulated: &[entity::Report],
+    ) -> Result<bool, Error> {
+        if let Some(reason) = self.quic.closed() {
+            return Err(reason.into());
+        }
         let bytes = self.deltas.sync(world_epoch, sequence, pose, simulated);
-        // Datagrams that went unanswered too long are dropped for TCP.
-        if let Some(mut datagrams) = self.datagrams.take()
-            && !datagrams.expired()
-        {
-            datagrams.send(datagram::MOTION, &bytes)?;
-            let mut updates = Vec::new();
-            for payload in datagrams.take() {
-                // A view whose baseline is gone is skipped; the next one is sent in full.
-                if let Ok(update) = self.deltas.view(&payload) {
-                    updates.push(update);
-                }
+        let now = Instant::now();
+        self.receive(now)?;
+        let Some((number, datagram)) = self.lane.outgoing(datagram::MOTION, &bytes, now)? else {
+            return Ok(false);
+        };
+        self.quic.send_datagram(&datagram)?;
+        self.lane.sent(datagram::MOTION, number, true, now);
+        Ok(true)
+    }
+
+    /// The views that arrived since the last call, oldest first.
+    fn views(&mut self) -> Vec<Update> {
+        let mut updates = Vec::new();
+        for payload in self.lane.take() {
+            // A view whose baseline is gone is skipped; the next one is sent in full.
+            if let Ok(update) = self.deltas.view(&payload) {
+                updates.push(update);
             }
-            self.datagrams = Some(datagrams);
-            return Ok(updates);
         }
-        self.wire
-            .write_with_bytes(&format!("SYNC {}", bytes.len()), &bytes)?;
-        let frame = self.wire.read()?;
-        let mut fields = frame.split_whitespace();
-        match fields.next() {
-            Some("ERROR") => Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
-            Some("VIEW") => {
-                let length: usize = parse_field(fields.next())?;
-                if fields.next().is_some() || length > FRAME_LIMIT {
-                    return Err(Error::BadFrame);
-                }
-                let bytes = self.wire.read_bytes(length)?;
-                Ok(vec![self.deltas.view(&bytes)?])
-            }
-            _ => Err(Error::BadFrame),
-        }
+        updates
     }
 
     /// Report that the title is in the world of `world_epoch` in free roam: the
     /// game's story is ended. Until it has, the server sends this client no
     /// other player's motion and ignores its own.
-    /// Tell the server this game is still there. The server ends a connection that stays
-    /// quiet for a frame's time ([`FRAME_TIMEOUT`]); while the players' state goes over UDP,
-    /// nothing else may use this one for longer, so call it every [`KEEPALIVE_EVERY`].
-    pub fn keep_alive(&mut self) -> Result<(), Error> {
-        self.wire.write("KEEPALIVE")?;
-        self.acknowledged()
-    }
-
     pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
         self.wire
             .write(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;
@@ -630,7 +783,7 @@ impl Connection {
     /// arrives on the [`Listener`] as soon as the server has it. Open it again after
     /// [`Connection::resume`]: a stream ends when its seat is taken back.
     pub fn listen(&self) -> Result<Listener, Error> {
-        Listener::open(self.address, &self.token)
+        Listener::open(&self.quic)
     }
 
     /// Send the server a packet (`PUSH`).
@@ -773,32 +926,31 @@ mod tests {
     }
 
     #[test]
-    fn frames_may_be_followed_by_raw_bytes() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let payload: Vec<u8> = (0..=255u8).cycle().take(70_000).collect();
-        let sent = payload.clone();
-        let server = std::thread::spawn(move || {
-            let mut wire = Wire::new(listener.accept().unwrap().0).unwrap();
-            assert_eq!(wire.read().unwrap(), "BLOB x 0");
-            wire.write_with_bytes(&format!("DATA {}", sent.len()), &sent)
-                .unwrap();
-            // A line right after raw bytes is still read as a line.
-            wire.write("OK").unwrap();
-            assert_eq!(wire.read().unwrap(), "BLOB y 0");
-            wire.write("ERROR resource").unwrap();
-            assert_eq!(wire.read().unwrap(), "BLOB y 0");
-            wire.write(&format!("DATA {}", MAX_DATA + 1)).unwrap();
-        });
-        let mut wire = Wire::new(TcpStream::connect(address).unwrap()).unwrap();
-        wire.write("BLOB x 0").unwrap();
-        assert_eq!(wire.read_data().unwrap(), payload);
-        assert_eq!(wire.read().unwrap(), "OK");
-        wire.write("BLOB y 0").unwrap();
-        assert!(matches!(wire.read_data(), Err(Error::Resource)));
-        wire.write("BLOB y 0").unwrap();
-        assert!(matches!(wire.read_data(), Err(Error::BadFrame)));
-        server.join().unwrap();
+    fn a_closed_connection_reads_as_what_closed_it() {
+        let closed = |code: Close| {
+            Error::from(Reason::Closed {
+                code: code.code().into(),
+                reason: String::new(),
+            })
+        };
+        assert!(matches!(closed(Close::Kicked), Error::Kicked));
+        assert!(matches!(closed(Close::Banned), Error::Banned));
+        assert!(matches!(closed(Close::Story), Error::Story));
+        assert!(matches!(closed(Close::Launcher), Error::Launcher));
+        assert!(matches!(closed(Close::Full), Error::Full));
+        assert!(matches!(Error::from(Reason::Refused), Error::Full));
+        assert!(matches!(Error::from(Reason::Identity), Error::Identity));
+        assert!(matches!(Error::from(Reason::Version), Error::Version));
+        // Left, taken back elsewhere, the server stopping, silence: the connection was lost.
+        for code in [Close::Left, Close::Replaced, Close::Stopping] {
+            assert!(matches!(closed(code), Error::Io(_)), "{code:?}");
+        }
+        assert!(matches!(
+            Error::from(Reason::TimedOut),
+            Error::Io(error) if error.kind() == io::ErrorKind::TimedOut
+        ));
+        assert_eq!(Error::Identity.code(), "identity");
+        assert!(matches!(Error::from_code("identity"), Error::Identity));
     }
 
     #[test]

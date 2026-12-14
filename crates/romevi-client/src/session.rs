@@ -2,7 +2,8 @@
 //!
 //! The game's frame tick never waits on the network. It publishes the local player's state here
 //! and reads the other players back, interpolated ([`romevi_session::remote`]); the session
-//! thread does the talking (binary views, over UDP when the server offers it). Between two
+//! thread does the talking (one QUIC connection: requests on a stream, the players' state as
+//! datagrams, binary views back the same way). Between two
 //! synchronisations it waits on the server's push stream, so what the server sends this player
 //! (events, packets) is handled the moment it arrives. Playing needs the
 //! launcher: it signs the player in to the server and holds the server's lease, and the game
@@ -14,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_session::packet::ToServer;
+use romevi_session::quic::{Fingerprint, Trust};
 use romevi_session::remote::Remotes;
 use romevi_session::{Connection, Listener, PLAYER_ROLE, PlayerId, Pushed, Snapshot, Transform};
 
@@ -34,6 +36,29 @@ pub(crate) fn clock() -> f64 {
 const PING_EVERY: Duration = Duration::from_secs(2);
 /// How long after a push stream ended, or could not be opened, the game opens it again.
 const LISTEN_AGAIN: Duration = Duration::from_secs(1);
+/// What a player sees when the launcher gave no key for a server on another PC.
+const UPDATE_LAUNCHER: &str = "Update the ROME VI launcher to join this server.";
+
+/// Whom the game trusts as the server at `address`: the key the launcher was given for it (the
+/// portal vouches for it). Without one, only a server on this PC: the game never connects to
+/// another without a pin.
+fn trust(address: SocketAddr, key: Option<&str>) -> Result<Trust, String> {
+    match key {
+        Some(key) => key
+            .parse::<Fingerprint>()
+            .map(Trust::Key)
+            .map_err(|_| UPDATE_LAUNCHER.to_string()),
+        None if address.ip().to_canonical().is_loopback() => Ok(Trust::Loopback),
+        None => Err(UPDATE_LAUNCHER.to_string()),
+    }
+}
+
+/// What a player sees when the server could not be reached.
+fn unreachable(address: SocketAddr, error: &std::io::Error) -> String {
+    format!(
+        "Could not reach the server at {address} ({error}). It may be off, or its UDP port is not open to the internet. Some networks block UDP."
+    )
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -276,11 +301,14 @@ impl Session {
             launcher::Error::Refused(reason) if !reason.is_empty() => reason,
             _ => launcher::REQUIRED.to_string(),
         })?;
+        if let Some(path) = romevi_session::quic::keylog::path() {
+            tracing::warn!("{}", romevi_session::quic::keylog::warning(&path));
+        }
         let mut connection = seat.enter(joined).map_err(|error| match error {
-            romevi_session::Error::Io(error) => format!(
-                "Could not reach the server at {address} ({error}). It may be off, or not open to the internet on that port."
-            ),
-            error => format!("The server refused to let you in: {error}."),
+            Entry::Trust(message) => message,
+            Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
+            Entry::Session(error @ romevi_session::Error::Identity) => error.to_string(),
+            Entry::Session(error) => format!("The server refused to let you in: {error}."),
         })?;
         tracing::info!("joined {server} as player {}", connection.player_id);
         self.set_status(Status::Online {
@@ -322,12 +350,6 @@ impl Session {
         let mut listened: Option<Instant> = None;
         // The roster's revision as last read, and when.
         let mut roster: (u64, Option<Instant>) = (0, None);
-        // When this game last told the server it is there (the connection ends when quiet).
-        let mut kept_alive = Instant::now();
-        // Over UDP when the server offers it; TCP otherwise.
-        if let Err(error) = connection.enable_datagrams() {
-            tracing::info!("players' state goes over TCP: {error}");
-        }
         while !self.stop.load(Ordering::Relaxed) {
             if launcher_lost.load(Ordering::Relaxed) {
                 return Err(launcher::REQUIRED.to_string());
@@ -389,15 +411,6 @@ impl Session {
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
                     turn(connection, &[], self.shown_at())?;
-                    if kept_alive.elapsed() >= romevi_session::KEEPALIVE_EVERY {
-                        kept_alive = Instant::now();
-                        match connection.keep_alive() {
-                            Ok(()) => {}
-                            Err(error) if final_error(&error) => return Err(error.to_string()),
-                            // The next synchronisation finds out whether the connection is gone.
-                            Err(error) => tracing::warn!("keeping the connection: {error}"),
-                        }
-                    }
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
@@ -410,10 +423,6 @@ impl Session {
                     (listener, listened) = (None, None);
                     self.reconnect(connection, seat, launcher_lost)?;
                     roster = (0, None);
-                    kept_alive = Instant::now();
-                    if let Err(error) = connection.enable_datagrams() {
-                        tracing::info!("players' state goes over TCP: {error}");
-                    }
                     // A seat taken back starts outside the world again.
                     reported = None;
                     pages.reconnected();
@@ -442,6 +451,10 @@ impl Session {
                     None => break,
                     Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
                     Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
+                    // The server removed the player: the connection closed with why.
+                    Some(Pushed::Closed(error)) if final_error(&error) => {
+                        return Err(error.to_string());
+                    }
                     Some(Pushed::Closed(error)) => {
                         tracing::warn!("the server's push stream ended ({error})");
                         listener = None;
@@ -544,6 +557,13 @@ fn final_error(error: &romevi_session::Error) -> bool {
     matches!(error, Error::Story | Error::Kicked | Error::Banned)
 }
 
+/// Why joining failed: no key to trust the server by, or the server's answer.
+enum Entry {
+    /// The words for the player.
+    Trust(String),
+    Session(romevi_session::Error),
+}
+
 /// What the game joined the server with, and how it joins again when its seat is gone.
 struct Seat {
     link: Link,
@@ -572,11 +592,19 @@ impl Seat {
         serde_json::from_value(reply).map_err(|_| launcher::Error::Protocol)
     }
 
-    /// Join with what the launcher gave; the lease is kept while on the server, and given back
-    /// when the join fails.
-    fn enter(&mut self, joined: Joined) -> Result<Connection, romevi_session::Error> {
+    /// Join with what the launcher gave, trusting the server by the key it gave; the lease is
+    /// kept while on the server, and given back when the join fails.
+    fn enter(&mut self, joined: Joined) -> Result<Connection, Entry> {
+        let trust = match trust(self.address, joined.key.as_deref()) {
+            Ok(trust) => trust,
+            Err(message) => {
+                self.give_back(joined.lease);
+                return Err(Entry::Trust(message));
+            }
+        };
         match Connection::join_with_launcher(
             self.address,
+            trust,
             &joined.name,
             "",
             joined.ticket.as_deref(),
@@ -589,16 +617,19 @@ impl Seat {
             }
             Err(error) => {
                 self.give_back(joined.lease);
-                Err(error)
+                Err(Entry::Session(error))
             }
         }
     }
 
-    /// The seat is gone: join again as a new player, with a new sign-in and lease.
-    fn join_again(&mut self) -> Result<Connection, romevi_session::Error> {
+    /// The seat is gone: join again as a new player, with a new sign-in and lease (and the
+    /// server's key as the portal lists it now).
+    fn join_again(&mut self) -> Result<Connection, Entry> {
         let joined = self.ask().map_err(|error| {
             tracing::warn!("the launcher could not join again: {error}");
-            romevi_session::Error::Io(std::io::Error::other("the launcher could not join"))
+            Entry::Session(romevi_session::Error::Io(std::io::Error::other(
+                "the launcher could not join",
+            )))
         })?;
         self.enter(joined)
     }
@@ -652,7 +683,15 @@ impl Session {
             std::thread::sleep(reconnect::RETRY_EVERY.min(left));
             let tried = match way {
                 Way::Resume => connection.resume(),
-                Way::Join => seat.join_again().map(|joined| *connection = joined),
+                Way::Join => match seat.join_again() {
+                    Ok(joined) => {
+                        *connection = joined;
+                        Ok(())
+                    }
+                    // No key to trust the server by: trying again would not help.
+                    Err(Entry::Trust(message)) => return Err(message),
+                    Err(Entry::Session(error)) => Err(error),
+                },
             };
             let error = match tried {
                 Ok(()) => {
@@ -694,6 +733,31 @@ fn resolve(server: &str) -> Option<SocketAddr> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
+        let far: SocketAddr = "203.0.113.5:46060".parse().unwrap();
+        let near: SocketAddr = "127.0.0.1:46060".parse().unwrap();
+        let key = "ab".repeat(32);
+        assert_eq!(trust(far, Some(&key)), Ok(Trust::Key(key.parse().unwrap())));
+        assert_eq!(
+            trust(near, Some(&key.to_uppercase())),
+            Ok(Trust::Key(key.parse().unwrap()))
+        );
+        // No key (an older launcher): only a server on this PC.
+        assert_eq!(trust(near, None), Ok(Trust::Loopback));
+        assert_eq!(
+            trust("[::1]:46060".parse().unwrap(), None),
+            Ok(Trust::Loopback)
+        );
+        assert_eq!(trust(far, None), Err(UPDATE_LAUNCHER.to_string()));
+        // A key that is not one: never connected.
+        assert_eq!(trust(far, Some("abc")), Err(UPDATE_LAUNCHER.to_string()));
+        assert_eq!(
+            trust(near, Some(&"zz".repeat(32))),
+            Err(UPDATE_LAUNCHER.to_string())
+        );
+    }
 
     #[test]
     fn resolves_only_host_and_port() {

@@ -1,16 +1,17 @@
-//! The push stream (protocol 12): what the server sends a player on its own (resource events,
-//! packets for its pages and its natives), as soon as the server has it, on a connection of its
-//! own beside the request/answer one. Nothing is polled for.
+//! The push stream: what the server sends a player on its own (resource events, packets for
+//! its pages and its natives), as soon as the server has it, on a stream of its own beside the
+//! request/answer one, on the same connection. Nothing is polled for.
 use crate::{CONNECT_TIMEOUT, Duplex, Error, VERSION, Wire, packet, parse_field, resource};
 use std::{
-    net::{Shutdown, SocketAddr, TcpStream},
-    sync::mpsc,
-    time::Duration,
+    io,
+    sync::{Arc, mpsc},
+    time::{Duration, Instant},
 };
 
-/// How often the server writes `PING` on a stream with nothing else to send. A stream silent for
-/// longer than a frame may take (5 seconds) is taken as lost.
-pub const PING_EVERY: Duration = Duration::from_secs(2);
+/// How often the server checks that the seat a push stream serves is still held by its
+/// connection, when it has had nothing to send. (Whether the game is still there is the
+/// transport's to say: the connection's keep-alive and idle timeout.)
+pub const SEAT_CHECK_EVERY: Duration = Duration::from_secs(2);
 /// The most events one `EVENTS` frame carries (the frame's size bounds them too).
 pub const MAX_EVENTS: usize = 64;
 
@@ -32,25 +33,51 @@ pub struct Listener {
     close: Option<Box<dyn FnOnce() + Send>>,
 }
 
+/// A QUIC stream its reader and the listener's closer share.
+struct Shared(Arc<romevi_quic::Stream>);
+
+impl io::Read for Shared {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        io::Read::read(&mut &*self.0, buffer)
+    }
+}
+
+impl io::Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        io::Write::write(&mut &*self.0, bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Duplex for Shared {
+    fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
+        self.0.set_read_timeout(timeout);
+        Ok(())
+    }
+    fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
+        self.0.set_write_timeout(timeout);
+        Ok(())
+    }
+}
+
 impl Listener {
-    pub(crate) fn open(address: SocketAddr, token: &str) -> Result<Self, Error> {
-        let socket = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
-        let handle = socket.try_clone()?;
-        let wire = Wire::new(socket)?;
-        Self::over(wire, token, move || {
-            let _ = handle.shutdown(Shutdown::Both);
-        })
+    /// A new stream on the game's connection, asking for its seat's pushes.
+    pub(crate) fn open(connection: &romevi_quic::Connection) -> Result<Self, Error> {
+        let stream = Arc::new(connection.open_bi(Some(Instant::now() + CONNECT_TIMEOUT))?);
+        let closer = Arc::clone(&stream);
+        Self::over(Wire::over(Shared(stream))?, move || closer.stop(0))
     }
 
-    /// Ask for the push stream on `wire` (`LISTEN` with the seat's `token`) and read it on a
-    /// thread of its own until it ends. `close` ends the stream from outside: it is called when
-    /// the listener is dropped, and must make a read waiting on `wire` return.
+    /// Ask for the push stream on `wire` (`LISTEN`: the seat is the one its connection holds)
+    /// and read it on a thread of its own until it ends. `close` ends the stream from outside:
+    /// it is called when the listener is dropped, and must make a read waiting on `wire` return.
     pub fn over<S: Duplex + Send + 'static>(
         mut wire: Wire<S>,
-        token: &str,
         close: impl FnOnce() + Send + 'static,
     ) -> Result<Self, Error> {
-        wire.write(&format!("LISTEN {VERSION} {token}"))?;
+        wire.write(&format!("LISTEN {VERSION}"))?;
         match wire.read()?.as_str() {
             "LISTENING" => {}
             reply => {
@@ -65,12 +92,11 @@ impl Listener {
             .spawn(move || {
                 let error = loop {
                     match read(&mut wire) {
-                        Ok(Some(item)) => {
+                        Ok(item) => {
                             if send.send(item).is_err() {
                                 return;
                             }
                         }
-                        Ok(None) => {}
                         Err(error) => break error,
                     }
                 };
@@ -101,12 +127,11 @@ impl Drop for Listener {
     }
 }
 
-/// One frame of the stream: `None` for a `PING`.
-fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Option<Pushed>, Error> {
-    let frame = wire.read()?;
+/// One frame of the stream, waited for as long as it takes.
+fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Pushed, Error> {
+    let frame = wire.read_next()?;
     let mut fields = frame.split_whitespace();
     match fields.next() {
-        Some("PING") if fields.next().is_none() => Ok(None),
         Some("EVENTS") => {
             let events = fields
                 .map(resource::Event::parse)
@@ -114,7 +139,7 @@ fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Option<Pushed>, Error> {
             if events.is_empty() || events.len() > MAX_EVENTS {
                 return Err(Error::BadFrame);
             }
-            Ok(Some(Pushed::Events(events)))
+            Ok(Pushed::Events(events))
         }
         Some("DATA") => {
             let length: usize = parse_field(fields.next())?;
@@ -125,7 +150,7 @@ fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Option<Pushed>, Error> {
             let packets = packet::lines(&bytes)
                 .map(packet::ToClient::decode)
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(Some(Pushed::Packets(packets)))
+            Ok(Pushed::Packets(packets))
         }
         Some("ERROR") => Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
         _ => Err(Error::BadFrame),
@@ -138,8 +163,8 @@ mod tests {
 
     #[test]
     fn what_the_server_pushes_arrives_in_order_until_the_stream_ends() {
-        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = server.local_addr().unwrap();
+        let (ours, theirs) = crate::memory::pipe();
+        let close = ours.closer();
         let event = resource::Event::new("pong", vec![7.into()]).unwrap();
         let token = event.token().unwrap();
         let packet = packet::ToClient::NuiMessage {
@@ -149,16 +174,15 @@ mod tests {
         .encode()
         .unwrap();
         let side = std::thread::spawn(move || {
-            let mut wire = Wire::new(server.accept().unwrap().0).unwrap();
-            assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION} t0ken"));
+            let mut wire = Wire::over(theirs).unwrap();
+            assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION}"));
             wire.write("LISTENING").unwrap();
             wire.write(&format!("EVENTS {token} {token}")).unwrap();
-            wire.write("PING").unwrap();
             wire.write_with_bytes(&format!("DATA {}", packet.len()), &packet)
                 .unwrap();
             wire.write("ERROR kicked").unwrap();
         });
-        let listener = Listener::open(address, "t0ken").unwrap();
+        let listener = Listener::over(Wire::over(ours).unwrap(), close).unwrap();
         let second = Duration::from_secs(5);
         match listener.wait(second) {
             Some(Pushed::Events(events)) => assert_eq!(events, vec![event.clone(), event]),
@@ -176,16 +200,27 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_stream_says_why() {
-        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = server.local_addr().unwrap();
+    fn a_quiet_stream_stays_open_and_a_ping_is_not_a_frame_any_more() {
+        let (ours, theirs) = crate::memory::pipe();
+        let close = ours.closer();
+        let (said, heard) = mpsc::channel();
         let side = std::thread::spawn(move || {
-            let mut wire = Wire::new(server.accept().unwrap().0).unwrap();
+            let mut wire = Wire::over(theirs).unwrap();
             wire.read().unwrap();
-            wire.write("ERROR key").unwrap();
+            wire.write("LISTENING").unwrap();
+            // Longer than a frame may take: nothing is pushed, and the stream stays.
+            heard.recv().unwrap();
+            wire.write("PING").unwrap();
+            wire
         });
-        assert!(matches!(Listener::open(address, "t0ken"), Err(Error::Key)));
-        side.join().unwrap();
+        let listener = Listener::over(Wire::over(ours).unwrap(), close).unwrap();
+        assert!(listener.wait(Duration::from_millis(5500)).is_none());
+        said.send(()).unwrap();
+        assert!(matches!(
+            listener.wait(Duration::from_secs(5)),
+            Some(Pushed::Closed(Error::BadFrame))
+        ));
+        drop(side.join().unwrap());
     }
 
     #[test]
@@ -201,9 +236,8 @@ mod tests {
         let (said, heard) = mpsc::channel();
         let side = std::thread::spawn(move || {
             let mut wire = Wire::over(theirs).unwrap();
-            assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION} t0ken"));
+            assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION}"));
             wire.write("LISTENING").unwrap();
-            wire.write("PING").unwrap();
             wire.write_with_bytes(&format!("DATA {}", packet.len()), &packet)
                 .unwrap();
             // Until the listener is dropped, which ends the stream.
@@ -213,7 +247,7 @@ mod tests {
                 Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof
             ));
         });
-        let listener = Listener::over(Wire::over(ours).unwrap(), "t0ken", close).unwrap();
+        let listener = Listener::over(Wire::over(ours).unwrap(), close).unwrap();
         match listener.wait(Duration::from_secs(5)) {
             Some(Pushed::Packets(packets)) => assert_eq!(packets.len(), 1),
             other => panic!("{other:?}"),
@@ -224,17 +258,17 @@ mod tests {
     }
 
     #[test]
-    fn a_push_stream_refused_over_any_byte_stream_says_why() {
+    fn a_refused_push_stream_says_why() {
         let (ours, theirs) = crate::memory::pipe();
         let close = ours.closer();
         let side = std::thread::spawn(move || {
             let mut wire = Wire::over(theirs).unwrap();
             wire.read().unwrap();
-            wire.write("ERROR version").unwrap();
+            wire.write("ERROR key").unwrap();
         });
         assert!(matches!(
-            Listener::over(Wire::over(ours).unwrap(), "t0ken", close),
-            Err(Error::Version)
+            Listener::over(Wire::over(ours).unwrap(), close),
+            Err(Error::Key)
         ));
         side.join().unwrap();
     }

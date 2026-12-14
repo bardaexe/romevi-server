@@ -1,6 +1,7 @@
 //! Commands arrive only through the authenticated resource command route or host console.
 use crate::{Shared, accounts::moderation::Reason};
 use anyhow::{Context, ensure};
+use romevi_quic::Close;
 use romevi_session::{Error, PlayerId};
 use std::{collections::BTreeMap, sync::Mutex};
 
@@ -22,7 +23,8 @@ impl Pending {
             Removal::Story => Error::Story,
         })
     }
-    /// Tell the connection why its seat is gone, on its next request.
+    /// Tell the connection why its seat is gone, on its next request (if one comes before the
+    /// connection is closed with the same reason).
     pub(super) fn remove(&self, connection: u64, removal: Removal) {
         if let Ok(mut pending) = self.0.lock() {
             pending.insert(connection, removal);
@@ -193,6 +195,15 @@ impl Shared {
                     .insert(connection, removal);
                 lobby.remove(id);
                 drop(lobby);
+                // The game hears it at once: its connection is closed with the removal's code.
+                self.hang_up(
+                    connection,
+                    match removal {
+                        Removal::Kick => Close::Kicked,
+                        Removal::Ban => Close::Banned,
+                        Removal::Story => Close::Story,
+                    },
+                );
                 let by = if administrator == 0 {
                     "the console".to_owned()
                 } else {

@@ -8,6 +8,9 @@
 //! - First it takes its seat back (`Connection::resume`, the same player id). The server keeps a
 //!   dropped seat for the same window (romevi-server `GRACE` is
 //!   `romevi_session::RECONNECT_WINDOW`), so this works for as long as the game tries.
+//! - When the server proves another key than the one the game joined with, the game joins again
+//!   the same way (below): the launcher brings the key the portal lists now. If that is still not
+//!   the server's, the game stops ("This server's identity does not match...").
 //! - When the server no longer has the seat, it answers the token as unknown (`key`): it was
 //!   restarted, or the launcher's lease ended with the network (a seat whose lease ended is
 //!   freed at once). The game then asks the launcher to join again, which signs in again and
@@ -62,6 +65,13 @@ pub(crate) fn after(way: Way, error: &Error) -> Next {
         // The seat is gone (the server restarted, or the launcher's lease ended), or the server
         // no longer takes the lease or sign-in it was joined with: join again, with new ones.
         Error::Key | Error::Launcher | Error::Ticket => Next::Again(Way::Join),
+        // The server proved another key than the one the game joined with: it may have a new
+        // one (its owner moved it). The launcher asks the portal for the key it lists now; if
+        // that is not the server's either, the game was not connected and stops.
+        Error::Identity => match way {
+            Way::Resume => Next::Again(Way::Join),
+            Way::Join => Next::End(error.to_string()),
+        },
         // Not reached, full for now, or a frame that went wrong: the same again.
         _ => Next::Again(way),
     }
@@ -189,6 +199,18 @@ mod tests {
             );
         }
         assert!(matches!(after(Way::Join, &Error::Version), Next::End(_)));
+        // Another key on resume: join again (the launcher brings the key listed now); another
+        // key on that join too: the game stops, with the identity message.
+        assert_eq!(after(Way::Resume, &Error::Identity), Next::Again(Way::Join));
+        assert_eq!(
+            after(Way::Join, &Error::Identity),
+            Next::End(Error::Identity.to_string())
+        );
+        assert!(
+            Error::Identity
+                .to_string()
+                .starts_with("This server's identity")
+        );
     }
 
     #[test]

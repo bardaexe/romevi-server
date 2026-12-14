@@ -161,8 +161,15 @@ impl PortalKeys {
     }
 
     /// The account `ticket` vouches for at this server (sign-in key `audience`, hex), once.
-    /// `Err` is a short reason for the launcher.
-    pub fn verify(&self, ticket: &str, audience: &str, now: u64) -> Result<Account, &'static str> {
+    /// A ticket the portal made for a server key (its `key` claim) must name `server_key`, this
+    /// server's; one without the claim is taken. `Err` is a short reason for the launcher.
+    pub fn verify(
+        &self,
+        ticket: &str,
+        audience: &str,
+        server_key: Option<&str>,
+        now: u64,
+    ) -> Result<Account, &'static str> {
         if ticket.len() > MAX_TICKET {
             return Err("ticket");
         }
@@ -194,6 +201,15 @@ impl PortalKeys {
         if !claims["aud"]
             .as_str()
             .is_some_and(|aud| aud.eq_ignore_ascii_case(audience))
+        {
+            return Err("audience");
+        }
+        // The portal names the key of the server it vouched for: another server's ticket.
+        if !claims["key"].is_null()
+            && !claims["key"]
+                .as_str()
+                .zip(server_key)
+                .is_some_and(|(claimed, ours)| claimed.eq_ignore_ascii_case(ours))
         {
             return Err("audience");
         }
@@ -344,7 +360,7 @@ mod tests {
     fn a_ticket_for_this_server_is_taken_once() {
         let keys = keys();
         let ticket = ticket(&claims(AUD, 1000, "one"));
-        let account = keys.verify(&ticket, AUD, 1010).unwrap();
+        let account = keys.verify(&ticket, AUD, None, 1010).unwrap();
         assert_eq!(
             account,
             Account {
@@ -352,26 +368,32 @@ mod tests {
                 name: "Autumn Leaf".into()
             }
         );
-        assert_eq!(keys.verify(&ticket, AUD, 1011), Err("replayed"));
+        assert_eq!(keys.verify(&ticket, AUD, None, 1011), Err("replayed"));
     }
 
     #[test]
     fn other_servers_issuers_times_and_forgeries_are_refused() {
         let keys = keys();
         assert_eq!(
-            keys.verify(&ticket(&claims(&"bb".repeat(32), 1000, "a")), AUD, 1000),
+            keys.verify(
+                &ticket(&claims(&"bb".repeat(32), 1000, "a")),
+                AUD,
+                None,
+                1000
+            ),
             Err("audience")
         );
         let mut other_issuer = claims(AUD, 1000, "b");
         other_issuer["iss"] = "https://evil.example".into();
         assert_eq!(
-            keys.verify(&ticket(&other_issuer), AUD, 1000),
+            keys.verify(&ticket(&other_issuer), AUD, None, 1000),
             Err("issuer")
         );
         assert_eq!(
             keys.verify(
                 &ticket(&claims(AUD, 1000, "c")),
                 AUD,
+                None,
                 1000 + 60 + LEEWAY + 1
             ),
             Err("expired")
@@ -382,16 +404,59 @@ mod tests {
         let mut changed = claims(AUD, 1000, "d");
         changed["sub"] = "someone-else".into();
         parts[1] = URL_SAFE_NO_PAD.encode(changed.to_string());
-        assert_eq!(keys.verify(&parts.join("."), AUD, 1000), Err("signature"));
+        assert_eq!(
+            keys.verify(&parts.join("."), AUD, None, 1000),
+            Err("signature")
+        );
         // A key the portal never published under that id.
         let stranger = ed25519_dalek::SigningKey::from_bytes(&[9; 32])
             .verifying_key()
             .to_bytes();
         let stranger = PortalKeys::fixed(ISSUER, vec![("k1".into(), stranger)]);
         assert_eq!(
-            stranger.verify(&ticket(&claims(AUD, 1000, "e")), AUD, 1000),
+            stranger.verify(&ticket(&claims(AUD, 1000, "e")), AUD, None, 1000),
             Err("signature")
         );
-        assert_eq!(keys.verify("nonsense", AUD, 1000), Err("ticket"));
+        assert_eq!(keys.verify("nonsense", AUD, None, 1000), Err("ticket"));
+    }
+
+    #[test]
+    fn a_ticket_for_another_server_key_is_refused() {
+        let keys = keys();
+        let ours = "cd".repeat(32);
+        let with_key = |key: &str, jti: &str| {
+            let mut claims = claims(AUD, 1000, jti);
+            claims["key"] = key.into();
+            ticket(&claims)
+        };
+        // The portal named this server's key (in any case): taken.
+        assert!(
+            keys.verify(&with_key(&ours, "f"), AUD, Some(&ours), 1000)
+                .is_ok()
+        );
+        assert!(
+            keys.verify(&with_key(&ours.to_uppercase(), "g"), AUD, Some(&ours), 1000)
+                .is_ok()
+        );
+        // Another key, a key that is not text, or a server that has none: refused.
+        assert_eq!(
+            keys.verify(&with_key(&"ef".repeat(32), "h"), AUD, Some(&ours), 1000),
+            Err("audience")
+        );
+        let mut number = claims(AUD, 1000, "i");
+        number["key"] = 7.into();
+        assert_eq!(
+            keys.verify(&ticket(&number), AUD, Some(&ours), 1000),
+            Err("audience")
+        );
+        assert_eq!(
+            keys.verify(&with_key(&ours, "j"), AUD, None, 1000),
+            Err("audience")
+        );
+        // No claim: the portal vouched for no key, and the ticket is taken as before.
+        assert!(
+            keys.verify(&ticket(&claims(AUD, 1000, "k")), AUD, Some(&ours), 1000)
+                .is_ok()
+        );
     }
 }

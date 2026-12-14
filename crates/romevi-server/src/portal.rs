@@ -66,9 +66,13 @@ pub struct Report {
     pub hostname: String,
     pub game_mode: String,
     pub version: String,
-    /// The game port players connect to.
+    /// The game port players connect to (UDP).
     pub port: u16,
     pub max_players: usize,
+    /// The server key (64 lowercase hex): the fingerprint of the certificate the server
+    /// presents. The portal lists it, probes with it pinned, and gives it to the launchers that
+    /// join.
+    pub key: String,
 }
 
 #[derive(Debug, Clone)]
@@ -149,6 +153,7 @@ impl Portal {
             "version": report.version,
             "players": players,
             "max_players": report.max_players,
+            "key": report.key,
         });
         lease(&self.post("/api/v1/game/session", &body)?)
     }

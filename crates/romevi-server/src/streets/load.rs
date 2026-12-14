@@ -214,17 +214,8 @@ fn run(players: usize, layout: Layout, mix: Mix, warm: Duration, measure: Durati
         key: String::new(),
     })
     .unwrap();
-    let listener = server.listener.try_clone().unwrap();
+    server.serve_in_background();
     let shared = Arc::clone(&server.shared);
-    let serving = Arc::clone(&shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
     let address = server.local_addr().unwrap();
     let mut random = Random(0x9E37_79B9_7F4A_7C15);
     // Games joined earlier keep syncing while the others join (a connection idle 5 s ends).

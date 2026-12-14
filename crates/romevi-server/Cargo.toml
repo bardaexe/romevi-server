@@ -25,6 +25,7 @@ ed25519-dalek = "2"
 zeroize = "1"
 clap.workspace = true
 romevi-session.workspace = true
+romevi-quic = { workspace = true, features = ["server"] }
 romevi-script = { path = "../romevi-script" }
 romevi-voice = { path = "../romevi-voice" }
 rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }

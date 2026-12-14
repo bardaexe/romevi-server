@@ -25,7 +25,7 @@ impl Fixture {
         // One folder per fixture: the tests of this file run at the same time.
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let root = std::env::temp_dir().join(format!(
-            "romevi-natives-tcp-{}-{}",
+            "romevi-natives-network-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));

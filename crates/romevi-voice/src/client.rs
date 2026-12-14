@@ -1,70 +1,40 @@
-//! Dedicated voice socket, attached to an existing session without taking another seat.
+//! The voice channel: a stream of the game's own connection to the server, attached to its seat
+//! without taking another (`VOICEJOIN <version>`, answered `VOICEJOINED <id>`; the seat is the
+//! connection's).
 use crate::{
     VoiceError,
     packet::{Packet, Received, parse_reply},
 };
-use std::{
-    io::{BufRead, BufReader, Read, Write},
-    net::{SocketAddr, TcpStream},
-    time::Duration,
-};
+use std::io::{BufRead, BufReader, Read, Write};
 
-pub struct VoiceIdentity {
-    pub version: String,
-    pub token: String,
-}
-/// A voice channel over a byte stream: a TCP connection of its own ([`Client::attach`]), or
-/// any other stream both ways ([`Client::attach_over`]).
-pub struct Client<S = TcpStream> {
+/// A byte stream both ways a voice channel runs over (a stream of the game's connection).
+pub trait Channel: Read + Write + Send {}
+impl<S: Read + Write + Send> Channel for S {}
+
+/// A voice channel over a byte stream that already reaches the server.
+pub struct Client<S = Box<dyn Channel>> {
     socket: BufReader<S>,
     pub player: u64,
 }
 
-impl Client<TcpStream> {
-    pub fn attach(address: SocketAddr, identity: VoiceIdentity) -> Result<Self, VoiceError> {
-        check(&identity)?;
-        let socket = TcpStream::connect_timeout(&address, Duration::from_secs(3))?;
-        socket.set_read_timeout(Some(Duration::from_secs(2)))?;
-        socket.set_write_timeout(Some(Duration::from_secs(2)))?;
-        socket.set_nodelay(true)?;
-        Self::handshake(socket, &identity)
-    }
-}
-
-/// A version of digits and a token of 16 to 64 letters, digits, hyphens or underscores.
-fn check(identity: &VoiceIdentity) -> Result<(), VoiceError> {
-    if identity.version.is_empty()
-        || identity.version.len() > 8
-        || !identity.version.bytes().all(|c| c.is_ascii_digit())
-        || identity.token.len() < 16
-        || identity.token.len() > 64
-        || !identity
-            .token
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-    {
-        return Err(VoiceError::Authentication);
+/// A protocol version: 1 to 8 digits.
+fn check(version: &str) -> Result<(), VoiceError> {
+    if version.is_empty() || version.len() > 8 || !version.bytes().all(|c| c.is_ascii_digit()) {
+        return Err(VoiceError::Protocol);
     }
     Ok(())
 }
 
 impl<S: Read + Write> Client<S> {
-    /// Attach over `stream`, which already reaches the server. How long a read or a write may
-    /// wait is the stream's own.
-    pub fn attach_over(stream: S, identity: VoiceIdentity) -> Result<Self, VoiceError> {
-        check(&identity)?;
-        Self::handshake(stream, &identity)
-    }
-
-    fn handshake(stream: S, identity: &VoiceIdentity) -> Result<Self, VoiceError> {
+    /// Attach over `stream`, a new stream of the game's connection, speaking session protocol
+    /// `version`. How long a read or a write may wait is the stream's own.
+    pub fn attach_over(stream: S, version: &str) -> Result<Self, VoiceError> {
+        check(version)?;
         let mut client = Self {
             socket: BufReader::new(stream),
             player: 0,
         };
-        client.write(&format!(
-            "VOICEJOIN {} {}",
-            identity.version, identity.token
-        ))?;
+        client.write(&format!("VOICEJOIN {version}"))?;
         let reply = client.read()?;
         let mut fields = reply.split_whitespace();
         match fields.next() {
@@ -125,18 +95,36 @@ impl<S: Read + Write> Client<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{PipeReader, PipeWriter};
+
+    /// One end of an in-memory stream both ways.
+    struct End(PipeReader, PipeWriter);
+    impl Read for End {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.0.read(buf)
+        }
+    }
+    impl Write for End {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.1.write(buf)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.1.flush()
+        }
+    }
+    fn stream() -> (End, End) {
+        let (a_read, a_write) = std::io::pipe().unwrap();
+        let (b_read, b_write) = std::io::pipe().unwrap();
+        (End(a_read, b_write), End(b_read, a_write))
+    }
+
     #[test]
-    fn position_gap_does_not_close_the_authenticated_voice_socket() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
+    fn position_gap_does_not_close_the_voice_channel() {
+        let (ours, theirs) = stream();
         let server = std::thread::spawn(move || {
-            let (socket, _) = listener.accept().unwrap();
-            socket
-                .set_read_timeout(Some(Duration::from_secs(3)))
-                .unwrap();
-            let mut socket = BufReader::new(socket);
+            let mut socket = BufReader::new(theirs);
             for (expected, reply) in [
-                ("VOICEJOIN 11 abcdef0123456789", "VOICEJOINED 1\n"),
+                ("VOICEJOIN 17", "VOICEJOINED 1\n"),
                 ("VOICES", "ERROR voice-position\n"),
                 ("VOICES", "VOICES 0\n"),
             ] {
@@ -146,16 +134,30 @@ mod tests {
                 socket.get_mut().write_all(reply.as_bytes()).unwrap();
             }
         });
-        let mut client = Client::attach(
-            address,
-            VoiceIdentity {
-                version: "11".into(),
-                token: "abcdef0123456789".into(),
-            },
-        )
-        .unwrap();
+        let mut client = Client::attach_over(ours, "17").unwrap();
+        assert_eq!(client.player, 1);
         assert!(matches!(client.exchange(None), Err(VoiceError::Position)));
         assert!(client.exchange(None).unwrap().is_empty());
         server.join().unwrap();
+    }
+
+    #[test]
+    fn a_refusal_says_why() {
+        let (ours, theirs) = stream();
+        let server = std::thread::spawn(move || {
+            let mut socket = BufReader::new(theirs);
+            let mut line = String::new();
+            socket.read_line(&mut line).unwrap();
+            socket.get_mut().write_all(b"ERROR key\n").unwrap();
+        });
+        assert!(matches!(
+            Client::attach_over(ours, "17"),
+            Err(VoiceError::Authentication)
+        ));
+        server.join().unwrap();
+        assert!(matches!(
+            Client::attach_over(stream().0, "x"),
+            Err(VoiceError::Protocol)
+        ));
     }
 }

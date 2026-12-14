@@ -26,6 +26,12 @@ enum Command {
     /// Start the server with server.cfg from the current folder or next to the program (also
     /// what running it with no arguments does). It needs the license key from the portal.
     Serve(ServeOptions),
+    /// Print the server key: the fingerprint players' games check the server by (the portal
+    /// lists it). It lives in db/profiles.redb; keep that folder when moving the server.
+    ServerKey {
+        #[arg(long, default_value = "db/profiles.redb")]
+        accounts: PathBuf,
+    },
     /// Print the server's sign-in public key, for the launcher's settings.
     AuthKey {
         #[arg(long, default_value = "db/profiles.redb")]
@@ -40,6 +46,10 @@ enum Command {
     Inspect {
         #[arg(long, default_value = DEFAULT_ADDRESS)]
         server: SocketAddr,
+        /// The server's key (64 hex, `romevi-server server-key`): needed for a server on
+        /// another PC; one on this PC is taken as it is.
+        #[arg(long)]
+        server_key: Option<romevi_quic::Fingerprint>,
         /// Retained for compatibility; read-only inspection has no player name.
         #[arg(long, default_value = "romevi-inspect")]
         name: String,
@@ -66,7 +76,16 @@ fn main() -> Result<()> {
             Ok(())
         }
         Some(Command::Serve(options)) => serve(options),
-        Some(Command::Inspect { server, name }) => inspect(server, &name),
+        Some(Command::Inspect {
+            server,
+            server_key,
+            name,
+        }) => inspect(server, server_key, &name),
+        Some(Command::ServerKey { accounts }) => {
+            let store = open_accounts(&accounts, &[], None)?;
+            println!("{}", server_identity(store.store())?.fingerprint());
+            Ok(())
+        }
         Some(Command::AuthKey { accounts }) => {
             println!("{}", open_accounts(&accounts, &[], None)?.public_key());
             Ok(())
@@ -100,8 +119,11 @@ fn serve(options: ServeOptions) -> Result<()> {
     let portal_url = romevi_server::auth::portal::DEFAULT_PORTAL;
     let key=settings.license_key.take().context("server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key \"romevi_sk_...\"`")?;
     let license = Arc::new(portal::Portal::new(portal_url, &key)?);
-    let listen = settings.listen.unwrap_or(DEFAULT_ADDRESS.parse()?);
-    let udp_listen = settings.udp;
+    // One UDP port: every game, launcher and look at the server is a QUIC connection on it.
+    let (listen, warning) = settings.listen();
+    if let Some(warning) = warning {
+        warn!("setting", "{warning}");
+    }
     let romevi_server::config::Settings {
         accounts,
         script_database,
@@ -115,6 +137,13 @@ fn serve(options: ServeOptions) -> Result<()> {
     );
     if let Some(folder) = accounts.parent() {
         std::fs::create_dir_all(folder).with_context(|| format!("making {}", folder.display()))?;
+    }
+    // The profiles hold the server's own key: the portal is told it with the lease.
+    let profiles = open_accounts(&accounts, &settings.blocked_names, Some(portal_url))?;
+    let identity = server_identity(profiles.store())?;
+    info!("server", "server key {}", identity.fingerprint());
+    if let Some(path) = romevi_quic::keylog::path() {
+        warn!("server", "{}", romevi_quic::keylog::warning(&path));
     }
     let world_weather = settings.world_weather;
     let voice_radius = settings.voice_radius;
@@ -130,6 +159,7 @@ fn serve(options: ServeOptions) -> Result<()> {
         version: romevi_session::VERSION.into(),
         port: public_game_port,
         max_players: capacity,
+        key: identity.fingerprint().to_string(),
     };
     let lease = portal::open_lease(&license, &report).context("opening the license lease")?;
     if lease.max_players < capacity {
@@ -151,12 +181,15 @@ fn serve(options: ServeOptions) -> Result<()> {
     };
     let assets = portal::load_assets(&license).context("loading portal assets")?;
     // Players sign in with their portal account and need the launcher open to play.
-    let server = Server::bind_accounts(ServerOptions {
-        listen,
-        capacity,
-        key: String::new(),
-    })
-    .with_context(|| format!("starting the dedicated server at {listen}"))?;
+    let server = Server::bind_accounts_as(
+        ServerOptions {
+            listen,
+            capacity,
+            key: String::new(),
+        },
+        &identity,
+    )
+    .with_context(|| format!("starting the dedicated server on UDP {listen}"))?;
     server.set_name(name.as_deref().unwrap_or("ROME VI dedicated server"))?;
     server.set_world(&world_database, world_weather)?;
     server.set_slot_limit(lease.max_players);
@@ -182,23 +215,13 @@ fn serve(options: ServeOptions) -> Result<()> {
     if let Some(radius) = voice_radius {
         server.set_voice(radius)?;
     }
-    let udp = udp_listen
-        .map(|address| server.set_datagrams(address))
-        .transpose()?;
     info!(
         "server",
-        "{} on {} · {} slots",
+        "{} on UDP {} · {} slots",
         name.as_deref().unwrap_or("ROME VI dedicated server"),
         server.local_addr()?,
         capacity
     );
-    if let Some(address) = udp {
-        info!(
-            "server",
-            "player state over UDP on {address}; the connection itself stays on TCP"
-        );
-    }
-    let profiles = open_accounts(&accounts, &settings.blocked_names, Some(portal_url))?;
     romevi_server::debug!(
         "player",
         "profiles in {} · sign-in key {} · accounts from {}",
@@ -218,6 +241,7 @@ fn serve(options: ServeOptions) -> Result<()> {
     // shows the server offline and its players' friends see them leave straight away.
     let stop = Arc::new(Shutdown {
         resources: server.handle(),
+        connections: server.closer(),
         license,
         started: std::sync::atomic::AtomicBool::new(false),
     });
@@ -239,6 +263,9 @@ fn serve(options: ServeOptions) -> Result<()> {
 /// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
 struct Shutdown {
     resources: romevi_server::console::Handle,
+    /// Closes every player's connection with "the server is stopping", so games reconnect at
+    /// once when it comes back.
+    connections: romevi_server::Closer,
     license: Arc<portal::Portal>,
     started: std::sync::atomic::AtomicBool,
 }
@@ -264,6 +291,7 @@ impl Shutdown {
             warn!("resource", "not every resource stopped in time");
         }
         let _ = released.join();
+        self.connections.close();
         info!("server", "stopped");
         romevi_server::console::restore_terminal();
         std::process::exit(code);
@@ -284,8 +312,15 @@ fn find_config() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
-    let snapshot = romevi_session::inspect(server, "").context("requesting the player list")?;
+fn inspect(server: SocketAddr, key: Option<romevi_quic::Fingerprint>, _name: &str) -> Result<()> {
+    let trust = key.map_or(romevi_quic::Trust::Loopback, romevi_quic::Trust::Key);
+    let snapshot = romevi_session::inspect(server, trust, "").with_context(|| {
+        if key.is_none() && !server.ip().is_loopback() {
+            "requesting the player list (a server on another PC needs --server-key)".to_owned()
+        } else {
+            "requesting the player list".to_owned()
+        }
+    })?;
     println!("{}/{} connected", snapshot.players.len(), snapshot.capacity);
     for player in &snapshot.players {
         if let Some(pose) = player.motion.and_then(|motion| motion.transform) {
@@ -296,6 +331,12 @@ fn inspect(server: SocketAddr, _name: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The server's identity: its key, kept in the profile store, and a certificate made from it.
+fn server_identity(store: &romevi_server::accounts::Store) -> Result<romevi_quic::Identity> {
+    let seed = store.transport_secret().context("reading the server key")?;
+    romevi_quic::Identity::from_seed(&seed).context("making the server's certificate")
 }
 
 /// The profile store with sign-in; `blocked` are server.cfg's `add_blocked_name` words;

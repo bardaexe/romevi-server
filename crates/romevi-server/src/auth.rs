@@ -39,6 +39,8 @@ pub struct Auth {
     store: Store,
     secret: StaticSecret,
     portal: PortalKeys,
+    /// The server's key (64 hex): a join ticket the portal made for another is refused.
+    server_key: std::sync::OnceLock<String>,
 }
 
 impl Auth {
@@ -49,7 +51,14 @@ impl Auth {
             store,
             secret,
             portal,
+            server_key: std::sync::OnceLock::new(),
         })
+    }
+
+    /// The server's key (its fingerprint, 64 hex): a join ticket whose `key` claim names
+    /// another is refused (`ERROR audience`). Set once, by the server it signs players in to.
+    pub fn set_server_key(&self, key: &str) {
+        let _ = self.server_key.set(key.to_ascii_lowercase());
     }
 
     pub fn store(&self) -> &Store {
@@ -118,7 +127,12 @@ impl Auth {
         let ticket = String::from_utf8(token).map_err(|_| Refused("sealed"))?;
         let account = self
             .portal
-            .verify(&ticket, &self.public_key(), now())
+            .verify(
+                &ticket,
+                &self.public_key(),
+                self.server_key.get().map(String::as_str),
+                now(),
+            )
             .map_err(|why| {
                 info!("player", "a sign-in was refused: {why}");
                 Refused(why)

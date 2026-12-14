@@ -191,6 +191,10 @@ pub struct Joined {
     pub name: String,
     pub ticket: Option<String>,
     pub lease: Option<String>,
+    /// The server's key (64 hex), as the portal lists it: the game connects only to a server
+    /// that proves it. An older launcher sends none.
+    #[serde(default)]
+    pub key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -308,6 +312,21 @@ mod tests {
         assert!(link.verify("game:1:00", &proof));
         assert!(!link.verify("game:2:00", &proof));
         assert!(!link.verify("game:1:00", "zz"));
+    }
+
+    #[test]
+    fn a_join_answer_carries_the_servers_key_or_none_from_an_older_launcher() {
+        let key = "cd".repeat(32);
+        let joined: Joined = serde_json::from_value(serde_json::json!({
+            "name": "player", "ticket": "t", "lease": "l1.x", "key": key
+        }))
+        .unwrap();
+        assert_eq!(joined.key.as_deref(), Some(key.as_str()));
+        let older: Joined = serde_json::from_value(serde_json::json!({
+            "name": "player", "ticket": null, "lease": null
+        }))
+        .unwrap();
+        assert_eq!(older.key, None);
     }
 
     #[test]

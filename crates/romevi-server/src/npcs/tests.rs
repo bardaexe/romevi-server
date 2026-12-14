@@ -1,4 +1,4 @@
-//! Two headless games against a real server on loopback TCP (no resources, so no spawn step): a
+//! Two headless games against a real server on loopback (QUIC) (no resources, so no spawn step): a
 //! resource's ped seen by both, its task, its simulator handed over, a player's hits on it
 //! ordered until it dies, and a pickup taken once.
 
@@ -47,11 +47,15 @@ struct Game {
 impl Game {
     fn sync(&mut self, reports: &[Report]) -> Update {
         self.sequence += 1;
-        let mut updates = self
-            .connection
-            .synchronize_with(0, self.sequence, Some(pose(self.x)), reports)
-            .unwrap();
-        updates.pop().expect("a view over TCP")
+        self.connection
+            .synchronize_waiting(
+                0,
+                self.sequence,
+                Some(pose(self.x)),
+                reports,
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap()
     }
 }
 
@@ -96,16 +100,7 @@ fn serve() -> Server {
         key: String::new(),
     })
     .unwrap();
-    let listener = server.listener.try_clone().unwrap();
-    let serving = Arc::clone(&server.shared);
-    thread::spawn(move || {
-        for socket in listener.incoming().flatten() {
-            let shared = Arc::clone(&serving);
-            thread::spawn(move || {
-                let _ = shared.serve(socket);
-            });
-        }
-    });
+    server.serve_in_background();
     server
 }
 

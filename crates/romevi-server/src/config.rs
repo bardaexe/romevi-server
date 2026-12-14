@@ -12,7 +12,10 @@ pub(crate) use values::{Takes, WORLD_SETTINGS, check_world_setting, switch};
 #[derive(Debug, Default)]
 pub struct Settings {
     pub hostname: Option<String>,
-    pub listen: Option<SocketAddr>,
+    /// `endpoint_add_tcp`: read as the UDP address when there is no `endpoint_add_udp` line
+    /// (older files); see [`Settings::listen`].
+    pub tcp: Option<SocketAddr>,
+    /// `endpoint_add_udp`: the address the server listens on.
     pub udp: Option<SocketAddr>,
     pub capacity: Option<usize>,
     /// The folder server.cfg is in: where `exec` finds files, on the console too.
@@ -146,12 +149,12 @@ impl Settings {
             }
             "endpoint_add_tcp" => {
                 let [value] = tail else {
-                    bail!("one TCP endpoint supported");
+                    bail!("endpoint_add_tcp takes one \"ip:port\"");
                 };
-                if self.listen.is_some() {
-                    bail!("multiple TCP endpoints are not supported");
+                if self.tcp.is_some() {
+                    bail!("one endpoint_add_tcp line at most (the server listens on one address)");
                 }
-                self.listen = Some(value.parse().context("invalid TCP endpoint")?);
+                self.tcp = Some(value.parse().context("invalid endpoint address")?);
             }
             "sv_hostname" => {
                 let [value] = tail else {
@@ -188,12 +191,12 @@ impl Settings {
             "sets" => moved_to_portal("sets"),
             "endpoint_add_udp" => {
                 let [value] = tail else {
-                    bail!("one UDP endpoint supported");
+                    bail!("endpoint_add_udp takes one \"ip:port\"");
                 };
                 if self.udp.is_some() {
-                    bail!("multiple UDP endpoints are not supported");
+                    bail!("one endpoint_add_udp line at most (the server listens on one address)");
                 }
-                self.udp = Some(value.parse().context("invalid UDP endpoint")?);
+                self.udp = Some(value.parse().context("invalid endpoint address")?);
             }
             "add_blocked_name" => {
                 let [word] = tail else {
@@ -219,6 +222,37 @@ impl Settings {
         Ok(())
     }
 }
+impl Settings {
+    /// The UDP address the server listens on, and a warning for the owner if the file says it
+    /// the old way: `endpoint_add_udp`; else `endpoint_add_tcp`'s address (older files), with a
+    /// warning to rename the line; else [`romevi_session::DEFAULT_ADDRESS`]. When both lines
+    /// are there, UDP's wins, and a different TCP address is said to be ignored.
+    pub fn listen(&self) -> (SocketAddr, Option<String>) {
+        match (self.udp, self.tcp) {
+            (Some(udp), Some(tcp)) if tcp != udp => (
+                udp,
+                Some(format!(
+                    "server.cfg: endpoint_add_tcp \"{tcp}\" is ignored; the server listens on UDP {udp} (endpoint_add_udp) only"
+                )),
+            ),
+            (Some(udp), _) => (udp, None),
+            (None, Some(tcp)) => (
+                tcp,
+                Some(format!(
+                    "server.cfg: endpoint_add_tcp is now endpoint_add_udp: listening on UDP {tcp}; rename the line, and make sure UDP port {} is open",
+                    tcp.port()
+                )),
+            ),
+            (None, None) => (
+                romevi_session::DEFAULT_ADDRESS
+                    .parse()
+                    .expect("the default address parses"),
+                None,
+            ),
+        }
+    }
+}
+
 /// A server page setting from an older server.cfg: the page is set in the portal now (Manage
 /// servers), so the line is skipped with a note instead of stopping the server.
 fn moved_to_portal(what: &str) {
@@ -369,6 +403,60 @@ mod tests {
             let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
             settings.directive(root, &line, &mut stack).unwrap();
         }
+    }
+    #[test]
+    fn the_listen_address_is_udp_and_an_old_tcp_line_still_starts_the_server() {
+        let root = Path::new(".");
+        let settings = |lines: &[[&str; 2]]| {
+            let mut settings = Settings::default();
+            for line in lines {
+                let line: Vec<String> = line.iter().map(|w| w.to_string()).collect();
+                settings.directive(root, &line, &mut Vec::new()).unwrap();
+            }
+            settings.listen()
+        };
+        let address = |text: &str| text.parse::<SocketAddr>().unwrap();
+        // Neither: the default, quietly.
+        assert_eq!(
+            settings(&[]),
+            (address(romevi_session::DEFAULT_ADDRESS), None)
+        );
+        // UDP only: that, quietly.
+        assert_eq!(
+            settings(&[["endpoint_add_udp", "0.0.0.0:46060"]]),
+            (address("0.0.0.0:46060"), None)
+        );
+        // TCP only (an older file): its address, on UDP, with a word to rename the line.
+        let (listen, warning) = settings(&[["endpoint_add_tcp", "0.0.0.0:30120"]]);
+        assert_eq!(listen, address("0.0.0.0:30120"));
+        assert!(
+            warning.as_deref().is_some_and(|w| w.contains(
+                "endpoint_add_tcp is now endpoint_add_udp: listening on UDP 0.0.0.0:30120"
+            )),
+            "{warning:?}"
+        );
+        // Both, the same: UDP, quietly; different: UDP, and the TCP line is said to be ignored.
+        assert_eq!(
+            settings(&[
+                ["endpoint_add_tcp", "0.0.0.0:46060"],
+                ["endpoint_add_udp", "0.0.0.0:46060"]
+            ]),
+            (address("0.0.0.0:46060"), None)
+        );
+        let (listen, warning) = settings(&[
+            ["endpoint_add_udp", "0.0.0.0:46060"],
+            ["endpoint_add_tcp", "0.0.0.0:30120"],
+        ]);
+        assert_eq!(listen, address("0.0.0.0:46060"));
+        assert!(
+            warning.as_deref().is_some_and(|w| w.contains("is ignored")),
+            "{warning:?}"
+        );
+        // One line of each at most.
+        let mut twice = Settings::default();
+        let line = ["endpoint_add_udp".to_owned(), "0.0.0.0:1".to_owned()];
+        twice.directive(root, &line, &mut Vec::new()).unwrap();
+        assert!(twice.directive(root, &line, &mut Vec::new()).is_err());
     }
     #[test]
     fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
