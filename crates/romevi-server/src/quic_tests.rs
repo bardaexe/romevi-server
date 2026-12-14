@@ -363,3 +363,30 @@ fn games_play_on_a_network_that_loses_and_reorders() {
             && pose.is_some_and(|pose| pose.position()[0] > 1.0))
     );
 }
+
+#[test]
+fn a_launcher_asks_signs_in_and_holds_its_lease_on_one_connection() {
+    // The launcher opens PUBLIC, AUTH and LAUNCHER as streams of one connection, and keeps the
+    // lease's stream open while it lives.
+    let server = serve(4);
+    let quic = romevi_session::connect(
+        server.local_addr().unwrap(),
+        Trust::Key(server.server_key()),
+    )
+    .unwrap();
+    let ask = |line: &str| {
+        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+        wire.write(line).unwrap();
+        (wire.read().unwrap(), wire)
+    };
+    let (public, _) = ask("PUBLIC 1");
+    assert!(public.starts_with("SERVER 1 "), "{public}");
+    let (auth, _) = ask("AUTH 1 x");
+    assert!(auth.starts_with("ERROR "), "{auth}");
+    let (lease, held) = ask("LAUNCHER 1 x y z");
+    assert!(!lease.is_empty());
+    // With the lease's stream still open, the connection answers more.
+    let (again, _) = ask("PUBLIC 1");
+    assert!(again.starts_with("SERVER 1 "), "{again}");
+    drop(held);
+}
