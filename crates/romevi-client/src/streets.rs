@@ -4,11 +4,12 @@
 //! - **Cells.** The server tells this game which cells of the map it populates
 //!   (`romevi:streets`). Until it does, or while it says the streets are not shared (`on`
 //!   false), the game's population is its own, as before phase 5.
-//! - **Proposals.** Every [`PROBE_EVERY`] the game looks for pedestrians and cars of its own
-//!   population near its player ([`PROBES`] points a turn, `GET_CLOSEST_PED` and
-//!   `GET_CLOSEST_VEHICLE`: the game gives no list of them). What is in its own cells is proposed
-//!   (`street.propose`), a car with its driver; what is in a cell another game populates is
-//!   deleted, since the other game's copy stands for it there.
+//! - **Proposals.** Every [`LOOK_EVERY`] the game looks for pedestrians and cars of its own
+//!   population near its player. What is in its own cells is proposed (`street.propose`), a car
+//!   with its driver; what is in a cell another game populates is deleted, since the other
+//!   game's copy stands for it there. The game is never asked to search its world for them
+//!   (`GET_CLOSEST_VEHICLE` faults in this build on a vehicle without seats, under the game's
+//!   native lock): until the population is read from the game's own lists, nothing is found.
 //! - **Answers.** `romevi:street`: an accepted one becomes the copy of the shared entity once
 //!   the views list it (`vehicles::adopt`, `peds::adopt`), and from then on it is like any
 //!   copy. One refused as a double, as not this game's, over the limits or by a resource
@@ -23,9 +24,7 @@
 //!   entities dealt with are the old bucket's, and are forgotten ([`moved`]). The server sends
 //!   the new bucket's cells.
 //!
-//! Unverified in the game: the natives' arguments for finding the population
-//! (`GET_CLOSEST_PED`'s flags, `GET_CLOSEST_VEHICLE`'s model key and flags), whether a mission
-//! entity is ever given back by them, and how the deletions look to the player.
+//! Unverified in the game: how the deletions look to the player.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -44,13 +43,7 @@ use crate::telemetry::{self, Entity, Record, act, decision};
 const STREETS: &str = "romevi:streets";
 const ANSWER: &str = "romevi:street";
 /// The game's population is looked through this often.
-const PROBE_EVERY: Duration = Duration::from_millis(250);
-/// Points looked at a turn, of the ring around the player.
-const PROBES: usize = 4;
-/// Each point finds the nearest pedestrian and car within this.
-const PROBE_RADIUS: f32 = 30.0;
-/// The points around the player: the player's own, then rings.
-const RINGS: [(f32, usize); 4] = [(0.0, 1), (40.0, 6), (80.0, 10), (120.0, 14)];
+const LOOK_EVERY: Duration = Duration::from_millis(250);
 /// What is proposed is this near the player (the server takes up to 150 m).
 const REACH: f32 = 140.0;
 /// An accepted one the views do not list within this is let go.
@@ -163,8 +156,7 @@ struct Streets {
     accepted: Vec<(EntityId, Proposed)>,
     /// This game's own the server would not take, and since when.
     own: BTreeMap<u128, Instant>,
-    probe: usize,
-    probed: Option<Instant>,
+    looked: Option<Instant>,
     /// Street drivers this game was told to drive about, by generation.
     driving: BTreeMap<EntityId, u32>,
     /// Street entities the player dealt with (telemetry, once each).
@@ -232,30 +224,10 @@ fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
 
-/// The probe points around `at`.
-fn points(at: [f32; 3]) -> Vec<[f32; 3]> {
-    let mut points = Vec::new();
-    for (radius, count) in RINGS {
-        for index in 0..count {
-            let angle = index as f32 / count as f32 * std::f32::consts::TAU;
-            points.push([
-                at[0] + radius * angle.cos(),
-                at[1] + radius * angle.sin(),
-                at[2],
-            ]);
-        }
-    }
-    points
-}
-
 fn guid(entity: &Value) -> Option<u128> {
     u128::from_str_radix(entity.as_str()?, 16)
         .ok()
         .filter(|guid| *guid != 0)
-}
-
-fn coords(position: [f32; 3]) -> Value {
-    json!({"x": position[0], "y": position[1], "z": position[2]})
 }
 
 /// Once a frame, before the copies are made: answers taken up, this game's population looked
@@ -328,12 +300,12 @@ pub(crate) fn tick(
     drive(game, streets, me, entities);
     if !streets.on
         || streets
-            .probed
-            .is_some_and(|at| now.saturating_duration_since(at) < PROBE_EVERY)
+            .looked
+            .is_some_and(|at| now.saturating_duration_since(at) < LOOK_EVERY)
     {
         return;
     }
-    streets.probed = Some(now);
+    streets.looked = Some(now);
     let Some(reading) = reading else {
         return;
     };
@@ -341,37 +313,8 @@ pub(crate) fn tick(
     streets
         .own
         .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
-    let ring = points(reading.position);
-    let mut found = Vec::new();
-    for _ in 0..PROBES {
-        let point = ring[streets.probe % ring.len()];
-        streets.probe = streets.probe.wrapping_add(1);
-        if let Some(ped) = game
-            .call(
-                "GET_CLOSEST_PED",
-                &[
-                    coords(point),
-                    json!(PROBE_RADIUS),
-                    json!(true),
-                    json!(true),
-                    json!({"out": "entity"}),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                ],
-            )
-            .and_then(|results| results.get(1).cloned())
-        {
-            found.push((Kind::Ped, ped));
-        }
-        if let Some(car) = game.entity(
-            "GET_CLOSEST_VEHICLE",
-            &[coords(point), json!(PROBE_RADIUS), json!(0), json!(70)],
-        ) {
-            found.push((Kind::Vehicle, car));
-        }
-    }
+    // Nothing is found yet: the game's own lists are not read (see the module's note).
+    let found: Vec<(Kind, Value)> = Vec::new();
     let mut proposals = Vec::new();
     for (kind, entity) in found {
         if proposals.len() + 2 > MAX_STREET_PROPOSALS {
@@ -721,10 +664,8 @@ mod tests {
     }
 
     #[test]
-    fn cells_and_probe_points() {
+    fn cells() {
         assert_eq!(cell_of([-1.0, 130.0, 0.0], 128.0), (-1, 1));
-        let ring = points([0.0; 3]);
-        assert_eq!(ring.len(), 31);
-        assert!(ring.iter().all(|p| distance(*p, [0.0; 3]) <= 120.0 + 1e-3));
+        assert_eq!(cell_of([0.0, -0.5, 0.0], 128.0), (0, -1));
     }
 }
