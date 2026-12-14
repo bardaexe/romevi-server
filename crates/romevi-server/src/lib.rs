@@ -1147,7 +1147,7 @@ impl Shared {
         }
         if matches!(
             frame.split_whitespace().next(),
-            Some("RESOURCES" | "FILES" | "FETCH" | "EVENT" | "UI")
+            Some("RESOURCES" | "EVENT" | "UI")
         ) {
             return match self.resources.get() {
                 Some(service) => service.frame(member.id, member.connection, frame),

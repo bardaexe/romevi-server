@@ -2,7 +2,7 @@
 //! runtime on the game's main thread, whatever else the server runs. The runtime is loaded with
 //! the first packet; a game that cannot load it fails each run at once, so the server's script
 //! is told.
-use crate::{Action, Callback, Error, NativeBridge, Output, Plugin};
+use crate::{Callback, Error, NativeBridge, Output, Plugin};
 use romevi_session::packet::{Keys, Page, ToClient, ToServer};
 use std::time::Instant;
 
@@ -24,10 +24,8 @@ impl Turn {
                 self.packets.extend(output.packets);
                 self.pages.extend(output.pages);
                 self.errors.extend(output.errors);
-                for action in output.events {
-                    if let Action::Log { resource, message } = action {
-                        crate::host::log(&resource, &message);
-                    }
+                for log in output.logs {
+                    crate::log(&log.resource, &log.message);
                 }
             }
             Err(error) => self.errors.push(error.to_string()),

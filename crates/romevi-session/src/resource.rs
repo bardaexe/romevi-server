@@ -1,33 +1,26 @@
-//! Bounded resource metadata and script events (protocol 10, TCP); pages in `ui` (protocol 11).
+//! Bounded resource metadata and the framework's events (TCP); pages in `ui`.
 use crate::Error;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 
 pub mod cache;
-mod client;
+mod requests;
 pub mod ui;
 pub mod ui_cache;
 
 pub const MAX_PAYLOAD: usize = 4096;
 pub const MAX_PENDING: usize = 32;
 pub const MAX_EVENTS_PER_SECOND: usize = 20;
+/// The most a resource's script or data file may weigh.
 pub const MAX_FILE: usize = 1024 * 1024;
-pub const MAX_DOWNLOAD: usize = 8 * MAX_FILE;
-pub const CHUNK_SIZE: usize = 4096;
 pub const MAX_RESOURCES: usize = 64;
+/// The most names one `RESOURCES` answer lists.
 pub const MAX_FILES: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResourceInfo {
     pub name: String,
     pub version_hash: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FileEntry {
-    pub path: String,
-    pub size: usize,
-    pub hash: String,
 }
 
 pub fn validate_name(name: &str) -> Result<(), Error> {
@@ -38,8 +31,8 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
     check_path(path).map_err(|_| Error::BadFrame)
 }
 
-/// The extensions a player's game may be sent as scripts and their data. A page's files
-/// (`ui_page`) are sent apart and may be of any kind (see [`ui`]).
+/// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
+/// to players apart and may be of any kind (see [`ui`]).
 pub const EXTENSIONS: [&str; 3] = [".lua", ".json", ".txt"];
 
 /// Why a resource name is refused, in words for whoever named it.
@@ -69,7 +62,7 @@ pub enum PathProblem {
     #[error("`{0}` has a name ending in `.`, which Windows cannot store")]
     TrailingDot(String),
     #[error(
-        "`{0}` uses wildcards; list each file by its name (`client/main.lua`). Only the \
+        "`{0}` uses wildcards; list each file by its name (`lib/util.lua`). Only the \
          `files` of a resource with `ui_page` may be patterns"
     )]
     Wildcard(String),
@@ -268,7 +261,7 @@ mod tests {
             assert!(validate_name(name).is_err());
         }
         assert!(validate_name(&"a".repeat(65)).is_err());
-        assert!(validate_path("client/main.lua").is_ok());
+        assert!(validate_path("lib/main.lua").is_ok());
         let event = Event::new("chat:send", vec![serde_json::json!({"text":"hello"})]).unwrap();
         assert_eq!(Event::parse(&event.token().unwrap()).unwrap(), event);
         assert!(Event::new("x", vec![serde_json::json!("x".repeat(MAX_PAYLOAD))]).is_err());
@@ -278,7 +271,7 @@ mod tests {
     fn refusals_say_what_is_wrong() {
         let path = |p: &str| check_path(p).unwrap_err().to_string();
         assert!(path("html/index.html").contains("not a .lua, .json or .txt file"));
-        assert!(path("client/*.lua").contains("wildcards"));
+        assert!(path("lib/*.lua").contains("wildcards"));
         assert!(path("@ox_lib/init.lua").contains("another resource's file"));
         assert!(path("../server.lua").contains("`.` or `..`"));
         assert!(path("my file.lua").contains("contains ` `"));
@@ -288,6 +281,6 @@ mod tests {
             "`PolyZone` has capital letters; resource names are lowercase (rename the folder to `polyzone`)"
         );
         assert!(name("my.res").contains("contains `.`"));
-        assert!(check_name("ox_lib").is_ok() && check_path("client/main.lua").is_ok());
+        assert!(check_name("ox_lib").is_ok() && check_path("lib/main.lua").is_ok());
     }
 }

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 10] = [
+pub const SWITCHES: [(&str, &str); 9] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -17,7 +17,6 @@ pub const SWITCHES: [(&str, &str); 10] = [
     ("ROMEVI_COMPANION_INTERACTION", "1"),
     ("ROMEVI_PROXIMITY_VOICE", "1"),
     ("ROMEVI_COMPANION_VOICE", "1"),
-    ("ROMEVI_SCRIPTS", "1"),
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
     // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
     (GAME_HOOKS, "0"),
@@ -122,12 +121,12 @@ mod tests {
     fn fills_in_only_what_the_launcher_left_out() {
         let env = |name: &str| match name {
             "ROMEVI_COOP_WALK" => Some("0".to_string()),
-            "ROMEVI_SCRIPTS" => Some("yes".to_string()), // not 0/1: the default replaces it
+            "ROMEVI_PROXIMITY_VOICE" => Some("yes".to_string()), // not 0/1: the default replaces it
             _ => None,
         };
         let out = resolve(env, &BTreeMap::new(), Some(Path::new("C:/fw")));
         assert!(!out.contains_key("ROMEVI_COOP_WALK"));
-        assert_eq!(out["ROMEVI_SCRIPTS"], "1");
+        assert_eq!(out["ROMEVI_PROXIMITY_VOICE"], "1");
         assert_eq!(out["ROMEVI_SHARED_WORLD_PEDS"], "0");
         assert_eq!(
             out[GAME_HOOKS], "0",

@@ -304,8 +304,8 @@ impl Session {
         let prompts = crate::profile_prompt::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::Pages::new(crate::settings::home().as_deref(), &address.to_string());
-        let mut scripts = crate::scripts::Scripts::new();
-        let result = self.play(&mut connection, &launcher_lost, (&mut pages, &mut scripts));
+        crate::scripts::register_logger();
+        let result = self.play(&mut connection, &launcher_lost, &mut pages);
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
@@ -321,7 +321,7 @@ impl Session {
         &self,
         connection: &mut Connection,
         launcher_lost: &AtomicBool,
-        (pages, scripts): (&mut crate::pages::Pages, &mut crate::scripts::Scripts),
+        pages: &mut crate::pages::Pages,
     ) -> Result<(), String> {
         let mut sequence = 0u32;
         let mut epoch = 0u64;
@@ -397,7 +397,7 @@ impl Session {
                         // The next synchronisation finds out whether the connection is gone.
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
-                    turn(connection, scripts, &[], self.shown_at())?;
+                    turn(connection, &[], self.shown_at())?;
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
@@ -420,7 +420,6 @@ impl Session {
                     crate::streets::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
-                    scripts.reconnected();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });
@@ -436,9 +435,7 @@ impl Session {
                 };
                 match stream.wait(left) {
                     None => break,
-                    Some(Pushed::Events(events)) => {
-                        turn(connection, scripts, &events, self.shown_at())?
-                    }
+                    Some(Pushed::Events(events)) => turn(connection, &events, self.shown_at())?,
                     Some(Pushed::Packets(packets)) => crate::pages::deliver(packets),
                     Some(Pushed::Closed(error)) => {
                         tracing::warn!("the server's push stream ended ({error})");
@@ -461,11 +458,9 @@ impl Session {
     }
 }
 
-/// The server's events for this player: its orders (spawn, teleport) and their answers, and
-/// the legacy client scripts' share.
+/// The server's events for this player: its orders (spawn, teleport) and their answers.
 fn turn(
     connection: &mut Connection,
-    scripts: &mut crate::scripts::Scripts,
     events: &[romevi_session::resource::Event],
     seen: Option<u32>,
 ) -> Result<(), String> {
@@ -524,12 +519,6 @@ fn turn(
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("answering a spawn: {error}"),
         }
-    }
-    // Legacy client scripts, for the resources that ask for them.
-    match scripts.turn(connection, events) {
-        Ok(()) => {}
-        Err(error) if final_error(&error) => return Err(error.to_string()),
-        Err(error) => tracing::warn!("client scripts: {error}"),
     }
     Ok(())
 }

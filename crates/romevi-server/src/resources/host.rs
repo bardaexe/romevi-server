@@ -155,7 +155,7 @@ impl Host {
     fn start_loaded(&mut self, loaded: catalog::Loaded) {
         self.failed = loaded.failed;
         for bundle in loaded.bundles {
-            let name = bundle.client.info.name.clone();
+            let name = bundle.info.name.clone();
             let started = match bundle
                 .manifest
                 .dependencies
@@ -187,7 +187,7 @@ impl Host {
     /// Stop every running resource, dependants first: before the server closes.
     pub fn stop_all(&mut self) {
         for bundle in std::mem::take(&mut self.bundles).iter().rev() {
-            let name = &bundle.client.info.name;
+            let name = &bundle.info.name;
             match self.runtime.stop(name) {
                 Ok(()) => info!("resource", "{name} stopped"),
                 Err(error) => error!("resource", "{name} did not stop cleanly: {error}"),
@@ -419,26 +419,19 @@ impl Host {
                 let running: Vec<_> = self
                     .bundles
                     .iter()
-                    .filter(|b| active.contains(&b.client.info.name))
+                    .filter(|b| active.contains(&b.info.name))
                     .collect();
                 let mut frame = format!("RESOURCES {}", running.len());
                 for bundle in running {
                     frame.push_str(&format!(
                         " {}:{}",
-                        bundle.client.info.name, bundle.client.info.version_hash
+                        bundle.info.name, bundle.info.version_hash
                     ));
                 }
                 if frame.len() > FRAME_LIMIT {
                     return Err(Error::Resource);
                 }
                 Ok(frame)
-            }
-            Some("FILES") => {
-                let name = fields.next().ok_or(Error::BadFrame)?;
-                if fields.next().is_some() {
-                    return Err(Error::BadFrame);
-                }
-                Ok(catalog::file_frame(&self.bundle(name)?.client))
             }
             Some("UI") => {
                 let name = fields.next().ok_or(Error::BadFrame)?;
@@ -449,34 +442,6 @@ impl Host {
                     Some(ui) => ui.frame(),
                     None => "UI 0 -".into(),
                 })
-            }
-            Some("FETCH") => {
-                let name = fields.next().ok_or(Error::BadFrame)?;
-                let path = fields.next().ok_or(Error::BadFrame)?;
-                let offset: usize = romevi_session::parse_field(fields.next())?;
-                resource::validate_path(path)?;
-                if fields.next().is_some() {
-                    return Err(Error::BadFrame);
-                }
-                let bytes = self
-                    .bundle(name)?
-                    .client
-                    .files
-                    .get(path)
-                    .ok_or(Error::Resource)?;
-                if offset > bytes.len() {
-                    return Err(Error::BadFrame);
-                }
-                let chunk = &bytes[offset..bytes.len().min(offset + resource::CHUNK_SIZE)];
-                Ok(format!(
-                    "CHUNK {offset} {} {}",
-                    bytes.len(),
-                    if chunk.is_empty() {
-                        "-".into()
-                    } else {
-                        resource::encode(chunk)
-                    }
-                ))
             }
             Some("EVENT") => {
                 let name = fields.next().ok_or(Error::BadFrame)?;
@@ -497,20 +462,7 @@ impl Host {
                     return Err(Error::Rate);
                 }
                 rate.push_back(now);
-                if event.name == romevi_script::COMMAND_EVENT {
-                    let [serde_json::Value::String(command)] = event.args.as_slice() else {
-                        return Err(Error::BadFrame);
-                    };
-                    if command.len() > 1024
-                        || !command.starts_with('/')
-                        || command.chars().any(char::is_control)
-                    {
-                        return Err(Error::BadFrame);
-                    }
-                    let command = command.clone();
-                    self.player_command(source, &command);
-                    return Ok("OK".into());
-                }
+                // The framework's own answers only: a resource's code never runs in a game.
                 if event.name == super::entry::SPAWNED {
                     let prepared = self
                         .entries
@@ -523,8 +475,7 @@ impl Host {
                     });
                     return Ok("OK".into());
                 }
-                self.runtime.dispatch(&event, Some(source));
-                Ok("OK".into())
+                Err(Error::BadFrame)
             }
             _ => Err(Error::BadFrame),
         }
@@ -708,7 +659,7 @@ impl Host {
         let has = self
             .bundles
             .iter()
-            .any(|b| b.client.info.name == resource && b.ui.is_some());
+            .any(|b| b.info.name == resource && b.ui.is_some());
         if !has {
             warn!(
                 "nui",
@@ -724,7 +675,7 @@ impl Host {
         let running: Vec<&catalog::Ui> = self
             .bundles
             .iter()
-            .filter(|b| active.contains(&b.client.info.name))
+            .filter(|b| active.contains(&b.info.name))
             .filter_map(|b| b.ui.as_ref())
             .collect();
         let hashes: Vec<String> = running.iter().map(|ui| ui.hash.clone()).collect();
@@ -753,7 +704,7 @@ impl Host {
         }
         self.bundles
             .iter()
-            .find(|b| b.client.info.name == name)
+            .find(|b| b.info.name == name)
             .ok_or(Error::Resource)
     }
 
@@ -1237,7 +1188,7 @@ impl Host {
                 warn_duplicates(&self.root);
                 let loaded = catalog::load_with_assets(&self.root, &self.starts, &self.assets);
                 for bundle in std::mem::take(&mut self.bundles).iter().rev() {
-                    let name = &bundle.client.info.name;
+                    let name = &bundle.info.name;
                     if self.running(name) {
                         self.runtime.stop(name)?;
                         self.stopped(name);
@@ -1309,7 +1260,7 @@ impl Host {
             .bundles
             .iter()
             .rev()
-            .map(|b| b.client.info.name.clone())
+            .map(|b| b.info.name.clone())
             .filter(|name| stopping.contains(name))
             .collect();
         for name in &order {
@@ -1376,7 +1327,7 @@ impl Host {
             }
         }
         for bundle in loaded.bundles {
-            let name = bundle.client.info.name.clone();
+            let name = bundle.info.name.clone();
             if self.running(&name) || !names.contains(&name) {
                 continue;
             }
@@ -1399,7 +1350,7 @@ impl Host {
                 Ok(()) => {
                     info!("resource", "{name} started{}", describe(&bundle));
                     warn_legacy(&name, &bundle);
-                    self.bundles.retain(|b| b.client.info.name != name);
+                    self.bundles.retain(|b| b.info.name != name);
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
@@ -1428,7 +1379,7 @@ impl Host {
     /// A command line (`/kick 3`) as the player `source` ran it: FiveM's rule, a command
     /// needs the ACE `command.<name>`; anyone may run a command its resource did not
     /// restrict, unless an ACE denies it.
-    fn player_command(&mut self, source: u64, command: &str) {
+    pub(super) fn player_command(&mut self, source: u64, command: &str) {
         // FiveM's rule: a command needs the ACE `command.<name>`. Anyone may run
         // a command its resource did not restrict, unless an ACE denies it.
         let principals = self
@@ -1587,12 +1538,9 @@ impl Host {
             anyhow::bail!("{name} is not running (`resources` lists what runs)");
         }
         if let Some(dependant) = self.bundles.iter().find(|b| {
-            self.running(&b.client.info.name) && b.manifest.dependencies.iter().any(|d| d == name)
+            self.running(&b.info.name) && b.manifest.dependencies.iter().any(|d| d == name)
         }) {
-            anyhow::bail!(
-                "{} depends on {name}; stop it first",
-                dependant.client.info.name
-            );
+            anyhow::bail!("{} depends on {name}; stop it first", dependant.info.name);
         }
         self.runtime.stop(name)?;
         self.stopped(name);
@@ -1620,7 +1568,7 @@ impl Host {
         let bundle = loaded
             .bundles
             .into_iter()
-            .find(|b| b.client.info.name == name)
+            .find(|b| b.info.name == name)
             .ok_or_else(|| anyhow::anyhow!("{name} did not load"))?;
         if let Some(missing) = bundle
             .manifest
@@ -1641,7 +1589,7 @@ impl Host {
         info!("resource", "{name} started{}", describe(&bundle));
         warn_legacy(name, &bundle);
         self.failed.retain(|(n, _)| n != name);
-        self.bundles.retain(|b| b.client.info.name != name);
+        self.bundles.retain(|b| b.info.name != name);
         self.bundles.push(bundle);
         if !self.starts.iter().any(|n| n == name) {
             self.starts.push(name.to_owned());

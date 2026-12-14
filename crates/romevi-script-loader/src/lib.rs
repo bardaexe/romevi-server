@@ -1,13 +1,25 @@
-//! Loads a trusted local runtime module; Lua resources never choose DLL paths.
+//! Loads a trusted local runtime module, for the in-game functions servers send; Lua resources
+//! never choose DLL paths.
 use romevi_session::packet::{Function, Keys, Page, ToServer};
-use romevi_session::resource::{Event, cache::CachedResource};
 use serde::{Deserialize, Serialize};
-use std::{marker::PhantomData, path::Path, rc::Rc};
+use std::{marker::PhantomData, path::Path, rc::Rc, sync::OnceLock};
 pub mod functions;
-pub mod host;
 
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
-pub const ABI_VERSION: u32 = 2;
+pub const ABI_VERSION: u32 = 3;
+
+static LOGGER: OnceLock<fn(&str, &str)> = OnceLock::new();
+
+/// Where `print` in an in-game function goes: `logger(resource, message)`. The first one stays.
+pub fn register_logger(logger: fn(&str, &str)) -> bool {
+    LOGGER.set(logger).is_ok()
+}
+
+pub(crate) fn log(resource: &str, message: &str) {
+    if let Some(logger) = LOGGER.get() {
+        logger(resource, message);
+    }
+}
 
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
 type Create = extern "C" fn(Option<NativeBridge>) -> u64;
@@ -34,20 +46,6 @@ pub enum Error {
 #[derive(Serialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request<'a> {
-    Start {
-        name: &'a str,
-        files: std::collections::BTreeMap<&'a str, &'a str>,
-    },
-    Stop {
-        name: &'a str,
-    },
-    Event {
-        name: &'a str,
-        args: &'a [serde_json::Value],
-    },
-    Tick {
-        milliseconds: u64,
-    },
     Define {
         resource: &'a str,
         function: &'a Function,
@@ -82,7 +80,7 @@ enum Request<'a> {
     },
 }
 
-/// A page's call that code in the game took (`RegisterNUICallback` there).
+/// A page's call that code in the game took (`Nui.OnCallback` in an in-game function).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Callback {
     pub resource: String,
@@ -91,20 +89,16 @@ pub struct Callback {
     pub body: serde_json::Value,
 }
 
+/// `print` in an in-game function.
 #[derive(Clone, Debug, Deserialize)]
-#[serde(tag = "direction", rename_all = "snake_case")]
-pub enum Action {
-    Log { resource: String, message: String },
-    Server(Event),
-    Client { target: i64, event: Event },
-    Local(Event),
-    Drop { player: u64, reason: String },
-    Teleport { player: u64, coords: [f32; 3] },
+pub struct Log {
+    pub resource: String,
+    pub message: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Output {
-    pub events: Vec<Action>,
+    pub logs: Vec<Log>,
     pub errors: Vec<String>,
     /// For the server: what in-game functions' runs gave back.
     #[serde(default)]
@@ -143,7 +137,7 @@ impl Plugin {
         // SAFETY: this API is an explicit native-plugin boundary. The owner selects
         // a trusted local module. The bundled ABI and signatures are checked below.
         let library = unsafe { libloading::Library::new(path)? };
-        // SAFETY: names/signatures are defined by romevi_script.h ABI 2. Symbols
+        // SAFETY: names/signatures are defined by romevi_script.h ABI 3. Symbols
         // remain live because this object owns the Library until after destroy.
         let (version, create, submit, read, destroy) = unsafe {
             (
@@ -171,34 +165,6 @@ impl Plugin {
         })
     }
 
-    pub fn start(&mut self, bundle: &CachedResource) -> Result<Output, Error> {
-        let files = bundle
-            .files
-            .iter()
-            .map(|(p, b)| {
-                std::str::from_utf8(b)
-                    .map(|text| (p.as_str(), text))
-                    .map_err(|_| Error::Encoding)
-            })
-            .collect::<Result<_, _>>()?;
-        self.request(&Request::Start {
-            name: &bundle.info.name,
-            files,
-        })
-    }
-    pub fn stop(&mut self, name: &str) -> Result<Output, Error> {
-        self.request(&Request::Stop { name })
-    }
-    pub fn event(&mut self, event: &Event) -> Result<Output, Error> {
-        self.request(&Request::Event {
-            name: &event.name,
-            args: &event.args,
-        })
-    }
-    pub fn tick(&mut self, now: std::time::Duration) -> Result<Output, Error> {
-        let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
-        self.request(&Request::Tick { milliseconds })
-    }
     pub fn define(&mut self, resource: &str, function: &Function) -> Result<Output, Error> {
         self.request(&Request::Define { resource, function })
     }

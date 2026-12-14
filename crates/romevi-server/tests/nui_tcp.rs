@@ -5,7 +5,7 @@ use romevi_server::{Server, ServerOptions};
 use romevi_session::{
     Connection, Error, Listener, Pushed,
     packet::{ToClient, ToServer},
-    resource::{cache::Cache, ui_cache::UiCache},
+    resource::ui_cache::UiCache,
 };
 use serde_json::json;
 use std::{
@@ -193,8 +193,16 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
         Err(Error::Resource)
     ));
     // The page is part of the resource's version.
-    let scripts = Cache::new(&home, &fixture.address.to_string()).unwrap();
-    let version = scripts.sync(&mut a).unwrap()[0].info.version_hash.clone();
+    let version = |a: &mut Connection| {
+        let running = a.resources().unwrap();
+        running
+            .iter()
+            .find(|r| r.name == "hud")
+            .unwrap()
+            .version_hash
+            .clone()
+    };
+    let before = version(&mut a);
 
     // The page calls the server; the server answers it, and talks to that player's page only.
     a.push(&ToServer::NuiCallback {
@@ -321,7 +329,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
         changed.read("ui/index.html").unwrap(),
         b"<html><body>hud 2</body></html>"
     );
-    assert_ne!(scripts.sync(&mut a).unwrap()[0].info.version_hash, version);
+    assert_ne!(version(&mut a), before);
     cache.prune(&[&changed]).unwrap();
     assert!(page.read("ui/index.html").is_none() && changed.read("ui/logo.png").is_some());
     drop(a);

@@ -868,14 +868,7 @@ fn a_command_s_reply_to_a_player_reaches_command_on_reply_with_the_player() {
     host.players(vec![player(1), player(2)]);
     turn(&mut host);
     let typed = |host: &mut Host, line: &str| {
-        host.frame(
-            2,
-            &Event::new(romevi_script::COMMAND_EVENT, vec![json!(line)])
-                .unwrap()
-                .request()
-                .unwrap(),
-        )
-        .unwrap();
+        host.player_command(2, line);
         turn(host);
     };
     typed(&mut host, "/who 1");

@@ -1,81 +1,31 @@
-//! Lua in this game: the in-game functions servers send (`crate::ingame`), and the FiveM-style
-//! scripts of resources that set `legacy_client_scripts 'yes'`.
+//! Lua in this game: the in-game functions servers send (`crate::ingame`).
 //!
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
-//! function, and (a second state of it) when it has a legacy resource. The session thread
-//! downloads the legacy resources' scripts and carries their events (`Scripts`); the game's
-//! main thread runs both once per frame (`tick`), and their natives run at once in this game
-//! through `bridge`, checked like the ones the server sends.
+//! function. The game's main thread runs it once per frame (`tick`), and its natives run at
+//! once in this game through `bridge`, checked like the ones the server sends.
 
 use std::cell::{Cell, RefCell};
 
 use romevi_game::image::Image;
 use romevi_script_loader::functions::Functions;
-use romevi_script_loader::host::{self, network::Network, runtime::Host};
 use romevi_session::natives;
-use romevi_session::resource::Event;
-use romevi_session::{Connection, Error};
 use serde_json::Value;
 
-/// The session thread's half.
-#[derive(Default)]
-pub struct Scripts {
-    network: Option<Network>,
-    /// The connection refused the scripts once: not asked again until it is taken back.
-    off: bool,
-}
-
-impl Scripts {
-    pub fn new() -> Self {
-        host::register_logger(|resource, message| tracing::info!("[{resource}] {message}"));
-        Self {
-            network: None,
-            off: !host::wanted(),
-        }
-    }
-
-    /// One turn after a synchronisation that brought `events`. Errors are the connection's.
-    pub fn turn(&mut self, connection: &mut Connection, events: &[Event]) -> Result<(), Error> {
-        if self.off {
-            return Ok(());
-        }
-        if self.network.is_none() {
-            let Some(home) = crate::settings::home() else {
-                self.off = true;
-                return Ok(());
-            };
-            match Network::connect(connection, &home) {
-                Ok(network) => self.network = Some(network),
-                Err(error) => {
-                    tracing::warn!("legacy client scripts are off: {error}");
-                    self.off = true;
-                    return Err(error);
-                }
-            }
-        }
-        match &mut self.network {
-            Some(network) => network.exchange(connection, events),
-            None => Ok(()),
-        }
-    }
-
-    /// The connection was lost and taken back: the scripts start over, as the server did.
-    pub fn reconnected(&mut self) {
-        self.network = None;
-        self.off = !host::wanted();
-    }
+/// Where `print` in an in-game function goes: this game's log. Once, at attach.
+pub fn register_logger() {
+    romevi_script_loader::register_logger(|resource, message| {
+        tracing::info!("[{resource}] {message}")
+    });
 }
 
 thread_local! {
-    /// The Lua runtime's hosts. They never leave the game's main thread.
-    static HOST: RefCell<Host> = RefCell::new(Host::default());
+    /// The Lua runtime's host. It never leaves the game's main thread.
     static FUNCTIONS: RefCell<Functions> = RefCell::new(Functions::default());
     /// The game the scripts' natives run in, for the length of one `tick`.
     static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) };
 }
 
-/// Run the Lua frame: in-game functions, then legacy scripts. Once per frame, from the
-/// features' tick.
+/// Run the Lua frame of in-game functions. Once per frame, from the features' tick.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
@@ -98,25 +48,17 @@ pub unsafe fn tick(image: &Image) {
         }
         Err(_) => None,
     });
-    let legacy = HOST.with(|host| match host.try_borrow_mut() {
-        Ok(mut host) => Some(host.tick(Some(bridge), frame.legacy)),
-        Err(_) => None,
-    });
     IMAGE.set(std::ptr::null());
-    for (taker, turn) in [
-        (crate::ingame::Taker::Function, functions),
-        (crate::ingame::Taker::Legacy, legacy),
-    ] {
-        let Some(turn) = turn else { continue };
+    if let Some(turn) = functions {
         for error in &turn.errors {
-            tracing::warn!("client script: {error}");
+            tracing::warn!("in-game function: {error}");
         }
-        crate::ingame::said(taker, turn.packets, turn.pages);
+        crate::ingame::said(turn.packets, turn.pages);
     }
 }
 
-/// Who asked, when the runtime does not say (operation 0).
-const SCRIPT: &str = "a client script";
+/// Who asked, when the name the runtime gives is no resource's.
+const SCRIPT: &str = "an in-game function";
 
 /// What a script's native call comes to: checked against the table, laid out, run.
 fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
@@ -138,8 +80,7 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
 /// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
 /// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
-/// with the game's reason; operation 0 is the same with the arguments alone. Nothing else is
-/// offered.
+/// with the game's reason. Nothing else is offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -176,10 +117,6 @@ fn answer(
         args: Vec<Value>,
     }
     let (resource, args) = match operation {
-        0 => match serde_json::from_slice::<Vec<Value>>(input) {
-            Ok(args) => (SCRIPT.to_owned(), args),
-            Err(_) => return -1,
-        },
         1 => match serde_json::from_slice::<Named>(input) {
             // The name is only a label for errors and the log; one that is not a resource's
             // name is not used.
@@ -250,7 +187,6 @@ mod tests {
         let reply = |written: isize, output: &[u8]| {
             serde_json::from_slice::<Value>(&output[..usize::try_from(written).unwrap()]).unwrap()
         };
-        // The resource named (operation 1), or not (operation 0).
         let written = answer(
             1,
             7,
@@ -262,18 +198,11 @@ mod tests {
             reply(written, &output),
             json!([2, {"x": 1.0, "y": 2.0, "z": 3.0}])
         );
-        let written = answer(0, 7, b"[1,\"a\"]", &mut output, game);
-        assert_eq!(reply(written, &output)[0], 2);
         // A refusal comes back with its reason, naming who asked.
         let written = answer(1, 8, br#"{"resource":"hud","args":[]}"#, &mut output, game);
         assert_eq!(
             reply(written, &output),
             json!({"error": "NATIVE: refused for hud"})
-        );
-        let written = answer(0, 8, b"[]", &mut output, game);
-        assert_eq!(
-            reply(written, &output),
-            json!({"error": "NATIVE: refused for a client script"})
         );
         // A name that is no resource's is not used as one.
         let written = answer(
@@ -285,12 +214,22 @@ mod tests {
         );
         assert_eq!(
             reply(written, &output),
-            json!({"error": "NATIVE: refused for a client script"})
+            json!({"error": "NATIVE: refused for an in-game function"})
         );
-        assert_eq!(answer(0, 7, b"not json", &mut output, game), -1);
+        assert_eq!(answer(1, 7, b"not json", &mut output, game), -1);
         assert_eq!(answer(1, 7, b"[]", &mut output, game), -1);
         // Too long for the runtime's buffer, and the operations this game does not offer.
-        assert_eq!(answer(0, 7, b"[]", &mut output[..4], game), -1);
+        assert_eq!(
+            answer(
+                1,
+                7,
+                br#"{"resource":"hud","args":[]}"#,
+                &mut output[..4],
+                game
+            ),
+            -1
+        );
+        assert_eq!(answer(0, 7, b"[]", &mut output, game), -1);
         assert_eq!(answer(3, 7, b"[]", &mut output, game), -1);
         assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), -1);
     }

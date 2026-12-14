@@ -1,6 +1,6 @@
-//! Stable C ABI around the client Lua VMs: legacy client scripts, and in-game functions. No
-//! server dependency or network access.
-use romevi_script::{Outbound, Runtime, Side, ingame::Runner};
+//! Stable C ABI around the Lua VMs of in-game functions in a player's game. No server
+//! dependency or network access.
+use romevi_script::ingame::Runner;
 use romevi_session::packet::{Function, Keys, Page, ToServer};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -14,41 +14,22 @@ use std::{
 mod native;
 pub use native::NativeBridge;
 
-/// 2: in-game functions (`define` to `frame`), page callbacks, and `pages`/`packets` out.
-pub const ABI_VERSION: u32 = 2;
+/// 3: in-game functions only (`define` to `frame`, `callback`); `logs`, `errors`, `packets` and
+/// `pages` out. 2 also ran client scripts (`start`, `stop`, `event`, `tick`).
+pub const ABI_VERSION: u32 = 3;
 const MAX_PACKET: usize = 64 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static INSTANCES: OnceLock<Mutex<BTreeMap<u64, Instance>>> = OnceLock::new();
 
 struct Instance {
-    runtime: Runtime,
     functions: Runner,
-    /// Legacy resources stopped since the last reply.
-    released: Vec<Page>,
     owner: ThreadId,
     output: Vec<u8>,
-    game: Option<Arc<dyn romevi_script::Game>>,
-    total_bytes: usize,
-    sizes: BTreeMap<String, usize>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
-    Start {
-        name: String,
-        files: BTreeMap<String, String>,
-    },
-    Stop {
-        name: String,
-    },
-    Event {
-        name: String,
-        args: Vec<serde_json::Value>,
-    },
-    Tick {
-        milliseconds: u64,
-    },
     /// In-game functions (romevi_script::ingame): the server's `fn.*` packets, and a frame.
     Define {
         resource: String,
@@ -85,9 +66,16 @@ enum Request {
     },
 }
 
+/// `print` in an in-game function.
+#[derive(Serialize)]
+struct Log {
+    resource: String,
+    message: String,
+}
+
 #[derive(Serialize, Default)]
 struct Output {
-    events: Vec<Outbound>,
+    logs: Vec<Log>,
     errors: Vec<String>,
     /// For the server: what in-game functions' runs gave back.
     packets: Vec<ToServer>,
@@ -116,18 +104,12 @@ pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64 {
     instances.insert(
         id,
         Instance {
-            runtime: Runtime::new(Side::Client),
             functions: Runner::new(
                 bridge
                     .map(|bridge| Arc::new(native::Bridge(bridge)) as Arc<dyn romevi_script::Game>),
             ),
-            released: Vec::new(),
             owner: std::thread::current().id(),
             output: Vec::new(),
-            game: bridge
-                .map(|bridge| Arc::new(native::Bridge(bridge)) as Arc<dyn romevi_script::Game>),
-            total_bytes: 0,
-            sizes: BTreeMap::new(),
         },
     );
     id
@@ -161,54 +143,15 @@ fn submit(handle: u64, data: &[u8]) -> i32 {
         .map_err(|e| e.to_string())
         .and_then(|request| instance.apply(request));
     let mut output = Output::default();
-    for _ in 0..16 {
-        let pending = instance.runtime.drain();
-        if pending.is_empty() {
-            break;
-        }
-        for action in pending {
-            match action {
-                Outbound::Local(event) => instance.runtime.dispatch(&event, None),
-                // What a legacy script does with its own page, here in the game.
-                Outbound::NuiMessage { resource, data, .. } => {
-                    output.pages.push(Page::Message { resource, data })
-                }
-                Outbound::NuiFocus {
-                    resource,
-                    focus,
-                    cursor,
-                    ..
-                } => output.pages.push(Page::Focus {
-                    resource,
-                    focus,
-                    cursor,
-                }),
-                Outbound::NuiReply {
-                    id, status, body, ..
-                } => output.pages.push(Page::Reply { id, status, body }),
-                Outbound::NuiCallback { resource, name } => {
-                    output.pages.push(Page::Callback { resource, name })
-                }
-                other @ (Outbound::Log { .. }
-                | Outbound::Server(_)
-                | Outbound::Client { .. }
-                | Outbound::Drop { .. }
-                | Outbound::Teleport { .. }) => output.events.push(other),
-                _ => {}
-            }
-        }
-    }
-    output.errors = instance.runtime.errors.drain(..).collect();
-    output.pages.append(&mut instance.released);
     let turn = instance.functions.take();
     output.packets = turn.packets;
-    output.pages.extend(turn.pages);
-    output.errors.extend(turn.errors);
-    output.events.extend(
-        turn.logs
-            .into_iter()
-            .map(|(resource, message)| Outbound::Log { resource, message }),
-    );
+    output.pages = turn.pages;
+    output.errors = turn.errors;
+    output.logs = turn
+        .logs
+        .into_iter()
+        .map(|(resource, message)| Log { resource, message })
+        .collect();
     let status = match result {
         Ok(()) => 0,
         Err(error) => {
@@ -264,65 +207,7 @@ pub extern "C" fn romevi_script_destroy(handle: u64) {
 
 impl Instance {
     fn apply(&mut self, request: Request) -> Result<(), String> {
-        use romevi_session::resource::{
-            self,
-            cache::{CachedResource, version_hash},
-        };
         match request {
-            Request::Start { name, files } => {
-                resource::validate_name(&name).map_err(|e| e.to_string())?;
-                if files.len() > resource::MAX_FILES || self.sizes.len() >= resource::MAX_RESOURCES
-                {
-                    return Err("resource count limit".into());
-                }
-                let size: usize = files.values().map(String::len).sum();
-                if self.total_bytes + size > resource::MAX_DOWNLOAD
-                    || files.values().any(|b| b.len() > resource::MAX_FILE)
-                {
-                    return Err("resource size limit".into());
-                }
-                for path in files.keys() {
-                    resource::validate_path(path).map_err(|e| e.to_string())?;
-                }
-                let files = files
-                    .into_iter()
-                    .map(|(p, b)| (p, b.into_bytes()))
-                    .collect();
-                let bundle = CachedResource {
-                    info: resource::ResourceInfo {
-                        name: name.clone(),
-                        version_hash: version_hash(&files),
-                    },
-                    files,
-                };
-                self.runtime
-                    .start(&bundle, self.game.clone())
-                    .map_err(|e| e.to_string())?;
-                self.total_bytes += size;
-                self.sizes.insert(name, size);
-                Ok(())
-            }
-            Request::Stop { name } => {
-                self.runtime.stop(&name).map_err(|e| e.to_string())?;
-                self.total_bytes = self
-                    .total_bytes
-                    .saturating_sub(self.sizes.remove(&name).unwrap_or(0));
-                // Its page's callbacks are the server's again.
-                self.released.push(Page::Release { resource: name });
-                Ok(())
-            }
-            Request::Event { name, args } => {
-                let event = resource::Event::new(&name, args).map_err(|e| e.to_string())?;
-                self.runtime.dispatch(&event, Some(0));
-                Ok(())
-            }
-            Request::Tick { milliseconds } => {
-                self.runtime.tick(
-                    std::time::Duration::from_millis(milliseconds),
-                    std::time::Duration::from_millis(2),
-                );
-                Ok(())
-            }
             Request::Define { resource, function } => {
                 self.functions.define(&resource, &function);
                 Ok(())
@@ -366,11 +251,8 @@ impl Instance {
                 id,
                 body,
             } => {
-                if self.functions.takes(&resource, &name) {
-                    self.functions.callback(&resource, &name, id, &body);
-                } else {
-                    self.runtime.nui_callback(&resource, &name, (0, id), &body);
-                }
+                // One the resource's code here did not take is answered 404.
+                self.functions.callback(&resource, &name, id, &body);
                 Ok(())
             }
         }

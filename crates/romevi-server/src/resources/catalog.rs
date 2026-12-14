@@ -1,8 +1,5 @@
 use romevi_script::manifest::{self, Manifest, ManifestError};
-use romevi_session::resource::{
-    self, FileEntry, NameProblem, ResourceInfo,
-    cache::{CachedResource, version_hash},
-};
+use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -11,8 +8,10 @@ use std::{
 };
 
 pub(super) struct Bundle {
+    /// The resource's name, and its version as players see it: the hash of its page (`RESOURCES`).
+    pub info: ResourceInfo,
+    /// Its scripts and data files, and the manifest: the server's alone.
     pub scripts: CachedResource,
-    pub client: CachedResource,
     pub manifest: Manifest,
     /// The resource's page (`ui_page`) and its files, when it has one.
     pub ui: Option<Ui>,
@@ -108,18 +107,8 @@ pub(super) enum LoadError {
     PageSize(usize),
     #[error("its page could not be listed: {0}")]
     PageList(String),
-    #[error(
-        "{0} is a server script and also listed for players to download; server scripts are \
-         never sent to players, so list it in one place only"
-    )]
-    ServerFileShared(String),
     #[error("`{0}` lists manifest.lua; leave it out: the server makes the players' copy itself")]
     ManifestListed(&'static str),
-    #[error(
-        "its {0} files for players have too many or too long names to send in one list; use \
-         fewer files or shorter names"
-    )]
-    FileList(usize),
     #[error("it depends on `{name}`, which did not load: {reason}")]
     Dependency { name: String, reason: String },
     #[error(
@@ -221,7 +210,6 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
         }
     }
     let mut loaded = Loaded::default();
-    let mut download = 0usize;
     let mut pages = 0usize;
     for name in order {
         let Some(bundle) = bundles.remove(&name) else {
@@ -253,20 +241,6 @@ pub(super) fn load_with_assets(root: &Path, names: &[String], assets: &Assets) -
             );
             continue;
         }
-        let size: usize = bundle.client.files.values().map(Vec::len).sum();
-        if download + size > resource::MAX_DOWNLOAD {
-            failed.insert(
-                name,
-                format!(
-                    "players would download {} with it, after {} for the resources before it; \
-                     all resources together can be at most 8 MiB",
-                    mebibytes(size),
-                    mebibytes(download)
-                ),
-            );
-            continue;
-        }
-        download += size;
         pages += page;
         for note in &bundle.manifest.notes {
             warn!("resource", "{name}: {note}");
@@ -553,29 +527,18 @@ fn load_one(
             }
         }
     }
-    let mut all = BTreeMap::new();
-    let mut client = BTreeMap::new();
     let server_files: BTreeSet<_> = manifest.server_scripts.iter().collect();
+    let mut all = BTreeMap::new();
     for (list, paths) in [
-        ("client_scripts", &manifest.client_scripts),
         ("shared_scripts", &manifest.shared_scripts),
         ("files", &manifest.files),
     ] {
         for path in paths {
-            if server_files.contains(path) {
-                return Err(LoadError::ServerFileShared(path.clone()));
-            }
             if path == manifest::FILE {
                 return Err(LoadError::ManifestListed(list));
             }
-            client.insert(path.clone(), folder.read(list, path)?);
+            all.insert(path.clone(), folder.read(list, path)?);
         }
-    }
-    // Shared scripts and data files are the server's too. Players' games get them only in
-    // legacy mode, where they have client scripts to use them.
-    all.extend(client.clone());
-    if !manifest.legacy_client_scripts {
-        client.clear();
     }
     let ui = match &manifest.ui_page {
         Some(page) => Some(load_ui(
@@ -587,46 +550,31 @@ fn load_one(
         )?),
         None => None,
     };
-    let mut client_manifest = manifest.client_manifest().map_err(|error| {
-        LoadError::Again(format!(
-            "the players' copy of the manifest could not be made: {error}"
-        ))
-    })?;
-    if let Some(ui) = &ui {
-        // The page is part of the resource's version: a changed page is a changed resource.
-        client_manifest.extend_from_slice(format!("-- page {}\n", ui.hash).as_bytes());
-    }
-    client.insert(manifest::FILE.into(), client_manifest);
-    all.extend(client.clone());
     all.insert(manifest::FILE.into(), source);
-    // `scripts` (or the old `server_scripts`, the same list): named by the new key.
     for path in &manifest.server_scripts {
         if path == manifest::FILE {
             return Err(LoadError::ManifestListed("scripts"));
         }
         all.insert(path.clone(), folder.read("scripts", path)?);
     }
-    let client = CachedResource {
-        info: ResourceInfo {
-            name: name.into(),
-            version_hash: version_hash(&client),
-        },
-        files: client,
+    // What players see of a resource is its page: a changed page is a new version.
+    let shown = match (&manifest.ui_page, &ui) {
+        (Some(page), Some(ui)) => format!("ui_page {page}\npage {}\n", ui.hash),
+        _ => String::new(),
+    };
+    let info = ResourceInfo {
+        name: name.into(),
+        version_hash: resource::hash(shown.as_bytes()),
     };
     let scripts = CachedResource {
-        info: client.info.clone(),
+        info: info.clone(),
         files: all,
     };
-    // Both metadata replies must fit one bounded TCP frame.
-    let metadata = file_frame(&client);
-    if metadata.len() > romevi_session::FRAME_LIMIT {
-        return Err(LoadError::FileList(client.files.len()));
-    }
     output.0.insert(
         name.into(),
         Bundle {
+            info,
             scripts,
-            client,
             manifest,
             ui,
         },
@@ -780,24 +728,4 @@ fn read_limited(
         });
     }
     Ok(bytes)
-}
-
-pub(super) fn file_frame(bundle: &CachedResource) -> String {
-    let mut frame = format!("FILES {}", bundle.files.len());
-    for entry in entries(bundle) {
-        frame.push_str(&format!(" {}:{}:{}", entry.path, entry.size, entry.hash));
-    }
-    frame
-}
-
-pub(super) fn entries(bundle: &CachedResource) -> Vec<FileEntry> {
-    bundle
-        .files
-        .iter()
-        .map(|(path, bytes)| FileEntry {
-            path: path.clone(),
-            size: bytes.len(),
-            hash: resource::hash(bytes),
-        })
-        .collect()
 }

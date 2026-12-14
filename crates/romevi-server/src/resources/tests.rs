@@ -121,19 +121,19 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     assert_eq!(
         host.bundles
             .iter()
-            .map(|b| b.client.info.name.as_str())
+            .map(|b| b.info.name.as_str())
             .collect::<Vec<_>>(),
         ["base", "consumer"]
     );
-    // Players are offered the manifest, never a script (what a legacy resource's players got is
-    // `client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode`'s).
-    let files = host.frame(1, "FILES base").unwrap();
-    assert!(files.contains("manifest.lua:"), "{files}");
-    assert!(!files.contains("server.lua:"));
-    assert!(matches!(
-        host.frame(1, "FETCH base server.lua 0"),
-        Err(Error::Resource)
-    ));
+    // Players see a resource's name and version, never its files: there is no frame for them.
+    let running = host.frame(1, "RESOURCES").unwrap();
+    assert!(running.starts_with("RESOURCES 2 base:"), "{running}");
+    for gone in ["FILES base", "FETCH base server.lua 0"] {
+        assert!(
+            matches!(host.frame(1, gone), Err(Error::BadFrame)),
+            "{gone}"
+        );
+    }
     assert!(host.console("stop base").is_err());
     host.console("restart consumer").unwrap();
     // A dependency cycle leaves both resources out, flagged, and does not stop the host.
@@ -191,7 +191,7 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
     assert_eq!(
         host.bundles
             .iter()
-            .map(|b| b.client.info.name.as_str())
+            .map(|b| b.info.name.as_str())
             .collect::<Vec<_>>(),
         ["good", "needs_good"]
     );
@@ -203,7 +203,7 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
     );
     // Players are never offered a resource that did not start.
     assert!(matches!(
-        host.frame(1, "FILES bad_script"),
+        host.frame(1, "UI bad_script"),
         Err(Error::Resource)
     ));
     // Refreshing keeps the same outcome rather than failing.
@@ -263,8 +263,9 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
         .unwrap()
         .request()
         .unwrap();
+    // A name that is not the framework's own is refused, and counts against the rate.
     for _ in 0..resource::MAX_EVENTS_PER_SECOND {
-        assert_eq!(host.frame(1, &request).unwrap(), "OK");
+        assert!(matches!(host.frame(1, &request), Err(Error::BadFrame)));
     }
     assert!(matches!(host.frame(1, &request), Err(Error::Rate)));
     host.outgoing();
@@ -458,17 +459,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
         [vec![serde_json::json!("welcome"), serde_json::json!(1)]]
     );
     // A resource can take the player out again.
-    host.frame(
-        1,
-        &Event::new(
-            romevi_script::COMMAND_EVENT,
-            vec![serde_json::json!("/later")],
-        )
-        .unwrap()
-        .request()
-        .unwrap(),
-    )
-    .unwrap();
+    host.player_command(1, "/later");
     assert!(
         host.outgoing()
             .iter()
@@ -503,25 +494,8 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
     ]);
     let run = |host: &mut Host, id: u64, frame: &str| {
         host.queues.get_mut(&id).unwrap().clear();
-        host.frame(
-            id,
-            &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!(frame)])
-                .unwrap()
-                .request()
-                .unwrap(),
-        )
-        .unwrap();
-        host.frame(
-            id,
-            &Event::new(
-                romevi_script::COMMAND_EVENT,
-                vec![serde_json::json!("/whoami")],
-            )
-            .unwrap()
-            .request()
-            .unwrap(),
-        )
-        .unwrap();
+        host.player_command(id, frame);
+        host.player_command(id, "/whoami");
         host.outgoing();
         let mut heard = host.queues[&id]
             .iter()
@@ -867,14 +841,7 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
 
     // A player's command: `command.<name>` decides, deny wins.
     let command = |host: &mut Host, line: &str| {
-        host.frame(
-            1,
-            &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!(line)])
-                .unwrap()
-                .request()
-                .unwrap(),
-        )
-        .unwrap();
+        host.player_command(1, line);
         events(host)
     };
     host.console("start tools").unwrap();
@@ -964,7 +931,7 @@ fn the_nui_demo_example_starts_and_talks_to_its_page() {
 }
 
 /// A resource's scripts, run in the order `scripts` lists them, and its data files are the
-/// server's own: players are offered the manifest, never a script or a data file.
+/// server's own: players are offered a resource's name and version, never a file of it.
 #[test]
 fn a_resource_s_scripts_and_files_stay_on_the_server() {
     let fixture = Fixture::new();
@@ -978,81 +945,21 @@ fn a_resource_s_scripts_and_files_stay_on_the_server() {
     let mut host = fixture.host(&["native"]);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     assert_eq!(host.running_names(), ["native"]);
-    let files = host.frame(1, "FILES native").unwrap();
     assert!(
-        files.contains("manifest.lua:")
-            && !files.contains("shared.lua")
-            && !files.contains("server.lua")
-            && !files.contains("data.json"),
-        "{files}"
+        host.frame(1, "RESOURCES")
+            .unwrap()
+            .starts_with("RESOURCES 1 native:")
     );
     assert!(matches!(
-        host.frame(1, "FETCH native shared.lua 0"),
-        Err(Error::Resource)
+        host.frame(1, "UI native").as_deref(),
+        Ok("UI 0 -")
     ));
-}
-
-/// ROME VI resources run on the server. A FiveM resource's client scripts are refused with the
-/// reason and the way out; with `legacy_client_scripts 'yes'` they are sent to players.
-// phase 6: delete with the old API (client scripts go as a whole; the server's side is
-// `a_resource_s_scripts_and_files_stay_on_the_server`)
-#[test]
-fn client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode() {
-    let fixture = Fixture::new();
-    // As it comes from FiveM.
-    fixture.resource(
-        "fivem",
-        "fx_version 'cerulean'\nserver_script 'server.lua'\nclient_script 'client.lua'",
-        "",
-    );
-    // Marked as legacy.
-    fixture.resource(
-        "legacy",
-        "server_script 'server.lua'\nclient_script 'client.lua'\nshared_script 'shared.lua'\nlegacy_client_scripts 'yes'",
-        "assert(Shared == 1)",
-    );
-    // The ROME VI way: the shared script and the data are the server's own.
-    fixture.resource(
-        "native",
-        "server_script 'server.lua'\nshared_script 'shared.lua'\nfile 'data.json'",
-        "assert(Shared == 1 and LoadResourceFile('native', 'data.json') == '{}')",
-    );
-    for name in ["legacy", "native"] {
-        std::fs::write(fixture.0.join(name).join("shared.lua"), "Shared = 1").unwrap();
+    for gone in ["FILES native", "FETCH native shared.lua 0"] {
+        assert!(
+            matches!(host.frame(1, gone), Err(Error::BadFrame)),
+            "{gone}"
+        );
     }
-    std::fs::write(fixture.0.join("native/data.json"), "{}").unwrap();
-    let mut host = fixture.host(&["fivem", "legacy", "native"]);
-    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
-    assert_eq!(host.running_names(), ["legacy", "native"]);
-    let (_, why) = host
-        .failed
-        .iter()
-        .find(|(name, _)| name == "fivem")
-        .expect("the FiveM resource is refused");
-    assert!(
-        why.contains("manifest.lua line 3")
-            && why.contains("`client.lua`")
-            && why.contains("runs on the server")
-            && why.contains("legacy_client_scripts 'yes'"),
-        "{why}"
-    );
-    // Players get the legacy resource's scripts, and nothing of the other.
-    let files = host.frame(1, "FILES legacy").unwrap();
-    assert!(
-        files.contains("client.lua:") && files.contains("shared.lua:"),
-        "{files}"
-    );
-    let files = host.frame(1, "FILES native").unwrap();
-    assert!(
-        files.contains("manifest.lua:")
-            && !files.contains("shared.lua")
-            && !files.contains("data.json"),
-        "{files}"
-    );
-    assert!(matches!(
-        host.frame(1, "FETCH native shared.lua 0"),
-        Err(Error::Resource)
-    ));
 }
 
 /// A chat resource's server script runs what a player typed as that player, and hears the
@@ -2655,14 +2562,7 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
     host.players(vec![player(1)]);
     host.outgoing();
     host.pull(1);
-    host.frame(
-        1,
-        &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!("/go")])
-            .unwrap()
-            .request()
-            .unwrap(),
-    )
-    .unwrap();
+    host.player_command(1, "/go");
     host.outgoing();
     let task = romevi_session::packet::lines(&host.pull(1))
         .find_map(

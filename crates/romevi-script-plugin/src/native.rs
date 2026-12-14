@@ -3,9 +3,8 @@ use romevi_script::Game;
 /// Host callback. Operation 1 runs a game native for a resource's script: the value is its
 /// hash, the input `{"resource": name, "args": [...]}` (the arguments as JSON in the wire form
 /// of `romevi_session::natives`), the output its results as a JSON array, or
-/// `{"error": reason}` when the game refused or the native failed. Operation 0 is the same
-/// with the arguments alone as input, from a runtime that does not name the resource. There
-/// is no other operation.
+/// `{"error": reason}` when the game refused or the native failed. There is no other
+/// operation.
 /// Return JSON byte length, or a negative value on failure. The output buffer
 /// has 64 KiB capacity. Callbacks run synchronously on the creating thread.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;

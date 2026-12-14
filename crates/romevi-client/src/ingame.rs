@@ -1,14 +1,13 @@
 //! In-game functions: the server's `fn.*` packets, carried from the session thread to the game's
 //! main thread, where the Lua runtime runs them once a frame (`tick`), and their answers back.
-//! Also the pages' calls that code in this game took (`RegisterNUICallback` in an in-game
-//! function or a legacy client script), and the keys in-game functions read.
+//! Also the pages' calls that code in this game took (`Nui.OnCallback` in an in-game function),
+//! and the keys in-game functions read.
 //!
-//! The runtime (`romevi-lua.dll`) is loaded with the first packet, for any resource: in-game
-//! functions do not need `legacy_client_scripts`.
+//! The runtime (`romevi-lua.dll`) is loaded with the first packet, for any resource.
 
 use romevi_script_loader::Callback;
 use romevi_session::packet::{Keys, Page, ToClient, ToServer};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::Mutex;
 
 /// Packets waiting for the game's frame; past this the oldest go (a run among them fails).
@@ -18,22 +17,13 @@ const OUTBOX: usize = 4096;
 /// Page calls waiting for the game's frame.
 const CALLBACKS: usize = 256;
 
-/// Which code in this game takes a page's call.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Taker {
-    /// An in-game function's `RegisterNUICallback`.
-    Function,
-    /// A legacy client script's.
-    Legacy,
-}
-
 #[derive(Default)]
 struct Mailbox {
     packets: VecDeque<ToClient>,
-    callbacks: VecDeque<(Taker, Callback)>,
+    callbacks: VecDeque<Callback>,
     answers: VecDeque<ToServer>,
     /// The page calls this game's code takes, by resource and name.
-    local: BTreeMap<(String, String), Taker>,
+    local: BTreeSet<(String, String)>,
     /// The session was taken back: the runtime starts over.
     reset: bool,
 }
@@ -132,26 +122,19 @@ pub fn take_callback(callback: &ToServer) -> bool {
         return false;
     };
     with(|mailbox| {
-        let Some(taker) = mailbox
-            .local
-            .get(&(resource.clone(), name.clone()))
-            .copied()
-        else {
+        if !mailbox.local.contains(&(resource.clone(), name.clone())) {
             return false;
-        };
+        }
         if mailbox.callbacks.len() >= CALLBACKS {
             crate::nui::fail(*id, 429, "too many callbacks at once");
             return true;
         }
-        mailbox.callbacks.push_back((
-            taker,
-            Callback {
-                resource: resource.clone(),
-                name: name.clone(),
-                id: *id,
-                body: body.clone(),
-            },
-        ));
+        mailbox.callbacks.push_back(Callback {
+            resource: resource.clone(),
+            name: name.clone(),
+            id: *id,
+            body: body.clone(),
+        });
         true
     })
     .unwrap_or(false)
@@ -182,17 +165,16 @@ pub fn reconnected() {
     });
 }
 
-/// What the game's frame takes: the server's packets, and the page calls for each runtime.
+/// What the game's frame takes: the server's packets, and the page calls in-game functions took.
 pub(crate) struct Frame {
     pub reset: bool,
     pub packets: Vec<ToClient>,
     pub functions: Vec<Callback>,
-    pub legacy: Vec<Callback>,
     pub keys: Keys,
 }
 
 pub(crate) fn frame() -> Frame {
-    let (reset, packets, callbacks) = with(|mailbox| {
+    let (reset, packets, functions) = with(|mailbox| {
         (
             std::mem::take(&mut mailbox.reset),
             mailbox.packets.drain(..).collect::<Vec<_>>(),
@@ -200,25 +182,17 @@ pub(crate) fn frame() -> Frame {
         )
     })
     .unwrap_or_default();
-    let (mut functions, mut legacy) = (Vec::new(), Vec::new());
-    for (taker, callback) in callbacks {
-        match taker {
-            Taker::Function => functions.push(callback),
-            Taker::Legacy => legacy.push(callback),
-        }
-    }
     Frame {
         reset,
         packets,
         functions,
-        legacy,
         keys: keys(),
     }
 }
 
-/// What the runtimes said, from the game's frame: answers for the server, and what goes to the
+/// What the runtime said, from the game's frame: answers for the server, and what goes to the
 /// pages.
-pub(crate) fn said(taker: Taker, packets: Vec<ToServer>, pages: Vec<Page>) {
+pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
     with(|mailbox| {
         for packet in packets {
             push_answer(mailbox, packet);
@@ -226,14 +200,10 @@ pub(crate) fn said(taker: Taker, packets: Vec<ToServer>, pages: Vec<Page>) {
         for page in &pages {
             match page {
                 Page::Callback { resource, name } => {
-                    mailbox
-                        .local
-                        .insert((resource.clone(), name.clone()), taker);
+                    mailbox.local.insert((resource.clone(), name.clone()));
                 }
                 Page::Release { resource } => {
-                    mailbox
-                        .local
-                        .retain(|(owner, _), took| owner != resource || *took != taker);
+                    mailbox.local.retain(|(owner, _)| owner != resource);
                 }
                 _ => {}
             }
@@ -299,7 +269,6 @@ mod tests {
         };
         assert!(!take_callback(&call("close")));
         said(
-            Taker::Function,
             vec![],
             vec![Page::Callback {
                 resource: "hud".into(),
@@ -311,17 +280,7 @@ mod tests {
         let frame = frame();
         assert_eq!(frame.functions.len(), 1);
         assert!(frame.reset);
-        // A legacy script's release does not take back what an in-game function took.
         said(
-            Taker::Legacy,
-            vec![],
-            vec![Page::Release {
-                resource: "hud".into(),
-            }],
-        );
-        assert!(take_callback(&call("close")));
-        said(
-            Taker::Function,
             vec![ToServer::Done {
                 task: 3,
                 results: vec![],
