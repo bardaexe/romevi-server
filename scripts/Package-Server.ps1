@@ -13,15 +13,9 @@ if (Test-Path -LiteralPath $destination) { throw 'Choose a new output directory;
 New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -LiteralPath $binary -Destination $destination
 foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
+# The hosting guide. The rest of the documentation (the guides, the porting guide, the API
+# reference and the natives) is on the portal, https://portal.romevi.net/docs, and not shipped.
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
-# The porting guide, where the server's messages say it is (docs/PORTING.md), with its links
-# and README.md's pointing at where things are in the package.
-$docs=Join-Path $destination 'docs'
-New-Item -ItemType Directory -Force -Path $docs | Out-Null
-$porting=(Get-Content -LiteralPath (Join-Path $repo 'docs\PORTING.md') -Raw).Replace('](natives/','](../natives/').Replace('](HOSTING.md','](../README.md')
-Set-Content -LiteralPath (Join-Path $docs 'PORTING.md') -Value $porting -NoNewline -Encoding utf8
-$readme=Join-Path $destination 'README.md'
-Set-Content -LiteralPath $readme -Value (Get-Content -LiteralPath $readme -Raw).Replace('](PORTING.md)','](docs/PORTING.md)').Replace('](../tools/README.md)','](tools/README.md)') -NoNewline -Encoding utf8
 # The skills for Claude Code, found when it is run in the server's folder, and the docs MCP
 # server it offers to connect there (.mcp.json).
 foreach ($name in 'port-fivem-resource','romevi-resources') {
@@ -30,8 +24,6 @@ foreach ($name in 'port-fivem-resource','romevi-resources') {
   Copy-Item -LiteralPath (Join-Path $repo "tools\skills\$name\SKILL.md") -Destination $skill
 }
 Copy-Item -LiteralPath (Join-Path $repo 'tools\skills\mcp.json') -Destination (Join-Path $destination '.mcp.json')
-# The natives reference README.md links to (natives/README.md).
-Copy-Item -LiteralPath (Join-Path $repo 'docs\natives') -Destination (Join-Path $destination 'natives') -Recurse
 # Only declared source resources ship. No working databases, configs or keys.
 # The package gets an empty resources folder when the repo has none (CI: resources/ is not in git).
 $resources=Join-Path $repo 'resources'
@@ -63,7 +55,10 @@ if (Test-Path -LiteralPath $examples) {
         Copy-Item -LiteralPath $file.FullName -Destination $output
     }
 }
-$manifest=@{schema=1;protocol=12;platform=$Platform.ToLowerInvariant();files=@(Get-ChildItem -LiteralPath $destination -Recurse -File | ForEach-Object {@{path=([IO.Path]::GetRelativePath($destination,$_.FullName).Replace('\','/'));size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})}
+# The session protocol the server speaks (romevi-session's VERSION).
+$protocol=[int]([regex]::Match((Get-Content -LiteralPath (Join-Path $repo 'crates\romevi-session\src\lib.rs') -Raw),'pub const VERSION: &str = "(\d+)";').Groups[1].Value)
+if (!$protocol) { throw 'The session protocol (VERSION in crates\romevi-session\src\lib.rs) was not found.' }
+$manifest=@{schema=1;protocol=$protocol;platform=$Platform.ToLowerInvariant();files=@(Get-ChildItem -LiteralPath $destination -Recurse -File | ForEach-Object {@{path=([IO.Path]::GetRelativePath($destination,$_.FullName).Replace('\','/'));size=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}})}
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destination 'manifest.json') -Encoding utf8
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath ($destination+'.zip') -ErrorAction Stop
 Write-Output ($destination+'.zip')
