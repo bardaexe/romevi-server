@@ -740,8 +740,10 @@ local InGameFunction_methods = {}
 
 ---Runs it in one player's game, as a thread there, with these arguments.
 ---
----The task fails at once when the player is not in the server, and when the player leaves while it
----runs; a thread awaiting it then ends quietly.
+---A player whose game is still getting ready (they just arrived) has the run as soon as it is: the
+---task waits until then, and what `task:Send` hands it goes after it. The task fails at once when
+---the player is not in the server, and when the player leaves before it ends; a thread awaiting it
+---then ends quietly.
 ---@param player Player|integer The player, or their id.
 ---@param ... any The function's arguments.
 ---@return Task

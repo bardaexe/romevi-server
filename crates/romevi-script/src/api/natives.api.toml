@@ -46,7 +46,8 @@ description = """
 `player.Native.Ped.NAME(...)` sends the call and goes on: it returns nothing, works anywhere,
 and calls to one player arrive in the order they were made. `player.Native.Await.Ped.NAME(...)`
 sends it and waits, in the running thread, for the game's answer: the native's result, then what
-its `Native.Out` arguments got.
+its `Native.Out` arguments got. A player whose game is still getting ready (they just arrived)
+gets the calls as soon as it is.
 
 The awaiting form raises when the game does not answer within 10 seconds or the native failed
 there, for example because the game does not have an entity it was given. If the player leaves

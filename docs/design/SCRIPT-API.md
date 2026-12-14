@@ -2171,8 +2171,9 @@ Stream 3f (in-game functions) took these:
 Merging streams 3e and 3f with the others took these:
 
 - `Player` is 3a's. `Player.Get(id)` and `api.Player(id)` find a player the resources were told
-  of (listed), not one whose game is ready for in-game functions (`P.fnJoined`, 3e's stand-in): a
-  run or a native for a listed player whose game is not ready yet fails as before.
+  of (listed), not one whose game is ready for in-game functions (`P.fnJoined`, 3e's stand-in).
+  What a listed player's game that is not ready yet is sent waits for it (phase 5, part B,
+  below).
   `player.Native` (`natives.lua`), `player:Preload` and `player:DisableControls`
   (`ingamefunction.lua`) attach with `api.Extend('Player')`, which works before `player.lua`
   loads.
@@ -2206,6 +2207,19 @@ Phase 5, part B took these:
   by `refresh`: it is for a player who arrives. A script that wants those already here loops
   `Player.All()` at its top level. (The old `playerJoining` is still handed out again on
   `refresh`, as before, until phase 6 deletes it.)
+- A player can be listed (a `Player` scripts find) while their game is not ready yet for natives
+  and in-game functions (`P.fnJoined` false). A `Player` is "a player connected to the server"
+  (3.1), and 4.5 says a native "works anywhere" and arrives in order, so the scripting API queues
+  for such a player rather than refusing: `player.Native...` is sent at once and the server keeps
+  it for the game (as before); `player.Native.Await...` waits for the answer, under its usual 10
+  seconds; `fn:Run(player)` gives a pending `Task` whose run, and what `task:Send` hands it, the
+  resource keeps until the game is ready (`Runtime::player_joined`), then sends after the
+  definitions. `task:Cancel()` before then drops it. A player who leaves first takes it with
+  them: the task rejects and a thread awaiting it ends quietly, as for any run. A player who is
+  not listed is not in the server: `fn:Run` rejects at once, quietly, as before. The old
+  `fn:run` keeps refusing a game that is not ready until phase 6.
+- A `Command.Register` handler that raises the quiet marker before its first wait (awaiting a
+  task of a player who already left) ends quietly too, as a handler that waited first does.
 
 ### 8.4 What is generated
 
