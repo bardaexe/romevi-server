@@ -5,8 +5,7 @@
     "body": [
       "sv_hostname \"${1:My ROME VI server}\"",
       "",
-      "endpoint_add_tcp \"${2:0.0.0.0}:${3:46060}\"",
-      "endpoint_add_udp \"$2:$3\"",
+      "endpoint_add_udp \"${2:0.0.0.0}:${3:46060}\"",
       "",
       "sv_maxclients ${4:32}",
       "exec permissions.cfg",

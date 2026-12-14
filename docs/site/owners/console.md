@@ -39,7 +39,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, address, players, resources, voice, uptime, what synchronisation costs, and the routing buckets open besides 0 |
+| `status` | Name, UDP address, server key, open connections, players, resources, voice, uptime, what synchronisation costs, and the routing buckets open besides 0 |
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
@@ -101,6 +101,7 @@ The program has a few commands of its own, run from a terminal in the server's f
 | Command | What it does |
 | --- | --- |
 | `romevi-server init [--directory <folder>]` | Writes `server.cfg` and `permissions.cfg` if they are missing |
+| `romevi-server server-key` | Prints the server key: what the portal lists and players' games check (see [Install](install.md#the-server-key)) |
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |
-| `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot |
+| `romevi-server inspect --server <ip:port>` | Lists who is on a running server, without taking a slot. For a server on another PC, add `--server-key <key>` (its `server-key`); it is checked like a game checks it |

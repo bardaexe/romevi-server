@@ -22,8 +22,10 @@ one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
 `server.cfg` from the folder it runs in, or else from next to the program;
 `romevi-server serve --config <file>` runs another.
 
-The example binds loopback until the owner changes `endpoint_add_tcp` and
-`endpoint_add_udp`. Open both configured ports on the host and provider firewall.
+The example binds loopback until the owner changes `endpoint_add_udp`. The server listens on
+that one UDP port and nothing else (no TCP): open it on the host and provider firewall, and
+forward it on a router. An older `endpoint_add_tcp` line is read as the UDP address when there
+is no `endpoint_add_udp` line, with a warning at start.
 Online access always requires a ROME VI portal account and a live launcher
 session. No shared password is needed.
 Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
@@ -349,10 +351,11 @@ it as `vehicle`. A vehicle that is wrecked in its simulating game without a repo
 (its game's reports show it wrecked) raises `Vehicle.OnDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 16 (players' state and shared vehicles, peds and objects
-as binary views, `romevi:world` schema 2, fights, explosions, projectiles and fire, and
-resources' pages; no script is sent to a game). A game of protocol 15 or older is refused at the
-join with `ERROR version`, and so is a newer one.
+protocol: this server speaks protocol 17 (one QUIC connection a game on the server's UDP port;
+players' state and shared vehicles, peds and objects as binary views in datagrams,
+`romevi:world` schema 2, fights, explosions, projectiles and fire, and resources' pages; no
+script is sent to a game). A game of protocol 16 or older cannot reach it at all (it speaks
+TCP), and a newer one is refused at the join with `ERROR version`.
 
 ### Peds and objects
 
@@ -571,7 +574,7 @@ much again; what a player receives stays near 22 KB/s.
 
 The time is measured inside the server's sync handler and includes waiting for the world's
 lock (the test drives the games from several threads on the same 8-thread desktop CPU); the
-bytes are the syncs and views on the wire (TCP; UDP carries the same bytes in datagrams), not the
+bytes are the syncs and views on the wire (as QUIC datagrams), not the
 push stream's events. A view is at most about one datagram (1000 bytes) of entities and lists at
 most the 64 nearest players, so what a player receives levels off near 21 KB/s however many are
 near; what a player sends is its own state and up to 16 reports of what its game simulates.
@@ -775,7 +778,7 @@ number. On the console (and from a resource's `Command.Run`, with `command.exec`
 allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as console
 commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
 the rest take effect at once, and each line is shown as it runs. Lines only read at
-start (`endpoint_add_tcp`, `set license_key`...) are refused with a note; a file cannot
+start (`endpoint_add_udp`, `set license_key`...) are refused with a note; a file cannot
 leave server.cfg's folder or nest more than 8 deep. Settings come only from server.cfg and the
 console; the program takes none. server.cfg is the only start list; a
 server with no `ensure` lines starts without resources. The `resources/` folder
@@ -798,8 +801,18 @@ server at a time: if the last run crashed without releasing it, a new server on 
 same key waits up to 90 seconds for the lease to end; a server whose lease is taken
 over stops.
 While licensed and listed, the server appears in the launcher's server list at
-the address it connects from, on the `endpoint_add_tcp` port. Player slots are capped by
-the owner's plan.
+the address it connects from, on the `endpoint_add_udp` port, once the portal has reached it
+there with its server key (below). Player slots are capped by the owner's plan.
+
+**The server key.** At its first start the server makes an Ed25519 key and keeps it in
+`db/profiles.redb`; its fingerprint (64 hex) is the server key. The server reports it to the
+portal with its lease, the portal lists it, checks it when it probes the server, puts it in the
+join tickets it signs for the server (a ticket naming another key is refused with
+`ERROR audience`), and gives it to the launchers that join; players' games connect only to a
+server that proves it. `romevi-server server-key` prints it, the log shows it at start and
+`status` on the console. Keep the `db` folder when moving the server: a new key works too (the
+portal lists it at the next start), but games on the server when it changes join again instead
+of taking their seats back.
 
 Assets assigned to the server in the portal are downloaded, checked against
 their SHA-256 and kept in memory only; `ensure <asset name>` starts one like any
@@ -829,7 +842,7 @@ no other files. The console takes the same commands while the server runs, where
 | --- | --- | --- |
 | `sv_hostname "name"` | The server's name, up to 64 characters | `hostname` |
 | `sv_maxclients n` | Player slots, 2 to 128 (8 when not set); the license's plan may allow fewer | `maxclients` |
-| `endpoint_add_tcp "ip:port"`, `endpoint_add_udp "ip:port"` | Where the server listens | restart |
+| `endpoint_add_udp "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set); `endpoint_add_tcp` is its old name | restart |
 | `ensure name`, `start name` | Resources to start, in order | yes |
 | `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
@@ -857,11 +870,12 @@ The program itself takes no settings. `romevi-server` (or `romevi-server serve`)
 server.cfg from the folder it runs in, else from next to the program; `romevi-server serve
 --config <file>` runs another .cfg file instead, and that file's folder holds `resources`
 and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
-writes starter files, `auth-key` and `profiles` read the account database, `inspect --server
-<ip:port>` lists who is on a server. Earlier builds also took `--listen`,
+writes starter files, `server-key`, `auth-key` and `profiles` read the account database,
+`inspect --server <ip:port> [--server-key <key>]` lists who is on a server (another PC's needs
+its key). Earlier builds also took `--listen`,
 `--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory` and
-`--blocked-names`: they are gone, and each is the server.cfg command above (`endpoint_add_tcp`,
-`endpoint_add_udp`, `sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
+`--blocked-names`: they are gone, and each is the server.cfg command above
+(`endpoint_add_udp`, `sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
 `add_blocked_name`). The central host's `--master-directory`,
 `--launcher-files` and `--game-files`, and the `directory` tool, are gone with no replacement:
 see [Discovery](#discovery).
@@ -885,7 +899,7 @@ and `trace`) hooks, commands and every event resources handle.
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, address, players, resources, voice, uptime |
+| `status` | Name, UDP address, server key, connections, players, resources, voice, uptime |
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
@@ -1399,17 +1413,23 @@ and the fights between players' worlds (hostiles, hits, whose game runs the
 police) left with protocol 12. An old `set world_population` line is ignored
 with a warning; remove it.
 
-`endpoint_add_udp` enables authenticated, sequenced datagrams for players' state
-and the shared vehicles (their games' syncs and the server's views) on the specified UDP port. The client negotiates this lane over TCP; its session
-credential authenticates packets and its TCP peer IP pins the sender's address.
-Reconnect rotates the credential. Individual packets stay under 1200 bytes;
-larger views are bounded fragments, and incomplete/old frames are discarded.
-Sending backs off with delay/loss, and a three-second outage restores the reliable
-fallback. Login, resources, pages, character saves and economy remain on
-TCP; what the server sends a player on its own (page messages, natives, in-game functions)
-comes over that player's push stream, the moment the server has it. This
-authenticates datagrams; it does not add transport encryption to the TCP gameplay
-connection.
+**The connection.** Each game, launcher and look at the server (the portal's probe,
+`inspect`) is a QUIC connection to `endpoint_add_udp`, encrypted with TLS 1.3, and the client
+checks the server's certificate against the server key before sending anything. A connection
+carries streams (a game's control stream: sign-in, resources, pages, events; its push stream:
+what the server sends the player on its own, the moment it has it; voice; a launcher's lease)
+and datagrams (players' state and the shared vehicles, peds and objects: the games' syncs and
+the server's views). A sync is one datagram; a view is at most nine of 1008 bytes, and an
+incomplete or older one is dropped; the server takes one sync a seat every 50 ms, each newer
+than the last. A connection that is quiet for 5 seconds ends; the server keeps the seat for 60
+seconds so the game can take it back. Kicks, bans, the story, an ended launcher lease, a seat
+taken back elsewhere and the server stopping close the game's connection with a code, so the
+game knows at once. The server takes at most 320 connections, 32 from one address, and 20 new
+ones from an address every 10 seconds (this PC is exempt).
+
+`ROMEVI_KEYLOGFILE=<path>` makes the server write its TLS secrets there for a packet capture
+tool, with a warning in the log. Never on a server players use: anyone with the file can read
+its traffic.
 
 A successful dedicated server build is not proof of working in-game play.
 Weather hash zero explicitly means unconfigured native weather.

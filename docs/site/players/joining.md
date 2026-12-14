@@ -55,7 +55,9 @@ not on the server.
 
 | Message | What to do |
 | --- | --- |
-| Could not reach the server at … It may be off, or not open to the internet on that port. | The server is not running, or its owner has not opened it to the internet. Only its owner can fix that |
+| Could not reach the server at … It may be off, or its UDP port is not open to the internet. Some networks block UDP. | The server is not running, or its owner has not opened its port. If other servers fail the same way, your network may block UDP (some workplaces, schools, hotels and public Wi-Fi do): try another network |
+| This server's identity does not match what the ROME VI portal lists. You were not connected. Try again in a minute; if it stays, tell the server's owner. | The game checks every server it joins against the ROME VI portal, and this one did not match, so nothing was sent to it. If the server just moved, it matches again within a minute |
+| Update the ROME VI launcher to join this server. | Your launcher is too old to join this server. Update it (**Settings › General › Updates**, **Update and restart**), then join again |
 | the server is full | Try again later, or another server |
 | incompatible session protocol | Your build and the server's are different versions. Use the build the server asks for, usually Release, and update it |
 | Keep launcher open to play online. | Open the launcher again and join from it |

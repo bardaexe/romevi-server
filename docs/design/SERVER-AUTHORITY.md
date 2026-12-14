@@ -33,6 +33,11 @@ doesn't need to simulate everything to run. It just needs to manage."
 
 ## 1. Where we are today
 
+Since protocol 17 every channel in this document runs on one QUIC connection a game, on the
+server's UDP port: the request/answer connection and the push stream are its streams, the UDP
+lane is its datagrams (TLS authenticates them; no MAC of our own), and the TCP fallback for
+movement is gone. Where the text below says TCP, read a QUIC stream.
+
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Request/answer connection | `romevi-session/src/lib.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/lib.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
@@ -270,8 +275,8 @@ Which channel carries what:
 | **UDP** (`datagram.rs`, new binary lanes beside `MOTION`) | What needs speed; a lost one is replaced by the next | Movement, aim, vehicle state, the state of simulated entities, both directions |
 | **TCP** (the push stream and `PUSH` packets: `push.rs`, `packet.rs`) | What must arrive, in order | Hits, damage, deaths, spawns, orders, explosions, entities created, deleted and handed over, seat changes, proposals |
 
-Where a host has set no UDP endpoint, movement keeps travelling over TCP as it does today,
-and fighting and driving will feel worse there; hosts should set `endpoint_add_udp`.
+Since protocol 17 both are one QUIC connection: "UDP" is its datagrams and "TCP" its streams,
+and every host has them (the server listens on `endpoint_add_udp` only).
 
 This is a new protocol version. `docs/framework/SECURITY.md`'s list "What the game sends"
 grows by: the full state of its player, the state of entities the server told it to simulate,

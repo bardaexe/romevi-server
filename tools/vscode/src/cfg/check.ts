@@ -94,8 +94,12 @@ export function checkCfg(lines: CfgLine[], ref: Reference, context: CfgContext):
     }
     if (command.name === 'endpoint_add_tcp' || command.name === 'endpoint_add_udp') {
       const previous = seen.get(command.name);
-      if (previous) add(head, 'error', 'duplicate-endpoint', `multiple ${command.name === 'endpoint_add_tcp' ? 'TCP' : 'UDP'} endpoints are not supported`);
+      if (previous) add(head, 'error', 'duplicate-endpoint', `one ${command.name} line at most (the server listens on one address)`);
       seen.set(command.name, head);
+    }
+    if (command.name === 'endpoint_add_tcp') {
+      // The server listens on UDP only: the old line still starts it, read as the UDP address.
+      add(head, 'warning', 'renamed-command', 'endpoint_add_tcp is now endpoint_add_udp: the server listens on this address over UDP; rename the line and open the UDP port');
     }
     switch (command.name) {
       case 'set':
@@ -120,7 +124,7 @@ export function checkCfg(lines: CfgLine[], ref: Reference, context: CfgContext):
       case 'endpoint_add_tcp':
       case 'endpoint_add_udp':
         if (!isEndpoint(args[0]!.value)) {
-          add(args[0]!, 'error', 'value', `invalid ${command.name === 'endpoint_add_tcp' ? 'TCP' : 'UDP'} endpoint: \`ip:port\`, such as \`0.0.0.0:46060\``);
+          add(args[0]!, 'error', 'value', 'invalid endpoint address: `ip:port`, such as `0.0.0.0:46060`');
         }
         continue;
     }

@@ -6,11 +6,13 @@ resources the server owner adds. A server owns its world, characters, balances a
 resource databases (in `db/`), separately from players' single-player saves.
 It needs a license key from the ROME VI portal to start.
 
-ROME VI accounts and live launcher sessions control online access. Movement and
-shared-world updates use authenticated UDP; reliable control, resources and
-economy operations use TCP.
+ROME VI accounts and live launcher sessions control online access. Everything
+between a game and its server goes over one encrypted QUIC connection on the
+server's UDP port: requests, resources and pages on streams, movement and
+shared-world updates as datagrams. Games check the server's key, which the
+portal lists, before they send anything.
 
-Protocol 16 comes with the scripting API of this version, and a client and a server talk
+Protocol 17 (QUIC) follows protocol 16, which brought this scripting API; a client and a server talk
 only when their protocols match: players need the game client built from the same framework
 commit. Resources written for the previous scripting API do not start, or stop with errors, and
 must be updated by their authors. No account, character, economy or world database reset is
@@ -58,7 +60,7 @@ target/release/romevi-server
 ```
 
 Put your server's license key in the generated `server.cfg` before starting.
-Each server needs reachable TCP and UDP endpoints. Players sign in with their
+Each server needs one reachable UDP port (`endpoint_add_udp`); nothing listens on TCP. Players sign in with their
 portal account through the launcher; there is no shared password. Client and server protocol versions must match.
 
 The current Windows/Linux development server artifacts are attached to

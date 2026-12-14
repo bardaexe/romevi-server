@@ -64,20 +64,26 @@ The license key is never printed in the log. Any variable whose name contains `k
 
 | Command | What it does | Console |
 | --- | --- | --- |
-| [`endpoint_add_tcp "ip:port"`](ref:command/endpoint_add_tcp) | Where the server listens for TCP. One only | restart |
-| [`endpoint_add_udp "ip:port"`](ref:command/endpoint_add_udp) | Where it listens for UDP (movement and the shared world). One only; optional | restart |
+| [`endpoint_add_udp "ip:port"`](ref:command/endpoint_add_udp) | Where the server listens, on UDP. One only. `127.0.0.1:46060` when not set | restart |
+| [`endpoint_add_tcp "ip:port"`](ref:command/endpoint_add_tcp) | The old name of `endpoint_add_udp`; read as the UDP address, with a warning | restart |
 
 ```cfg
-endpoint_add_tcp "0.0.0.0:46060"
 endpoint_add_udp "0.0.0.0:46060"
 ```
 
-`0.0.0.0` listens on every address of the machine. `127.0.0.1` listens on your own PC only,
-which is the safe default of the example file. A second `endpoint_add_tcp` line stops the
-server with `multiple TCP endpoints are not supported`.
+The server listens on one UDP port, and that port carries everything: players' games, their
+launchers, voice, and the portal's check that the server can be reached. Nothing listens on
+TCP. Open the UDP port in your firewalls and router ([Install](install.md#4-open-your-port)).
 
-Without `endpoint_add_udp` the server works over TCP alone. With it, the game asks for the
-UDP lane over TCP, and falls back to TCP by itself after three seconds without UDP.
+`0.0.0.0` listens on every address of the machine. `127.0.0.1` listens on your own PC only,
+which is the safe default of the example file. A second `endpoint_add_udp` line stops the
+server with `one endpoint_add_udp line at most (the server listens on one address)`.
+
+A `server.cfg` from before still starts: with no `endpoint_add_udp` line, the address of
+`endpoint_add_tcp` is the UDP one, and the log says
+`server.cfg: endpoint_add_tcp is now endpoint_add_udp: listening on UDP 0.0.0.0:46060; rename the line, and make sure UDP port 46060 is open`.
+With both lines, `endpoint_add_udp` wins; a different `endpoint_add_tcp` address is ignored,
+with a warning. Rename the line to `endpoint_add_udp` and the warning goes.
 
 ## Players
 
@@ -293,8 +299,7 @@ Earlier builds of the program also took options such as `--listen`, `--capacity`
 sv_hostname "Leonida Freeroam (EU)"
 set license_key "romevi_sk_..."
 
-# Endpoints
-endpoint_add_tcp "0.0.0.0:46060"
+# Endpoint
 endpoint_add_udp "0.0.0.0:46060"
 
 # Players

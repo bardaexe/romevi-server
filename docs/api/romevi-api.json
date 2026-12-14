@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "16",
+  "protocol": "17",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -14008,9 +14008,41 @@
         "server.cfg"
       ],
       "group": null,
-      "summary": "The address and port the server listens on for players (one).",
-      "description": "Open the port on the host and the provider's firewall. The server list shows the server on this port.",
+      "summary": "The old name of `endpoint_add_udp`: without an `endpoint_add_udp` line, its address is the UDP one, with a warning at start.",
+      "description": "With both lines, `endpoint_add_udp` wins, and a different `endpoint_add_tcp` address is ignored\nwith a warning. Rename the line to `endpoint_add_udp`, and open the UDP port.",
       "usage": "endpoint_add_tcp <endpoint>",
+      "params": [
+        {
+          "name": "endpoint",
+          "type": "string",
+          "optional": false,
+          "choices": [],
+          "doc": "`ip:port`."
+        }
+      ],
+      "options": [],
+      "ace": null,
+      "status": "active",
+      "default": "127.0.0.1:46060",
+      "live": false,
+      "console": null,
+      "example": "endpoint_add_tcp \"0.0.0.0:46060\"",
+      "see": [
+        "ref:command/endpoint_add_udp"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:command/endpoint_add_udp",
+      "name": "endpoint_add_udp",
+      "aliases": [],
+      "contexts": [
+        "server.cfg"
+      ],
+      "group": null,
+      "summary": "The address and UDP port the server listens on (one): every game, launcher and the server list's check connect there.",
+      "description": "Open this UDP port on the host and the provider's firewall, and forward it on a router. Nothing\nlistens on TCP. The server list shows the server on this port, and lists it only once the portal\nhas reached it there.",
+      "usage": "endpoint_add_udp <endpoint>",
       "params": [
         {
           "name": "endpoint",
@@ -14024,36 +14056,6 @@
       "ace": null,
       "status": "active",
       "default": "127.0.0.1:46060",
-      "live": false,
-      "console": null,
-      "example": "endpoint_add_tcp \"0.0.0.0:46060\"",
-      "see": [],
-      "defined_in": "crates/romevi-server/src/config.api.toml"
-    },
-    {
-      "id": "ref:command/endpoint_add_udp",
-      "name": "endpoint_add_udp",
-      "aliases": [],
-      "contexts": [
-        "server.cfg"
-      ],
-      "group": null,
-      "summary": "The address and port for players' state as datagrams (one); without it everything goes over TCP.",
-      "description": "",
-      "usage": "endpoint_add_udp <endpoint>",
-      "params": [
-        {
-          "name": "endpoint",
-          "type": "string",
-          "optional": false,
-          "choices": [],
-          "doc": "`ip:port`, usually the TCP one's."
-        }
-      ],
-      "options": [],
-      "ace": null,
-      "status": "active",
-      "default": null,
       "live": false,
       "console": null,
       "example": "endpoint_add_udp \"0.0.0.0:46060\"",
@@ -14647,7 +14649,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "The server at a glance: name, address, players, resources",
+      "summary": "The server at a glance: name, address, server key, connections, players, resources",
       "description": "",
       "usage": "status",
       "params": [],
@@ -15159,7 +15161,7 @@
     {
       "id": "ref:setting/public_game_port",
       "name": "public_game_port",
-      "summary": "No longer a setting: the port is `endpoint_add_tcp`'s.",
+      "summary": "No longer a setting: the port is `endpoint_add_udp`'s.",
       "description": "",
       "type": "text",
       "takes": "text",
@@ -15171,7 +15173,7 @@
       "status": "refused",
       "example": "set public_game_port \"46060\"",
       "see": [
-        "ref:command/endpoint_add_tcp"
+        "ref:command/endpoint_add_udp"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
