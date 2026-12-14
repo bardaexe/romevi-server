@@ -8,10 +8,7 @@ use std::time::Duration;
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        (
-            "manifest.lua".to_owned(),
-            b"server_script 'server.lua'".to_vec(),
-        ),
+        ("manifest.lua".to_owned(), b"script 'server.lua'".to_vec()),
         ("server.lua".to_owned(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -181,26 +178,30 @@ fn a_run_returns_what_the_function_returned_and_errors_name_the_server_script() 
     let mut world = World::new(
         r#"
         Health = InGameFunction(function(extra)
-            local ped = PLAYER_PED_ID()
-            Wait(0)
-            return GetEntityHealth(ped) + extra, vector3(1, 2, 3)
+            local ped = Native.Player.PLAYER_PED_ID()
+            Thread.Wait(0)
+            return Native.Entity.GET_ENTITY_HEALTH(ped) + extra, Vector3(1, 2, 3)
         end)
         local Broken = InGameFunction(function()
-            Wait(0)
+            Thread.Wait(0)
             error('broken on purpose')
         end)
-        CreateThread(function()
-            Result, Where = Health:run(1, 50):await()
-            local ok, why = pcall(function() return Broken:run(1):await() end)
+        Thread.Create(function()
+            Result, Where = Health:Run(Player.Get(1), 50):Await()
+            local ok, why = pcall(function() return Broken:Run(1):Await() end)
             Why = why
-            Broken:run(1):onDone(function(ok, error) Done = { ok, error } end)
+            Broken:Run(1):Then(nil, function(error) Done = { false, error } end)
         end)
         "#,
     );
     world.frames(12);
     assert_eq!(world.global::<i64>("Result"), 200);
-    let place: mlua::Table = world.global("Where");
-    assert_eq!(place.get::<f64>("z").unwrap(), 3.0);
+    let lua = &world.server.resources["hud"].vm.lua;
+    assert!(
+        lua.load("return Where == Vector3(1, 2, 3)")
+            .eval::<bool>()
+            .unwrap()
+    );
     let why: String = world.global("Why");
     assert!(why.contains("hud/server.lua:9: broken on purpose"), "{why}");
     let done: mlua::Table = world.global("Done");
@@ -223,25 +224,25 @@ fn messages_go_in_reports_come_out_and_a_cancelled_run_stops() {
         r#"
         local Counter = InGameFunction(function(step)
             local total = 0
-            OnMessage(function(data) total = total + data.add end)
+            Server.OnMessage(function(data) total = total + data.add end)
             while true do
                 if total >= 3 then
-                    Report({ total = total })
+                    Server.Report({ total = total })
                     total = 0
                 end
-                Wait(0)
+                Thread.Wait(0)
             end
         end)
         Reports = {}
-        CreateThread(function()
-            Task = Counter:run(1, 1)
-            Task:onReport(function(data) Reports[#Reports + 1] = data.total end)
-            Task:send({ add = 2 })
-            Wait(50)
-            Task:send({ add = 1 })
-            Wait(50)
-            Task:cancel()
-            Cancelled = select(2, pcall(Task.await, Task))
+        Thread.Create(function()
+            Task = Counter:Run(Player.Get(1), 1)
+            Task:OnReport(function(data) Reports[#Reports + 1] = data.total end)
+            Task:Send({ add = 2 })
+            Thread.Wait(50)
+            Task:Send({ add = 1 })
+            Thread.Wait(50)
+            Task:Cancel()
+            Cancelled = select(2, pcall(Task.Await, Task))
         end)
         "#,
     );
@@ -254,22 +255,21 @@ fn messages_go_in_reports_come_out_and_a_cancelled_run_stops() {
 }
 
 #[test]
-fn helpers_page_keys_and_the_built_in_key_mapping() {
+fn helpers_page_keys_and_a_key_watched_on_the_server() {
     let mut world = World::new(
         r#"
         Double = InGameFunction(function(n) return n * 2 end)
         local Hud = InGameFunction(function()
-            RegisterNUICallback('close', function(data, cb) cb({ closed = data.why }) end)
-            SendNUIMessage({ value = Double(21) })
-            SetNuiFocus(true, true)
-            while not IsKeyJustPressed('E') do Wait(0) end
-            return IsKeyDown('e'), IsKeyDown('F5')
+            Nui.OnCallback('close', function(data) return { closed = data.why } end)
+            Nui.Send({ value = Double(21) })
+            Nui.SetFocus(true, true)
+            while not Key.WasPressed('E') do Thread.Wait(0) end
+            return Key.IsDown('e'), Key.IsDown('F5')
         end)
-        RegisterKeyMapping('+open', 'Open the menu', 'keyboard', 'F5')
         Opened, Closed = 0, 0
-        AddEventHandler('+open', function() Opened = Opened + source end)
-        AddEventHandler('-open', function() Closed = Closed + source end)
-        CreateThread(function() Keys = { Hud:run(1):await() } end)
+        Key.OnPressed('F5', function(player) Opened = Opened + player.Id end)
+        Key.OnReleased('F5', function(player) Closed = Closed + player.Id end)
+        Timer.After(0, function() Keys = { Hud:Run(1):Await() } end)
         "#,
     );
     world.frames(3);
@@ -315,13 +315,13 @@ fn helpers_page_keys_and_the_built_in_key_mapping() {
 fn a_run_for_everyone_reaches_players_who_join_later_and_leaving_fails_a_run() {
     let mut world = World::new(
         r#"
-        local Marker = InGameFunction(function(colour) while true do Wait(100) end end)
-        Everyone = Marker:run(-1, 'red')
-        CreateThread(function()
-            local ok, why = pcall(function() return Marker:run(1, 'blue'):await() end)
+        local Marker = InGameFunction(function(colour) while true do Thread.Wait(100) end end)
+        Everyone = Marker:RunForAll('red')
+        Thread.Create(function()
+            local ok, why = pcall(function() return Marker:Run(1, 'blue'):Await() end)
             Left = why
         end)
-        Missing = select(2, pcall(function() return Marker:run(5):await() end))
+        Missing = select(2, pcall(function() return Marker:Run(5):Await() end))
         "#,
     );
     world.frames(2);
@@ -370,8 +370,8 @@ fn definitions_are_checked_where_they_are_written() {
         .start(
             &bundle(
                 "late",
-                "F = InGameFunction(function() return Config.value, GetEntityCoords(0) end)\n\
-                 CreateThread(function() Late = tostring(select(2, pcall(InGameFunction, function() end))) end)\n",
+                "F = InGameFunction(function() return Config.value, Native.Entity.GET_ENTITY_COORDS(0) end)\n\
+                 Thread.Create(function() Late = tostring(select(2, pcall(InGameFunction, function() end))) end)\n",
             ),
             None,
         )
@@ -409,12 +409,12 @@ fn a_function_that_spins_or_eats_memory_fails_and_the_game_goes_on() {
         local Pattern = InGameFunction(function()
             return ('a'):rep(30000):find('a*a*a*a*b')
         end)
-        local Fine = InGameFunction(function() Wait(0) return 'fine' end)
-        CreateThread(function()
-            Spun = select(2, pcall(function() return Spin:run(1):await() end))
-            Ate = select(2, pcall(function() return Eat:run(1):await() end))
-            Matched = select(2, pcall(function() return Pattern:run(1):await() end))
-            Finished = Fine:run(1):await()
+        local Fine = InGameFunction(function() Thread.Wait(0) return 'fine' end)
+        Thread.Create(function()
+            Spun = select(2, pcall(function() return Spin:Run(1):Await() end))
+            Ate = select(2, pcall(function() return Eat:Run(1):Await() end))
+            Matched = select(2, pcall(function() return Pattern:Run(1):Await() end))
+            Finished = Fine:Run(1):Await()
         end)
         "#,
     );
@@ -434,11 +434,12 @@ fn a_function_that_spins_or_eats_memory_fails_and_the_game_goes_on() {
 fn the_built_in_preload_and_controls_call_their_natives() {
     let mut world = World::new(
         r#"
-        CreateThread(function()
-            Loaded = Preload(1, { models = { 123, 'airbus' } }):await()
-            local controls = DisableControls(1, { 'INPUT_ATTACK' })
-            Wait(40)
-            controls:cancel()
+        Thread.Create(function()
+            local player = Player.Get(1)
+            Loaded = player:Preload({ models = { 123, 'airbus' } }):Await()
+            local controls = player:DisableControls({ 'INPUT_ATTACK' })
+            Thread.Wait(40)
+            controls:Cancel()
         end)
         "#,
     );

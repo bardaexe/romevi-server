@@ -1008,7 +1008,7 @@ mod lifecycle_tests {
     use romevi_session::resource::{ResourceInfo, cache::version_hash};
     fn bundle(name: &str, script: &str) -> CachedResource {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
         CachedResource {
@@ -1019,6 +1019,20 @@ mod lifecycle_tests {
             files,
         }
     }
+    fn player(id: u64) -> ScriptPlayer {
+        ScriptPlayer {
+            id,
+            name: "Ana".into(),
+            identifier: None,
+            coords: None,
+            dead: None,
+            admin: false,
+            account: None,
+            health: None,
+        }
+    }
+    // phase 6: delete with the old API (a hook that asks, such as `Vehicle.OnEntering`, refuses
+    // by returning false: romevi-server's resources tests)
     #[test]
     fn a_handler_may_cancel_what_an_event_asks() {
         let mut runtime = Runtime::new(Side::Server);
@@ -1081,18 +1095,13 @@ mod lifecycle_tests {
                 &bundle(
                     "probe",
                     r#"
-            AddEventHandler('check', function()
-            local all = GetPlayerIdentifiers(3)
+            Event.On('check', function()
+            local all = Player.Get(3):GetIdentifiers()
             assert(#all == 2 and all[1] == 'account:3f2a' and all[2] == 'romevi:77')
-            assert(GetPlayerIdentifier(3) == 'account:3f2a', 'index 0 when left out')
-            assert(GetPlayerIdentifier(3, nil) == 'account:3f2a')
-            assert(GetPlayerIdentifier(3, 0) == 'account:3f2a')
-            assert(GetPlayerIdentifier(3, 1) == 'romevi:77')
-            assert(GetPlayerIdentifier(3, 2) == nil and GetPlayerIdentifier(3, -1) == nil)
-            assert(GetPlayerIdentifier(9, 0) == nil, 'no such player')
-            assert(GetNumPlayerIdentifiers(3) == 2 and GetNumPlayerIdentifiers(4) == 1)
-            assert(GetNumPlayerIdentifiers(5) == 0 and GetNumPlayerIdentifiers(9) == 0)
-            assert(GetPlayerIdentifier(4, 0) == 'romevi:78')
+            assert(Player.Get(9) == nil, 'no such player')
+            local four = Player.Get(4):GetIdentifiers()
+            assert(#four == 1 and four[1] == 'romevi:78')
+            assert(#Player.Get(5):GetIdentifiers() == 0)
             print('checked')
             end)
         "#,
@@ -1101,13 +1110,88 @@ mod lifecycle_tests {
             )
             .unwrap();
         runtime.set_players(&[both, player(4, Some("78"), None), player(5, None, None)]);
-        runtime.dispatch(&Event::new("check", vec![]).unwrap(), None);
+        assert!(runtime.fire("event check", &[]));
         assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
         assert!(
             matches!(&runtime.drain()[..], [Outbound::Log { message, .. }] if message == "checked")
         );
     }
 
+    #[test]
+    fn a_json_null_is_nil_in_the_api_s_events_page_callbacks_and_exports() {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime
+            .start(
+                &bundle(
+                    "provider",
+                    r#"
+            Resource.Export('Nothing', function(given, inside) return NULL, { inner = NULL, seen = given == nil and inside.inner == nil } end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        // mlua's `null` placeholder, as a value could still carry it into a script.
+        runtime.resources["provider"]
+            .vm
+            .lua
+            .globals()
+            .set("NULL", Value::NULL)
+            .unwrap();
+        runtime
+            .start(
+                &bundle(
+                    "feed",
+                    r#"
+            Event.On('feed:relayed', function(first, rest)
+                relayed = first == nil and rest.inner == nil and rest.kept == 1
+            end)
+            Nui.OnCallback('picked', function(player, body)
+                picked = body.choice == nil
+                return {}
+            end)
+            Command.Register('relay', function()
+                Event.Emit('feed:relayed', nil, { inner = nil, kept = 1 })
+                local value, table = Resource.Import('provider').Nothing(NULL, { inner = NULL })
+                exported = value == nil and table.inner == nil and table.seen
+            end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        runtime.resources["feed"]
+            .vm
+            .lua
+            .globals()
+            .set("NULL", Value::NULL)
+            .unwrap();
+        runtime.set_players(&[player(1)]);
+        runtime.nui_callback(
+            "feed",
+            "picked",
+            (1, 7),
+            &serde_json::json!({"choice": null}),
+        );
+        runtime.command(0, "relay", true).unwrap();
+        // An emitted event is heard at the next tick.
+        runtime.tick(Duration::from_millis(10), Duration::from_millis(50));
+        runtime.tick(Duration::from_millis(20), Duration::from_millis(50));
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+        let lua = &runtime.resources["feed"].vm.lua;
+        let read = |code: &str| lua.load(code).eval::<Value>().unwrap();
+        for global in [
+            "return relayed",
+            "return picked",
+            "return exported",
+            "return Player.Get(99) == nil",
+        ] {
+            assert_eq!(read(global), Value::Boolean(true), "{global}");
+        }
+    }
+
+    // phase 6: delete with the old API (the API's form is the test above; a hook's null
+    // fields are romevi-server's)
     #[test]
     fn a_json_null_is_nil_in_events_callbacks_and_exports() {
         let mut runtime = Runtime::new(Side::Server);
@@ -1217,7 +1301,7 @@ mod lifecycle_tests {
                     "provider",
                     r#"
             local callback
-            exports('object',function() return {
+            Resource.Export('Object',function() return {
                 add=function(a,b) return a+b end,
                 register=function(fn) callback=fn end,
                 fire=function(value) return callback(value) end
@@ -1232,10 +1316,10 @@ mod lifecycle_tests {
                 &bundle(
                     "consumer",
                     r#"
-            local object=exports.provider:object()
+            local object=Resource.Import('provider').Object()
             object.register(function(value) return object.add(value,1) end)
             assert(object.fire(4)==5)
-            exports('call',function() return object.fire(10) end)
+            Resource.Export('Call',function() return object.fire(10) end)
         "#,
                 ),
                 None,
@@ -1252,6 +1336,83 @@ mod lifecycle_tests {
             "stopped runtime retained Lua VMs through export/callback cycles"
         );
     }
+    #[test]
+    fn the_api_s_described_commands_options_and_settings() {
+        let mut runtime = Runtime::new(Side::Server);
+        runtime
+            .convars()
+            .write()
+            .unwrap()
+            .insert("greeting".into(), "hi".into());
+        runtime
+            .start(
+                &bundle(
+                    "core",
+                    r#"
+            local got
+            Resource.Export('Got', function() return got end)
+            Command.Register('heal', function(player, args, raw, options)
+                got = { args[1].Id, args[2], options.silent, options.reason, Server.GetSetting('greeting', 'x'),
+                        Server.GetSetting('missing', 'fallback'), Server.GetSetting('missing', 7), player == nil }
+            end, {
+                restricted = true,
+                help = 'Heal a player',
+                params = { { name = 'player', type = 'player' }, { name = 'amount', type = 'number', optional = true } },
+                options = { { name = 'silent' }, { name = 'reason', value = 'text' } },
+            })
+            Command.Register('plain', function() end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        let hooks = runtime.hooks();
+        assert_eq!(
+            hooks
+                .iter()
+                .map(|h| (h.kind, h.name.as_str()))
+                .collect::<Vec<_>>(),
+            [(HookKind::Command, "heal"), (HookKind::Command, "plain")]
+        );
+        assert!(runtime.hooks().is_empty(), "read once");
+        let commands = runtime.commands();
+        assert_eq!(commands.len(), 2);
+        assert_eq!(
+            commands[0].spec.as_ref().unwrap().usage("heal"),
+            "heal <player> [amount] [--silent] [--reason <text>]"
+        );
+        assert!(commands[0].restricted && commands[1].spec.is_none());
+        assert!(!commands[1].restricted);
+        runtime.set_players(&[player(3)]);
+        let refused = runtime.command(0, "heal 9", true).unwrap_err();
+        assert!(
+            crate::refusal(&refused).is_some_and(|t| t.contains("usage: heal <player>")),
+            "{refused}"
+        );
+        runtime
+            .command(0, "/heal 3 --silent 40 --reason fell", true)
+            .unwrap();
+        runtime.tick(Duration::from_millis(10), Duration::from_millis(50));
+        runtime
+            .start(
+                &bundle(
+                    "probe",
+                    r#"
+            local got = Resource.Import('core').Got()
+            -- The player as a Player; the other words as written.
+            assert(got[1] == 3 and got[2] == '40', 'args without options')
+            assert(got[3] == true and got[4] == 'fell', 'options')
+            assert(got[5] == 'hi' and got[6] == 'fallback' and got[7] == 7, 'settings')
+            assert(got[8], 'the console is no player')
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    }
+
+    // phase 6: delete with the old API (the API's form is the test above)
     #[test]
     fn described_commands_options_convars_and_hooks() {
         let mut runtime = Runtime::new(Side::Server);
@@ -1355,7 +1516,7 @@ mod lifecycle_tests {
             .start(
                 &bundle(
                     "provider",
-                    "exports('object',function() return {value=function() return 7 end} end)",
+                    "Resource.Export('Object',function() return {value=function() return 7 end} end)",
                 ),
                 None,
             )
@@ -1365,8 +1526,8 @@ mod lifecycle_tests {
                 &bundle(
                     "consumer",
                     r#"
-            local p=exports.provider:object()
-            exports('check',function()
+            local p=Resource.Import('provider').Object()
+            Resource.Export('Check',function()
                 local ok,err=pcall(p.value)
                 assert(not ok and tostring(err):find('export resource stopped',1,true))
                 return ok
@@ -1384,7 +1545,7 @@ mod lifecycle_tests {
         );
         runtime
             .start(
-                &bundle("probe", "assert(not exports.consumer:check())"),
+                &bundle("probe", "assert(not Resource.Import('consumer').Check())"),
                 None,
             )
             .unwrap();
@@ -1410,7 +1571,7 @@ mod lifecycle_tests {
         runtime.configure(|_, _| Ok(()));
         runtime
             .start(
-                &bundle("failed", "exports('value',function() return 1 end)"),
+                &bundle("failed", "Resource.Export('Value',function() return 1 end)"),
                 None,
             )
             .unwrap();
@@ -1430,12 +1591,20 @@ mod lifecycle_tests {
                 })?,
             )
         });
-        runtime.start(&bundle("local_handlers",r#"
-            AddEventHandler('onResourceStop',function(name) if name=='local_handlers' then record_stop() end end)
-            RegisterNetEvent('unused',function() return true end)
-            CreateThread(function() while true do Wait(1000) end end)
-            RegisterCommand('unused',function() end,false)
-        "#),None).unwrap();
+        runtime
+            .start(
+                &bundle(
+                    "local_handlers",
+                    r#"
+            Resource.OnStopping(function(name) if name=='local_handlers' then record_stop() end end)
+            Event.On('unused',function() return true end)
+            Thread.Create(function() while true do Thread.Wait(1000) end end)
+            Command.Register('unused',function() end)
+        "#,
+                ),
+                None,
+            )
+            .unwrap();
         let weak = runtime.resources["local_handlers"].vm.lua.weak();
         runtime.stop("local_handlers").unwrap();
         assert_eq!(stopped.load(std::sync::atomic::Ordering::SeqCst), 1);
@@ -1444,7 +1613,7 @@ mod lifecycle_tests {
             .start(
                 &bundle(
                     "local_handlers",
-                    "AddEventHandler('onResourceStop',function() record_stop() end)",
+                    "Resource.OnStopping(function() record_stop() end)",
                 ),
                 None,
             )

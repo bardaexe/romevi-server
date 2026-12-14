@@ -1,4 +1,4 @@
-//! `PerformHttpRequest` against a small HTTP server on 127.0.0.1.
+//! `Http` against a small HTTP server on 127.0.0.1.
 use super::Limits;
 use crate::{Outbound, Runtime, Side};
 use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
@@ -131,7 +131,7 @@ fn answer(mut stream: TcpStream, active: &AtomicUsize, most: &AtomicUsize, count
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -182,39 +182,37 @@ fn has(lines: &[String], line: &str) -> bool {
 }
 
 #[test]
-fn answers_reach_callbacks_as_on_fivem() {
+fn answers_reach_then_as_responses() {
     let server = serve();
     let mut runtime = started(
         Limits::default(),
         &format!(
             r#"
         local base = '{}'
-        PerformHttpRequest(base .. '/hello', function(status, body, headers, err)
-            print(('get %d %s %s %s %s'):format(status, body, headers['X-Test'], headers['x-test'], tostring(err)))
-            print(('cookies %d %s'):format(#headers['set-cookie'], headers['Set-Cookie'][2]))
+        Http.Get(base .. '/hello'):Then(function(r)
+            print(('get %d %s %s %s %s'):format(r.status, r.body, r.headers['X-Test'], r.headers['x-test'], tostring(r.error)))
+            print(('cookies %d %s'):format(#r.headers['set-cookie'], r.headers['Set-Cookie'][2]))
         end)
-        PerformHttpRequest(base .. '/echo', function(status, body, headers, err)
-            print(('post %d %s %s'):format(status, body, tostring(err)))
-        end, 'POST', json.encode({{ a = 1 }}), {{ ['X-Token'] = 'abc', ['Content-Type'] = 'application/json' }})
-        PerformHttpRequest(base .. '/echo', function(status, body)
-            print('method ' .. body)
-        end, 'put')
-        PerformHttpRequest(base .. '/missing', function(status, body, headers, err)
-            print(('404 %d %s %s'):format(status, tostring(body), err))
+        Http.Post(base .. '/echo', {{ a = 1 }}, {{ ['X-Token'] = 'abc' }}):Then(function(r)
+            print(('post %d %s %s'):format(r.status, r.body, tostring(r.error)))
         end)
-        PerformHttpRequest(base .. '/redirect', function(status, body)
-            print(('followed %d %s'):format(status, body))
+        Http.Request({{ url = base .. '/echo', method = 'put' }}):Then(function(r)
+            print('method ' .. r.body)
         end)
-        PerformHttpRequest(base .. '/redirect', function(status, body, headers)
-            print(('kept %d %s [%s]'):format(status, headers.Location, body))
-        end, 'GET', nil, nil, {{ followLocation = false }})
-        PerformHttpRequest(base .. '/loop', function(status, body, headers, err)
-            print(('loop %d %s %s'):format(status, tostring(body), err))
+        Http.Get(base .. '/missing'):Then(function(r)
+            print(('404 %d %s %s'):format(r.status, tostring(r.body), tostring(r.error)))
         end)
-        PerformHttpRequest('ftp://example.com/file', function(status, body, headers, err)
-            print(('scheme %d %s %s'):format(status, tostring(next(headers)), err))
+        Http.Get(base .. '/redirect'):Then(function(r)
+            print(('followed %d %s'):format(r.status, r.body))
         end)
-        PerformHttpRequest(base .. '/count')   -- no callback: fine
+        Http.Request({{ url = base .. '/redirect', followRedirects = false }}):Then(function(r)
+            print(('kept %d %s [%s]'):format(r.status, r.headers.Location, r.body))
+        end)
+        Http.Get(base .. '/loop'):Then(function(r)
+            print(('loop %d %s %s'):format(r.status, tostring(r.body), r.error))
+        end)
+        print(select(2, pcall(Http.Get, 'ftp://example.com/file')))
+        Http.Get(base .. '/count')   -- its answer unread: fine
         print('sent')
         "#,
             server.base
@@ -223,10 +221,11 @@ fn answers_reach_callbacks_as_on_fivem() {
     // Nothing is answered while the script runs: answers come in ticks.
     let first = runtime.drain();
     assert!(
-        matches!(&first[..], [Outbound::Log { message, .. }] if message == "sent"),
+        matches!(&first[..], [Outbound::Log { message: scheme, .. }, Outbound::Log { message, .. }]
+            if scheme.ends_with("Http.Get: only http:// and https:// URLs can be requested") && message == "sent"),
         "{first:?}"
     );
-    let seen = run(&mut runtime, 9);
+    let seen = run(&mut runtime, 8);
     let printed = &seen.printed;
     assert!(has(printed, "get 200 hi one one nil"), "{printed:?}");
     assert!(has(printed, "cookies 2 b=2"), "{printed:?}");
@@ -235,32 +234,25 @@ fn answers_reach_callbacks_as_on_fivem() {
         "{printed:?}"
     );
     assert!(has(printed, "method PUT - - "), "{printed:?}");
-    assert!(has(printed, "404 404 nil HTTP 404: nope"), "{printed:?}");
+    // A failure's body is kept.
+    assert!(has(printed, "404 404 nope nil"), "{printed:?}");
     assert!(has(printed, "followed 200 hi"), "{printed:?}");
     assert!(has(printed, "kept 302 /hello []"), "{printed:?}");
     assert!(
         has(printed, "loop 0 nil more than 5 redirects"),
         "{printed:?}"
     );
-    assert!(
-        has(
-            printed,
-            "scheme 0 nil only http:// and https:// URLs can be requested"
-        ),
-        "{printed:?}"
-    );
     assert_eq!(server.counted.load(Ordering::SeqCst), 1);
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
-    // Failures are logged at debug, without the path (a webhook's token lives there).
+    // No answer is logged at debug, without the path (a webhook's token lives there); a 404 is
+    // an answer.
     let port = server.base.rsplit(':').next().unwrap();
-    assert!(
-        seen.debug.iter().any(|line| line
-            == &format!("HTTP GET http://127.0.0.1:{port} failed: HTTP 404: nope")),
-        "{:?}",
-        seen.debug
+    assert_eq!(
+        seen.debug,
+        [format!(
+            "HTTP GET http://127.0.0.1:{port} failed: more than 5 redirects"
+        )]
     );
-    assert!(seen.debug.iter().all(|line| !line.contains("/missing")));
-    assert_eq!(seen.debug.len(), 3, "{:?}", seen.debug);
 }
 
 #[test]
@@ -275,11 +267,11 @@ fn a_slow_answer_times_out_and_a_large_one_is_refused() {
         limits,
         &format!(
             r#"
-        PerformHttpRequest('{base}/slow', function(status, body, headers, err)
-            print(('slow %d %s %s'):format(status, tostring(body), err))
+        Http.Get('{base}/slow'):Then(function(r)
+            print(('slow %d %s %s'):format(r.status, tostring(r.body), r.error))
         end)
-        PerformHttpRequest('{base}/big', function(status, body, headers, err)
-            print(('big %d %s %s'):format(status, tostring(body), err))
+        Http.Get('{base}/big'):Then(function(r)
+            print(('big %d %s %s'):format(r.status, tostring(r.body), r.error))
         end)
         "#,
             base = server.base
@@ -322,7 +314,7 @@ fn at_most_32_requests_are_out_at_once_and_the_rest_wait_their_turn() {
         &format!(
             r#"
         for i = 1, 40 do
-            PerformHttpRequest('{}/hold', function(status, body) print(('%d %s'):format(status, body)) end)
+            Http.Get('{}/hold'):Then(function(r) print(('%d %s'):format(r.status, r.body)) end)
         end
         "#,
             server.base
@@ -348,9 +340,9 @@ fn past_the_queue_a_request_is_an_error() {
         &format!(
             r#"
         for i = 1, 5 do
-            PerformHttpRequest('{base}/hold', function(status, body) print(body) end)
+            Http.Get('{base}/hold'):Then(function(r) print(r.body) end)
         end
-        local ok, err = pcall(PerformHttpRequest, '{base}/hold', function() print('never') end)
+        local ok, err = pcall(Http.Get, '{base}/hold')
         print(('sixth %s %s'):format(tostring(ok), err))
         "#,
             base = server.base
@@ -359,7 +351,8 @@ fn past_the_queue_a_request_is_an_error() {
     let seen = run(&mut runtime, 6);
     assert!(
         seen.printed[0].starts_with("sixth false")
-            && seen.printed[0].contains("too many HTTP requests at once: 5 wait for an answer"),
+            && seen.printed[0]
+                .contains("Http.Get: a resource has at most 2 requests going and 3 waiting"),
         "{:?}",
         seen.printed
     );
@@ -374,7 +367,7 @@ fn a_stopped_resource_hears_nothing_back() {
         Limits::default(),
         &format!(
             r#"
-        PerformHttpRequest('{}/hold', function() print('stopped one answered') end)
+        Http.Get('{}/hold'):Then(function() print('stopped one answered') end)
         "#,
             server.base
         ),
@@ -391,7 +384,7 @@ fn a_stopped_resource_hears_nothing_back() {
                 "other",
                 &format!(
                     r#"
-        PerformHttpRequest('{}/hold', function(status, body) print('other ' .. body) end)
+        Http.Get('{}/hold'):Then(function(r) print('other ' .. r.body) end)
         "#,
                     server.base
                 ),
@@ -410,51 +403,40 @@ fn a_stopped_resource_hears_nothing_back() {
 }
 
 #[test]
-fn a_thread_awaits_an_answer_and_only_a_thread_may() {
+fn a_thread_awaits_an_answer() {
     let server = serve();
     let mut runtime = started(
         Limits::default(),
         &format!(
             r#"
-        local ok, err = pcall(PerformHttpRequestAwait, '{base}/count')
-        print(('outside %s %s'):format(tostring(ok), err))
-        CreateThread(function()
-            local status, body, headers, err = PerformHttpRequestAwait('{base}/hello')
-            print(('await %d %s %s %s'):format(status, body, headers['X-Test'], tostring(err)))
-            status, body, headers, err = PerformHttpRequestAwait('{base}/missing', 'GET')
-            print(('await %d %s %s'):format(status, tostring(body), err))
-            -- A promise of a request, awaited.
-            local p = promise.new()
-            PerformHttpRequest('{base}/echo', function(status, body) p:resolve(body) end, 'POST', 'x')
-            print('promised ' .. Citizen.Await(p))
+        Thread.Create(function()
+            local r = Http.Get('{base}/hello'):Await()
+            print(('await %d %s %s %s'):format(r.status, r.body, r.headers['X-Test'], tostring(r.error)))
+            r = Http.Request({{ url = '{base}/missing', method = 'GET' }}):Await()
+            print(('await %d %s %s'):format(r.status, tostring(r.body), tostring(r.error)))
+            -- A promise of a request's body, awaited.
+            local p = Promise.New()
+            Http.Post('{base}/echo', 'x'):Then(function(posted) p:Resolve(posted.body) end)
+            print('promised ' .. p:Await())
         end)
         "#,
             base = server.base
         ),
     );
-    let seen = run(&mut runtime, 4);
-    assert!(
-        seen.printed[0].starts_with("outside false")
-            && seen.printed[0].contains("runs only in a thread"),
-        "{:?}",
-        seen.printed
-    );
+    let seen = run(&mut runtime, 3);
     assert_eq!(
-        seen.printed[1..],
+        seen.printed,
         [
             "await 200 hi one nil",
-            "await 404 nil HTTP 404: nope",
+            "await 404 nope nil",
             "promised POST - - x"
         ]
-    );
-    assert_eq!(
-        server.counted.load(Ordering::SeqCst),
-        0,
-        "nothing is sent outside a thread"
     );
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }
 
+// phase 6: delete with the old API (`Http` has no callbacks: a `Then` handler's error rejects
+// the promise it returns)
 #[test]
 fn a_callback_that_waits_or_fails_is_the_script_s_error() {
     let server = serve();

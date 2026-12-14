@@ -147,7 +147,7 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
         let mut runtime = Runtime::new(Side::Server);
@@ -178,121 +178,135 @@ mod tests {
     }
 
     #[test]
-    fn promises_resolve_reject_and_chain_as_on_fivem() {
+    fn promises_resolve_reject_and_chain() {
         let mut runtime = started(
             r#"
             local seen = {}
-            local p = promise.new()
-            assert(p.state == 0 and p.value == nil)
-            p:next(function(v) seen[#seen + 1] = 'first ' .. v return v * 2 end)
-             :next(function(v) seen[#seen + 1] = 'second ' .. v error('stop', 0) end)
-             :next(function() seen[#seen + 1] = 'skipped' end)
-             :next(nil, function(err) seen[#seen + 1] = 'caught ' .. err return 'recovered' end)
-             :next(function(v) seen[#seen + 1] = v end)
+            -- What a settled promise holds, read at once.
+            local function value(p)
+                local held
+                p:Then(function(v) held = v end, function(why) held = why end)
+                return held
+            end
+            local p = Promise.New()
+            assert(p:GetState() == 'pending' and value(p) == nil)
+            p:Then(function(v) seen[#seen + 1] = 'first ' .. v return v * 2 end)
+             :Then(function(v) seen[#seen + 1] = 'second ' .. v error('stop', 0) end)
+             :Then(function() seen[#seen + 1] = 'skipped' end)
+             :Then(nil, function(err) seen[#seen + 1] = 'caught ' .. err return 'recovered' end)
+             :Then(function(v) seen[#seen + 1] = v end)
             assert(#seen == 0, 'callbacks wait for the promise')
-            assert(p:resolve(21) == p)
-            p:resolve(99)
-            p:reject('late')
-            assert(p.state == 3 and p.value == 21, 'a promise settles once')
+            p:Resolve(21)
+            p:Resolve(99)
+            p:Reject('late')
+            assert(p:GetState() == 'resolved' and value(p) == 21, 'a promise settles once')
             assert(table.concat(seen, ',') == 'first 21,second 42,caught stop,recovered', table.concat(seen, ','))
 
-            -- Already settled: next runs at once; no handler passes the outcome on.
-            local failed = promise.new():reject('bad')
-            assert(failed.state == 4 and failed.value == 'bad')
+            -- Already settled: Then runs at once; no handler passes the outcome on.
+            local failed = Promise.New()
+            failed:Reject('bad')
+            assert(failed:GetState() == 'rejected' and value(failed) == 'bad')
             local passed
-            failed:next(function() end):next(nil, function(err) passed = err end)
+            failed:Then(function() end):Then(nil, function(err) passed = err end)
             assert(passed == 'bad')
 
             -- Resolving with a promise follows it; with itself is an error.
-            local outer, inner = promise.new(), promise.new()
-            outer:resolve(inner)
-            assert(outer.state == 0)
-            outer:reject('ignored: outer is following inner')
-            inner:resolve('inner value')
-            assert(outer.state == 3 and outer.value == 'inner value')
-            local self = promise.new()
-            self:resolve(self)
-            assert(self.state == 4)
+            local outer, inner = Promise.New(), Promise.New()
+            outer:Resolve(inner)
+            assert(outer:GetState() == 'pending')
+            outer:Reject('ignored: outer is following inner')
+            inner:Resolve('inner value')
+            assert(outer:GetState() == 'resolved' and value(outer) == 'inner value')
+            local self = Promise.New()
+            self:Resolve(self)
+            assert(self:GetState() == 'rejected')
 
             -- The executor form; an error in it rejects.
-            assert(promise.new(function(q) q:resolve(5) end).value == 5)
-            assert(promise.new(function() error('nope', 0) end).value == 'nope')
+            assert(value(Promise.New(function(resolve) resolve(5) end)) == 5)
+            assert(value(Promise.New(function() error('nope', 0) end)) == 'nope')
 
-            -- all, first, map.
-            local a, b = promise.new(), promise.new()
-            local all = promise.all({ a, b, 3 })
-            b:resolve('b')
-            assert(all.state == 0)
-            a:resolve('a')
-            assert(all.state == 3 and table.concat(all.value, ',') == 'a,b,3')
-            assert(promise.all({}).state == 3 and #promise.all({}).value == 0)
-            local c, d = promise.new(), promise.new()
-            local some = promise.all({ c, d })
-            c:reject('c failed')
-            assert(some.state == 0, 'all waits for every promise')
-            d:resolve('d')
-            assert(some.state == 4 and some.value[1] == 'c failed' and some.value[2] == 'd')
-            local e, f = promise.new(), promise.new()
-            local first = promise.first({ e, f })
-            f:resolve('f')
-            e:resolve('e')
-            assert(first.value == 'f')
-            local order = {}
-            local mapped = promise.map({ 1, 2, 3 }, function(n) order[#order + 1] = n return n * 10 end)
-            assert(mapped.state == 3 and table.concat(mapped.value, ',') == '10,20,30')
-            local many = {}
-            for i = 1, 500 do many[i] = i end
-            assert(#promise.map(many, function(n) return promise.new():resolve(n) end).value == 500)
-            assert(promise.map({ 1, 2 }, function(n) if n == 2 then error('two', 0) end return n end).value == 'two')
-            print('ok')
+            -- All, First, Map.
+            local a, b = Promise.New(), Promise.New()
+            local all = Promise.All({ a, b, 3 })
+            b:Resolve('b')
+            assert(all:GetState() == 'pending')
+            a:Resolve('a')
+            assert(all:GetState() == 'resolved' and table.concat(value(all), ',') == 'a,b,3')
+            assert(Promise.All({}):GetState() == 'resolved' and #value(Promise.All({})) == 0)
+            -- All rejects with the first failure, without waiting for the rest.
+            local c, d = Promise.New(), Promise.New()
+            local some = Promise.All({ c, d })
+            c:Reject('c failed')
+            assert(some:GetState() == 'rejected' and value(some) == 'c failed')
+            d:Resolve('d')
+            assert(value(some) == 'c failed')
+            local e, f = Promise.New(), Promise.New()
+            local first = Promise.First({ e, f })
+            f:Resolve('f')
+            e:Resolve('e')
+            assert(value(first) == 'f')
+            local mapped = Promise.Map({ 1, 2, 3 }, function(n) return n * 10 end)
+            assert(mapped:GetState() == 'resolved' and table.concat(value(mapped), ',') == '10,20,30')
+            assert(value(Promise.Map({ 1, 2 }, function(n) if n == 2 then error('two', 0) end return n end)) == 'two')
+            -- Many at once: made a hundred a tick, within the instruction budget, then mapped.
+            Thread.Create(function()
+                local many = {}
+                for i = 1, 500 do
+                    many[i] = Promise.New()
+                    many[i]:Resolve(i)
+                    if i % 100 == 0 then Thread.Wait(0) end
+                end
+                assert(#value(Promise.Map(many, function(q) return q end)) == 500)
+                print('ok')
+            end)
             "#,
         );
+        for ms in 0..6 {
+            runtime.tick(Duration::from_millis(ms), Duration::from_millis(50));
+        }
+        assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
         assert_eq!(printed(&mut runtime), ["ok"]);
     }
 
     #[test]
-    fn a_thread_awaits_a_promise_and_nothing_else_may() {
+    fn a_thread_awaits_a_promise_and_so_may_the_top_level_and_a_handler() {
         let mut runtime = started(
             r#"
-            local later, failing = promise.new(), promise.new()
-            CreateThread(function()
-                print('got ' .. Citizen.Await(later))
-                local ok, err = pcall(Citizen.Await, failing)
+            local later, failing = Promise.New(), Promise.New()
+            Thread.Create(function()
+                print('got ' .. later:Await())
+                local ok, err = pcall(failing.Await, failing)
                 print(('failed %s %s'):format(tostring(ok), err))
-                print('settled ' .. Citizen.Await(promise.new():resolve('now')))
+                local now = Promise.New()
+                now:Resolve('now')
+                print('settled ' .. now:Await())
             end)
-            SetTimeout(100, function() later:resolve('later') end)
-            SetTimeout(200, function() failing:reject('broken') end)
+            Timer.After(100, function() later:Resolve('later') end)
+            Timer.After(200, function() failing:Reject('broken') end)
 
-            local ok, err = pcall(Citizen.Await, promise.new():resolve(1))
-            print(('top %s %s'):format(tostring(ok), err))
-            AddEventHandler('ask', function()
-                local ok, err = pcall(Citizen.Await, promise.new())
-                print(('handler %s %s'):format(tostring(ok), err))
+            local ready = Promise.New()
+            ready:Resolve(1)
+            print('top ' .. ready:Await())
+            Event.On('ask', function()
+                local asked = Promise.New()
+                Timer.After(0, function() asked:Resolve('answered') end)
+                print('handler ' .. asked:Await())
             end)
-            print(select(2, pcall(Citizen.Await, 5)))
+            print(select(2, pcall(function() return Promise.Await(5) end)))
             "#,
         );
         let start = printed(&mut runtime);
         assert_eq!(start.len(), 2, "{start:?}");
-        assert!(
-            start[0].starts_with("top false")
-                && start[0]
-                    .contains("Citizen.Await waits for the promise, so it runs only in a thread"),
-            "{start:?}"
-        );
-        assert!(start[1].contains("a promise is required"), "{start:?}");
-        runtime.dispatch(
-            &romevi_session::resource::Event::new("ask", vec![]).unwrap(),
-            None,
-        );
-        let handler = printed(&mut runtime);
-        assert!(
-            handler[0].starts_with("handler false") && handler[0].contains("only in a thread"),
-            "{handler:?}"
-        );
+        assert_eq!(start[0], "top 1");
+        assert!(start[1].contains("promise:Await"), "{start:?}");
+        assert!(runtime.fire("event ask", &[]));
         runtime.tick(Duration::from_millis(10), Duration::from_millis(50));
-        assert!(printed(&mut runtime).is_empty(), "the thread waits");
+        runtime.tick(Duration::from_millis(20), Duration::from_millis(50));
+        assert_eq!(
+            printed(&mut runtime),
+            ["handler answered"],
+            "the handler waits"
+        );
         runtime.tick(Duration::from_millis(100), Duration::from_millis(50));
         runtime.tick(Duration::from_millis(110), Duration::from_millis(50));
         assert_eq!(printed(&mut runtime), ["got later"]);

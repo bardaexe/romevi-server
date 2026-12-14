@@ -16,7 +16,7 @@ use std::{
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -298,6 +298,7 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
     clean(&runtime);
 }
 
+// phase 6: delete with the old API (the new call's unreachable portal is tested above)
 #[test]
 fn the_old_profile_call_still_refuses_everything_when_the_portal_is_unreachable() {
     let mut runtime = started(&[(
@@ -348,6 +349,7 @@ fn page_messages_go_both_ways() {
             Nui.OnCallback('object', function(player) return { player } end)
             local handler = Nui.OnCallback('gone', function() return 'never' end)
             handler:Remove()
+            -- phase 6: delete with the old API
             RegisterNUICallback('old', function(data, cb) cb({ old = source }) end)
             Event.On('hud:all', function()
                 Nui.SendAll({ text = 'hello' })
@@ -418,6 +420,7 @@ fn page_messages_go_both_ways() {
     runtime.nui_callback("hud", "broken", (3, 13), &json!(null));
     runtime.nui_callback("hud", "object", (3, 14), &json!(null));
     runtime.nui_callback("hud", "gone", (3, 15), &json!(null));
+    // phase 6: delete with the old API
     runtime.nui_callback("hud", "old", (3, 16), &json!(null));
     let answered = replies(&runtime.drain());
     assert_eq!(
@@ -427,6 +430,7 @@ fn page_messages_go_both_ways() {
             (3, 13, 500, json!({"error": "the callback failed"})),
             (3, 14, 500, json!({"error": "the callback failed"})),
             (3, 15, 404, json!({"error": "no such callback"})),
+            // phase 6: delete with the old API
             (3, 16, 200, json!({"old": 3})),
         ]
     );

@@ -222,6 +222,7 @@ impl Runtime {
 mod tests {
     use super::*;
 
+    // phase 6: delete with the old API (the probes are rewritten for classes then)
     #[test]
     fn each_place_lists_its_own_functions() {
         let mut runtime = Runtime::new(Side::Server);
@@ -230,7 +231,7 @@ mod tests {
                 &bundle(
                     PROBE,
                     &[
-                        ("manifest.lua", "server_script 'main.lua'"),
+                        ("manifest.lua", "script 'main.lua'"),
                         ("main.lua", PROBE_SERVER_SCRIPT),
                     ],
                 ),

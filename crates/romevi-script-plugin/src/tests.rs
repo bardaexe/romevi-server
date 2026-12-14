@@ -9,6 +9,8 @@ fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {
     (status, serde_json::from_slice(&bytes).unwrap())
 }
 
+// phase 6: delete with the old API (the client-script operations go; the bad handle and packet
+// checks stay with the in-game operations)
 #[test]
 fn abi_runs_lua_events_and_rejects_bad_handles_and_packets() {
     assert_eq!(romevi_script_abi_version(), 2);
@@ -79,6 +81,7 @@ unsafe extern "C" fn game(
     reply.len() as isize
 }
 
+// phase 6: delete with the old API
 #[test]
 fn a_fivem_client_script_runs_through_the_abi_with_the_game_s_natives() {
     let handle = romevi_script_create(Some(game));
@@ -121,7 +124,7 @@ fn a_fivem_client_script_runs_through_the_abi_with_the_game_s_natives() {
 #[test]
 fn an_in_game_function_runs_through_the_abi_and_answers_for_the_server() {
     let handle = romevi_script_create(Some(game));
-    let source = "function(offset)\n  local ped = PLAYER_PED_ID()\n  SendNUIMessage({ shown = true })\n  Wait(0)\n  return GetEntityCoords(ped).z + offset\nend";
+    let source = "function(offset)\n  local ped = Native.Player.PLAYER_PED_ID()\n  Nui.Send({ shown = true })\n  Thread.Wait(0)\n  return Native.Entity.GET_ENTITY_COORDS(ped, true).z + offset\nend";
     let function = Function {
         hash: Function::hash_of("hud/server.lua", 4, source),
         source: source.into(),
@@ -201,6 +204,7 @@ fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vecto
     romevi_script_destroy(handle);
 }
 
+// phase 6: delete with the old API
 #[test]
 fn a_legacy_script_drives_its_own_page_in_the_game() {
     let handle = romevi_script_create(None);

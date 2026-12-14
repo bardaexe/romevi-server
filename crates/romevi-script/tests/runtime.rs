@@ -2,12 +2,23 @@ use romevi_script::{Outbound, Runtime, Side, manifest::Manifest};
 use romevi_session::resource::{self, Event, cache::CachedResource};
 use std::{collections::BTreeMap, time::Duration};
 
+/// A resource of one script.
 fn bundle(name: &str, script: &str) -> CachedResource {
+    with_manifest(name, "script 'main.lua'", script)
+}
+
+/// A legacy client script's resource. phase 6: delete with the old API
+fn client(name: &str, script: &str) -> CachedResource {
+    with_manifest(
+        name,
+        "client_script 'main.lua'\nlegacy_client_scripts 'yes'",
+        script,
+    )
+}
+
+fn with_manifest(name: &str, manifest: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        (
-            "manifest.lua".into(),
-            b"client_script 'main.lua'\nlegacy_client_scripts 'yes'".to_vec(),
-        ),
+        ("manifest.lua".into(), manifest.as_bytes().to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -22,7 +33,7 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 #[test]
 fn print_is_owned_bounded_and_does_not_run_table_metamethods() {
     // Given a resource that prints control characters and a hostile table tostring.
-    let mut runtime = Runtime::new(Side::Client);
+    let mut runtime = Runtime::new(Side::Server);
     // When its actual Lua initializer runs.
     runtime
         .start(
@@ -49,7 +60,7 @@ fn print_is_owned_bounded_and_does_not_run_table_metamethods() {
 
 #[test]
 fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
-    let mut runtime = Runtime::new(Side::Client);
+    let mut runtime = Runtime::new(Side::Server);
     runtime
         .start(
             &bundle(
@@ -57,7 +68,9 @@ fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
                 r#"
         assert(_VERSION == 'Lua 5.4')
         assert(io == nil and debug == nil and package == nil and load == nil and dofile == nil)
-        assert(require == nil and string.dump == nil and os == nil)
+        -- `require` finds only the resource's own scripts; `os` tells only the time.
+        assert(not pcall(require, 'secret') and string.dump == nil)
+        assert(os.execute == nil and os.getenv == nil and os.exit == nil and os.remove == nil)
         assert((7 // 2) == 3 and (3 << 1) == 6)
     "#,
             ),
@@ -69,13 +82,13 @@ fn sandbox_blocks_host_access_and_bytecode_but_keeps_lua54() {
         .files
         .insert("main.lua".into(), vec![0x1b, b'L', b'u', b'a', 0x54]);
     assert!(runtime.start(&bytecode, None).is_err());
-    assert!(Manifest::parse(b"client_script '../secret.lua'").is_err());
+    assert!(Manifest::parse(b"script '../secret.lua'").is_err());
     assert!(Manifest::parse(b"while true do end").is_err());
 }
 
 #[test]
 fn instruction_and_memory_limits_isolate_a_runaway_resource() {
-    let mut runtime = Runtime::new(Side::Client);
+    let mut runtime = Runtime::new(Side::Server);
     assert!(
         runtime
             .start(
@@ -96,19 +109,21 @@ fn instruction_and_memory_limits_isolate_a_runaway_resource() {
             .is_err()
     );
     runtime
-        .start(&bundle("alive", "TriggerServerEvent('alive', true)"), None)
+        .start(&bundle("alive", "print('alive')"), None)
         .unwrap();
     assert!(
-        matches!(runtime.drain().as_slice(), [Outbound::Server(event)] if event.name == "alive")
+        matches!(runtime.drain().as_slice(), [Outbound::Log { resource, message }] if resource == "alive" && message == "alive")
     );
 }
 
+// phase 6: delete with the old API (client scripts go as a whole; a failing handler, threads
+// and timers of the new API are tested in tests/api.rs)
 #[test]
 fn net_registration_source_reset_and_scheduled_threads_are_observed() {
     let mut runtime = Runtime::new(Side::Client);
     runtime
         .start(
-            &bundle(
+            &client(
                 "events",
                 r#"
         AddEventHandler('private', function() error('network reached local handler') end)
@@ -151,15 +166,15 @@ fn net_registration_source_reset_and_scheduled_threads_are_observed() {
 
 #[test]
 fn shared_object_exports_keep_functions_across_resource_states() {
-    let mut runtime = Runtime::new(Side::Client);
-    runtime.start(&bundle("core", "local count=0; exports('getSharedObject',function() return { add=function(n) count=count+n; return count end } end)"), None).unwrap();
-    runtime.start(&bundle("consumer", "local core=exports.core:getSharedObject(); assert(core.add(4)==4); assert(core.add(3)==7)"), None).unwrap();
+    let mut runtime = Runtime::new(Side::Server);
+    runtime.start(&bundle("core", "local count=0; Resource.Export('GetSharedObject',function() return { add=function(n) count=count+n; return count end } end)"), None).unwrap();
+    runtime.start(&bundle("consumer", "local core=Resource.Import('core').GetSharedObject(); assert(core.add(4)==4); assert(core.add(3)==7)"), None).unwrap();
     runtime.stop("consumer").unwrap();
     runtime
         .start(
             &bundle(
                 "consumer",
-                "local core=exports.core:getSharedObject(); assert(core.add(2)==9)",
+                "local core=Resource.Import('core').GetSharedObject(); assert(core.add(2)==9)",
             ),
             None,
         )
@@ -167,6 +182,7 @@ fn shared_object_exports_keep_functions_across_resource_states() {
 }
 
 /// What a FiveM client script finds in a player's game under `legacy_client_scripts 'yes'`.
+// phase 6: delete with the old API
 #[test]
 fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
     use romevi_script::Game;
@@ -196,7 +212,7 @@ fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
     let mut runtime = Runtime::new(Side::Client);
     runtime
         .start(
-            &bundle(
+            &client(
                 "legacy",
                 r#"
         -- Natives by name, in either spelling, and by hash.
@@ -288,11 +304,9 @@ fn a_legacy_client_script_runs_as_it_was_written_for_fivem() {
 /// The syntax additions are for legacy resources only: a ROME VI resource is standard Lua.
 #[test]
 fn cfxlua_syntax_is_not_read_without_the_legacy_setting() {
-    let mut plain = bundle("plain", "local a = 1 a += 1");
-    plain
-        .files
-        .insert("manifest.lua".into(), b"server_script 'main.lua'".to_vec());
+    let plain = bundle("plain", "local a = 1 a += 1");
     assert!(Runtime::new(Side::Server).start(&plain, None).is_err());
+    // phase 6: delete with the old API (from here to the end)
     let mut legacy = bundle("old", "local a = 1 a += 1 assert(a == 2 and `adder`)");
     legacy.files.insert(
         "manifest.lua".into(),

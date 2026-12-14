@@ -369,7 +369,7 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
         let mut runtime = Runtime::new(Side::Server);
@@ -386,6 +386,21 @@ mod tests {
             )
             .unwrap();
         runtime
+    }
+
+    /// Player `id` is here, for the running resources' `Player.Get`; then the console runs `go`.
+    fn go(runtime: &mut Runtime, id: u64) {
+        runtime.set_players(&[crate::ScriptPlayer {
+            id,
+            name: format!("p{id}"),
+            identifier: None,
+            coords: None,
+            dead: None,
+            admin: false,
+            account: None,
+            health: None,
+        }]);
+        runtime.command(0, "go", true).unwrap();
     }
 
     /// What the runtime sent out: the profile calls (player, id, fields, resource), and what
@@ -412,12 +427,16 @@ mod tests {
     fn a_call_names_its_player_and_fields_and_gets_what_is_shared() {
         let mut runtime = started(
             r#"
-            GetPlayerProfile(3, { 'email', 'nickname', 'avatar', 'nickname' }, function(profile, refused)
-                print(('%s|%s|%s|%d|%s|%s'):format(tostring(source), tostring(profile.nickname),
-                    tostring(profile.avatar), #refused, table.concat(refused, ','), tostring(profile.username)))
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                local profile = player:GetProfile({ 'email', 'nickname', 'avatar', 'nickname' }):Await()
+                local shared, refused = profile.shared, profile.refused
+                print(('%s|%s|%s|%d|%s|%s'):format(tostring(player.Id), tostring(shared.nickname),
+                    tostring(shared.avatar), #refused, table.concat(refused, ','), tostring(shared.username)))
             end)
             "#,
         );
+        go(&mut runtime, 3);
         let (calls, _) = drained(&mut runtime);
         assert_eq!(calls.len(), 1);
         let (player, id, fields, resource) = calls[0].clone();
@@ -429,6 +448,7 @@ mod tests {
         assert!(!runtime.profile_result(4, id, profile));
         assert!(!runtime.profile_result(3, id + 1000, profile));
         assert!(runtime.profile_result(3, id, profile));
+        runtime.tick(Duration::from_millis(10), Duration::from_millis(5));
         // Only the fields asked for; the rest refused, in order.
         assert_eq!(
             drained(&mut runtime).1,
@@ -441,11 +461,13 @@ mod tests {
     fn an_unanswered_call_refuses_everything_in_time() {
         let mut runtime = started(
             r#"
-            GetPlayerProfile(5, 'about', function(profile, refused)
-                print(tostring(next(profile)) .. '|' .. table.concat(refused, ','))
+            Command.Register('go', function()
+                local profile = Player.Get(5):GetProfile('about'):Await()
+                print(tostring(next(profile.shared)) .. '|' .. table.concat(profile.refused, ','))
             end)
             "#,
         );
+        go(&mut runtime, 5);
         assert_eq!(drained(&mut runtime).0.len(), 1);
         runtime.tick(
             super::PATIENCE - Duration::from_secs(1),
@@ -453,9 +475,14 @@ mod tests {
         );
         assert!(drained(&mut runtime).1.is_empty());
         runtime.tick(super::PATIENCE, Duration::from_millis(5));
+        runtime.tick(
+            super::PATIENCE + Duration::from_millis(10),
+            Duration::from_millis(5),
+        );
         assert_eq!(drained(&mut runtime).1, ["nil|about"]);
     }
 
+    // phase 6: delete with the old API (player:GetProfile's mistakes are tested in tests/web.rs)
     #[test]
     fn mistakes_are_errors_in_the_script() {
         for (call, error) in [
@@ -479,7 +506,7 @@ mod tests {
         ] {
             let mut runtime = Runtime::new(Side::Server);
             let files = BTreeMap::from([
-                ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+                ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
                 ("main.lua".into(), call.as_bytes().to_vec()),
             ]);
             let failed = runtime.start(

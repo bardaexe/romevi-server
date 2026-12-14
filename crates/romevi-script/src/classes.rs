@@ -988,10 +988,7 @@ mod tests {
                 .start(
                     &bundle(
                         name,
-                        &[
-                            ("manifest.lua", "server_script 'main.lua'"),
-                            ("main.lua", script),
-                        ],
+                        &[("manifest.lua", "script 'main.lua'"), ("main.lua", script)],
                     ),
                     None,
                 )

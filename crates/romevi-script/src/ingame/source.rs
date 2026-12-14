@@ -230,14 +230,14 @@ Nested = (function() return function(c) return c + 1 end end)()
     #[test]
     fn a_captured_local_is_named_and_globals_are_listed() {
         let text = "local count = 3\nUses = function() return count end\n\
-                    Reads = function() Shown = GetEntityCoords(PlayerPedId()) return Helper() end\n";
+                    Reads = function() Shown = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID()) return Helper() end\n";
         let error = take(text, "Uses").unwrap_err();
         assert!(error.starts_with("hud/server.lua:2: "), "{error}");
         assert!(error.contains("`count`"), "{error}");
         let reads = take(text, "Reads").unwrap();
         assert_eq!(
             reads.globals.reads.keys().collect::<Vec<_>>(),
-            ["GetEntityCoords", "Helper", "PlayerPedId"]
+            ["Helper", "Native"]
         );
         assert_eq!(reads.globals.writes.iter().collect::<Vec<_>>(), ["Shown"]);
     }

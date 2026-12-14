@@ -563,7 +563,7 @@ mod tests {
 
     fn resource(script: &str) -> CachedResource {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
         CachedResource {
@@ -599,6 +599,7 @@ mod tests {
 
     const PED: &str = "000000000000000A000000000000000B";
 
+    // phase 6: delete with the old API
     #[test]
     fn a_native_is_sent_to_the_player_named_first_by_any_spelling() {
         let mut runtime = started(&format!(
@@ -636,11 +637,17 @@ mod tests {
     fn a_model_is_sent_as_its_64_bit_key_given_its_name_or_key() {
         let mut runtime = started(
             r#"
-            InvokeNative(3, 'REQUEST_MODEL', 'airbus')
-            InvokeNative(3, 'IS_MODEL_VALID', GetModelKey('airbus'))
-            InvokeNative(3, 'HAS_MODEL_LOADED', 0xEEBAE6AD3830E800)
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                player.Native.Streaming.REQUEST_MODEL('airbus', false)
+                player.Native.Streaming.IS_MODEL_VALID(Hash.Model('airbus'))
+                player.Native.Streaming.HAS_MODEL_LOADED(0xEEBAE6AD3830E800)
+            end)
             "#,
         );
+        joined(&mut runtime);
+        runtime.drain();
+        runtime.command(0, "go", true).unwrap();
         let out = runtime.drain();
         assert_eq!(out.len(), 3, "{out:?}");
         let key = json!(0xEEBA_E6AD_3830_E800u64 as i64);
@@ -652,6 +659,7 @@ mod tests {
         }
     }
 
+    // phase 6: delete with the old API
     #[test]
     fn mistakes_are_refused_where_the_script_can_read_them() {
         for (script, expected) in [
@@ -690,6 +698,8 @@ mod tests {
         }
     }
 
+    // phase 6: delete with the old API (the new form's answers are tested below, in
+    // `the_scripting_api_sends_natives_from_the_player_and_awaits_them_in_the_thread`)
     #[test]
     fn results_reach_the_callback_and_the_waiting_thread() {
         let mut runtime = started(&format!(
@@ -781,17 +791,26 @@ mod tests {
     fn a_game_that_never_answers_is_given_up_on() {
         let mut runtime = started(
             r#"
-            InvokeNative(3, 'PLAYER_PED_ID', function(ok, why) print(tostring(ok) .. ' ' .. why) end)
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                local ok, why = pcall(player.Native.Await.Player.PLAYER_PED_ID)
+                print(tostring(ok) .. ' ' .. why)
+            end)
             "#,
         );
+        joined(&mut runtime);
+        runtime.drain();
+        runtime.command(0, "go", true).unwrap();
         runtime.drain();
         runtime.tick(Duration::from_secs(9), Duration::from_millis(50));
         assert!(runtime.drain().is_empty());
         runtime.tick(Duration::from_secs(11), Duration::from_millis(50));
+        // The waiting thread goes on at the tick after.
+        runtime.tick(Duration::from_millis(11_010), Duration::from_millis(50));
         let out = runtime.drain();
         assert!(
             matches!(&out[0], Outbound::Log { message, .. }
-                if message.starts_with("false PLAYER_PED_ID: the player's game did not answer")),
+                if message.starts_with("false ") && message.contains("PLAYER_PED_ID: the player's game did not answer")),
             "{out:?}"
         );
     }
@@ -800,16 +819,39 @@ mod tests {
     fn out_parameters_and_hashes_have_their_words() {
         let mut runtime = started(
             r#"
-            assert(GetHashKey('adder') == 0xB779A091)
+            assert(Hash.Of('adder') == 0xB779A091)
             -- A model key is a Lua integer, all 64 bits of it (the literal wraps to the same).
-            local key = GetModelKey('airbus')
+            local key = Hash.Model('airbus')
             assert(math.type(key) == 'integer' and key == 0xEEBAE6AD3830E800 and key < 0)
-            assert(GetModelKey('AIRBUS') == key and key ~= GetHashKey('airbus'))
-            assert(not pcall(GetModelKey, ''))
-            assert(NativeOut('vector3').out == 'vector3' and NativeOut().out == 'int' and NativeOut(4).out == 4)
+            assert(Hash.Model('AIRBUS') == key and key ~= Hash.Of('airbus'))
+            assert(not pcall(Hash.Model, ''))
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                player.Native.Misc.GET_MODEL_DIMENSIONS(key, Native.Out('vector3'), Native.Out('vector3'))
+                player.Native.Misc.GET_MODEL_DIMENSIONS(key, Native.Out(), Native.Out(4))
+            end)
             "#,
         );
         assert!(runtime.drain().is_empty());
+        joined(&mut runtime);
+        runtime.drain();
+        runtime.command(0, "go", true).unwrap();
+        let sent: Vec<_> = calls(&mut runtime)
+            .into_iter()
+            .map(|(_, _, args)| args)
+            .collect();
+        let key = json!(0xEEBA_E6AD_3830_E800u64 as i64);
+        assert_eq!(
+            sent,
+            [
+                vec![
+                    key.clone(),
+                    json!({ "out": "vector3" }),
+                    json!({ "out": "vector3" })
+                ],
+                vec![key, json!({ "out": "int" }), json!({ "out": 4 })],
+            ]
+        );
     }
 
     /// The calls a runtime sent: id, hash, arguments.
@@ -873,7 +915,11 @@ mod tests {
         assert_eq!(sent[0].2, [json!({ "player": 3 })]);
         assert_eq!(sent[1].2[1], json!({ "x": 1.0, "y": 2.0, "z": 3.0 }));
         assert_ne!(sent[2].0, 0);
+        // Another player's game cannot answer for this one; an unknown id is nobody's.
+        assert!(!runtime.native_result(4, sent[2].0, None, &[]));
+        assert!(!runtime.native_result(3, sent[2].0 + 1000, None, &[]));
         assert!(runtime.native_result(3, sent[2].0, None, &[json!(200)]));
+        assert!(!runtime.native_result(3, sent[2].0, None, &[]), "once");
         runtime.tick(Duration::from_millis(20), Duration::from_millis(50));
         let out = runtime.drain();
         assert_eq!(logs(&out), ["health 200"]);
@@ -952,6 +998,14 @@ mod tests {
             (
                 "api_player().Native.Ped:SET_PED_ARMOUR(1)",
                 "natives are called with a dot",
+            ),
+            (
+                "api_player().Native.Entity.SET_ENTITY_HEADING(77, 90)",
+                "argument 1 (`Entity entity`)",
+            ),
+            (
+                "api_player().Native.Debug.VI_CRASH_NOW_INT(1)",
+                "VI_CRASH_NOW_INT is refused",
             ),
         ] {
             let mut runtime = started(&format!(

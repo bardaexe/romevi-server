@@ -175,6 +175,7 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
+    // phase 6: delete with the old API
     #[test]
     fn only_resources_that_ask_for_it_run_scripts_in_the_game() {
         let bundle = |manifest: &str| CachedResource {

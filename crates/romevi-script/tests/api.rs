@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
         ("data/hello.txt".into(), b"hello".to_vec()),
     ]);
@@ -104,7 +104,7 @@ fn the_top_level_may_wait_while_the_resource_loads() {
     assert_eq!(printed(&mut runtime), ["before"]);
     tick(&mut runtime, 100);
     assert_eq!(printed(&mut runtime), ["after"]);
-    // The old Wait keeps its old rule.
+    // The old Wait keeps its old rule. phase 6: delete with the old API
     let error = Runtime::new(Side::Server)
         .start(&bundle("old", "Wait(10)"), None)
         .unwrap_err();

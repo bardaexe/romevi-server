@@ -342,6 +342,8 @@ pub(crate) fn install_local(resource: &Resource, name: &str) -> mlua::Result<()>
     globals.set("RegisterNuiCallback", register)
 }
 
+// phase 6: delete with the old API (the whole module: `Nui` is tested in tests/web.rs,
+// `page_messages_go_both_ways`)
 #[cfg(test)]
 mod tests {
     use crate::{Outbound, Runtime, Side};
@@ -351,7 +353,7 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             ("main.lua".into(), script.as_bytes().to_vec()),
         ]);
         let mut runtime = Runtime::new(Side::Server);
@@ -412,7 +414,7 @@ mod tests {
     fn a_client_style_call_without_a_player_is_refused_with_the_signature() {
         let mut runtime = Runtime::new(Side::Server);
         let files = BTreeMap::from([
-            ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+            ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
             (
                 "main.lua".into(),
                 b"SendNUIMessage({ action = 'open' })".to_vec(),

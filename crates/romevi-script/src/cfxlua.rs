@@ -453,6 +453,8 @@ pub fn preprocess(source: &str) -> String {
     text
 }
 
+// phase 6: delete with the old API (the rewriting goes with client scripts; the tokenizer's
+// tests move with it to `lex.rs`)
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -737,6 +737,39 @@ mod tests {
     use super::Manifest;
 
     #[test]
+    fn scripts_files_and_dependencies_are_read_in_the_order_written() {
+        let source = br#"
+            description 'A HUD that shows your health'
+            author 'Ana'
+            version '1.0.0'
+            scripts { 'config.lua', 'server.lua' }
+            script 'db.lua'
+            files { 'data/items.json' }
+            dependency 'base'
+            dependencies { 'bank' }
+        "#;
+        let manifest = Manifest::parse(source).unwrap();
+        assert!(manifest.ui_page.is_none() && manifest.ui_files.is_empty());
+        assert!(!manifest.legacy_client_scripts && manifest.client_scripts.is_empty());
+        assert_eq!(
+            manifest.server_scripts,
+            ["config.lua", "server.lua", "db.lua"]
+        );
+        assert_eq!(manifest.files, ["data/items.json"]);
+        assert_eq!(manifest.dependencies, ["base", "bank"]);
+        assert!(manifest.notes.is_empty(), "{:?}", manifest.notes);
+        // Nothing but the page reaches players.
+        let manifest =
+            Manifest::parse(b"script 'server.lua'\nfile 'items.json'\nui_page 'ui/index.html'")
+                .unwrap();
+        assert_eq!(
+            String::from_utf8(manifest.client_manifest().unwrap()).unwrap(),
+            "ui_page 'ui/index.html'\n"
+        );
+    }
+
+    // phase 6: delete with the old API
+    #[test]
     fn reads_what_it_needs_and_ignores_the_rest() {
         let source = br#"
             fx_version 'cerulean'
@@ -792,6 +825,7 @@ mod tests {
         );
     }
 
+    // phase 6: delete with the old API
     #[test]
     fn the_client_copy_lists_only_what_the_client_needs() {
         let manifest = Manifest::parse(
@@ -811,6 +845,7 @@ mod tests {
         assert_eq!(read.client_scripts, ["client.lua"]);
     }
 
+    // phase 6: delete with the old API
     #[test]
     fn client_scripts_need_the_legacy_setting_and_nothing_else_reaches_players() {
         // The way ROME VI resources are built: nothing for players but the page.
@@ -864,17 +899,15 @@ mod tests {
     fn refusals_name_the_line_and_what_is_wrong() {
         let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
         assert_eq!(
-            error(
-                "fx_version 'cerulean'\nserver_script 'server.lua'\nfiles {\n 'html/index.html',\n}"
-            ),
+            error("description 'x'\nscript 'server.lua'\nfiles {\n 'html/index.html',\n}"),
             "manifest.lua line 3: in `files`, `html/index.html` is not a .lua, .json or .txt file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
              images, fonts) go in `files` of a resource with `ui_page`"
         );
-        assert!(
-            error("\n\nshared_script '@ox_lib/init.lua'")
-                .starts_with("manifest.lua line 3: in `shared_scripts`, `@ox_lib/init.lua` names another resource's file")
-        );
+        assert!(error("\n\nscript '@ox_lib/init.lua'").starts_with(
+            "manifest.lua line 3: in `scripts`, `@ox_lib/init.lua` names another resource's file"
+        ));
+        // phase 6: delete with the old API (client scripts go as a whole)
         assert!(
             error("client_scripts { 'client/*.lua' }")
                 .contains("line 1: in `client_scripts`, `client/*.lua` uses wildcards")
@@ -884,12 +917,12 @@ mod tests {
                 .contains("line 1: in `dependencies`, `PolyZone` has capital letters")
         );
         assert_eq!(
-            error("server_script 'server.lua'\nthis is not lua"),
+            error("script 'server.lua'\nthis is not lua"),
             "manifest.lua line 2: this is not valid Lua: syntax error near 'is'"
         );
         assert_eq!(
-            error("server_scripts { 'a.lua', 42 }"),
-            "manifest.lua line 1: `server_scripts` entry 2 is a number, not a quoted name"
+            error("scripts { 'a.lua', 42 }"),
+            "manifest.lua line 1: `scripts` entry 2 is a number, not a quoted name"
         );
         assert!(error("while true do end").contains("ran too long"));
         assert!(error("error('nope')").starts_with("manifest.lua line 1: nope"));
@@ -898,7 +931,7 @@ mod tests {
     #[test]
     fn a_page_takes_files_of_any_kind_and_patterns() {
         let manifest = Manifest::parse(
-            b"files { 'ui/dist/**/*', 'ui/Logo Big.png', 'data/items.json' }\nui_page 'ui/dist/index.html'\nserver_script 'server.lua'",
+            b"files { 'ui/dist/**/*', 'ui/Logo Big.png', 'data/items.json' }\nui_page 'ui/dist/index.html'\nscript 'server.lua'",
         )
         .unwrap();
         assert_eq!(manifest.ui_page.as_deref(), Some("ui/dist/index.html"));
@@ -925,6 +958,7 @@ mod tests {
         assert!(error("ui_page { 'a.html' }").contains("takes a quoted file name"));
     }
 
+    // phase 6: delete with the old API
     #[test]
     fn ignored_lines_that_matter_are_noted_with_their_line() {
         let manifest = Manifest::parse(

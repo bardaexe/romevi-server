@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 fn server(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         ("main.lua".into(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -39,12 +39,14 @@ fn everyones_presence_then_the_players_own_across_resources() {
             &server(
                 "a-base",
                 r#"
-        SetDiscordAppId(-1, "123456789012345678")
-        SetDiscordRichPresenceDetails(-1, "Vice Nights RP")
-        SetRichPresence(-1, "In the city")
-        SetDiscordRichPresenceAsset(-1, "logo")
-        SetDiscordRichPresenceAssetText(-1, "Vice Nights")
-        SetDiscordRichPresenceAction(-1, 0, "Join our Discord", "https://discord.gg/vice")
+        Discord.SetDefaultPresence({
+            appId = "123456789012345678",
+            details = "Vice Nights RP",
+            state = "In the city",
+            largeImage = "logo",
+            largeText = "Vice Nights",
+            buttons = { { label = "Join our Discord", url = "https://discord.gg/vice" } },
+        })
     "#,
             ),
             None,
@@ -55,15 +57,17 @@ fn everyones_presence_then_the_players_own_across_resources() {
             &server(
                 "b-jobs",
                 r#"
-        SetRichPresence(2, "On duty")
-        SetDiscordRichPresenceAssetSmall(2, "cop")
-        SetDiscordRichPresenceAssetSmallText(2, "Police")
+        Event.On('jobs:duty', function(id)
+            Discord.SetPresence(Player.Get(id), { state = "On duty", smallImage = "cop", smallText = "Police" })
+        end)
     "#,
             ),
             None,
         )
         .unwrap();
+    // A running resource is told of the players; then it sets player 2's own.
     runtime.set_players(&[player(1), player(2)]);
+    runtime.fire("event jobs:duty", &[serde_json::json!(2)]);
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     let one = runtime.presence(1).unwrap().to_json();
     assert_eq!(
@@ -94,7 +98,7 @@ fn everyones_presence_then_the_players_own_across_resources() {
 }
 
 #[test]
-fn nil_or_empty_clears_a_field_and_clear_removes_all() {
+fn a_new_table_replaces_the_old_empty_text_clears_and_clear_takes_only_its_own() {
     let mut runtime = Runtime::new(Side::Server);
     runtime.set_players(&[player(3)]);
     runtime
@@ -102,26 +106,37 @@ fn nil_or_empty_clears_a_field_and_clear_removes_all() {
             &server(
                 "hud",
                 r#"
-        SetRichPresence(3, "Fishing")
-        SetDiscordRichPresenceDetails(3, "At the pier")
-        SetRichPresence(3, nil)
+        Event.On('hud:go', function()
+            Discord.SetPresence(3, { state = "Fishing", largeText = "Rod" })
+            Discord.SetPresence(3, { state = "", details = "At the pier" })
+        end)
     "#,
             ),
             None,
         )
         .unwrap();
+    runtime.set_players(&[player(3)]);
+    runtime.fire("event hud:go", &[]);
     let presence = runtime.presence(3).unwrap();
-    assert_eq!(presence.state, None);
+    assert_eq!(
+        (presence.state.as_deref(), presence.large_text.as_deref()),
+        (None, None)
+    );
     assert_eq!(presence.details.as_deref(), Some("At the pier"));
     runtime
         .start(
             &server(
                 "hud2",
-                r#"SetDiscordRichPresenceDetails(3, "") ClearDiscordRichPresence(3)"#,
+                r#"Event.On('hud2:go', function()
+                    assert(Discord.SetPresence(3, { details = "" }) and Discord.ClearPresence(3))
+                end)"#,
             ),
             None,
         )
         .unwrap();
+    runtime.set_players(&[player(3)]);
+    runtime.fire("event hud2:go", &[]);
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     assert_eq!(
         runtime.presence(3).unwrap().details.as_deref(),
         Some("At the pier")
@@ -131,23 +146,33 @@ fn nil_or_empty_clears_a_field_and_clear_removes_all() {
 #[test]
 fn values_that_break_discords_rules_raise_an_error() {
     for (name, script) in [
-        ("short", r#"SetRichPresence(1, "x")"#),
-        ("long", r#"SetRichPresence(1, string.rep("x", 129))"#),
-        ("app", r#"SetDiscordAppId(-1, "my-app")"#),
-        ("image", r#"SetDiscordRichPresenceAsset(-1, "not a key")"#),
+        ("short", r#"Discord.SetPresence(1, { state = "x" })"#),
+        (
+            "long",
+            r#"Discord.SetPresence(1, { state = string.rep("x", 129) })"#,
+        ),
+        ("app", r#"Discord.SetDefaultPresence({ appId = "my-app" })"#),
+        (
+            "image",
+            r#"Discord.SetDefaultPresence({ largeImage = "not a key" })"#,
+        ),
         (
             "http",
-            r#"SetDiscordRichPresenceAction(-1, 0, "Site", "http://example.com")"#,
+            r#"Discord.SetDefaultPresence({ buttons = { { label = "Site", url = "http://example.com" } } })"#,
         ),
         (
             "index",
-            r#"SetDiscordRichPresenceAction(-1, 2, "Site", "https://example.com")"#,
+            r#"local b = { label = "Site", url = "https://example.com" }
+               Discord.SetDefaultPresence({ buttons = { b, b, b } })"#,
         ),
         (
             "half",
-            r#"SetDiscordRichPresenceAction(-1, 0, "Site", nil)"#,
+            r#"Discord.SetDefaultPresence({ buttons = { { label = "Site" } } })"#,
         ),
-        ("target", r#"SetRichPresence(0, "Downtown")"#),
+        (
+            "target",
+            r#"Discord.SetPresence(0, { state = "Downtown" })"#,
+        ),
     ] {
         let mut runtime = Runtime::new(Side::Server);
         let error = runtime
@@ -155,12 +180,13 @@ fn values_that_break_discords_rules_raise_an_error() {
             .expect_err(name)
             .to_string();
         assert!(
-            error.contains("SetRichPresence") || error.contains("SetDiscord"),
+            error.contains("Discord.SetPresence") || error.contains("Discord.SetDefaultPresence"),
             "{name}: {error}"
         );
     }
 }
 
+// phase 6: delete with the old API (client scripts go as a whole)
 #[test]
 fn client_scripts_have_no_presence_functions() {
     let mut runtime = Runtime::new(Side::Client);
