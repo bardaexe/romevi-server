@@ -12,7 +12,8 @@
 //!   the game (the job closes with the game's handle to it).
 //! - **Mitigations**: no extension points (no DLL that Windows would inject), no DLL from the
 //!   network or written by a low process, heap corruption ends the process. Strict handle
-//!   checks are off (`MITIGATIONS` says why).
+//!   checks stay on as the AppContainer gives them, unless the player turned them off
+//!   ([`Options::strict_handles`], `STRICT_HANDLES_OFF` says why one would).
 //!
 //! Its only links to the game are two pipes and the picture's memory, handed to it at start
 //! and nothing else (the handle list): no socket, no name another program could open.
@@ -111,6 +112,11 @@ pub struct Options {
     pub width: u32,
     pub height: u32,
     pub limits: Limits,
+    /// Keep strict handle checks (the AppContainer's default): any use of a closed handle ends
+    /// the host. `false` turns them off (`STRICT_HANDLES_OFF`), for graphics drivers that use
+    /// one while they set up. The player's choice (`ROMEVI_PAGES_STRICT_HANDLES`, which the
+    /// framework reads).
+    pub strict_handles: bool,
 }
 
 /// How the host is held.
@@ -465,16 +471,20 @@ const CHILD_PROCESS_POLICY: usize = 0x0002_000E;
 /// No child process: PROCESS_CREATION_CHILD_PROCESS_RESTRICTED.
 const NO_CHILD: u32 = 0x01;
 /// Heap corruption ends it, ASLR bottom-up, no extension points (AppInit DLLs, hooks), no
-/// image from the network or written by a low process.
+/// image from the network or written by a low process. Strict handle checks are not named:
+/// an AppContainer has them on by default.
+const MITIGATIONS: u64 = (1 << 12) | (1 << 16) | (1 << 32) | (1 << 52) | (1 << 56);
+
+/// Strict handle checks off (`STRICT_HANDLE_CHECKS_ALWAYS_OFF`), added to [`MITIGATIONS`]
+/// when the player chose so ([`Options::strict_handles`] false).
 ///
-/// And strict handle checks off (`STRICT_HANDLE_CHECKS_ALWAYS_OFF`, 2 << 24), which an
-/// AppContainer otherwise has on: with them, any use of a closed handle ends the process
-/// (0xc0000008), and the graphics driver the engine draws through uses one at times while it
-/// sets up OpenGL (the NVIDIA driver's own thread, waiting on and setting an event it closed:
-/// seen in the debugger, and in nearly half the starts when hosts start together). Off,
-/// such a call fails, as it does in every other program, and the page goes on. What else holds
-/// the host is unchanged.
-const MITIGATIONS: u64 = (1 << 12) | (1 << 16) | (2 << 24) | (1 << 32) | (1 << 52) | (1 << 56);
+/// With them on, any use of a closed handle ends the process (0xc0000008). That catches a
+/// handle mix-up before it can touch the wrong object, but the graphics driver the engine draws
+/// through uses one at times while it sets up OpenGL (the NVIDIA driver's own thread, waiting
+/// on and setting an event it closed: seen in the debugger, and in nearly half the starts when
+/// hosts start together), and then the host ends. Off, such a call fails, as it does in every
+/// other program, and the page goes on. What else holds the host is unchanged.
+const STRICT_HANDLES_OFF: u64 = 2 << 24;
 
 /// The attribute list of a start, and what its entries point to (kept alive with it).
 struct Attributes {
@@ -502,6 +512,7 @@ fn attributes(
     handles: Vec<HANDLE>,
     capabilities: Option<SECURITY_CAPABILITIES>,
     locked: bool,
+    mitigations: u64,
 ) -> Result<Attributes, String> {
     let count = 1 + u32::from(capabilities.is_some()) + if locked { 2 } else { 0 };
     let mut size = 0usize;
@@ -512,7 +523,7 @@ fn attributes(
         _handles: handles,
         _capabilities: capabilities.map(Box::new),
         _no_child: Box::new(NO_CHILD),
-        _mitigations: Box::new(MITIGATIONS),
+        _mitigations: Box::new(mitigations),
     };
     let list = attributes.list();
     // SAFETY: a buffer of the size asked for.
@@ -715,9 +726,14 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
     let environment = environment(temp.as_deref());
     let directory: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
     let mut command: Vec<u16> = wide(&command);
+    let mitigations = if options.strict_handles {
+        MITIGATIONS
+    } else {
+        MITIGATIONS | STRICT_HANDLES_OFF
+    };
 
     let launch = |locked: bool, command: &mut Vec<u16>| -> Result<PROCESS_INFORMATION, String> {
-        let mut attributes = attributes(handles.clone(), capabilities, locked)?;
+        let mut attributes = attributes(handles.clone(), capabilities, locked, mitigations)?;
         let mut startup = STARTUPINFOEXW::default();
         startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
         startup.lpAttributeList = attributes.list();

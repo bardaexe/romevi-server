@@ -53,6 +53,17 @@ The default graphics every build uses unless you change its own, shader and laun
 controller settings (PlayStation 4 and 5 pads, and controller keys). Some switches are marked
 experimental: try them one at a time. Each build also has settings of its own on its page.
 
+**Strict handle checks for server pages** (Shaders and launch, on Windows) is on by default.
+Server pages run in a sandbox apart from the game, and this setting keeps one extra protection
+on that sandbox: if the program that draws the pages ever uses a handle (Windows' reference to a
+file, event or other object) that was already closed, it is stopped at once. Some graphics
+drivers, seen with NVIDIA's, do that themselves while they set up, so with the setting on server
+pages crash again and again and are turned off for the rest of the game. Turn it off only if
+that happens to you (see [Troubleshooting](troubleshooting.md#the-game-crashes)). Off, such a
+use only fails and the pages go on; the rest of the sandbox stays as it is: no access to your
+files or devices, and no network but the sites the server's pages list. It applies the next
+time the game starts.
+
 ## Storage
 
 Where builds, caches and saves go, **Save Protection**, and the disk space each uses.

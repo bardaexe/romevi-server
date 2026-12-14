@@ -546,6 +546,19 @@ server ── UI / BLOB (files by hash) ─────────────�
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
    focus. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
 
+**Strict handle checks.** The host's AppContainer has strict handle checks on: any use of a
+closed handle ends it (`0xc0000008`). They stay on unless the player turns them off: the switch
+`ROMEVI_PAGES_STRICT_HANDLES` (default `1`; the launcher sets it from Settings, "Strict handle
+checks for server pages") is read when the DLL starts a host and passed to
+`romevi_nui::launch::start` (`Options::strict_handles`); `0` adds
+`STRICT_HANDLE_CHECKS_ALWAYS_OFF` to the host's mitigations. Some graphics drivers (seen with
+NVIDIA's OpenGL driver) use an event handle they already closed while they set up OpenGL, which
+with the checks on crashes the host, often enough that pages are turned off for the game. Off,
+that call fails as in any other program and the pages go on; what is given up is one layer of
+defence in depth (a stale handle use is no longer stopped on the spot), and the rest of the
+sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008` in
+`framework.log`, which says at each host start which way it is.
+
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,
 callbacks, messages, picture, input, sound level), so another engine is a change to that one

@@ -279,6 +279,11 @@ struct Nui {
     builtins: Mutex<BTreeMap<&'static str, &'static Builtin>>,
 }
 
+/// Whether the host keeps strict handle checks: the player's switch, on unless it says `0`.
+fn strict_handles() -> bool {
+    std::env::var(crate::settings::PAGES_STRICT_HANDLES).as_deref() != Ok("0")
+}
+
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 unsafe impl Sync for Nui {}
 
@@ -481,6 +486,7 @@ impl Nui {
             width: if size.0 == 0 { 1920 } else { size.0 },
             height: if size.1 == 0 { 1080 } else { size.1 },
             limits: launch::Limits::default(),
+            strict_handles: strict_handles(),
         };
         let host = match launch::start(program, &self.picture, &options) {
             Ok(host) => host,
@@ -489,12 +495,17 @@ impl Nui {
         };
         match host.isolation {
             launch::Isolation::Container => tracing::info!(
-                "pages (NUI): {} started in its sandbox{}",
+                "pages (NUI): {} started in its sandbox{}, strict handle checks {}",
                 program.display(),
                 if network {
                     ", with the sites pages list"
                 } else {
                     ", without network"
+                },
+                if options.strict_handles {
+                    "on"
+                } else {
+                    "off (the player turned them off)"
                 }
             ),
             launch::Isolation::Wine => tracing::warn!(

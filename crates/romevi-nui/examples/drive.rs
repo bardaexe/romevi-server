@@ -258,6 +258,7 @@ fn main() {
         width: size.0,
         height: size.1,
         limits: Limits::default(),
+        strict_handles: true,
     };
     let child = launch::start(Path::new(host), &picture, &options).expect("the host did not start");
     println!("host {} started, {:?}", child.id, child.isolation);

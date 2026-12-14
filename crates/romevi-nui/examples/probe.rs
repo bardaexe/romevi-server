@@ -203,6 +203,7 @@ fn main() {
                 memory: 1 << 30,
                 ..Limits::default()
             },
+            strict_handles: true,
         };
         let host = launch::start(&program, &picture, &options).expect("the probe did not start");
         println!(

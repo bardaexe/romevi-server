@@ -267,9 +267,21 @@ The program itself is held by Windows (`romevi-nui/src/launch.rs`):
   ends with the game;
 - **mitigations**: no extension points (DLLs Windows would inject), no image loaded from
   the network or written by a low process, heap corruption ends it. Strict handle checks,
-  which an AppContainer has on by default, are turned off: the graphics driver uses a handle
-  it closed at times while it sets up OpenGL (seen with NVIDIA's), which with them on ends
-  the program (`0xc0000008`) and with them off is a failed call, as in any other program.
+  which an AppContainer has on by default, stay on: any use of a handle that was closed ends
+  the program (`0xc0000008`) instead of letting the call fail.
+
+**Strict handle checks are the player's choice** (launcher: Settings, "Strict handle checks
+for server pages"; the framework switch `ROMEVI_PAGES_STRICT_HANDLES`, default `1`). Some
+graphics drivers (seen with NVIDIA's OpenGL driver) use a handle they closed themselves while
+they set up OpenGL in the program; with the checks on that ends the program, so server pages
+keep crashing and, after five times in ten minutes, are off for the game. With `0` the program
+is started with `STRICT_HANDLE_CHECKS_ALWAYS_OFF` added to its mitigations: such a call fails,
+as in any other program, and the pages go on. What is given up is one layer of defence in depth:
+a page that broke into the engine and reached a stale handle by mistake is no longer stopped on
+the spot, the call only fails. Everything else above (AppContainer, restricted token, job, the
+other mitigations) is unchanged, and the handles the program has are still only its own. Turn
+it off only when server pages keep crashing on that PC (`framework.log` says the host ended
+with `0xc0000008`); `framework.log` says at each start which way it is.
 
 Its only links to the game are two anonymous pipes and the picture's memory (unnamed),
 handed to it when it starts and to nothing else (not even the game's standard handles; the
