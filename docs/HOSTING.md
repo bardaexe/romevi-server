@@ -485,8 +485,15 @@ server shares them, so two players standing together see one crowd, not two.
   or the game is full, or the server holds 2048 of them already (half the world's entities, so
   resources keep room). How full: `street_cell_peds` (12) and `street_cell_vehicles` (8) a cell,
   scaled by `population_crowd` and `population_traffic`; `street_player_peds` (48) and
-  `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0 turns
-  the sharing off: each game's streets are its own.
+  `street_player_vehicles` (32) for what one game simulates of them. Both cell limits at 0
+  (`set street_cell_peds 0` and `set street_cell_vehicles 0`) turn the sharing off everywhere,
+  whatever a resource does to a routing bucket: each game's streets are its own.
+- **A routing bucket without population** (`bucket:SetPopulationEnabled(false)`) has empty
+  streets: its games spawn no pedestrians or traffic (every density 0), and each removes what
+  its own population had already made there. Only the game's own pedestrians and cars go: never
+  a player, a stand-in, a copy of a shared entity, or anything a resource or the server made, and
+  nothing the game cannot tell apart from those. Nothing is shared there, so this holds with the
+  sharing on or off.
 - **Who simulates them.** The game that proposed one at first. Where players stand together,
   the server spreads them over the crowd's games: one goes to a game within 150 m that
   simulates at least 4 fewer entities, still under its `street_player_*` limits, 16 at most
@@ -594,7 +601,7 @@ set routing_bucket_idle_seconds 300
 | `Bucket.Get(number)` | The bucket of a number, the same object every time; every parameter that takes a bucket takes its number too |
 | `player:SetBucket(bucket)`, `player:GetBucket()` | The player's bucket |
 | `entity:SetBucket(bucket)`, `entity:GetBucket()` | A vehicle's, ped's or object's |
-| `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once and its games' crowd and traffic are 0 |
+| `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once, its games' crowd and traffic are 0 and each game removes its own pedestrians and cars there (never what a resource or the server made) |
 | `bucket:SetEntityLockdown(mode)` | `'inactive'` (the default), `'relaxed'` (no car a game drives in from traffic), `'strict'` (nor its street population) |
 | `bucket:SetWeather(weather)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash (not for bucket 0) |
 | `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on as the server's clock does (not for bucket 0) |
@@ -812,7 +819,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
-| `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8) | `set` |
+| `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |

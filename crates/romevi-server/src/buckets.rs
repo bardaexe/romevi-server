@@ -13,8 +13,9 @@
 //!   then on, which a resource sets, freezes or changes. Every game is sent its bucket's in
 //!   `romevi:world`, which carries `bucket` and `frozen` when they are not 0 and false.
 //! - **Population**, on in every bucket unless a resource turns it off. Off, the bucket's games
-//!   are told the streets are shared and given no cells (so each deletes its own population), and
-//!   their densities are 0; the bucket's street entities leave the world at once.
+//!   are told their streets are empty and given no cells (so each removes what its own population
+//!   had made, never what the server or a resource made), and their densities are 0; the
+//!   bucket's street entities leave the world at once.
 //! - **Lockdown** (entity lockdown): what the games in a bucket may bring into the world.
 //!   `inactive` (the default) anything; `relaxed` no vehicle of their own (`vehicle.propose`);
 //!   `strict` not that, nor their streets' population (`street.propose`). Both are refused as a

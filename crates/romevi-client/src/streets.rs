@@ -69,6 +69,8 @@ const WANDER_STYLE: u32 = 786_603;
 enum Order {
     Cells {
         on: bool,
+        /// The player's routing bucket has no population (absent from an older server: false).
+        empty: bool,
         size: f32,
         cells: BTreeSet<(i32, i32)>,
     },
@@ -105,7 +107,13 @@ fn read(event: &Event) -> Option<Order> {
                 })
                 .collect();
             let on = body.get("on")?.as_bool()?;
-            (size.is_finite() && size > 0.0).then_some(Order::Cells { on, size, cells })
+            let empty = body.get("empty").and_then(Value::as_bool).unwrap_or(false);
+            (size.is_finite() && size > 0.0).then_some(Order::Cells {
+                on,
+                empty,
+                size,
+                cells,
+            })
         }
         ANSWER => {
             let accepted = body
@@ -145,6 +153,8 @@ struct Streets {
     orders: VecDeque<Order>,
     outgoing: Vec<ToServer>,
     on: bool,
+    /// The routing bucket has no population: the game spawns none.
+    empty: bool,
     size: f32,
     cells: BTreeSet<(i32, i32)>,
     references: u32,
@@ -175,6 +185,12 @@ pub(crate) fn orders(events: &[Event]) {
         }
         streets.orders.push_back(order);
     }
+}
+
+/// Whether the server said the player's routing bucket has no population: the game spawns
+/// none (`crate::world` holds every density at 0).
+pub(crate) fn empty() -> bool {
+    STATE.lock().is_ok_and(|streets| streets.empty)
 }
 
 /// For the session thread: the proposals to send.
@@ -272,7 +288,12 @@ pub(crate) fn tick(
     let now = Instant::now();
     while let Some(order) = streets.orders.pop_front() {
         match order {
-            Order::Cells { on, size, cells } => {
+            Order::Cells {
+                on,
+                empty,
+                size,
+                cells,
+            } => {
                 telemetry::record(Record::Decision {
                     decision: decision::STREET_CELLS,
                     entity: Entity::None,
@@ -280,7 +301,7 @@ pub(crate) fn tick(
                     value: cells.len() as f32,
                     code: u32::from(on),
                 });
-                (streets.on, streets.size, streets.cells) = (on, size, cells);
+                (streets.on, streets.empty, streets.size, streets.cells) = (on, empty, size, cells);
             }
             Order::Answer { accepted, refused } => {
                 answered(game, streets, &accepted, &refused, now);
@@ -664,10 +685,21 @@ mod tests {
             read(&cells),
             Some(Order::Cells {
                 on: true,
+                empty: false,
                 size: 128.0,
                 cells: [(0, 0), (-1, 2)].into_iter().collect(),
             })
         );
+        // A routing bucket without population.
+        let empty = Event::new(
+            STREETS,
+            vec![json!({"on": false, "empty": true, "size": 128.0, "cells": []})],
+        )
+        .unwrap();
+        assert!(matches!(
+            read(&empty),
+            Some(Order::Cells { on: false, empty: true, ref cells, .. }) if cells.is_empty()
+        ));
         let answer = Event::new(
             ANSWER,
             vec![json!({"accepted": [[3, 1_048_576]], "refused": [[4, 11], [5, 12]]})],

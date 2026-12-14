@@ -428,8 +428,13 @@ pub(crate) fn environment(game: &crate::natives::Game) {
     if changed && let Ok(mut at) = SET_AT.lock() {
         *at = None;
     }
-    // The streets, every frame: these natives last one frame.
-    let (crowd, traffic) = world.population();
+    // The streets, every frame: these natives last one frame. A routing bucket the server says
+    // has no population spawns none, whatever the settings say.
+    let (crowd, traffic) = if crate::streets::empty() {
+        (0.0, 0.0)
+    } else {
+        world.population()
+    };
     for (native, value) in [
         ("SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
         ("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),

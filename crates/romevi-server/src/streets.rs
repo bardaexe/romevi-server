@@ -8,9 +8,11 @@
 //!   [`POPULATE_RADIUS`] of a player in the world has one populator: the nearest player when it
 //!   was given, kept while within [`KEEP_RADIUS`] (so two players walking side by side do not
 //!   trade cells at every step). A game is told its cells, and the limits, with
-//!   `romevi:streets` `{on, size, cells: [[x, y], ...], peds, vehicles}` (`on` false: the
-//!   streets are not shared; each game keeps its own population, as before phase 5) whenever
-//!   they change.
+//!   `romevi:streets` `{on, empty, size, cells: [[x, y], ...], peds, vehicles}` whenever they
+//!   change. `on` false: the streets are not shared (both cell limits 0, whatever a routing
+//!   bucket says); each game keeps its own population, as before phase 5. `empty` true: the
+//!   game's routing bucket has no population, so its game spawns none and removes what its own
+//!   population had made (never what the server or a resource made).
 //! - **Proposals.** A game proposes what its population made in its own cells
 //!   (`street.propose`, at most [`MAX_STREET_PROPOSALS`] at once) and deletes what it made in
 //!   cells others populate: there, it shows the others' copies. The server answers
@@ -37,8 +39,8 @@
 //!   ([`entities::MAX_PROPOSED`]).
 //! - **Routing buckets** (`crate::buckets`). Each bucket has its own cells, populated by its own
 //!   players, and its own street entities. A bucket whose population a resource turned off has
-//!   none: its games are told the streets are shared with no cells of theirs ([`Limits::CLOSED`]),
-//!   so each deletes its own population. A bucket in `strict` lockdown takes no proposal.
+//!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
+//!   its own population. A bucket in `strict` lockdown takes no proposal.
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
@@ -94,12 +96,13 @@ pub(crate) struct Limits {
     pub cell_vehicles: u16,
     pub player_peds: u16,
     pub player_vehicles: u16,
-    /// A routing bucket without population: the streets are shared and empty.
+    /// A routing bucket without population: its streets are empty.
     pub closed: bool,
 }
 
 impl Limits {
-    /// A routing bucket without population: shared, and nobody populates a cell.
+    /// A routing bucket without population: nobody populates a cell, nothing is shared, and
+    /// its games remove their own population.
     pub(crate) const CLOSED: Self = Self {
         cell_peds: 0,
         cell_vehicles: 0,
@@ -108,14 +111,16 @@ impl Limits {
         closed: true,
     };
 
-    /// Whether the streets are shared at all.
+    /// Whether the streets are shared at all: the owner's cell limits, not a routing bucket's
+    /// population (`street_cell_peds 0` and `street_cell_vehicles 0` turn sharing off whatever
+    /// a resource does to a bucket).
     pub(crate) fn on(&self) -> bool {
-        self.closed || self.cell_peds > 0 || self.cell_vehicles > 0
+        self.cell_peds > 0 || self.cell_vehicles > 0
     }
 
     /// Whether games populate cells of the streets.
     fn populates(&self) -> bool {
-        !self.closed && (self.cell_peds > 0 || self.cell_vehicles > 0)
+        !self.closed && self.on()
     }
 
     /// A cell's limit and a game's, for `kind`.
@@ -231,9 +236,9 @@ impl Cells {
             if known.is_some_and(|(had, told)| *had == mine && *told == limits) {
                 continue;
             }
-            // A game is told nothing until it is in the world with the streets shared (its
-            // own population is its own until then).
-            if known.is_none() && (!presence.active || !limits.on()) {
+            // A game is told nothing until it is in the world with the streets shared or its
+            // bucket empty (its own population is its own until then).
+            if known.is_none() && (!presence.active || (!limits.on() && !limits.closed)) {
                 continue;
             }
             self.told.insert(presence.id, (mine.clone(), limits));
@@ -253,6 +258,7 @@ pub(crate) fn populate_event(cells: &[(i32, i32)], limits: Limits) -> Option<Eve
         STREETS,
         vec![json!({
             "on": limits.on(),
+            "empty": limits.closed,
             "size": CELL,
             "cells": cells.iter().map(|(x, y)| [*x, *y]).collect::<Vec<_>>(),
             "peds": limits.cell_peds,

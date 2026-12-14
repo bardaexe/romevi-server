@@ -810,8 +810,8 @@ fn each_routing_bucket_has_its_own_streets() {
         settle(&mut registry, two, here, &[ped(2, 30.0, 20.0)], LIMITS),
         [Answer::Refused(2, Refusal::Resource)]
     );
-    // Population off in bucket 5: its game populates nothing, and is told the streets are shared
-    // and empty; bucket 0 goes on as before.
+    // Population off in bucket 5: its game populates nothing, and is told its streets are
+    // empty (not shared: nothing is there to share); bucket 0 goes on as before.
     registry.routing.set_population(5, false, Sky::NOON, start);
     let later = start + entities::MAINTAIN_EVERY;
     let happened = registry.maintain(later, &players, lifetimes());
@@ -824,7 +824,7 @@ fn each_routing_bucket_has_its_own_streets() {
         _ => None,
     });
     assert_eq!(closed, Some((Vec::new(), Limits::CLOSED)));
-    assert!(Limits::CLOSED.on());
+    assert!(!Limits::CLOSED.on() && Limits::CLOSED.closed);
     assert_eq!(registry.streets.populator(5, (0, 0)), None);
     assert_eq!(registry.streets.populator(0, (0, 0)), Some(one));
     assert!(
@@ -836,4 +836,91 @@ fn each_routing_bucket_has_its_own_streets() {
     registry.maintain(later + entities::MAINTAIN_EVERY, &players, lifetimes());
     let simulator = registry.get(theirs).map(|e| e.simulator);
     assert!(matches!(simulator, None | Some(None)), "{simulator:?}");
+}
+
+/// What the owner's settings mean: both cell limits at 0 turn sharing off everywhere, whatever a
+/// resource does to a routing bucket; a bucket without population is told it is empty, so its
+/// games spawn nothing and remove their own population, and nothing is shared there.
+#[test]
+fn zero_cell_limits_turn_sharing_off_and_a_closed_bucket_is_empty() {
+    use crate::buckets::Sky;
+    let event = |cells: &[(i32, i32)], limits: Limits| {
+        populate_event(cells, limits).unwrap().args[0].clone()
+    };
+    // The owner's case: `street_cell_peds 0`, `street_cell_vehicles 0`, and a resource turned a
+    // bucket's population off.
+    let off = Limits {
+        player_peds: 48,
+        player_vehicles: 32,
+        ..Limits::default()
+    };
+    assert!(!off.on());
+    let closed = event(&[], Limits::CLOSED);
+    assert_eq!(
+        (closed["on"].as_bool(), closed["empty"].as_bool()),
+        (Some(false), Some(true))
+    );
+    let open = event(&[], off);
+    assert_eq!(
+        (open["on"].as_bool(), open["empty"].as_bool()),
+        (Some(false), Some(false))
+    );
+    let shared = event(&[(0, 0)], LIMITS);
+    assert_eq!(
+        (shared["on"].as_bool(), shared["empty"].as_bool()),
+        (Some(true), Some(false))
+    );
+    assert_eq!(shared["cells"], json!([[0, 0]]));
+
+    let mut registry = Registry::default();
+    let start = Instant::now();
+    let two = PlayerId::new(2);
+    registry.routing.put(two, 5, Sky::NOON, start);
+    registry.routing.set_population(5, false, Sky::NOON, start);
+    let players = [at(1, 10.0, 10.0), at(2, 10.0, 10.0)];
+    let off_lifetimes = Lifetimes {
+        streets: off,
+        ..Lifetimes::default()
+    };
+    let happened = registry.maintain(start, &players, off_lifetimes);
+    // Player 1 (bucket 0, sharing off) is told nothing: its streets are its own. Player 2 (the
+    // closed bucket) is told its streets are empty.
+    assert_eq!(told_of(&happened, 1), None);
+    assert_eq!(told_of(&happened, 2), Some((Vec::new(), Limits::CLOSED)));
+    assert_eq!(registry.streets.populator(0, (0, 0)), None);
+    // Nothing is taken with sharing off, in either bucket.
+    for player in [1, 2] {
+        assert_eq!(
+            settle(
+                &mut registry,
+                PlayerId::new(player),
+                Some([10.0, 10.0, 0.0]),
+                &[ped(1, 20.0, 20.0)],
+                off
+            ),
+            [Answer::Refused(1, Refusal::NotYours)]
+        );
+    }
+    // The same closed bucket with sharing on: still empty, still nothing shared there, and
+    // bucket 0 is populated.
+    let happened = registry.maintain(start + entities::MAINTAIN_EVERY, &players, lifetimes());
+    assert!(told_of(&happened, 1).is_some_and(|(cells, limits)| !cells.is_empty() && limits.on()));
+    assert_eq!(told_of(&happened, 2), None, "player 2 was told already");
+    assert_eq!(registry.streets.populator(5, (0, 0)), None);
+    // Player 2 back in a bucket with population: told it is not empty any more.
+    registry.routing.set_population(5, true, Sky::NOON, start);
+    let happened = registry.maintain(start + 2 * entities::MAINTAIN_EVERY, &players, lifetimes());
+    let (cells, limits) = told_of(&happened, 2).unwrap();
+    assert!(!limits.closed && limits.on() && !cells.is_empty());
+}
+
+fn told_of(happenings: &[Happening], id: u64) -> Option<(Vec<(i32, i32)>, Limits)> {
+    happenings.iter().find_map(|h| match h {
+        Happening::Populate {
+            player,
+            cells,
+            limits,
+        } if player.get() == id => Some((cells.clone(), *limits)),
+        _ => None,
+    })
 }
