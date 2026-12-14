@@ -37,6 +37,10 @@ pub(crate) struct Functions {
     held: Vec<Outbound>,
     /// Players whose games have the definitions.
     pub joined: BTreeSet<u64>,
+    /// What the scripting API ran for a player the resources are told of but whose game is not
+    /// ready for in-game functions yet: their runs and what was sent to them, in order, until
+    /// the game is ([`Runtime::player_joined`]) or the player leaves.
+    waiting: Vec<(u64, Outbound)>,
     /// Events raised for players by key mappings: name, player.
     pub raised: Vec<(String, u64)>,
     /// The prelude's: settle(id, ok, ...), report(id, player, data), names().
@@ -221,6 +225,31 @@ fn queue(state: &mut crate::runtime::State, packet: Outbound) -> mlua::Result<()
     Ok(())
 }
 
+/// Queue `packet` for `player`'s game, or keep it until that game is ready for in-game
+/// functions ([`Functions::waiting`]).
+fn to_game(state: &mut crate::runtime::State, player: u64, packet: Outbound) -> mlua::Result<()> {
+    if state.functions.joined.contains(&player) {
+        return queue(state, packet);
+    }
+    if state.functions.waiting.len() >= QUEUED {
+        return Err(mlua::Error::runtime(
+            "too much waits for players' games to be ready: spread it over Thread.Wait(0)",
+        ));
+    }
+    state.functions.waiting.push((player, packet));
+    Ok(())
+}
+
+/// The run a packet is for.
+fn task_of(packet: &Outbound) -> Option<u64> {
+    match packet {
+        Outbound::Run { task, .. }
+        | Outbound::Send { task, .. }
+        | Outbound::Cancel { task, .. } => Some(*task),
+        _ => None,
+    }
+}
+
 /// What a run names: a function the resource defined, or one of ROME VI's.
 fn known(state: &crate::runtime::State, function: &str) -> mlua::Result<()> {
     if BUILT_IN.contains(&function) || state.functions.defined.iter().any(|f| f.hash == function) {
@@ -307,7 +336,10 @@ fn start(
     } else {
         next_id()
     };
-    if !state.functions.joined.contains(&player) {
+    // A player the resources are told of whose game is not ready yet: the scripting API's run
+    // waits for the game. Anyone else is not in the server.
+    let ready = state.functions.joined.contains(&player);
+    if !ready && !(how.api && state.players.iter().any(|p| p.id == player)) {
         return Ok((id, Some(format!("player {player} is not in the server"))));
     }
     if state.functions.runs.len() >= MAX_RUNS {
@@ -317,8 +349,9 @@ fn start(
     }
     let small = serde_json::to_vec(&args).is_ok_and(|bytes| bytes.len() <= AGAIN);
     let again = small.then(|| (function.clone(), args.clone()));
-    queue(
+    to_game(
         state,
+        player,
         Outbound::Run {
             player,
             resource: owner.to_owned(),
@@ -377,8 +410,9 @@ fn send(
     data: &serde_json::Value,
 ) -> mlua::Result<()> {
     for (task, player) in targets(state, id) {
-        queue(
+        to_game(
             state,
+            player,
             Outbound::Send {
                 player,
                 resource: owner.to_owned(),
@@ -395,6 +429,14 @@ fn cancel(state: &mut crate::runtime::State, owner: &str, id: u64) {
     state.functions.groups.remove(&id);
     for (task, player) in targets(state, id) {
         state.functions.runs.remove(&task);
+        // A run still waiting for the game never leaves.
+        if !state.functions.joined.contains(&player) {
+            state
+                .functions
+                .waiting
+                .retain(|(_, packet)| task_of(packet) != Some(task));
+            continue;
+        }
         let packet = Outbound::Cancel {
             player,
             resource: owner.to_owned(),
@@ -841,6 +883,15 @@ impl Runtime {
                     errors.push(format!("{name}: {error}"));
                 }
             }
+            // What was run for them while their game was not ready, after the definitions.
+            let waited: Vec<Outbound> = {
+                let (theirs, others) = std::mem::take(&mut state.functions.waiting)
+                    .into_iter()
+                    .partition(|(target, _)| *target == player);
+                state.functions.waiting = others;
+                theirs.into_iter().map(|(_, packet)| packet).collect()
+            };
+            state.outgoing.extend(waited);
         }
         for error in errors {
             self.record(error);
@@ -856,6 +907,10 @@ impl Runtime {
                 Some(resource) => match resource.state.lock() {
                     Ok(mut state) => {
                         state.functions.joined.remove(&player);
+                        state
+                            .functions
+                            .waiting
+                            .retain(|(target, _)| *target != player);
                         let tasks: Vec<(u64, Option<u64>, bool)> = state
                             .functions
                             .runs

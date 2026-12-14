@@ -21,6 +21,10 @@ use std::{
 };
 
 #[cfg(test)]
+mod seat_tests;
+#[cfg(test)]
+mod start_tests;
+#[cfg(test)]
 mod tests;
 
 /// To a player's game: give its player this weapon (a `WEAPONSPEC_` key) and put it in hand.
@@ -232,6 +236,7 @@ fn primitives(
         })?,
     )?;
     let world = world.cloned();
+    seats(lua, &p, world.as_ref())?;
     let server = world.clone();
     p.set(
         "setPlayerHealth",
@@ -273,6 +278,72 @@ fn primitives(
                 shared.set_street_model_allowed(&owner, Some(model as u64), allowed);
             }
             Ok(true)
+        })?,
+    )?;
+    Ok(())
+}
+
+/// A player's seat, from the server's own seats, and the orders the old `SetPedIntoVehicle` and
+/// `TaskLeaveVehicle` give for a player: `P.playerSeat(id)` (the vehicle's id and the seat, or
+/// nothing), `P.putPlayerIn(id, vehicle, seat)` (`true`, or `false` and a reason) and
+/// `P.takePlayerOut(id)` (whether they sat in one). Only with the server's world.
+fn seats(
+    lua: &mlua::Lua,
+    p: &mlua::Table,
+    world: Option<&Weak<crate::Shared>>,
+) -> mlua::Result<()> {
+    use romevi_session::PlayerId;
+    let Some(world) = world else {
+        return Ok(());
+    };
+    let player = |value: i64| {
+        u64::try_from(value)
+            .ok()
+            .filter(|id| *id != 0)
+            .map(PlayerId::new)
+    };
+    let w = world.clone();
+    p.set(
+        "playerSeat",
+        lua.create_function(move |_, id: i64| {
+            let seat = player(id)
+                .zip(w.upgrade())
+                .and_then(|(id, shared)| shared.vehicle_of(id));
+            Ok((
+                seat.map(|(vehicle, _)| u64::from(vehicle.get())),
+                seat.map(|(_, seat)| seat),
+            ))
+        })?,
+    )?;
+    let w = world.clone();
+    p.set(
+        "putPlayerIn",
+        lua.create_function(move |_, (id, vehicle, seat): (i64, i64, i8)| {
+            let gone = (false, Some("gone"));
+            let (Some(id), Some(vehicle), Some(shared)) = (
+                player(id),
+                u64::try_from(vehicle)
+                    .ok()
+                    .and_then(super::vehicles::entity),
+                w.upgrade(),
+            ) else {
+                return Ok(gone);
+            };
+            Ok(super::entity_api::answer(
+                shared.put_in_vehicle(id, vehicle, seat),
+            ))
+        })?,
+    )?;
+    let w = world.clone();
+    p.set(
+        "takePlayerOut",
+        lua.create_function(move |_, id: i64| {
+            let Some((id, shared)) = player(id).zip(w.upgrade()) else {
+                return Ok(false);
+            };
+            Ok(shared
+                .vehicle_of(id)
+                .is_some_and(|(vehicle, _)| shared.take_out_of_vehicle(id, vehicle)))
         })?,
     )?;
     Ok(())

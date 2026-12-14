@@ -1,63 +1,65 @@
--- The server side, and the in-game function it sends to every player's game.
+-- The server side, and the in-game function it runs in every player's game.
 --
---   InGameFunction(function(...) ... end)   define a function that runs in a player's game
---   fn:run(player, ...)                     run it there; -1: every player, also those who join later
---   task:send(data) / task:onReport(cb)     talk to it while it runs
+--   InGameFunction(function(...) ... end)  a function that runs in a player's game
+--   fn:RunForAll(...)                      run it in every game, and in those that join later
+--   group:Send(data) / group:OnReport(fn)  talk to it while it runs
 --
 -- Try it: `ensure hud-demo`, join, and watch the top left of the screen. F7 opens a small
 -- panel (the game handles it, the server is not asked); its button reports to the server.
 -- From the server console: `hud-note <text>` shows a note on everyone's HUD.
 
 -- Runs in the player's game: everything in it is the game's (natives, keys, the page).
-local Hud = InGameFunction(function(title, every)
+local Hud = InGameFunction(function(title)
     local open = false
-    SendNUIMessage({ action = 'title', text = title })
+    Nui.Send({ action = 'title', text = title })
 
     -- The page's buttons, answered here in the game.
-    RegisterNUICallback('close', function(_, cb)
+    Nui.OnCallback('close', function()
         open = false
-        SetNuiFocus(false, false)
-        SendNUIMessage({ action = 'panel', open = false })
-        cb('ok')
+        Nui.SetFocus(false)
+        Nui.Send({ action = 'panel', open = false })
+        return 'ok'
     end)
-    RegisterNUICallback('ping', function(data, cb)
-        Report({ ping = tostring(data.text or '') })
-        cb('sent')
+    Nui.OnCallback('ping', function(data)
+        Server.Report({ ping = tostring(data.text or '') })
+        return 'sent'
     end)
     -- What the server sends while this runs.
-    OnMessage(function(data) SendNUIMessage({ action = 'note', text = data.note }) end)
+    Server.OnMessage(function(data)
+        Nui.Send({ action = 'note', text = data.note })
+    end)
 
     local shown = {}
     while true do
-        local ped = PLAYER_PED_ID()
-        local health = GET_ENTITY_HEALTH(ped)
-        local coords = GET_ENTITY_COORDS(ped, true)
+        local ped = Native.Player.PLAYER_PED_ID()
+        local health = Native.Entity.GET_ENTITY_HEALTH(ped)
+        local position = Native.Entity.GET_ENTITY_COORDS(ped, true)
         if health ~= shown.health then
             shown.health = health
-            SendNUIMessage({ action = 'health', value = health })
+            Nui.Send({ action = 'health', value = health })
         end
-        if coords and (not shown.coords or #(coords - shown.coords) > 1.0) then
-            shown.coords = coords
-            SendNUIMessage({ action = 'where', x = coords.x, y = coords.y, z = coords.z })
+        if position and (not shown.position or position:Distance(shown.position) > 1.0) then
+            shown.position = position
+            Nui.Send({ action = 'where', x = position.x, y = position.y, z = position.z })
         end
-        if IsKeyJustPressed('F7') then
+        if Key.WasPressed('F7') then
             open = not open
-            SetNuiFocus(open, open)
-            SendNUIMessage({ action = 'panel', open = open })
+            Nui.SetFocus(open, open)
+            Nui.Send({ action = 'panel', open = open })
         end
         -- Keys are read every frame; the page only hears what changed.
-        Wait(0)
+        Thread.Wait(0)
     end
 end)
 
 -- One run for everyone, now and as they join.
-local hud = Hud:run(-1, 'ROME VI', 250)
+local hud = Hud:RunForAll('ROME VI')
 
 -- A report is the player's word: here it is only printed.
-hud:onReport(function(player, data)
-    print(('%s pinged from their HUD: %s'):format(GetPlayerName(player), data.ping))
+hud:OnReport(function(player, data)
+    print(('%s pinged from their HUD: %s'):format(player.Name, data.ping))
 end)
 
-RegisterCommand('hud-note', function(_, args)
-    hud:send({ note = table.concat(args, ' ') })
-end, true)
+Command.Register('hud-note', function(_, args)
+    hud:Send({ note = table.concat(args, ' ') })
+end, { restricted = true, help = "Show a note on everyone's HUD" })

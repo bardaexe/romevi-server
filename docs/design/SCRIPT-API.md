@@ -2087,8 +2087,9 @@ Tying streams 3a to 3d together took these (they replace what the streams above 
 - 3b's `api.PlayerId(where, index, value)` took 3a's name `api.PlayerId(value)` and was never
   called: it is gone. `api.TargetId` reads a `Player` with `api.Is`.
 - `bucket:GetPlayers()` lists `Player` objects only: a game in the bucket that the resources have
-  not been told of yet (still joining) is left out. The resources are told who is here after they
-  start and at every turn of the resource worker, so a script's top level sees no players.
+  not been told of yet (still joining) is left out. The resources are told who is here at every
+  turn of the resource worker, and a resource that starts sees them from its first line (phase 5,
+  part B, below).
 - `entity:GetBucket`/`SetBucket` keep 3b's own primitives (`P.entities.bucket`, `setBucket`):
   they call the same server functions as 3c's `P.entityBucket`/`P.setEntityBucket`, which stay for
   the old globals' file and any later class. `player:GetBucket`/`SetBucket` use 3c's.
@@ -2170,8 +2171,9 @@ Stream 3f (in-game functions) took these:
 Merging streams 3e and 3f with the others took these:
 
 - `Player` is 3a's. `Player.Get(id)` and `api.Player(id)` find a player the resources were told
-  of (listed), not one whose game is ready for in-game functions (`P.fnJoined`, 3e's stand-in): a
-  run or a native for a listed player whose game is not ready yet fails as before.
+  of (listed), not one whose game is ready for in-game functions (`P.fnJoined`, 3e's stand-in).
+  What a listed player's game that is not ready yet is sent waits for it (phase 5, part B,
+  below).
   `player.Native` (`natives.lua`), `player:Preload` and `player:DisableControls`
   (`ingamefunction.lua`) attach with `api.Extend('Player')`, which works before `player.lua`
   loads.
@@ -2184,6 +2186,53 @@ Merging streams 3e and 3f with the others took these:
 - `P` of a player's game (`classes::install_game`, `ingame/game.rs`) is checked by part as the
   server's is. Some names are on both sides (`nuiSend`, `nuiFocus`, `keyCode`): they are separate
   tables in separate Lua states.
+
+Phase 5, part B took these:
+
+- `player:GetVehicle`, `GetSeat`, `PutInVehicle` and `LeaveVehicle` are declared in `player.lua`
+  (no stream had built them). They read the server's own seats and give the orders the old
+  `SetPedIntoVehicle` and `TaskLeaveVehicle` give, through `P.playerSeat`, `P.putPlayerIn` and
+  `P.takePlayerOut` (`romevi-server`'s `resources/players.rs`, only with the server's world).
+  Without them a player sits in nothing and seating one raises.
+- `player:PutInVehicle` is the server's forced seat: no lock and no distance stop it, so it never
+  answers `too-far` (3.1 listed it). Its reasons are `gone` (the player left, or the vehicle is
+  gone), `not-spawned` (the player is listed but not in the server's world) and `bucket` (the
+  vehicle is in another bucket). `player:LeaveVehicle` is `false` with no reason when they sit in
+  none, as `ped:LeaveVehicle`.
+- A resource's scripts see the connected players from their first line: the runtime keeps the
+  list the server last gave it (`Runtime::set_players`) and hands it to each resource before its
+  scripts run, so `Player.All`, `Player.Get` and `Player.Count` find them at the top level of a
+  resource started, restarted or refreshed while they play.
+- `Player.OnJoining` does not fire for players already connected when a resource starts, alone or
+  by `refresh`: it is for a player who arrives. A script that wants those already here loops
+  `Player.All()` at its top level. (The old `playerJoining` is still handed out again on
+  `refresh`, as before, until phase 6 deletes it.)
+- A player can be listed (a `Player` scripts find) while their game is not ready yet for natives
+  and in-game functions (`P.fnJoined` false). A `Player` is "a player connected to the server"
+  (3.1), and 4.5 says a native "works anywhere" and arrives in order, so the scripting API queues
+  for such a player rather than refusing: `player.Native...` is sent at once and the server keeps
+  it for the game (as before); `player.Native.Await...` waits for the answer, under its usual 10
+  seconds; `fn:Run(player)` gives a pending `Task` whose run, and what `task:Send` hands it, the
+  resource keeps until the game is ready (`Runtime::player_joined`), then sends after the
+  definitions. `task:Cancel()` before then drops it. A player who leaves first takes it with
+  them: the task rejects and a thread awaiting it ends quietly, as for any run. A player who is
+  not listed is not in the server: `fn:Run` rejects at once, quietly, as before. The old
+  `fn:run` keeps refusing a game that is not ready until phase 6.
+- A `Command.Register` handler that raises the quiet marker before its first wait (awaiting a
+  task of a player who already left) ends quietly too, as a handler that waited first does.
+- The manifest reads `scripts` (`script`) beside the old keys: its files run first, then those of
+  `server_scripts`, in the order written. `manifest.api.toml` describes it. Phase 6 removes
+  `server_scripts` and gives its error (section 6).
+- The five example resources are rewritten in the new API with `scripts` manifests, and their
+  pages use the page's `Nui` object. Their behaviour is kept. Arena's spawn headings are written
+  in degrees (`Vector4`'s fourth number), as `player:Spawn` takes them; valet's `/ghost` sends its
+  native to every player's game through each `player.Native`, there being no "all games" target.
+  `examples_tests.rs` starts all five at once with a server's world, runs a player through them
+  and stops them without an error, and checks that no old name or manifest key is left in them.
+- The example tests in `resources/tests.rs` that drove the old events by
+  `runtime.lifecycle` now hand them over as the server does (`Host::lifecycle` for players,
+  `EntityHooks` for entities), so the new hooks hear them. Phase 5, part A moves that file; the
+  change is those three tests' event lines only.
 
 ### 8.4 What is generated
 

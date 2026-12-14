@@ -1,59 +1,56 @@
--- The server side of the page. There is no client side.
+-- The server side of the page.
 --
---   SendNUIMessage(player, data)              the page gets `data` as a 'message' event
---   SetNuiFocus(player, hasFocus, hasCursor)  the page gets the keyboard (and the mouse)
---   RegisterNUICallback(name, function(data, cb) ... end)
---                                             what the page calls with fetch(); `source` is the player
+--   Nui.Send(player, data)               the page's Nui.onMessage handler gets `data`
+--   Nui.SetFocus(player, focus, cursor)  the page gets the keyboard (and the mouse)
+--   Nui.OnCallback(name, fn)             answers the page's Nui.call(name, data); fn(player, data)
+--                                        returns the answer
 --
 -- Try it from the server console:  nui-demo <player id>   (or `/nui-demo` as a player)
 
-local clicks = {}
+local clicks = {}  -- player -> how many times they clicked
 
 -- The page says when it has loaded: only then can it hear messages.
-RegisterNUICallback('ready', function(_, cb)
-    local player = source
+Nui.OnCallback('ready', function(player)
     clicks[player] = clicks[player] or 0
-    cb({ name = GetPlayerName(player), clicks = clicks[player] })
-    SendNUIMessage(player, { action = 'hud', text = 'nui-demo is running' })
+    Nui.Send(player, { action = 'hud', text = 'nui-demo is running' })
+    return { name = player.Name, clicks = clicks[player] }
 end)
 
-RegisterNUICallback('click', function(data, cb)
-    local player = source
+Nui.OnCallback('click', function(player, data)
     clicks[player] = (clicks[player] or 0) + 1
-    print(('%s clicked the page (%d): %s'):format(GetPlayerName(player), clicks[player], tostring(data.note)))
-    cb({ clicks = clicks[player] })
+    print(('%s clicked the page (%d): %s'):format(player.Name, clicks[player], tostring(data.note)))
+    return { clicks = clicks[player] }
 end)
 
-RegisterNUICallback('close', function(_, cb)
-    local player = source
-    SetNuiFocus(player, false, false)
-    SendNUIMessage(player, { action = 'panel', open = false })
-    cb('ok')
+Nui.OnCallback('close', function(player)
+    Nui.SetFocus(player, false)
+    Nui.Send(player, { action = 'panel', open = false })
+    return 'ok'
 end)
 
 local function open(player)
-    SendNUIMessage(player, { action = 'panel', open = true, clicks = clicks[player] or 0 })
-    SetNuiFocus(player, true, true)
+    Nui.Send(player, { action = 'panel', open = true, clicks = clicks[player] or 0 })
+    Nui.SetFocus(player, true, true)
 end
 
 -- From the console: `nui-demo 1`. From a player: `/nui-demo` opens their own.
-RegisterCommand('nui-demo', function(player, args)
-    local target = player ~= 0 and player or tonumber(args[1])
+Command.Register('nui-demo', function(player, args)
+    local target = player or args[1]
     if not target then
         print('usage: nui-demo <player id>')
         return
     end
     open(target)
-end, false)
+end, {
+    help = 'Open the demo page for a player',
+    params = { { name = 'player', type = 'player', optional = true } },
+})
 
--- Every player's page shows how long the resource has run, once a second.
-CreateThread(function()
-    while true do
-        Wait(1000)
-        SendNUIMessage(-1, { action = 'uptime', seconds = math.floor(GetGameTimer() / 1000) })
-    end
+-- Every player's page shows how long the server has run, once a second.
+Timer.Every(1000, function()
+    Nui.SendAll({ action = 'uptime', seconds = Timer.Now() // 1000 })
 end)
 
-AddEventHandler('playerDropped', function()
-    clicks[source] = nil
+Player.OnLeft(function(player)
+    clicks[player] = nil
 end)

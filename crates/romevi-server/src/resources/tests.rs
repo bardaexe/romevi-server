@@ -1531,7 +1531,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
     }
     // A death is answered with a respawn, after the wait.
     host.queues.get_mut(&1).unwrap().clear();
-    host.runtime.lifecycle(
+    host.lifecycle(
         &Event::new(
             "romevi:playerDied",
             vec![serde_json::json!({"killer": 2, "weapon": 0})],
@@ -1853,6 +1853,10 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
         )
     );
     let event = |name: &str, body: serde_json::Value| Event::new(name, vec![body]).unwrap();
+    // The server's events reach the resource's hooks as the server hands them out.
+    host.players(vec![player(1), player(2)]);
+    let mut hooks = super::entity_api::EntityHooks::default();
+    let shared = Some(&*server.shared);
     // No cars brought in at the spawn; elsewhere they are.
     let proposed = |x: f64| {
         event(
@@ -1860,11 +1864,13 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
             serde_json::json!({"model": 1, "position": [x, -2730.0, 20.0], "heading": 0.0}),
         )
     };
-    assert!(host.runtime.lifecycle_cancellable(&proposed(-1020.0), 1));
-    assert!(!host.runtime.lifecycle_cancellable(&proposed(0.0), 1));
+    assert!(!hooks.asked(&mut host.runtime, shared, &proposed(-1020.0), 1));
+    assert!(hooks.asked(&mut host.runtime, shared, &proposed(0.0), 1));
     // A locked car opens for its owner only.
     let car = cars[0].get();
-    host.runtime.lifecycle(
+    hooks.told(
+        &mut host.runtime,
+        shared,
         &event(
             "romevi:entityCreated",
             serde_json::json!({"entity": car, "kind": "vehicle", "model": 1, "creator": 1}),
@@ -1875,8 +1881,8 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
         "romevi:enteringVehicle",
         serde_json::json!({"vehicle": car, "seat": -1}),
     );
-    assert!(host.runtime.lifecycle_cancellable(&entering, 2));
-    assert!(!host.runtime.lifecycle_cancellable(&entering, 1));
+    assert!(!hooks.asked(&mut host.runtime, shared, &entering, 2));
+    assert!(hooks.asked(&mut host.runtime, shared, &entering, 1));
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     host.stop_all();
 }
@@ -2218,8 +2224,11 @@ fn the_compound_example_guards_its_door_and_pickups() {
         entity: pickup,
         model: 0,
     };
+    // The server's events reach the resource's hooks as the server hands them out.
+    host.players(vec![player(1)]);
+    let mut hooks = super::entity_api::EntityHooks::default();
     assert!(
-        host.runtime.lifecycle_cancellable(&picking.event(), 1),
+        !hooks.asked(&mut host.runtime, Some(shared), &picking.event(), 1),
         "nothing is taken while a guard stands"
     );
     // A guard at the end of its walk goes back.
@@ -2227,7 +2236,9 @@ fn the_compound_example_guards_its_door_and_pickups() {
     let before = shared
         .with_entity(guards[0], |e| e.ped().map(|p| p.task_number))
         .flatten();
-    host.runtime.lifecycle(
+    hooks.told(
+        &mut host.runtime,
+        Some(shared),
         &event(
             "romevi:pedTaskEnded",
             serde_json::json!({"ped": guards[0].get(), "task": "goTo", "number": 1}),
@@ -2240,7 +2251,9 @@ fn the_compound_example_guards_its_door_and_pickups() {
     assert_eq!(after, before.map(|n| n + 1));
     // The last guard down opens the door.
     for guard in &guards {
-        host.runtime.lifecycle(
+        hooks.told(
+            &mut host.runtime,
+            Some(shared),
             &event(
                 "romevi:pedDied",
                 serde_json::json!({"ped": guard.get(), "killer": null, "weapon": 0}),
@@ -2261,7 +2274,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
         .with_entity(door, |e| e.object().map(|o| o.flags & object_flag::LOCKED))
         .flatten();
     assert_eq!(locked, Some(0));
-    assert!(!host.runtime.lifecycle_cancellable(&picking.event(), 1));
+    assert!(hooks.asked(&mut host.runtime, Some(shared), &picking.event(), 1));
 }
 
 /// One frame of a player's game against `host`: what waits for it is taken (events by name,

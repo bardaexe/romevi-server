@@ -1,19 +1,10 @@
-// The page side. The in-game function sends it 'message' events; its buttons call the game
-// with fetch(), which answers them itself (RegisterNUICallback inside the in-game function).
+// The page side. The in-game function sends it messages, heard by Nui.onMessage; its buttons
+// call the game with Nui.call, which the in-game function answers itself (Nui.OnCallback).
 
-const resource = GetParentResourceName();
 const $ = (id) => document.getElementById(id);
+document.title = Nui.resource;
 
-function call(name, data) {
-  return fetch(`https://${resource}/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data || {}),
-  }).then((response) => response.json());
-}
-
-window.addEventListener('message', (event) => {
-  const data = event.data || {};
+Nui.onMessage((data) => {
   if (data.action === 'title') {
     $('title').textContent = data.text;
   } else if (data.action === 'health') {
@@ -29,8 +20,8 @@ window.addEventListener('message', (event) => {
   }
 });
 
-$('ping').addEventListener('click', () => call('ping', { text: $('text').value }));
-$('close').addEventListener('click', () => call('close'));
+$('ping').addEventListener('click', () => Nui.call('ping', { text: $('text').value }));
+$('close').addEventListener('click', () => Nui.call('close'));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') call('close');
+  if (event.key === 'Escape') Nui.call('close');
 });

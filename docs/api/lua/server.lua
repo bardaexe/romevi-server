@@ -740,8 +740,10 @@ local InGameFunction_methods = {}
 
 ---Runs it in one player's game, as a thread there, with these arguments.
 ---
----The task fails at once when the player is not in the server, and when the player leaves while it
----runs; a thread awaiting it then ends quietly.
+---A player whose game is still getting ready (they just arrived) has the run as soon as it is: the
+---task waits until then, and what `task:Send` hands it goes after it. The task fails at once when
+---the player is not in the server, and when the player leaves before it ends; a thread awaiting it
+---then ends quietly.
 ---@param player Player|integer The player, or their id.
 ---@param ... any The function's arguments.
 ---@return Task
@@ -1325,6 +1327,33 @@ function Player_methods:GetBucket() end
 ---@return reason?
 function Player_methods:SetBucket(bucket) end
 
+---The shared vehicle they sit in.
+---@return Vehicle? # Nil when they sit in none, and once they left.
+function Player_methods:GetVehicle() end
+
+---The seat they sit in.
+---
+---The game's numbers: -1 the driver's, 0 and up the passengers'.
+---@return integer? # Nil when they sit in no shared vehicle, and once they left.
+function Player_methods:GetSeat() end
+
+---Seats them in a shared vehicle at once.
+---
+---Their game is ordered to, and whoever had the seat is put out. A locked door does not stop it, and
+---neither does the distance. `Vehicle.OnEntered` follows, and `Vehicle.OnLeft` for whoever was put
+---out.
+---@param vehicle Vehicle|integer The vehicle, or its id.
+---@param seat? integer -1 (the driver's, if left out) to 15.
+---@return boolean
+---@return reason?
+function Player_methods:PutInVehicle(vehicle, seat) end
+
+---Takes them out of their vehicle; their game is ordered to.
+---
+---`Vehicle.OnLeft` follows.
+---@return boolean # False when they sit in none, and once they left.
+function Player_methods:LeaveVehicle() end
+
 ---Their health, in the game's units, as the server keeps it.
 ---@return number? # Nil before their game reported, and once they left.
 function Player_methods:GetHealth() end
@@ -1439,6 +1468,8 @@ function Player.Get(id) end
 function Player.GetByAccount(account) end
 
 ---Every player on the server, by id.
+---
+---Also at the top level of a script: a resource that starts while players are here sees them from its first line.
 ---@return Player[]
 function Player.All() end
 
@@ -1448,7 +1479,7 @@ function Player.Count() end
 
 ---A player's game reached the server's world.
 ---
----They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects.
+---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnJoining(fn) end

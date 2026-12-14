@@ -47,9 +47,10 @@ fn word(refusal: Refusal) -> &'static str {
     }
 }
 
-type Answer = (bool, Option<&'static str>);
+pub(super) type Answer = (bool, Option<&'static str>);
 
-fn answer(result: Result<(), Refusal>) -> Answer {
+/// What a primitive returns for `result`: `true`, or `false` and the refusal's word.
+pub(super) fn answer(result: Result<(), Refusal>) -> Answer {
     match result {
         Ok(()) => (true, None),
         Err(refusal) => (false, Some(word(refusal))),

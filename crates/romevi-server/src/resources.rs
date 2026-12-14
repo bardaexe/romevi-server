@@ -16,6 +16,8 @@ mod entity_api;
 #[cfg(test)]
 mod entity_tests;
 mod entry;
+#[cfg(test)]
+mod examples_tests;
 mod host;
 pub(crate) use host::Outgoing;
 mod objects;
