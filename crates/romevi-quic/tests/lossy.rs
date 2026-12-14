@@ -92,6 +92,12 @@ fn datagrams_arrive_at_most_once() {
     let connection = client
         .connect(SERVER.parse().unwrap(), Trust::Key(key))
         .expect("connect");
+    // The server is serving this connection before the count starts: a loaded machine may take a
+    // while to start its threads, and datagrams sent before that are dropped, as they may be.
+    assert_eq!(
+        echo_through(&connection, b"up", Duration::from_secs(30)),
+        b"up"
+    );
     let mut seen = HashSet::new();
     for number in 0u32..300 {
         connection.send_datagram(&number.to_le_bytes()).unwrap();
@@ -101,8 +107,11 @@ fn datagrams_arrive_at_most_once() {
             assert!(seen.insert(got), "datagram {got} arrived twice");
         }
     }
-    let end = Instant::now() + Duration::from_secs(1);
-    while let Ok(echo) = connection.recv_datagram(Some(end)) {
+    // The rest, until a second passes with none (at most 30 seconds on a loaded machine).
+    let last = Instant::now() + Duration::from_secs(30);
+    while let Ok(echo) =
+        connection.recv_datagram(Some((Instant::now() + Duration::from_secs(1)).min(last)))
+    {
         let got = u32::from_le_bytes(echo[..4].try_into().unwrap());
         assert!(seen.insert(got), "datagram {got} arrived twice");
     }

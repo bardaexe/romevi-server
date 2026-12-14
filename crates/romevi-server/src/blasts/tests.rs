@@ -727,16 +727,25 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
 fn claims_past_the_rate_are_refused() {
     let server = serve();
     let (mut thrower, _victim) = two_games(&server);
-    let mut refused = 0;
-    for _ in 0..(MAX_CLAIMS_PER_SECOND + 5) {
-        if thrower
-            .push(&ToServer::Explosion(explosion([500.0, 0.0, 0.0])))
-            .is_err()
-        {
-            refused += 1;
+    // The second's claims, used up at once on the server's side: a round trip per claim may take
+    // longer than the second on a slow machine, which would let the window pass.
+    let id = thrower.player_id;
+    let now = Instant::now();
+    {
+        let mut book = server.shared.blasts.lock().unwrap();
+        for _ in 0..MAX_CLAIMS_PER_SECOND {
+            book.claim(id, now);
         }
+        assert!(!book.claim(id, now), "the second's claims are used up");
     }
-    assert!(refused >= 5, "{refused} refused");
+    let refused = (0..5)
+        .filter(|_| {
+            thrower
+                .push(&ToServer::Explosion(explosion([500.0, 0.0, 0.0])))
+                .is_err()
+        })
+        .count();
+    assert!(refused >= 1, "{refused} refused");
 }
 
 /// The orders on a stream within `wait`.

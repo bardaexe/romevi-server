@@ -557,6 +557,14 @@ fn a_stopping_server_closes_every_connection() {
                 .expect("connect")
         })
         .collect();
+    // One round trip on each: the server has the client's handshake done too. A server that
+    // stops during a handshake may only say so as a transport error, with no code of its own.
+    for connection in &connections {
+        assert_eq!(
+            echo_through(connection, b"up", Duration::from_secs(SLACK)),
+            b"up"
+        );
+    }
     server.close(Close::Stopping.code(), "stopping");
     for connection in &connections {
         let reason = connection

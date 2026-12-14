@@ -929,6 +929,9 @@ fn a_crowd_of_games_shares_the_simulation_of_its_street() {
         b.connection.player_id,
         c.connection.player_id,
     ];
+    // A stays in the world while the others join (a slow join must not leave it idle long enough
+    // to lose its cells), and the registry looks after the three before A proposes.
+    a.settle();
     // A's population made nine pedestrians around the crowd, in cell (0, 0).
     a.connection
         .push(&ToServer::Street {
