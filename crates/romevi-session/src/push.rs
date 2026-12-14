@@ -1,7 +1,7 @@
 //! The push stream (protocol 12): what the server sends a player on its own (resource events,
 //! packets for its pages and its natives), as soon as the server has it, on a connection of its
 //! own beside the request/answer one. Nothing is polled for.
-use crate::{CONNECT_TIMEOUT, Error, VERSION, Wire, packet, parse_field, resource};
+use crate::{CONNECT_TIMEOUT, Duplex, Error, VERSION, Wire, packet, parse_field, resource};
 use std::{
     net::{Shutdown, SocketAddr, TcpStream},
     sync::mpsc,
@@ -28,13 +28,28 @@ pub enum Pushed {
 /// The receiving end of a push stream. Dropping it closes the stream.
 pub struct Listener {
     pushed: mpsc::Receiver<Pushed>,
-    socket: TcpStream,
+    /// Ends the stream, so its reader stops and the server sees it closed.
+    close: Option<Box<dyn FnOnce() + Send>>,
 }
 
 impl Listener {
     pub(crate) fn open(address: SocketAddr, token: &str) -> Result<Self, Error> {
         let socket = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)?;
-        let mut wire = Wire::new(socket.try_clone()?)?;
+        let handle = socket.try_clone()?;
+        let wire = Wire::new(socket)?;
+        Self::over(wire, token, move || {
+            let _ = handle.shutdown(Shutdown::Both);
+        })
+    }
+
+    /// Ask for the push stream on `wire` (`LISTEN` with the seat's `token`) and read it on a
+    /// thread of its own until it ends. `close` ends the stream from outside: it is called when
+    /// the listener is dropped, and must make a read waiting on `wire` return.
+    pub fn over<S: Duplex + Send + 'static>(
+        mut wire: Wire<S>,
+        token: &str,
+        close: impl FnOnce() + Send + 'static,
+    ) -> Result<Self, Error> {
         wire.write(&format!("LISTEN {VERSION} {token}"))?;
         match wire.read()?.as_str() {
             "LISTENING" => {}
@@ -61,7 +76,10 @@ impl Listener {
                 };
                 let _ = send.send(Pushed::Closed(error));
             })?;
-        Ok(Self { pushed, socket })
+        Ok(Self {
+            pushed,
+            close: Some(Box::new(close)),
+        })
     }
 
     /// The next thing pushed, waiting at most `timeout` for it.
@@ -77,12 +95,14 @@ impl Listener {
 
 impl Drop for Listener {
     fn drop(&mut self) {
-        let _ = self.socket.shutdown(Shutdown::Both);
+        if let Some(close) = self.close.take() {
+            close();
+        }
     }
 }
 
 /// One frame of the stream: `None` for a `PING`.
-fn read(wire: &mut Wire) -> Result<Option<Pushed>, Error> {
+fn read<S: Duplex>(wire: &mut Wire<S>) -> Result<Option<Pushed>, Error> {
     let frame = wire.read()?;
     let mut fields = frame.split_whitespace();
     match fields.next() {
@@ -165,6 +185,57 @@ mod tests {
             wire.write("ERROR key").unwrap();
         });
         assert!(matches!(Listener::open(address, "t0ken"), Err(Error::Key)));
+        side.join().unwrap();
+    }
+
+    #[test]
+    fn a_push_stream_runs_over_any_byte_stream_and_dropping_it_closes_it() {
+        let (ours, theirs) = crate::memory::pipe();
+        let close = ours.closer();
+        let packet = packet::ToClient::NuiMessage {
+            resource: "hud".into(),
+            data: serde_json::json!({"show": true}),
+        }
+        .encode()
+        .unwrap();
+        let (said, heard) = mpsc::channel();
+        let side = std::thread::spawn(move || {
+            let mut wire = Wire::over(theirs).unwrap();
+            assert_eq!(wire.read().unwrap(), format!("LISTEN {VERSION} t0ken"));
+            wire.write("LISTENING").unwrap();
+            wire.write("PING").unwrap();
+            wire.write_with_bytes(&format!("DATA {}", packet.len()), &packet)
+                .unwrap();
+            // Until the listener is dropped, which ends the stream.
+            heard.recv().unwrap();
+            assert!(matches!(
+                wire.read(),
+                Err(Error::Io(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof
+            ));
+        });
+        let listener = Listener::over(Wire::over(ours).unwrap(), "t0ken", close).unwrap();
+        match listener.wait(Duration::from_secs(5)) {
+            Some(Pushed::Packets(packets)) => assert_eq!(packets.len(), 1),
+            other => panic!("{other:?}"),
+        }
+        drop(listener);
+        said.send(()).unwrap();
+        side.join().unwrap();
+    }
+
+    #[test]
+    fn a_push_stream_refused_over_any_byte_stream_says_why() {
+        let (ours, theirs) = crate::memory::pipe();
+        let close = ours.closer();
+        let side = std::thread::spawn(move || {
+            let mut wire = Wire::over(theirs).unwrap();
+            wire.read().unwrap();
+            wire.write("ERROR version").unwrap();
+        });
+        assert!(matches!(
+            Listener::over(Wire::over(ours).unwrap(), "t0ken", close),
+            Err(Error::Version)
+        ));
         side.join().unwrap();
     }
 }

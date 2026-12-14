@@ -79,7 +79,7 @@ impl Server {
     }
 }
 impl Shared {
-    fn datagram_answer(
+    pub(crate) fn datagram_answer(
         &self,
         source: SocketAddr,
         bytes: &[u8],

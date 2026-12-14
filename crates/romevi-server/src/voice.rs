@@ -2,7 +2,7 @@
 //! claiming another seat or replacing the gameplay connection. Players hear only those near
 //! them in their own routing bucket (`crate::buckets`).
 use crate::{Server, Shared, key_matches, token};
-use romevi_session::{Error, PlayerId, VERSION, Wire};
+use romevi_session::{Duplex, Error, PlayerId, VERSION, Wire};
 use std::{sync::Mutex, time::Instant};
 mod relay;
 use relay::Presence;
@@ -44,7 +44,11 @@ impl Shared {
         }
     }
 
-    pub(super) fn serve_voice(&self, mut wire: Wire, hello: &str) -> Result<(), Error> {
+    pub(super) fn serve_voice<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+    ) -> Result<(), Error> {
         let identity = self.voice_identity(hello);
         let (id, generation) = match identity {
             Ok(identity) if self.voice.get().is_some() => identity,

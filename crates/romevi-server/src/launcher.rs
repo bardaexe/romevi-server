@@ -1,6 +1,6 @@
 use crate::{Shared, key_matches};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce, aead::Aead};
-use romevi_session::{Error, PlayerId, Wire};
+use romevi_session::{Duplex, Error, PlayerId, Wire};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
@@ -144,7 +144,11 @@ impl Shared {
         profile.ok_or(Error::Ticket)?;
         Ok(())
     }
-    pub(super) fn serve_launcher(&self, mut wire: Wire, first: &str) -> Result<(), Error> {
+    pub(super) fn serve_launcher<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        first: &str,
+    ) -> Result<(), Error> {
         let mut owner: Option<Owner<'_>> = None;
         let mut peer = None;
         let mut sequence = 0u64;

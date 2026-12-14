@@ -11,10 +11,10 @@
 //! rules beyond checking that a frame is well formed.
 
 use std::{
-    io::{self, BufRead, BufReader, Write},
+    io,
     net::{SocketAddr, TcpStream},
     str::FromStr,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub mod blast;
@@ -118,10 +118,13 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 pub const VERSION: &str = "16";
 pub mod datagram;
 pub mod discovery;
+pub mod memory;
 pub mod natives;
 pub mod packet;
 pub mod push;
 pub use push::{Listener, Pushed};
+mod wire;
+pub use wire::{Duplex, Wire};
 pub mod shared_world;
 pub const FRAME_LIMIT: usize = 8192;
 /// The most players a server holds unless its owner raises it (`set max_players`, phase 5).
@@ -414,100 +417,6 @@ pub fn validate_key(value: &str) -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Key)
-    }
-}
-
-/// One TCP connection carrying newline-terminated ASCII frames of at most
-/// `FRAME_LIMIT` bytes, used by both ends.
-pub struct Wire(BufReader<TcpStream>);
-
-impl Wire {
-    /// Hand off a one-shot connection after reading its initial request line.
-    /// Buffered input is discarded; callers must not resume the session protocol.
-    pub fn into_inner(self) -> TcpStream {
-        self.0.into_inner()
-    }
-    pub fn new(socket: TcpStream) -> io::Result<Self> {
-        socket.set_nodelay(true)?;
-        socket.set_write_timeout(Some(FRAME_TIMEOUT))?;
-        Ok(Self(BufReader::new(socket)))
-    }
-
-    pub fn read(&mut self) -> Result<String, Error> {
-        let start = Instant::now();
-        let mut frame = Vec::new();
-        loop {
-            let time_left = FRAME_TIMEOUT
-                .checked_sub(start.elapsed())
-                .filter(|time| !time.is_zero())
-                .ok_or_else(|| io::Error::from(io::ErrorKind::TimedOut))?;
-            self.0
-                .get_ref()
-                .set_read_timeout(Some(time_left.max(Duration::from_millis(1))))?;
-            let input = self.0.fill_buf()?;
-            if input.is_empty() {
-                return Err(io::Error::from(io::ErrorKind::UnexpectedEof).into());
-            }
-            let end = input.iter().position(|&b| b == b'\n');
-            let chunk = end.map_or(input, |i| &input[..i]);
-            if chunk.len() > FRAME_LIMIT.saturating_sub(frame.len()) || !chunk.is_ascii() {
-                return Err(Error::BadFrame);
-            }
-            frame.extend_from_slice(chunk);
-            let consumed = chunk.len() + usize::from(end.is_some());
-            self.0.consume(consumed);
-            if end.is_some() {
-                return String::from_utf8(frame).map_err(|_| Error::BadFrame);
-            }
-        }
-    }
-
-    pub fn write(&mut self, frame: &str) -> Result<(), Error> {
-        if frame.len() > FRAME_LIMIT || !frame.is_ascii() || frame.contains('\n') {
-            return Err(Error::BadFrame);
-        }
-        let socket = self.0.get_mut();
-        socket.write_all(frame.as_bytes())?;
-        socket.write_all(b"\n")?;
-        Ok(())
-    }
-
-    /// Read the `length` raw bytes that follow a `DATA` or `PUSH` frame.
-    pub fn read_bytes(&mut self, length: usize) -> Result<Vec<u8>, Error> {
-        use std::io::Read as _;
-        if length > MAX_DATA {
-            return Err(Error::BadFrame);
-        }
-        self.0.get_ref().set_read_timeout(Some(FRAME_TIMEOUT))?;
-        let mut bytes = vec![0; length];
-        self.0.read_exact(&mut bytes)?;
-        Ok(bytes)
-    }
-
-    /// Write `frame` and the raw bytes it announces.
-    pub fn write_with_bytes(&mut self, frame: &str, bytes: &[u8]) -> Result<(), Error> {
-        if bytes.len() > MAX_DATA {
-            return Err(Error::BadFrame);
-        }
-        self.write(frame)?;
-        self.0.get_mut().write_all(bytes)?;
-        Ok(())
-    }
-
-    /// Read `DATA <length>` and its bytes (or the `ERROR` sent instead).
-    pub fn read_data(&mut self) -> Result<Vec<u8>, Error> {
-        let frame = self.read()?;
-        let mut fields = frame.split_whitespace();
-        match fields.next() {
-            Some("ERROR") => return Err(Error::from_code(fields.next().ok_or(Error::BadFrame)?)),
-            Some("DATA") => {}
-            _ => return Err(Error::BadFrame),
-        }
-        let length: usize = parse_field(fields.next())?;
-        if fields.next().is_some() {
-            return Err(Error::BadFrame);
-        }
-        self.read_bytes(length)
     }
 }
 

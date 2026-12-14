@@ -13,7 +13,7 @@
 use std::{
     collections::BTreeMap,
     io,
-    net::{SocketAddr, TcpListener, TcpStream},
+    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
@@ -23,8 +23,8 @@ use std::{
 };
 
 use romevi_session::{
-    Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_CEILING, PLAYER_ROLE,
-    Player, PlayerId, VERSION, Wire, parse_field, push, validate_key, validate_name,
+    Duplex, Error, FREE_ROAM, FREE_ROAM_WITHIN, MAX_PLAYERS, MODE, Motion, PLAYER_CEILING,
+    PLAYER_ROLE, Player, PlayerId, VERSION, Wire, parse_field, push, validate_key, validate_name,
 };
 
 #[macro_use]
@@ -550,10 +550,28 @@ impl Shared {
             }
         }
     }
+    /// One TCP connection, from its first line to its end.
     fn serve(&self, socket: TcpStream) -> Result<(), Error> {
         let peer = socket.peer_addr()?.ip();
-        let mut wire = Wire::new(socket)?;
+        self.serve_wire(Wire::new(socket)?, peer)
+    }
+
+    /// One byte stream from `peer`: its first line says what it is ([`Shared::serve_stream`]).
+    fn serve_wire<S: Duplex>(&self, mut wire: Wire<S>, peer: IpAddr) -> Result<(), Error> {
         let hello = wire.read()?;
+        self.serve_stream(wire, &hello, peer)
+    }
+
+    /// One stream from `peer` whose first line, `hello`, was read: a look at the server
+    /// (`PUBLIC`, `INSPECT`), a launcher's sign-in (`AUTH`) or lease (`LAUNCHER`), a player's
+    /// push stream (`LISTEN`) or voice (`VOICEJOIN`), or a game's session (`JOIN`, `RESUME`).
+    /// The datagrams of a seat taken on it must come from `peer`.
+    fn serve_stream<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        peer: IpAddr,
+    ) -> Result<(), Error> {
         if hello == "PUBLIC 1" {
             return wire.write(&format!(
                 "SERVER 1 {}",
@@ -561,16 +579,16 @@ impl Shared {
             ));
         }
         if hello.split_whitespace().next() == Some("LAUNCHER") {
-            return self.serve_launcher(wire, &hello);
+            return self.serve_launcher(wire, hello);
         }
         if hello.split_whitespace().next() == Some("VOICEJOIN") {
-            return self.serve_voice(wire, &hello);
+            return self.serve_voice(wire, hello);
         }
         if hello.split_whitespace().next() == Some("LISTEN") {
-            return self.serve_listen(wire, &hello);
+            return self.serve_listen(wire, hello);
         }
         if hello.split_whitespace().next() == Some("INSPECT") {
-            let response = authenticate(&hello, &self.key)
+            let response = authenticate(hello, &self.key)
                 .and_then(|()| self.state(None))
                 .unwrap_or_else(|error| format!("ERROR {}", error.code()));
             return wire.write(&response);
@@ -578,14 +596,24 @@ impl Shared {
         if hello.split_whitespace().next() == Some("AUTH") {
             let response = self.accounts.get().map_or_else(
                 || "ERROR accounts-off".to_owned(),
-                |accounts| accounts.answer(&hello),
+                |accounts| accounts.answer(hello),
             );
             return wire.write(&response);
         }
+        self.serve_session(wire, hello, peer)
+    }
+
+    /// A game's session: `JOIN` or `RESUME` takes a seat, then its requests until it ends.
+    fn serve_session<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        peer: IpAddr,
+    ) -> Result<(), Error> {
         let joined = if hello.split_whitespace().next() == Some("RESUME") {
-            self.resume(&hello)
+            self.resume(hello)
         } else {
-            self.join(&hello)
+            self.join(hello)
         };
         let (member, token) = match joined {
             Ok(joined) => joined,
@@ -767,7 +795,7 @@ impl Shared {
     /// (through `resources::Service::listen`), and the world's clock when the stream opens and
     /// every [`CLOCK_EVERY`]; `PING` after [`push::PING_EVERY`] without anything else. The
     /// stream ends when its seat is freed or taken back on another connection.
-    fn serve_listen(&self, mut wire: Wire, hello: &str) -> Result<(), Error> {
+    fn serve_listen<S: Duplex>(&self, mut wire: Wire<S>, hello: &str) -> Result<(), Error> {
         let mut fields = hello.split_whitespace().skip(1);
         if fields.next() != Some(VERSION) {
             return wire.write("ERROR version");
@@ -799,7 +827,7 @@ impl Shared {
         if let Some(service) = self.resources.get() {
             service.listen(id, connection, send)?;
         }
-        let result = self.serve_stream(&mut wire, id, connection, &pushed);
+        let result = self.serve_pushes(&mut wire, id, connection, &pushed);
         if let Ok(mut streams) = self.streams.lock()
             && streams
                 .get(&id)
@@ -811,9 +839,9 @@ impl Shared {
     }
 
     /// The push stream's frames until it ends.
-    fn serve_stream(
+    fn serve_pushes<S: Duplex>(
         &self,
-        wire: &mut Wire,
+        wire: &mut Wire<S>,
         id: PlayerId,
         connection: u64,
         pushed: &std::sync::mpsc::Receiver<resources::Outgoing>,
@@ -1504,3 +1532,5 @@ impl Lobby {
 
 #[cfg(test)]
 mod lobby_tests;
+#[cfg(test)]
+mod stream_tests;

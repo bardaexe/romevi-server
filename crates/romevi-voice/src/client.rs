@@ -13,31 +13,52 @@ pub struct VoiceIdentity {
     pub version: String,
     pub token: String,
 }
-pub struct Client {
-    socket: BufReader<TcpStream>,
+/// A voice channel over a byte stream: a TCP connection of its own ([`Client::attach`]), or
+/// any other stream both ways ([`Client::attach_over`]).
+pub struct Client<S = TcpStream> {
+    socket: BufReader<S>,
     pub player: u64,
 }
 
-impl Client {
+impl Client<TcpStream> {
     pub fn attach(address: SocketAddr, identity: VoiceIdentity) -> Result<Self, VoiceError> {
-        if identity.version.is_empty()
-            || identity.version.len() > 8
-            || !identity.version.bytes().all(|c| c.is_ascii_digit())
-            || identity.token.len() < 16
-            || identity.token.len() > 64
-            || !identity
-                .token
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-        {
-            return Err(VoiceError::Authentication);
-        }
+        check(&identity)?;
         let socket = TcpStream::connect_timeout(&address, Duration::from_secs(3))?;
         socket.set_read_timeout(Some(Duration::from_secs(2)))?;
         socket.set_write_timeout(Some(Duration::from_secs(2)))?;
         socket.set_nodelay(true)?;
+        Self::handshake(socket, &identity)
+    }
+}
+
+/// A version of digits and a token of 16 to 64 letters, digits, hyphens or underscores.
+fn check(identity: &VoiceIdentity) -> Result<(), VoiceError> {
+    if identity.version.is_empty()
+        || identity.version.len() > 8
+        || !identity.version.bytes().all(|c| c.is_ascii_digit())
+        || identity.token.len() < 16
+        || identity.token.len() > 64
+        || !identity
+            .token
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+    {
+        return Err(VoiceError::Authentication);
+    }
+    Ok(())
+}
+
+impl<S: Read + Write> Client<S> {
+    /// Attach over `stream`, which already reaches the server. How long a read or a write may
+    /// wait is the stream's own.
+    pub fn attach_over(stream: S, identity: VoiceIdentity) -> Result<Self, VoiceError> {
+        check(&identity)?;
+        Self::handshake(stream, &identity)
+    }
+
+    fn handshake(stream: S, identity: &VoiceIdentity) -> Result<Self, VoiceError> {
         let mut client = Self {
-            socket: BufReader::new(socket),
+            socket: BufReader::new(stream),
             player: 0,
         };
         client.write(&format!(

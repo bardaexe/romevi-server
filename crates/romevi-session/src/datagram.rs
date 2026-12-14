@@ -156,8 +156,10 @@ impl Reassembly {
         Ok(Some((packet.lane, bytes)))
     }
 }
-pub(crate) struct Client {
-    socket: UdpSocket,
+/// The game's side of the `MOTION` lane without its socket: numbering and spacing what it sends,
+/// matching answers to what was sent, and putting multi-part answers together. [`Client`] carries
+/// its datagrams over UDP.
+pub(crate) struct Lane {
     key: [u8; 32],
     player: u64,
     sequence: [u64; 1],
@@ -169,18 +171,9 @@ pub(crate) struct Client {
     heard: Instant,
     spacing: Duration,
 }
-impl Client {
-    fn new(address: SocketAddr, player: u64, token: &str) -> Result<Self, Error> {
-        let socket = UdpSocket::bind(if address.is_ipv4() {
-            "0.0.0.0:0"
-        } else {
-            "[::]:0"
-        })?;
-        socket.connect(address)?;
-        socket.set_nonblocking(true)?;
-        let now = Instant::now();
-        Ok(Self {
-            socket,
+impl Lane {
+    pub(crate) fn new(player: u64, token: &str, now: Instant) -> Self {
+        Self {
             key: key(token),
             player,
             sequence: [0; 1],
@@ -190,25 +183,29 @@ impl Client {
             received: Vec::new(),
             heard: now,
             spacing: Duration::from_millis(50),
-        })
+        }
     }
     /// The answers that arrived since the last call, oldest first.
-    pub fn take(&mut self) -> Vec<Vec<u8>> {
-        let _ = self.receive();
+    pub(crate) fn take(&mut self) -> Vec<Vec<u8>> {
         std::mem::take(&mut self.received)
     }
-    pub fn expired(&self) -> bool {
+    pub(crate) fn expired(&self) -> bool {
         self.heard.elapsed() > Duration::from_secs(3)
     }
-    pub fn send(&mut self, lane: u8, frame: &[u8]) -> Result<bool, Error> {
-        self.receive()?;
-        let now = Instant::now();
+    /// The datagram that carries `frame` on `lane`, and its sequence; none while it is too
+    /// soon to send again.
+    pub(crate) fn outgoing(
+        &mut self,
+        lane: u8,
+        frame: &[u8],
+        now: Instant,
+    ) -> Result<Option<(u64, Vec<u8>)>, Error> {
         let index = usize::from(lane);
         if index >= 1 || frame.len() > CHUNK {
             return Err(Error::BadFrame);
         }
         if now < self.next[index] {
-            return Ok(false);
+            return Ok(None);
         }
         if self.heard.elapsed() > Duration::from_millis(500) {
             self.spacing = Duration::from_millis(500);
@@ -228,17 +225,85 @@ impl Client {
             },
             &self.key,
         )?;
-        let sent = match self.socket.send(&bytes) {
-            Ok(sent) if sent == bytes.len() => {
-                self.pending.insert((lane, sequence), now);
-                true
+        Ok(Some((sequence, bytes)))
+    }
+    /// What became of the datagram [`Lane::outgoing`] made: `delivered` when it went out whole.
+    /// Only a datagram that went out waits for its answer, and none waits longer than 3 seconds.
+    pub(crate) fn sent(&mut self, lane: u8, sequence: u64, delivered: bool, now: Instant) {
+        if delivered {
+            self.pending.insert((lane, sequence), now);
+        }
+        self.pending
+            .retain(|_, sent| now.saturating_duration_since(*sent) < Duration::from_secs(3));
+    }
+    /// A datagram that arrived. One that is not an answer to something this game sent (or not
+    /// readable) is ignored; a complete answer is kept until taken.
+    pub(crate) fn incoming(&mut self, bytes: &[u8], now: Instant) -> Result<(), Error> {
+        let Ok(packet) = decode(bytes, &self.key) else {
+            return Ok(());
+        };
+        if packet.player != self.player || !packet.response {
+            return Ok(());
+        }
+        let Some(sent) = self.pending.get(&(packet.lane, packet.sequence)).copied() else {
+            return Ok(());
+        };
+        if let Some((lane, bytes)) = self.reassembly.push(&packet, now)? {
+            self.pending.remove(&(packet.lane, packet.sequence));
+            self.heard = now;
+            self.spacing = (now.saturating_duration_since(sent) * 2)
+                .clamp(Duration::from_millis(50), Duration::from_millis(500));
+            if lane != MOTION {
+                return Err(Error::BadFrame);
             }
+            if self.received.len() == 64 {
+                self.received.remove(0);
+            }
+            self.received.push(bytes);
+        }
+        Ok(())
+    }
+}
+/// The `MOTION` lane over a UDP socket of its own.
+pub(crate) struct Client {
+    socket: UdpSocket,
+    lane: Lane,
+}
+impl Client {
+    fn new(address: SocketAddr, player: u64, token: &str) -> Result<Self, Error> {
+        let socket = UdpSocket::bind(if address.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        })?;
+        socket.connect(address)?;
+        socket.set_nonblocking(true)?;
+        Ok(Self {
+            socket,
+            lane: Lane::new(player, token, Instant::now()),
+        })
+    }
+    /// The answers that arrived since the last call, oldest first.
+    pub fn take(&mut self) -> Vec<Vec<u8>> {
+        let _ = self.receive();
+        self.lane.take()
+    }
+    pub fn expired(&self) -> bool {
+        self.lane.expired()
+    }
+    pub fn send(&mut self, lane: u8, frame: &[u8]) -> Result<bool, Error> {
+        self.receive()?;
+        let now = Instant::now();
+        let Some((sequence, bytes)) = self.lane.outgoing(lane, frame, now)? else {
+            return Ok(false);
+        };
+        let sent = match self.socket.send(&bytes) {
+            Ok(sent) if sent == bytes.len() => true,
             Ok(_) => return Err(Error::BadFrame),
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => false,
             Err(error) => return Err(error.into()),
         };
-        self.pending
-            .retain(|_, sent| now.saturating_duration_since(*sent) < Duration::from_secs(3));
+        self.lane.sent(lane, sequence, sent, now);
         Ok(sent)
     }
     fn receive(&mut self) -> Result<(), Error> {
@@ -250,28 +315,7 @@ impl Client {
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
                 Err(error) => return Err(error.into()),
             };
-            let Ok(packet) = decode(&bytes[..size], &self.key) else {
-                continue;
-            };
-            if packet.player != self.player || !packet.response {
-                continue;
-            }
-            let Some(sent) = self.pending.get(&(packet.lane, packet.sequence)).copied() else {
-                continue;
-            };
-            if let Some((lane, bytes)) = self.reassembly.push(&packet, now)? {
-                self.pending.remove(&(packet.lane, packet.sequence));
-                self.heard = now;
-                self.spacing = (now.saturating_duration_since(sent) * 2)
-                    .clamp(Duration::from_millis(50), Duration::from_millis(500));
-                if lane != MOTION {
-                    return Err(Error::BadFrame);
-                }
-                if self.received.len() == 64 {
-                    self.received.remove(0);
-                }
-                self.received.push(bytes);
-            }
+            self.lane.incoming(&bytes[..size], now)?;
         }
         Ok(())
     }
@@ -327,6 +371,56 @@ mod tests {
             assert!(decode(&changed, &secret).is_err());
         }
         assert!(decode(&bytes, &key("wrong")).is_err());
+    }
+    #[test]
+    fn the_lane_runs_without_a_socket() {
+        let start = Instant::now();
+        let mut lane = Lane::new(7, "secret", start);
+        let (sequence, bytes) = lane.outgoing(MOTION, b"sync", start).unwrap().unwrap();
+        let sent = decode(&bytes, &key("secret")).unwrap();
+        assert_eq!(
+            (sent.player, sent.sequence, sent.payload),
+            (7, 1, &b"sync"[..])
+        );
+        // Too soon for another.
+        assert!(lane.outgoing(MOTION, b"sync", start).unwrap().is_none());
+        lane.sent(MOTION, sequence, true, start);
+        let answer = |sequence, part, count, payload: &[u8]| {
+            encode(
+                &Packet {
+                    lane: MOTION,
+                    response: true,
+                    player: 7,
+                    sequence,
+                    part,
+                    count,
+                    payload,
+                },
+                &key("secret"),
+            )
+            .unwrap()
+        };
+        // An answer to nothing sent, or another player's, or a forged one, is ignored.
+        lane.incoming(&answer(9, 0, 1, b"stray"), start).unwrap();
+        let mut forged = answer(1, 0, 1, b"view");
+        forged[30] ^= 1;
+        lane.incoming(&forged, start).unwrap();
+        assert!(lane.take().is_empty());
+        // A two-part answer is put together.
+        lane.incoming(&answer(1, 1, 2, b"view"), start).unwrap();
+        assert!(lane.take().is_empty());
+        lane.incoming(&answer(1, 0, 2, b"the "), start).unwrap();
+        assert_eq!(lane.take(), vec![b"the view".to_vec()]);
+        // Answered: the same sequence again is not.
+        lane.incoming(&answer(1, 0, 1, b"again"), start).unwrap();
+        assert!(lane.take().is_empty());
+        // A datagram that did not go out waits for no answer.
+        let later = start + Duration::from_millis(100);
+        let (sequence, _) = lane.outgoing(MOTION, b"sync", later).unwrap().unwrap();
+        lane.sent(MOTION, sequence, false, later);
+        lane.incoming(&answer(sequence, 0, 1, b"view"), later)
+            .unwrap();
+        assert!(lane.take().is_empty());
     }
     #[test]
     fn loss_reordering_and_replay_cannot_replace_newer_complete_state() {
