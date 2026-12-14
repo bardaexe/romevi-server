@@ -165,23 +165,71 @@ The console says why, with the file and the line:
 
 ```text
 resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `server_scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists every resource with its reason. Some common ones:
 
 | Message | What to do |
 | --- | --- |
-| `manifest.lua line 4: \`client_scripts\` lists \`client/main.lua\`, but ROME VI resources have no client scripts: ...` | A FiveM resource. Port it, or add `legacy_client_scripts 'yes'` to its manifest for now. See [Porting](../developers/porting.md) |
 | `<name> is already running` | Use `ensure` or `restart` instead of `start` |
-| `<name> is not running (\`resources\` lists what runs)` | It was never started, or it failed: see `resources` |
+| ``<name> is not running (`resources` lists what runs)`` | It was never started, or it failed: see `resources` |
 | `<other> depends on <name>; stop it first` | Stop the dependant first, or restart the whole category |
-| `<name> depends on \`<missing>\`, which is not running; start it first` | Start the dependency first, or list it earlier in `server.cfg` |
-| `a script ran too long without returning (100,000 Lua instructions); move long work into CreateThread and Wait between steps` | A script does too much work at once. Tell its author |
+| ``<name> depends on `<missing>`, which is not running; start it first`` | Start the dependency first, or list it earlier in `server.cfg` |
+| `a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps` | A script does too much work at once. Tell its author |
 | `it used more than 16 MiB of memory; keep less in Lua tables` | A script keeps too much. Tell its author |
-| `a script called Wait outside CreateThread; only threads can wait` | A script bug. Tell its author |
+| `<call> waits, so it runs only in a thread: ...` | A script bug. Tell its author |
 
 Two folders with one name anywhere in `resources` are refused, naming both. Rename one.
+
+### The folder has no manifest.lua
+
+```text
+resource  error: spawn did not start: resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+```
+
+Every resource is a folder with a `manifest.lua`, and only that name is read. A folder without
+one is not a resource for this server. If you made the resource, add a `manifest.lua` (see
+[Resources](resources.md)). If someone else made it, it was not written for this
+server: ask its author for a version that is.
+
+### An unknown key in manifest.lua
+
+```text
+resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
+resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+```
+
+A manifest takes eight keys and no others; the message names the key and its line. A key
+that is not one of them is a typing mistake, or comes from a resource written for an older
+version of ROME VI, or not for ROME VI at all. You cannot make the server accept it: the resource
+must be updated by its author. If it is your own resource, fix the line; the developer guide's
+[The manifest](../developers/manifest.md) lists the keys.
+
+### A key that is no more
+
+For a key that this server once read, the message says what to write instead:
+
+```text
+manifest.lua:2: 'server_scripts' is now 'scripts'
+manifest.lua:1: 'server_script' is now 'script'
+manifest.lua:3: 'shared_scripts' is gone: list those scripts first in 'scripts'
+```
+
+The other keys that are no more say in the same way what took their place. A resource whose
+manifest has one was written for an older version of ROME VI, and its scripts most likely
+were too: its author must update it. Renaming the key fixes the manifest, not the scripts.
+
+### attempt to call a nil value
+
+```text
+resource  error: shops did not start: server.lua line 3: attempt to call a nil value (global '<name>')
+```
+
+The script calls a function that does not exist on this server. If the resource worked on an
+older version of ROME VI, it was written for its old scripting API, and its author must update
+it for this one: see [Updating](updating.md#this-version-has-a-new-scripting-api). If it is
+your own script, check the name against the reference; Lua names are case-sensitive.
 
 ## A resource stops working while the server runs
 
@@ -189,16 +237,24 @@ Errors that happen later (in an event, a command, a page callback) are logged un
 `script` topic with the resource's name:
 
 ```text
-12:31:07  script    error: shops/romevi:playerDied: shops/server.lua:88: attempt to compare nil with number
+12:31:07  script    error: shops/Player.OnDied: server.lua line 88: attempt to compare nil with number
 ```
 
+A resource written for an older version of ROME VI may start and then fail like this, with
+`attempt to call a nil value (global '<name>')` or `attempt to index a nil value`, the first
+time a player does something. Its author must update it; see
+[Updating](updating.md#this-version-has-a-new-scripting-api).
+
 Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
-event` to see every event the resources handle.
+hook` to see every hook the resources handle.
 
 ## A resource cannot run a command
 
+A resource that runs a server command without being allowed it gets a warning under the
+`command` topic. It names the resource and the command line, and ends with the line to add:
+
 ```text
-command   warning: admin-menu ran ExecuteCommand("kick 3"), refused: it is not allowed command.kick; server.cfg needs `add_ace resource.admin-menu command.kick allow`
+refused: it is not allowed command.kick; server.cfg needs `add_ace resource.admin-menu command.kick allow`
 ```
 
 Add the line it gives you to `permissions.cfg`. See

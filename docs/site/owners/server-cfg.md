@@ -8,9 +8,9 @@ section: Configuration
 
 # server.cfg, command by command
 
-`server.cfg` is the only place a ROME VI server is configured. One command per line, as on
-FiveM. There are no environment variables, no other settings files and no command-line
-options: if a server does something, a line in `server.cfg` (or a file it `exec`s) says so.
+`server.cfg` is the only place a ROME VI server is configured, one command per line. There
+are no environment variables, no other settings files and no command-line options: if a
+server does something, a line in `server.cfg` (or a file it `exec`s) says so.
 
 The console takes the same commands while the server runs. Some take effect at once; a few
 are read only at start, and the table for each topic says which.
@@ -66,7 +66,7 @@ The license key is never printed in the log. Any variable whose name contains `k
 | --- | --- | --- |
 | [`endpoint_add_tcp "ip:port"`](ref:command/endpoint_add_tcp) | Where the server listens for TCP. One only | restart |
 | [`endpoint_add_udp "ip:port"`](ref:command/endpoint_add_udp) | Where it listens for UDP (movement and the shared world). One only; optional | restart |
-| [`set directory_endpoint "ip:port"`](ref:setting/directory_endpoint) | A separate server directory to advertise to, besides the portal | restart |
+| [`set directory_endpoint "ip:port"`](ref:setting/directory_endpoint) | A server list to advertise to, besides the portal's | restart |
 
 ```cfg
 endpoint_add_tcp "0.0.0.0:46060"
@@ -243,7 +243,7 @@ resources. See [Resources](resources.md) and [Permissions](permissions.md).
 ## Variables for your resources
 
 Any other `set` line is a **variable** your resources read with
-[`GetConvar`](ref:function/GetConvar) and [`GetConvarInt`](ref:function/GetConvarInt):
+[`Server.GetSetting`](ref:function/Server.GetSetting):
 
 ```cfg
 set chat_max_length 200
@@ -251,8 +251,9 @@ set shop_currency "dollars"
 ```
 
 A name is up to 64 letters, digits, `_`, `-`, `.` or `:`; a value up to 1024 characters on
-one line; at most 256 variables. Values are never written to the log. The settings above
-(such as `population_crowd`) can be read the same way.
+one line; at most 256 variables. Values are never written to the log. The shared world's
+settings above (such as `population_crowd`) can be read the same way. Which variables a
+resource reads is up to its author.
 
 ## Lines that are gone
 

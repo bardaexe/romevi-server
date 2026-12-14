@@ -1,6 +1,6 @@
 ---
 title: Permissions (ACEs)
-description: Who may do what on your server, with FiveM's ACEs and principals, and worked examples.
+description: Who may do what on your server, with ACEs and principals, and worked examples.
 audience: owners
 order: 6
 section: Configuration
@@ -8,8 +8,8 @@ section: Configuration
 
 # Permissions (ACEs)
 
-ROME VI decides who may do what the way FiveM does: with **ACEs** and **principals**. If you
-have written a FiveM `permissions.cfg`, yours will look the same.
+ROME VI decides who may do what with **ACEs** (access control entries) and **principals**.
+They live in `permissions.cfg`, one line each.
 
 ## The four words
 
@@ -32,7 +32,7 @@ have written a FiveM `permissions.cfg`, yours will look the same.
 | `resource.<name>` | A resource |
 | `builtin.everyone` | Everyone |
 
-The two `identifier.` forms are what [`GetPlayerIdentifiers`](ref:function/GetPlayerIdentifiers)
+The two `identifier.` forms are what [`player:GetIdentifiers`](ref:method/Player:GetIdentifiers)
 returns, with `identifier.` in front. `players` on the console shows each player's portal
 account id.
 
@@ -122,20 +122,23 @@ add_principal identifier.account:9c41-0b... group.vip
 add_ace group.vip vehicle.spawn allow
 ```
 
-In the resource's server script:
+In the resource's `server.lua`:
 
 ```lua
-RegisterCommand('car', function(player, args)
-    if not IsPlayerAceAllowed(player, 'vehicle.spawn') then
+Command.Register('car', function(player)
+    if not player then return end
+    if not player:IsAllowed('vehicle.spawn') then
         return
     end
-    -- spawn the car here
-end, false)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    print('spawned vehicle ' .. vehicle.Id)
+end)
 ```
 
-[`IsPlayerAceAllowed`](ref:function/IsPlayerAceAllowed) answers for a player.
-[`IsPrincipalAceAllowed`](ref:function/IsPrincipalAceAllowed) answers for any principal, and
-[`IsAceAllowed`](ref:function/IsAceAllowed) for the resource itself.
+[`player:IsAllowed`](ref:method/Player:IsAllowed) answers for a player.
+[`Permission.IsAllowed`](ref:function/Permission.IsAllowed) answers for any principal, and
+[`Resource.IsAllowed`](ref:function/Resource.IsAllowed) for the resource itself. The developer
+guide's [Permissions](../developers/permissions.md) shows how scripts ask.
 
 ### 4. Turn a command off for everyone
 
@@ -151,8 +154,9 @@ can: it may always run everything.
 
 You cannot use ACEs to hand an unrestricted command to *some* players only: it runs for
 anyone unless denied, and a deny cannot be overridden. For that, the command must be
-restricted (`RegisterCommand(name, handler, true)` in its resource). A restricted command runs
-only for principals allowed `command.<name>`, which admins are by default:
+restricted by its resource (the option `restricted = true` of
+[`Command.Register`](ref:function/Command.Register)). A restricted command runs only for
+principals allowed `command.<name>`, which admins are by default:
 
 ```cfg
 add_ace group.mod command.tp allow
@@ -160,20 +164,22 @@ add_ace group.mod command.tp allow
 
 ### 5. Let a resource manage permissions
 
-Some resources add and remove ACEs themselves (ox_lib's `lib.addAce`, for one). A resource
-runs commands as `resource.<its name>`, so allow it the four permission commands:
+Some resources add and remove ACEs themselves, for example an admin menu that makes someone
+a VIP. A resource runs commands with [`Command.Run`](ref:function/Command.Run) as
+`resource.<its name>`, so allow it the four permission commands:
 
 ```cfg
-add_ace resource.ox_lib command.add_ace allow
-add_ace resource.ox_lib command.remove_ace allow
-add_ace resource.ox_lib command.add_principal allow
-add_ace resource.ox_lib command.remove_principal allow
+add_ace resource.admin-menu command.add_ace allow
+add_ace resource.admin-menu command.remove_ace allow
+add_ace resource.admin-menu command.add_principal allow
+add_ace resource.admin-menu command.remove_principal allow
 ```
 
-Without these, the console logs the refusal and the line to add:
+Without these, the console logs a warning under the `command` topic that names the resource
+and the command line, and ends with the line to add:
 
 ```text
-command   warning: ox_lib ran ExecuteCommand("add_ace group.vip vehicle.spawn allow"), refused: it is not allowed command.add_ace; server.cfg needs `add_ace resource.ox_lib command.add_ace allow`
+refused: it is not allowed command.add_ace; server.cfg needs `add_ace resource.admin-menu command.add_ace allow`
 ```
 
 ### 6. Let a resource stop and start other resources
@@ -190,8 +196,9 @@ add_ace resource.admin-menu command.restart allow
 
 ROME VI has **no chat of its own**. A player runs a command through a resource: usually a
 chat resource whose page sends what the player typed to its server script, which runs it as
-that player. The player's own ACEs then decide, exactly as if they had typed it on FiveM. A
-player who may not run a command gets `Command unavailable or not permitted.` back.
+that player with [`player:RunCommand`](ref:method/Player:RunCommand). The player's own ACEs
+then decide. A player who may not run a command gets `Command unavailable or not permitted.`
+back.
 
 ## Looking at what is set
 

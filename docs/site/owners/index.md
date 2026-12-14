@@ -1,6 +1,6 @@
 ---
 title: What ROME VI is
-description: How a ROME VI server works, and how its model differs from FiveM's.
+description: How a ROME VI server works, what it needs, and where its data lives.
 audience: owners
 order: 1
 section: Getting started
@@ -40,27 +40,23 @@ out its orders.**
 - Players' games do the physics. Each game simulates its own player, the car its player
   drives, and whatever else the server gives it. The other games show copies.
 
-This is why ROME VI has **no client scripts**. On FiveM a resource is two programs: a client
-script inside every player's game, and a server script. Anything in the client script can be
-read and changed by the player. On ROME VI that half does not exist, so there is nothing in a
-player's game for a cheater to change.
+A resource's scripts never leave the server, so a player cannot read or change them.
 
-## How it differs from FiveM
+## A server at a glance
 
-| On FiveM | On ROME VI |
+| What | How it is on ROME VI |
 | --- | --- |
-| Resources have client and server scripts | Resources have server scripts only. A legacy mode runs FiveM client scripts while you port them |
-| `fxmanifest.lua` | `manifest.lua`, with the same words |
-| Lua, JavaScript, C# | Lua 5.4 only |
-| A client script calls game natives | The server script runs natives in a player's game: `InvokeNative(player, ...)` |
-| Client scripts own the entities they create | The server owns every shared entity |
-| NUI pages talk to the client script | NUI pages talk to the **server** script |
-| oxmysql and a MySQL server | A built-in SQLite database, with oxmysql's `MySQL.query` and friends |
-| Streamed maps, cars, clothes, loading screens | Not available: resources stream no game assets |
-| Steam, Rockstar or Discord identifiers | One identity: the player's ROME VI portal account |
-| A built-in chat resource is usual | No chat at all until you add one |
-| `server.cfg`, `ensure`, `[category]` folders, ACEs | The same, and they work the same way |
-| Server key from Cfx.re Keymaster | License key from the ROME VI portal |
+| Resources | Folders of Lua 5.4 scripts, each with a `manifest.lua`; see [Resources](resources.md) |
+| Where scripts run | On the server only |
+| What players' games get | A resource's page (HTML, CSS, JavaScript, images), and the short in-game functions the server runs in their game |
+| Entities | The server owns every shared vehicle, ped and object |
+| Pages | A page talks to its resource's script on the server |
+| Data | A built-in SQLite database; no database server to set up |
+| Game assets | Resources stream no game assets: no maps, cars, clothes or loading screens |
+| Players' identity | One identity: the player's ROME VI portal account |
+| Chat | None until you add a chat resource |
+| Configuration | `server.cfg`, with `ensure` lines, `[category]` folders and ACE permissions |
+| Server key | A license key from the ROME VI portal |
 
 ## Where your data lives
 

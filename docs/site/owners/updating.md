@@ -27,8 +27,33 @@ Server builds are published on the **release** channel.
 Your `server.cfg`, `permissions.cfg`, `resources` and `db` stay as they are. No database
 reset is needed between builds unless a build's notes say otherwise.
 
-The package also carries new example resources and documentation. Copy those over if you
-want them; nothing makes you.
+The package also carries new example resources. Copy those over if you want them; nothing
+makes you.
+
+## This version has a new scripting API
+
+This version of ROME VI has a new scripting API: the way resources are written changed
+completely. Resources written for the old one must be updated by their authors. You cannot
+fix them with a setting, and the server does not run them as they are.
+
+Such a resource either does not start, or starts and stops with errors. The console reports
+it under the `resource` and `script` topics, with the file and line:
+
+- In its manifest: `manifest.lua:<line>: unknown key '<key>'`, or a key that is no more
+  naming what took its place, such as `manifest.lua:2: 'server_scripts' is now 'scripts'`.
+- In its scripts: `attempt to call a nil value (global '<name>')`, when it starts or the
+  first time a player does something that runs the old code.
+
+`resources` on the console lists every resource that did not start, with its reason.
+[Troubleshooting](troubleshooting.md#a-resource-does-not-start) explains each message.
+
+Before you update a server that runs resources you did not write, ask their authors for
+versions written for this API. Keep the old server build and its `resources` folder until
+they are ready.
+
+This version's session protocol is 16 (see below): players need this version's game client
+to join, and a server of this version does not talk to older clients, nor this version's
+clients to older servers.
 
 ## Players' game builds and channels
 
@@ -46,7 +71,7 @@ Game builds are numbered too ("Build 12" on the Downloads page).
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 15. A game of another protocol,
+conversation between them. This server build speaks protocol 16. A game of another protocol,
 older or newer, is refused when it joins, and the player is told the protocol does not match.
 
 In practice:

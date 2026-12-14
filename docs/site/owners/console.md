@@ -19,7 +19,8 @@ romevi › status
 ```
 
 A line is the time, the topic, then the message. Errors start with `error:`, warnings with
-`warning:`. A resource's own `print` shows under the `script` topic as `<resource> · <text>`.
+`warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
+`<resource> · <text>`.
 
 ## Keys
 
@@ -44,16 +45,29 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
-| `resources` | Every resource: running, stopped, or why it failed |
-| `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | [Resources](resources.md) |
 | `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | Show or change these settings live |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
 | `clear`, `quit` | Clear the screen; stop the server |
 
-Resources add their own commands. They show in `help` and complete with Tab like the
-built-in ones.
+## Resource commands
+
+Each takes a resource's name or a `[category]`. See [Resources](resources.md).
+
+| Command | What it does |
+| --- | --- |
+| [`ensure <resource>`](ref:command/ensure) | Start a resource (or a `[category]`), or restart it when it runs |
+| [`start <resource>`](ref:command/start) | Start a resource, or every resource in a `[category]`, from its files; refused if it already runs |
+| [`stop <resource>`](ref:command/stop) | Stop a resource, or every resource in a `[category]` |
+| [`restart <resource>`](ref:command/restart) | Stop a resource (or a `[category]`) and start it again from its files |
+| [`refresh`](ref:command/refresh) | Restart every resource from its files |
+| [`resources`](ref:command/resources) (`res`) | Every resource, running or not, and why one failed |
+
+Resources add their own commands with [`Command.Register`](ref:function/Command.Register).
+They show in `help` with the arguments and `--options` their resource describes, and
+complete with Tab like the built-in ones. A resource's own `set` variables are read by its
+scripts with [`Server.GetSetting`](ref:function/Server.GetSetting).
 
 ## How much the log shows
 

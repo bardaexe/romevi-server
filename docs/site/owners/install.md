@@ -26,11 +26,12 @@ The folder then holds:
 | --- | --- |
 | `romevi-server.exe` (Windows) or `romevi-server` (Linux) | The server program |
 | `server.cfg.example`, `permissions.cfg.example` | Starter configuration |
-| `README.md` | The full hosting reference |
-| `docs/PORTING.md` | How to port a FiveM resource |
 | `natives/` | The list of the game's natives |
-| `tools/convert-fivem.py` | Writes a `manifest.lua` from a FiveM `fxmanifest.lua` |
 | `resources/[examples]/` | Example resources, not started unless you ask for them |
+
+The package also holds a few notes for offline reading. These pages say everything you need:
+[server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and
+[The console](console.md).
 
 On Linux, make the program executable:
 

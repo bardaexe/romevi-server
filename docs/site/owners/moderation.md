@@ -61,16 +61,22 @@ A few safety rules are built in:
 
 ROME VI has no chat of its own, so players cannot type `/kick` until a resource lets them. A
 chat resource's page sends what the player typed to its server script, which runs it as that
-player:
+player with [`player:RunCommand`](ref:method/Player:RunCommand):
 
 ```lua
-ExecuteCommand('/kick 3 spamming', player)
+Nui.OnCallback('command', function(player, data)
+    player:RunCommand(data.line)
+end)
+
+Command.OnReply(function(player, text)
+    Nui.Send(player, { reply = text })
+end)
 ```
 
 The player's ACEs decide whether it runs. The server's answer (the result, or that the
-command was refused) comes back to the resources as the event
-[`romevi:commandReply`](ref:event/romevi:commandReply), for the chat to show. The developer
-guide's [Commands](../developers/commands.md) has a full example.
+command was refused) comes back to the resources through
+[`Command.OnReply`](ref:hook/Command.OnReply), for the chat to show. The developer guide's
+[Commands](../developers/commands.md) has a full example.
 
 ## What a ban keeps and what it does not
 

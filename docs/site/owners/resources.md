@@ -1,6 +1,6 @@
 ---
 title: Resources
-description: Where resources live, category folders, and the ensure, start, stop, restart, refresh and exec commands.
+description: What a resource is, its manifest.lua, category folders, starting and stopping, dependencies, and what players download.
 audience: owners
 order: 4
 section: Configuration
@@ -8,11 +8,11 @@ section: Configuration
 
 # Resources
 
-A **resource** is a folder of Lua scripts (and sometimes a web page) that adds something to
+A **resource** is a folder of Lua scripts, and sometimes a web page, that adds something to
 your server: a chat, spawn points, a job, a game mode. The server itself does almost nothing
-without them. This page shows where they go and how to start and stop them.
+without them. This page shows what a resource is, where it goes, and how to start and stop it.
 
-## Where resources go
+## What a resource is
 
 Resources live in the `resources` folder beside `server.cfg`. Each resource is a folder with a
 `manifest.lua` in it:
@@ -28,12 +28,52 @@ resources/
     server.lua
 ```
 
-A resource is named after its folder: the folder `chat` is the resource `chat`.
+- A resource is named after its folder: the folder `chat` is the resource `chat`.
+- Its scripts run on the server, and only there.
+- It may have a page: HTML, CSS and JavaScript drawn over each player's game, such as a HUD,
+  a menu or a chat box.
+
+## manifest.lua
+
+Every resource has a `manifest.lua`, and only a file of that name is a manifest. It says what
+the resource is made of:
+
+```lua
+description 'Spawn points for free roam'
+author 'Ana'
+version '1.0.0'
+
+scripts { 'server.lua' }
+dependency 'chat'
+```
+
+A folder without one is not started, and the console says so:
+
+```text
+resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+```
+
+The manifest takes eight keys, and no others:
+
+| Key | What it says |
+| --- | --- |
+| [`scripts`](ref:manifest/scripts) (`script`) | The resource's scripts, run on the server in this order when it starts |
+| [`files`](ref:manifest/files) (`file`) | Its other files: data its scripts read, and its page's files |
+| [`dependencies`](ref:manifest/dependencies) (`dependency`) | Resources that must start before it |
+| [`ui_page`](ref:manifest/ui_page) | Its page, drawn over each player's game |
+| [`ui_sites`](ref:manifest/ui_sites) (`ui_site`) | The sites on the web its page may reach; none by default |
+| [`description`](ref:manifest/description) | What it is; `resources` on the console shows it |
+| [`author`](ref:manifest/author) | Who made it |
+| [`version`](ref:manifest/version) | Its version |
+
+Any other key stops the resource from starting, and the message names the key and its line.
+Writing manifests is the resource author's job; the developer guide's
+[The manifest](../developers/manifest.md) has every detail.
 
 ## Category folders
 
-As on FiveM, you can group resources in **category folders**. A folder whose name is in
-square brackets is not a resource; it holds resources. Categories can hold categories.
+You can group resources in **category folders**. A folder whose name is in square brackets is
+not a resource; it holds resources. Categories can hold categories.
 
 ```text
 resources/
@@ -70,7 +110,7 @@ ensure nui-demo
 ```
 
 `server.cfg` is the only start list. A server with no `ensure` lines starts with no
-resources.
+resources. A server runs at most 64 resources.
 
 ## The resource commands
 
@@ -78,11 +118,11 @@ These work on the console while the server runs. Each takes a resource or a `[ca
 
 | Command | What it does |
 | --- | --- |
-| [`ensure name`](ref:command/ensure) | Start it, or restart it if it runs |
+| [`ensure name`](ref:command/ensure) | Start it; if it already runs, restart it from its files |
 | [`start name`](ref:command/start) | Start it. Refused if it already runs |
 | [`stop name`](ref:command/stop) | Stop it. Refused while another running resource depends on it |
-| [`restart name`](ref:command/restart) | Stop it, then start it from its files |
-| [`refresh`](ref:command/refresh) | Look for new and changed resource folders, and restart every running resource from its files |
+| [`restart name`](ref:command/restart) | Stop it, then start it again from its files |
+| [`refresh`](ref:command/refresh) | Restart every running resource from its files |
 | [`resources`](ref:command/resources) | List every resource: running, stopped, or why it failed |
 | [`exec file.cfg`](ref:command/exec) | Run a .cfg file's lines as console commands |
 
@@ -90,11 +130,12 @@ A few things to know:
 
 - New folders are found without a restart: `ensure newthing` works as soon as the folder
   is there. **Tab** on the console completes resource and category names.
-- `refresh` is stronger than FiveM's: it restarts every running resource, not only new ones.
 - `stop [gameplay]` stops dependants first. A resource that another running resource still
   needs keeps running, and the console says so.
 - Stopping a resource takes away what it made in the world (its vehicles, peds and objects),
-  except what it chose to keep.
+  except what it chose to keep with
+  [`entity:SetLifetime`](ref:method/Entity:SetLifetime).
+- Players stay on the server while resources stop and start.
 
 ### Example: update a resource while the server runs
 
@@ -107,6 +148,32 @@ romevi › ensure shops
 The resource stops, reloads from its files and starts. If another running resource depends
 on `shops`, the console refuses with `<that resource> depends on shops; stop it first`. Stop
 that one first, or restart the whole category with `ensure [gameplay]`.
+
+## Dependencies
+
+A resource lists the resources it needs with `dependencies` in its manifest.
+
+- At boot, a resource's dependencies start before it, even ones `server.cfg` does not list.
+- If a dependency does not load or start, the resource that needs it does not start either,
+  and the console says which one failed and why.
+- On the console, `start` refuses a resource whose dependency is not running:
+  ``<name> depends on `<missing>`, which is not running; start it first``. Start the dependency
+  first.
+- Two resources that depend on each other, directly or through others, are refused with
+  `its dependencies go round in a cycle (...)`.
+
+## What players download
+
+Players' games download a resource's **page** only: the `ui_page` and the files it lists for
+the page (HTML, CSS, JavaScript, images, fonts).
+
+- A resource's scripts and its `manifest.lua` stay on the server. They are never sent to a
+  player.
+- A resource can also run a short **in-game function** in a player's game. Only that
+  function's text is sent, when the server runs it.
+- A page's file can be at most 16 MiB, and a page at most 64 MiB and 2048 files. All pages
+  together can be at most 256 MiB.
+- Players are never sent a resource that is not running.
 
 ## exec: more .cfg files
 
@@ -136,24 +203,24 @@ ensure [gameplay]
 ## When a resource fails
 
 A broken resource never stops the server. It is reported on the console and left out; the
-others start normally. Players are never sent a resource that is not running. The report
-says what is wrong, in which file and on which line:
+others start normally. The report says what is wrong, in which file and on which line:
 
 ```text
-resource  error: chat did not start: manifest.lua line 9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
 resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `server_scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason. Send that line to the
-resource's author if you did not write it.
+resource's author if you did not write it. [Troubleshooting](troubleshooting.md#a-resource-does-not-start)
+lists the common ones.
 
 ## Resources from the portal
 
 On the portal you can upload resources as **assets** and assign them to your server (Assets,
 then the asset's page). When the server starts, it downloads each assigned asset, checks it
-against its SHA-256, and keeps it in memory only. Start one by its asset name like any
-resource:
+against its SHA-256, and keeps it in memory only. An asset is a resource like any other, with
+its own `manifest.lua`. Start one by its asset name:
 
 ```cfg
 ensure my-asset
@@ -161,17 +228,11 @@ ensure my-asset
 
 A new version of an asset loads at the next server start.
 
-## FiveM resources
-
-A FiveM resource does not run as it is. ROME VI reads `manifest.lua`, not `fxmanifest.lua`,
-and has no client scripts. A FiveM resource dropped into `resources` is left out with a
-message saying why. Ask its author for a ROME VI version, or port it: the developer guide's
-[Porting from FiveM](../developers/porting.md) shows how.
-
 ## Where resources keep data
 
-Resources save into `db/framework.sqlite` (SQLite). There is no MySQL server to set up:
-ROME VI has oxmysql's functions built in, on SQLite.
+Resources save into `db/framework.sqlite` (SQLite), with small values kept by name or with SQL.
+There is no database server to set up. Back it up with the rest of the `db` folder; see
+[Install](install.md#back-up).
 
 ## Next
 

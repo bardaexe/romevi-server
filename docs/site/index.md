@@ -13,24 +13,23 @@ their own copy of the game, install ROME VI's launcher, and join servers that ot
 run. Each server has one mode, free roam, and its owner decides what happens there by adding
 **resources**: small programs written in Lua.
 
-If you know FiveM, much of this will feel familiar: `server.cfg`, `ensure`, resources in
-`[category]` folders, ACE permissions, NUI pages. The big difference is where the scripts run.
-On ROME VI a resource runs **on the server only**. There are no client scripts. The server
-owns the world, and it tells each player's game what to do.
+A resource's scripts run **on the server only**. The server owns the world, and it tells each
+player's game what to do. What a resource needs in a player's game it sends there: a page drawn
+over the game, or a short in-game function the server runs in that game.
 
 ## Pick your guide
 
 | You want to | Start here |
 | --- | --- |
 | Run a server for your community | [What ROME VI is, for server owners](owners/index.md) |
-| Write resources, or port them from FiveM | [Your first resource](developers/first-resource.md) |
+| Write resources | [Your first resource](developers/first-resource.md) |
 | Play on ROME VI servers | [Getting started as a player](players/index.md) |
 
 ## The reference
 
-Every Lua function, event, game native, `server.cfg` command and manifest key has its own
-entry in the reference. The guides link to it like this:
-[`SpawnPlayer`](ref:function/SpawnPlayer). The guides explain how things fit together; the
+Every class and its members, hook, game native, `server.cfg` command and manifest key has its
+own entry in the reference. The guides link to it like this:
+[`player:Spawn`](ref:method/Player:Spawn). The guides explain how things fit together; the
 reference lists every parameter.
 
 ## What is not finished

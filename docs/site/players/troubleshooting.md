@@ -69,7 +69,8 @@ Things that differ under Proton or Wine:
 - **The game's ROME VI log**: `framework.log`, in the build's folder under
   `framework\home\`. Open the build's folder with ⋮ › **Show in folder**.
 
-Server staff may ask for `framework.log` when a server's page or script misbehaves in your game.
+Server staff may ask for `framework.log` when a server's page or in-game function misbehaves in
+your game.
 
 ## Send a problem report
 
