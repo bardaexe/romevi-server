@@ -42,6 +42,8 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// - `JOIN 16 guest <name> <key>`, answered `JOINED <id> <token>`; `RESUME 16
 ///   <token>` takes the same seat back after a dropped connection.
 /// - `POLL`, answered with `STATE`: the roster (who is on the server, by id and name).
+/// - `KEEPALIVE`, answered `OK`, every 2 seconds: the server ends a connection quiet for 5, and
+///   while `SYNC` goes over UDP nothing else may use this one that long.
 /// - `SYNC <length>` and that many bytes ([`state::Sync`]: the game's own player's state and the
 ///   entities it simulates), answered `VIEW <length>` and its bytes ([`state::View`]: the
 ///   players and entities near it). Over UDP
@@ -133,6 +135,9 @@ pub const FREE_ROAM_WITHIN: Duration = Duration::from_secs(300);
 pub const FREE_ROAM: &str = "free-roam";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const FRAME_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often a game whose connection is otherwise quiet says it is there
+/// ([`Connection::keep_alive`]): well inside [`FRAME_TIMEOUT`].
+pub const KEEPALIVE_EVERY: Duration = Duration::from_secs(2);
 
 /// The only game mode: the word `STATE`, the server list and the portal use.
 pub const MODE: &str = "free-roam";
@@ -694,6 +699,14 @@ impl Connection {
     /// Report that the title is in the world of `world_epoch` in free roam: the
     /// game's story is ended. Until it has, the server sends this client no
     /// other player's motion and ignores its own.
+    /// Tell the server this game is still there. The server ends a connection that stays
+    /// quiet for a frame's time ([`FRAME_TIMEOUT`]); while the players' state goes over UDP,
+    /// nothing else may use this one for longer, so call it every [`KEEPALIVE_EVERY`].
+    pub fn keep_alive(&mut self) -> Result<(), Error> {
+        self.wire.write("KEEPALIVE")?;
+        self.acknowledged()
+    }
+
     pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
         self.wire
             .write(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;

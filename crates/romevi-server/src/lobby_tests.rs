@@ -138,6 +138,23 @@ fn the_server_fills_to_its_capacity() {
 }
 
 #[test]
+fn a_keepalive_is_answered_and_changes_nothing() {
+    // Given: a member whose players' state goes over UDP, so nothing else uses its connection.
+    let server = bind(2);
+    let lobby = &server.shared;
+    let member = join(lobby, &format!("JOIN {VERSION} guest a -")).expect("a");
+    let before = lobby.state(None).expect("before");
+    // When: the game says it is there. Then: the server answers OK, and the world is as it was.
+    assert_eq!(
+        lobby.request(&member, "KEEPALIVE").expect("keepalive"),
+        "OK"
+    );
+    assert_eq!(lobby.state(None).expect("after"), before);
+    // A keepalive with fields is not one.
+    assert!(lobby.request(&member, "KEEPALIVE now").is_err());
+}
+
+#[test]
 fn a_seat_survives_a_dropped_connection_for_the_grace_time() {
     // Given: two members.
     let server = bind(4);

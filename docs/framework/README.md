@@ -41,7 +41,9 @@ Two connections carry a session (protocol 15, `romevi-session/src/lib.rs`). On t
 session thread asks and the server answers: every 50 ms it sends the player's state (`SYNC`, over
 UDP when the server offers it) and gets back the players near them (`VIEW`, see [Other
 players](#other-players)); it also reads the roster (`POLL`), and sends the framework's events,
-packets and page downloads. On the second, the push stream (`LISTEN`, opened right after the join
+packets and page downloads. The server ends this connection when nothing arrives on it for 5
+seconds; while `SYNC` goes over UDP, the session sends `KEEPALIVE` every 2 seconds so it never goes
+that quiet. On the second, the push stream (`LISTEN`, opened right after the join
 and again after the seat is taken back), the server sends the player what it has for it the
 moment it has it: the framework's events (`EVENTS`) and packets (`DATA`), and `PING` every 2
 seconds when there is nothing else. Between two synchronisations the session thread waits on that

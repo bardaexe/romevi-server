@@ -1165,6 +1165,9 @@ impl Shared {
                 .map(|port| format!("DATAGRAM {} {port}", romevi_session::datagram::FORMAT))
                 .ok_or(Error::Resource),
             Some("POLL") if fields.next().is_none() => self.state(Some(member.id)),
+            // Nothing to do: the game says it is there while its players' state goes over UDP
+            // and nothing else uses this connection (a connection quiet for a frame's time ends).
+            Some("KEEPALIVE") if fields.next().is_none() => Ok("OK".into()),
             Some("LOADED") => {
                 let epoch: u64 = parse_field(fields.next())?;
                 // Only a game that ended its own story enters the world: every

@@ -333,6 +333,8 @@ impl Session {
         let mut listened: Option<Instant> = None;
         // The roster's revision as last read, and when.
         let mut roster: (u64, Option<Instant>) = (0, None);
+        // When this game last told the server it is there (the connection ends when quiet).
+        let mut kept_alive = Instant::now();
         // Over UDP when the server offers it; TCP otherwise.
         if let Err(error) = connection.enable_datagrams() {
             tracing::info!("players' state goes over TCP: {error}");
@@ -398,6 +400,15 @@ impl Session {
                         Err(error) => tracing::warn!("pages (NUI): {error}"),
                     }
                     turn(connection, &[], self.shown_at())?;
+                    if kept_alive.elapsed() >= romevi_session::KEEPALIVE_EVERY {
+                        kept_alive = Instant::now();
+                        match connection.keep_alive() {
+                            Ok(()) => {}
+                            Err(error) if final_error(&error) => return Err(error.to_string()),
+                            // The next synchronisation finds out whether the connection is gone.
+                            Err(error) => tracing::warn!("keeping the connection: {error}"),
+                        }
+                    }
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
