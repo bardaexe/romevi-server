@@ -1,26 +1,35 @@
 ---
 title: Explosions, projectiles and fire
-description: How the server judges blasts, launches and fires, the damage table, and the rules a resource sets.
+description: How the server decides blasts, launches and fires, the damage table, and World's rules, functions and hooks.
 audience: developers
-order: 14
+order: 21
 section: The shared world
 ---
 
 # Explosions, projectiles and fire
 
-The server decides these too. The game where something explodes, where a player launches a
-rocket or throws a grenade, or where a fire starts, reports it. The server checks it, applies
-your rules, and orders every other game in range to show it: explosions within 400 m,
-projectiles to the games near their path, fires within 250 m.
+The server decides these too. The game where something explodes, where a player launches a rocket
+or throws a grenade, or where a fire starts, reports it. The server checks it, applies your rules,
+computes the damage to players, and orders every other game in range to show it: explosions within
+400 m, projectiles to the games near their path, fires within 250 m. [`World`](ref:class/World)
+holds the rules, makes explosions and fires of your own, and tells you what the server took.
 
-A game reports only with its engine hooks on (see [Fights](fights.md#game-hooks-who-can-hurt-whom)).
-None of this has been tried in the game yet.
+A game reports only with its engine hooks on (see
+[Fights and damage](fights.md#engine-hooks-who-can-hurt-whom)). None of this has been tried in the
+game yet.
 
 ## What the server checks
 
-The player is in the world, the place is near them, a detonation is no farther from its launch
-than the projectile could fly, and a game reports at most 20 a second. A refused report is shown
-only in the game that made it, and hurts nobody.
+The player is in the world, the place is near them, a detonation is no farther from its launch than
+the projectile could fly, and a game reports at most 20 a second. A refused report is shown only in
+the game that made it, and hurts nobody.
+
+## Explosion types
+
+An explosion type is the game's number for it, 0 to 1023. The server's damage table numbers the
+types 0 to 35: 0 grenade, 1 grenade launcher, 2 sticky bomb, 3 molotov, 4 rocket, 5 tank shell,
+7 car, 9 petrol pump, 21 tear gas, 23 gas canister, among others. **This build of the game's own
+list has not been checked yet**, so these numbers may change.
 
 ## Damage, from distance
 
@@ -29,12 +38,12 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 
 | Type | Full damage | Within | Nothing past |
 | --- | --- | --- | --- |
-| Grenade | 100 | 2 m | 8 m |
-| Rocket | 100 | 3 m | 10 m |
-| Car | 80 | 2.5 m | 9 m |
-| Molotov | 15 | 1 m | 4 m |
+| Grenade (0) | 100 | 2 m | 8 m |
+| Rocket (4) | 100 | 3 m | 10 m |
+| Car (7) | 80 | 2.5 m | 9 m |
+| Molotov (3) | 15 | 1 m | 4 m |
 | Smoke, flare, extinguisher | 0 | | |
-| Any other | 50 | 2 m | 8 m |
+| A type the table does not know | 50 | 2 m | 8 m |
 
 - Distances are judged where each player was when the reporting game saw it. **Walls do not
   count**: a player behind cover near a blast is still hurt.
@@ -42,58 +51,113 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
   second.
 - The player whose grenade, rocket or fire it was is blamed. Nobody is blamed for a car or a gas
   pump going off by itself.
-- Safe zones protect the players in them. With friendly fire off, teammates spare each other,
-  but a player's own grenade still hurts them.
-- Damage arrives as [`romevi:playerDamaged`](ref:event/romevi:playerDamaged) with `cause`
-  `'explosion'` or `'fire'`. It names no bone: `bone` is `0` and `part` is `nil`.
-
-The types are numbered as GTA V's `explosionType` was (0 grenade, 1 grenade launcher, 2 sticky
-bomb, 3 molotov, 4 rocket, 5 tank shell, 7 car, 9 petrol pump, 21 tear gas, 23 gas canister).
-**GTA VI's own list has not been checked yet**, so these numbers may change.
+- Safe zones ([`Fight.AddSafeZone`](ref:function/Fight.AddSafeZone)) protect the players in them.
+  With friendly fire off, teammates spare each other, but a player's own grenade still hurts them.
+- The damage arrives as [`Player.OnDamaged`](ref:hook/Player.OnDamaged) with `cause`
+  `'explosion'` or `'fire'`. It names no bone: `bone` is `0` and `part` is nil.
 
 ## Your rules
 
 | Function | What it does |
 | --- | --- |
-| [`SetExplosionAllowed(type, allowed)`](ref:function/SetExplosionAllowed) | A type allowed or not; `'all'` for every type |
-| [`SetExplosionDamage(type, points, radius)`](ref:function/SetExplosionDamage) | Damage at the centre (0 to 1000) and the outer radius (0.5 to 100 m, `nil` keeps the table's). `nil` points goes back to the table |
-| [`SetProjectileAllowed(weapon, allowed)`](ref:function/SetProjectileAllowed) | A launcher or thrown weapon (key, `WEAPONSPEC_` name or `'all'`) |
-| [`SetFireAllowed(allowed)`](ref:function/SetFireAllowed) | Fires players' games start, and their word that their player burns |
-| [`AddNoBlastZone(name, x, y, z, radius)`](ref:function/AddNoBlastZone), [`RemoveNoBlastZone(name)`](ref:function/RemoveNoBlastZone) | A circle on the ground where no explosion, launch or fire is taken |
-| [`AddExplosion(x, y, z, type, scale, owner)`](ref:function/AddExplosion) | An explosion of the server's (scale 0 to 4, 1 by default); `owner` is the player blamed |
-| [`StartFire(x, y, z, owner)`](ref:function/StartFire) | A fire on the ground |
-| [`SetPlayerOnFire(player, owner)`](ref:function/SetPlayerOnFire) | Sets a player alight |
+| [`World.SetExplosionAllowed(type, allowed)`](ref:function/World.SetExplosionAllowed) | Whether players' games may cause an explosion type; `'all'` for every type (each type's own setting is forgotten). |
+| [`World.SetExplosionDamage(type, damage?, radius?)`](ref:function/World.SetExplosionDamage) | A type's damage at its centre, 0 to 1000 points, and the radius where it falls to nothing, 0.5 to 100 m. nil damage goes back to the table. |
+| [`World.SetProjectileAllowed(weapon, allowed)`](ref:function/World.SetProjectileAllowed) | Whether a launcher or thrown weapon's rockets or grenades may be launched: its `WEAPONSPEC_` name, its hash, or `'all'`. |
+| [`World.SetFireAllowed(allowed)`](ref:function/World.SetFireAllowed) | Whether players' games may start fires, and their word that their player burns. |
+| [`World.AddNoBlastZone(name, position, radius)`](ref:function/World.AddNoBlastZone) | A circle on the ground around the position, at any height, where no explosion, launch or fire is taken. A name of 1 to 64 bytes; a radius up to 10000 m. The same name again moves it. |
+| [`World.RemoveNoBlastZone(name)`](ref:function/World.RemoveNoBlastZone) | Removes a zone this resource added; `false` when it had none of that name. |
 
 ```lua
--- Keep the spawn clean, weaken grenades, no tear gas, and a rocket in the middle now and then.
-AddNoBlastZone('spawn', -1020.0, -2730.0, 20.0, 20.0)
-SetExplosionDamage(0, 60, 6.0)        -- grenade
-SetExplosionAllowed(21, false)        -- tear gas
+local grenade = 0
+local tearGas = 21
 
-CreateThread(function()
-    while true do
-        Wait(120000)
-        AddExplosion(-990.0, -2700.0, 20.0, 4)   -- rocket, nobody's
+World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 20.0)
+World.SetExplosionDamage(grenade, 60, 6.0)
+World.SetExplosionAllowed(tearGas, false)
+```
+
+The rules a resource set go when it stops.
+
+## Explosions and fires of your own
+
+| Function | What it does |
+| --- | --- |
+| [`World.CreateExplosion(position, type, options?)`](ref:function/World.CreateExplosion) | An explosion of one of the game's types, shown in every game in range. [`options`](ref:shape/ExplosionOptions) is `{ scale, owner }`: a scale of 0 to 4 (1 when left out), and the player blamed for its damage. |
+| [`World.StartFire(position, owner?)`](ref:function/World.StartFire) | A fire on the ground; `owner` is the player blamed. |
+| [`player:SetOnFire(owner?)`](ref:method/Player:SetOnFire) | Sets a player alight. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned), [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
+
+Their damage is computed as any other's. An explosion or a fire of a resource goes off in the
+[routing bucket](routing-buckets.md) of its owner, and in bucket 0 when it has none.
+
+```lua
+local rocket = 4
+
+Timer.Every(120000, function()
+    World.CreateExplosion(Vector3(-990.0, -2700.0, 20.0), rocket, { scale = 1.5 })
+end)
+```
+
+```lua
+Command.Register('ignite', function(admin, args)
+    local ok, reason = args[1]:SetOnFire(admin)
+    print('Set alight:', ok, reason)
+end, { restricted = true, params = { { name = 'target', type = 'player' } } })
+```
+
+## What you hear
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| [`World.OnExplosion`](ref:hook/World.OnExplosion) | `fn(explosion)` | The server took an explosion: a game reported it, or a resource made one. |
+| [`World.OnProjectile`](ref:hook/World.OnProjectile) | `fn(player, projectile)` | A player launched a rocket or threw a grenade, and the server took it. |
+| [`World.OnFire`](ref:hook/World.OnFire) | `fn(fire)` | The server took a fire: on the ground, on a player, or on a shared vehicle. |
+
+A [`WorldExplosion`](ref:shape/WorldExplosion) has `type`, `position`, `scale`, `owner` (the player
+blamed), `weapon` (0 for none), `projectile` (true when a rocket or a grenade detonated), `vehicle`
+(the shared vehicle that exploded, if it was one) and `reporter` (the player whose game reported
+it; nil when a resource made it).
+
+A [`WorldProjectile`](ref:shape/WorldProjectile) has `id` (the server's number for this launch),
+`weapon`, `position` (where it left) and `velocity` (in metres per second).
+
+A [`WorldFire`](ref:shape/WorldFire) has `position`, `owner`, `player` (the player set alight; nil
+for a fire on the ground), `vehicle` (the shared vehicle set alight, if one was), `weapon` and
+`reporter`.
+
+```lua
+World.OnExplosion(function(explosion)
+    if explosion.reporter then
+        print(explosion.reporter.Name, 'reported type', explosion.type, 'at', explosion.position)
     end
 end)
 ```
 
-## Events
+```lua
+World.OnProjectile(function(player, projectile)
+    print(player.Name, 'launched', projectile.id, 'at', projectile.velocity:Length(), 'm/s')
+end)
+```
 
-`source` is the player whose game reported it, `0` for the server's own.
-
-| Event | Data |
-| --- | --- |
-| [`romevi:explosion`](ref:event/romevi:explosion) | `{type, x, y, z, scale, owner, weapon, projectile, vehicle}`; `projectile` is true for a launch's detonation |
-| [`romevi:projectile`](ref:event/romevi:projectile) | `{id, weapon, x, y, z, vx, vy, vz}`: the launch, its place and velocity |
-| [`romevi:fire`](ref:event/romevi:fire) | `{x, y, z, owner, player, vehicle, weapon}`; `player` is the player set alight, `nil` for a fire on the ground |
+```lua
+World.OnFire(function(fire)
+    if fire.player then
+        print(fire.player.Name, 'is on fire')
+    end
+end)
+```
 
 ## Shared vehicles
 
-Only the game that simulates a shared vehicle may report its explosion or fire. Its explosion
-makes it a wreck, and resources hear [`romevi:vehicleDestroyed`](ref:event/romevi:vehicleDestroyed).
+Only the game that simulates a shared vehicle may report its explosion or fire. Its explosion makes
+it a wreck: `World.OnExplosion` hears it with `vehicle` set, and
+[`Vehicle.OnDestroyed`](ref:hook/Vehicle.OnDestroyed) follows. See [Vehicles](vehicles.md).
+
+## Routing buckets
+
+An explosion, a launch or a fire reaches only the [routing bucket](routing-buckets.md) it happens
+in: a game's in its player's bucket, a resource's in its owner's.
 
 ## A complete example
 
-The `arena` example keeps its spawns free of blasts, weakens grenades, forbids tear gas, and
-drops a rocket in the middle every two minutes.
+The `arena` example resource that comes with the server keeps its spawns free of blasts, weakens
+grenades, forbids tear gas, and drops a rocket in the middle every two minutes.

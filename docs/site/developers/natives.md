@@ -1,151 +1,242 @@
 ---
-title: Game natives
-description: Run GTA VI's script natives in a player's game from the server, with InvokeNative, callbacks and AwaitNative, and the rules for names, numbers, entities and memory.
+title: Natives
+description: The game's own script functions, by domain, called in an in-game function or from the server through a player, and the rules for names, arguments, results and handles.
 audience: developers
-order: 9
+order: 14
 section: In players' games
 ---
 
-# Game natives
+# Natives
 
-Natives are the game's own script functions: `SET_ENTITY_HEALTH`, `GET_ENTITY_COORDS` and
-6,829 more in the supported build. They run in a player's game, never on the server. On FiveM
-a client script calls them. On ROME VI the **server script** does, naming the player whose game
-runs it.
+Natives are the game's own script functions: `GET_ENTITY_HEALTH`, `SET_ENTITY_VISIBLE` and 6,829
+in all in the supported build. ROME VI's classes cover what the server keeps and decides; natives
+are everything else the game can do, called by the game's names. A native always runs in one
+player's game, never on the server.
 
-## Three ways to call one
+## The form
 
-| Function | What it does |
-| --- | --- |
-| [`InvokeNative(player, native, ...)`](ref:function/InvokeNative) | Runs it in that player's game. Nothing comes back. `-1`: in every player's game |
-| `InvokeNative(player, native, ..., function(ok, ...) end)` | Runs it, then calls your function with what it returned (`ok` is `true`), or with why it could not run (`ok` is `false`, then the reason) |
-| [`AwaitNative(player, native, ...)`](ref:function/AwaitNative) | Runs it and returns what it returned. Inside `CreateThread` only, because it waits. An error when the game could not run it |
+```text
+Native.<Domain>.<NAME>(arguments)                  -- in an in-game function: runs in that game, now
+player.Native.<Domain>.<NAME>(arguments)           -- on the server: runs in that player's game
+player.Native.Await.<Domain>.<NAME>(arguments)     -- on the server: runs there and waits for the result
+```
+
+One native has one name and one domain. There is no other way to call one: no global per native,
+no second spelling, no call by hash, no function that takes the name as a string.
 
 ```lua
-RegisterCommand('whereami', function(player)
-    -- With a callback: called when the answer comes back.
-    InvokeNative(player, 'PLAYER_PED_ID', function(ok, ped)
-        if not ok then return print('could not ask: ' .. ped) end
-        print('their ped handle is ' .. ped)
-    end)
-
-    -- With await, in a thread: reads top to bottom.
-    CreateThread(function()
-        local ped = AwaitNative(player, 'PLAYER_PED_ID')
-        local coords = AwaitNative(player, 'GET_ENTITY_COORDS', ped, true)
-        print(('%s is at %.1f %.1f %.1f'):format(GetPlayerName(player), coords.x, coords.y, coords.z))
-
-        -- Fire and forget: nothing to wait for.
-        InvokeNative(player, 'CLEAR_PED_BLOOD_DAMAGE', ped)
-    end)
-end, false)
+Player.OnSpawned(function(player)
+    player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+    local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+    print(player.Name, 'has', health, 'health in their game')
+end)
 ```
+
+## Domains
+
+A domain is one of the game's namespaces, written with its first letter in upper case and the rest
+in lower case. There are 58, with the number of natives in each:
+
+`Aicoverpoint` (1), `Aitransport` (15), `Animscene` (4), `Animscript` (22), `Attribute` (3),
+`Audio` (307), `Builtin` (2), `Cam` (137), `Camera` (46), `Clock` (41), `Collectable` (43),
+`Databinding` (20), `Datafile` (17), `Debug` (11), `Decorator` (17), `Dlc` (2), `Entity` (407),
+`Event` (35), `Fire` (18), `Flock` (4), `Graphics` (256), `Hud` (191), `Ik` (4), `Interior` (29),
+`Inventory` (98), `Itemdatabase` (81), `Itemset` (7), `Law` (115), `Localization` (1), `Map` (45),
+`Misc` (714), `Mobile` (22), `Network` (101), `Object` (182), `Pad` (23), `Path` (29),
+`Pathfind` (70), `Ped` (919), `Perschar` (63), `Physics` (28), `Player` (616), `Population` (40),
+`Propset` (7), `Script` (262), `Shapetest` (13), `Stats` (99), `Streaming` (130), `System` (4),
+`Task` (533), `Txd` (10), `Uiapps` (9), `Uievents` (18), `Uilog` (6), `Unlock` (7),
+`Vehicle` (729), `Volume` (40), `Water` (11), `Weapon` (165).
+
+The reference lists every native under its domain. `Native.Ped` (the game's functions about peds)
+and [`Ped`](ref:class/Ped) (ROME VI's class of shared peds) are different things; `Native.` in
+front always tells them apart.
 
 ## Names
 
-- Any name the reference lists, in either spelling: `SET_ENTITY_HEALTH` or FiveM's
-  `SetEntityHealth`. Or the hash as a string: `'0x742054EA53D89812'`.
-- A hash stands only for the named native it belongs to: a native runs only if the reference
-  lists it under a name.
-- A name starting `_` (`_SET_ENTITY_GHOSTED`) was proposed by someone without proof, and runs.
-  The few natives nobody has named (`_0x…`), and hashes the reference does not know, are
-  refused.
-- **These are GTA VI's natives.** Many share a name with GTA V's, and some of those take other
-  arguments. GTA V's `CREATE_VEHICLE`, for one, does not exist in GTA VI. ROME VI never maps a
-  GTA V name or hash to a GTA VI one. Look each native up in the reference, for example
+- The name is the one name the reference gives the native, exactly: upper case, underscores.
+  `Native.Ped.SET_PED_ARMOUR`.
+- A name that starts with `_` is one ROME VI proposes for a native whose real name is not proven
+  yet (4,926 of them today). The underscore is part of the name. When a name is proven, the old
+  name stops working, and the release notes list it; the old name stays findable in search.
+- A native's older names (aliases) are for search only. They cannot be called.
+- A native without a name cannot be called (11 today), and neither can the two that crash the
+  game on purpose.
+- A name that is built at run time is indexed, and what that gives is called as usual:
+  `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
+- A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
+  SET_PED_ARMOUR?`, or `GET_ENTITY_COORDS is in Native.Entity`.
+- **These are GTA VI's natives.** Many share a name with an older game's, and some of those take
+  other arguments or do not exist here. ROME VI never maps another game's name or hash to one of
+  GTA VI's. Look each native up in the reference, for example
   [`GET_ENTITY_COORDS`](ref:native/GET_ENTITY_COORDS).
 
-## Arguments
+**How sure a name is.** Each native's reference entry says, in one word, how sure its name and
+signature are: [`GET_ENTITY_HEALTH`](ref:native/GET_ENTITY_HEALTH) is `traced`,
+[`DISABLE_CONTROL_ACTION`](ref:native/DISABLE_CONTROL_ACTION) `verified-high`,
+[`CLEAR_PED_BLOOD_DAMAGE`](ref:native/CLEAR_PED_BLOOD_DAMAGE) `corroborated`, and so on; `traced`
+and `verified-high` are the surest. 820 natives are fully documented; the rest have their
+signature only. Parameter names such as `p1` and the type `Any` mean nobody knows more yet.
 
-Arguments are checked against the reference **before anything is sent**. A mistake is an error
-in your script that names the parameter.
+## Arguments and results
 
-- Numbers, `true`/`false` and strings.
-- A `Vector3` is three numbers in a row, or a table with `x`, `y`, `z`.
-- A `Hash` (32 bits) may be given as its name: `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'` is hashed
-  as [`GetHashKey`](ref:function/GetHashKey) hashes it.
-- A model key (a `Hash64 modelKey`: `REQUEST_MODEL`, `IS_MODEL_VALID`, `HAS_MODEL_LOADED`,
-  `CREATE_OBJECT`...) may be given as the model's name: `'airbus'` is turned into its 64-bit key,
-  as [`GetModelKey`](ref:function/GetModelKey) turns it. `GetHashKey('airbus')` is **not** a
-  model key: a model native given it finds no such model. The other `Hash64` parameters (a
-  door's handle, an IPL's key) take a number only.
-- Arguments left off the end are zero.
+By the type the reference gives each parameter:
 
-## Results
+| The native's type | Give it | It returns |
+| --- | --- | --- |
+| `int`, `float` | A number. | A number. |
+| `BOOL` | A boolean. | A boolean. |
+| `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as [`Hash.Of`](ref:function/Hash.Of)). | The hash. |
+| `Hash64` named `modelKey` | The model's 64-bit key, or its name (as [`Hash.Model`](ref:function/Hash.Model)). | The key. |
+| Any other `Hash64` | The 64-bit number. | The number. |
+| `const char*` | A string. | A string. |
+| `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
+| `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
+| `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
+| `Any` | A number, a boolean or a handle. | A number. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`. | What the native wrote, after its own result. |
+| `void` | | Nothing. |
 
-- A `Vector3` comes back as a `vector3`: `.x`, `.y`, `.z`, and `#(a - b)` is a distance.
-- `BOOL` comes back as `true` or `false`.
-- A native that returns nothing gives nothing.
-- A parameter the native writes into takes [`NativeOut(kind)`](ref:function/NativeOut):
-  `'int'`, `'float'`, `'bool'`, `'vector3'`, `'entity'`, or a number of cells. What it wrote
-  comes back after the native's own result. Left off the end, the game makes room by itself.
+**Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
+that means something only in that one player's game, and only while the entity lives. It can be
+given back to natives of the same game. It is not an API object, it is not an id, and it is not
+valid in another player's game. A handle compares with `==` and works as a table key.
 
-## Entities
+**API objects as arguments.** A [`Vehicle`](ref:class/Vehicle), [`Ped`](ref:class/Ped),
+[`Object`](ref:class/Object) or [`Pickup`](ref:class/Pickup) given to a native arrives as that
+game's entity for the shared one. A [`Player`](ref:class/Player) arrives as that player's ped in
+the target game: their own ped in their own game, the ped the game shows for them in someone
+else's. If the game does not have the thing (out of range, another bucket), the call is not made:
+the sending form drops it with a line in the game's debug log, the awaiting form raises.
 
-Entities (`Entity`, `Ped`, `Vehicle`, `Object`) are **not numbers** in this game. A native
-gives you a handle, a string of 32 hex digits, that you hand to the next native, **in the same
-player's game**. No entity is `nil`.
-
-- A handle means nothing in another player's game. Never pass one player's handle to
-  another's.
-- A player's ped handle stays the same until they respawn: ask once, keep it in a table by
-  player, and forget it on `playerDropped` and on a new spawn.
-- A native may also name a **shared** vehicle, ped or object by its server id (the number
-  `CreateVehicle` gave you). Each game runs it on its own copy of that entity, and a game that
-  has no copy (the entity is far from its player) refuses the call.
+**[`Native.Out(kind?)`](ref:function/Native.Out)** stands in for a parameter the native writes
+into. `kind` is `'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle
+comes back), or a number of 8-byte cells from 1 to 32 (a list of whole numbers comes back). What
+was written comes back after the native's own result, in the order of the parameters.
 
 ```lua
--- Ghost a shared vehicle in every game.
-InvokeNative(-1, '_SET_ENTITY_GHOSTED', vehicle, true)
+Command.Register('group', function(player)
+    if not player then return end
+    local made, hash = player.Native.Await.Ped.ADD_RELATIONSHIP_GROUP('MY_GROUP', Native.Out('int'))
+    print('made in their game:', made, 'with the hash', hash)
+end)
 ```
 
-A game that comes near the vehicle later makes its copy then: call the native again for it.
+This makes a group in one game only; for groups every game shares, use
+[`RelationshipGroup`](ref:class/RelationshipGroup).
+
+**Checked before sending.** Arguments are checked against the native's signature before anything
+runs or is sent: a wrong count or a wrong type is a mistake in the script and raises at once, on
+the server too, naming the parameter. Every argument is needed; none is filled in for you.
+
+## From the server
+
+A native runs in one player's game, so on the server it hangs off the player:
+[`player.Native`](ref:property/Player.Native).
+
+| Form | What it does | Returns |
+| --- | --- | --- |
+| `player.Native.Ped.NAME(...)` | Sends the call and goes on. Calls to one player arrive in the order they were made. Works anywhere, without a thread. | Nothing. |
+| `player.Native.Await.Ped.NAME(...)` | Sends the call and waits, in this thread, for the game's answer. | The native's result, then what its `Native.Out` arguments got. |
+
+```lua
+Command.Register('hideme', function(player)
+    if not player then return end
+    player.Native.Entity.SET_ENTITY_VISIBLE(player, false)
+end)
+```
+
+- The awaiting form raises when the game does not answer within 10 seconds, or the native failed
+  there. If the player left, the waiting thread simply ends, with one line in the debug log.
+- A resource has at most 512 calls waiting for an answer and 1024 queued; one more raises.
+- A player whose game is still getting ready (they just arrived) gets the calls as soon as it is,
+  in order.
+- There is no call for everyone. Loop over [`Player.All()`](ref:function/Player.All):
+
+```lua
+Command.Register('cleanall', function()
+    for _, player in ipairs(Player.All()) do
+        player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+    end
+end)
+```
+
+- On the server the global `Native` has only `Native.Out`. `Native.Ped.NAME(...)` there is an
+  error that says what to write: `natives run in a player's game: use player.Native.Ped.NAME(...),
+  or call it inside an in-game function`.
+- There are two forms and not one because they cost differently and fail differently, and
+  because a call that returned a promise would be true in every `if`.
+
+## In a player's game
+
+Inside an [in-game function](in-game-functions.md) `Native.<Domain>.<NAME>(...)` calls the game
+directly, in the frame, and returns the result. Nothing is sent and nothing waits. API objects
+passed as the function's arguments have already arrived as handles. `Native.Out` works the same.
+
+```lua
+local showHealth = InGameFunction(function()
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        Nui.Send({ health = Native.Entity.GET_ENTITY_HEALTH(ped) })
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    showHealth:Run(player)
+end)
+```
+
+## Use the class when there is one
+
+A native changes one game. What the server keeps (health, armour, weapons, positions, seats,
+buckets, doors) is changed with the class's methods, so that the server knows and every game
+agrees. `player.Native.Ped.SET_PED_ARMOUR(player, 100)` shows armour in one game until the
+server's own value replaces it; [`player:SetArmour(100)`](ref:method/Player:SetArmour) is the
+armour.
+
+What the server already tracks needs no native either: who is online
+([`Player.All()`](ref:function/Player.All)), where players are
+([`player:GetPosition()`](ref:method/Player:GetPosition)), a shared vehicle's state.
+
+## It is not instant
+
+From the server, a call travels to the player's game, runs on its next frame, and the answer
+travels back: up to about half a second, and 10 seconds at most before the awaiting form gives up.
+
+- Do not ask every frame. Tell the game what to do (the sending form costs one message), and ask
+  only for what the server cannot know.
+- For every-frame work, write an [in-game function](in-game-functions.md). It calls natives
+  directly in the game, with no round trip.
 
 ## Numbers, memory and why some calls are refused
 
 A script never hands the game an address. These rules make sure of it, and they explain the
 errors you may see:
 
-- **Numbers are 32 bits.** For an `int`, an `Any` or a handle (`Blip`, `Cam`, …) the game
-  keeps the low 32 bits and drops the rest (`-1` is still `-1`).
-- **Model keys keep 64 bits.** A `Hash64` parameter (`REQUEST_MODEL`, `HAS_MODEL_LOADED` and
-  the other model natives) takes the whole key, as `GET_ENTITY_MODEL` and `GetModelKey(name)`
-  give it: a Lua integer, often negative. Keep it an integer: through a float it loses its low
-  bits and names another model, or none.
+- **Numbers are 32 bits.** For an `int` or an `Any` the game keeps the low 32 bits and drops the
+  rest (`-1` is still `-1`).
+- **Model keys keep 64 bits.** A `Hash64` parameter takes the whole key, as
+  [`GET_ENTITY_MODEL`](ref:native/GET_ENTITY_MODEL) and `Hash.Model(name)` give it: a Lua
+  integer, often negative. Keep it an integer: through a float it loses its low bits and names
+  another model, or none.
 - **A number that points into memory in use is refused**, with an error naming the native, the
-  parameter and your resource. The game keeps the memory a 32-bit number could reach empty,
-  so a number cannot be aimed at memory.
-- **Pointers.** Where a native takes a pointer, give a string, or `NativeOut(kind)` for one it
-  fills. Never a number.
-
-## It is not instant
-
-The call travels to the player's game, runs on its next frame, and the answer travels back:
-up to about half a second, and 10 seconds at most before `AwaitNative` gives up (the player
-left, or their game is still loading).
-
-- Do not ask every frame. Tell the game what to do (`InvokeNative` with no callback costs one
-  message), and ask only for what the server cannot know.
-- What the server already tracks needs no native: who is online (`GetPlayers()`), where
-  players are (`GetEntityCoords(player)`), a shared vehicle's state.
-- For every-frame work, write an [in-game function](in-game-functions.md). It calls natives
-  directly in the game, with no round trip.
-- Up to 1,024 calls wait for a player whose game is not taking them; the oldest are dropped
-  after that.
+  parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
+  number cannot be aimed at memory.
+- **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`. Never a number.
 
 ## Trust
 
-The answer comes from the player's game, and a cheater controls their game. Use natives to
-show and to do. Decide money, items and permissions from what the server itself knows.
+An answer comes from the player's game, and a cheater controls their game. Use natives to show and
+to do. Decide money, items and permissions from what the server itself knows.
 
 ## Care
 
-A native runs in the player's game exactly as given. The game guards each call: one that
-faults (a wrong handle, a bad pointer inside the game) fails with an error naming the native,
-and the game goes on. That catches the common crash, not everything. A native that never
-returns, overflows the stack or damages the game's memory without faulting is not caught, and
-one stopped half-way may leave the game in a state it does not recover from. The two natives
-known to always crash are refused.
+A native runs in the player's game exactly as given. The game guards each call: one that faults (a
+wrong handle, a bad pointer inside the game) fails with an error naming the native, and the game
+goes on. That catches the common crash, not everything. A native that never returns, overflows the
+stack or damages the game's memory without faulting is not caught, and one stopped half-way may
+leave the game in a state it does not recover from.
 
 Which natives can reach outside the game (files, network) has not been reviewed one by one.
 
@@ -153,8 +244,3 @@ Which natives can reach outside the game (files, network) has not been reviewed 
 
 GTA VI's script natives for drawing on the screen are not known yet. Draw with a
 [page](pages.md) instead: it does the same without a loop.
-
-## The list
-
-The reference has every native: its hash, its parameters and return type as far as they are
-known, and how sure the name is. Names like `arg2` and types like `Any` mean nobody knows yet.

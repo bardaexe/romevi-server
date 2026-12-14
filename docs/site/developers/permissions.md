@@ -1,0 +1,104 @@
+---
+title: Permissions
+description: Ask the server's ACE lists from a script whether a player, a group or the resource itself is allowed something.
+audience: developers
+order: 9
+section: Scripting
+---
+
+# Permissions
+
+Who may do what on a server is written by its owner, in the server's **ACE lists**. A script asks
+them; it never changes them.
+
+## The words
+
+- An **object** is a thing to allow: a dotted name such as `command.kick` or `vehicle.spawn`. An
+  object covers everything below it: `command` covers `command.kick`.
+- A **principal** is someone or something that can be allowed objects: a player, a group, a
+  resource.
+- An **ACE** allows or denies one principal one object. A principal can inherit from another,
+  as a player joins a group.
+- **Deny wins**: if any ACE a principal has, directly or through what it inherits, denies an
+  object, it is denied. An object no ACE allows is denied.
+
+Commands use the objects `command.<name>` (see [Commands](commands.md)). Every other object is
+yours to make up for your resource: name it after the resource (`shop.discount`).
+
+## Asking
+
+| Call | Asks for |
+| --- | --- |
+| [`player:IsAllowed(object)`](ref:method/Player:IsAllowed) | A player: whether they are allowed the object. False once they left. |
+| [`player:IsAdmin()`](ref:method/Player:IsAdmin) | A player: whether they are in `group.admin`. |
+| [`Permission.IsAllowed(principal, object)`](ref:function/Permission.IsAllowed) | Any principal, by its name. |
+| [`Resource.IsAllowed(object)`](ref:function/Resource.IsAllowed) | This resource, the principal `resource.<name>`. |
+
+Each returns a boolean, at once.
+
+```lua
+Command.Register('car', function(player)
+    if not player then return end
+    if not player:IsAllowed('vehicle.spawn') then
+        print(player.Name .. ' may not spawn cars')
+        return
+    end
+    Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+end)
+```
+
+The owner gives the object to whom they choose, in `permissions.cfg`:
+
+```cfg
+add_principal identifier.account:3f2a-77 group.vip
+add_ace group.vip vehicle.spawn allow
+```
+
+```lua
+Player.OnJoining(function(player)
+    if player:IsAdmin() then
+        print(player.Name .. ' is an admin')
+    end
+end)
+```
+
+```lua
+Command.Register('canmodskick', function()
+    print(Permission.IsAllowed('group.mod', 'command.kick'))
+end)
+```
+
+```lua
+Command.Register('restartshops', function()
+    if not Resource.IsAllowed('command.restart') then
+        print('The owner must allow resource.' .. Resource.Name .. ' command.restart')
+        return
+    end
+    Command.Run('restart shops')
+end, { restricted = true })
+```
+
+## Principals
+
+| Principal | Who it is |
+| --- | --- |
+| [`identifier.account:<id>`](ref:principal/identifier.account:<id>) | A player's portal account: the same on every server. [`player.Account`](ref:property/Player.Account) is `account:<id>`, so a player's principal is `'identifier.' .. player.Account`. |
+| [`identifier.romevi:<profile>`](ref:principal/identifier.romevi:<profile>) | A player's ROME VI profile. |
+| [`player.<id>`](ref:principal/player.<id>) | A player, by their server id ([`player.Id`](ref:property/Player.Id)), while they are on. |
+| [`group.<name>`](ref:principal/group.<name>) | A group the owner makes up: `group.mod`, `group.vip`. |
+| [`group.admin`](ref:principal/group.admin) | Admins. The server's owner is always in it, and it is allowed every command. |
+| [`resource.<name>`](ref:principal/resource.<name>) | A resource: what its [`Command.Run`](ref:function/Command.Run) runs as. |
+| [`builtin.everyone`](ref:principal/builtin.everyone) | Everyone. |
+
+A player's identifiers, the account first, are
+[`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers).
+
+## Who writes the lists
+
+The owner, with [`add_ace`](ref:command/add_ace) and [`add_principal`](ref:command/add_principal)
+in `server.cfg` or `permissions.cfg`, and on the console. A script asks and does not change them:
+if your resource needs an object of its own, say so in its description, with the line to add.
+[`test_ace`](ref:command/test_ace) on the console shows whether a principal is allowed an
+object, and why.
+
+See [the owners' Permissions](../owners/permissions.md).

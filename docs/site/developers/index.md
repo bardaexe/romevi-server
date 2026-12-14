@@ -1,6 +1,6 @@
 ---
 title: How a ROME VI resource works
-description: The model a script developer works in, in one page, before the first line of code.
+description: What a resource is, what runs where, and where to start, before the first line of code.
 audience: developers
 order: 1
 section: Getting started
@@ -8,85 +8,96 @@ section: Getting started
 
 # How a ROME VI resource works
 
-A ROME VI resource is **one program, and it runs on the server.** That one sentence is the
-difference from FiveM, and everything else in these guides follows from it.
+A ROME VI resource is a folder with a `manifest.lua` and Lua scripts. It is **one program, and
+it runs on the server.** Everything else in these guides follows from that.
 
-## One program, on the server
+## What runs where
 
-On FiveM a resource is two programs: a client script inside every player's game, which calls
-natives, draws, reads keys and owns what it creates; and a server script it talks to with
-events.
+| Part | Where it runs | What it is for |
+| --- | --- | --- |
+| Server scripts | On the server | Everything that decides: who spawns where, what a command does, what a player owns. Every resource has them, named in the manifest's [`scripts`](ref:manifest/scripts). See [Server scripts](server-scripts.md). |
+| In-game functions | In a player's game, while the server script says | What must happen every frame in that game: read a key, feed a HUD, call the game's natives. Written in the server script with [`InGameFunction`](ref:class/InGameFunction) and run with [`fn:Run`](ref:method/InGameFunction:Run). See [In-game functions](in-game-functions.md). |
+| A page | In a player's game, over the picture | HTML, CSS and JavaScript: a HUD, a menu, a shop. Named by [`ui_page`](ref:manifest/ui_page). See [Pages](pages.md). |
 
-On ROME VI there is only the server script. It decides and does everything. When something
-has to happen in a player's game, the server script **tells that game** to do it:
+The server script is where the resource starts and where it decides. When something has to
+happen in a player's game, the server script tells that game:
 
 | To do this in a player's game | The server script calls |
 | --- | --- |
-| Put the player somewhere | [`SpawnPlayer(player, x, y, z, heading)`](ref:function/SpawnPlayer), [`SetEntityCoords(player, x, y, z)`](ref:function/SetEntityCoords) |
-| Run a game native | [`InvokeNative(player, 'SET_ENTITY_HEALTH', ped, 200)`](ref:function/InvokeNative) |
-| Show a page (HUD, menu, shop) | [`SendNUIMessage(player, data)`](ref:function/SendNUIMessage) |
-| Run something every frame there (read a key, feed a HUD) | An [in-game function](in-game-functions.md): Lua the server script writes, run in that game |
-| Create a car everyone sees | [`CreateVehicle(model, x, y, z, heading)`](ref:function/CreateVehicle): the server owns it |
+| Put the player in the world | [`player:Spawn(position)`](ref:method/Player:Spawn) |
+| Move them | [`player:SetPosition(position)`](ref:method/Player:SetPosition) |
+| Run one of the game's natives | [`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)`](ref:property/Player.Native) |
+| Show something on their page | [`Nui.Send(player, data)`](ref:function/Nui.Send) |
+| Run code there every frame | [`fn:Run(player)`](ref:method/InGameFunction:Run) of an in-game function |
+| Make a car everyone sees | [`Vehicle.Create('airbus', position)`](ref:function/Vehicle.Create): the server keeps it |
+
+```lua
+Player.OnJoining(function(player)
+    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+end)
+```
 
 ## The server owns the world
 
 The server keeps every shared thing: players, vehicles, peds, objects, doors and pickups. It
-decides who sits where, what a hit does, when someone dies. Players' games do the physics
-and show the result: each game simulates its own player, the car its player drives, and
-whatever else the server hands it.
+decides who sits where, what a hit does and when someone dies. Players' games do the physics
+and show the result: each game simulates its own player, the car its player drives, and what
+else the server hands it.
 
-So your script never asks "which client owns this entity?". It asks the server, which
-always knows.
+So a script never asks which game owns something. It asks the server, which always knows:
+[`vehicle:GetPosition()`](ref:method/Entity:GetPosition), [`player:GetHealth()`](ref:method/Player:GetHealth),
+[`player:GetVehicle()`](ref:method/Player:GetVehicle).
 
 The server can also keep several worlds side by side: [routing buckets](routing-buckets.md),
 each with its own players, entities, streets, time and weather.
 
-## Players' games run nothing on their own
+## Players' games decide nothing
 
-What a resource sends to players is its **page** (HTML, CSS, JavaScript, drawn over the game)
-and its **in-game functions** (Lua it wrote, run when and as long as the server says). Both
-are for showing and for what must happen every frame. Neither decides anything: whatever
-comes back from a player's game is that player's word, and a cheater controls their game.
+What a resource sends to players is its page and its in-game functions. Both are for showing
+and for what must happen every frame. Neither decides anything: whatever comes back from a
+player's game is that player's word, and a cheater controls their own game.
 
-That is the point. Money, items, permissions and positions are decided where the player
-cannot reach.
+Money, items, permissions and positions are decided on the server, where the player cannot
+reach. [Security](security.md) says what to check.
 
-## How a player reaches your script
+## How a player reaches a script
 
-With no client script, a player's actions reach the server through:
+A player has no script of their own. What they do reaches the server through:
 
-- a **command**, typed in a chat resource and run as that player ([Commands](commands.md));
-- a **key mapping**, which raises a server event when the player presses a key
-  ([`RegisterKeyMapping`](ref:function/RegisterKeyMapping));
-- a **page callback**, when the player clicks something on your page ([Pages](pages.md));
-- a **report** from an in-game function ([In-game functions](in-game-functions.md));
-- the **server's own events**: the player joined, spawned, was hurt, got in a car, picked
-  something up ([Events](events.md)).
+| Way | What the script uses |
+| --- | --- |
+| A command, typed in a chat resource or the console | [`Command.Register`](ref:function/Command.Register). See [Commands](commands.md). |
+| A key | [`Key.OnPressed`](ref:hook/Key.OnPressed) and [`Key.OnReleased`](ref:hook/Key.OnReleased): the server hears the key in every player's game. |
+| A click on the resource's page | The page's [`Nui.call`](ref:page/call), heard by [`Nui.OnCallback`](ref:hook/Nui.OnCallback). See [Pages](pages.md). |
+| A report from an in-game function | [`Server.Report`](ref:function/Server.Report@ingame) in the game, heard by [`task:OnReport`](ref:method/Task:OnReport). |
+| The server's own hooks | The player joined, spawned, was hurt, got in a car, picked something up: [`Player.OnSpawned`](ref:hook/Player.OnSpawned), [`Vehicle.OnEntered`](ref:hook/Vehicle.OnEntered), [`Pickup.OnCollected`](ref:hook/Pickup.OnCollected) and the others. See [Events](events.md). |
+
+```lua
+Key.OnPressed('E', function(player)
+    print(player.Name, 'pressed E')
+end)
+```
 
 ## The language
 
-Server scripts are standard **Lua 5.4**, in a sandbox: no files, no `require`, and no network
-but [HTTP requests](server-scripts.md#http-requests).
-FiveM's CfxLua extras (backtick hashes, `+=`, `?.`) are not available in ROME VI resources.
-JavaScript and C# resources are not supported.
+Scripts are standard **Lua 5.4**, in a sandbox: no files but the resource's own, and no network
+but [HTTP requests](http.md). The API is classes and groups (`Player`, `Vehicle`, `Timer`,
+`Http`), and the game's natives by domain. [The API at a glance](api-overview.md) has the rules
+in one page; [Server scripts](server-scripts.md) has the sandbox and its limits.
 
-## What is the same as FiveM
-
-A lot: `RegisterCommand`, `AddEventHandler`, `TriggerEvent`, `exports`, `CreateThread`,
-`Wait`, `SetTimeout`, `GetPlayers`, `GetPlayerName`, ACEs, `SetResourceKvp`,
-`MySQL.query.await`, `vector3`, `json`. NUI pages are written exactly as for FiveM. Many
-function names follow FiveM's, with the player as the first argument where FiveM's ran on the
-client.
+Only Lua runs on the server. A page is ordinary HTML and JavaScript.
 
 ## Game names are GTA VI's
 
-Natives, models, weapons, animations and coordinates are **GTA VI's own**. Many natives share
-a name with GTA V's, and some of those take other arguments. ROME VI never translates GTA V
-names or hashes into GTA VI's: look every name up in the reference.
+Natives, models, weapons, animations and positions are **GTA VI's own**. Many natives share a
+name with natives of the game before it, and some of those take other arguments. ROME VI never
+translates names or hashes from another game into GTA VI's: look every name up in the
+reference.
 
-## Where to go next
+## Where to start
 
 1. [Your first resource](first-resource.md), step by step.
-2. [The manifest](manifest.md) and [server scripts](server-scripts.md).
-3. If you have FiveM resources: [Porting from FiveM](porting.md).
-4. To greet players by the name they chose: [Player profiles](player-profiles.md).
+2. [The API at a glance](api-overview.md): how names, objects, errors and waiting work.
+3. [The manifest](manifest.md) and [server scripts](server-scripts.md).
+4. [Threads and timers](threads-and-timers.md): waiting, repeating and promises.
+5. [Players](players.md), then the rest of the shared world.

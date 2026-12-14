@@ -1,352 +1,193 @@
 ---
-title: "A worked example: King of the Hill"
-description: A complete small game mode, built step by step: spawns, scoring, deaths, a scoreboard page, a staff command, safe spawns and Discord presence.
+title: "A worked example: deathmatch"
+description: One small complete game mode, read top to bottom - spawn points, a pistol and armour on every spawn, kills counted by account, respawns, a score command and best scores kept with Storage.
 audience: developers
-order: 22
+order: 25
 section: Going further
 ---
 
-# A worked example: King of the Hill
+# A worked example: deathmatch
 
-This page builds a complete game mode. Players spawn around a hill. Whoever stands on the hill
-**alone** scores a point a second; two or more on it and nobody scores. The first to the goal
-wins the round, and everyone respawns for the next.
+This page is one whole resource: a small deathmatch. Players spawn at one of four points, get a
+pistol and full armour every time they spawn, and score a kill for every player they kill. Five
+seconds after a death they spawn again. A `score` command prints the board, and each player's
+best is kept across restarts.
 
-It uses most of what the other pages explain: events, threads, the server's view of players,
-fights, a page, a command, ACEs, variables and Discord presence. It has not been tried in the
-game: the coordinates are placeholders you must replace with a hill on GTA VI's map.
+It uses what the other pages explain: hooks ([Hooks and events](events.md)), the
+[`Player`](ref:class/Player) class ([Players](players.md)), waiting in a handler ([Threads and
+timers](threads-and-timers.md)), a command ([Commands](commands.md)) and
+[`Storage`](ref:class/Storage) ([Storage](storage.md)). It has not been tried in the game: the
+points are placeholders near one place of the map.
 
 ## The files
 
 ```text
-resources/[local]/koth/
+deathmatch/
   manifest.lua
   server.lua
-  ui/
-    index.html
-    style.css
-    app.js
 ```
 
 ## The manifest
 
 ```lua
--- koth: King of the Hill. Hold the hill alone to score.
-fx_version 'cerulean'
-game 'gta6'
-description 'King of the Hill'
+description 'A small deathmatch'
+version '1.0.0'
 
-server_script 'server.lua'
-
-ui_page 'ui/index.html'
-files {
-    'ui/index.html',
-    'ui/style.css',
-    'ui/app.js',
-}
+scripts { 'server.lua' }
 ```
 
 ## The server script
 
-Create `server.lua`. It is shown here in parts; put them in the file in this order.
-
-### Settings
-
 ```lua
--- Placeholders: put the hill and the spawns on GTA VI's map.
-local HILL = vector3(-990.0, -2700.0, 20.0)
-local SPAWNS = {
-    vector4(-1060.0, -2760.0, 20.0, 0.8),   -- x, y, z, heading in radians
-    vector4(-920.0, -2640.0, 20.0, 3.9),
+local spawnPoints = {
+    Vector4(-990.0, -2700.0, 20.0, 0.0),
+    Vector4(-975.0, -2690.0, 20.0, 90.0),
+    Vector4(-1005.0, -2710.0, 20.0, 180.0),
+    Vector4(-985.0, -2720.0, 20.0, 270.0),
 }
-local SPAWN_ZONE_RADIUS = 15.0
-local RESPAWN_MS = 5000
+local respawnMs = 5000
 
--- The owner can change these in server.cfg: set koth_radius 12, set koth_goal 120
-local HILL_RADIUS = tonumber(GetConvar('koth_radius', '12.0')) or 12.0
-local GOAL = GetConvarInt('koth_goal', 120)
+local kills = {}
+local best = Storage.Get('best') or {}
 
-local scores = {}   -- player id -> points this round
-local round = 1
-```
-
-`GetConvar` reads `set` lines of `server.cfg`, with a default when there is none.
-
-### Spawning
-
-```lua
 local function spawn(player)
-    local at = SPAWNS[math.random(#SPAWNS)]
-    SpawnPlayer(player, at.x, at.y, at.z, at.w)
+    local point = spawnPoints[math.random(#spawnPoints)]
+    player:Spawn(point)
 end
 
-AddEventHandler('playerJoining', function()
-    local player = source
-    scores[player] = scores[player] or 0    -- a reconnect keeps its score
+local function isPlayer(value)
+    return value ~= nil and Player.Get(value.Id) == value
+end
+
+local function addKill(killer)
+    local account = killer.Account
+    if not account then return end
+    kills[account] = (kills[account] or 0) + 1
+    if kills[account] > (best[account] or 0) then
+        best[account] = kills[account]
+        Storage.Set('best', best)
+    end
+end
+
+Player.OnJoining(function(player)
     spawn(player)
 end)
 
-AddEventHandler('playerDropped', function(reason)
-    if reason ~= 'reconnected' then
-        scores[source] = nil
-    end
+for _, player in ipairs(Player.All()) do
+    spawn(player)
+end
+
+Player.OnSpawned(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    player:SetArmour(100)
 end)
-```
 
-A reconnect raises `playerDropped` with `'reconnected'` and then `playerJoining` again, so the
-score survives it.
-
-### Deaths
-
-```lua
-AddEventHandler('romevi:playerDied', function(death)
-    local player = source
-    local victim = GetPlayerName(player)
-    if death.killer and death.killer ~= player then
-        SendNUIMessage(-1, { action = 'feed', text = GetPlayerName(death.killer) .. ' took out ' .. victim })
+Player.OnDied(function(player, death)
+    local killer = death.killer
+    if isPlayer(killer) and killer ~= player then
+        addKill(killer)
+        print(killer.Name, 'killed', player.Name)
     end
-    SetTimeout(RESPAWN_MS, function()
-        if scores[player] then      -- still on the server
-            spawn(player)
-        end
-    end)
-end)
-```
-
-The server judges every hit and tells you who died and who killed them. A dead player stays
-dead until a resource spawns them.
-
-### Safe spawns
-
-```lua
-for index, at in ipairs(SPAWNS) do
-    local name = 'koth-spawn-' .. index
-    AddSafeZone(name, at.x, at.y, at.z, SPAWN_ZONE_RADIUS)
-    AddNoBlastZone(name, at.x, at.y, at.z, SPAWN_ZONE_RADIUS)
-end
-```
-
-The zones, like every fight and blast rule, belong to the resource that set them: they go when
-it stops, with nothing to undo in `onResourceStop`.
-
-Nobody in a safe zone is hurt by a player or hurts one, and no explosion, launch or fire is
-taken in a no-blast zone.
-
-### The scoreboard
-
-```lua
-local function scoreboard()
-    local rows = {}
-    for player, points in pairs(scores) do
-        rows[#rows + 1] = { name = GetPlayerName(player), points = points }
-    end
-    table.sort(rows, function(a, b) return a.points > b.points end)
-    return rows
-end
-
-local function sendBoard(target, holder, contested)
-    SendNUIMessage(target, {
-        action = 'board',
-        round = round,
-        goal = GOAL,
-        holder = holder and GetPlayerName(holder) or nil,
-        contested = contested,
-        rows = scoreboard(),
-    })
-end
-
--- The page calls this once it has loaded; messages sent before that are not heard.
-RegisterNUICallback('ready', function(_, cb)
-    local player = source
-    cb('ok')
-    sendBoard(player, nil, false)
-end)
-```
-
-### Scoring
-
-The server knows where every player is, so the scoring loop needs no native:
-
-```lua
-local function playersOnHill()
-    local on = {}
-    for _, player in ipairs(GetPlayers()) do
-        local at = GetEntityCoords(player)
-        -- .xy: measured on the ground, so the hill's height does not matter.
-        if at and not IsPlayerDead(player) and #(at.xy - HILL.xy) <= HILL_RADIUS then
-            on[#on + 1] = player
-        end
-    end
-    return on
-end
-
-local function newRound(winner)
-    SendNUIMessage(-1, { action = 'winner', name = GetPlayerName(winner), round = round })
-    print(('round %d won by %s'):format(round, GetPlayerName(winner)))
-    round = round + 1
-    for player in pairs(scores) do
-        scores[player] = 0
-    end
-    for _, player in ipairs(GetPlayers()) do
+    Thread.Wait(respawnMs)
+    if player:IsConnected() then
         spawn(player)
     end
-end
-
-CreateThread(function()
-    while true do
-        Wait(1000)
-        local on = playersOnHill()
-        local holder = #on == 1 and on[1] or nil
-        if holder and scores[holder] then
-            scores[holder] = scores[holder] + 1
-            if scores[holder] >= GOAL then
-                newRound(holder)
-                holder = nil
-            end
-        end
-        sendBoard(-1, holder, #on > 1)
-    end
 end)
-```
 
-`Wait(1000)` keeps the loop well inside the instruction limit, and one message a second is
-cheap.
-
-### A staff command
-
-```lua
-RegisterCommand('koth-reset', function(player)
-    for id in pairs(scores) do
-        scores[id] = 0
+Command.Register('score', function()
+    for _, player in ipairs(Player.All()) do
+        local account = player.Account
+        if account then
+            print(player.Name, kills[account] or 0, 'kills, best', best[account] or 0)
+        end
     end
-    round = 1
-    for _, id in ipairs(GetPlayers()) do
-        spawn(id)
-    end
-    print(('scores reset by %s'):format(player == 0 and 'the console' or GetPlayerName(player)))
-end, true, {
-    help = 'Reset every score and respawn everyone',
-})
+end, { help = 'Print the kills and the best of every player here' })
 ```
 
-`true` makes it restricted: admins may run it, and the owner can hand it to others with
-`add_ace group.mod command.koth-reset allow`.
+## Section by section
 
-### Discord
+### The points and the tables
 
-```lua
-SetRichPresence(-1, 'King of the Hill')
-```
+`spawnPoints` holds four `Vector4`s: a position and, in `w`, a heading in degrees.
+[`player:Spawn`](ref:method/Player:Spawn) takes a `Vector4` as the place and the heading at once.
 
-Every player's Discord profile shows the mode while they play.
+`kills` counts each player's kills while the resource runs. `best` is each player's highest
+count, read back from [`Storage.Get`](ref:function/Storage.Get) when the resource starts: a value
+saved with `Storage.Set` is kept in the server's database, across restarts of the resource and of
+the server. Before anything was saved it is nil, so `or {}` starts an empty table.
 
-## The page
+Both are keyed by [`player.Account`](ref:property/Player.Account), the player's portal account
+(`account:3f2a-77`): the same on every visit and across name changes, where a player's id is new
+each time they connect. It is nil only on a server that lets players in without the portal, so
+`addKill` counts nothing then.
 
-`ui/index.html`:
+### `spawn` and `isPlayer`
 
-```html
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <div id="board">
-    <div id="title">King of the Hill</div>
-    <div id="status"></div>
-    <ol id="rows"></ol>
-  </div>
-  <div id="feed"></div>
-  <div id="banner" hidden></div>
-  <script src="app.js"></script>
-</body>
-</html>
-```
+`spawn` picks one of the points at random. `player:Spawn` only orders the player's game to put
+them there; [`Player.OnSpawned`](ref:hook/Player.OnSpawned) follows when it has.
 
-`ui/style.css` (no background on `html` or `body`, so the game shows through):
+[`Player.OnDied`](ref:hook/Player.OnDied)'s `killer` is a `Player`, a `Ped`, or nil (a fall, a
+resource's `player:SetHealth(0)`). `isPlayer` tells a player from a ped: there is one object per
+player, so the player with the killer's id is the killer itself only when it is a player.
 
-```css
-body { margin: 0; font: 14px/1.4 sans-serif; color: #fff; }
-#board {
-  position: fixed; top: 16px; right: 16px; width: 220px; padding: 10px 12px;
-  background: rgba(0, 0, 0, 0.55); border-radius: 6px;
-}
-#title { font-weight: bold; margin-bottom: 4px; }
-#status { opacity: 0.8; margin-bottom: 6px; }
-#rows { margin: 0; padding-left: 20px; }
-#feed { position: fixed; top: 16px; left: 16px; }
-#feed div { background: rgba(0, 0, 0, 0.5); padding: 2px 8px; margin-bottom: 4px; border-radius: 4px; }
-#banner {
-  position: fixed; top: 30%; left: 0; right: 0; text-align: center;
-  font-size: 32px; font-weight: bold; text-shadow: 0 2px 6px #000;
-}
-```
+### `addKill`
 
-`ui/app.js`:
+One more kill for the killer's account. When it passes their best, the whole `best` table is
+saved with [`Storage.Set`](ref:function/Storage.Set): a table of names is saved as JSON and read
+back as the same table.
 
-```js
-const rows = document.getElementById('rows');
-const statusLine = document.getElementById('status');
-const feed = document.getElementById('feed');
-const banner = document.getElementById('banner');
+### Joining
 
-function showBoard(data) {
-  if (data.contested) statusLine.textContent = `Round ${data.round} · contested!`;
-  else if (data.holder) statusLine.textContent = `Round ${data.round} · ${data.holder} holds the hill`;
-  else statusLine.textContent = `Round ${data.round} · the hill is free · first to ${data.goal}`;
+[`Player.OnJoining`](ref:hook/Player.OnJoining) runs when a player's game reaches the server's
+world. Nobody is visible until a resource spawns them, so this resource spawns each one at once.
 
-  rows.replaceChildren(...data.rows.map((row) => {
-    const item = document.createElement('li');
-    item.textContent = `${row.name}: ${row.points}`;   // text, never HTML: names come from players
-    return item;
-  }));
-}
+The hook is for players who arrive. Players already on the server when the resource starts (it
+was started from the console, or restarted) do not join again, so the loop over
+[`Player.All()`](ref:function/Player.All) at the top level spawns them too.
 
-function addFeed(text) {
-  const line = document.createElement('div');
-  line.textContent = text;
-  feed.prepend(line);
-  setTimeout(() => line.remove(), 6000);
-}
+### The kit
 
-function showWinner(name) {
-  banner.textContent = `${name} wins the round!`;
-  banner.hidden = false;
-  setTimeout(() => { banner.hidden = true; }, 4000);
-}
+[`Player.OnSpawned`](ref:hook/Player.OnSpawned) runs when the game confirms the spawn. The kit is
+the server's: [`player:GiveWeapon`](ref:method/Player:GiveWeapon) puts the one weapon in their
+hands, and [`player:SetArmour`](ref:method/Player:SetArmour) sets their armour, 0 to 100. A death
+takes the armour and the weapon stays, so giving both at every spawn puts the player back to the
+same kit.
 
-window.addEventListener('message', (event) => {
-  const data = event.data;
-  if (data.action === 'board') showBoard(data);
-  else if (data.action === 'feed') addFeed(data.text);
-  else if (data.action === 'winner') showWinner(data.name);
-});
+### Deaths and respawns
 
-// Tell the server the page is ready to hear messages.
-fetch(`https://${GetParentResourceName()}/ready`, { method: 'POST', body: '{}' });
-```
+The server judges every hit and tells the resource who died and who killed them. The handler
+counts the kill (not a player's own death), prints a line on the console, then waits five seconds
+with [`Thread.Wait`](ref:function/Thread.Wait). Every handler runs as its own thread, so waiting
+here holds up nothing else. A dead player stays dead until a resource spawns them;
+[`player:IsConnected()`](ref:method/Player:IsConnected) makes sure they did not leave during the
+wait.
 
-The page never takes the focus, so the player keeps the keyboard and mouse for the game.
+### The `score` command
+
+[`Command.Register`](ref:function/Command.Register) adds `score` for the console and for players.
+It prints one line per player on the server's console: the name, the kills of this run, and the
+best. It uses nothing of the player who ran it, so it needs no `if not player then return end`.
+The `help` text shows in the console's `help`.
 
 ## Run it
 
-Add to `server.cfg`:
+Put the folder in the server's resources folder, and add to `server.cfg`:
 
 ```cfg
-set koth_radius 12
-set koth_goal 120
-ensure koth
+ensure deathmatch
 ```
 
-Start the server, or type `ensure koth` on its console, and join. The scoreboard shows in the
-top right. Stand on the hill alone and watch your points climb.
+Start the server, or type `ensure deathmatch` on its console, and join. After a change to
+`server.lua`, [`ensure`](ref:command/ensure) the resource again: it restarts, and the players
+already on are spawned again by the loop at the top level.
 
 ## Ideas to take it further
 
-- **Teams:** `SetPlayerTeam` on join and `SetFriendlyFire(false)`; score per team.
-- **Weapons:** give each player a loadout after `romevi:playerSpawned`, with a native in their
-  game.
-- **Saving:** keep each account's wins with `MySQL` and show a top ten (see
-  [Server scripts](server-scripts.md#saving-data)).
-- **A moving hill:** pick a new `HILL` from a list each round and send it to the page.
+- **Safe spawns:** a [`Fight.AddSafeZone`](ref:function/Fight.AddSafeZone) of a few metres around
+  each point, so nobody is hurt as they arrive (see [Fights and damage](fights.md)).
+- **Teams:** [`player:SetTeam`](ref:method/Player:SetTeam) on joining and
+  `Fight.SetFriendlyFire(false)`; count kills per team.
+- **A board on screen:** a page that shows the scores, sent with `Nui.Send` (see
+  [Pages](pages.md)).
+- **A real leaderboard:** every kill as a row with [`Database`](ref:class/Database), and the top
+  ten by account.

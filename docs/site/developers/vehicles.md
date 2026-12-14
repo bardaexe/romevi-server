@@ -1,188 +1,291 @@
 ---
 title: Vehicles
-description: Shared vehicles: creating them, seats, locks, who simulates them, refusing cars and seats, and keeping cars across restarts.
+description: Shared vehicles with the Vehicle class and the Entity methods - creating and finding them, seats, locks, health, who simulates them, refusing cars and seats, and when they leave the world.
 audience: developers
-order: 12
+order: 19
 section: The shared world
 ---
 
 # Vehicles
 
-Vehicles are shared. Everyone sees the same car in the same place; its driver's game drives
-it; and the server decides who sits where. Your resources create, delete, lock and move
-vehicles, and may refuse a seat or a car.
+Vehicles are shared. Everyone sees the same car in the same place, its driver's game drives it,
+and the server decides who sits where. A resource creates, moves, locks and deletes vehicles with
+the [`Vehicle`](ref:class/Vehicle) class, and may refuse a seat or a car with a hook.
 
-Shared vehicles are built on the server and in the game client, and **not tried in the game
-yet**.
+A vehicle is an [`Entity`](ref:class/Entity), as peds, objects and pickups are: everything on
+this page under "Entity" works on all four (see [Peds, objects, doors and
+pickups](peds-and-objects.md)). Players are not entities.
+
+Shared vehicles are built on the server and in the game, and have not been tried in the game
+yet.
 
 ## What the server keeps
 
-For each vehicle: an id (from 1048576, so never a player's), its model, where it is and how it
+For each vehicle: its id (1048576 and up, so never a player's), its model, where it is and how it
 is, who sits in which seat, and which player's game simulates it.
 
-- **The driver's game simulates it.** The others show a copy that follows it.
+- **The driver's game simulates it.** The other games show a copy that follows it.
 - When the driver gets out, their game keeps it until they are 200 m away or gone. Then the
   nearest player within 150 m takes it, or nobody, and it rests where it is.
-- Each game hears of the vehicles within 250 m of its player. A vehicle at rest costs nothing
-  on the network.
+- Each game hears of the vehicles within 250 m of its player. A vehicle at rest costs nothing on
+  the network.
 - Collisions are the game's: shared cars crash into each other and into players.
 
-## How a vehicle comes into the world
+## Creating a vehicle
 
-1. **A resource creates it** with [`CreateVehicle`](ref:function/CreateVehicle).
-2. **A player drives off in a car from the streets.** Their game proposes it, and the server
-   accepts unless a resource refuses. A player brings in at most 4 at a time; the server keeps
-   at most 4096 entities in all.
+[`Vehicle.Create(model, position, heading?)`](ref:function/Vehicle.Create) makes a new vehicle
+and returns it. The heading is in degrees; a `Vector4` gives the position and the heading in one.
 
 ```lua
-local CAR = 'banshee'   -- GTA VI's model name; GetModelKey('banshee') is its key
-
-RegisterCommand('car', function(player)
-    local at = GetEntityCoords(player)
-    if not at then return end
-    local ok, vehicle = pcall(CreateVehicle, CAR, at.x + 3.0, at.y, at.z, 0.0)
-    if not ok then return print('no car: ' .. vehicle) end
-    SetPedIntoVehicle(player, vehicle, -1)
-end, true)
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
 ```
 
-`model` is the model's **name** (`'banshee'`) or its **64-bit model key**: the number
-[`GetModelKey(name)`](ref:function/GetModelKey) gives, [`romevi:entityCreated`](ref:event/romevi:entityCreated)
-reports for cars players bring in, and `GetEntityModel` gives. A key is a Lua integer with all 64
-bits, often negative: compare keys with `==`. `GetHashKey('banshee')` is **not** a model key: it
-is the name's 32-bit hash, and a car of it is no car the game has. `CreateVehicle` raises an
-error when the server is full or the state is not valid, so wrap it in `pcall` where that can
-happen.
+- `model` is the model's name (`'airbus'`) or its 64-bit key,
+  [`Hash.Model(name)`](ref:function/Hash.Model). [`Hash.Of`](ref:function/Hash.Of) is a 32-bit
+  hash of a name and is not a model key. A key is a Lua integer with all 64 bits, often negative:
+  compare keys with `==`.
+- It never returns nil. It raises when the server or the resource is at its entity limit, or the
+  place is off the map: wrap it in `pcall` where that can happen.
+- A resource has at most [`resource_entity_limit`](ref:setting/resource_entity_limit) vehicles,
+  peds and objects at once (1024 unless the owner changes it). The server holds at most 4096
+  entities in all.
+
+A vehicle also comes into the world when a player drives off in a car from the streets: their
+game proposes it, and the server takes it unless a resource refuses
+([`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed), below). A player brings in at most 4 at a
+time.
+
+## Finding vehicles
+
+| Call | Returns |
+| --- | --- |
+| [`Vehicle.Get(id)`](ref:function/Vehicle.Get) | The vehicle with this id, or nil (also when the id is another kind of entity). |
+| [`Vehicle.All()`](ref:function/Vehicle.All) | Every shared vehicle, by id. |
+| [`Entity.Get(id)`](ref:function/Entity.Get) | The entity with this id, as an object of its own class: a `Vehicle`, `Ped`, `Object` or `Pickup`, or nil. |
+| [`Entity.All()`](ref:function/Entity.All) | Every shared entity, by id. |
+
+There is one object per vehicle: the same vehicle is always the same object, so vehicles compare
+with `==` and work as table keys. Its properties never change:
+
+| Property | Meaning |
+| --- | --- |
+| [`vehicle.Id`](ref:property/Entity.Id) | Its id, the same in every resource. |
+| [`vehicle.Kind`](ref:property/Entity.Kind) | `'vehicle'` (a ped's is `'ped'`, an object's `'object'`, a pickup's `'pickup'`). |
+| [`vehicle.Model`](ref:property/Entity.Model) | Its 64-bit model key. |
+
+```lua
+Command.Register('airbuses', function()
+    local count = 0
+    for _, vehicle in ipairs(Vehicle.All()) do
+        if vehicle.Model == Hash.Model('airbus') then
+            count = count + 1
+        end
+    end
+    print(count, 'airbuses in the world')
+end)
+```
+
+## Place and movement
+
+These are `Entity` methods: they work on every vehicle, ped, object and pickup.
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetPosition()`](ref:method/Entity:GetPosition) | `Vector3?` | Where it is. |
+| [`vehicle:SetPosition(position)`](ref:method/Entity:SetPosition) | `boolean, reason?` | Puts it there in every game, its driver's included. |
+| [`vehicle:GetHeading()`](ref:method/Entity:GetHeading) | `number?` | Its heading, in degrees. |
+| [`vehicle:SetHeading(heading)`](ref:method/Entity:SetHeading) | `boolean, reason?` | Turns it. |
+| [`vehicle:GetVelocity()`](ref:method/Entity:GetVelocity) | `Vector3?` | Its velocity, in metres per second. |
+| [`vehicle:SetVelocity(velocity)`](ref:method/Entity:SetVelocity) | `boolean, reason?` | Sets it. |
+| [`vehicle:GetSpeed()`](ref:method/Entity:GetSpeed) | `number?` | Its speed, in metres per second. |
+| [`vehicle:GetBucket()`](ref:method/Entity:GetBucket), [`vehicle:SetBucket(bucket)`](ref:method/Entity:SetBucket) | | Its routing bucket (see [Routing buckets](routing-buckets.md)). |
+
+Every change a resource makes is the server's word: the simulating game takes it up, and reports
+it made before the change are dropped.
+
+## Health, engine and wrecks
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetEngineHealth()`](ref:method/Vehicle:GetEngineHealth), [`vehicle:SetEngineHealth(health)`](ref:method/Vehicle:SetEngineHealth) | `number?`; `boolean, reason?` | The engine's health, -4000 to 1000. |
+| [`vehicle:GetBodyHealth()`](ref:method/Vehicle:GetBodyHealth), [`vehicle:SetBodyHealth(health)`](ref:method/Vehicle:SetBodyHealth) | `number?`; `boolean, reason?` | The body's health, 0 to 1000. |
+| [`vehicle:IsEngineOn()`](ref:method/Vehicle:IsEngineOn), [`vehicle:SetEngineOn(on)`](ref:method/Vehicle:SetEngineOn) | `boolean`; `boolean, reason?` | Whether the engine runs; starts or stops it. |
+| [`vehicle:Destroy()`](ref:method/Vehicle:Destroy) | `boolean, reason?` | Wrecks it; it stays in the world as a wreck. |
+| [`vehicle:IsDestroyed()`](ref:method/Vehicle:IsDestroyed) | `boolean` | Whether it is a wreck. |
+
+A value out of range is a mistake and raises. A vehicle's health, and whether it is a wreck, are
+its simulating game's word: that game's physics damages it. The server computes no damage to
+vehicles itself.
+
+```lua
+Command.Register('fix', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then
+        vehicle:SetEngineHealth(1000)
+        vehicle:SetBodyHealth(1000)
+    end
+end)
+```
 
 ## Seats
 
-A seat is asked for by the player's game and given by the server. It must be free, the doors
-unlocked, the player within 10 m, and no resource may refuse it. Seat `-1` is the driver's,
-`0` and up the passengers'.
+Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'. A seat is asked
+for by the player's game and given by the server. It must be free, the vehicle unlocked, the
+player within 10 m, and no resource may refuse it.
 
-| Function | What it does |
-| --- | --- |
-| [`GetPedInVehicleSeat(vehicle, seat)`](ref:function/GetPedInVehicleSeat) | The player in that seat, or `0` |
-| [`GetVehiclePedIsIn(player)`](ref:function/GetVehiclePedIsIn), [`GetPedVehicleSeat(player)`](ref:function/GetPedVehicleSeat) | The vehicle the player sits in (`0` for none), and the seat |
-| [`SetPedIntoVehicle(player, vehicle, seat)`](ref:function/SetPedIntoVehicle) | Seats the player there; whoever had the seat is put out. Their game does it |
-| [`TaskLeaveVehicle(player, vehicle)`](ref:function/TaskLeaveVehicle) | Takes them out. Their game does it |
-| [`SetVehicleDoorsLocked(vehicle, status)`](ref:function/SetVehicleDoorsLocked), [`GetVehicleDoorLockStatus`](ref:function/GetVehicleDoorLockStatus) | `2` locked, `1` (or `0`) unlocked. A locked vehicle's seats are refused to anyone outside it |
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
+| [`player:GetVehicle()`](ref:method/Player:GetVehicle), [`player:GetSeat()`](ref:method/Player:GetSeat) | `Vehicle?`, `integer?` | The vehicle the player sits in, and the seat. |
+| [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | `boolean, reason?` | Seats them at once, in the driver's seat if `seat` is left out; whoever had the seat is put out. Their game does it. |
+| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | `boolean` | Takes them out; their game is ordered to. `false` when they sit in none. |
+| [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it. A locked vehicle's seats are refused to anyone outside it. |
 
-## Everything else you can do
-
-| Function | What it does |
-| --- | --- |
-| [`DeleteEntity(vehicle)`](ref:function/DeleteEntity) | Takes it out of the world; whoever sat in it is out. `false` if there was none |
-| [`DoesEntityExist(id)`](ref:function/DoesEntityExist), [`GetAllVehicles()`](ref:function/GetAllVehicles), [`GetEntityType(id)`](ref:function/GetEntityType) | Whether it exists; every vehicle's id; `2` a vehicle, `1` a player, `0` nothing |
-| [`GetEntityModel(vehicle)`](ref:function/GetEntityModel) | Its 64-bit model key: `GetEntityModel(car) == GetModelKey('banshee')` |
-| [`GetEntityCoords`](ref:function/GetEntityCoords), [`SetEntityCoords(id, x, y, z)`](ref:function/SetEntityCoords) | Where it is; moving it puts it there in every game, its driver's included |
-| [`GetEntityHeading`](ref:function/GetEntityHeading), [`SetEntityHeading(vehicle, degrees)`](ref:function/SetEntityHeading) | Its heading, in **degrees** |
-| [`GetEntityVelocity`](ref:function/GetEntityVelocity), [`SetEntityVelocity(vehicle, x, y, z)`](ref:function/SetEntityVelocity), [`GetEntitySpeed`](ref:function/GetEntitySpeed) | Velocity in metres a second |
-| [`GetVehicleEngineHealth`](ref:function/GetVehicleEngineHealth), [`SetVehicleEngineHealth`](ref:function/SetVehicleEngineHealth) | Engine health, -4000 to 1000 |
-| [`GetVehicleBodyHealth`](ref:function/GetVehicleBodyHealth), [`SetVehicleBodyHealth`](ref:function/SetVehicleBodyHealth) | Body health, 0 to 1000 |
-| [`GetIsVehicleEngineRunning`](ref:function/GetIsVehicleEngineRunning), [`SetVehicleEngineOn(vehicle, on)`](ref:function/SetVehicleEngineOn) | Its engine |
-| [`WreckVehicle(vehicle)`](ref:function/WreckVehicle), [`IsVehicleDestroyed(vehicle)`](ref:function/IsVehicleDestroyed) | Wrecks it (no health, engine off) |
-| [`NetworkGetEntityOwner(vehicle)`](ref:function/NetworkGetEntityOwner) | The player whose game simulates it, or `-1` |
-| [`GetEntityCreator(vehicle)`](ref:function/GetEntityCreator) | The player who brought it in, or the name of the resource that created it (`nil` for one of the shared streets' own) |
-| [`GetEntityPopulationType(entity)`](ref:function/GetEntityPopulationType) | FiveM's numbers: `5` one of the streets' own, `7` made on purpose, `0` none |
-| [`SetEntityOrphanMode(vehicle, mode)`](ref:function/SetEntityOrphanMode) | When it leaves the world: see below |
-
-Every change a resource makes is the server's word: the simulating game takes it up, and
-reports it made before the change are dropped.
-
-A vehicle's health, and whether it is a wreck, are its simulating game's word: that game's
-physics damages it. The server computes no damage to vehicles itself.
-
-Note the units: `SpawnPlayer` takes a heading in radians, `SetEntityHeading` on a vehicle takes
-degrees.
-
-## Refusing a car or a seat
-
-Two events let resources say no with [`CancelEvent()`](ref:function/CancelEvent). The player's
-game is told why.
+`player:PutInVehicle` is the server's own seat: no lock and no distance stop it. It answers
+`false` with [`'gone'`](ref:reason/gone) (the player or the vehicle is gone),
+[`'not-spawned'`](ref:reason/not-spawned) (the player is not in the world) or
+[`'bucket'`](ref:reason/bucket) (the vehicle is in another routing bucket). Peds have their own
+seat methods (see [Peds, objects, doors and pickups](peds-and-objects.md)).
 
 ```lua
--- Only the owner may sit in a locked car.
-local owners = {}   -- vehicle id -> player id
-
-AddEventHandler('romevi:entityCreated', function(created)
-    if created.kind == 'vehicle' and type(created.creator) == 'number' then
-        owners[created.entity] = created.creator
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 then
+        vehicle:SetLocked(true)
+        print(player.Name, 'locked', vehicle)
     end
-end)
-
-AddEventHandler('romevi:enteringVehicle', function(entering)
-    local owner = owners[entering.vehicle]
-    if GetVehicleDoorLockStatus(entering.vehicle) == 2 and owner and owner ~= source then
-        CancelEvent()
-    end
-end)
-
-AddEventHandler('romevi:entityRemoved', function(removed)
-    owners[removed.entity] = nil
 end)
 ```
 
-## What you hear
+## Refusing a seat or a car
 
-| Event | `source` | Data |
+Two hooks ask: a handler that returns `false` refuses, and any other result allows. One refusal
+is enough, and every handler still runs. The answer is what the handler returns before it first
+waits: a handler that waits first has allowed. The player's game is told why it was refused.
+
+[`Vehicle.OnEntering(fn)`](ref:hook/Vehicle.OnEntering) asks before a player takes a seat:
+
+```lua
+Vehicle.OnEntering(function(vehicle, player, seat)
+    if seat == -1 and player:GetTeam() ~= 'drivers' then
+        return false
+    end
+end)
+```
+
+[`Vehicle.OnProposed(fn)`](ref:hook/Vehicle.OnProposed) asks before a car a player drove off in
+from the streets becomes shared. The handler gets the player and a
+[`VehicleProposal`](ref:shape/VehicleProposal): `{ model, position, heading }`, the model's
+64-bit key, a `Vector3` and degrees. Refused, the car stays the player's game's own.
+
+```lua
+Vehicle.OnProposed(function(player, proposal)
+    if proposal.position:Distance(Vector3(-990.0, -2700.0, 20.0)) < 30.0 then
+        return false
+    end
+end)
+```
+
+## Hooks
+
+| Hook | Handler | When |
 | --- | --- | --- |
-| [`romevi:vehicleProposed`](ref:event/romevi:vehicleProposed) | the player | `{model, position, heading}`: a car from the streets their game wants to share. Cancellable |
-| [`romevi:enteringVehicle`](ref:event/romevi:enteringVehicle) | the player | `{vehicle, seat}`: they ask for that seat. Cancellable |
-| [`romevi:entityCreated`](ref:event/romevi:entityCreated) | the player who brought it in, or `0` | `{entity, kind, model, creator}` |
-| [`romevi:enteredVehicle`](ref:event/romevi:enteredVehicle) | the player | `{vehicle, seat, from}`; `from` is the seat they moved from in the same vehicle, if any |
-| [`romevi:leftVehicle`](ref:event/romevi:leftVehicle) | the player | `{vehicle, seat}` |
-| [`romevi:entitySimulatorChanged`](ref:event/romevi:entitySimulatorChanged) | the new simulator, or `0` | `{entity, simulator, previous, generation}` |
-| [`romevi:vehicleDestroyed`](ref:event/romevi:vehicleDestroyed) | `0` | `{vehicle}` |
-| [`romevi:entityRemoved`](ref:event/romevi:entityRemoved) | `0` | `{entity, reason}`: `deleted`, `abandoned` or `owner-left` |
+| [`Vehicle.OnProposed(fn)`](ref:hook/Vehicle.OnProposed) | `fn(player, proposal)` | **Asks.** A player's game wants to share a car it drove off in from the streets. |
+| [`Vehicle.OnEntering(fn)`](ref:hook/Vehicle.OnEntering) | `fn(vehicle, player, seat)` | **Asks.** A player is about to take a seat. |
+| [`Vehicle.OnEntered(fn)`](ref:hook/Vehicle.OnEntered) | `fn(vehicle, player, seat, fromSeat)` | A player sits in a seat. `fromSeat` is the seat they moved from inside this vehicle, or nil. |
+| [`Vehicle.OnLeft(fn)`](ref:hook/Vehicle.OnLeft) | `fn(vehicle, player, seat)` | A player left a seat. |
+| [`Vehicle.OnPedLeft(fn)`](ref:hook/Vehicle.OnPedLeft) | `fn(vehicle, ped, seat)` | A ped left a seat. |
+| [`Vehicle.OnDestroyed(fn)`](ref:hook/Vehicle.OnDestroyed) | `fn(vehicle)` | It was wrecked: in its simulating game, or by `vehicle:Destroy()`. |
+| [`Entity.OnCreated(fn)`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
+| [`Entity.OnRemoved(fn)`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | An entity left the world. Its properties still read. |
+| [`Entity.OnSimulatorChanged(fn)`](ref:hook/Entity.OnSimulatorChanged) | `fn(entity, simulator, previous)` | Another game simulates it now. Both are a `Player` or nil. |
 
-`position` in `romevi:vehicleProposed` is a list: `position[1]`, `position[2]`,
-`position[3]`.
+The `Entity` hooks are for every kind of entity: check `entity.Kind` for vehicles only.
+
+```lua
+Entity.OnCreated(function(entity, creator)
+    if entity.Kind == 'vehicle' and creator then
+        print(entity, 'was brought in by', creator)
+    end
+end)
+```
+
+Why an entity left, in [`Entity.OnRemoved`](ref:hook/Entity.OnRemoved):
+
+| Reason | Meaning |
+| --- | --- |
+| `'deleted'` | A resource deleted it. |
+| `'abandoned'` | Nobody used it or came near for the server's time. |
+| `'owner-left'` | The player who brought it in left. |
+| `'resource-stopped'` | The resource that made it stopped. |
+| `'dead'` | A ped was dead for the server's time. |
+| `'collected'` | A pickup that does not come back was taken. |
+| `'unseen'` | One of the streets' own had nobody near it. |
+| `'bucket-closed'` | Its routing bucket was closed. |
+
+## Who made it, and who simulates it
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:GetCreator()`](ref:method/Entity:GetCreator) | `Player\|string\|nil` | The player whose game brought it in, the name of the resource that created it, or nil for one of the streets' own. |
+| [`vehicle:GetSimulator()`](ref:method/Entity:GetSimulator) | `Player?` | The player whose game simulates it now, or nil. |
+| [`vehicle:IsFromStreets()`](ref:method/Entity:IsFromStreets) | `boolean` | Whether it came from the game's own traffic (see [Shared streets](streets.md)). |
+| [`vehicle:Exists()`](ref:method/Entity:Exists) | `boolean` | Whether it is still in the world. |
+| [`vehicle:Delete()`](ref:method/Entity:Delete) | `boolean` | Removes it for everyone; whoever sat in it is out. `false` when it was already gone. |
+
+A player who leaves is nil wherever a player would be: a car whose bringer left has a nil
+creator.
+
+Once a vehicle has left the world its properties still read, its `Get...` methods return nil, its
+`Is...` methods return false, and anything that would change it returns `false, 'gone'`. That is
+never an error.
 
 ## When vehicles leave the world
 
 A vehicle nobody sits in, with no player within 300 m, is **abandoned**. After
-`vehicle_abandon_seconds` (600 by default; `0` never) it leaves the world.
-`SetEntityOrphanMode` changes that per vehicle:
+[`vehicle_abandon_seconds`](ref:setting/vehicle_abandon_seconds) (600 unless the owner changes it;
+`0` never) it leaves the world. [`entity:SetLifetime(mode)`](ref:method/Entity:SetLifetime)
+changes when it leaves by itself:
 
 | Mode | Leaves the world |
 | --- | --- |
-| `0` (default) | When abandoned for `vehicle_abandon_seconds` |
-| `1` | Also when the player who brought it in leaves the server |
-| `2` | Never, until a resource deletes it |
-
-When a resource stops, every vehicle it created leaves too, except those set to mode `2`.
-
-**The server keeps no vehicle across a restart.** Saving cars is a resource's job: store what
-you need (model, place, heading, lock) and create them again when the resource starts.
+| `'resource'` (the default) | When abandoned, and when the resource that made it stops. |
+| `'creator'` | As `'resource'`, and also when the player who brought it in leaves. |
+| `'forever'` | Only when a resource deletes it. It stays when its resource stops. |
 
 ```lua
--- Bring the parked cars back at start; they stay until deleted.
-local parked = json.decode(GetResourceKvp('parked') or '[]') or {}
-for _, car in ipairs(parked) do
-    local ok, vehicle = pcall(CreateVehicle, car.model, car.x, car.y, car.z, car.heading)
-    if ok then
-        SetEntityOrphanMode(vehicle, 2)
-        if car.locked then SetVehicleDoorsLocked(vehicle, 2) end
+Command.Register('keep', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then
+        vehicle:SetLifetime('forever')
     end
+end)
+```
+
+**The server keeps no vehicle across a restart.** Saving cars is a resource's job: keep what you
+need with [`Storage`](storage.md) (the model, the place, the heading, the lock) and create them
+again when the resource starts. A vector saved with `Storage.Set` reads back as a table with `x`,
+`y` and `z`, which every position argument takes.
+
+```lua
+local parkedAt = Storage.Get('parkedAt')
+if parkedAt then
+    local vehicle = Vehicle.Create('airbus', parkedAt)
+    vehicle:SetLifetime('forever')
 end
 ```
 
 ## Natives on shared vehicles
 
-A native call may name a vehicle by its server id. Each game runs it on its own copy, and a
-game with no copy refuses it. Turning off a car's collisions with other vehicles, in every
-game:
+A vehicle given to a native in a player's game arrives as that game's own entity for it: see
+[Natives](natives.md). The native changes that one game only. What the server keeps (position,
+heading, health, the lock, seats) is changed with the methods above, so every game agrees.
 
-```lua
-InvokeNative(-1, '_SET_ENTITY_GHOSTED', vehicle, true)
-```
-
-A game that comes near the vehicle later makes its copy then: call the native again for it,
-for example every few seconds from a thread.
-
-## A complete example
-
-`resources/[examples]/valet` in the server package: `/park` keeps a car across restarts in the
-resource's storage, `/lock` locks it to its owner, `/ghost` ghosts it, and no cars may be
+The server package's example resource `valet` puts this page together: `/park` keeps a car
+across restarts in the resource's storage, `/lock` locks it to its owner, and no car may be
 brought in near the spawn.

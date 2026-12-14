@@ -1,98 +1,147 @@
 ---
 title: The manifest
-description: Every manifest.lua key ROME VI reads, what it ignores, and what it refuses.
+description: The eight keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
 audience: developers
-order: 3
+order: 4
 section: Scripting
 ---
 
 # The manifest
 
-Each resource folder has a `manifest.lua`. It names the resource's scripts, files and
-dependencies, in FiveM's words. ROME VI does not read `fxmanifest.lua`.
+A resource is a folder with a `manifest.lua`. The manifest says what the resource is made of:
+its scripts, its files, the resources it needs and its page. Only that name is a manifest: a
+folder without `manifest.lua` is not a resource.
+
+The manifest is Lua, and it only lists. It has eight keys, and nothing else:
 
 ```lua
-fx_version 'cerulean'                     -- read and ignored
-game 'gta6'                               -- read and ignored
 description 'Shops for every district'
+author 'Ana'
+version '1.0.0'
 
-shared_script 'config.lua'                -- runs before the server scripts
-server_scripts { 'server/main.lua', 'server/db.lua' }
-files { 'data/items.json' }               -- data the scripts read
-dependency 'money'                        -- starts first
+scripts { 'config.lua', 'server.lua' }
+dependency 'bank'
 
-ui_page 'ui/index.html'                   -- a page drawn over the game
-ui_sites { 'https://cdn.jsdelivr.net' }   -- sites on the web the page may reach
+ui_page 'ui/index.html'
+files { 'ui/index.html', 'ui/app.js', 'ui/style.css', 'ui/images/*.png' }
+ui_sites { 'https://example.com' }
 ```
 
-Each list key has a singular form for one entry: `server_script 'a.lua'` and
-`server_scripts { 'a.lua', 'b.lua' }` mean the same.
+A one-line manifest is enough for most resources:
+
+```lua
+script 'server.lua'
+```
 
 ## The keys
 
-| Key | What it does |
-| --- | --- |
-| [`server_scripts`](ref:manifest/server_scripts) / `server_script` | The Lua scripts the server runs, in order |
-| [`shared_scripts`](ref:manifest/shared_scripts) / `shared_script` | Scripts that run **before** the server scripts: config, shared tables. Nothing is shared with players |
-| [`files`](ref:manifest/files) / `file` | Without `ui_page`: data the scripts read with `LoadResourceFile`, `.lua`, `.json` and `.txt` only. With `ui_page`: the page's files, of any kind |
-| [`dependencies`](ref:manifest/dependencies) / `dependency` | Resources that must run first. Each starts exactly once |
-| [`ui_page`](ref:manifest/ui_page) | The page drawn over each player's game. See [Pages](pages.md) |
-| [`ui_sites`](ref:manifest/ui_sites) | The `https://` sites the page may reach. None by default |
-| [`legacy_client_scripts`](ref:manifest/legacy_client_scripts) | `'yes'` lets FiveM client scripts run in players' games while you port. See [Porting](porting.md) |
-| [`client_scripts`](ref:manifest/client_scripts) / `client_script` | Refused unless `legacy_client_scripts 'yes'` is set |
+| Key | Takes | What it does |
+| --- | --- | --- |
+| [`scripts`](ref:manifest/scripts) / `script` | A list of paths | The resource's Lua scripts, run on the server in this order when it starts. [`require`](ref:global/require) finds these and only these. |
+| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json` and `.txt` only. With `ui_page`: the page's files, of any kind. |
+| [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
+| [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
+| [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the page may reach. None by default. |
+| [`description`](ref:manifest/description) | Text | What the resource is, for people: the console's `resources` shows it. |
+| [`author`](ref:manifest/author) | Text | Who made it. |
+| [`version`](ref:manifest/version) | Text | Its version. |
 
-## Read and ignored, quietly
+Each list key has a singular spelling for one entry: `script 'server.lua'` and
+`scripts { 'server.lua' }` mean the same. A list key may be written more than once; the lists
+add up. `description`, `author` and `version` are one line of at most 200 characters.
 
-`fx_version`, `game`, `games`, `author`, `description`, `version`, `name`, `repository`,
-`lua54`, `use_fxv2_oal`, `use_experimental_fxv2_oal`, `rdr3_warning`, `node_version`,
-`convar_category`. Keep them if you like; they change nothing.
+## Scripts
 
-## Ignored, with a warning
+- The scripts run on the server, one after the other in the order written, when the resource
+  starts. Put what the others use first: `scripts { 'config.lua', 'server.lua' }`.
+- Write every path in full from the resource's folder: `server/main.lua`. Wildcards are not
+  supported in `scripts`: list each file.
+- No other resource's files (`@bank/lib.lua`). Depend on that resource and use what it exports.
+  See [Resources together](resources-together.md).
 
-These mean something on FiveM that ROME VI does not do. The resource still starts, and the
-console says why the line does nothing:
+[Server scripts](server-scripts.md) says how they run.
 
-| Key | Why |
-| --- | --- |
-| `loadscreen`, `loadscreen_manual_shutdown`, `loadscreen_cursor` | No loading-screen pages; show a page with `ui_page` once the player is in |
-| `data_file`, `this_is_a_map`, `replace_level_meta`, `before_level_meta`, `after_level_meta` | ROME VI does not stream game data files or maps |
-| `export`, `exports`, `server_export`, `server_exports` | Exports are registered from scripts with `exports('name', fn)` |
-| `provide`, `provides` | A resource cannot stand in for another; depend on the real name |
-| `escrow_ignore`, `dependency_escrow` | Escrow (encrypted) resources cannot run here |
-| `server_only`, `clr_disable_task_scheduler`, `disable_lazy_natives` | No meaning in ROME VI |
+## Files
 
-Any other unknown key, such as the typo `server_scirpt`, is a warning with its line.
+Without `ui_page`, `files` lists data the scripts read with `Resource.LoadFile`: `.lua`,
+`.json` and `.txt` files only, written in full.
 
-## Paths
+```lua
+script 'server.lua'
+files { 'data/items.json' }
+```
 
-- Write every path out in full, relative to the resource's folder: `server/main.lua`.
-- No wildcards in script lists (`server/*.lua` is refused). Only a page's `files` may use
-  patterns: `*` inside one folder name, `**` across folders (`ui/assets/**/*`).
-- No other resource's files (`@ox_lib/init.lua`). Depend on the resource and use its exports.
+With `ui_page`, `files` lists the page's files, of any kind (HTML, CSS, JavaScript, images,
+fonts), and entries may be patterns: `*` inside one folder name, `**` across folders
+(`ui/assets/**/*`). Every file `files` lists is then part of the page and is sent to players'
+games. The scripts and the manifest are never sent, whatever a pattern matches. The page itself
+need not be listed again. Do not list `manifest.lua`.
+
+A resource with a page that also has data its players should not read keeps that data in a
+script: a `config.lua` in `scripts` that returns a table, read with `require`.
+
+## Dependencies
+
+```lua
+dependencies { 'bank', 'chat' }
+script 'server.lua'
+```
+
+Each dependency starts before this resource, exactly once, however many resources name it. If
+one fails to start, this one does not start either. Dependencies that go round in a cycle are
+refused. Name every resource whose exports you import
+([`Resource.Import`](ref:function/Resource.Import)) here.
+
+## Page and sites
+
+`ui_page` names one HTML file of the resource. It cannot be a web address: ship the page's
+files with the resource. A resource has one page; its background is transparent, so the game
+shows through.
+
+`ui_sites` lists the sites on the web the page may reach. Each entry is `https://` and a host
+name, with a port if it is not 443; `https://*.example.com` is example.com and every name under
+it. No path, no `http://`, no address in digits, nothing on the player's own network. A request
+anywhere else fails as if the site were down. A page reaches at most 32 sites. Without
+`ui_page`, `ui_sites` does nothing and the console says so.
+
+## Paths and names
+
+- Paths are relative to the resource's folder and stay inside it: letters, digits, `.`, `_`,
+  `-` and `/`, up to 192 characters, no `.` or `..` folder.
+- A resource's name is its folder's name: lower-case letters, digits, `_` and `-`, up to 64
+  characters. Dependencies are named the same way.
 
 ## Limits
 
-- A resource's scripts and data may not pass 8 MiB.
-- A page: 16 MiB a file, 64 MiB and 2048 files in all; 256 MiB for every running page
-  together.
+- A script or data file: at most 1024 KiB.
+- `scripts` and `files` together list at most 63 entries (the manifest is the 64th file), and
+  one call lists at most 64.
+- A page: 16 MiB a file, 64 MiB and 2048 files in all. Every running resource's pages together:
+  256 MiB.
 
 ## When the manifest is wrong
 
-The resource does not start, and the console names the line:
+The resource does not start, and the console names the line and what is wrong. Every key that
+is not one of the eight stops the resource:
 
 ```text
-resource  error: chat did not start: manifest.lua line 9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+manifest.lua:2: unknown key 'game'
 ```
 
-## From a FiveM manifest
+A key that is close to a real one is named:
 
-`tools/convert-fivem.py`, shipped with the server, writes a `manifest.lua` from an
-`fxmanifest.lua`: wildcards expanded, the page and its files, manifest exports noted, MySQL
-includes dropped, and `legacy_client_scripts 'yes'` set when there are client scripts.
-
-```sh
-python tools/convert-fivem.py resources/[fivem]/shops --dry-run
-python tools/convert-fivem.py resources/[fivem]/shops -o resources/[local]/shops
+```text
+manifest.lua:4: unknown key 'scirpts' (did you mean 'scripts'?)
 ```
 
-It does not touch the scripts. See [Porting from FiveM](porting.md).
+Other mistakes read the same way:
+
+```text
+manifest.lua:5: in `scripts`, `server/*.lua` uses wildcards; list each file by its name (`lib/util.lua`). Only the `files` of a resource with `ui_page` may be patterns
+```
+
+A folder without `manifest.lua` is refused:
+
+```text
+resources/[local]/shops has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+```

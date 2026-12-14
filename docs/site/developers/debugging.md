@@ -1,16 +1,16 @@
 ---
 title: Debugging
-description: Where errors show up, how to see more on the console, the player's framework.log, and the common mistakes.
+description: Where errors show up and how to read them, the messages the API gives for common mistakes, how to see more on the console, and the player's framework.log.
 audience: developers
-order: 20
+order: 26
 section: Going further
 ---
 
 # Debugging
 
-Everything a resource does runs on the server, so the server's console is where you look
-first. Things that ran in a player's game (in-game functions, pages, legacy client scripts) also
-leave a trace in that player's `framework.log`.
+Everything a resource does runs on the server, so the server's console is where you look first.
+What ran in a player's game (in-game functions, pages) also leaves a trace in that player's
+`framework.log`.
 
 ## The console
 
@@ -19,20 +19,107 @@ The console prints each line with the time, a topic and the message:
 ```text
 12:04:31  resource  shops started
 12:04:40  script    shops · loaded 42 items
-12:05:02  script    error: shops/playerJoining: server.lua line 88: attempt to compare nil with number
+12:05:02  script    error: shops/Player.OnDied: server.lua line 31: attempt to index a nil value (local 'killer')
 ```
 
-- `print` in a script writes a `script` line, `<resource> · <text>`.
-- An error in a handler names the resource and the event (`shops/playerJoining`), then the
-  file and the line as an error at start does: `server.lua line 88: ...` (at start, on a
-  `resource` line). A thread's error names `thread`, a page's callback `nui callback <name>`.
-- A resource that cannot start says why and the others start anyway. `resources` on the
-  console lists every resource with its state or its reason.
+- [`print`](ref:global/print) in a script writes a `script` line: `<resource> · <text>`. An object
+  reads well in a log: `Player 3 (Ana)`, `Vehicle 1048590`, `Bucket 3`. Print a table as JSON
+  with [`Json.Encode`](ref:function/Json.Encode).
+- Errors start with `error:`, warnings with `warning:`.
+- A resource that cannot start says why, and the others start anyway.
+  [`resources`](ref:command/resources) on the console lists every resource with its state, or why
+  it failed.
+
+## Reading an error
+
+An error names where it happened, then the file and the line, then what went wrong:
+
+```text
+shops/Player.OnDied: server.lua line 31: attempt to index a nil value (local 'killer')
+```
+
+| Part | Meaning |
+| --- | --- |
+| `shops/` | The resource. |
+| `Player.OnDied` | Where it ran: the hook whose handler failed before it first waited. A timer's function says `Timer`; any thread that fails after it has waited says `thread`; a promise nobody handled says `unhandled rejection`. An error while the resource starts has no such part. |
+| `server.lua line 31` | The file of the resource, and the line. |
+| The rest | Lua's message, or the API's. |
+
+A failing hook handler is logged with the resource, the hook and the traceback (the calls that
+led there), and the other handlers of that hook still run. A file that is not valid Lua says
+`server.lua line 1: this is not valid Lua: ...`, and the resource does not start.
+
+**The API's mistakes are errors that say what to write.** A wrong argument names the function,
+the argument and what it takes:
+
+```text
+player:SetHealth: argument 1 (health) must be a number, not a string
+```
+
+**Nothing there is not an error.** A player who left or an entity that was deleted gives nil from
+lookups and `Get...`, false from `Is...`, and `false, 'gone'` from anything that would change it.
+When the world says no, a method returns `false` and a reason, one word such as `'dead'` or
+`'not-spawned'`. Check the second value when a call seems to do nothing:
+
+```lua
+Command.Register('heal', function(player)
+    if not player then return end
+    local ok, reason = player:SetHealth(200)
+    if not ok then
+        print('could not heal', player.Name, reason)
+    end
+end)
+```
+
+**Awaited work fails by raising.** [`promise:Await()`](ref:method/Promise:Await) raises the
+rejection, and `task:Await()` raises when the in-game function failed in the game. Catch either
+with `pcall` where a failure is expected.
+
+**Unhandled rejections.** A promise that is rejected with nothing to handle it by the end of the
+tick (no `Then`, no `Await`, no promise built on it) is logged as the resource's error, with the
+traceback of where it was rejected:
+
+```text
+shops/unhandled rejection: the price list is empty
+```
+
+**Quiet ends.** When the player a thread waits on leaves, or the resource is stopping, the waiting
+thread simply ends: nothing the script could do next would matter. That is one line at `debug`
+(`a waiting thread ended: ...`), not an error.
+
+## Messages for common mistakes
+
+| You see | The cause |
+| --- | --- |
+| `Player.Spawn: call it on a player, with a colon: player:Spawn(...)` | A method called with a dot. Methods take a colon on an object: `player:Spawn(position)`. |
+| `Player.Get: call it on Player, with a dot: Player.Get(...)` | A class function called with a colon. |
+| `Player.OnDied: call it with a dot: Player.OnDied(function(...) end)` | A hook registered with a colon. |
+| `Player has no 'name'. Did you mean 'Name'?` | Objects are closed: a name the class does not have is an error. Properties and methods are `PascalCase`. Keep your own data in your own table: `money[player] = 500`. |
+| `Player.Name cannot be changed: properties are read-only` | An assignment to a property. |
+| `attempt to call a nil value (global 'spawnCar')` | A name that does not exist: a typo, or a `local function` called above the line that defines it. |
+| `Native.Ped has no SET_PED_ARMOR. Did you mean SET_PED_ARMOUR?` | A native's name is exact: the one name in its domain. |
+| `GET_ENTITY_COORDS is in Native.Entity` | The native is in another domain. |
+| `natives run in a player's game: use player.Native.Ped.NAME(...), or call it inside an in-game function` | `Native.<Domain>` on the server. See [Natives](natives.md). |
+| `Vehicle.Create: the server or this resource is at its entity limit` | Too many entities: delete some, or ask the owner for a higher `resource_entity_limit`. |
+| `Vehicle.Create: the place is off the map, or the model or a number is not one` | A wrong position, model or number. |
+| `Json.Encode: a Player is not JSON; send what you need of it, such as its id` | Objects stay on the server: send `player.Id` or `player.Name`. |
+| `Thread.Wait waits, so it runs only in a thread: a handler, a command, a timer, Thread.Create or the top level of a script` | A wait where nothing can wait, such as inside a `promise:Then` function. |
+| `Thread.Wait: the resource is stopping, so Resource.OnStopping handlers cannot wait` | `Resource.OnStopping` handlers cannot wait. |
+| `a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps` | A loop that does not wait. A thread may run 100,000 instructions between two waits. |
+| `it used more than 16 MiB of memory; keep less in Lua tables` | A table that only grows. Clear per-player data in `Player.OnLeft`. |
+| `Player.OnDied: a resource has at most 256 handlers; remove some with handler:Remove()` | Handlers registered again and again, such as inside another handler. |
+| `manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only eight keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
+| `<folder> has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })` | A resource folder without `manifest.lua`. |
+| An in-game function is refused at start, naming a variable | It used a local variable of the server script. Pass the value as an argument of `fn:Run`. See [In-game functions](in-game-functions.md). |
+| The player never appears | No resource calls `player:Spawn` in `Player.OnJoining`. |
+| A hook that asks never refuses | The handler waited before it returned `false`: a handler that waits first has allowed. At `debug`, the log says `Vehicle.OnEntering: a handler waited before it answered, so it allowed`. |
+| The page shows nothing from the server | The page had not loaded yet. Have it call a callback when it is ready. See [Pages](pages.md). |
+| Players cannot type commands | ROME VI has no chat of its own. Add a chat resource, which hears replies with `Command.OnReply`. |
 
 ## Seeing more
 
-`verbosity` sets how much the console shows: `error`, `warn`, `info` (the default), `debug`,
-`trace`. Give it one topic to see more of that only:
+[`verbosity`](ref:command/verbosity) sets how much the console shows: `error`, `warn`, `info`
+(the default), `debug`, `trace`. Give it one topic to see more of that only:
 
 ```text
 romevi › verbosity debug resource
@@ -42,71 +129,59 @@ romevi › verbosity default event
 
 | Topic | Shows |
 | --- | --- |
-| `script` | Your prints and script errors |
-| `resource` | Resources loading, starting and stopping |
-| `event` | At `trace`: every event resources handle |
-| `command` | Commands run, and refused ones |
-| `player` | Players joining and leaving |
-| `hook` | At `debug`: the event handlers, net events and commands resources register |
+| `script` | Your prints and your scripts' errors. |
+| `resource` | Resources loading, starting and stopping. |
+| `hook` | At `debug`: the hooks and commands resources register. |
+| `event` | At `trace`: every event resources handle. |
+| `command` | Commands run, and those refused. |
+| `player` | Players joining and leaving. |
 
 `set verbosity debug` in `server.cfg` sets the level at start.
 
 ## A fast loop
 
 1. Edit the file.
-2. `ensure <resource>` on the console. It restarts the resource; players stay on.
+2. [`ensure <resource>`](ref:command/ensure) on the console. It starts the resource, or restarts
+   it from its files if it runs; [`restart <resource>`](ref:command/restart) does the same for a
+   running one. Players stay on.
 3. Read the console.
 
-`refresh` restarts every running resource, not just yours: use `ensure` for one.
+[`refresh`](ref:command/refresh) restarts every running resource, not just yours: use `ensure`
+for one. A restarted resource does not hear `Player.OnJoining` for the players already on; loop
+over `Player.All()` at the top level to deal with them.
 
 ## Looking at state
 
-There is no debugger. Print what you need, as JSON for tables:
+There is no debugger. Print what you need, as JSON for tables, from a restricted command:
 
 ```lua
-RegisterCommand('shops-dump', function(player)
-    print(json.encode(Carts))
-end, true)
+local carts = {}
+
+Command.Register('carts', function()
+    print(Json.Encode(carts))
+end, { restricted = true })
 ```
 
 Console commands that help:
 
 | Command | What it shows |
 | --- | --- |
-| `players` | Who is on, with their ids |
-| `status` | Players, resources, what syncs cost |
-| `set` | Every setting and variable (secrets hidden) |
-| `test_ace <principal> <object>` | Whether a permission is allowed, and why |
+| [`players`](ref:command/players) | Who is on, with their ids |
+| [`status`](ref:command/status) | Players, resources, what synchronisation costs |
+| [`set`](ref:command/set) | Every setting and variable (secrets hidden) |
+| [`test_ace <principal> <object>`](ref:command/test_ace) | Whether a permission is allowed, and why |
 
 ## In a player's game
 
 Each game writes `framework.log`, in the game build's folder under `framework\home\`. In it:
 
 - in-game functions' `print` output and errors;
-- page script errors, and sites a page was refused (`a page may not reach https://...`);
-- legacy client scripts' prints and errors;
-- natives refused for a bad argument, naming the native, the parameter and the resource.
+- page script errors, and sites a page was refused;
+- natives refused for a bad argument, naming the native, the parameter and the resource, and
+  natives that were not made because the game does not have the entity they name.
 
-An in-game function's failure is also printed on the server console with your file and line,
-so you rarely need the player's log for that.
+An in-game function's failure is also printed on the server console with your file and line, and
+rejects its task, so you rarely need the player's log for that.
 
-With **Developer mode** on in the launcher, a build's ⋮ menu has **Run in console**, which shows
+With **Developer mode** on in the launcher, a build's menu has **Run in console**, which shows
 the game's output in a window as it runs. See [Developer mode](../players/developer-mode.md).
-
-## Common mistakes
-
-| You see | The cause |
-| --- | --- |
-| `a script called Wait outside CreateThread; only threads can wait` | `Wait` or `AwaitNative` outside a thread. Wrap it in `CreateThread(function() ... end)` |
-| `event handlers must schedule Wait in CreateThread` | The same, inside an event handler |
-| `Wait requires nonnegative integer milliseconds` | `Wait(1.5)` or `Wait(x / 2)`: pass a whole number |
-| `a script ran too long without returning (100,000 Lua instructions)...` | A long loop without `Wait`. Split it in a thread |
-| `it used more than 16 MiB of memory; keep less in Lua tables` | A table that only grows. Clear per-player data on `playerDropped` |
-| The player never appears | No resource calls `SpawnPlayer` on `playerJoining` |
-| `spawn ordered` shows, `spawned` never does | The game has not reported free roam: the spawn waits for it. A warning `was not spawned` names any other reason |
-| A native fails with a type error | Look the native up: GTA VI's arguments differ from GTA V's |
-| An in-game function is refused at start, naming a variable | It used a local of the server script. Pass the value to `run` |
-| The page shows nothing from the server | The page had not loaded yet. Have it call a `ready` callback first |
-| Players cannot type commands | ROME VI has no chat of its own. Add a chat resource |
-| `Command unavailable or not permitted.` | The player lacks `command.<name>` for a restricted command |
-| A heading is off by a lot | `SpawnPlayer` takes radians; `SetEntityHeading` on vehicles takes degrees |

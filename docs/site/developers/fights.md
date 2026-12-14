@@ -1,22 +1,22 @@
 ---
 title: Fights and damage
-description: How the server referees hits between players, the weapon table, and the rules a resource sets.
+description: How the server decides every hit, the weapon table, the rules a resource sets with Fight, and the damage and death hooks.
 audience: developers
-order: 11
+order: 18
 section: The shared world
 ---
 
 # Fights and damage
 
-The server is the referee. A player's game reports each shot or blow and what it hit; the
-server judges it, takes the damage from its weapon table, applies your rules, lowers the health
-it keeps, and orders every game concerned to show it. **A game never names an amount.**
+The server decides every hit. A player's game reports each shot or blow and what it hit; the
+server judges it, takes the damage from its weapon table, applies your rules, lowers the health it
+keeps, and orders every game concerned to show it. **A game never names an amount.**
 
 ## How a hit is judged
 
 - The server checks the hit against where the target was **when the shooter saw it**, looking
-  back at most `hit_rewind_ms` (200 ms by default, at most 1000). A shooter on a slow
-  connection is not punished for it, within that limit.
+  back at most [`hit_rewind_ms`](ref:setting/hit_rewind_ms) (200 ms by default, at most 1000). A
+  shooter on a slow connection is not punished for it, within that limit.
 - It checks that the hit point was near the target then, that the shot's ray passed near it and
   left near the shooter, that a blow landed within reach (fists and melee: 3.5 m), and that no
   game shoots more than 30 times a second.
@@ -38,78 +38,95 @@ Each hit takes points off a 100-point health bar, scaled to the victim's own max
 | Shotgun | 60 | Special | 30 |
 | Assault rifle | 25 | Unknown weapon | 20 |
 
+The game knows a weapon by the 32-bit hash of its `WEAPONSPEC_` name
+(`Hash.Of('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`). Every function that takes a weapon takes the
+name or the hash; hooks give the hash. The list of the game's weapon names is not in these guides
+yet.
+
 ## Your rules
+
+[`Fight`](ref:class/Fight) sets the rules the server judges by:
 
 | Function | What it does |
 | --- | --- |
-| [`SetWeaponDamage(weapon, points)`](ref:function/SetWeaponDamage) | A weapon's damage in points of 100 (0 to 1000). `nil` goes back to the table. `weapon` is its key or its `WEAPONSPEC_` name |
-| [`SetFriendlyFire(enabled)`](ref:function/SetFriendlyFire) | Whether players on the same team hurt each other. On by default |
-| [`SetPlayerTeam(player, team)`](ref:function/SetPlayerTeam) | A player's team, by name. `nil` for none |
-| [`AddSafeZone(name, x, y, z, radius)`](ref:function/AddSafeZone) | A circle on the ground (any height) where no one is hurt by a player and no one hurts one |
-| [`RemoveSafeZone(name)`](ref:function/RemoveSafeZone) | Removes it |
-| [`GetPlayerHealth(player)`](ref:function/GetPlayerHealth) | The health the server keeps, in the game's units |
-| [`SetPlayerHealth(player, health)`](ref:function/SetPlayerHealth) | Sets it, at once (the game's units, at most the player's maximum). `0` kills (nobody's kill); a dead player is refused: spawn them instead |
+| [`Fight.SetWeaponDamage(weapon, damage?)`](ref:function/Fight.SetWeaponDamage) | A weapon's damage per hit, 0 to 1000 points of a 100-point bar. nil goes back to the table above. |
+| [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire) | Whether players of the same team hurt each other. On until a resource turns it off. |
+| [`Fight.AddSafeZone(name, position, radius)`](ref:function/Fight.AddSafeZone) | A circle on the ground around the position, at any height, where no one is hurt by a player and no one hurts one. A name of 1 to 64 bytes; a radius up to 10000 m. The same name again moves it. |
+| [`Fight.RemoveSafeZone(name)`](ref:function/Fight.RemoveSafeZone) | Removes a safe zone this resource added; `false` when it had none of that name. |
+
+A player's team is set on the player: [`player:SetTeam(team)`](ref:method/Player:SetTeam), a name,
+or nil for none ([`player:GetTeam()`](ref:method/Player:GetTeam) reads it).
 
 ```lua
--- Two teams, no friendly fire, a safe spawn, and a stronger revolver.
-SetFriendlyFire(false)
-AddSafeZone('spawn', -1020.0, -2730.0, 20.0, 15.0)
-SetWeaponDamage(0x63900E61, 60)   -- a revolver's weapon key, from the arena example
+Fight.SetFriendlyFire(false)
+Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 15.0)
+Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 40)
 
-AddEventHandler('playerJoining', function()
-    SetPlayerTeam(source, (source % 2 == 0) and 'red' or 'blue')
+Player.OnJoining(function(player)
+    player:SetTeam(player.Id % 2 == 0 and 'red' or 'blue')
 end)
 ```
 
 A rule belongs to the resource that set it last, and goes back to the default when that resource
 stops: the weapon's damage to the table, friendly fire on, its teams and safe zones removed.
-Rules set in its own `onResourceStop` handler are not taken.
 
-The game knows a weapon by the hash of its `WEAPONSPEC_` name, not by GTA V's `WEAPON_` names:
-`GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')`. The list of GTA VI's weapon names is not in
-these guides yet.
+A player's health can also be set directly with [`player:SetHealth(health)`](ref:method/Player:SetHealth)
+(see [Players](players.md#health)).
 
-## What you hear
+## Damage and deaths
 
-| Event | `source` | Data |
-| --- | --- | --- |
-| [`romevi:playerDamaged`](ref:event/romevi:playerDamaged) | the player hurt | `{attacker, weapon, damage, health, bone, part, cause}` |
-| [`romevi:playerDied`](ref:event/romevi:playerDied) | the player who died | `{killer, weapon, bone, part}` |
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged) hears every time the server lowered a player's
+health, with a [`PlayerHit`](ref:shape/PlayerHit) table:
 
-- `attacker` is `nil` when nobody is blamed (an explosion or fire of nobody's).
-- `cause` is `'explosion'` or `'fire'` for those, and absent for a hit.
-- `killer` is the last player who hit them in the 10 seconds before, or `nil` when their own
-  world killed them (a fall, drowning).
-- `bone` and `part` say where the hit landed (next section). On a death they are the killing
-  blow's.
+| Field | What it is |
+| --- | --- |
+| `attacker` | The [`Player`](ref:class/Player) or [`Ped`](ref:class/Ped) who hit them; nil for nobody (a fall, a fire nobody started). |
+| `weapon` | The weapon's 32-bit hash; 0 for none. |
+| `damage` | The health taken, in the game's units. |
+| `health` | Their health after it. |
+| `bone` | The game's tag of the bone hit; 0 when unknown. |
+| `part` | The body part of that bone; nil when unknown. |
+| `cause` | `'explosion'` or `'fire'` for those; nil for a hit. |
+
+[`Player.OnDied`](ref:hook/Player.OnDied) hears a death, with a [`PlayerDeath`](ref:shape/PlayerDeath)
+table:
+
+| Field | What it is |
+| --- | --- |
+| `killer` | The `Player` or `Ped` who killed them; nil for nobody. |
+| `weapon` | The killing weapon's 32-bit hash; 0 for none. |
+| `bone` | The killing blow's bone tag; 0 when unknown. |
+| `part` | The killing blow's body part; nil when unknown. |
+
+- `killer` is the last player who hit them in the 10 seconds before, or nil when their own world
+  killed them (a fall, drowning) or a resource did (`player:SetHealth(0)`).
+- A death takes the player's armour; the weapon the server gave stays (see
+  [Players](players.md#armour-and-the-weapon)).
 
 ```lua
-AddEventHandler('romevi:playerDied', function(death)
-    local player = source
+Player.OnDied(function(player, death)
     if death.killer and death.killer ~= player then
-        print(('%s killed %s'):format(GetPlayerName(death.killer), GetPlayerName(player)))
+        print(death.killer, 'killed', player.Name)
     end
-    SetTimeout(5000, function()
-        SpawnPlayer(player, -1020.0, -2730.0, 20.0, 0.0)
-    end)
 end)
 ```
 
 ## Where a hit landed: `bone` and `part`
 
-Every damage and every death tells you which bone of the victim was hit, and which part of the
-body that bone belongs to.
+Every damage and every death says which bone of the victim was hit, and which part of the body
+that bone belongs to.
 
-- **`bone`** is the game's tag for the bone: the hash of the bone's name in GTA VI's ped
-  skeleton, the same number `GetHashKey` gives for that name. `GetHashKey('SKEL_Head')` is
-  `0x34C53E77`. It is `0` when no hit landed (an explosion, fire, a fall, a resource setting the
-  health to 0) or when the game could not tell which bone it was.
-- **`part`** is one of twelve names, so you need no tags at all. It is `nil` when the bone is `0`
-  or not one of the skeleton's.
+- **`bone`** is the game's tag for the bone: the hash of the bone's name in the game's ped
+  skeleton. `SKEL_Head` is `0x34C53E77`. It is `0` when no hit landed (an explosion, fire, a fall,
+  a resource setting the health to 0) or when the game could not tell which bone it was.
+- **`part`** is one of twelve words, so you need no tags at all: `'head'`, `'neck'`, `'torso'`,
+  `'pelvis'`, `'leftArm'`, `'rightArm'`, `'leftHand'`, `'rightHand'`, `'leftLeg'`, `'rightLeg'`,
+  `'leftFoot'`, `'rightFoot'`. It is nil when the bone is `0` or not one of the skeleton's.
+- On a death, `bone` and `part` are the killing blow's.
 
-**The server names the part.** The shooter's game sends only the bone's tag; the server looks
-the tag up in its own table of the skeleton's bones. A game never says which part it hit, so
-it cannot claim a headshot the tag does not give.
+**The server names the part.** The shooter's game sends only the bone's tag; the server looks the
+tag up in its own table of the skeleton's bones. A game never says which part it hit, so it cannot
+claim a headshot the tag does not give.
 
 | `part` | Bones |
 | --- | --- |
@@ -122,60 +139,87 @@ it cannot claim a headshot the tag does not give.
 | `leftLeg`, `rightLeg` | the thigh and calf of that side, and the thigh's roll bone |
 | `leftFoot`, `rightFoot` | the foot and toe bones of that side |
 
-`SKEL_ROOT`, the root of the whole skeleton, is no part: a hit the game gives it has `part`
-`nil`.
+`SKEL_ROOT`, the root of the whole skeleton, is no part: a hit the game gives it has `part` nil.
 
-A headshot bonus: a hit to the head takes the rest of the victim's health.
+A headshot rule: a hit to the head takes the rest of the victim's health.
 
 ```lua
-AddEventHandler('romevi:playerDamaged', function(hit)
-    local victim = source
+Player.OnDamaged(function(player, hit)
     if hit.part == 'head' and hit.attacker and hit.health > 0 then
-        SetPlayerHealth(victim, 0)
-    end
-end)
-
-AddEventHandler('romevi:playerDied', function(death)
-    if death.part == 'head' and death.killer then
-        print(('%s: headshot'):format(GetPlayerName(death.killer)))
+        player:SetHealth(0)
     end
 end)
 ```
 
-`SetPlayerHealth(victim, 0)` is nobody's kill, so the death it causes has no killer and no
-bone; the second handler hears only deaths a hit dealt. The same two fields are on shared
-peds' damage and deaths: see [Peds and objects](peds-and-objects.md).
+`player:SetHealth(0)` is nobody's kill, so the death it causes has no killer and no bone. To
+count headshots, listen to deaths a hit dealt:
+
+```lua
+Player.OnDied(function(player, death)
+    if death.part == 'head' and death.killer then
+        print(death.killer, 'shot', player.Name, 'in the head')
+    end
+end)
+```
 
 The bone is read in the shooter's game, where the hit happens; like the rest of the fight it is
 **not tried in the game yet**.
 
+## Respawning after a death
+
+A dead player stays dead until a resource spawns them. A handler runs as its own thread, so it
+can wait with [`Thread.Wait`](ref:function/Thread.Wait) and then call
+[`player:Spawn`](ref:method/Player:Spawn):
+
+```lua
+Player.OnDied(function(player, death)
+    Thread.Wait(5000)
+    player:Spawn(Vector4(-990.0, -2700.0, 20.0, 90.0))
+end)
+```
+
+A spawn brings the player back with full health. A player who left during the wait is no
+problem: `player:Spawn` then does nothing and returns `false`.
+
 ## Health the server keeps
 
 The server keeps each player's health. It takes a game's own report only downward, and lets it
-rise by at most 5 points a second, so a game cannot heal itself at once. A spawn puts the
-player back to full health.
+rise by at most 5 points a second, so a game cannot heal itself at once. A spawn puts the player
+back to full health, and [`player:SetHealth`](ref:method/Player:SetHealth) sets it at once.
 
-There is no server function yet that sets a player's health directly. A native heal
-(`SET_ENTITY_HEALTH` in the player's game) shows at once in that game, and the server's count
-catches up at that rate.
+## Peds
 
-## Game hooks: who can hurt whom
+Shared peds are hurt and killed by the same rules. [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged)
+hands over a [`PedHit`](ref:shape/PedHit) (`attacker`, `weapon`, `damage`, `health`, `bone`,
+`part`) and [`Ped.OnDied`](ref:hook/Ped.OnDied) a [`PedDeath`](ref:shape/PedDeath) (`killer`,
+`weapon`, `bone`, `part`), with the same meaning as a player's. See
+[Peds and objects](peds-and-objects.md).
 
-A game reports its player's hits (and the explosions, launches and fires that start in it)
-only with its **engine hooks** on. The launcher turns them on; while they are tried in the
-game they are off by default. Each game tells the server whether its hooks are on.
+```lua
+Ped.OnDied(function(ped, death)
+    if death.killer then
+        print(death.killer, 'killed', ped)
+    end
+end)
+```
 
-- **Hooks on:** the game reports what its player hit. A stand-in cannot be hurt in the game
-  that shows it, nor hurt anyone there. The game withholds the explosion and fire damage it
-  would do its own player; the server's orders are their harm.
-- **Hooks off:** the game reports nothing, so its player hurts no other player. Its player is
-  still hurt by the hits others report, and by their own world: falls, drowning, and fire,
+## Engine hooks: who can hurt whom
+
+A game reports its player's hits (and the explosions, launches and fires that start in it) only
+with its **engine hooks** on. The launcher turns them on; while they are tried in the game they
+are off by default. Each game tells the server whether its engine hooks are on.
+
+- **Engine hooks on:** the game reports what its player hit. A stand-in cannot be hurt in the game
+  that shows it, nor hurt anyone there. The game withholds the explosion and fire damage it would
+  do its own player; the server's orders are their harm.
+- **Engine hooks off:** the game reports nothing, so its player hurts no other player. Its player
+  is still hurt by the hits others report, and by their own world: falls, drowning, and fire,
   which the game burns them with itself.
 
-The hooks and the server's hit judgement are built, and **not tried in the game yet**.
+The engine hooks and the server's hit judgement are built, and **not tried in the game yet**.
 
 ## A complete example
 
-`resources/[examples]/arena` in the server package is a team deathmatch on these rules: two
+The `arena` example resource that comes with the server is a team deathmatch on these rules: two
 teams, a safe zone at each spawn, friendly fire off, a stronger revolver, and respawns five
 seconds after a death.

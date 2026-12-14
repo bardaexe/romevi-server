@@ -2,7 +2,7 @@
 title: Telemetry
 description: What players' games record and send to ROME VI, how your resources show up in it, and what a server can and cannot do about it.
 audience: developers
-order: 19
+order: 29
 section: Going further
 ---
 
@@ -24,8 +24,9 @@ about it. This page says what that means for a resource developer.
   explosions and fires shown or refused, vehicles brought in, simulation handed over, pickups,
   door locks, ped tasks, street cells and entities.
 
-So what your resources order a game to do (a `SpawnPlayer`, a `SetEntityCoords`, a
-`SetEntityHealth` on a ped, a refused seat) is part of that player's record.
+So what your resources order a game to do (a [`player:Spawn`](ref:method/Player:Spawn), a
+[`player:SetPosition`](ref:method/Player:SetPosition), a [`ped:SetHealth`](ref:method/Ped:SetHealth),
+a refused seat) is part of that player's record.
 
 ## What is not recorded
 
@@ -63,7 +64,7 @@ other; nothing tells your server or your resources, and nothing should depend on
 ## For your own debugging
 
 Telemetry is not a debugging tool: you cannot see it. To watch what happens on your server, use
-the server console, your scripts' prints, and the events (see [Debugging](debugging.md)).
+the server console, your scripts' prints, and the hooks (see [Debugging](debugging.md)).
 
 ## For players
 

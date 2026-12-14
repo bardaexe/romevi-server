@@ -1,129 +1,198 @@
 ---
 title: Commands
-description: Register commands for the console and players, describe their arguments, and build the chat that lets players type them.
+description: Register commands for the console and players, describe their arguments and options, restrict them, and show the server's replies.
 audience: developers
-order: 6
+order: 8
 section: Scripting
 ---
 
 # Commands
 
-[`RegisterCommand`](ref:function/RegisterCommand) adds a command that the console and players
-can run. It works as on FiveM, with one addition: you can describe the command's arguments, so
-the console completes them and wrong input is refused before your handler runs.
+[`Command.Register`](ref:function/Command.Register) adds a command that the console and players
+can run. Describe its arguments, and the console explains and completes it, and wrong input is
+refused before the handler runs.
 
-## A simple command
+## A command
 
 ```lua
-RegisterCommand('heal', function(player, args, raw)
-    local target = tonumber(args[1]) or player
-    print(('heal %d (asked by %d)'):format(target, player))
-end, true)
+Command.Register('heal', function(player)
+    if not player then return end
+    player:SetHealth(200)
+end)
 ```
 
-- `player` is who ran it: a player's id, or `0` for the console.
-- `args` is the words after the command's name. `raw` is the whole line.
-- The third argument, `restricted`, decides who may run it:
-  - `true`: only principals allowed `command.heal`. Admins are, by default.
-  - `false`: anyone, unless an ACE denies `command.heal`.
+`Command.Register(name, handler, options?)`:
 
-See [Permissions](../owners/permissions.md) for how owners hand commands out.
+- `name` is one word of up to 64 bytes; a leading `/` is left out. A resource has at most 64
+  commands. Registering a name again replaces its handler.
+- The handler is `handler(player, args, raw, options)`:
+  - `player` is the [`Player`](ref:class/Player) who ran it, or nil for the console and for a
+    resource's [`Command.Run`](ref:function/Command.Run). A command that needs a player starts
+    with `if not player then return end`.
+  - `args` is the words after the name, as a list.
+  - `raw` is the whole line, as typed.
+  - `options` holds the `--options` given (below).
+- The handler runs as a thread, so it may wait.
+
+```lua
+Command.Register('say', function(player, args, raw)
+    local who = player and player.Name or 'console'
+    print(who .. ' typed: ' .. raw)
+end)
+```
 
 ## Describing the arguments
 
-Give a fourth argument, a spec, and the console completes the command with Tab, `help heal`
-explains it, and wrong input is refused with the command's usage before your handler runs:
+The third argument is a table, a [`CommandOptions`](ref:shape/CommandOptions):
+
+| Field | Meaning |
+| --- | --- |
+| `restricted` | `true`: only for those allowed `command.<name>` (below). False if left out. |
+| `help` | What it does, for `help` and the console: one line of up to 200 characters. |
+| `params` | Its arguments, in order: a list of [`CommandParam`](ref:shape/CommandParam). |
+| `options` | Its `--options`: a list of [`CommandFlag`](ref:shape/CommandFlag). |
 
 ```lua
-RegisterCommand('heal', function(player, args, raw, options)
-    local target = tonumber(args[1])
-    local amount = tonumber(args[2] or '100')
-    if not options.silent then
-        print(('healing %s by %d'):format(GetPlayerName(target), amount))
-    end
-end, true, {
+Command.Register('heal', function(player, args)
+    local target = args[1]
+    target:SetHealth(200)
+    print(target.Name .. ' was healed')
+end, {
+    restricted = true,
     help = 'Heal a player',
-    params = {
-        { name = 'player', type = 'player', help = 'Who to heal' },
-        { name = 'amount', type = 'number', optional = true, help = 'Health to give (100)' },
-    },
-    options = {
-        { name = 'silent', help = 'Do not tell them' },
-        { name = 'reason', value = 'text', help = 'Logged with the heal' },
-    },
+    params = { { name = 'target', type = 'player', help = 'Who to heal' } },
 })
 ```
 
-- A param's `type` is `string` (the default), `number`, `player` (an id on the server),
-  `resource`, `boolean` or `text` (the rest of the line; last only).
-- `optional` params come after the required ones.
-- `choices = { 'day', 'night' }` limits a param to those words.
-- Options are `--name` flags, or `--name value` and `--name=value` when they have a `value`.
-  The handler's fourth argument holds them: `options.silent` is `true` when `--silent` was
-  given, `options.reason` is its text.
-- Names are letters, digits, `_` and `-`.
+Each param is `{ name, type, optional, choices, help }`. Its `type` decides what the handler gets
+in `args`:
 
-## How players run commands
+| `type` | Takes | The handler gets |
+| --- | --- | --- |
+| `'string'` (the default) | Any word | The word |
+| `'number'` | A number | A number |
+| `'integer'` | A whole number | A number |
+| `'boolean'` | `true`, `false`, `on`, `off`, `yes`, `no`, `1`, `0` | A boolean |
+| `'player'` | A connected player's id | The `Player` |
+| `'resource'` | A resource's name | The name |
+| `'text'` | The rest of the line; last only | Its words, as the last entries of `args` |
 
-ROME VI has **no chat of its own**, so a player cannot type a command until a resource lets
-them. The usual way is a chat resource with a page: the page sends what the player typed to
-the server script, which runs it **as that player** with
-[`ExecuteCommand(line, player)`](ref:function/ExecuteCommand). The player's ACEs decide, and
-`source` in the command's handler is the player.
-
-A minimal chat's server script:
+- A word that does not fit is refused with the command's usage (`usage: heal <target>`), and
+  the handler does not run.
+- `optional = true` params come after the required ones.
+- `choices` lists the only words a param takes:
 
 ```lua
--- The page calls fetch(`https://${GetParentResourceName()}/say`, { method: 'POST', body: JSON.stringify({ text }) })
-RegisterNUICallback('say', function(data, cb)
-    local player, text = source, tostring(data.text or '')
-    if text:sub(1, 1) == '/' then
-        ExecuteCommand(text, player)             -- /kick 3 spamming
-    else
-        SendNUIMessage(-1, { action = 'line', from = GetPlayerName(player), text = text })
+Command.Register('team', function(player, args)
+    if not player then return end
+    player:SetTeam(args[1])
+    print(player.Name .. ' joined ' .. args[1])
+end, {
+    params = { { name = 'team', choices = { 'red', 'blue' } } },
+})
+```
+
+- Names of params, options and choices are letters, digits, `_` and `-`, up to 32. A command has
+  at most 16 params and 16 options, a param at most 32 choices.
+
+## Options
+
+An option is a `--name` flag, given anywhere in the line. Each is `{ name, value, help }`:
+without `value` it is a plain flag, and `options.name` is `true` when it was given; with `value`
+it takes the word that follows (`--reason spam`, or `--reason=spam`), and `options.reason` is
+that word.
+
+```lua
+Command.Register('announce', function(player, args, raw, options)
+    local text = table.concat(args, ' ')
+    if options.loud then
+        text = text:upper()
     end
-    cb('ok')
-end)
-
--- What the server answers to a player's command: refused, its usage, a moderation result.
-AddEventHandler('romevi:commandReply', function(player, text)
-    SendNUIMessage(player, { action = 'line', from = 'server', text = text })
-end)
+    print(text)
+end, {
+    params = { { name = 'message', type = 'text' } },
+    options = { { name = 'loud', help = 'In capitals' } },
+})
 ```
 
-A player who may not run the command gets `Command unavailable or not permitted.` through
-[`romevi:commandReply`](ref:event/romevi:commandReply).
+The options are taken out of `args`: `/announce --loud doors open at nine` gives the handler
+`{ 'doors', 'open', 'at', 'nine' }` and `options.loud == true`.
 
-A real chat would also limit message length and rate, and escape the text before the page
-shows it: see [Security](security.md).
+## Restricted commands
 
-## Running commands from a resource
+Who may run a command is decided by the server's ACE lists, with the object `command.<name>`:
 
-`ExecuteCommand(line)` without a player runs the line as the resource itself,
-`resource.<its name>`:
+- **Restricted** (`restricted = true`): only principals allowed `command.<name>`. Admins are:
+  every server starts with [`command`](ref:ace/command) allowed to
+  [`group.admin`](ref:principal/group.admin).
+- **Not restricted**: anyone, unless an ACE denies `command.<name>`.
+- **The console** may always run every command.
+
+The server checks before the handler runs, so a restricted command's handler needs no check of
+its own. A player who may not run it gets `Command unavailable or not permitted.` through
+[`Command.OnReply`](ref:hook/Command.OnReply).
+
+The owner hands a restricted command to others in `permissions.cfg`:
+
+```cfg
+add_ace group.mod command.heal allow
+```
+
+See [Permissions](permissions.md) for asking the lists from a script, and
+[the owners' Permissions](../owners/permissions.md) for writing them.
+
+## Running a command
+
+[`Command.Run(line)`](ref:function/Command.Run) runs a command line as this resource, the
+principal `resource.<name>`:
 
 ```lua
-ExecuteCommand('restart shops')
+Command.Register('restartshops', function()
+    print(Command.Run('restart shops'))
+end, { restricted = true })
 ```
 
-The server's own commands (`stop`, `kick`, `set`...) and restricted commands need
-`command.<name>` allowed for the resource. Other resources' unrestricted commands run unless
-denied. A refused line is logged with the ACE the owner must add:
-
-```text
-command   warning: admin-menu ran ExecuteCommand("restart shops"), refused: it is not allowed command.restart; server.cfg needs `add_ace resource.admin-menu command.restart allow`
-```
-
-## Keys instead of commands
-
-For something a player does often, a key is friendlier than a command:
+[`player:RunCommand(line)`](ref:method/Player:RunCommand) runs it as a player, with their
+permissions, as if they had typed it:
 
 ```lua
-RegisterKeyMapping('openshop', 'Open the shop', 'keyboard', 'E')
-AddEventHandler('openshop', function()
-    local player = source
-    -- decide here whether they may open it
+Command.Register('wave', function(player)
+    if not player then return end
+    print(player.Name .. ' waves')
+end)
+
+Key.OnPressed('E', function(player)
+    player:RunCommand('wave')
 end)
 ```
 
-See [Events](events.md#keys-and-page-callbacks).
+- A line is up to 1023 characters, with or without the leading `/`.
+- Both return true once the line is queued: it runs after this tick, and the server checks the
+  ACEs then. `player:RunCommand` returns false once the player left.
+- A resource needs `command.<name>` allowed for the server's own commands (`restart`, `kick`,
+  `set`...) and for restricted ones. A refused line is logged on the console with the `add_ace`
+  line the owner must add:
+
+```cfg
+add_ace resource.admin-menu command.restart allow
+```
+
+## Replies
+
+ROME VI has no chat of its own. What the server answers a player's command (a refusal, a usage,
+the result of `kick`) comes to [`Command.OnReply`](ref:hook/Command.OnReply), so that a
+resource can show it: usually a chat resource, in its page.
+
+```lua
+Nui.OnCallback('say', function(player, data)
+    player:RunCommand(tostring(data.text))
+end)
+
+Command.OnReply(function(player, text)
+    Nui.Send(player, { reply = text })
+end)
+```
+
+Here the page calls `Nui.call('say', { text = line })` with what the player typed, and shows
+each reply. See [Pages](pages.md). A real chat also limits a message's length and rate, and
+escapes the text before the page shows it: see [Security](security.md).

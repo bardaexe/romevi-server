@@ -1,224 +1,325 @@
 ---
 title: Peds, objects, doors and pickups
-description: Shared NPCs with tasks and relationships, props, the door system and pickups, all created and decided on the server.
+description: Shared peds with their health, weapons, groups and orders; objects; pickups; and the doors of the map that the server keeps locked.
 audience: developers
-order: 13
+order: 20
 section: The shared world
 ---
 
 # Peds, objects, doors and pickups
 
-Resources create peds (NPCs) and objects (props, doors, pickups) on the server, and every player
-shares them. They live with the vehicles: ids from 1048576, a simulating game, the same removal
-rules, and the same functions for place and deletion.
+Resources create peds (people the server keeps), objects (props) and pickups on the server, and
+every player shares them. They are entities, as vehicles are: ids from 1048576, a game that
+simulates them, the same rules for leaving the world, and the same [`Entity`](ref:class/Entity)
+methods for place, lifetime and deletion (see [Vehicles](vehicles.md)). Doors are not entities:
+they are doors of the map that the server keeps locked or unlocked.
 
 None of this has been tried in the game yet.
 
 ## Peds
 
-```lua
-local GUARD_MODEL = 's_m_x_aa_securityguard_00'    -- GTA VI's model name
-local PISTOL = GetHashKey('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+A [`Ped`](ref:class/Ped) is a shared ped the server keeps: its health, armour, weapon and task.
 
-local function spawnGuard(x, y, z)
-    local guard = CreatePed(4, GUARD_MODEL, x, y, z, 0.0)
-    SetPedMaxHealth(guard, 300)
-    SetEntityHealth(guard, 300)
-    GiveWeaponToPed(guard, PISTOL)
-    TaskWanderStandard(guard)
-    return guard
-end
+```lua
+Command.Register('guard', function(player)
+    if not player then return end
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    guard:SetMaxHealth(300)
+    guard:SetHealth(300)
+    guard:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    guard:Wander()
+end)
 ```
 
-- [`CreatePed(type, model, x, y, z, heading)`](ref:function/CreatePed) makes a ped with all its
-  health and gives its id. `type` and the arguments after `heading` are ignored. `model` is the
-  model's name or its 64-bit key ([`GetModelKey(name)`](ref:function/GetModelKey)), never
-  `GetHashKey` of it: that is a 32-bit name hash, which names no model.
-  [`CreatePedInsideVehicle(vehicle, type, model, seat)`](ref:function/CreatePedInsideVehicle)
-  seats one in a shared vehicle.
-- The game of the nearest player within 150 m simulates a ped, and keeps it until that player
-  is 80 m away. That game moves it, runs its task, and reports its place, health and death. The
-  other games show a copy.
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`Ped.Create(model, position, heading?)`](ref:function/Ped.Create) | `Ped` | A new ped with all its health. Raises at the entity limit, or when the place is off the map. |
+| [`Ped.CreateInVehicle(model, vehicle, seat?)`](ref:function/Ped.CreateInVehicle) | `Ped` | A new ped already seated, in the driver's seat if `seat` is left out. Raises when the seat is taken. |
+| [`Ped.Get(id)`](ref:function/Ped.Get) | `Ped?` | The ped with this id. |
+| [`Ped.All()`](ref:function/Ped.All) | `Ped[]` | Every shared ped, by id. |
 
-### Health and fights
+`model` is the model's name or its 64-bit key ([`Hash.Model(name)`](ref:function/Hash.Model)).
+The game of the nearest player within 150 m simulates a ped, and keeps it until that player is
+80 m away. That game moves it, carries out its orders, and reports its place. The other games
+show a copy.
+
+### Health, armour and weapon
 
 The server keeps a ped's health. A player's hit on a ped, and a ped's hit on a player or another
-ped, are judged as hits between players are (see [Fights](fights.md)): the weapon table's
-points, scaled to the ped's maximum. Safe zones and friendly fire apply.
+ped, are judged as hits between players are (see [Fights and damage](fights.md)): the weapon
+table's points, scaled to the ped's maximum. Safe zones and friendly fire apply. The ped's own
+game decides how it fights (aim, cover, when to shoot); the server decides what its hits do.
 
-| Function | What it does |
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'`. |
+| [`ped:GetMaxHealth()`](ref:method/Ped:GetMaxHealth), [`ped:SetMaxHealth(max)`](ref:method/Ped:SetMaxHealth) | `number?`; `boolean, reason?` | Its maximum health, 1 to 1000. |
+| [`ped:GetArmour()`](ref:method/Ped:GetArmour), [`ped:SetArmour(armour)`](ref:method/Ped:SetArmour) | `number?`; `boolean, reason?` | Its armour, 0 to 100. |
+| [`ped:IsDead()`](ref:method/Ped:IsDead) | `boolean` | Whether it is dead or dying. |
+| [`ped:IsInvincible()`](ref:method/Ped:IsInvincible), [`ped:SetInvincible(on)`](ref:method/Ped:SetInvincible) | `boolean`; `boolean, reason?` | Whether hits leave its health alone. |
+| [`ped:IsFrozen()`](ref:method/Ped:IsFrozen), [`ped:SetFrozen(on)`](ref:method/Ped:SetFrozen) | `boolean`; `boolean, reason?` | Whether it is held in place. |
+| [`ped:GiveWeapon(weapon)`](ref:method/Ped:GiveWeapon) | `boolean, reason?` | Puts a weapon in its hands, by its `WEAPONSPEC_` name or its hash. A ped holds one weapon: this one replaces the one before. |
+| [`ped:RemoveWeapon()`](ref:method/Ped:RemoveWeapon) | `boolean, reason?` | Takes it. |
+| [`ped:GetWeapon()`](ref:method/Ped:GetWeapon) | `integer?` | The hash of the weapon it holds. |
+
+A value out of range is a mistake and raises. A dead ped lies there for
+[`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) (60 unless the owner changes it;
+`0` for ever), then leaves the world. `ped:SetLifetime('forever')` keeps it.
+
+### Seats
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| [`ped:GetVehicle()`](ref:method/Ped:GetVehicle), [`ped:GetSeat()`](ref:method/Ped:GetSeat) | `Vehicle?`, `integer?` | The vehicle it sits in, and the seat. |
+| [`ped:PutInVehicle(vehicle, seat?)`](ref:method/Ped:PutInVehicle) | `boolean, reason?` | Seats it at once, in the driver's seat if `seat` is left out. [`'taken'`](ref:reason/taken) when someone has the seat, [`'bucket'`](ref:reason/bucket) when the vehicle is in another routing bucket. |
+
+Seats are the game's numbers: `-1` the driver's, `0` to `15` the passengers'.
+[`Vehicle.OnPedLeft`](ref:hook/Vehicle.OnPedLeft) hears a ped leave a seat.
+
+### Orders
+
+A ped has one task at a time: a new order replaces the one before. The game of the player who
+simulates the ped carries it out. Each order returns `true`, or `false, reason`:
+[`'dead'`](ref:reason/dead) for a dead ped, [`'taken'`](ref:reason/taken) when the seat it was
+told to take is someone else's, [`'bucket'`](ref:reason/bucket) when its target is in another
+routing bucket.
+
+| Order | The ped |
 | --- | --- |
-| [`GetEntityHealth(ped)`](ref:function/GetEntityHealth), [`SetEntityHealth(ped, health)`](ref:function/SetEntityHealth) | Its health. Setting it is the server's word: `0` kills it (nobody's kill), above `0` brings a dead ped back |
-| [`GetEntityMaxHealth(ped)`](ref:function/GetEntityMaxHealth), [`SetPedMaxHealth(ped, max)`](ref:function/SetPedMaxHealth) | Its maximum: 200 by default, at most 1000 |
-| [`GetPedArmour`](ref:function/GetPedArmour), [`SetPedArmour(ped, armour)`](ref:function/SetPedArmour) | Armour, 0 to 1000 |
-| [`SetEntityInvincible(ped, on)`](ref:function/SetEntityInvincible), [`GetEntityInvincible`](ref:function/GetEntityInvincible) | No hit is taken |
-| [`IsPedDeadOrDying(id)`](ref:function/IsPedDeadOrDying), [`IsEntityDead(id)`](ref:function/IsEntityDead) | Dead: a ped, or a player by id |
-| [`GiveWeaponToPed(ped, weapon)`](ref:function/GiveWeaponToPed), [`RemoveWeaponFromPed`](ref:function/RemoveWeaponFromPed), [`RemoveAllPedWeapons`](ref:function/RemoveAllPedWeapons), [`GetSelectedPedWeapon`](ref:function/GetSelectedPedWeapon) | The one weapon it holds. Ammunition arguments are ignored. Weapons are `WEAPONSPEC_` names or their hashes |
-| [`FreezeEntityPosition(id, on)`](ref:function/FreezeEntityPosition), [`IsEntityPositionFrozen`](ref:function/IsEntityPositionFrozen) | A ped that does not move |
+| [`ped:StandStill()`](ref:method/Ped:StandStill) | Stands where it is. |
+| [`ped:Wander()`](ref:method/Ped:Wander) | Walks around as the streets' people do. |
+| [`ped:GoTo(position, speed?)`](ref:method/Ped:GoTo) | Goes there by whatever way it finds. `speed` 1 walks (the default), 2 runs. |
+| [`ped:Follow(target, distance?, speed?)`](ref:method/Ped:Follow) | Follows a player, a ped or a vehicle, `distance` metres behind (1 if left out, at most 300), until another order. |
+| [`ped:FollowAtOffset(target, offset, speed?)`](ref:method/Ped:FollowAtOffset) | Follows keeping to an offset from the target: a `Vector3` of metres to its right, ahead of it and above it. |
+| [`ped:EnterVehicle(vehicle, seat?)`](ref:method/Ped:EnterVehicle) | The seat is the ped's at once (refused when someone has it), and it gets in. |
+| [`ped:LeaveVehicle()`](ref:method/Ped:LeaveVehicle) | Gets out. `false` with no reason when it sits in none. |
+| [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | Plays an animation clip, by the game's dictionary and clip names. |
+| [`ped:Attack(target)`](ref:method/Ped:Attack) | Fights a player or another ped. |
+| [`ped:ClearTask()`](ref:method/Ped:ClearTask) | Stops what it does: it stands still. |
+| [`ped:GetTask()`](ref:method/Ped:GetTask) | Returns its task's name, its number, and whether it ended; nil before its first order. |
 
-A dead ped lies there for `ped_dead_remove_seconds` (60 by default, `0` for ever), then leaves
-the world. `SetEntityOrphanMode(ped, 2)` keeps it.
-
-The ped's own game decides how it fights: aim, cover, when to shoot. The server decides what its
-hits do.
-
-### Tasks
-
-| Function | The ped |
-| --- | --- |
-| [`ClearPedTasks(ped)`](ref:function/ClearPedTasks), [`TaskStandStill(ped, time)`](ref:function/TaskStandStill) | Stands |
-| [`TaskWanderStandard(ped)`](ref:function/TaskWanderStandard) | Wanders |
-| [`TaskGoToCoordAnyMeans(ped, x, y, z, speed)`](ref:function/TaskGoToCoordAnyMeans) | Goes to a point: speed 1 walks, 2 runs. Also `TaskGoStraightToCoord`, `TaskFollowNavMeshToCoord` |
-| [`TaskFollowToOffsetOfEntity(ped, entity, x, y, z, speed)`](ref:function/TaskFollowToOffsetOfEntity), [`TaskGoToEntity`](ref:function/TaskGoToEntity) | Follows a player (by id), a ped or a vehicle |
-| [`TaskEnterVehicle(ped, vehicle, timeout, seat)`](ref:function/TaskEnterVehicle) | Takes the seat at once (refused if taken) and gets in |
-| [`TaskLeaveVehicle(ped, vehicle, flags)`](ref:function/TaskLeaveVehicle) | Gives the seat up and gets out |
-| [`TaskCombatPed(ped, target)`](ref:function/TaskCombatPed) | Fights a player (by id) or a ped |
-| [`TaskPlayAnim(ped, dictionary, name, blendIn, blendOut, duration, flags, aiFlags)`](ref:function/TaskPlayAnim) | Plays an animation of GTA VI's |
-| [`GetPedTask(ped)`](ref:function/GetPedTask) | Its task's name, number, and whether it ended |
+The task names are `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`,
+`'leaveVehicle'`, `'animation'` and `'combat'`. The number counts the orders the ped was given,
+so a handler can tell this order from the one before.
 
 Tasks that end (going to a point, getting in or out, an animation) raise
-[`romevi:pedTaskEnded`](ref:event/romevi:pedTaskEnded). Standing, wandering, following and
-fighting go on until another task. When another game takes over a ped, it starts the task again
-unless it ended.
-
-`TaskPlayAnim` takes GTA VI's own dictionary and clip names, and GTA VI's own flags. It takes two
-of the game's flag sets:
-
-- `flags`, the animation's flags (`eAnimFlags`: looping 1, hold the last frame 2, not
-  interruptable 4, additive 8);
-- `aiFlags`, the game's second set, the animation task's flags (`eTaskAnimationAiFlags`). 1
-  plays the animation as the ped's secondary task, beside what it is doing. Left out, it is 0.
-
-**GTA V's flag values are not translated**: a ported resource's flags must be rewritten. A
-duration of `-1` is the clip's own length.
-
-### Relationships
+[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following and fighting go on
+until another order. When another game takes over a ped, it starts the task again unless it
+ended. A speed is 0 to 65; a value out of range is a mistake and raises.
 
 ```lua
-local _, GUARDS = AddRelationshipGroup('COMPOUND_GUARDS')
-SetRelationshipBetweenGroups(5, GUARDS, GetHashKey('PLAYER'))   -- guards hate players
-SetPedRelationshipGroupHash(guard, GUARDS)
+Ped.OnTaskEnded(function(ped, task, number)
+    if task == 'goTo' then
+        print(ped, 'reached its point; order', number)
+        ped:Wander()
+    end
+end)
 ```
 
-[`AddRelationshipGroup(name)`](ref:function/AddRelationshipGroup) gives `true` and the group's
-hash. [`SetRelationshipBetweenGroups(relation, group, other)`](ref:function/SetRelationshipBetweenGroups)
-sets how `group` feels about `other`: 0 companion, 1 respect, 2 like, 3 neutral, 4 dislike,
-5 hate. Players are in `GetHashKey('PLAYER')`. In the game, relationships are applied between
-groups the game already has: a new group's name cannot be passed to the game yet.
+### Animations
+
+`ped:PlayAnimation` takes the game's own dictionary and clip names (1 to 64 bytes each), and an
+[`AnimationOptions`](ref:shape/AnimationOptions) table:
+
+| Field | Meaning |
+| --- | --- |
+| `duration` | Milliseconds; as long as the clip lasts if left out. |
+| `flags` | The game's animation flags, passed as they are: looping 1, hold the last frame 2, not interruptible 4, additive 8. |
+| `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing. 0 if left out. |
+
+In this example `'your@dictionary'` and `'your_clip'` are placeholders: put the game's names of
+a dictionary and one of its clips in their place.
+
+```lua
+Command.Register('wave', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-985.0, -2695.0, 20.0))
+    ped:PlayAnimation('your@dictionary', 'your_clip', { duration = 5000, flags = 1 })
+end)
+```
+
+### Relationship groups
+
+How groups of peds feel about each other is a [`RelationshipGroup`](ref:class/RelationshipGroup).
+Groups and feelings are the server's: every game applies them. Players are in the group
+`PLAYER`, which is always there.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`RelationshipGroup.Create(name)`](ref:function/RelationshipGroup.Create) | `RelationshipGroup` | A new group, or the one of that name. The name is 1 to 64 letters, digits and underscores. |
+| [`RelationshipGroup.Get(name)`](ref:function/RelationshipGroup.Get) | `RelationshipGroup?` | The group of that name or 32-bit hash, once a resource made it. |
+| [`group.Name`](ref:property/RelationshipGroup.Name), [`group.Hash`](ref:property/RelationshipGroup.Hash) | `string`, `integer` | Its name, and its 32-bit hash as natives want it. |
+| [`group:SetFeeling(other, feeling)`](ref:method/RelationshipGroup:SetFeeling) | `boolean` | How this group feels about another, one way: `'companion'` (fights at its side), `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'` (attacks it on sight). |
+| [`group:GetFeeling(other)`](ref:method/RelationshipGroup:GetFeeling) | `string?` | That feeling, or nil when none was set. |
+| [`group:ClearFeeling(other)`](ref:method/RelationshipGroup:ClearFeeling) | `boolean` | Forgets it; whether one was set. |
+| [`ped:GetGroup()`](ref:method/Ped:GetGroup), [`ped:SetGroup(group)`](ref:method/Ped:SetGroup) | | A ped's group. `SetGroup` takes a group or a group's name, and makes the group when there is none. |
+
+`other` is a group or a group's name.
+
+```lua
+local guards = RelationshipGroup.Create('COMPOUND_GUARDS')
+guards:SetFeeling('PLAYER', 'hate')
+
+Command.Register('ambush', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_mc_tacticalheavy_00', Vector3(-1000.0, -2710.0, 20.0))
+    ped:SetGroup(guards)
+    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+end)
+```
+
+### Hooks
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| [`Ped.OnDamaged(fn)`](ref:hook/Ped.OnDamaged) | `fn(ped, hit)` | The server lowered its health. `hit` is a [`PedHit`](ref:shape/PedHit). |
+| [`Ped.OnDied(fn)`](ref:hook/Ped.OnDied) | `fn(ped, death)` | It died. `death` is a [`PedDeath`](ref:shape/PedDeath). |
+| [`Ped.OnTaskEnded(fn)`](ref:hook/Ped.OnTaskEnded) | `fn(ped, task, number)` | Its task ended: the task's name and number, as `ped:GetTask()` gives them. |
+
+| Field | `PedHit` | `PedDeath` |
+| --- | --- | --- |
+| `attacker` / `killer` | The `Player` or `Ped` who hit it, or nil. | The `Player` or `Ped` who killed it, or nil. |
+| `weapon` | The weapon's hash. | The weapon's hash; 0 unknown. |
+| `damage` | The health it took. | |
+| `health` | The health left. | |
+| `bone` | The game's tag of the bone hit; 0 unknown. | The killing blow's bone tag; 0 unknown. |
+| `part` | The body part of that bone, or nil. | The killing blow's body part, or nil. |
+
+`bone` is the game's tag for the bone the hit landed on: a hash of the bone's name in the ped's
+skeleton. `part` is the body part of that bone: `'head'`, `'neck'`, `'torso'`, `'pelvis'`,
+`'leftArm'`, `'rightArm'`, `'leftHand'`, `'rightHand'`, `'leftLeg'`, `'rightLeg'`, `'leftFoot'` or
+`'rightFoot'`, or nil when the bone is unknown. The game that reports the hit sends the tag alone;
+the server names the part from it with its own table of the skeleton's bones ([Fights and
+damage](fights.md) lists which bones make each part). A ped that died in its own game (a fall, a
+fight between peds) or was set to 0 health has `bone` 0 and `part` nil.
+
+```lua
+Ped.OnDied(function(ped, death)
+    if death.killer and death.part == 'head' then
+        print(ped, 'was killed by a headshot from', death.killer)
+    end
+end)
+```
 
 ## Objects
 
-[`CreateObject(model, x, y, z)`](ref:function/CreateObject) makes a physical prop: the nearest
-game simulates it. Frozen with `FreezeEntityPosition(object, true)`, nobody simulates it and it
-stays put.
+An [`Object`](ref:class/Object) is a prop every game shows in the same place. A physical object
+is simulated by a game near it; a frozen one by nobody, and it stays exactly where the server put
+it.
 
-## Doors
-
-Doors work as FiveM's door system. A resource adds a door of the map under a hash it chooses,
-then names it by that hash:
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`Object.Create(model, position)`](ref:function/Object.Create) | `Object` | A new object, exactly there. Raises at the entity limit, or when the place is off the map. |
+| [`Object.Get(id)`](ref:function/Object.Get) | `Object?` | The object with this id: a `Pickup` for a pickup. |
+| [`Object.All()`](ref:function/Object.All) | `Object[]` | Every shared object, pickups among them, by id. |
+| [`object:IsFrozen()`](ref:method/Object:IsFrozen), [`object:SetFrozen(on)`](ref:method/Object:SetFrozen) | `boolean`; `boolean, reason?` | Whether it is held in place; holds it, or lets physics have it. |
 
 ```lua
-local GATE = GetHashKey('compound_gate')    -- any hash the resource picks
-local GATE_MODEL = 'prop_am_gate_compound_02b_l'   -- the map door's model name, or its key
-
-AddDoorToSystem(GATE, GATE_MODEL, -975.0, -2690.0, 20.0)
-DoorSystemSetDoorState(GATE, 1)              -- 1 locked, 0 unlocked
+Command.Register('barrier', function(player)
+    if not player then return end
+    local barrier = Object.Create('prop_am_barrier_rope_01c', Vector3(-995.0, -2695.0, 20.0))
+    barrier:SetFrozen(true)
+end)
 ```
-
-- [`AddDoorToSystem(doorHash, model, x, y, z)`](ref:function/AddDoorToSystem) adds the map's
-  door of that model near that point, unlocked. Adding the same hash again moves it; another
-  resource's hash is refused.
-- [`DoorSystemSetDoorState`](ref:function/DoorSystemSetDoorState) and
-  [`DoorSystemGetDoorState`](ref:function/DoorSystemGetDoorState): `nil` for a hash not added.
-- [`RemoveDoorFromSystem`](ref:function/RemoveDoorFromSystem) and
-  [`IsDoorRegisteredWithSystem`](ref:function/IsDoorRegisteredWithSystem).
-
-The server keeps whether a door is locked, and every game near it applies that. This game build
-has no door system of its own: each game finds the door by its model and place.
 
 ## Pickups
 
-A pickup is an object a player takes by walking to it.
+A [`Pickup`](ref:class/Pickup) is an object a player takes by walking into it. What it gives is
+the resource's to decide.
 
-```lua
-local MEDKIT_MODEL = 'prop_am_com_bag_firstaid_01a'    -- GTA VI's model name
-local medkit = CreatePickup(MEDKIT_MODEL, -982.0, -2705.0, 20.0, 30)   -- back after 30 s
-
-AddEventHandler('romevi:pickingUp', function(pickup)
-    if pickup.pickup == medkit and IsPlayerDead(source) then
-        CancelEvent()
-    end
-end)
-
-AddEventHandler('romevi:pickupCollected', function(pickup)
-    if pickup.pickup == medkit then
-        print(GetPlayerName(source) .. ' took the medkit')
-        -- what it gives is yours to decide
-    end
-end)
-```
-
-- [`CreatePickup(model, x, y, z, respawnSeconds)`](ref:function/CreatePickup): without a respawn
-  time (or `0`) it goes once taken.
-- The player's game claims it. The server checks they are in the world, alive and within 3 m,
-  asks resources ([`romevi:pickingUp`](ref:event/romevi:pickingUp), cancellable), and the first
-  player accepted has it. It is hidden for everyone until it comes back.
-- [`IsPickupAvailable(pickup)`](ref:function/IsPickupAvailable): whether it is there to take.
-
-## Functions shared with vehicles
-
-`DeleteEntity`, `DoesEntityExist`, `GetEntityModel`, `GetEntityCoords`, `SetEntityCoords`,
-`GetEntityHeading`, `SetEntityHeading`, `GetPedInVehicleSeat`, `NetworkGetEntityOwner`,
-`GetEntityCreator` and `SetEntityOrphanMode` take peds and objects as they take vehicles (see
-[Vehicles](vehicles.md)). [`GetAllPeds()`](ref:function/GetAllPeds) and
-[`GetAllObjects()`](ref:function/GetAllObjects) list them. `GetEntityType` is 1 for a ped, 2 a
-vehicle, 3 an object.
-
-## Events
-
-| Event | `source` | Data |
+| Call | Returns | Meaning |
 | --- | --- | --- |
-| [`romevi:entityCreated`](ref:event/romevi:entityCreated) | `0` | `{entity, kind, model, creator}`; `kind` `ped` or `object` |
-| [`romevi:pedDamaged`](ref:event/romevi:pedDamaged) | the player who hit it, or `0` | `{ped, attacker, weapon, damage, health, bone, part}` |
-| [`romevi:pedDied`](ref:event/romevi:pedDied) | the killer if a player, else `0` | `{ped, killer, weapon, bone, part}`; `killer` a player, a ped or `nil` |
-| [`romevi:pedTaskEnded`](ref:event/romevi:pedTaskEnded) | `0` | `{ped, task, number}`; `task` is `goTo`, `enterVehicle`, `leaveVehicle`, `animation`... |
-| [`romevi:pedLeftVehicle`](ref:event/romevi:pedLeftVehicle) | `0` | `{ped, vehicle, seat}` |
-| [`romevi:pickingUp`](ref:event/romevi:pickingUp) | the player | `{pickup, model}`. Cancellable |
-| [`romevi:pickupCollected`](ref:event/romevi:pickupCollected) | the player | `{pickup, model}` |
-| [`romevi:pickupRespawned`](ref:event/romevi:pickupRespawned) | `0` | `{pickup}` |
-| [`romevi:entityRemoved`](ref:event/romevi:entityRemoved) | `0` | `{entity, reason}`; reasons include `resource-stopped`, `dead`, `collected`, `bucket-closed` |
+| [`Pickup.Create(model, position, respawnMs?)`](ref:function/Pickup.Create) | `Pickup` | A new pickup. After it is taken it is hidden and comes back after `respawnMs` milliseconds (at most a day); without one, or with 0, it leaves the world once taken. |
+| [`Pickup.Get(id)`](ref:function/Pickup.Get) | `Pickup?` | The pickup with this id. |
+| [`Pickup.All()`](ref:function/Pickup.All) | `Pickup[]` | Every pickup, by id. |
+| [`pickup:IsAvailable()`](ref:method/Pickup:IsAvailable) | `boolean` | Whether it is there to take now. |
 
-### Where a ped was hit
+The player's game claims a pickup. The server checks that the player is in the world, alive and
+within 3 m of it, asks the resources ([`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp)), and
+the first player accepted has it. It is hidden for everyone until it comes back.
 
-`bone` is the game's tag for the bone the hit landed on: the hash of the bone's name in GTA VI's
-ped skeleton, as `GetHashKey` gives it (`GetHashKey('SKEL_Head')` is `0x34C53E77`). `part` is
-the body part of that bone, one of `head`, `neck`, `torso`, `pelvis`, `leftArm`, `rightArm`,
-`leftHand`, `rightHand`, `leftLeg`, `rightLeg`, `leftFoot` and `rightFoot`, or `nil` when the
-bone is unknown. On `romevi:pedDied` they are the killing blow's; a ped that died in its own
-game (a fall, a fight between peds) or was set to 0 health has `bone` `0` and `part` `nil`.
-
-The server names the part from the tag with its own table of the skeleton's bones; the game that
-reports the hit sends the tag alone. [Fights and damage](fights.md) lists which bones make each
-part.
+| Hook | Handler | When |
+| --- | --- | --- |
+| [`Pickup.OnPickingUp(fn)`](ref:hook/Pickup.OnPickingUp) | `fn(pickup, player)` | **Asks.** A player in the world, alive and within 3 m, claims it. Return `false` to refuse: the pickup stays. |
+| [`Pickup.OnCollected(fn)`](ref:hook/Pickup.OnCollected) | `fn(pickup, player)` | The player has it: give them what it is for. |
+| [`Pickup.OnRespawned(fn)`](ref:hook/Pickup.OnRespawned) | `fn(pickup)` | It is back. |
 
 ```lua
-AddEventHandler('romevi:pedDied', function(death)
-    if death.killer and death.part == 'head' then
-        print(('ped %d: a headshot'):format(death.ped))
+local medkit = Pickup.Create('prop_am_com_bag_firstaid_01a', Vector3(-982.0, -2705.0, 20.0), 30000)
+
+Pickup.OnCollected(function(pickup, player)
+    if pickup == medkit then
+        player:SetHealth(200)
     end
 end)
 ```
+
+A hook that asks is answered by what its handlers return before they first wait: one `false` is
+enough to refuse, every handler still runs, and a handler that waits first has allowed.
+
+```lua
+Pickup.OnPickingUp(function(pickup, player)
+    if player:GetTeam() == 'guards' then
+        return false
+    end
+end)
+```
+
+## Doors
+
+A [`Door`](ref:class/Door) is a door of the map that the server keeps locked or unlocked for
+everyone. The game has no door system of its own: each game finds the door by its model and
+place, and applies the lock. Opening an unlocked door is each game's own.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`Door.Add(name, model, position)`](ref:function/Door.Add) | `Door` | Puts the map's door of this model near this place under the server's lock, unlocked. Adding a name again moves that door, and unlocks it. Raises when the place is off the map or the model is not one. |
+| [`Door.Get(name)`](ref:function/Door.Get) | `Door?` | This resource's door of that name. |
+| [`Door.All()`](ref:function/Door.All) | `Door[]` | This resource's doors, by name. |
+| [`door.Name`](ref:property/Door.Name) | `string` | Its name, 1 to 64 bytes. |
+| [`door:IsLocked()`](ref:method/Door:IsLocked), [`door:SetLocked(locked)`](ref:method/Door:SetLocked) | `boolean`; `boolean, reason?` | Whether it is locked; locks or unlocks it, and every game near it applies that. |
+| [`door:Remove()`](ref:method/Door:Remove) | `boolean` | Gives the door back to the game. |
+
+A resource names its doors, and the names are its own: two resources can each have a door called
+`'gate'`, and they are two doors. A resource's doors go back to the game when it stops.
+
+```lua
+local gate = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-975.0, -2690.0, 20.0))
+gate:SetLocked(true)
+print(gate.Name, 'is locked:', gate:IsLocked())
+```
+
+```lua
+Command.Register('opengate', function(player)
+    if not player then return end
+    local gate = Door.Get('gate')
+    if gate then
+        gate:SetLocked(false)
+    end
+end)
+```
+
+## What they share with vehicles
+
+Peds, objects and pickups are entities, so the `Entity` functions, properties, methods and hooks
+of [Vehicles](vehicles.md) work on them: [`Entity.Get`](ref:function/Entity.Get),
+[`Entity.All`](ref:function/Entity.All), `Id`, `Kind` (`'ped'`, `'object'` or `'pickup'`),
+`Model`, [`GetPosition`](ref:method/Entity:GetPosition) and the other place methods,
+[`GetCreator`](ref:method/Entity:GetCreator), [`GetSimulator`](ref:method/Entity:GetSimulator),
+[`SetLifetime`](ref:method/Entity:SetLifetime), [`Delete`](ref:method/Entity:Delete),
+[`Exists`](ref:method/Entity:Exists), [`Entity.OnCreated`](ref:hook/Entity.OnCreated),
+[`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) and
+[`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged). Doors are not entities:
+`Entity.All` and the entity hooks leave them out.
 
 ## Limits
 
-A resource has at most `resource_entity_limit` entities (vehicles, peds and objects; 1024 by
-default) and `resource_ped_limit` peds (128) at once. The server holds at most 4096 in all.
-When a resource stops, everything it made leaves the world, except what it set to orphan mode
-`2`.
+A resource has at most [`resource_entity_limit`](ref:setting/resource_entity_limit) entities
+(vehicles, peds and objects; 1024 unless the owner changes it) and
+[`resource_ped_limit`](ref:setting/resource_ped_limit) peds (128) at once. The server holds at
+most 4096 in all. When a resource stops, everything it made leaves the world, except what it set
+to `entity:SetLifetime('forever')`.
 
-## A complete example
-
-`resources/[examples]/compound` in the server package: three guards on patrol who hate players,
-a door locked until the last guard falls, and two pickups nobody can take while a guard stands.
-Its coordinates and models are placeholders: set them for a place in GTA VI's map, with GTA VI's
-model names (or their 64-bit keys, `GetModelKey(name)`).
+The server package's example resource `compound` puts this page together: guards on patrol who
+hate players, a gate locked until the last guard falls, and pickups nobody can take while a guard
+stands.

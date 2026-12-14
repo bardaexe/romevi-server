@@ -1,8 +1,8 @@
 ---
 title: Security
-description: What a server may and may not do in players' games, what a player can fake, and how to write resources that cannot be cheated.
+description: What a server may and may not do in players' games, what the sandbox allows, what a player can fake, and how to write resources that cannot be cheated.
 audience: developers
-order: 18
+order: 27
 section: Going further
 ---
 
@@ -20,10 +20,9 @@ Two kinds of trust matter when you write a resource:
 Inside the game, the server is in charge. Your resources can:
 
 - place and move the player, and decide when others see them;
-- run any named native of the game, with any arguments;
-- show their pages over the game and take the keyboard and mouse for them;
-- run their in-game functions in the game;
-- with `legacy_client_scripts 'yes'`, run Lua client scripts in the game.
+- run any named native of the game, with any arguments, through `player.Native`;
+- show their page over the game and take the keyboard and mouse for it;
+- run their in-game functions in the game.
 
 So a server can make its own session unpleasant: kill the player, cover the screen. The
 player's answer is to leave, and leaving is always possible.
@@ -33,120 +32,196 @@ player's answer is to leave, and leaving is always possible.
 | It cannot | Because |
 | --- | --- |
 | Run its own machine code in the game | Natives are looked up by name in a table; Lua runs in a sandbox; pages run in a separate program |
-| Call a native the reference does not name | Unnamed natives and bare hashes are refused, and so are the two known to crash |
-| Hand the game a memory address | Numbers are cut to 32 bits, and the game keeps the memory a 32-bit number could reach empty (see [Natives](natives.md#numbers-memory-and-why-some-calls-are-refused)) |
-| Read or write the player's files, start programs, open connections from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load` and the rest |
-| Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions a run, 2 ms a frame for all Lua together |
+| Call a native the reference does not name | Natives without a name, and the two known to crash the game, cannot be called; there is no call by hash |
+| Hand the game a memory address | Numbers are cut to 32 bits, the game keeps the memory a 32-bit number could reach empty, and a native's arguments are checked against its signature (see [Natives](natives.md)) |
+| Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
+| Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
 | Let one resource read another's state | One Lua state per resource; a page is a site of its own |
-| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites `ui_sites` lists |
-| Keep anything after the player leaves | Pages, queued natives and Lua states end with the session |
+| Reach files, devices, the clipboard or the network through a page | The page program is locked down, and reaches only the sites [`ui_sites`](ref:manifest/ui_sites) lists |
+| Keep anything after the player leaves | Pages, queued natives and in-game functions end with the session |
 | See the player's telemetry | It goes straight from the game to ROME VI, never through the server |
 
-### Limits
+### What the sandbox allows
+
+A server script has Lua's `string`, `table`, `math`, `utf8` and `coroutine` libraries, `os.time`,
+`os.clock`, `os.date` and `os.difftime`, and ROME VI's own classes and groups. It has no `io`, no
+`debug`, no `package`, no `load`, `loadfile` or `dofile`, no `collectgarbage` and no
+`string.dump`: no bytecode is ever loaded or made. [`require`](ref:global/require) runs only the
+resource's own scripts. A script reaches files only through
+[`Resource.LoadFile`](ref:function/Resource.LoadFile) (its own files, as its manifest lists
+them), the network only through [`Http`](ref:class/Http), and saved data only through
+[`Storage`](ref:class/Storage) and [`Database`](ref:class/Database).
+
+An in-game function's sandbox in the player's game is narrower: no `os` at all, string patterns
+that count against the instruction limit, and running out of memory stops the run even when the
+script catches the error. It sees only the names of [In-game functions](in-game-functions.md).
+
+### Limits of the protection
 
 The guard around each native catches the common crash: a bad pointer, a wrong handle. It does
 not catch a native that never returns or damages the game's memory without faulting. Which
 natives can reach outside the game (files, network) has not been reviewed one by one.
 
 On Linux and the Steam Deck (Wine or Proton), the operating system's locks around the page
-program are not there, and more memory below 4 GiB is in use. The
-engine's own rules and the checks on numbers still hold.
+program are not there, and more memory below 4 GiB is in use. The engine's own rules and the
+checks on arguments still hold.
+
+## Why the server decides
+
+The server keeps the shared world, and its word is final. What it decides, a player cannot
+fake: hits and damage (the server judges each hit and computes the amount), seats, pickups, who
+simulates what, where a spawn goes, a player's armour and weapon, and what is in your scripts'
+tables and database. Use that: decide on the server, from what the server knows.
+
+What a native creates in one player's game exists there only, and that player controls it.
+Vehicles from [`Vehicle.Create`](ref:function/Vehicle.Create), peds, objects and pickups are
+shared and kept by the server. In the same way, `player:SetArmour(100)` is the armour; a native
+that sets armour changes one game until the server's own value replaces it.
 
 ## What a player can fake
 
 Anything their game sends:
 
-- an in-game function's **reports** and results;
-- a **page callback**'s data;
-- the answer to a native (`AwaitNative`, callbacks);
-- a **key** press;
-- with legacy client scripts, every **net event**.
+- what a page sends with `Nui.call`, as [`Nui.OnCallback`](ref:hook/Nui.OnCallback)'s `data`;
+- an in-game function's reports ([`task:OnReport`](ref:method/Task:OnReport)) and results;
+- the answer to a native (`player.Native.Await...`);
+- a key press ([`Key.OnPressed`](ref:hook/Key.OnPressed));
+- what they type: a command's arguments and options;
+- a car their game proposes, and the pedestrians and traffic of their streets.
 
-What the server decides itself, a player cannot fake: hits and damage (the server judges them
-and computes the amount), seats, pickups, who simulates what, where a spawn goes, and what is
-in your scripts' tables and database.
+Treat each as a request, never as a fact.
 
 ## Rules for resources
 
-**Decide on the server.** Money, items, permissions, prices and positions are decided in the
-server script, from what the server knows.
-
-**Check every callback and report.** Treat the data as a request, never as a fact:
+**Check every callback and report.** Take the page's word for what the player asked, and the
+server's for everything else: the price from your own table, the money from your own record, the
+place from [`player:GetPosition()`](ref:method/Player:GetPosition).
 
 ```lua
-RegisterNUICallback('buy', function(data, cb)
-    local player = source
-    local item = Items[tostring(data.item)]                  -- our table, not the page's price
-    if not item then return cb({ ok = false }) end
+local prices = { water = 5, medkit = 50 }
+local money = {}
 
-    local at = GetEntityCoords(player)                        -- the server's own idea of where they are
-    if not at or #(at - SHOP) > 5.0 then return cb({ ok = false }) end
-
-    if not takeMoney(player, item.price) then return cb({ ok = false }) end
-    giveItem(player, item)
-    cb({ ok = true })
+Nui.OnCallback('buy', function(player, data)
+    local price = type(data) == 'table' and prices[data.item]
+    local account = player.Account
+    if not price or not account or (money[account] or 0) < price then
+        return { ok = false }
+    end
+    money[account] = money[account] - price
+    return { ok = true }
 end)
 ```
 
-**Check permissions with ACEs.** For staff actions, use a restricted command or
-`IsPlayerAceAllowed(player, 'your.permission')`. Never trust a page's "is admin" flag.
-
-**Limit rates.** A player can press a key or click a button as fast as their game allows (60
-callbacks a second). Keep a timestamp per player:
+A key press is a player's word too: check the server's own facts before you act on it.
 
 ```lua
-local lastAction = {}
-
-local function tooSoon(player, ms)
-    local now = GetGameTimer()
-    if lastAction[player] and now - lastAction[player] < ms then return true end
-    lastAction[player] = now
-    return false
-end
-
-AddEventHandler('playerDropped', function() lastAction[source] = nil end)
+Key.OnPressed('E', function(player)
+    local position = player:GetPosition()
+    if position and position:Distance(Vector3(-990.0, -2700.0, 20.0)) < 3.0 then
+        print(player.Name, 'opened the shop')
+    end
+end)
 ```
 
+**Check permissions on the server.** For staff actions use a restricted command
+(`{ restricted = true }`) or [`player:IsAllowed`](ref:method/Player:IsAllowed). Never trust a
+page's "is admin" flag: ask for the permission in the callback itself. See
+[Permissions](permissions.md).
+
+```lua
+Nui.OnCallback('openAdminMenu', function(player)
+    if not player:IsAllowed('menu.admin') then
+        return { ok = false }
+    end
+    return { ok = true, players = Player.Count() }
+end)
+```
+
+**Check command arguments.** A command's words are typed by a player. Give each parameter a
+`type` and `choices` where it can have them, so wrong input is refused with the usage before the
+handler runs, and still check what a value means (a `'player'` argument is a player, not one the
+caller may act on). See [Commands](commands.md).
+
+**Limit rates.** A player can press a key or click a button as fast as their game allows (60
+page callbacks a second). An in-game function's reports are limited to 30 a second in one game;
+the rest is yours. Keep a time per player:
+
+```lua
+local lastClick = {}
+
+Nui.OnCallback('click', function(player)
+    local now = Timer.Now()
+    if lastClick[player] and now - lastClick[player] < 500 then
+        return { ok = false }
+    end
+    lastClick[player] = now
+    return { ok = true }
+end)
+
+Player.OnLeft(function(player) lastClick[player] = nil end)
+```
+
+**Keep money and items on the server, by account.** Save a player's data under
+[`player.Account`](ref:property/Player.Account) (`account:3f2a-77`): it is tied to their ROME VI
+account, the same on every visit. A player's name can change and is not unique, and their id is
+new each time they connect. Keep the values in your server's tables, [`Storage`](storage.md) or
+the [`Database`](ref:class/Database), never in a page or a player's game.
+
 **Escape what players write.** Text one player typed and your page shows to others (chat, names,
-notes) must be inserted as text (`element.textContent = text`), never as HTML
-(`innerHTML`). Otherwise one player can run script in everyone's page.
+notes) must be inserted as text (`element.textContent = text`), never as HTML (`innerHTML`).
+Otherwise one player can run script in everyone's page.
 
-**Keep SQL parameters positional.** Always `?` with a values list, never text pasted into the
-query.
+**Keep SQL parameters positional.** Always `?` with a list of values, never text pasted into
+the query:
 
-**Use account ids for saved data.** `account:<id>`, `GetPlayerIdentifier(player, 0)`, is tied
-to the player's ROME VI account. A player name can change and is not unique.
+```lua
+Database.Execute('CREATE TABLE IF NOT EXISTS notes (account TEXT, text TEXT)')
 
-**Use the shared world.** Vehicles from `CreateVehicle` are shared and owned by the server. What
-a native creates in one player's game exists there only, and that player controls it.
+Command.Register('note', function(player, args)
+    if not player or not player.Account then return end
+    local text = table.concat(args, ' ')
+    Database.Execute('INSERT INTO notes (account, text) VALUES (?, ?)', { player.Account, text })
+end)
+```
 
-## Outgoing HTTP from server scripts
+**Handles do not cross back.** What a native returns for an entity is that game's own handle: it
+means nothing on the server or in another game. A handle in an in-game function's result or
+report is an error. Send ids and values, and find the object on the server with
+[`Entity.Get`](ref:function/Entity.Get) or [`Player.Get`](ref:function/Player.Get).
 
-Server scripts can call web services with
-[`PerformHttpRequest`](ref:function/PerformHttpRequest). This is your server talking, from your
-machine, not a player's game: in-game functions and legacy client scripts have no network at
-all.
+## Pages and `ui_sites`
+
+A page is a site of its own, drawn over the game. It reaches only its resource's files and the
+sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
+`https://` hosts the page needs. Its only way to the server is `Nui.call`, answered by your
+`Nui.OnCallback`. See [Pages](pages.md).
+
+## HTTP from the server only
+
+Server scripts call web services with [`Http`](ref:class/Http). This is your server talking, from
+your machine, not a player's game: in-game functions and pages have no other network.
 
 - **Any `http://` or `https://` address**, the server's own network and `localhost` included,
   because the scripts are yours. A resource you did not write can call anything your server can
   reach: read a resource before you run it, as you would any program.
-- **Keep secrets out of scripts.** Put webhook URLs and API keys in `server.cfg` variables
-  (`set logs_webhook "https://..."`, read with `GetConvar`), not in files you share.
+- **Keep secrets out of scripts.** Put webhook addresses and API keys in `server.cfg` variables
+  (`set logs_webhook "https://example.com/hook"`) and read them with
+  [`Server.GetSetting`](ref:function/Server.GetSetting), not in files you share. The console never
+  shows a variable whose name contains `key`, `secret`, `token`, `password` or
+  `connection_string`.
 - **Answers are input.** A web service's answer can be wrong or hostile: check what you decode
   before you act on it, as for a page callback.
-- **Limits** keep a script from tying the server up: 30 seconds a request, 16 MiB an answer, 5
-  redirects, 32 requests out at once per resource. The requests run beside the server, and their
-  callbacks run in the resource's own ticks.
-- **Logs** name the method and host of a failed request, at debug level, never the path or
+- **Limits** keep a script from tying the server up: 30 seconds a request, 16 MiB a body, 5
+  redirects, 32 requests going at once per resource and 256 waiting. See [HTTP](http.md).
+- **Logs** name the method and host of a failed request, at debug level, never the path or the
   query, where tokens usually are.
 
-## Legacy client scripts
-
-Everything a legacy client script does happens in the player's game, so the player can change
-it. Port it to the server; until then, treat each of its net events like a callback: check
-everything. See [Porting](porting.md).
-
-## Further reading
-
-The server package's `docs/framework/SECURITY.md` lists every rule, where it is enforced, and
-what it does not cover.
+```lua
+Command.Register('report', function(player, args)
+    if not player then return end
+    local hook = Server.GetSetting('logs_webhook')
+    if hook then
+        Http.Post(hook, { from = player.Name, text = table.concat(args, ' ') })
+    end
+end)
+```

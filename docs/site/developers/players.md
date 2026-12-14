@@ -1,140 +1,383 @@
 ---
 title: Players
-description: Joining, free roam, spawning, teleporting, and what every game sees of the other players.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, teams, vehicles, permissions and leaving.
 audience: developers
-order: 10
+order: 16
 section: The shared world
 ---
 
 # Players
 
-This page follows a player from joining to leaving, and says what your script controls on
-the way.
+A [`Player`](ref:class/Player) is a player connected to the server. This page follows a player
+from joining to leaving and lists everything a server script can ask of them or do to them.
 
-## Joining and free roam
+There is one object per player. [`Player.Get(3)`](ref:function/Player.Get) returns the same object
+every time, so players compare with `==` and work as table keys (`money[player] = 500`). A
+player keeps their id for as long as they are on the server, also when their game reconnects. A
+player who leaves and joins again is a new object with a new id.
 
-1. The player picks your server in the launcher and presses Join. The launcher signs them in
-   and starts the game.
-2. Once the player is in control in their game, the game ends every game script but ROME VI's,
-   and keeps doing so: **the game's own story never runs on a server.** Only then does it tell
-   the server it has reached free roam.
-3. Resources hear [`playerJoining`](ref:event/playerJoining) when the player takes a slot.
-4. The player is **hidden** from everyone until a resource spawns them.
+## Finding players
 
-A game that has not reached free roam within 5 minutes of joining is removed and its slot
-freed. The player is told `Your game did not leave the story for free roam. Restart it from the launcher.`
-
-## Spawning
+| Function | Returns |
+| --- | --- |
+| [`Player.Get(id)`](ref:function/Player.Get) | The player with this id, or nil. |
+| [`Player.GetByAccount(account)`](ref:function/Player.GetByAccount) | The connected player of this portal account, or nil. It takes the account with or without `account:`. |
+| [`Player.All()`](ref:function/Player.All) | Every player on the server, by id. |
+| [`Player.Count()`](ref:function/Player.Count) | How many players are on the server. |
 
 ```lua
-local SPAWNS = {
-    vector4(-1020.0, -2730.0, 20.0, 0.0),
-    vector4(-960.0, -2650.0, 20.0, 3.14),
-}
-
-AddEventHandler('playerJoining', function()
-    local player = source
-    local at = SPAWNS[math.random(#SPAWNS)]
-    SpawnPlayer(player, at.x, at.y, at.z, at.w)
-end)
-
-AddEventHandler('romevi:playerSpawned', function()
-    print(('%s is in the world'):format(GetPlayerName(source)))
+Command.Register('who', function()
+    print(Player.Count(), 'players')
+    for _, player in ipairs(Player.All()) do
+        print(player.Id, player.Name)
+    end
 end)
 ```
-
-- [`SpawnPlayer(player, x, y, z, heading)`](ref:function/SpawnPlayer) orders the player's game
-  to put them there. **The heading is in radians.** The coordinates above are placeholders.
-- You can call it at any time after `playerJoining`, also after a database call. The player's
-  game is usually still loading then: the server keeps the spawn and sends it once the game
-  reports free roam. The console shows `spawn ordered at x, y, z · sent once in free roam`, then
-  `spawned at x, y, z` when the game confirms. A later spawn replaces one that waits.
-- The game does it and confirms with the spawn's one-time token. Only then is the player shown
-  to everyone, and resources hear [`romevi:playerSpawned`](ref:event/romevi:playerSpawned). A
-  wrong, old or reused token is refused.
-- Spawning again later (after a death, to change place) works the same way. A dead player
-  stays dead until a resource spawns them.
-- [`DespawnPlayer(player)`](ref:function/DespawnPlayer) hides the player again.
-- A player who reconnects needs a new spawn.
 
 ## Who a player is
 
-A player's server id lasts one visit. To know them again, on any server and after a name
-change, use their portal account: the first of their identifiers.
+| Property | Type | Meaning |
+| --- | --- | --- |
+| [`player.Id`](ref:property/Player.Id) | `integer` | The server's id for this player. Small, and never given to anyone else while the server runs. |
+| [`player.Name`](ref:property/Player.Name) | `string` | Their name. |
+| [`player.Account`](ref:property/Player.Account) | `string?` | Their portal account (`account:3f2a-77`): the same on every server and across name changes. |
+| [`player.Native`](ref:property/Player.Native) | natives | The game's natives, run in this player's game: see [Natives](natives.md). |
+
+Properties are read once, when the object is made, and cannot be assigned.
+
+A player's id lasts one visit. **Keep a player's data under `player.Account`**: it is the same
+when they come back, on any server, and after a name change. It is nil only for a player who
+joined without signing in, which a server that requires the portal does not allow.
 
 ```lua
-AddEventHandler('romevi:playerSpawned', function()
-    local account = GetPlayerIdentifier(source, 0)   -- 'account:3f2a-77'
-    print(('%s is %s'):format(GetPlayerName(source), account))
+Player.OnSpawned(function(player)
+    if not player.Account then return end
+    local visits = (Storage.Get(player.Account) or 0) + 1
+    Storage.Set(player.Account, visits)
+    print(player.Name, 'has been here', visits, 'times')
 end)
 ```
 
-| Index | Identifier |
-| --- | --- |
-| 0 | `account:<portal account id>`: the same on every server |
-| 1 | `romevi:<profile>`: their ROME VI profile on this server |
+[Storage](storage.md) keeps small values like this across restarts.
 
-[`GetPlayerIdentifiers(player)`](ref:function/GetPlayerIdentifiers) gives the list,
-[`GetPlayerIdentifier(player, index)`](ref:function/GetPlayerIdentifier) one of them (nil past
-the end), [`GetNumPlayerIdentifiers(player)`](ref:function/GetNumPlayerIdentifiers) how many.
-With `identifier.` in front, each names the player in an ACE:
-`add_principal identifier.account:3f2a-77 group.admin`.
+## Joining
 
-## Moving a player
+1. The player picks your server in the launcher and presses Join. The launcher signs them in and
+   starts the game.
+2. Once the player is in control in their game, the game ends every game script but ROME VI's,
+   and keeps doing so: **the game's own story never runs on a server.** Only then does it tell
+   the server it has reached free roam.
+3. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
+   server's world.
+4. The player is **hidden** from everyone until a resource spawns them.
 
-[`SetEntityCoords(player, x, y, z)`](ref:function/SetEntityCoords) teleports a player: the
-server orders their game to, and it does.
+A game that has not reached free roam within 5 minutes of joining is removed and its slot freed.
+The player is told `Your game did not leave the story for free roam. Restart it from the launcher.`
+
+`Player.OnJoining` is heard again when a player's game reconnects. It is **not** heard for the
+players already on the server when a resource starts (or restarts): a resource's scripts see them
+from their first line, so loop [`Player.All()`](ref:function/Player.All) at the top level.
 
 ```lua
-RegisterCommand('bring', function(admin, args)
-    local target = tonumber(args[1])
-    local here = GetEntityCoords(admin)
-    if target and here then
-        SetEntityCoords(target, here.x + 1.0, here.y, here.z)
+local function spawn(player)
+    if not player:IsSpawned() then
+        player:Spawn(Vector4(-990.0, -2700.0, 20.0, 90.0))
     end
-end, true)
+end
+
+Player.OnJoining(spawn)
+
+for _, player in ipairs(Player.All()) do
+    spawn(player)
+end
+```
+
+## Spawning
+
+[`player:Spawn(position, heading?)`](ref:method/Player:Spawn) orders the player's game to put them
+in the world there. The heading is in **degrees**, the game's own heading, 0 when left out. A
+[`Vector4`](ref:class/Vector4) gives both: its `w` is the heading.
+
+```lua
+local spawns = {
+    Vector4(-1000.0, -2710.0, 20.0, 0.0),
+    Vector4(-980.0, -2690.0, 20.0, 180.0),
+}
+
+Player.OnJoining(function(player)
+    player:Spawn(spawns[math.random(#spawns)])
+end)
+
+Player.OnSpawned(function(player)
+    print(player.Name, 'is in the world')
+end)
+```
+
+- `player:Spawn` returns `true` once the spawn is ordered, `false` when the player has left.
+- You can spawn a player at any time after `Player.OnJoining`, also after waiting for a database
+  or the web. A spawn ordered before their game reached free roam waits: the server sends it once
+  the game is there. The console shows `spawn ordered at x, y, z · sent once in free roam`, then
+  `spawned at x, y, z` when the game confirms. A later spawn replaces one that waits.
+- The game confirms the spawn with the spawn's one-time token. Only then is the player shown to
+  everyone, and resources hear [`Player.OnSpawned`](ref:hook/Player.OnSpawned). A wrong, old or
+  reused token is refused.
+- A spawn brings a dead player back, with full health. A dead player stays dead until a resource
+  spawns them (see [Fights and damage](fights.md#respawning-after-a-death)).
+- [`player:IsSpawned()`](ref:method/Player:IsSpawned) is true from the game's confirmation until
+  the player is taken out. It is false after `player:Despawn()`, while a new spawn is on its way,
+  and after their game reconnects. A dead player is still spawned.
+- [`player:Despawn()`](ref:method/Player:Despawn) takes them out of the world. They stay
+  connected, hidden.
+- A player whose game reconnects needs a new spawn.
+
+## Position
+
+| Method | Returns |
+| --- | --- |
+| [`player:GetPosition()`](ref:method/Player:GetPosition) | Where they are, a [`Vector3`](ref:class/Vector3); nil before their game reported, and once they left. |
+| [`player:SetPosition(position)`](ref:method/Player:SetPosition) | Moves them: their game is ordered to. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned) or [`'gone'`](ref:reason/gone). |
+
+```lua
+Command.Register('bring', function(admin, args)
+    if not admin then return end
+    local here = admin:GetPosition()
+    if here then
+        args[1]:SetPosition(Vector3(here.x + 1.0, here.y, here.z))
+    end
+end, { restricted = true, params = { { name = 'target', type = 'player' } } })
 ```
 
 A player only moves far when the server allows it: the server checks each player's movement
 against their last place and refuses impossible jumps that it did not order.
 
-## What the server knows about a player
+## Health
 
-| Function | Answer |
+| Method | Returns |
 | --- | --- |
-| [`GetEntityCoords(player)`](ref:function/GetEntityCoords) | Where they are, as a `vector3` (`nil` before the first report) |
-| [`GetPlayerHealth(player)`](ref:function/GetPlayerHealth) | The health the server keeps |
-| [`IsPlayerDead(player)`](ref:function/IsPlayerDead) | Dead or not |
-| [`GetVehiclePedIsIn(player)`](ref:function/GetVehiclePedIsIn) | The shared vehicle they sit in, or `0` |
+| [`player:GetHealth()`](ref:method/Player:GetHealth) | Their health, in the game's units, as the server keeps it; nil before their game reported, and once they left. |
+| [`player:SetHealth(health)`](ref:method/Player:SetHealth) | Sets it, at most their maximum. `0` kills them, nobody's kill: [`Player.OnDied`](ref:hook/Player.OnDied) follows with no killer. |
+| [`player:IsDead()`](ref:method/Player:IsDead) | Whether they are dead; false before their game reported. |
 
-No native is needed for any of these.
+`player:SetHealth` returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned)
+before their game confirmed a spawn, [`'dead'`](ref:reason/dead) for a dead player (spawn them
+instead), [`'gone'`](ref:reason/gone) once they left.
 
-A player's ROME VI profile (their nickname, picture, email) is theirs to share:
-[`GetPlayerProfile`](ref:function/GetPlayerProfile) asks, and the player decides, field by
-field ([Player profiles](player-profiles.md)).
+```lua
+Command.Register('heal', function(player)
+    if not player then return end
+    local ok, reason = player:SetHealth(200)
+    if not ok then
+        print('Could not heal', player.Name, reason)
+    end
+end)
+```
+
+The server keeps each player's health. It takes a game's own report only downward, and lets it
+rise by at most 5 points a second, so a game cannot heal itself at once. How hits lower it is on
+[Fights and damage](fights.md).
+
+## Armour and the weapon
+
+The server keeps a kit for each player: their armour and **one weapon**, as a ped has. Both are
+ordered to the player's game at once, and again after every spawn the game confirms.
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | Sets their armour, 0 to 100, rounded to a whole number. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
+| [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as resources set it: 0 until one does. |
+| [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash. Another call replaces it. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
+| [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave, or nil. |
+| [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave. |
+
+- **A death takes the armour**: it is 0 afterwards until a resource sets it again.
+- The weapon stays through deaths and spawns, until `player:RemoveWeapon()` or the player leaves.
+- `player:RemoveWeapon()` only makes the server forget the weapon: it is no longer given at a
+  spawn. In this version of the game a weapon already given stays in the player's inventory.
+
+```lua
+Player.OnJoining(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+end)
+
+Player.OnSpawned(function(player)
+    -- A death takes the armour, so give it at every spawn.
+    player:SetArmour(100)
+end)
+```
+
+## Teams
+
+[`player:SetTeam(team)`](ref:method/Player:SetTeam) puts a player in a team: a name of 1 to 64
+bytes, or nil for none. [`player:GetTeam()`](ref:method/Player:GetTeam) reads it, nil when they
+have none. Teams are for friendly fire ([`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire),
+on [Fights and damage](fights.md)). The teams a resource set go when it stops.
+
+```lua
+Player.OnJoining(function(player)
+    player:SetTeam(player.Id % 2 == 0 and 'red' or 'blue')
+    print(player.Name, 'plays for', player:GetTeam())
+end)
+```
+
+## Vehicles
+
+| Method | Returns |
+| --- | --- |
+| [`player:GetVehicle()`](ref:method/Player:GetVehicle) | The shared vehicle they sit in, or nil. |
+| [`player:GetSeat()`](ref:method/Player:GetSeat) | Their seat: -1 the driver's, 0 and up the passengers'; nil when they sit in no shared vehicle. |
+| [`player:PutInVehicle(vehicle, seat?)`](ref:method/Player:PutInVehicle) | Seats them at once, in the driver's seat if `seat` is left out (-1 to 15). |
+| [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | Orders them out; `false` when they sit in none. [`Vehicle.OnLeft`](ref:hook/Vehicle.OnLeft) follows. |
+
+`player:PutInVehicle` is the server's forced seat: a locked door does not stop it, and neither
+does the distance. Whoever had the seat is put out, and [`Vehicle.OnEntered`](ref:hook/Vehicle.OnEntered)
+follows. It returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned),
+[`'bucket'`](ref:reason/bucket) when the vehicle is in another routing bucket, or
+[`'gone'`](ref:reason/gone).
+
+```lua
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
+```
+
+Everything else about vehicles is on [Vehicles](vehicles.md).
+
+## Routing buckets
+
+[`player:GetBucket()`](ref:method/Player:GetBucket) gives the [routing bucket](routing-buckets.md)
+a player is in (nil once they left), and [`player:SetBucket(bucket)`](ref:method/Player:SetBucket)
+moves them to another, by a [`Bucket`](ref:class/Bucket) or its number. They leave any seat, and
+what their game kept in the world is handed to others in the bucket they left.
+
+```lua
+Command.Register('alone', function(player)
+    if not player then return end
+    player:SetBucket(1000 + player.Id)
+    print(player.Name, 'is now in', player:GetBucket())
+end)
+```
+
+## Identifiers and permissions
+
+[`player:GetIdentifiers()`](ref:method/Player:GetIdentifiers) gives their identifiers, the account
+first:
+
+| | Identifier |
+| --- | --- |
+| First | `account:<portal account id>`: the same on every server, as `player.Account` |
+| Second | `romevi:<profile>`: their ROME VI profile on this server |
+
+The list is empty once they left. With `identifier.` in front, each names the player in an ACE:
+
+```cfg
+add_principal identifier.account:3f2a-77 group.admin
+```
+
+[`player:IsAdmin()`](ref:method/Player:IsAdmin) says whether they are in `group.admin`, and
+[`player:IsAllowed(object)`](ref:method/Player:IsAllowed) whether they are allowed an ACE object
+such as `'command.kick'` (false once they left). See [Permissions](permissions.md).
+
+```lua
+Player.OnJoining(function(player)
+    print(player.Name, 'is', player:GetIdentifiers()[1])
+    if player:IsAdmin() then
+        print(player.Name, 'is an admin')
+    end
+end)
+```
+
+## Kicking, and commands as the player
+
+[`player:Kick(reason?)`](ref:method/Player:Kick) disconnects them; the reason, up to 256 bytes, is
+shown to them. They leave with the reason `'kicked'`.
+
+```lua
+Command.Register('boot', function(admin, args)
+    args[1]:Kick('Removed by an admin.')
+end, { restricted = true, params = { { name = 'target', type = 'player' } } })
+```
+
+[`player:RunCommand(line)`](ref:method/Player:RunCommand) runs a command line as this player, with
+their permissions: one line of up to 1023 characters, with or without the leading `/`. It runs
+after this tick; what the command answers them reaches [`Command.OnReply`](ref:hook/Command.OnReply).
+See [Commands](commands.md).
+
+```lua
+Player.OnSpawned(function(player)
+    player:RunCommand('help')
+end)
+```
+
+## Fire
+
+[`player:SetOnFire(owner?)`](ref:method/Player:SetOnFire) sets a player alight; `owner` is the
+player blamed for the damage. It returns `false` and [`'not-spawned'`](ref:reason/not-spawned),
+[`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone) when it cannot. See
+[Explosions, projectiles and fire](explosions-and-fire.md).
+
+## In the player's game, and their profile
+
+- [`player.Native`](ref:property/Player.Native) runs the game's natives in this player's game:
+  [Natives](natives.md).
+- [`player:Preload(what)`](ref:method/Player:Preload) loads models, animation dictionaries and
+  collision in their game, and [`player:DisableControls(controls, pad?)`](ref:method/Player:DisableControls)
+  disables game controls there until the task is cancelled: [In-game functions](in-game-functions.md).
+- [`player:GetProfile(fields)`](ref:method/Player:GetProfile) asks the portal for fields of their
+  ROME VI profile, which the player decides to share or not: [Player profiles](player-profiles.md).
+
+A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
+entity argument, as a ped's target, as an argument of an in-game function. There is no separate
+"player ped" to ask for.
 
 ## What every game sees of the others
 
-Each game sends its player's state 20 times a second: place, movement, model, vehicle and
-seat, weapon, health and aim. It is sent the players within 250 m, as compact binary updates
-of what changed.
+Each game sends its player's state 20 times a second: place, movement, model, vehicle and seat,
+weapon, health and aim. It is sent the players within 250 m, as compact binary updates of what
+changed.
 
 Each player near you appears in your game as a **stand-in**: a ped of their model that walks,
 runs and aims where they do, about 100 ms behind. A stand-in cannot be hurt or pushed around by
 your game on its own; what happens to the player is the server's decision (see
-[Fights](fights.md)).
+[Fights and damage](fights.md)).
 
-Only the players of the same [routing bucket](routing-buckets.md) are sent: a player put in
-another bucket ([`SetPlayerRoutingBucket`](ref:function/SetPlayerRoutingBucket)) vanishes from
-the others' games, wherever they stand, and sees that bucket's players instead.
+Only the players of the same [routing bucket](routing-buckets.md) are sent: a player moved to
+another bucket vanishes from the others' games, wherever they stand, and sees that bucket's
+players instead.
 
 ## What a character looks like
 
-A character's look is the ped model the player's game uses. No model (Jason, Lucia or any
-other) is special to the server. Changing a player's model from the server is still being
-worked on in the game client.
+A character's look is the ped model the player's game uses. No model is special to the server.
+Changing a player's model from the server is still being worked on in the game client.
 
 ## Leaving
 
-When a player leaves, resources hear [`playerDropped`](ref:event/playerDropped) with
-`'disconnected'`. Players also leave when they close the launcher: online play needs it open.
+[`Player.OnLeft`](ref:hook/Player.OnLeft) hears a player go, with a reason:
+
+| Reason | When |
+| --- | --- |
+| `'disconnected'` | They left, or their connection was lost. Players also leave when they close the launcher: online play needs it open. |
+| `'kicked'` | A resource (`player:Kick`) or the server (the console's [`kick`](ref:command/kick), a ban) removed them. |
+| `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
+
+Once a player has left, the object's `Id`, `Name` and `Account` still read.
+[`player:IsConnected()`](ref:method/Player:IsConnected) is false, `Get...` methods return nil,
+`Is...` methods false, and methods that would change something do nothing and return `false`
+and [`'gone'`](ref:reason/gone). A script that waited (a timer, a database call) can always use
+the object safely.
+
+```lua
+local joinedAt = {}
+
+Player.OnJoining(function(player)
+    joinedAt[player] = joinedAt[player] or Timer.Now()
+end)
+
+Player.OnLeft(function(player, reason)
+    if reason == 'reconnected' then return end
+    local since = joinedAt[player] or Timer.Now()
+    print(player.Name, 'played', (Timer.Now() - since) // 1000, 'seconds')
+    joinedAt[player] = nil
+end)
+```

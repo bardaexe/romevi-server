@@ -1,247 +1,343 @@
 ---
 title: In-game functions
-description: Lua the server script writes and runs in a player's game, frame by frame, with tasks, messages and reports.
+description: Code of a resource that runs in a player's game, frame by frame, with tasks, reports, messages, keys and the page.
 audience: developers
-order: 7
+order: 13
 section: In players' games
 ---
 
 # In-game functions
 
 Some things must happen in the player's game, every frame: a HUD that follows the player's
-health, a key that opens a menu, a control that stays disabled. On FiveM a client script does
-them. On ROME VI the **server script writes the function**, and the server runs it in a
-player's game when it decides to.
+health, a key that opens a menu, a control that stays disabled. A resource writes these as
+**in-game functions**: functions of its server script that the server runs in a player's game
+when it decides to.
 
 ## A first one
 
 ```lua
--- server.lua
-local ShowHealth = InGameFunction(function(every)
-    local last
+local showHealth = InGameFunction(function(colour)
     while true do
-        local health = GET_ENTITY_HEALTH(PLAYER_PED_ID())
-        if health ~= last then
-            last = health
-            SendNUIMessage({ action = 'health', value = health })
-        end
-        Wait(every)
+        local ped = Native.Player.PLAYER_PED_ID()
+        Nui.Send({ health = Native.Entity.GET_ENTITY_HEALTH(ped), colour = colour })
+        Thread.Wait(500)
     end
 end)
 
-AddEventHandler('romevi:playerSpawned', function()
-    ShowHealth:run(source, 250)
+Player.OnSpawned(function(player)
+    showHealth:Run(player, 'green')
 end)
 ```
 
-- [`InGameFunction(fn)`](ref:function/InGameFunction) defines the function and returns its
-  handle. Call it at the top of a server script, while the resource loads.
-- `ShowHealth:run(player, ...)` runs it in that player's game, with those arguments, as a
-  thread there. It returns a **task**.
-- Inside, the function has the game's natives by name (`GET_ENTITY_HEALTH`,
-  `PLAYER_PED_ID`), `Wait`, and the resource's own page in that game (`SendNUIMessage` with no
-  player: it is that player's page).
+- [`InGameFunction(fn)`](ref:class/InGameFunction) marks the function as one that runs in
+  players' games, and returns it as an `InGameFunction`.
+- [`showHealth:Run(player, ...)`](ref:method/InGameFunction:Run) runs it in that player's game,
+  with those arguments, as a thread there. It returns a [`Task`](ref:class/Task).
+- Inside, the function calls the game's natives directly (`Native.Entity.GET_ENTITY_HEALTH`),
+  waits with `Thread.Wait`, and sends the resource's [page](pages.md) in that game a message with
+  `Nui.Send`, which takes no player: it is that player's page.
 
-The function's text is sent to the game and compiled there. It never runs on the server.
-Every game gets the definitions before any run of them: at join, and again when the resource
-restarts (`restart`, `refresh`) with players in. A game that still answers that it lacks a
-function gets the definitions again and the run with them, once; the console says so with a
-warning. A run whose arguments are over 16 KiB of JSON is not sent again: it fails.
+The function's text is sent to the game and compiled there. It never runs on the server. Every
+game gets a resource's definitions before any run of them: when the player joins, and again when
+the resource restarts (`restart`, `refresh`) with players in. A game that still answers that it
+lacks a function gets the definitions again and the run with them, once, and the console says so
+with a warning. A run whose arguments are over 16 KiB of JSON is not sent again: it fails.
 
-## Tasks: like a promise
+## Defining one
 
-A task always ends: with what the function returned, or failed. You can wait for it, or be
-called when it ends.
+`InGameFunction(fn)` has rules, because the function's text is what the game gets:
+
+- **Only while the resource loads**, at the top of a server script. Not in a hook, a command or a
+  timer.
+- **Only a function written in the resource's scripts**, inline. An error in it names your file
+  and line, in the player's game and on the server console.
+- **No local variable of the server script.** The function runs where the script's variables are
+  not. One that uses a local of the script is refused when the resource starts, naming the
+  variable. Pass the value as an argument instead:
 
 ```lua
-local Ask = InGameFunction(function()
-    return GET_ENTITY_COORDS(PLAYER_PED_ID(), true)
+local paint = InGameFunction(function(colour)
+    Nui.Send({ colour = colour })
 end)
 
--- Called when it ends.
-Ask:run(player):onDone(function(ok, result)
-    if ok then
-        print(('%s is at %.1f %.1f %.1f'):format(GetPlayerName(player), result.x, result.y, result.z))
-    else
-        print('it failed: ' .. result)
-    end
-end)
-
--- Or wait for it, inside a thread.
-CreateThread(function()
-    local coords = Ask:run(player):await()     -- an error if it failed
-    print(coords)
+Player.OnSpawned(function(player)
+    paint:Run(player, '#e0338a')
 end)
 ```
 
-| On a task | What it does |
+A global the function reads that a game does not have is a warning on the console when the
+resource starts: it is nil in the game.
+
+**It is a thread.** A run starts in the game's next frame. Loop with `Thread.Wait` for something
+that lasts; return for something that ends. A run that goes on without waiting is stopped.
+
+## Running one
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| [`fn:Run(player, ...)`](ref:method/InGameFunction:Run) | [`Task`](ref:class/Task) | Runs it in one player's game (a `Player` or their id), with these arguments. |
+| [`fn:RunForAll(...)`](ref:method/InGameFunction:RunForAll) | [`TaskGroup`](ref:class/TaskGroup) | Runs it in every player's game, and in the game of each player who joins later. |
+
+**A player whose game is not ready yet.** A player scripts can find may still be joining, their
+game not ready for in-game functions. `fn:Run` does not refuse them: the task waits, and the run
+is sent as soon as their game is ready, followed by what `task:Send` handed it meanwhile.
+`task:Cancel()` before then drops it.
+
+**A player who leaves.** A run for a player who is not on the server rejects its task at once. A
+player who leaves before the run ends takes it with them, and so does a resource that stops: the
+task rejects, and a thread waiting in `task:Await()` simply ends, with one line in the debug log.
+`task:Then`'s second function gets the reason.
+
+## What the function sees
+
+Inside an in-game function the globals are these, and nothing else:
+
+| Name | What |
 | --- | --- |
-| [`task:await()`](ref:function/InGameFunction), `Citizen.Await(task)` | Inside `CreateThread`: waits, and returns what the function returned. An error when it failed |
-| `task:onDone(function(ok, ...) end)` | Called once it ends: `true` and what it returned, or `false` and why |
-| `task:onReport(function(data) end)` | Called with each `Report(data)` the function makes |
-| `task:send(data)` | Hands the running function `data`; its `OnMessage` handler gets it |
-| `task:cancel()` | Stops it; the task fails with `cancelled` |
+| [`Native`](ref:class/Native) | Every native, called directly (`Native.Entity.GET_ENTITY_HEALTH(ped)`), and [`Native.Out`](ref:function/Native.Out). See [Natives](natives.md). |
+| [`Thread.Wait(ms?)`](ref:function/Thread.Wait) | Pauses the run; 0 or nothing waits for the next frame. |
+| [`Timer.Now()`](ref:function/Timer.Now) | The game's timer, in milliseconds. |
+| [`Key.IsDown(key)`](ref:function/Key.IsDown@ingame), [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame), [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | The keyboard and mouse, below. |
+| [`Nui.Send(data)`](ref:function/Nui.Send@ingame), [`Nui.SetFocus(focus, cursor?)`](ref:function/Nui.SetFocus@ingame), [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback@ingame) | The resource's page in this game, below. |
+| [`Server.Report(data)`](ref:function/Server.Report@ingame), [`Server.OnMessage(fn)`](ref:hook/Server.OnMessage@ingame) | The way to and from the server, below. |
+| [`Json`](ref:class/Json), [`Hash`](ref:class/Hash), [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | As on the server. |
+| [`Resource.Name`](ref:property/Resource.Name) | The resource's name. |
+| [`print`](ref:global/print), and Lua's own library | `print` writes to the player's debug log. |
 
-A task fails when the function errors, goes past its limits, the player leaves, the resource
-stops, or you cancel it. Every failure that is not a leave, a stop or a cancel is printed on
-the server console, with your script's file and line.
+A hook registered in the game returns a [`Handler`](ref:class/Handler), and
+[`handler:Remove()`](ref:method/Handler:Remove) takes it off. There is no `Player`, no entity, no
+hook of the server, no event, no file, no network and no storage: those are the server's.
 
-## Talking while it runs: `send` and `Report`
+## Talking to the server
 
-A function that keeps running can hear from the server and tell it things:
+| In the game | On the server | What it does |
+| --- | --- | --- |
+| `Server.Report(data)` | [`task:OnReport(fn)`](ref:method/Task:OnReport) | Sends the server a value. |
+| `Server.OnMessage(fn)` | [`task:Send(data)`](ref:method/Task:Send) | `fn(data)` gets what the server sends this run. |
+| `return ...` | [`task:Await()`](ref:method/Task:Await), [`task:Then(fn)`](ref:method/Promise:Then) | What the function returns ends the task with those values. |
+| An error | `task:Await()` raises | The task rejects with the message. |
 
 ```lua
-local Hud = InGameFunction(function(name)
-    SendNUIMessage({ action = 'show', name = name })
-    OnMessage(function(data)
-        SendNUIMessage({ action = 'note', text = data.text })
-    end)
+local watchKey = InGameFunction(function(key)
     while true do
-        if IsKeyJustPressed('F7') then
-            Report({ pressed = 'F7' })
+        if Key.WasPressed(key) then
+            Server.Report({ pressedAt = Timer.Now() })
         end
-        Wait(0)
+        Thread.Wait(0)
     end
 end)
 
-AddEventHandler('romevi:playerSpawned', function()
-    local player = source
-    local task = Hud:run(player, GetPlayerName(player))
-    task:onReport(function(data)
-        print(('%s pressed %s'):format(GetPlayerName(player), data.pressed))
+Player.OnSpawned(function(player)
+    watchKey:Run(player, 'E'):OnReport(function(report)
+        print(player.Name, 'pressed E at', report.pressedAt)
     end)
-    task:send({ text = 'Welcome!' })
 end)
 ```
 
-- [`Report(data)`](ref:ingame/Report) sends `data` to the task's `onReport`. At most 16 KiB
-  each, and at most 30 reports a second in one game, all functions together. Past that,
-  `Report` returns `false` and the report is dropped.
-- [`OnMessage(fn)`](ref:ingame/OnMessage) sets what runs when the server calls
-  `task:send(data)`.
+- A report goes as JSON, up to 16 KiB. At most 30 reports a second leave one game, all functions
+  together: past that `Server.Report` returns `false` and the report is dropped.
+- A run's reports reach the server before its end.
+- `task:OnReport` handlers run as threads, so they may wait.
+- In the game, `Server.OnMessage` handlers cannot wait. Messages that arrive while the run waits
+  are handed over at its next frame, before it goes on. The handlers go when the run ends.
 
-**A report is the player's word.** The player controls their game and can send any report.
-Show and do with reports; decide money, items and permissions on the server.
+```lua
+local notes = InGameFunction(function()
+    Server.OnMessage(function(data)
+        Nui.Send({ note = data.text })
+    end)
+    while true do
+        Thread.Wait(1000)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    notes:Run(player):Send({ text = 'Welcome' })
+end)
+```
+
+**A report is the player's word.** The player controls their game and can send any report. Show
+and do with reports; decide money, items and permissions on the server.
+
+## Arguments and results
+
+Arguments, results, reports and messages cross as JSON: tables, strings, numbers, booleans and
+vectors. Functions do not cross.
+
+An API object passed as an argument, at any depth, arrives as that game's handle for it, ready for
+natives: a `Vehicle`, `Ped`, `Object` or `Pickup` as the game's entity, a `Player` as that
+player's ped there. It arrives as nil when that game does not have it (out of range, another
+bucket).
+
+```lua
+local hide = InGameFunction(function(vehicle)
+    if vehicle then
+        Native.Entity.SET_ENTITY_VISIBLE(vehicle, false)
+    end
+end)
+
+Command.Register('hidecar', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if vehicle then hide:Run(player, vehicle) end
+end)
+```
+
+Handles do not cross back: a handle in a result or a report is an error, because it would mean
+nothing on the server. The player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
+
+## Tasks
+
+A [`Task`](ref:class/Task) is one run in one player's game. It is a [`Promise`](ref:class/Promise):
+it resolves with what the function returned and rejects with its error, or with why the run ended
+(the player left, the resource stopped, it was cancelled).
+
+| Member | Returns | What it does |
+| --- | --- | --- |
+| [`task.Player`](ref:property/Task.Player) | `Player?` | The player whose game runs it; nil once they left. |
+| [`task:Await()`](ref:method/Task:Await) | the values | Waits, in this thread, until the function ends in the game; returns what it returned. Raises the function's error. |
+| [`task:Then(onDone?, onFailed?)`](ref:method/Promise:Then) | `Promise` | Calls one of the two when it ends, without waiting. |
+| [`task:OnReport(fn)`](ref:method/Task:OnReport) | `Task` | `fn(data)` gets each `Server.Report(data)` of the run. |
+| [`task:Send(data)`](ref:method/Task:Send) | `Task` | Hands the running function `data`: its `Server.OnMessage` handlers get it. Nothing is sent once the run ended. |
+| [`task:Cancel()`](ref:method/Task:Cancel) | `boolean` | Stops the run in the game; the task rejects with `'cancelled'`. False when it had ended already. |
+| [`task:GetState()`](ref:method/Promise:GetState) | `string` | `'pending'` while it runs, then `'resolved'` or `'rejected'`. |
+
+```lua
+local readHealth = InGameFunction(function()
+    return Native.Entity.GET_ENTITY_HEALTH(Native.Player.PLAYER_PED_ID())
+end)
+
+Command.Register('myhealth', function(player)
+    if not player then return end
+    local health = readHealth:Run(player):Await()
+    print(player.Name, 'has', health, 'health in their game')
+end)
+```
+
+A run that failed in the game is said on the server console too, with your script's file and
+line. A task's rejection is never reported as an unhandled rejection.
 
 ## Running for everyone
 
-`fn:run(-1, ...)` runs the function in every player's game, **and in the game of each player
-who joins later**. It returns one task for everyone. Its `onReport` handler gets the player
-first:
+[`fn:RunForAll(...)`](ref:method/InGameFunction:RunForAll) returns a
+[`TaskGroup`](ref:class/TaskGroup): the runs of one function in everyone's games, now and later.
+It is not a promise, because it has no end.
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| [`group:OnReport(fn)`](ref:method/TaskGroup:OnReport) | `TaskGroup` | `fn(player, data)` gets each report, with the player it came from. |
+| [`group:Send(data)`](ref:method/TaskGroup:Send) | `TaskGroup` | Sends `data` to every run. |
+| [`group:Cancel()`](ref:method/TaskGroup:Cancel) | `boolean` | Stops every run, and stops starting it for players who join. False when it was cancelled already. |
+| [`group:GetTask(player)`](ref:method/TaskGroup:GetTask) | `Task?` | The run in one player's game, the same `Task` each time while it goes on; nil when there is none. |
 
 ```lua
-local hud = Hud:run(-1, 'ROME VI')
-
-hud:onReport(function(player, data)
-    print(('%s pressed %s'):format(GetPlayerName(player), data.pressed))
+local watchKey = InGameFunction(function(key)
+    while true do
+        if Key.WasPressed(key) then Server.Report({ key = key }) end
+        Thread.Wait(0)
+    end
 end)
 
-RegisterCommand('hud-note', function(_, args)
-    hud:send({ text = table.concat(args, ' ') })   -- every player's HUD
-end, true)
-```
-
-The everyone-task has `send`, `cancel` and `onReport`.
-
-## What the function has in the game
-
-| Inside the function | What it does |
-| --- | --- |
-| [`Wait(ms)`](ref:function/Wait) | Waits. `Wait(0)` is the next frame |
-| Natives | Every named native of the game, under its name in either spelling (`GET_ENTITY_HEALTH` or `GetEntityHealth`), run at once in that game |
-| [`IsKeyDown(key)`](ref:ingame/IsKeyDown), [`IsKeyJustPressed(key)`](ref:ingame/IsKeyJustPressed), [`IsKeyJustReleased(key)`](ref:ingame/IsKeyJustReleased) | The keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or a Windows virtual key number. Nothing is down while a page has the keyboard or the game is not in front |
-| `SendNUIMessage(data)`, `SetNuiFocus(hasFocus, hasCursor)`, `RegisterNUICallback(name, fn)` | The resource's own page in that game, directly, without the server. A callback registered here is answered here |
-| `OnMessage(fn)` | What `task:send(data)` sends |
-| `Report(data)` | Sends `data` to the task's `onReport` |
-| `GetGameTimer()`, `GetHashKey`, `GetModelKey`, `json`, vectors, `print` | As in scripts. `print` writes to the player's `framework.log` |
-| The resource's other in-game functions | By the global name that holds them on the server |
-
-That is all. There are no events, no files, no network and nothing of another resource. What
-the function returns goes back to the server, as do arguments, messages and reports, as JSON:
-tables, strings, numbers, booleans and vectors.
-
-## Rules to write by
-
-**Write it in the script.** The function's text is what the game gets, so it must be written
-inline in a script of the resource. An error in it names your file and line, in the player's
-game and on the server console.
-
-**Values go in as arguments.** The function runs where the server script's variables are
-not. A function that uses a local variable of the script is refused when the resource starts,
-naming the variable. Pass the value to `run` instead:
-
-```lua
-local COLOUR = '#e0338a'
-
--- Refused at start: COLOUR is a local of the server script.
-local Bad = InGameFunction(function()
-    SendNUIMessage({ colour = COLOUR })
-end)
-
--- Right: the value travels as an argument.
-local Good = InGameFunction(function(colour)
-    SendNUIMessage({ colour = colour })
-end)
-Good:run(-1, COLOUR)
-```
-
-A global the function reads that the game will not have is a warning on the console.
-
-**Call other in-game functions by their global name.** Store a helper in a global, and call
-it like a function inside another one:
-
-```lua
-Distance = InGameFunction(function(a, b)
-    return #(a - b)
-end)
-
-local Near = InGameFunction(function(target, radius)
-    local here = GET_ENTITY_COORDS(PLAYER_PED_ID(), true)
-    return Distance(here, target) < radius
+local group = watchKey:RunForAll('F5')
+group:OnReport(function(player, report)
+    print(player.Name, 'pressed', report.key)
 end)
 ```
 
-**It is a thread.** It runs from the next frame. Loop with `Wait` for something that lasts;
-return for something that ends.
+## Keys
 
-## Limits
+A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
+`'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
+(any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard or
+the game is not in front.
 
-The same sandbox as every piece of server code in a player's game:
+In an in-game function, every frame:
 
-- 16 MiB of memory for a resource in one game;
-- 100,000 instructions between two `Wait`s;
-- 2 ms a frame for all of them together;
-- a resource defines at most 256 functions (1 MiB of text together, 64 KiB each), and has at
-  most 64 runs going in one game and 4,096 in all.
+| Function | Returns | What it says |
+| --- | --- | --- |
+| [`Key.IsDown(key)`](ref:function/Key.IsDown@ingame) | `boolean` | Whether it is held now. |
+| [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame) | `boolean` | Whether it went down since the frame before. |
+| [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | `boolean` | Whether it went up since the frame before. |
 
-A function past a limit fails, and the game goes on.
+On the server, without writing an in-game function:
 
-## ROME VI's own in-game functions
+| Hook | Handler | When |
+| --- | --- | --- |
+| [`Key.OnPressed(key, fn)`](ref:hook/Key.OnPressed) | `fn(player)` | A player pressed the key. For every player, now and later. |
+| [`Key.OnReleased(key, fn)`](ref:hook/Key.OnReleased) | `fn(player)` | A player let it go. |
 
-Three ready-made ones, called from the server script:
+```lua
+Key.OnPressed('F5', function(player)
+    print(player.Name, 'pressed F5')
+end)
+```
+
+The first handler of a key starts one watcher for it in every game; it runs until the resource
+stops, even when every handler is removed.
+
+## The page from a function
+
+An in-game function reaches the resource's [page](pages.md) in its own game directly, without the
+server. That suits a HUD fed every frame. The functions take no player:
 
 | Function | What it does |
 | --- | --- |
-| [`Preload(player, what)`](ref:function/Preload) | Loads models, animation dictionaries and collision in that game, and returns a task that ends when all are loaded, or fails after `timeout` ms naming what did not load |
-| [`RegisterKeyMapping(name, description, 'keyboard', key)`](ref:function/RegisterKeyMapping) | In every game, a press of `key` raises the server event `name` |
-| [`DisableControls(player, controls, pad)`](ref:function/DisableControls) | Disables the game's controls every frame until the task is cancelled. `-1` for everyone |
+| [`Nui.Send(data)`](ref:function/Nui.Send@ingame) | Sends the page a message, as JSON: its `Nui.onMessage` handler gets `data`. |
+| [`Nui.SetFocus(focus, cursor?)`](ref:function/Nui.SetFocus@ingame) | Gives the page the keyboard, and the mouse too with `cursor`; `false` gives them back to the game. |
+| [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback@ingame) | `fn(data)` answers the page's `Nui.call(name, data)` in this game, while the run goes on: what it returns is the answer, as JSON. |
+
+- At most 256 messages and focus changes a frame, all together.
+- For a name, the first handler answers. A handler cannot wait.
+- A resource takes at most 64 callback names in one game; names are 1 to 64 characters.
 
 ```lua
-CreateThread(function()
-    local ok, why = pcall(function()
-        Preload(player, { animDicts = { 'example@dictionary' }, timeout = 10000 }):await()
-    end)
-    if not ok then print('did not load: ' .. tostring(why)) end
+local menu = InGameFunction(function()
+    local open = true
+    Nui.OnCallback('close', function() open = false end)
+    Nui.SetFocus(true, true)
+    while open do Thread.Wait(100) end
+    Nui.SetFocus(false)
+end)
+
+Command.Register('menu', function(player)
+    if not player then return end
+    menu:Run(player)
 end)
 ```
 
-`Preload` takes a model by its name (`'airbus'`) or by its 64-bit model key
-([`GetModelKey(name)`](ref:function/GetModelKey), what
-[`romevi:entityCreated`](ref:event/romevi:entityCreated) reports). Never `GetHashKey` of a
-model's name: that is a 32-bit name hash, and no model has it as its key.
+## ROME VI's own in-game functions
 
-## A complete example
+Three things many resources need are built in, as methods and hooks on the server:
 
-`resources/[examples]/hud-demo` in the server package is a HUD page fed by an in-game
-function, with a panel on F7 handled entirely in the game, and a console command that sends
-a note to everyone's HUD.
+| Call | Returns | What it does |
+| --- | --- | --- |
+| [`player:Preload(what)`](ref:method/Player:Preload) | `Task` | Loads in the player's game what is about to be used: a [`PreloadOptions`](ref:shape/PreloadOptions) table of `models`, `animDicts`, `collision` (a position) and `timeout` (milliseconds, 10000 when left out). The task ends when all are loaded, and fails after the timeout naming what did not load, or at once for a model or dictionary the game does not have. |
+| [`player:DisableControls(controls, pad?)`](ref:method/Player:DisableControls) | `Task` | Disables game controls, by name or hash, every frame, until `task:Cancel()`. The pad is 0 when left out. |
+| [`Key.OnPressed(key, fn)`](ref:hook/Key.OnPressed), [`Key.OnReleased(key, fn)`](ref:hook/Key.OnReleased) | `Handler` | Watch a key in every game and call `fn(player)` on the server. |
+
+```lua
+Player.OnSpawned(function(player)
+    player:Preload({ models = { 'airbus' }, collision = Vector3(-990.0, -2700.0, 20.0) }):Await()
+    print(player.Name, 'has the airbus and the airport loaded')
+end)
+```
+
+A model is given by its name (`'airbus'`) or its 64-bit model key
+([`Hash.Model(name)`](ref:function/Hash.Model)), never by [`Hash.Of`](ref:function/Hash.Of) of its
+name: that is a 32-bit hash, and no model has it as its key.
+
+`player:Preload` and `player:DisableControls` are per player. For everyone, call them in
+[`Player.OnJoining`](ref:hook/Player.OnJoining) or loop over
+[`Player.All()`](ref:function/Player.All).
+
+## Limits
+
+The same sandbox as every piece of a resource's code in a player's game:
+
+- 16 MiB of memory for a resource in one game;
+- 100,000 instructions between two waits;
+- 2 ms a frame for all of them together;
+- a resource defines at most 256 in-game functions (64 KiB each, 1 MiB together), and has at most
+  64 runs going in one game and 4,096 in all.
+
+A run past a limit fails, and the game goes on.
