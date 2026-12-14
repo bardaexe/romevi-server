@@ -22,13 +22,6 @@ $porting=(Get-Content -LiteralPath (Join-Path $repo 'docs\PORTING.md') -Raw).Rep
 Set-Content -LiteralPath (Join-Path $docs 'PORTING.md') -Value $porting -NoNewline -Encoding utf8
 $readme=Join-Path $destination 'README.md'
 Set-Content -LiteralPath $readme -Value (Get-Content -LiteralPath $readme -Raw).Replace('](PORTING.md)','](docs/PORTING.md)').Replace('](../tools/README.md)','](tools/README.md)') -NoNewline -Encoding utf8
-# The tool that writes a FiveM resource's manifest.lua, and its page of the tools' README.
-$tools=Join-Path $destination 'tools'
-New-Item -ItemType Directory -Force -Path $tools | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'tools\convert-fivem.py') -Destination $tools
-$about=(Get-Content -LiteralPath (Join-Path $repo 'tools\README.md') -Raw)
-$about=$about.Substring(0,$about.IndexOf("`nTests:")).Replace('../docs/HOSTING.md','../README.md')
-Set-Content -LiteralPath (Join-Path $tools 'README.md') -Value $about -NoNewline -Encoding utf8
 # The skills for Claude Code, found when it is run in the server's folder, and the docs MCP
 # server it offers to connect there (.mcp.json).
 foreach ($name in 'port-fivem-resource','romevi-resources') {

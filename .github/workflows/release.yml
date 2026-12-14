@@ -22,7 +22,6 @@ on:
       - permissions.cfg.example
       - docs/HOSTING.md
       - docs/PORTING.md
-      - tools/convert-fivem.py
       - tools/skills/**
       - examples/**
       - scripts/Package-Server.ps1
