@@ -1,5 +1,5 @@
-//! Keys in a player's game, as in-game functions read them: names (FiveM's key mapping names:
-//! `E`, `F5`, `LSHIFT`, `MOUSE_LEFT`) for Windows virtual keys.
+//! Keys in a player's game, as in-game functions read them: names (`E`, `F5`, `LSHIFT`,
+//! `MOUSE_LEFT`) for Windows virtual keys.
 
 pub use romevi_session::packet::Keys;
 

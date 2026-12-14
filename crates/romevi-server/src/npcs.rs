@@ -27,7 +27,7 @@
 //!   being the last to hurt it within the kill credit. An invincible ped refuses every hit
 //!   (code 10).
 //! - **Relationship groups.** Resources add groups and set how each feels about another
-//!   (FiveM's numbers: 0 companion to 5 hate). The whole table goes to every game when it
+//!   (0 companion to 5 hate). The whole table goes to every game when it
 //!   changes and when a push stream opens (`romevi:relationships` `{groups: {hash: name},
 //!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
 
@@ -60,7 +60,7 @@ pub(crate) const MAX_GROUP_NAME: usize = 64;
 pub(crate) struct Relations {
     /// Groups by hash, with the name the game adds them by.
     pub groups: BTreeMap<u32, String>,
-    /// (group, other) → relation, as FiveM numbers them.
+    /// (group, other) → relation, 0 companion to 5 hate.
     pub pairs: BTreeMap<(u32, u32), u8>,
 }
 
@@ -465,7 +465,7 @@ impl Shared {
         Ok(())
     }
 
-    /// `SetPedIntoVehicle` for a ped: in the seat at once (whoever had it is refused, as with
+    /// `ped:PutInVehicle`: in the seat at once (whoever had it is refused, as with
     /// a task), and standing there.
     pub(crate) fn put_ped_in_vehicle(
         &self,

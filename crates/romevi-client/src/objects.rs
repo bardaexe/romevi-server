@@ -5,7 +5,7 @@
 //!   object creation (`romevi_game::spawn`, a task polled each frame). A frozen one
 //!   stays where the server has it; a physical one is the simulating game's to move, which
 //!   reports it with each sync, and every other game puts its copy where the views have it.
-//! - **Doors.** A door of the map, FiveM's way: the resource names it by its model and
+//! - **Doors.** A door of the map: the resource names it by its model and
 //!   position (or by the game's own hash for it), and its lock is applied here
 //!   (`_SET_DOOR_LOCK_STATE`) whenever the server's word changes. The player opening one near
 //!   them is recorded for telemetry.
@@ -180,7 +180,7 @@ fn state(game: &Game, object: &Value) -> Option<State> {
     state.valid().then_some(state)
 }
 
-/// The game's door (its 64-bit handle) for a shared one, FiveM's way: `model` is the door's
+/// The game's door (its 64-bit handle) for a shared one: `model` is the door's
 /// model key, and the door is the object of that model nearest `position`. A 32-bit `model` may
 /// instead be the game's own hash for a door of the map (`_GET_DOOR_FROM_HASH`).
 fn door(game: &Game, model: u64, position: [f32; 3]) -> Option<Value> {

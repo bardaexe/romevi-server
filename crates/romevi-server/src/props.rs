@@ -5,10 +5,11 @@
 //! - **Props.** Physical, simulated by a nearby game like a vehicle nobody drives, or frozen
 //!   (`FreezeEntityPosition`), and then nobody simulates them: the server's place is all there
 //!   is.
-//! - **Doors**, FiveM's way: a resource adds a door of the map to the door system
-//!   (`AddDoorToSystem(hash, model, x, y, z)`): a hash of its choosing names it from then on, and
-//!   the door is the map's door of that model near that point. The server holds whether it is
-//!   locked; every game near it applies that. Opening an unlocked door is each game's own.
+//! - **Doors**: a resource adds a door of the map to the door system
+//!   (`Door.Add(name, model, position)`): a hash of `door:<resource>:<name>` names it from then
+//!   on, and the door is the map's door of that model near that point. The server holds
+//!   whether it is locked; every game near it applies that. Opening an unlocked door is each
+//!   game's own.
 //! - **Pickups.** A game whose player reaches one says so (`pickup.take`). The server checks the
 //!   player is in the world, alive, within [`PICKUP_REACH`] and that the pickup is there, puts it
 //!   to the resources (`romevi:pickingUp` `{pickup, model}`, which a handler refuses with
@@ -160,7 +161,7 @@ impl Shared {
         Ok(id)
     }
 
-    /// `AddDoorToSystem`: door `hash` is the map's door of `model` near `at`, unlocked, added by
+    /// `Door.Add`: door `hash` is the map's door of `model` near `at`, unlocked, added by
     /// `resource`. A hash that names a door of the same resource names this one now; another
     /// resource's is refused (`Taken`).
     pub(crate) fn add_door(

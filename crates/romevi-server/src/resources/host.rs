@@ -112,7 +112,7 @@ impl Host {
         warn_duplicates(&root);
         let loaded = catalog::load_with_assets(&root, &starts, &assets);
         let mut runtime = Runtime::new();
-        // The server's variables (server.cfg `set`, the console), for GetConvar.
+        // The server's variables (server.cfg `set`, the console), for Server.GetSetting.
         if let Some(shared) = world.as_ref().and_then(std::sync::Weak::upgrade) {
             runtime.use_convars(std::sync::Arc::clone(&shared.convars));
             runtime.use_permissions(std::sync::Arc::clone(&shared.permissions));
@@ -1295,14 +1295,11 @@ impl Host {
             .and_then(|permissions| permissions.decision(principals, object))
     }
 
-    /// A server resource's `ExecuteCommand`: run as its principal `resource.<name>`, as FiveM
-    /// does. Server commands and restricted ones need `command.<name>` allowed; others run
-    /// unless denied. Permission commands change the ACEs everyone shares.
-    /// A command line (`/kick 3`) as the player `source` ran it: FiveM's rule, a command
-    /// needs the ACE `command.<name>`; anyone may run a command its resource did not
-    /// restrict, unless an ACE denies it.
+    /// A command line (`/kick 3`) as the player `source` ran it: a command needs the ACE
+    /// `command.<name>`; anyone may run a command its resource did not restrict, unless an
+    /// ACE denies it.
     pub(super) fn player_command(&mut self, source: u64, command: &str) {
-        // FiveM's rule: a command needs the ACE `command.<name>`. Anyone may run
+        // A command needs the ACE `command.<name>`. Anyone may run
         // a command its resource did not restrict, unless an ACE denies it.
         let principals = self
             .players
@@ -1369,7 +1366,7 @@ impl Host {
         let refuse = |why: &str| {
             warn!(
                 "command",
-                "{resource} ran ExecuteCommand(\"{line}\"), refused: {why}"
+                "{resource} ran Command.Run(\"{line}\"), refused: {why}"
             );
         };
         let not_allowed = || {

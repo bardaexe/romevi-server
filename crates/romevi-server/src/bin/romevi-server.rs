@@ -51,7 +51,7 @@ enum Command {
 #[derive(Debug, Default, clap::Args)]
 struct ServeOptions {
     /// The .cfg file to run instead of server.cfg in the current folder, then next to the
-    /// program (FiveM's `+exec <file>`). Its folder holds `resources` and `db`.
+    /// program (`+exec <file>` on the command line). Its folder holds `resources` and `db`.
     #[arg(long)]
     config: Option<PathBuf>,
 }

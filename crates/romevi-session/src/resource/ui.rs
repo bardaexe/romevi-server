@@ -241,7 +241,7 @@ impl UiIndex {
         Ok(())
     }
 
-    /// The file a page asks for by path. Web servers on Windows ignore case, and FiveM pages
+    /// The file a page asks for by path. Web servers on Windows ignore case, and many pages
     /// are written against one, so an exact match is preferred and a case-blind one accepted.
     pub fn file(&self, path: &str) -> Option<&UiFile> {
         self.files
@@ -298,7 +298,7 @@ pub fn mime(path: &str) -> &'static str {
     }
 }
 
-/// Whether `path` matches the manifest pattern `pattern`, in FiveM's glob: `*` is any run of
+/// Whether `path` matches the manifest pattern `pattern`, as a glob: `*` is any run of
 /// characters inside one folder name, `**` any run across folders (`ui/**.png`, `ui/**/*`).
 pub fn glob(pattern: &str, path: &str) -> bool {
     fn matches(pattern: &[u8], path: &[u8]) -> bool {
@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn globs_are_fivems() {
+    fn globs_match_within_and_across_folders() {
         assert!(glob(
             "ui/dist/assets/**.png",
             "ui/dist/assets/weapons/ak.png"

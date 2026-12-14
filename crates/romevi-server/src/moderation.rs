@@ -56,7 +56,7 @@ pub(super) enum Action {
 }
 
 /// A recognized command is consumed even when its arguments are invalid.
-/// The server's own commands a player may run (`ExecuteCommand(line, player)`), with the ACE.
+/// The server's own commands a player may run (`player:RunCommand(line)`), with the ACE.
 pub(crate) const PLAYER_COMMANDS: [&str; 3] = ["kick", "ban", "unban"];
 
 pub(super) fn parse(

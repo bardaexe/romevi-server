@@ -283,8 +283,8 @@ fn primitives(
     Ok(())
 }
 
-/// A player's seat, from the server's own seats, and the orders the old `SetPedIntoVehicle` and
-/// `TaskLeaveVehicle` give for a player: `P.playerSeat(id)` (the vehicle's id and the seat, or
+/// A player's seat, from the server's own seats, and the orders `player:PutInVehicle` and
+/// `player:LeaveVehicle` give: `P.playerSeat(id)` (the vehicle's id and the seat, or
 /// nothing), `P.putPlayerIn(id, vehicle, seat)` (`true`, or `false` and a reason) and
 /// `P.takePlayerOut(id)` (whether they sat in one). Only with the server's world.
 fn seats(

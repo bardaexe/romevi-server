@@ -1,4 +1,4 @@
-//! Access control entries, as on FiveM: who (a principal) may do what (an object).
+//! Access control entries: who (a principal) may do what (an object).
 //!
 //! `add_ace group.admin command allow` lets members of `group.admin` run every command;
 //! `add_principal identifier.account:3f2a group.admin` makes a portal account a member.

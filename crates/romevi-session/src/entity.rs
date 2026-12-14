@@ -307,7 +307,7 @@ pub struct ObjectDetail {
     /// [`object_flag`] bits.
     pub flags: u8,
     /// A door's hash in the game's door system: the one the resource chose
-    /// (`AddDoorToSystem(hash, model, x, y, z)`, FiveM's way); 0 for an object that is not a
+    /// (a hash of the name `Door.Add` gave it); 0 for an object that is not a
     /// door. The door itself is the map's: its model (the entity's) near its position.
     pub door: u32,
 }

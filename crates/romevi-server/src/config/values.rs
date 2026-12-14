@@ -63,7 +63,7 @@ impl Settings {
                 self.convars.retain(|(k, _)| k != key);
                 self.convars.push((key.to_owned(), value.trim().to_owned()));
             }
-            // Anything else is a variable for resources (GetConvar). Values are never logged.
+            // Anything else is a variable for resources (Server.GetSetting). Values are never logged.
             _ => {
                 if !(1..=64).contains(&key.len())
                     || !key

@@ -120,7 +120,7 @@ fn a_bucket_starts_with_bucket_0_s_sky_and_keeps_its_own() {
 }
 
 #[test]
-fn lockdown_modes_and_bucket_numbers_are_read_as_fivem_s() {
+fn lockdown_modes_and_bucket_numbers_are_read_by_word_and_number() {
     assert_eq!(Lockdown::parse("strict"), Some(Lockdown::Strict));
     assert_eq!(Lockdown::parse(" Relaxed "), Some(Lockdown::Relaxed));
     assert_eq!(Lockdown::parse("inactive"), Some(Lockdown::Inactive));

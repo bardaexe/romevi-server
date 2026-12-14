@@ -639,7 +639,7 @@ impl Shared {
         lobby.entities.seat_of(player)
     }
 
-    /// `SetPedIntoVehicle`: put `player` in `seat` of `id`, whoever had it; their game is
+    /// `player:PutInVehicle`: put `player` in `seat` of `id`, whoever had it; their game is
     /// ordered to.
     pub(crate) fn put_in_vehicle(
         &self,
@@ -694,7 +694,7 @@ impl Shared {
         Ok(())
     }
 
-    /// `TaskLeaveVehicle`: take `player` out of `id`; their game is ordered to. Whether they
+    /// `player:LeaveVehicle`: take `player` out of `id`; their game is ordered to. Whether they
     /// were in it.
     pub(crate) fn take_out_of_vehicle(&self, player: PlayerId, id: EntityId) -> bool {
         let mut decisions = Decisions::default();

@@ -87,7 +87,7 @@ pub struct ServerOptions {
 /// The server's own record of one seat, beside the `Player` every member sees.
 struct Seat {
     datagram: Option<datagrams::Peer>,
-    /// A resource spawned the player and their game confirmed it (`SpawnPlayer`).
+    /// A resource spawned the player and their game confirmed it (`player:Spawn`).
     spawned: bool,
     launcher: Option<String>,
     /// The secret that resumes this seat.
@@ -163,7 +163,7 @@ struct Shared {
     permissions: romevi_script::ace::Aces,
     /// What the console shows and completes: resources and their commands.
     console: std::sync::RwLock<console::Catalog>,
-    /// Variables resources read with `GetConvar` (server.cfg `set`, the console's `set`).
+    /// Variables resources read with `Server.GetSetting` (server.cfg `set`, the console's `set`).
     convars: romevi_script::Convars,
     /// The folder server.cfg is in: where the console's `exec` finds files.
     config_directory: std::sync::OnceLock<std::path::PathBuf>,
@@ -449,7 +449,7 @@ impl Server {
 impl Shared {
     /// The player's principals: `player.<id>` and their identifiers
     /// (`identifier.account:<portal account>`, `identifier.romevi:<profile>`), in the order
-    /// `GetPlayerIdentifiers` gives them.
+    /// `player:GetIdentifiers()` gives them.
     fn principals(&self, id: PlayerId, seat: &Seat) -> Vec<String> {
         let mut list = vec![format!("player.{}", id.get())];
         if let Some(account) = &seat.account {

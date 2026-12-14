@@ -15,23 +15,26 @@ the extension offers to install. Each kind of script gets its own globals:
 
 | Where | Globals |
 | --- | --- |
-| Server scripts (`server_scripts`, `shared_scripts`) | the server's |
-| The body of `InGameFunction(function(...) ... end)` | the game's (`Report`, `OnMessage`, `IsKeyDown`...) and the natives |
-| Legacy client scripts (`client_scripts` with `legacy_client_scripts 'yes'`) | the legacy client's and the natives |
+| A resource's scripts (`scripts` in its manifest) | the server's: the API's classes and groups (`Player`, `Vehicle`, `Bucket`, `Http`...), `print`, `require` and Lua's own |
+| The body of `InGameFunction(function(...) ... end)` | the game's: `Native`, `Thread.Wait`, `Timer.Now`, `Key`, `Nui`, `Server.Report`, `Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` |
+
+Natives are classes by domain: completion after `Native.Ped.` (in a game) or
+`player.Native.Ped.` and `player.Native.Await.Ped.` (on the server) lists that domain's natives,
+each with its signature and how its name is known (traced, corroborated, guessed...).
 
 Which file is which comes from the resource's `manifest.lua`. On top of LuaLS the extension
-reports what it cannot: a server function used where the game runs the code, a native called
-directly from a server script (with the `InvokeNative(player, ...)` form to use), and native
-names that do not exist.
+reports what it cannot: a server name used where the game runs the code, and a bare native name
+(`GET_ENTITY_HEALTH(...)`), with the form to write instead: `Native.Entity.GET_ENTITY_HEALTH(...)`
+in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the server.
 
 ### manifest.lua
 
 - Completion of every key, with its docs; inside a list, completion of the resource's files.
 - Hover on each key.
-- The server's checks as you type: unknown keys (with the key you probably meant), FiveM keys
-  that are ignored and why, files that do not exist (and names that differ only in case),
-  `client_scripts` without `legacy_client_scripts 'yes'`, `ui_sites` rules (https only, no
-  addresses or local names, at most 32), paths and patterns the server refuses.
+- The server's checks as you type: unknown keys (with the key you probably meant, and for a key
+  that is no more what to write instead, as the server says it), files that do not exist (and
+  names that differ only in case), `ui_sites` rules (https only, no addresses or local names,
+  at most 32), paths and patterns the server refuses.
 
 ### server.cfg
 
@@ -46,25 +49,23 @@ names that do not exist.
 
 ### Natives
 
-- Inside `InvokeNative(player, '...')`, `AwaitNative(player, '...')` and
-  `Citizen.InvokeNative('...')`: completion of every native with its signature and how its name
-  is known (traced, corroborated, guessed...), then parameter hints for the rest of the call.
 - Hover on a native name shows its docs and examples; Ctrl+click opens its page
   (`romevi.docs.nativeUrl`).
 
 ### Snippets
 
-`romevi-manifest` and `romevi-server` (a new resource), `romevi-event` (an event handler),
-`romevi-command` (a command), `romevi-ingame` (an in-game function with its task),
-`romevi-native` (a native call from the server), `romevi-page` (a page: `ui_page` in the
-manifest, or the HTML), and `romevi-server-cfg` (a server.cfg to start from).
+`romevi-manifest` (a manifest), `romevi-server` (a server script), `romevi-hook` (a hook's
+handler), `romevi-command` (a command), `romevi-ingame` (an in-game function with its task),
+`romevi-native` (a native run in a player's game from the server), `romevi-page` (a page:
+`ui_page` in the manifest, or the HTML with the page's `Nui`), and `romevi-server-cfg`,
+`romevi-admin` and `romevi-ace` for server.cfg.
 
 ### Commands
 
 - **ROME VI: New Resource**: a resource folder with its manifest and server script, and a page
   if you want one (also in the Explorer's context menu).
-- **ROME VI: Open Docs for Symbol**: the docs of the native, function, event, command, setting
-  or manifest key under the cursor, or a search of all of them.
+- **ROME VI: Open Docs for Symbol**: the docs of the class, member, hook, native, command,
+  setting or manifest key under the cursor, or a search of all of them.
 - **ROME VI: Regenerate Definitions**: runs `cargo run -p romevi-api` in a romevi-server
   checkout (`romevi.serverCheckout`) and uses what it makes; **Use Bundled Definitions** goes
   back.
@@ -73,19 +74,18 @@ manifest, or the HTML), and `romevi-server-cfg` (a server.cfg to start from).
 ## How the per-script globals work
 
 LuaLS gives every file of a workspace the same globals. So the extension installs, in its
-global storage, a LuaLS library in which only the server's globals are globals; the in-game,
-legacy and native globals are fields of environment tables (`_INGAME`, `_LEGACY`,
-`_NATIVES`). A small LuaLS plugin then starts each in-game function body with
-`local _ENV = _INGAME;` and each legacy client script with `local _ENV = _LEGACY;`, for LuaLS's
-analysis only (files are never changed). The workspace settings `Lua.workspace.library` and
-`Lua.runtime.plugin` point at them; the extension asks before writing them.
+global storage, a LuaLS library in which only the server's globals are globals; the in-game
+globals are fields of an environment table (`_INGAME`). A small LuaLS plugin then starts each
+in-game function body with `local _ENV = _INGAME;`, for LuaLS's analysis only (files are never
+changed). The workspace settings `Lua.workspace.library` and `Lua.runtime.plugin` point at
+them; the extension asks before writing them.
 
 What this means in practice:
 
 - LuaLS asks once to trust the plugin. Its path stays the same across updates.
 - Hover, signatures, go to definition and type checks work everywhere. Inside an in-game body
-  or a legacy script LuaLS's own completion of bare names would list the server's globals, so
-  the extension completes those names itself (the game's globals and natives) and checks them.
+  LuaLS's own completion of bare names would list the server's globals, so the extension
+  completes those names itself (the game's globals) and checks them.
 - The settings hold an absolute path to your global storage: commit `.vscode/settings.json`
   only if everyone on the team uses this extension, or keep the setup per machine.
 

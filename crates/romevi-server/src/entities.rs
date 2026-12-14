@@ -200,7 +200,7 @@ impl From<Option<Duration>> for Lifetimes {
     }
 }
 
-/// What becomes of an entity nobody uses (FiveM's `SetEntityOrphanMode` numbers).
+/// What becomes of an entity nobody uses (`entity:SetLifetime`'s modes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Orphan {
     /// It leaves the world once abandoned (the default).
@@ -670,7 +670,7 @@ impl Registry {
                 seats: BTreeMap::new(),
                 locked: false,
                 // Peds and objects stay until deleted or their resource stops (a guard far from
-                // every player is still there when one comes); vehicles follow FiveM's default.
+                // every player is still there when one comes); vehicles leave when abandoned.
                 orphan: if kind != Kind::Vehicle {
                     Orphan::Keep
                 } else {

@@ -337,7 +337,7 @@ impl Pages {
 }
 
 /// What a page may load (enforced by the engine, on top of the host's own refusals): its own
-/// files, data, and its sites. Inline script and `eval` are allowed: FiveM pages use them.
+/// files, data, and its sites. Inline script and `eval` are allowed: many pages use them.
 fn policy(sites: &[String]) -> String {
     let mut sources = String::from("'self' 'unsafe-inline' 'unsafe-eval' data: blob:");
     for site in sites {

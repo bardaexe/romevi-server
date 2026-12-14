@@ -15,7 +15,7 @@
 //! - **Damage** comes from the server's weapon table ([`weapons`]), then the resources' rules
 //!   ([`Rules`]: weapon damage, friendly fire between teams, safe zones). The server lowers the
 //!   health it keeps and orders every game concerned to show it; at zero the player is dead.
-//! - **Coming back** is `SpawnPlayer` only ([`Standing::respawn`]).
+//! - **Coming back** is `player:Spawn` only ([`Standing::respawn`]).
 //!
 //! The server keeps no wanted level: police are off in every game, and what stars mean is the
 //! resources' business.
@@ -218,7 +218,7 @@ impl Standing {
     }
 
     /// A resource sets the health (the game's units, at most the maximum): the health now, and
-    /// whether this killed (nobody's kill). The dead are not brought back: `SpawnPlayer` does.
+    /// whether this killed (nobody's kill). The dead are not brought back: `player:Spawn` does.
     pub(crate) fn set(&mut self, health: f32, now: Instant) -> Option<(f32, bool)> {
         if self.dead || !health.is_finite() {
             return None;

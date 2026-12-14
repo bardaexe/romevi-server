@@ -1,4 +1,4 @@
-//! Spawning a player: a resource names the place (`SpawnPlayer`), the player's game puts them
+//! Spawning a player: a resource names the place (`player:Spawn`), the player's game puts them
 //! there and answers with the spawn's one-time token, and only then does the server show them.
 //! The order goes to the game only once it is in free roam (the server's world): a game still in
 //! its story would be moved on by the story, and its answer would not count.

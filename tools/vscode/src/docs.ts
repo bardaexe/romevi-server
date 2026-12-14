@@ -5,7 +5,7 @@ import { settingChoices, settingRange } from './cfg/check';
 export interface DocUrls {
   /** `{name}`: a native's name. */
   native: string;
-  /** `{kind}` and `{name}`: an entry of the reference (`function`, `SpawnPlayer`). */
+  /** `{kind}` and `{name}`: an entry of the reference (`method`, `Player:Spawn`). */
   reference: string;
 }
 
@@ -14,7 +14,7 @@ export const DEFAULT_URLS: DocUrls = {
   reference: 'https://portal.romevi.net/docs/reference/{kind}/{name}',
 };
 
-/** The page of a reference id (`ref:function/SpawnPlayer`). */
+/** The page of a reference id (`ref:method/Player:Spawn`). */
 export function referenceUrl(urls: DocUrls, id: string): string | undefined {
   const m = /^ref:([a-z]+)\/(.+)$/.exec(id);
   if (!m) return undefined;

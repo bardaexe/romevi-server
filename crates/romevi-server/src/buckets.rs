@@ -1,4 +1,4 @@
-//! Routing buckets: worlds side by side on one server, as FiveM's routing buckets.
+//! Routing buckets: worlds side by side on one server.
 //!
 //! - **Bucket 0** is the default world: every player starts there, and it never closes. Any
 //!   other bucket (a `u32`) is open as soon as a player or an entity is put in it, or a resource
@@ -15,7 +15,7 @@
 //! - **Population**, on in every bucket unless a resource turns it off. Off, the bucket's games
 //!   are told the streets are shared and given no cells (so each deletes its own population), and
 //!   their densities are 0; the bucket's street entities leave the world at once.
-//! - **Lockdown** (FiveM's entity lockdown): what the games in a bucket may bring into the world.
+//! - **Lockdown** (entity lockdown): what the games in a bucket may bring into the world.
 //!   `inactive` (the default) anything; `relaxed` no vehicle of their own (`vehicle.propose`);
 //!   `strict` not that, nor their streets' population (`street.propose`). Both are refused as a
 //!   resource's refusal.
@@ -51,7 +51,7 @@ const DAY: u64 = 86_400;
 /// The time of day of a server without a world database: noon.
 const NOON: u32 = 43_200;
 
-/// What the games in a bucket may bring into the world (FiveM's entity lockdown modes).
+/// What the games in a bucket may bring into the world (the entity lockdown modes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Lockdown {
     /// Anything: vehicles of their own and their streets' population.

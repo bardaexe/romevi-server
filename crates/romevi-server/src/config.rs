@@ -38,7 +38,7 @@ pub struct Settings {
     /// lines, in order (usually in permissions.cfg). The server's owner is always an admin and
     /// needs no line.
     pub permissions: romevi_script::ace::Permissions,
-    /// Any other `set name "value"`: variables resources read with `GetConvar`.
+    /// Any other `set name "value"`: variables resources read with `Server.GetSetting`.
     pub convars: Vec<(String, String)>,
 }
 impl Settings {
@@ -268,7 +268,7 @@ mod tests {
                 .directive(root, &["ensure".into(), "[a/b]".into()], &mut stack)
                 .is_err()
         );
-        // Any other setting is a variable resources read with GetConvar.
+        // Any other setting is a variable resources read with Server.GetSetting.
         settings
             .directive(
                 root,

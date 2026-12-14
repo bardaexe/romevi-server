@@ -8,11 +8,11 @@ summary = "A player, by their server id, while they are on."
 
 [[principal]]
 name = "identifier.account:<id>"
-summary = "A player's portal account, as `GetPlayerIdentifiers` gives it: the same on every server. Put admins here."
+summary = "A player's portal account, as `player:GetIdentifiers()` gives it: the same on every server. Put admins here."
 
 [[principal]]
 name = "identifier.romevi:<profile>"
-summary = "A player's ROME VI profile, as `GetPlayerIdentifiers` gives it."
+summary = "A player's ROME VI profile, as `player:GetIdentifiers()` gives it."
 
 [[principal]]
 name = "resource.<name>"

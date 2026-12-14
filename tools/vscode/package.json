@@ -24,7 +24,6 @@
     "rome vi",
     "gta vi",
     "lua",
-    "fivem",
     "server.cfg"
   ],
   "main": "./dist/extension.js",

@@ -12309,7 +12309,7 @@
           "type": "string",
           "optional": true,
           "choices": [],
-          "doc": "A setting or a variable resources read with GetConvar"
+          "doc": "A setting or a variable resources read with Server.GetSetting"
         },
         {
           "name": "value",
@@ -13571,7 +13571,7 @@
       "summary": "The sites on the web the page may reach; none by default.",
       "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.",
       "takes": "list",
-      "example": "ui_sites { 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com' }",
+      "example": "ui_sites { 'https://example.com' }",
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
@@ -13831,13 +13831,13 @@
     {
       "id": "ref:principal/identifier.account:<id>",
       "name": "identifier.account:<id>",
-      "summary": "A player's portal account, as `GetPlayerIdentifiers` gives it: the same on every server. Put admins here.",
+      "summary": "A player's portal account, as `player:GetIdentifiers()` gives it: the same on every server. Put admins here.",
       "defined_in": "crates/romevi-script/src/ace.api.toml"
     },
     {
       "id": "ref:principal/identifier.romevi:<profile>",
       "name": "identifier.romevi:<profile>",
-      "summary": "A player's ROME VI profile, as `GetPlayerIdentifiers` gives it.",
+      "summary": "A player's ROME VI profile, as `player:GetIdentifiers()` gives it.",
       "defined_in": "crates/romevi-script/src/ace.api.toml"
     },
     {

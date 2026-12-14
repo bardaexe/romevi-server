@@ -472,7 +472,7 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                             "variable",
                             String,
                             true,
-                            "A setting or a variable resources read with GetConvar",
+                            "A setting or a variable resources read with Server.GetSetting",
                         ),
                         param("value", Text, true, "The new value"),
                     ],
@@ -1345,7 +1345,7 @@ fn set(shared: &Arc<Shared>, name: Option<&str>, value: &str) {
         if variables.is_empty() {
             say(&paint(
                 DIM,
-                "  None. set <name> <value> adds one; resources read it with GetConvar.",
+                "  None. set <name> <value> adds one; resources read it with Server.GetSetting.",
             ));
         }
         for (key, value) in variables {
@@ -1469,7 +1469,7 @@ impl crate::Server {
         let _ = self.shared.config_directory.set(directory);
     }
 
-    /// Variables from server.cfg, for resources' GetConvar.
+    /// Variables from server.cfg, for resources' Server.GetSetting.
     pub fn set_convars(&self, variables: impl IntoIterator<Item = (String, String)>) {
         if let Ok(mut store) = self.shared.convars.write() {
             store.extend(variables);

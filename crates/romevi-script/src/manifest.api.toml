@@ -53,7 +53,7 @@ Each entry is `https://` and a host name, with a port if not 443; `https://*.exa
 example.com and every name under it. No path, no `http://`, no address in digits, nothing on the
 player's own network. A request anywhere else fails as if the site were down.
 """
-example = "ui_sites { 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com' }"
+example = "ui_sites { 'https://example.com' }"
 
 [[manifest]]
 name = "description"

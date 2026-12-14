@@ -2,7 +2,7 @@
 //!
 //! The game does not run a browser. `romevi-nui.exe`, a process of its own beside the game,
 //! does: it loads every resource's page in one off-screen view (each in a frame of its own,
-//! as on FiveM), and hands the picture to the game through shared memory ([`shm`]). The game
+//! drawn over the whole screen), and hands the picture to the game through shared memory ([`shm`]). The game
 //! (`romevi-client.dll`) tells it what to load and what the server said, and gives it the
 //! mouse and keyboard while a page has the focus ([`ipc`]). There is no web server: the
 //! engine asks about every request before it makes it ([`web`]), a page's files come from the

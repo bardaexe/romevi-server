@@ -60,7 +60,7 @@ const KEEP_OWN: Duration = Duration::from_secs(30);
 /// Answers kept between frames.
 const KEPT: usize = 64;
 /// `TASK_VEHICLE_DRIVE_WANDER`'s speed (metres a second) and driving style (the game's
-/// ordinary careful driving, FiveM's 786603).
+/// ordinary careful driving, 786603).
 const WANDER_SPEED: f32 = 12.0;
 const WANDER_STYLE: u32 = 786_603;
 
