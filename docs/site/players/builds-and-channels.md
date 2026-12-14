@@ -90,8 +90,10 @@ the settings they started with: their page asks you to close the game to change 
 ### Preparing shaders
 
 The game makes its shaders while it plays, which can stutter the first minutes in new places.
-**Shaders › Prepare shaders now** does that work ahead, into the build's shader cache; the first
-time takes minutes, later only what changed. **Prepare before each Play** checks the cache each
+**Shaders › Prepare shaders now** does that work ahead; the first time takes minutes, later only
+what changed. Each channel (Release, Beta, Alpha, Dev, and your own build) keeps one shader cache,
+shared by its builds and kept when the channel updates, so a new build reuses what still fits.
+**Clear shader cache** empties the channel's. **Prepare before each Play** checks the cache each
 time you press Play (if it fails, the game starts anyway), and **Also build the pipelines** goes
 further, for the smoothest start. Close the game first.
 
