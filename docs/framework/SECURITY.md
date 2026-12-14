@@ -269,7 +269,8 @@ The program itself is held by Windows (`romevi-nui/src/launch.rs`):
   the network or written by a low process, heap corruption ends it.
 
 Its only links to the game are two anonymous pipes and the picture's memory (unnamed),
-handed to it when it starts and to nothing else. `cargo run -p romevi-nui --example probe`
+handed to it when it starts and to nothing else (not even the game's standard handles; the
+game's own ends of the pipes are never inheritable). `cargo run -p romevi-nui --example probe`
 tries, from inside the same sandbox, what a page that took over the engine would try (the
 player's files, a program on this PC, the internet, another process, the clipboard, a child
 program, 4 GiB of memory) and prints what held.

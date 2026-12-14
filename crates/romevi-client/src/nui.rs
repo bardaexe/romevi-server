@@ -12,7 +12,10 @@
 //! files of a page are read here, from the cache, when the host asks for one of a page it
 //! shows. A host that stops answering, crashes, or has a page whose script never returns is
 //! ended and started again (without that page, until its resource sends it again); five
-//! times in ten minutes and the pages are off for the rest of the game.
+//! times in ten minutes and the pages are off for the rest of the game. Pages come one after
+//! another as they download: a start waits until they stop coming, and a host started without
+//! the network a page's sites need is started again once for all of them ([`Arrivals`]). One
+//! host runs at a time.
 //!
 //! The framework has pages of its own too ([`Builtin`]: the profile prompt,
 //! `crate::profile_prompt`), shown the same way, whose files are in this DLL.
@@ -82,15 +85,21 @@ struct Polled {
 /// What the supervisor ([`supervise`]) does with the host.
 enum Out {
     Say(ToHost),
-    /// A file the host asked for, read here.
+    /// That resource's page was added or changed (it is in `Nui::pages` already): shown by the
+    /// host running, or, when it lists sites and that host was started without the network,
+    /// by the next one, started once the pages stop arriving ([`Arrivals`]).
+    Page(String),
+    /// A file host `run` asked for, read here. One for an earlier host is dropped.
     File {
+        run: u64,
         id: u64,
         bytes: Option<Vec<u8>>,
     },
-    /// Start the host again (a page needs the network it was started without).
-    Restart,
-    /// That resource's page stopped answering: end the host, start it without it.
-    Hung(String),
+    /// That resource's page stopped answering in host `run`: end it, start one without it.
+    Hung {
+        run: u64,
+        resource: String,
+    },
 }
 
 /// A page shown: what it is, where its files are, and whether it is left out.
@@ -170,6 +179,90 @@ const RESTART_WINDOW: Duration = Duration::from_secs(600);
 /// How long a host may take to say it runs, then go without saying it.
 const FIRST_ALIVE: Duration = Duration::from_secs(60);
 const ALIVE: Duration = Duration::from_secs(15);
+/// Pages arrive one after another as they download (one a turn of the session): the host is
+/// started, or started again for the network, once none has come for [`SETTLE`], or after
+/// [`SETTLE_MOST`] of them, so that a server's pages make one start, not one each.
+const SETTLE: Duration = Duration::from_millis(300);
+const SETTLE_MOST: Duration = Duration::from_secs(3);
+/// A host still starting (it has not said it runs yet) is not ended to be started again for
+/// the network, unless it takes this long.
+const STARTING: Duration = Duration::from_secs(10);
+/// How long a host asked to quit has before it is ended.
+const QUIT: Duration = Duration::from_secs(2);
+
+/// Pages arriving, and whether they have stopped.
+#[derive(Clone, Copy, Debug, Default)]
+struct Arrivals {
+    first: Option<Instant>,
+    last: Option<Instant>,
+}
+
+impl Arrivals {
+    fn arrived(&mut self, now: Instant) {
+        self.first.get_or_insert(now);
+        self.last = Some(now);
+    }
+
+    /// Some arrived that nothing has been done about yet.
+    fn waiting(&self) -> bool {
+        self.first.is_some()
+    }
+
+    /// None came for [`SETTLE`], or they have been coming for [`SETTLE_MOST`] (or none came).
+    fn settled(&self, now: Instant) -> bool {
+        match (self.first, self.last) {
+            (Some(first), Some(last)) => {
+                now.saturating_duration_since(last) >= SETTLE
+                    || now.saturating_duration_since(first) >= SETTLE_MOST
+            }
+            _ => true,
+        }
+    }
+}
+
+/// Whether the host running is to be started again for the network: a page shown lists sites
+/// (`wanted`), the host was started without it (`has`), the pages stopped arriving, and the
+/// host is not still starting (it said it runs: `ready`; or it has run for [`STARTING`]).
+fn restart_for_network(
+    wanted: bool,
+    has: bool,
+    arrivals: &Arrivals,
+    ready: bool,
+    running: Duration,
+    now: Instant,
+) -> bool {
+    wanted && !has && arrivals.waiting() && arrivals.settled(now) && (ready || running >= STARTING)
+}
+
+/// Before a host starts: wait while pages are arriving (they are in `Nui::pages` already, and
+/// the start shows them all), keeping every other word for the host in `backlog`. `arrivals`
+/// is what came before. `false`: the game closed the pages.
+fn settle(
+    outbox: &mpsc::Receiver<Out>,
+    backlog: &mut VecDeque<Out>,
+    mut arrivals: Arrivals,
+) -> bool {
+    loop {
+        // What is queued already counts first.
+        loop {
+            match outbox.try_recv() {
+                Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
+                Ok(other) => backlog.push_back(other),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => return false,
+            }
+        }
+        if arrivals.settled(Instant::now()) {
+            return true;
+        }
+        match outbox.recv_timeout(Duration::from_millis(50)) {
+            Ok(Out::Page(_)) => arrivals.arrived(Instant::now()),
+            Ok(other) => backlog.push_back(other),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+        }
+    }
+}
 
 struct Nui {
     picture: Shared,
@@ -184,8 +277,6 @@ struct Nui {
     pages: Mutex<BTreeMap<String, Shown>>,
     /// The framework's own pages shown, by name.
     builtins: Mutex<BTreeMap<&'static str, &'static Builtin>>,
-    /// The host was started with the network.
-    network: AtomicBool,
 }
 
 // SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
@@ -287,18 +378,19 @@ fn launch() -> Result<Nui, String> {
         polled: Mutex::default(),
         pages: Mutex::default(),
         builtins: Mutex::default(),
-        network: AtomicBool::new(false),
     })
 }
 
 /// Why a host's run ended.
 enum Ended {
-    /// Asked to (a page needs the network): not counted.
+    /// To start one with the network a page needs: not counted.
     Restart,
     /// It crashed, hung or had a page that did: counted.
     Failed(String),
     /// It cannot be started here.
     Off(String),
+    /// The game closed the pages.
+    Closed,
 }
 
 /// Keep a host running for the game, starting it again when it fails.
@@ -315,9 +407,21 @@ fn supervise(
         std::thread::sleep(Duration::from_millis(10));
     };
     let mut failures: VecDeque<Instant> = VecDeque::new();
+    // Words for the host that came while none ran.
+    let mut backlog: VecDeque<Out> = VecDeque::new();
+    // The first page started the pages: more are likely on their way.
+    let mut arrivals = Arrivals::default();
+    arrivals.arrived(Instant::now());
+    let mut run = 0u64;
     loop {
-        let ended = nui.run(program, outbox, called);
-        // Whatever the pages showed and held goes with the host.
+        // One start for every page that arrives in a row, not one each.
+        if !settle(outbox, &mut backlog, std::mem::take(&mut arrivals)) {
+            return;
+        }
+        run += 1;
+        let ended = nui.run(program, outbox, &mut backlog, called, run);
+        // Whatever the pages showed and held goes with the host (ended by now: see
+        // `launch::Host`'s Drop).
         nui.picture.write(1, 1, false, &[0; 4]);
         release_focus();
         if let Ok(mut polled) = nui.polled.lock() {
@@ -325,6 +429,7 @@ fn supervise(
         }
         match ended {
             Ended::Restart => {}
+            Ended::Closed => return,
             Ended::Off(reason) => {
                 tracing::warn!("pages (NUI) are off: {reason}");
                 return;
@@ -346,18 +451,26 @@ fn supervise(
 }
 
 impl Nui {
-    /// One run of the host: start it, show the pages, carry the words both ways, watch it.
+    /// Whether a page shown lists sites: the host needs the network.
+    fn wants_network(&self) -> bool {
+        self.pages.lock().is_ok_and(|pages| {
+            pages
+                .values()
+                .any(|shown| !shown.held && !shown.page.index.sites.is_empty())
+        })
+    }
+
+    /// One run of the host (number `run`): start it, show the pages, carry the words both ways
+    /// (those in `backlog` first), watch it. The host has ended when this returns.
     fn run(
         &self,
         program: &std::path::Path,
         outbox: &mpsc::Receiver<Out>,
+        backlog: &mut VecDeque<Out>,
         called: &mpsc::Sender<ToServer>,
+        run: u64,
     ) -> Ended {
-        let network = self.pages.lock().is_ok_and(|pages| {
-            pages
-                .values()
-                .any(|shown| !shown.held && !shown.page.index.sites.is_empty())
-        });
+        let network = self.wants_network();
         let size = self
             .polled
             .lock()
@@ -374,7 +487,6 @@ impl Nui {
             // Not a host that failed: one that cannot start. Nothing to retry.
             Err(reason) => return Ended::Off(reason),
         };
-        self.network.store(network, Ordering::Release);
         match host.isolation {
             launch::Isolation::Container => tracing::info!(
                 "pages (NUI): {} started in its sandbox{}",
@@ -401,7 +513,7 @@ impl Nui {
         let (heard, called) = (Arc::clone(&alive), called.clone());
         let listening = std::thread::Builder::new()
             .name("romevi-nui-in".into())
-            .spawn(move || listen(reader, &heard, started, &called));
+            .spawn(move || listen(reader, &heard, started, &called, run));
         if let Err(error) = listening {
             return Ended::Failed(format!("the host's pipe: {error}"));
         }
@@ -425,14 +537,48 @@ impl Nui {
                 return Ended::Failed("the host stopped".into());
             }
         }
+        // Pages that list sites, come while this host has no network.
+        let mut arrivals = Arrivals::default();
         loop {
-            match outbox.recv_timeout(Duration::from_millis(250)) {
+            let next = match backlog.pop_front() {
+                Some(out) => Ok(out),
+                // Sooner while a start for the network waits.
+                None => outbox.recv_timeout(Duration::from_millis(if arrivals.waiting() {
+                    50
+                } else {
+                    250
+                })),
+            };
+            match next {
                 Ok(Out::Say(message)) => {
                     if ipc::write(&mut output, &message).is_err() {
                         return Ended::Failed("the host stopped".into());
                     }
                 }
-                Ok(Out::File { id, bytes }) => {
+                Ok(Out::Page(resource)) => {
+                    let page = self.pages.lock().ok().and_then(|pages| {
+                        pages
+                            .get(&resource)
+                            .filter(|shown| !shown.held)
+                            .map(|shown| (shown.message(), !shown.page.index.sites.is_empty()))
+                    });
+                    match page {
+                        // It needs the network this host was started without: the next host
+                        // shows it, started once the pages stop arriving.
+                        Some((_, true)) if !network => arrivals.arrived(Instant::now()),
+                        Some((message, _)) if ipc::write(&mut output, &message).is_err() => {
+                            return Ended::Failed("the host stopped".into());
+                        }
+                        Some(_) => {}
+                        // Unloaded since, or left out.
+                        None => {}
+                    }
+                }
+                Ok(Out::File {
+                    run: asked,
+                    id,
+                    bytes,
+                }) if asked == run => {
                     let size = bytes.as_ref().map(|bytes| bytes.len() as u64);
                     let written =
                         ipc::write(&mut output, &ToHost::File { id, size }).and_then(|()| {
@@ -442,8 +588,10 @@ impl Nui {
                         return Ended::Failed("the host stopped".into());
                     }
                 }
-                Ok(Out::Restart) => return Ended::Restart,
-                Ok(Out::Hung(resource)) => {
+                Ok(Out::Hung {
+                    run: hung,
+                    resource,
+                }) if hung == run => {
                     let held = self.pages.lock().is_ok_and(|mut pages| {
                         pages
                             .get_mut(&resource)
@@ -456,8 +604,10 @@ impl Nui {
                         ));
                     }
                 }
+                // An earlier host's: its file or its hung page are nothing to this one.
+                Ok(Out::File { .. } | Out::Hung { .. }) => {}
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
-                Err(mpsc::RecvTimeoutError::Disconnected) => return Ended::Restart,
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Ended::Closed,
             }
             let _ = output.flush();
             if let Some(code) = host.ended() {
@@ -476,17 +626,37 @@ impl Nui {
                 host.kill();
                 return Ended::Failed("the host stopped answering".into());
             }
+            if arrivals.waiting() {
+                if !self.wants_network() {
+                    // The pages that wanted it went.
+                    arrivals = Arrivals::default();
+                } else if restart_for_network(
+                    true,
+                    network,
+                    &arrivals,
+                    last != 0,
+                    started.elapsed(),
+                    Instant::now(),
+                ) {
+                    // Asked to quit; ended if it does not (when `host` goes).
+                    if ipc::write(&mut output, &ToHost::Quit).is_ok() && output.flush().is_ok() {
+                        host.wait(QUIT);
+                    }
+                    return Ended::Restart;
+                }
+            }
         }
     }
 }
 
-/// The host's words, as they come: callbacks for the server, files to read, the log, and
-/// whether it runs.
+/// The words of host `run`, as they come: callbacks for the server, files to read, the log,
+/// and whether it runs.
 fn listen(
     reader: std::fs::File,
     alive: &AtomicU64,
     started: Instant,
     called: &mpsc::Sender<ToServer>,
+    run: u64,
 ) {
     let mut input = BufReader::new(reader);
     while let Ok(Some(message)) = ipc::read::<FromHost>(&mut input) {
@@ -534,9 +704,9 @@ fn listen(
                         })
                         .and_then(|page| page.read(&path)),
                 };
-                nui.out(Out::File { id, bytes });
+                nui.out(Out::File { run, id, bytes });
             }
-            FromHost::Hung { resource } => nui.out(Out::Hung(resource)),
+            FromHost::Hung { resource } => nui.out(Out::Hung { run, resource }),
             FromHost::Log { text } => tracing::info!("page: {text}"),
         }
     }
@@ -574,18 +744,12 @@ pub fn page(page: &Page) {
         server,
         held: false,
     };
-    let message = shown.message();
-    let restart = !page.index.sites.is_empty() && !nui.network.load(Ordering::Acquire);
     if let Ok(mut pages) = nui.pages.lock() {
         pages.insert(page.resource.clone(), shown);
     }
-    // A page that lists sites, and a host started without the network: start it again (with
-    // every page, this one too).
-    nui.out(if restart {
-        Out::Restart
-    } else {
-        Out::Say(message)
-    });
+    // The supervisor shows it, or starts the host again with the network it lists sites for:
+    // once for all the pages that arrive in a row.
+    nui.out(Out::Page(page.resource.clone()));
 }
 
 /// The resource stopped, or the game left the server: its page goes, with its focus.
@@ -982,6 +1146,119 @@ mod tests {
         release_focus();
         unload("hud");
         remove_builtin("__romevi-profile");
+    }
+
+    #[test]
+    fn pages_arriving_in_a_row_settle_once_they_stop_or_after_a_while() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        // Nothing arrived: nothing to wait for.
+        let mut arrivals = Arrivals::default();
+        assert!(!arrivals.waiting() && arrivals.settled(start));
+        // Five pages, one a turn of the session, as a server's pages come after a join.
+        for ms in [0, 40, 80, 120, 160] {
+            arrivals.arrived(at(ms));
+            assert!(arrivals.waiting() && !arrivals.settled(at(ms)));
+        }
+        assert!(!arrivals.settled(at(160) + SETTLE - Duration::from_millis(1)));
+        assert!(arrivals.settled(at(160) + SETTLE));
+        // Pages that never stop coming hold a start back only so long.
+        let mut arrivals = Arrivals::default();
+        let mut ms = 0;
+        while at(ms) < start + SETTLE_MOST {
+            arrivals.arrived(at(ms));
+            assert!(!arrivals.settled(at(ms)));
+            ms += 100;
+        }
+        arrivals.arrived(start + SETTLE_MOST);
+        assert!(arrivals.settled(start + SETTLE_MOST));
+    }
+
+    #[test]
+    fn the_host_is_started_again_for_the_network_once_and_only_when_it_lacks_it() {
+        let start = Instant::now();
+        let mut arrivals = Arrivals::default();
+        arrivals.arrived(start);
+        let later = start + SETTLE;
+        let up = Duration::from_secs(1);
+        // A page lists sites, the host has no network, the pages stopped, the host runs.
+        assert!(restart_for_network(true, false, &arrivals, true, up, later));
+        // The host already has the network (it was started after the pages came): no
+        // restart, however many pages that list sites arrive.
+        assert!(!restart_for_network(true, true, &arrivals, true, up, later));
+        // No page shown lists sites any more (they went).
+        assert!(!restart_for_network(
+            false, false, &arrivals, true, up, later
+        ));
+        // Nothing arrived that asks for it.
+        assert!(!restart_for_network(
+            true,
+            false,
+            &Arrivals::default(),
+            true,
+            up,
+            later
+        ));
+        // Pages are still arriving: wait for the last of them.
+        assert!(!restart_for_network(
+            true, false, &arrivals, true, up, start
+        ));
+        // The host is still starting: not ended under way ...
+        assert!(!restart_for_network(
+            true,
+            false,
+            &arrivals,
+            false,
+            Duration::from_secs(2),
+            later
+        ));
+        // ... unless it takes too long to.
+        assert!(restart_for_network(
+            true, false, &arrivals, false, STARTING, later
+        ));
+    }
+
+    #[test]
+    fn a_start_waits_for_the_pages_and_keeps_the_other_words() {
+        let (out, outbox) = mpsc::channel();
+        let page = |name: &str| Out::Page(name.to_owned());
+        // Queued before the start: two pages and a word for them.
+        out.send(page("chat")).unwrap();
+        out.send(Out::Say(ToHost::Focus {
+            resource: "chat".into(),
+            focus: true,
+            cursor: false,
+        }))
+        .unwrap();
+        out.send(page("hud")).unwrap();
+        // Three more, one a turn.
+        let sender = out.clone();
+        let more = std::thread::spawn(move || {
+            for name in ["map", "phone", "bank"] {
+                std::thread::sleep(Duration::from_millis(60));
+                sender.send(Out::Page(name.to_owned())).unwrap();
+            }
+        });
+        let began = Instant::now();
+        let mut backlog = VecDeque::new();
+        assert!(settle(&outbox, &mut backlog, Arrivals::default()));
+        more.join().unwrap();
+        // It waited for the last page (sent 180 ms in) and the quiet after it.
+        assert!(began.elapsed() >= Duration::from_millis(180) + SETTLE);
+        assert!(outbox.try_recv().is_err());
+        // The pages are shown by the start itself; the word is kept for the host.
+        assert_eq!(backlog.len(), 1);
+        assert!(matches!(
+            backlog.front(),
+            Some(Out::Say(ToHost::Focus { resource, .. })) if resource == "chat"
+        ));
+        // Nothing arriving: no wait.
+        let began = Instant::now();
+        assert!(settle(&outbox, &mut backlog, Arrivals::default()));
+        assert!(began.elapsed() < SETTLE);
+        // The game closed the pages.
+        drop(out);
+        assert!(!settle(&outbox, &mut backlog, Arrivals::default()));
     }
 
     #[test]

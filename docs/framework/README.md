@@ -519,6 +519,13 @@ server ── UI / BLOB (files by hash) ─────────────�
    lists it, checked against its hash. Every other address is refused but for the sites a
    page's manifest lists (`ui_sites`). The DLL restarts a host that stops saying it runs, ends,
    or has a page that stopped answering (left out until its resource sends it again).
+   Pages arrive one after another as they download, so a start waits until none has come for
+   300 ms (3 s at most) and shows them all at once. The host has the network only when a page
+   lists sites, and that is fixed when it starts: a page that lists sites, arriving while the
+   host runs without it, is held, and once the pages stop arriving and the host has finished
+   starting, the host is asked to quit and started again with every page. Every other page goes
+   to the running host at once. One host runs at a time: the DLL waits for one to be gone
+   before it starts the next, and drops what an earlier host asked for.
 3. **Talk.** `Nui.Send` reaches the page as `postMessage`, which the page's `Nui.onMessage`
    handlers get; the page's `Nui.call(name, data)`, from a small script put first in every HTML
    file (`assets/bridge.js`), goes to its own address (with a secret only that page has, its body

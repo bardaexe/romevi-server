@@ -48,7 +48,7 @@ use windows::Win32::{
             CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
             GetAppContainerFolderPath,
         },
-        PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
+        PSECURITY_DESCRIPTOR, PSID, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
         SUB_CONTAINERS_AND_OBJECTS_INHERIT, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_QUERY,
     },
     System::{
@@ -73,7 +73,7 @@ use windows::Win32::{
             DETACHED_PROCESS, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
             GetCurrentProcess, GetExitCodeProcess, InitializeProcThreadAttributeList,
             LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken, PROCESS_INFORMATION, ResumeThread,
-            STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
+            STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
         },
     },
 };
@@ -136,15 +136,25 @@ pub struct Host {
 impl Host {
     /// End it now (and anything it may have started).
     pub fn kill(&self) {
-        // SAFETY: the job handle is ours.
-        let _ = unsafe { TerminateJobObject(handle(&self.job), 1) };
+        // SAFETY: the job and process handles are ours. The process too: under Wine it may not
+        // be in the job.
+        unsafe {
+            let _ = TerminateJobObject(handle(&self.job), 1);
+            let _ = windows::Win32::System::Threading::TerminateProcess(handle(&self.process), 1);
+        }
     }
 
     /// Its exit code once it has ended.
     pub fn ended(&self) -> Option<u32> {
+        self.wait(std::time::Duration::ZERO)
+    }
+
+    /// Wait up to `timeout` for it to end: its exit code if it did.
+    pub fn wait(&self, timeout: std::time::Duration) -> Option<u32> {
         let process = handle(&self.process);
-        // SAFETY: the process handle is ours; a zero wait only asks.
-        if unsafe { WaitForSingleObject(process, 0) } != WAIT_OBJECT_0 {
+        let milliseconds = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX - 1);
+        // SAFETY: the process handle is ours; the wait is bounded.
+        if unsafe { WaitForSingleObject(process, milliseconds) } != WAIT_OBJECT_0 {
             return None;
         }
         let mut code = 0u32;
@@ -154,9 +164,16 @@ impl Host {
     }
 }
 
+/// How long dropping a host waits for it to be gone.
+const GONE: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Drop for Host {
+    /// Ends it, and waits until it has: a host never overlaps the next one (they share the
+    /// picture's memory and the sandbox's folder), and its pipes and memory are not let go
+    /// while it may still use them.
     fn drop(&mut self) {
         self.kill();
+        let _ = self.wait(GONE);
     }
 }
 
@@ -394,25 +411,22 @@ fn granted(dacl: *mut ACL, sid: PSID, access: u32) -> bool {
     })
 }
 
-/// A pipe whose one end the host inherits: (the game's end, the host's end).
+/// A pipe whose one end the host inherits: (the game's end, the host's end). The game's end is
+/// never inheritable, not even for a moment (another start in the game, one that hands down
+/// every inheritable handle, could take it); the host's is, until the host is started and it
+/// is closed here.
 fn pipe(host_reads: bool) -> Result<(OwnedHandle, OwnedHandle), String> {
-    let inherit = SECURITY_ATTRIBUTES {
-        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-        lpSecurityDescriptor: std::ptr::null_mut(),
-        bInheritHandle: true.into(),
-    };
     let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
-    // SAFETY: out pointers to two handles, owned below.
-    unsafe { CreatePipe(&mut read, &mut write, Some(&inherit), 1 << 20) }
-        .map_err(|e| error("a pipe", e))?;
+    // SAFETY: out pointers to two handles, owned below; neither is inheritable.
+    unsafe { CreatePipe(&mut read, &mut write, None, 1 << 20) }.map_err(|e| error("a pipe", e))?;
     let (read, write) = (owned(read), owned(write));
     let (game, host) = if host_reads {
         (write, read)
     } else {
         (read, write)
     };
-    // SAFETY: the game's end is ours; it is not to be inherited by anything.
-    unsafe { SetHandleInformation(handle(&game), HANDLE_FLAG_INHERIT.0, Default::default()) }
+    // SAFETY: the host's end is ours; the host inherits it (and only it, the handle list).
+    unsafe { SetHandleInformation(handle(&host), HANDLE_FLAG_INHERIT.0, HANDLE_FLAG_INHERIT) }
         .map_err(|e| error("a pipe", e))?;
     Ok((game, host))
 }
@@ -698,6 +712,11 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
         let mut startup = STARTUPINFOEXW::default();
         startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
         startup.lpAttributeList = attributes.list();
+        // No standard handles. Without this, a start that inherits handles gives the host the
+        // numbers of the game's own (whatever the game was started with), which the handle
+        // list does not hand down: numbers that name nothing in the host, or later one of its
+        // own handles.
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
         // No console at all (not a hidden one: that would be a child process, conhost).
         let flags = EXTENDED_STARTUPINFO_PRESENT
             | CREATE_SUSPENDED
