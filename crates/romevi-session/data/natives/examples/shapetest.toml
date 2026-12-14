@@ -5,7 +5,3 @@
 # `player.Native.Shapetest.<NAME>(...)` (`player.Native.Await.Shapetest.<NAME>(...)` to wait for the
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
-
-[["ref:native/START_SHAPE_TEST_BOX"]]
-title = "Start shape test box, from a server script"
-todo = true

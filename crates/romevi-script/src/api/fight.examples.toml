@@ -11,3 +11,49 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Fight"]]
+title = "Make the pistol hit harder and stop team damage"
+lua = '''
+Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 40)
+Fight.SetFriendlyFire(false)
+Player.OnSpawned(function(player)
+    player:SetTeam('red')
+end)
+'''
+
+[["ref:function/Fight.SetWeaponDamage"]]
+title = "Set the pistol's damage per hit"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.SetWeaponDamage('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 25)
+    print('Pistol damage set')
+end)
+'''
+
+[["ref:function/Fight.SetFriendlyFire"]]
+title = "Forbid players of the same team to hurt each other"
+lua = '''
+Fight.SetFriendlyFire(false)
+Player.OnSpawned(function(player)
+    player:SetTeam('blue')
+end)
+'''
+
+[["ref:function/Fight.AddSafeZone"]]
+title = "Make a safe zone where nobody is hurt"
+lua = '''
+Resource.OnStarted(function(name)
+    Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+    print('Safe zone added')
+end)
+'''
+
+[["ref:function/Fight.RemoveSafeZone"]]
+title = "Remove the safe zone with a command"
+lua = '''
+Fight.AddSafeZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+Command.Register('unsafe', function()
+    print('Removed:', Fight.RemoveSafeZone('spawn'))
+end)
+'''

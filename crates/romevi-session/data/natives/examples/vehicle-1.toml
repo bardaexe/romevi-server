@@ -7,193 +7,424 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/DELETE_ALL_TRAINS"]]
-title = "Delete all trains, from a server script"
-todo = true
-
-[["ref:native/GET_CLOSEST_VEHICLE"]]
-title = "Get closest vehicle, from a server script"
-todo = true
+title = "Delete every train in the world"
+lua = '''
+Command.Register('deletetrains', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.DELETE_ALL_TRAINS()
+end)
+'''
 
 [["ref:native/GET_DRIVER_OF_VEHICLE"]]
-title = "Get driver of vehicle, from a server script"
-todo = true
+title = "Print the driver of the player's vehicle"
+lua = '''
+Command.Register('get_driver_of_vehicle', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_DRIVER_OF_VEHICLE(vehicle))
+end)
+'''
 
 [["ref:native/GET_LAST_PED_IN_VEHICLE_SEAT"]]
-title = "Get last ped in vehicle seat, from a server script"
-todo = true
+title = "Print the last ped that sat in the driver seat"
+lua = '''
+Command.Register('get_last_ped_in_vehicle_seat', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_LAST_PED_IN_VEHICLE_SEAT(vehicle, -1))
+end)
+'''
 
 [["ref:native/GET_PED_IN_VEHICLE_SEAT"]]
-title = "Get ped in vehicle seat, from a server script"
-todo = true
+title = "Print the ped in the driver seat of the player's vehicle"
+lua = '''
+Command.Register('get_ped_in_vehicle_seat', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_PED_IN_VEHICLE_SEAT(vehicle, -1))
+end)
+'''
 
 [["ref:native/GET_TRAIN_CARRIAGE"]]
-title = "Get train carriage, from a server script"
-todo = true
+title = "Print the first trailer of a train the player sits in"
+lua = '''
+Command.Register('get_train_carriage', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_TRAIN_CARRIAGE(vehicle, 1))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_BODY_HEALTH"]]
-title = "Get vehicle body health, from a server script"
-todo = true
+title = "Print the body health of the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_body_health', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_BODY_HEALTH(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_DOOR_LOCK_STATUS"]]
-title = "Get vehicle door lock status, from a server script"
-todo = true
+title = "Print the door lock status of the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_door_lock_status', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_DOOR_LOCK_STATUS(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_ENGINE_HEALTH"]]
-title = "Get vehicle engine health, from a server script"
-todo = true
+title = "Print the engine health of the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_engine_health', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_ENGINE_HEALTH(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_ESTIMATED_MAX_SPEED"]]
-title = "Get vehicle estimated max speed, from a server script"
-todo = true
+title = "Print the estimated top speed of the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_estimated_max_speed', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_ESTIMATED_MAX_SPEED(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"]]
-title = "Get vehicle max number of passengers, from a server script"
-todo = true
+title = "Print how many passengers the player's vehicle can carry"
+lua = '''
+Command.Register('get_vehicle_max_number_of_passengers', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_MODEL_NUMBER_OF_SEATS"]]
-title = "Get vehicle model number of seats, from a server script"
-todo = true
+title = "Print the number of seats of the player's vehicle model"
+lua = '''
+Command.Register('seatcount', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_MODEL_NUMBER_OF_SEATS(vehicle.Model))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_NUMBER_OF_PASSENGERS"]]
-title = "Get vehicle number of passengers, from a server script"
-todo = true
+title = "Print how many passengers are in the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_number_of_passengers', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_NUMBER_OF_PASSENGERS(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_PETROL_TANK_HEALTH"]]
-title = "Get vehicle petrol tank health, from a server script"
-todo = true
+title = "Print the petrol tank health of the player's vehicle"
+lua = '''
+Command.Register('get_vehicle_petrol_tank_health', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.GET_VEHICLE_PETROL_TANK_HEALTH(vehicle))
+end)
+'''
 
 [["ref:native/HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED"]]
-title = "Has instant fill vehicle population finished, from a server script"
-todo = true
-
-[["ref:native/HAS_VEHICLE_ASSET_LOADED"]]
-title = "Has vehicle asset loaded, from a server script"
-todo = true
+title = "Print whether the street fill has finished"
+lua = '''
+Command.Register('fillfinished', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Vehicle.HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED())
+end)
+'''
 
 [["ref:native/INSTANTLY_FILL_VEHICLE_POPULATION"]]
-title = "Instantly fill vehicle population, from a server script"
-todo = true
+title = "Fill the streets with traffic at once"
+lua = '''
+Command.Register('fillstreets', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.INSTANTLY_FILL_VEHICLE_POPULATION()
+end)
+'''
 
 [["ref:native/IS_ENTRY_POINT_FOR_SEAT_CLEAR"]]
-title = "Is entry point for seat clear, from a server script"
-todo = true
-
-[["ref:native/IS_VEHICLE_DOOR_FULLY_OPEN"]]
-title = "Is vehicle door fully open, from a server script"
-todo = true
+title = "Print whether the entry point to the driver seat is clear"
+lua = '''
+Command.Register('entryclear', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_ENTRY_POINT_FOR_SEAT_CLEAR(player, vehicle, 0, false, true))
+end)
+'''
 
 [["ref:native/IS_VEHICLE_IN_BURNOUT"]]
-title = "Is vehicle in burnout, from a server script"
-todo = true
+title = "Print whether the player's vehicle is doing a burnout"
+lua = '''
+Command.Register('is_vehicle_in_burnout', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_VEHICLE_IN_BURNOUT(vehicle))
+end)
+'''
 
 [["ref:native/IS_VEHICLE_MODEL"]]
-title = "Is vehicle model, from a server script"
-todo = true
+title = "Print whether the player's vehicle is of its own model"
+lua = '''
+Command.Register('is_vehicle_model', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_VEHICLE_MODEL(vehicle, vehicle.Model))
+end)
+'''
 
 [["ref:native/IS_VEHICLE_ON_ALL_WHEELS"]]
-title = "Is vehicle on all wheels, from a server script"
-todo = true
+title = "Print whether the player's vehicle is on all its wheels"
+lua = '''
+Command.Register('is_vehicle_on_all_wheels', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_VEHICLE_ON_ALL_WHEELS(vehicle))
+end)
+'''
 
 [["ref:native/IS_VEHICLE_SEAT_FREE"]]
-title = "Is vehicle seat free, from a server script"
-todo = true
+title = "Print whether the driver seat of the player's vehicle is free"
+lua = '''
+Command.Register('is_vehicle_seat_free', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_VEHICLE_SEAT_FREE(vehicle, -1))
+end)
+'''
 
 [["ref:native/IS_VEHICLE_STOPPED"]]
-title = "Is vehicle stopped, from a server script"
-todo = true
-
-[["ref:native/IS_VEHICLE_STUCK_TIMER_UP"]]
-title = "Is vehicle stuck timer up, from a server script"
-todo = true
-
-[["ref:native/IS_VEHICLE_WINDOW_INTACT"]]
-title = "Is vehicle window intact, from a server script"
-todo = true
+title = "Print whether the player's vehicle has stopped"
+lua = '''
+Command.Register('is_vehicle_stopped', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Vehicle.IS_VEHICLE_STOPPED(vehicle))
+end)
+'''
 
 [["ref:native/MODIFY_VEHICLE_TOP_SPEED"]]
-title = "Modify vehicle top speed, from a server script"
-todo = true
-
-[["ref:native/REMOVE_VEHICLE_ASSET"]]
-title = "Remove vehicle asset, from a server script"
-todo = true
-
-[["ref:native/REMOVE_VEHICLE_WINDOW"]]
-title = "Remove vehicle window, from a server script"
-todo = true
-
-[["ref:native/REQUEST_VEHICLE_ASSET"]]
-title = "Request vehicle asset, from a server script"
-todo = true
+title = "Raise the top speed of the player's vehicle"
+lua = '''
+Command.Register('modify_vehicle_top_speed', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.MODIFY_VEHICLE_TOP_SPEED(vehicle, 40.0)
+end)
+'''
 
 [["ref:native/REQUEST_VEHICLE_HIGH_DETAIL_MODEL"]]
-title = "Request vehicle high detail model, from a server script"
-todo = true
+title = "Load the high detail model of the player's vehicle"
+lua = '''
+Command.Register('request_vehicle_high_detail_model', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.REQUEST_VEHICLE_HIGH_DETAIL_MODEL(vehicle)
+end)
+'''
 
 [["ref:native/RESET_VEHICLE_STUCK_TIMER"]]
-title = "Reset vehicle stuck timer, from a server script"
-todo = true
+title = "Reset the stuck timer of the player's vehicle"
+lua = '''
+Command.Register('reset_vehicle_stuck_timer', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.RESET_VEHICLE_STUCK_TIMER(vehicle, 0)
+end)
+'''
 
 [["ref:native/SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT"]]
-title = "Set allow vehicle explodes on contact, from a server script"
-todo = true
+title = "Let the player's vehicle explode on contact"
+lua = '''
+Command.Register('set_allow_vehicle_explodes_on_contact', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_ALL_VEHICLE_GENERATORS_ACTIVE"]]
-title = "Set all vehicle generators active, from a server script"
-todo = true
+title = "Turn on all vehicle generators"
+lua = '''
+Command.Register('generators', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.SET_ALL_VEHICLE_GENERATORS_ACTIVE()
+end)
+'''
 
 [["ref:native/SET_BOAT_ANCHOR"]]
-title = "Set boat anchor, from a server script"
-todo = true
+title = "Drop the anchor of the player's boat"
+lua = '''
+Command.Register('set_boat_anchor', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_BOAT_ANCHOR(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_BOAT_LOW_LOD_ANCHOR_DISTANCE"]]
-title = "Set boat low lod anchor distance, from a server script"
-todo = true
+title = "Set the distance at which the player's boat is anchored at low detail"
+lua = '''
+Command.Register('set_boat_low_lod_anchor_distance', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(vehicle, 50.0)
+end)
+'''
 
 [["ref:native/SET_BOAT_SINKS_WHEN_WRECKED"]]
-title = "Set boat sinks when wrecked, from a server script"
-todo = true
+title = "Make the player's boat sink when wrecked"
+lua = '''
+Command.Register('set_boat_sinks_when_wrecked', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_BOAT_SINKS_WHEN_WRECKED(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_DISABLE_RANDOM_TRAINS_THIS_FRAME"]]
-title = "Set disable random trains this frame, from an in-game function"
-todo = true
+title = "Keep random trains from spawning every frame"
+lua = '''
+local fn = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_DISABLE_RANDOM_TRAINS_THIS_FRAME(true)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_DISABLE_SUPERDUMMY"]]
-title = "Set disable superdummy, from a server script"
-todo = true
+title = "Keep the player's vehicle from becoming a superdummy"
+lua = '''
+Command.Register('set_disable_superdummy', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_DISABLE_SUPERDUMMY(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_DISABLE_VEHICLE_ENGINE_FIRES"]]
-title = "Set disable vehicle engine fires, from a server script"
-todo = true
+title = "Stop the engine of the player's vehicle from catching fire"
+lua = '''
+Command.Register('set_disable_vehicle_engine_fires', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_DISABLE_VEHICLE_ENGINE_FIRES(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE"]]
-title = "Set disable vehicle petrol tank damage, from a server script"
-todo = true
+title = "Stop the petrol tank of the player's vehicle from being damaged"
+lua = '''
+Command.Register('set_disable_vehicle_petrol_tank_damage', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_DISABLE_VEHICLE_PETROL_TANK_FIRES"]]
-title = "Set disable vehicle petrol tank fires, from a server script"
-todo = true
-
-[["ref:native/SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF"]]
-title = "Set door allowed to be broken off, from a server script"
-todo = true
+title = "Stop the petrol tank of the player's vehicle from catching fire"
+lua = '''
+Command.Register('set_disable_vehicle_petrol_tank_fires', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_DISABLE_VEHICLE_PETROL_TANK_FIRES(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_ENABLE_VEHICLE_SLIPSTREAMING"]]
-title = "Set enable vehicle slipstreaming, from a server script"
-todo = true
+title = "Turn on vehicle slipstreaming"
+lua = '''
+Command.Register('slipstream', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.SET_ENABLE_VEHICLE_SLIPSTREAMING(true)
+end)
+'''
 
 [["ref:native/SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET"]]
-title = "Set force vehicle engine damage by bullet, from a server script"
-todo = true
+title = "Make bullets damage the engine of the player's vehicle"
+lua = '''
+Command.Register('set_force_vehicle_engine_damage_by_bullet', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Vehicle.SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
-title = "Set parked vehicle density multiplier this frame, from an in-game function"
-todo = true
+title = "Remove parked vehicles every frame"
+lua = '''
+local fn = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_RANDOM_BOATS"]]
-title = "Set random boats, from a server script"
-todo = true
+title = "Stop random boats from spawning"
+lua = '''
+Command.Register('noboats', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.SET_RANDOM_BOATS(false)
+end)
+'''
 
 [["ref:native/SET_RANDOM_TRAINS"]]
-title = "Set random trains, from a server script"
-todo = true
+title = "Stop random trains from spawning"
+lua = '''
+Command.Register('notrains', function(player, args)
+    if not player then return end
+    player.Native.Vehicle.SET_RANDOM_TRAINS(false)
+end)
+'''

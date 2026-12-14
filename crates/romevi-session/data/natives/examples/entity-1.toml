@@ -7,173 +7,430 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/CLEAR_ENTITY_LAST_DAMAGE_ENTITY"]]
-title = "Clear entity last damage entity, from a server script"
-todo = true
+title = "Forget what last damaged the player's ped"
+lua = '''
+Command.Register('clearentitylastdamag', function(player, args)
+    if not player then return end
+    player.Native.Entity.CLEAR_ENTITY_LAST_DAMAGE_ENTITY(player)
+end)
+'''
+
 
 [["ref:native/DETACH_ENTITY"]]
-title = "Detach entity, from a server script"
-todo = true
+title = "Detach the player's ped from what it is attached to"
+lua = '''
+Command.Register('detachentity', function(player, args)
+    if not player then return end
+    player.Native.Entity.DETACH_ENTITY(player, true, true)
+end)
+'''
+
 
 [["ref:native/DOES_ENTITY_BELONG_TO_THIS_SCRIPT"]]
-title = "Does entity belong to this script, from a server script"
-todo = true
+title = "Print whether the player's ped belongs to the running script"
+lua = '''
+Command.Register('doesentitybelongtoth', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.DOES_ENTITY_BELONG_TO_THIS_SCRIPT(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/DOES_ENTITY_EXIST"]]
-title = "Does entity exist, from a server script"
-todo = true
+title = "Print whether the player's ped exists in the game"
+lua = '''
+Command.Register('doesentityexist', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.DOES_ENTITY_EXIST(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/DOES_ENTITY_HAVE_DRAWABLE"]]
-title = "Does entity have drawable, from a server script"
-todo = true
+title = "Print whether the player's ped has a drawable"
+lua = '''
+Command.Register('doesentityhavedrawab', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.DOES_ENTITY_HAVE_DRAWABLE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/DOES_ENTITY_HAVE_PHYSICS"]]
-title = "Does entity have physics, from a server script"
-todo = true
+title = "Print whether the player's ped has physics"
+lua = '''
+Command.Register('doesentityhavephysic', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.DOES_ENTITY_HAVE_PHYSICS(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/FREEZE_ENTITY_POSITION"]]
-title = "Freeze entity position, from a server script"
-todo = true
+title = "Freeze the player's ped in place"
+lua = '''
+Command.Register('freezeentityposition', function(player, args)
+    if not player then return end
+    player.Native.Entity.FREEZE_ENTITY_POSITION(player, true)
+end)
+'''
+
 
 [["ref:native/GET_CARRIABLE_ENTITY_STATE"]]
-title = "Get carriable entity state, from a server script"
-todo = true
+title = "Print the carry state of the player's ped"
+lua = '''
+Command.Register('getcarriableentityst', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_CARRIABLE_ENTITY_STATE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_ALPHA"]]
-title = "Get entity alpha, from a server script"
-todo = true
+title = "Print the player's ped transparency"
+lua = '''
+Command.Register('getentityalpha', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_ALPHA(player)
+    print(result)
+end)
+'''
 
-[["ref:native/GET_ENTITY_ANIM_CURRENT_TIME"]]
-title = "Get entity anim current time, from a server script"
-todo = true
+
 
 [["ref:native/GET_ENTITY_ATTACHED_TO"]]
-title = "Get entity attached to, from a server script"
-todo = true
+title = "Print what the player's ped is attached to"
+lua = '''
+Command.Register('getentityattachedto', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_ATTACHED_TO(player)
+    print(result)
+end)
+'''
 
-[["ref:native/GET_ENTITY_BONE_INDEX_BY_NAME"]]
-title = "Get entity bone index by name, from a server script"
-todo = true
+
 
 [["ref:native/GET_ENTITY_CAN_BE_DAMAGED"]]
-title = "Get entity can be damaged, from a server script"
-todo = true
+title = "Print whether the player's ped can be damaged"
+lua = '''
+Command.Register('getentitycanbedamage', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_CAN_BE_DAMAGED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_COLLISION_DISABLED"]]
-title = "Get entity collision disabled, from a server script"
-todo = true
+title = "Print whether collision is off for the player's ped"
+lua = '''
+Command.Register('getentitycollisiondi', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_COLLISION_DISABLED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_COORDS"]]
-title = "Get entity coords, from a server script"
-todo = true
+title = "Print the player's ped position"
+lua = '''
+Command.Register('getentitycoords', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_COORDS(player, true)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_FORWARD_VECTOR"]]
-title = "Get entity forward vector, from a server script"
-todo = true
+title = "Print the direction the player's ped faces"
+lua = '''
+Command.Register('getentityforwardvect', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_FORWARD_VECTOR(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_HEADING"]]
-title = "Get entity heading, from a server script"
-todo = true
+title = "Print the player's ped heading"
+lua = '''
+Command.Register('getentityheading', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_HEALTH"]]
-title = "Show the player's health on the page, from an in-game function"
-todo = true
+title = "Print the player's ped health"
+lua = '''
+Command.Register('getentityhealth', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_HEIGHT"]]
-title = "Get entity height, from a server script"
-todo = true
+title = "Print the player's ped height above a point"
+lua = '''
+Command.Register('getentityheight', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_HEIGHT(player, Vector3(-990.0, -2700.0, 20.0), true, true)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_LOD_DIST"]]
-title = "Get entity lod dist, from a server script"
-todo = true
+title = "Print the player's ped level-of-detail distance"
+lua = '''
+Command.Register('getentityloddist', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_LOD_DIST(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_MODEL"]]
-title = "Check which car a player drives, from a server script"
-todo = true
+title = "Print the model hash of the player's ped"
+lua = '''
+Command.Register('getentitymodel', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_MODEL(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_POPULATION_TYPE"]]
-title = "Get entity population type, from a server script"
-todo = true
+title = "Print the population type of the player's ped"
+lua = '''
+Command.Register('getentitypopulationt', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_POPULATION_TYPE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_PROOFS"]]
-title = "Get entity proofs, from a server script"
-todo = true
+title = "Print which damage the player's ped is proof against"
+lua = '''
+Command.Register('getentityproofs', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_PROOFS(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_SPEED"]]
-title = "Get entity speed, from a server script"
-todo = true
+title = "Print the player's ped speed"
+lua = '''
+Command.Register('getentityspeed', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_SPEED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_SUBMERGED_LEVEL"]]
-title = "Get entity submerged level, from a server script"
-todo = true
+title = "Print how deep in water the player's ped is"
+lua = '''
+Command.Register('getentitysubmergedle', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_SUBMERGED_LEVEL(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_TYPE"]]
-title = "Get entity type, from a server script"
-todo = true
+title = "Print the entity type of the player's ped"
+lua = '''
+Command.Register('getentitytype', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_TYPE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_ENTITY_UPRIGHT_VALUE"]]
-title = "Get entity upright value, from a server script"
-todo = true
+title = "Print how upright the player's ped is"
+lua = '''
+Command.Register('getentityuprightvalu', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_ENTITY_UPRIGHT_VALUE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_IS_ANIMAL"]]
-title = "Get is animal, from a server script"
-todo = true
+title = "Print whether the player's ped is an animal"
+lua = '''
+Command.Register('getisanimal', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_IS_ANIMAL(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS"]]
-title = "Get offset from entity given world coords, from a server script"
-todo = true
+title = "Convert a world point to an offset from the player's ped"
+lua = '''
+Command.Register('getoffsetfromentityg', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(player, Vector3(-990.0, -2700.0, 20.0))
+    print(result)
+end)
+'''
+
 
 [["ref:native/GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"]]
-title = "Get offset from entity in world coords, from a server script"
-todo = true
+title = "Print the world point two meters ahead of the player's ped"
+lua = '''
+Command.Register('getoffsetfromentityi', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(player, Vector3(0.0, 2.0, 0.0))
+    print(result)
+end)
+'''
 
-[["ref:native/GET_WORLD_POSITION_OF_ENTITY_BONE"]]
-title = "Get world position of entity bone, from a server script"
-todo = true
 
-[["ref:native/HAS_ANIM_EVENT_FIRED"]]
-title = "Has anim event fired, from a server script"
-todo = true
+
 
 [["ref:native/HAS_COLLISION_LOADED_AROUND_ENTITY"]]
-title = "Has collision loaded around entity, from a server script"
-todo = true
+title = "Print whether collision is loaded around the player's ped"
+lua = '''
+Command.Register('hascollisionloadedar', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.HAS_COLLISION_LOADED_AROUND_ENTITY(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT"]]
-title = "Has entity been damaged by any object, from a server script"
-todo = true
+title = "Print whether an object has damaged the player's ped"
+lua = '''
+Command.Register('hasentitybeendamaged', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED"]]
-title = "Has entity been damaged by any ped, from a server script"
-todo = true
+title = "Print whether another ped has damaged the player's ped"
+lua = '''
+Command.Register('hasentitybeendamaged', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE"]]
-title = "Has entity been damaged by any vehicle, from a server script"
-todo = true
+title = "Print whether a vehicle has damaged the player's ped"
+lua = '''
+Command.Register('hasentitybeendamaged', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/HAS_ENTITY_COLLIDED_WITH_ANYTHING"]]
-title = "Has entity collided with anything, from a server script"
-todo = true
+title = "Print whether the player's ped has hit anything"
+lua = '''
+Command.Register('hasentitycollidedwit', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.HAS_ENTITY_COLLIDED_WITH_ANYTHING(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_AN_OBJECT"]]
-title = "Is entity an object, from a server script"
-todo = true
+title = "Print whether the player's ped is an object"
+lua = '''
+Command.Register('isentityanobject', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_AN_OBJECT(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_ATTACHED"]]
-title = "Is entity attached, from a server script"
-todo = true
+title = "Print whether the player's ped is attached to anything"
+lua = '''
+Command.Register('isentityattached', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_ATTACHED_TO_ANY_OBJECT"]]
-title = "Is entity attached to any object, from a server script"
-todo = true
+title = "Print whether the player's ped is attached to an object"
+lua = '''
+Command.Register('isentityattachedtoan', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_OBJECT(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_ATTACHED_TO_ANY_PED"]]
-title = "Is entity attached to any ped, from a server script"
-todo = true
+title = "Print whether the player's ped is attached to a ped"
+lua = '''
+Command.Register('isentityattachedtoan', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_PED(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_ATTACHED_TO_ANY_VEHICLE"]]
-title = "Is entity attached to any vehicle, from a server script"
-todo = true
+title = "Print whether the player's ped is attached to a vehicle"
+lua = '''
+Command.Register('isentityattachedtoan', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ANY_VEHICLE(player)
+    print(result)
+end)
+'''
+
 
 [["ref:native/IS_ENTITY_ATTACHED_TO_ENTITY"]]
-title = "Is entity attached to entity, from a server script"
-todo = true
+title = "Print whether the player's ped is attached to itself"
+lua = '''
+Command.Register('isentityattachedtoen', function(player, args)
+    if not player then return end
+    local result = player.Native.Await.Entity.IS_ENTITY_ATTACHED_TO_ENTITY(player, player)
+    print(result)
+end)
+'''

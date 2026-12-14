@@ -7,225 +7,311 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/TASK_ENTER_VEHICLE"]]
-title = "Task enter vehicle, from a server script"
-todo = true
+title = "Make the player walk to a new vehicle and get in as its driver"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition() + Vector3(5.0, 0.0, 0.0))
+    player.Native.Task.TASK_ENTER_VEHICLE(player, vehicle, 10000, -1, 1.0, 0)
+end)
+'''
 
 [["ref:native/TASK_FLY_AWAY"]]
-title = "Task fly away, from a server script"
-todo = true
+title = "Make a guard fly away from the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_FLY_AWAY(guard, player)
+end)
+'''
 
 [["ref:native/TASK_FOLLOW_NAV_MESH_TO_COORD"]]
-title = "Task follow nav mesh to coord, from a server script"
-todo = true
-
-[["ref:native/TASK_FORCE_MOTION_STATE"]]
-title = "Task force motion state, from a server script"
-todo = true
-
-[["ref:native/TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD"]]
-title = "Task go to coord and aim at hated entities near coord, from a server script"
-todo = true
-
-[["ref:native/TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS"]]
-title = "Task go to coord any means extra params, from a server script"
-todo = true
+title = "Send the player along the nav mesh facing north"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_FOLLOW_NAV_MESH_TO_COORD(player, 0.0)
+end)
+'''
 
 [["ref:native/TASK_GO_TO_ENTITY"]]
-title = "Task go to entity, from a server script"
-todo = true
-
-[["ref:native/TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD"]]
-title = "Task go to entity while aiming at coord, from a server script"
-todo = true
+title = "Make a guard walk to the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_GO_TO_ENTITY(guard, player, 10000, 1.0, 2.0)
+end)
+'''
 
 [["ref:native/TASK_GUARD_ASSIGNED_DEFENSIVE_AREA"]]
-title = "Task guard assigned defensive area, from a server script"
-todo = true
+title = "Make a guard defend a spot"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_GUARD_ASSIGNED_DEFENSIVE_AREA(guard, Vector3(-990.0, -2700.0, 20.0), 90.0, 10.0, 60000)
+end)
+'''
 
 [["ref:native/TASK_GUARD_CURRENT_POSITION"]]
-title = "Task guard current position, from a server script"
-todo = true
+title = "Make a guard hold where it stands"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_GUARD_CURRENT_POSITION(guard, 10.0, 5.0, true)
+end)
+'''
 
 [["ref:native/TASK_HANDS_UP"]]
-title = "Task hands up, from a server script"
-todo = true
-
-[["ref:native/TASK_HELI_CHASE"]]
-title = "Task heli chase, from a server script"
-todo = true
+title = "Make a guard raise their hands at the player for 5 seconds"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_HANDS_UP(guard, 5000, player, 1000, 0)
+end)
+'''
 
 [["ref:native/TASK_JUMP"]]
-title = "Task jump, from a server script"
-todo = true
+title = "Make the player jump"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_JUMP(player, false)
+end)
+'''
 
 [["ref:native/TASK_LEAVE_ANY_VEHICLE"]]
-title = "Task leave any vehicle, from a server script"
-todo = true
+title = "Make the player get out of their vehicle"
+lua = '''
+Command.Register('getout', function(player)
+    if not player then return end
+    player.Native.Task.TASK_LEAVE_ANY_VEHICLE(player, 0, 0)
+end)
+'''
 
 [["ref:native/TASK_OPEN_VEHICLE_DOOR"]]
-title = "Task open vehicle door, from a server script"
-todo = true
+title = "Make the player open a vehicle's door"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.TASK_OPEN_VEHICLE_DOOR(player, vehicle, 5000, -1, 1.0)
+end)
+'''
 
 [["ref:native/TASK_PAUSE"]]
-title = "Task pause, from a server script"
-todo = true
-
-[["ref:native/TASK_PERFORM_SEQUENCE"]]
-title = "Task perform sequence, from a server script"
-todo = true
-
-[["ref:native/TASK_PERFORM_SEQUENCE_FROM_PROGRESS"]]
-title = "Task perform sequence from progress, from a server script"
-todo = true
+title = "Make a guard pause for two seconds"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_PAUSE(guard, 2000)
+end)
+'''
 
 [["ref:native/TASK_PERSISTENT_CHARACTER"]]
-title = "Task persistent character, from a server script"
-todo = true
-
-[["ref:native/TASK_PUT_PED_DIRECTLY_INTO_MELEE"]]
-title = "Task put ped directly into melee, from a server script"
-todo = true
+title = "Keep a guard in the world"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_PERSISTENT_CHARACTER(guard)
+end)
+'''
 
 [["ref:native/TASK_RAPPEL_FROM_HELI"]]
-title = "Task rappel from heli, from a server script"
-todo = true
+title = "Make the player rappel from a helicopter"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_RAPPEL_FROM_HELI(player, 10.0)
+end)
+'''
 
 [["ref:native/TASK_RELOAD_WEAPON"]]
-title = "Task reload weapon, from a server script"
-todo = true
+title = "Make the player reload"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_RELOAD_WEAPON(player, true)
+end)
+'''
 
 [["ref:native/TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"]]
-title = "Task set blocking of non temporary events, from a server script"
-todo = true
+title = "Make a guard ignore what happens around it"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(guard, true)
+end)
+'''
 
 [["ref:native/TASK_SET_SPHERE_DEFENSIVE_AREA"]]
-title = "Task set sphere defensive area, from a server script"
-todo = true
-
-[["ref:native/TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT"]]
-title = "Task shuffle to next vehicle seat, from a server script"
-todo = true
+title = "Give a guard a round area to defend"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_SET_SPHERE_DEFENSIVE_AREA(guard, Vector3(-990.0, -2700.0, 20.0), 15.0)
+end)
+'''
 
 [["ref:native/TASK_SKY_DIVE"]]
-title = "Task sky dive, from a server script"
-todo = true
+title = "Make the player skydive"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_SKY_DIVE(player, false)
+end)
+'''
 
 [["ref:native/TASK_STAND_STILL"]]
-title = "Task stand still, from a server script"
-todo = true
+title = "Make the player stand still for three seconds"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_STAND_STILL(player, 3000)
+end)
+'''
 
 [["ref:native/TASK_TURN_PED_TO_FACE_COORD"]]
-title = "Task turn ped to face coord, from a server script"
-todo = true
+title = "Turn the player toward a spot"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_TURN_PED_TO_FACE_COORD(player, Vector3(-990.0, -2700.0, 20.0), 2000)
+end)
+'''
 
 [["ref:native/TASK_VEHICLE_AIM_AT_COORD"]]
-title = "Task vehicle aim at coord, from a server script"
-todo = true
+title = "Make the player's vehicle aim at a spot"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_VEHICLE_AIM_AT_COORD(player, Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
 
 [["ref:native/TASK_VEHICLE_AIM_AT_PED"]]
-title = "Task vehicle aim at ped, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_DRIVE_TO_COORD"]]
-title = "Task vehicle drive to coord, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_ESCORT"]]
-title = "Task vehicle escort, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_GOTO_NAVMESH"]]
-title = "Task vehicle goto navmesh, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_MISSION"]]
-title = "Task vehicle mission, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_MISSION_COORS_TARGET"]]
-title = "Task vehicle mission coors target, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_MISSION_PED_TARGET"]]
-title = "Task vehicle mission ped target, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_PARK"]]
-title = "Task vehicle park, from a server script"
-todo = true
+title = "Make the player's vehicle aim at a guard"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_VEHICLE_AIM_AT_PED(player, guard)
+end)
+'''
 
 [["ref:native/TASK_VEHICLE_SHOOT_AT_COORD"]]
-title = "Task vehicle shoot at coord, from a server script"
-todo = true
+title = "Make the player's vehicle shoot at a spot"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.TASK_VEHICLE_SHOOT_AT_COORD(player, Vector3(-990.0, -2700.0, 20.0), 0.5)
+end)
+'''
 
 [["ref:native/TASK_VEHICLE_SHOOT_AT_PED"]]
-title = "Task vehicle shoot at ped, from a server script"
-todo = true
-
-[["ref:native/TASK_VEHICLE_TEMP_ACTION"]]
-title = "Task vehicle temp action, from a server script"
-todo = true
+title = "Make the player's vehicle shoot at a guard"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_VEHICLE_SHOOT_AT_PED(player, guard, 0.5)
+end)
+'''
 
 [["ref:native/TASK_WALK_AWAY"]]
-title = "Task walk away, from a server script"
-todo = true
+title = "Make a guard walk away from the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_WALK_AWAY(guard, player)
+end)
+'''
 
 [["ref:native/TASK_WANDER_STANDARD"]]
-title = "Task wander standard, from a server script"
-todo = true
+title = "Make a guard wander around"
+lua = '''
+Player.OnSpawned(function(player)
+    local guard = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition())
+    player.Native.Task.TASK_WANDER_STANDARD(guard, 0.0, 0)
+end)
+'''
 
 [["ref:native/TASK_WARP_PED_INTO_VEHICLE"]]
-title = "Task warp ped into vehicle, from a server script"
-todo = true
+title = "Warp the player into a vehicle"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.TASK_WARP_PED_INTO_VEHICLE(player, vehicle, -1)
+end)
+'''
 
 [["ref:native/UNCUFF_PED"]]
-title = "Uncuff ped, from a server script"
-todo = true
+title = "Uncuff the player"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.UNCUFF_PED(player)
+end)
+'''
 
 [["ref:native/UPDATE_TASK_HANDS_UP_DURATION"]]
-title = "Update task hands up duration, from a server script"
-todo = true
+title = "Lengthen the player's hands up"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.UPDATE_TASK_HANDS_UP_DURATION(player, 10000)
+end)
+'''
 
 [["ref:native/VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED"]]
-title = "Vehicle waypoint playback get is paused, from a server script"
-todo = true
+title = "Print whether a vehicle's waypoint playback is paused"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(player.Native.Await.Task.VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED(vehicle))
+end)
+'''
 
 [["ref:native/VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED"]]
-title = "Vehicle waypoint playback override speed, from a server script"
-todo = true
+title = "Set a vehicle's waypoint playback speed"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED(vehicle, 15.0)
+end)
+'''
 
 [["ref:native/VEHICLE_WAYPOINT_PLAYBACK_PAUSE"]]
-title = "Vehicle waypoint playback pause, from a server script"
-todo = true
+title = "Pause a vehicle's waypoint playback"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_PAUSE(vehicle)
+end)
+'''
 
 [["ref:native/VEHICLE_WAYPOINT_PLAYBACK_RESUME"]]
-title = "Vehicle waypoint playback resume, from a server script"
-todo = true
+title = "Resume a vehicle's waypoint playback"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_RESUME(vehicle)
+end)
+'''
 
 [["ref:native/VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED"]]
-title = "Vehicle waypoint playback use default speed, from a server script"
-todo = true
+title = "Return a vehicle's waypoint playback to its own speed"
+lua = '''
+Player.OnSpawned(function(player)
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Task.VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(vehicle)
+end)
+'''
 
 [["ref:native/WAYPOINT_PLAYBACK_GET_IS_PAUSED"]]
-title = "Waypoint playback get is paused, from a server script"
-todo = true
+title = "Print whether the player's waypoint playback is paused"
+lua = '''
+Player.OnSpawned(function(player)
+    print(player.Native.Await.Task.WAYPOINT_PLAYBACK_GET_IS_PAUSED(player))
+end)
+'''
 
 [["ref:native/WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING"]]
-title = "Waypoint playback stop aiming or shooting, from a server script"
-todo = true
+title = "Stop the player aiming during waypoint playback"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING(player)
+end)
+'''
 
 [["ref:native/WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED"]]
-title = "Waypoint playback use default speed, from a server script"
-todo = true
-
-[["ref:native/WAYPOINT_RECORDING_GET_COORD"]]
-title = "Waypoint recording get coord, from a server script"
-todo = true
-
-[["ref:native/WAYPOINT_RECORDING_GET_NUM_POINTS"]]
-title = "Waypoint recording get num points, from a server script"
-todo = true
-
-[["ref:native/WAYPOINT_RECORDING_GET_SPEED_AT_POINT"]]
-title = "Waypoint recording get speed at point, from a server script"
-todo = true
+title = "Return the player's waypoint playback to its own speed"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Task.WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED(player)
+end)
+'''

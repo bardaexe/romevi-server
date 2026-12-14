@@ -19,3 +19,374 @@ Player.OnJoining(function(player)
     player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
 end)
 '''
+
+[["ref:class/Player"]]
+title = "Greet every player who joins by name"
+lua = '''
+Player.OnJoining(function(player)
+    print('Welcome', player.Name, 'id', player.Id)
+    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+end)
+'''
+
+[["ref:function/Player.Get"]]
+title = "Kick the player whose id is given"
+lua = '''
+Command.Register('kickid', function(player, args)
+    local target = Player.Get(args[1])
+    if target then target:Kick('Removed by an admin') end
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+'''
+
+[["ref:function/Player.GetByAccount"]]
+title = "Print the name of the player of an account"
+lua = '''
+Command.Register('who', function(player, args)
+    if not player then return end
+    local target = Player.GetByAccount(args[1])
+    print(target and target.Name or 'nobody')
+end)
+'''
+
+[["ref:function/Player.All"]]
+title = "Print the name of every player on the server"
+lua = '''
+Command.Register('players', function(player)
+    if not player then return end
+    for _, other in ipairs(Player.All()) do
+        print(other.Id, other.Name)
+    end
+end)
+'''
+
+[["ref:function/Player.Count"]]
+title = "Print how many players are on the server"
+lua = '''
+Command.Register('count', function(player)
+    if not player then return end
+    print('Players online:', Player.Count())
+end)
+'''
+
+[["ref:method/Player:IsConnected"]]
+title = "Print whether a player is still connected a little later"
+lua = '''
+Player.OnSpawned(function(player)
+    Timer.After(5000, function()
+        print(player.Name, 'connected:', player:IsConnected())
+    end)
+end)
+'''
+
+[["ref:method/Player:GetIdentifiers"]]
+title = "Print the identifiers of every player who joins"
+lua = '''
+Player.OnJoining(function(player)
+    for _, identifier in ipairs(player:GetIdentifiers()) do
+        print(player.Name, identifier)
+    end
+end)
+'''
+
+[["ref:method/Player:IsAdmin"]]
+title = "Welcome admins in the console when they join"
+lua = '''
+Player.OnJoining(function(player)
+    if player:IsAdmin() then
+        print(player.Name, 'is an admin')
+    end
+end)
+'''
+
+[["ref:method/Player:IsAllowed"]]
+title = "Let only players allowed to kick use a command"
+lua = '''
+Command.Register('boot', function(player, args)
+    if not player then return end
+    if not player:IsAllowed('command.kick') then return end
+    args[1]:Kick('Booted')
+end, { params = { { name = 'target', type = 'player' } } })
+'''
+
+[["ref:method/Player:Kick"]]
+title = "Kick a player with a reason"
+lua = '''
+Command.Register('kick', function(player, args)
+    args[1]:Kick('You were kicked')
+end, { params = { { name = 'target', type = 'player' } }, restricted = true })
+'''
+
+[["ref:method/Player:RunCommand"]]
+title = "Run the count command as the player who joins"
+lua = '''
+Command.Register('count', function(player)
+    if not player then return end
+    print('Players online:', Player.Count())
+end)
+
+Player.OnJoining(function(player)
+    player:RunCommand('count')
+end)
+'''
+
+[["ref:method/Player:Spawn"]]
+title = "Respawn a dead player with a command"
+lua = '''
+Command.Register('respawn', function(player)
+    if not player then return end
+    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+end)
+'''
+
+[["ref:method/Player:Despawn"]]
+title = "Hide the player who runs a command"
+lua = '''
+Command.Register('hide', function(player)
+    if not player then return end
+    player:Despawn()
+end)
+'''
+
+[["ref:method/Player:IsSpawned"]]
+title = "Spawn a player only if they are not in the world"
+lua = '''
+Command.Register('enter', function(player)
+    if not player then return end
+    if not player:IsSpawned() then
+        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+    end
+end)
+'''
+
+[["ref:method/Player:GetPosition"]]
+title = "Print where the player who runs a command is"
+lua = '''
+Command.Register('where', function(player)
+    if not player then return end
+    local position = player:GetPosition()
+    if position then print(position.x, position.y, position.z) end
+end)
+'''
+
+[["ref:method/Player:SetPosition"]]
+title = "Move the player who runs a command to a fixed place"
+lua = '''
+Command.Register('home', function(player)
+    if not player then return end
+    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
+
+[["ref:method/Player:GetBucket"]]
+title = "Print the bucket number the player is in"
+lua = '''
+Command.Register('bucket', function(player)
+    if not player then return end
+    print('You are in bucket', player:GetBucket().Id)
+end)
+'''
+
+[["ref:method/Player:SetBucket"]]
+title = "Move the player to bucket 1"
+lua = '''
+Command.Register('private', function(player)
+    if not player then return end
+    player:SetBucket(1)
+end)
+'''
+
+[["ref:method/Player:GetVehicle"]]
+title = "Print whether the player sits in a shared vehicle"
+lua = '''
+Command.Register('seated', function(player)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    print(vehicle and ('in vehicle ' .. vehicle.Id) or 'on foot')
+end)
+'''
+
+[["ref:method/Player:GetSeat"]]
+title = "Print the seat the player sits in"
+lua = '''
+Command.Register('seat', function(player)
+    if not player then return end
+    print('Seat:', player:GetSeat())
+end)
+'''
+
+[["ref:method/Player:PutInVehicle"]]
+title = "Give the player a car and seat them in it"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
+'''
+
+[["ref:method/Player:LeaveVehicle"]]
+title = "Take the player out of their vehicle"
+lua = '''
+Command.Register('out', function(player)
+    if not player then return end
+    player:LeaveVehicle()
+end)
+'''
+
+[["ref:method/Player:GetHealth"]]
+title = "Print the health of the player who runs a command"
+lua = '''
+Command.Register('health', function(player)
+    if not player then return end
+    print(player.Name, 'has', player:GetHealth(), 'health')
+end)
+'''
+
+[["ref:method/Player:SetHealth"]]
+title = "Set the player's health to 50"
+lua = '''
+Command.Register('hurt', function(player)
+    if not player then return end
+    player:SetHealth(50)
+end)
+'''
+
+[["ref:method/Player:IsDead"]]
+title = "Print whether the player is dead"
+lua = '''
+Command.Register('dead', function(player)
+    if not player then return end
+    print(player.Name, 'dead:', player:IsDead())
+end)
+'''
+
+[["ref:method/Player:GetArmour"]]
+title = "Print the player's armour"
+lua = '''
+Command.Register('armour', function(player)
+    if not player then return end
+    print(player.Name, 'has', player:GetArmour(), 'armour')
+end)
+'''
+
+[["ref:method/Player:SetArmour"]]
+title = "Give every player who spawns full armour"
+lua = '''
+Player.OnSpawned(function(player)
+    player:SetArmour(100)
+end)
+'''
+
+[["ref:method/Player:GiveWeapon"]]
+title = "Give every player who spawns a pistol"
+lua = '''
+Player.OnSpawned(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+end)
+'''
+
+[["ref:method/Player:RemoveWeapon"]]
+title = "Take the weapon the server gave the player"
+lua = '''
+Command.Register('disarm', function(player)
+    if not player then return end
+    player:RemoveWeapon()
+end)
+'''
+
+[["ref:method/Player:GetWeapon"]]
+title = "Print the hash of the weapon the server gave"
+lua = '''
+Command.Register('held', function(player)
+    if not player then return end
+    print(player.Name, 'holds hash', player:GetWeapon())
+end)
+'''
+
+[["ref:method/Player:SetTeam"]]
+title = "Put every player who spawns in the red team"
+lua = '''
+Player.OnSpawned(function(player)
+    player:SetTeam('red')
+end)
+'''
+
+[["ref:method/Player:GetTeam"]]
+title = "Print the team of the player who runs a command"
+lua = '''
+Command.Register('team', function(player)
+    if not player then return end
+    print(player.Name, 'is in team', player:GetTeam() or 'none')
+end)
+'''
+
+[["ref:method/Player:SetOnFire"]]
+title = "Set the player who runs a command alight"
+lua = '''
+Command.Register('burn', function(player)
+    if not player then return end
+    player:SetOnFire()
+end)
+'''
+
+[["ref:hook/Player.OnLeft"]]
+title = "Print who left and why"
+lua = '''
+Player.OnLeft(function(player, reason)
+    print(player.Name, 'left:', reason)
+end)
+'''
+
+[["ref:hook/Player.OnSpawned"]]
+title = "Give every player who spawns a pistol and full armour"
+lua = '''
+Player.OnSpawned(function(player)
+    player:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    player:SetArmour(100)
+end)
+'''
+
+[["ref:hook/Player.OnDamaged"]]
+title = "Print each hit a player takes"
+lua = '''
+Player.OnDamaged(function(player, hit)
+    print(player.Name, 'took', hit.damage, 'and has', hit.health, 'left')
+end)
+'''
+
+[["ref:hook/Player.OnDied"]]
+title = "Respawn a player a few seconds after they die"
+lua = '''
+Player.OnDied(function(player, death)
+    Timer.After(5000, function()
+        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+    end)
+end)
+'''
+
+[["ref:property/Player.Id"]]
+title = "Print the id of every player who joins"
+lua = '''
+Player.OnJoining(function(player)
+    print(player.Name, 'has id', player.Id)
+end)
+'''
+
+[["ref:property/Player.Name"]]
+title = "Print the name of every player who joins"
+lua = '''
+Player.OnJoining(function(player)
+    print('Joined:', player.Name)
+end)
+'''
+
+[["ref:property/Player.Account"]]
+title = "Save a player's visit count under their account"
+lua = '''
+Player.OnJoining(function(player)
+    local key = 'visits.' .. tostring(player.Account)
+    local visits = (Storage.Get(key) or 0) + 1
+    Storage.Set(key, visits)
+    print(player.Name, 'visit', visits)
+end)
+'''

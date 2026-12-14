@@ -5,27 +5,3 @@
 # `player.Native.Decorator.<NAME>(...)` (`player.Native.Await.Decorator.<NAME>(...)` to wait for the
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
-
-[["ref:native/DECOR_EXIST_ON"]]
-title = "Decor exist on, from a server script"
-todo = true
-
-[["ref:native/DECOR_GET_BOOL"]]
-title = "Decor get bool, from a server script"
-todo = true
-
-[["ref:native/DECOR_GET_INT"]]
-title = "Decor get int, from a server script"
-todo = true
-
-[["ref:native/DECOR_IS_REGISTERED_AS_TYPE"]]
-title = "Decor is registered as type, from a server script"
-todo = true
-
-[["ref:native/DECOR_REGISTER"]]
-title = "Decor register, from a server script"
-todo = true
-
-[["ref:native/DECOR_REMOVE"]]
-title = "Decor remove, from a server script"
-todo = true

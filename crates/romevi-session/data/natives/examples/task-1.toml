@@ -6,230 +6,377 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES"]]
-title = "Assisted movement set route properties, from a server script"
-todo = true
-
 [["ref:native/CLEAR_PED_SECONDARY_TASK"]]
-title = "Clear ped secondary task, from a server script"
-todo = true
+title = "Clear the secondary task of the player"
+lua = '''
+Command.Register('clearpedsecondarytas', function(player, args)
+    if not player then return end
+    player.Native.Task.CLEAR_PED_SECONDARY_TASK(player)
+end)
+'''
 
 [["ref:native/CLEAR_SEQUENCE_TASK"]]
-title = "Clear sequence task, from a server script"
-todo = true
+title = "Clear a task sequence"
+lua = '''
+Command.Register('clearsequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    print(sequence)
+    player.Native.Task.CLEAR_SEQUENCE_TASK(Native.Out('int'))
+end)
+'''
 
 [["ref:native/CLOSE_SEQUENCE_TASK"]]
-title = "Close sequence task, from a server script"
-todo = true
+title = "Close a task sequence"
+lua = '''
+Command.Register('closesequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    player.Native.Task.CLOSE_SEQUENCE_TASK(sequence)
+end)
+'''
 
 [["ref:native/CUFF_PED"]]
-title = "Cuff ped, from a server script"
-todo = true
+title = "Cuff the player"
+lua = '''
+Command.Register('cuffped', function(player, args)
+    if not player then return end
+    player.Native.Task.CUFF_PED(player)
+end)
+'''
 
 [["ref:native/GET_ACTIVE_VEHICLE_MISSION_TYPE"]]
-title = "Get active vehicle mission type, from a server script"
-todo = true
+title = "Print the mission type of the vehicle the player sits in"
+lua = '''
+Command.Register('getactivevehiclemiss', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_ACTIVE_VEHICLE_MISSION_TYPE(vehicle))
+end)
+'''
 
 [["ref:native/GET_IS_CARRIABLE_ENTITY"]]
-title = "Get is carriable entity, from a server script"
-todo = true
-
-[["ref:native/GET_IS_TASK_ACTIVE"]]
-title = "Get is task active, from a server script"
-todo = true
-
-[["ref:native/GET_IS_WAYPOINT_RECORDING_LOADED"]]
-title = "Get is waypoint recording loaded, from a server script"
-todo = true
+title = "Print whether the player is a carriable entity"
+lua = '''
+Command.Register('getiscarriableentity', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_IS_CARRIABLE_ENTITY(player))
+end)
+'''
 
 [["ref:native/GET_ITEM_INTERACTION_STATE"]]
-title = "Get item interaction state, from a server script"
-todo = true
-
-[["ref:native/GET_NAVMESH_ROUTE_DISTANCE_REMAINING"]]
-title = "Get navmesh route distance remaining, from a server script"
-todo = true
+title = "Print the item interaction state of the player"
+lua = '''
+Command.Register('getiteminteractionst', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_ITEM_INTERACTION_STATE(player))
+end)
+'''
 
 [["ref:native/GET_NAVMESH_ROUTE_RESULT"]]
-title = "Get navmesh route result, from a server script"
-todo = true
+title = "Print the navmesh route result of the player"
+lua = '''
+Command.Register('getnavmeshrouteresul', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_NAVMESH_ROUTE_RESULT(player))
+end)
+'''
 
 [["ref:native/GET_PED_DESIRED_MOVE_BLEND_RATIO"]]
-title = "Get ped desired move blend ratio, from a server script"
-todo = true
+title = "Print the desired move blend ratio of the player"
+lua = '''
+Command.Register('getpeddesiredmoveble', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_PED_DESIRED_MOVE_BLEND_RATIO(player))
+end)
+'''
 
 [["ref:native/GET_PED_WAYPOINT_PROGRESS"]]
-title = "Get ped waypoint progress, from a server script"
-todo = true
-
-[["ref:native/GET_SCRIPTED_COVER_POINT_COORDS"]]
-title = "Get scripted cover point coords, from a server script"
-todo = true
-
-[["ref:native/GET_SCRIPT_TASK_STATUS"]]
-title = "Get script task status, from a server script"
-todo = true
+title = "Print how far the player is along a waypoint recording"
+lua = '''
+Command.Register('getpedwaypointprogre', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_PED_WAYPOINT_PROGRESS(player))
+end)
+'''
 
 [["ref:native/GET_SEQUENCE_PROGRESS"]]
-title = "Get sequence progress, from a server script"
-todo = true
+title = "Print the sequence progress of the player"
+lua = '''
+Command.Register('getsequenceprogress', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.GET_SEQUENCE_PROGRESS(player))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_WAYPOINT_PROGRESS"]]
-title = "Get vehicle waypoint progress, from a server script"
-todo = true
+title = "Print the waypoint progress of the vehicle the player sits in"
+lua = '''
+Command.Register('getvehiclewaypointpr', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_PROGRESS(vehicle))
+end)
+'''
 
 [["ref:native/GET_VEHICLE_WAYPOINT_TARGET_POINT"]]
-title = "Get vehicle waypoint target point, from a server script"
-todo = true
-
-[["ref:native/GET_WAYPOINT_DISTANCE_ALONG_ROUTE"]]
-title = "Get waypoint distance along route, from a server script"
-todo = true
+title = "Print the waypoint target point of the vehicle the player sits in"
+lua = '''
+Command.Register('getvehiclewaypointta', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    print(player.Native.Await.Task.GET_VEHICLE_WAYPOINT_TARGET_POINT(vehicle))
+end)
+'''
 
 [["ref:native/IS_MOVE_BLEND_RATIO_RUNNING"]]
-title = "Is move blend ratio running, from a server script"
-todo = true
+title = "Print whether a move blend ratio of 2.0 is running"
+lua = '''
+Command.Register('ismoveblendratiorunn', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_RUNNING(2.0))
+end)
+'''
 
 [["ref:native/IS_MOVE_BLEND_RATIO_SPRINTING"]]
-title = "Is move blend ratio sprinting, from a server script"
-todo = true
+title = "Print whether a move blend ratio of 3.0 is sprinting"
+lua = '''
+Command.Register('ismoveblendratiospri', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_MOVE_BLEND_RATIO_SPRINTING(3.0))
+end)
+'''
 
 [["ref:native/IS_PED_ACTIVE_IN_SCENARIO"]]
-title = "Is ped active in scenario, from a server script"
-todo = true
+title = "Print whether the player is active in a scenario"
+lua = '''
+Command.Register('ispedactiveinscenari', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_ACTIVE_IN_SCENARIO(player, true))
+end)
+'''
 
 [["ref:native/IS_PED_BEING_ARRESTED"]]
-title = "Is ped being arrested, from a server script"
-todo = true
+title = "Print whether the player is being arrested"
+lua = '''
+Command.Register('ispedbeingarrested', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_BEING_ARRESTED(player))
+end)
+'''
 
 [["ref:native/IS_PED_CUFFED"]]
-title = "Is ped cuffed, from a server script"
-todo = true
+title = "Print whether the player is cuffed"
+lua = '''
+Command.Register('ispedcuffed', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_CUFFED(player))
+end)
+'''
 
 [["ref:native/IS_PED_GETTING_UP"]]
-title = "Is ped getting up, from a server script"
-todo = true
+title = "Print whether the player is getting up"
+lua = '''
+Command.Register('ispedgettingup', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_GETTING_UP(player))
+end)
+'''
 
 [["ref:native/IS_PED_IN_WRITHE"]]
-title = "Is ped in writhe, from a server script"
-todo = true
+title = "Print whether the player is in writhe"
+lua = '''
+Command.Register('ispedinwrithe', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_IN_WRITHE(player))
+end)
+'''
 
 [["ref:native/IS_PED_RUNNING"]]
-title = "Is ped running, from a server script"
-todo = true
+title = "Print whether the player is running"
+lua = '''
+Command.Register('ispedrunning', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_RUNNING(player))
+end)
+'''
 
 [["ref:native/IS_PED_SPRINTING"]]
-title = "Is ped sprinting, from a server script"
-todo = true
+title = "Print whether the player is sprinting"
+lua = '''
+Command.Register('ispedsprinting', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_SPRINTING(player))
+end)
+'''
 
 [["ref:native/IS_PED_STILL"]]
-title = "Is ped still, from a server script"
-todo = true
+title = "Print whether the player is standing still"
+lua = '''
+Command.Register('ispedstill', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_STILL(player))
+end)
+'''
 
 [["ref:native/IS_PED_STRAFING"]]
-title = "Is ped strafing, from a server script"
-todo = true
+title = "Print whether the player is strafing"
+lua = '''
+Command.Register('ispedstrafing', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_STRAFING(player))
+end)
+'''
 
 [["ref:native/IS_PED_WALKING"]]
-title = "Is ped walking, from a server script"
-todo = true
-
-[["ref:native/IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED"]]
-title = "Is waypoint playback going on for ped, from a server script"
-todo = true
+title = "Print whether the player is walking"
+lua = '''
+Command.Register('ispedwalking', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.IS_PED_WALKING(player))
+end)
+'''
 
 [["ref:native/MAKE_OBJECT_NOT_CARRIABLE"]]
-title = "Make object not carriable, from a server script"
-todo = true
+title = "Make the player no longer carriable"
+lua = '''
+Command.Register('makeobjectnotcarriab', function(player, args)
+    if not player then return end
+    player.Native.Task.MAKE_OBJECT_NOT_CARRIABLE(player)
+end)
+'''
 
 [["ref:native/OPEN_SEQUENCE_TASK"]]
-title = "Open sequence task, from a server script"
-todo = true
+title = "Open a task sequence"
+lua = '''
+Command.Register('opensequencetask', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    print(sequence)
+end)
+'''
 
 [["ref:native/PED_HAS_USE_SCENARIO_TASK"]]
-title = "Ped has use scenario task, from a server script"
-todo = true
-
-[["ref:native/REMOVE_COVER_POINT"]]
-title = "Remove cover point, from a server script"
-todo = true
-
-[["ref:native/REMOVE_WAYPOINT_RECORDING"]]
-title = "Remove waypoint recording, from a server script"
-todo = true
-
-[["ref:native/REQUEST_WAYPOINT_RECORDING"]]
-title = "Request waypoint recording, from a server script"
-todo = true
+title = "Print whether the player has a use scenario task"
+lua = '''
+Command.Register('pedhasusescenariotas', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Task.PED_HAS_USE_SCENARIO_TASK(player))
+end)
+'''
 
 [["ref:native/SET_DRIVE_TASK_CRUISE_SPEED"]]
-title = "Set drive task cruise speed, from a server script"
-todo = true
-
-[["ref:native/SET_DRIVE_TASK_DRIVING_STYLE"]]
-title = "Set drive task driving style, from a server script"
-todo = true
+title = "Set the drive task cruise speed of the player to 20.0"
+lua = '''
+Command.Register('setdrivetaskcruisesp', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_DRIVE_TASK_CRUISE_SPEED(player, 20.0)
+end)
+'''
 
 [["ref:native/SET_DRIVE_TASK_MAX_CRUISE_SPEED"]]
-title = "Set drive task max cruise speed, from a server script"
-todo = true
+title = "Set the drive task max cruise speed of the player to 30.0"
+lua = '''
+Command.Register('setdrivetaskmaxcruis', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_DRIVE_TASK_MAX_CRUISE_SPEED(player, 30.0)
+end)
+'''
 
 [["ref:native/SET_MOUNTED_WEAPON_TARGET"]]
-title = "Set mounted weapon target, from a server script"
-todo = true
+title = "Aim the mounted weapon of the player at a position"
+lua = '''
+Command.Register('setmountedweapontarg', function(player, args)
+    if not player then return end
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    player.Native.Task.SET_MOUNTED_WEAPON_TARGET(player, nil, vehicle, Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
 
 [["ref:native/SET_PED_DESIRED_MOVE_BLEND_RATIO"]]
-title = "Set ped desired move blend ratio, from a server script"
-todo = true
+title = "Make the player walk by setting the move blend ratio to 1.0"
+lua = '''
+Command.Register('setpeddesiredmoveble', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_PED_DESIRED_MOVE_BLEND_RATIO(player, 1.0)
+end)
+'''
 
 [["ref:native/SET_SEQUENCE_TO_REPEAT"]]
-title = "Set sequence to repeat, from a server script"
-todo = true
-
-[["ref:native/SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG"]]
-title = "Set task vehicle chase behavior flag, from a server script"
-todo = true
+title = "Make a task sequence repeat"
+lua = '''
+Command.Register('setsequencetorepeat', function(player, args)
+    if not player then return end
+    local sequence = player.Native.Await.Task.OPEN_SEQUENCE_TASK(Native.Out('int'))
+    player.Native.Task.SET_SEQUENCE_TO_REPEAT(sequence, true)
+end)
+'''
 
 [["ref:native/SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE"]]
-title = "Set task vehicle chase ideal pursuit distance, from a server script"
-todo = true
+title = "Set the ideal pursuit distance of the player to 10.0"
+lua = '''
+Command.Register('settaskvehiclechasei', function(player, args)
+    if not player then return end
+    player.Native.Task.SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE(player, 10.0)
+end)
+'''
 
 [["ref:native/STOP_ANIM_PLAYBACK"]]
-title = "Stop anim playback, from a server script"
-todo = true
-
-[["ref:native/STOP_ANIM_TASK"]]
-title = "Stop anim task, from a server script"
-todo = true
+title = "Stop the animation playback of the player"
+lua = '''
+Command.Register('stopanimplayback', function(player, args)
+    if not player then return end
+    player.Native.Task.STOP_ANIM_PLAYBACK(player, 0, false)
+end)
+'''
 
 [["ref:native/TASK_ACHIEVE_HEADING"]]
-title = "Task achieve heading, from a server script"
-todo = true
+title = "Turn the player to face heading 90.0"
+lua = '''
+Command.Register('taskachieveheading', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)
+end)
+'''
 
 [["ref:native/TASK_ARREST_PED"]]
-title = "Task arrest ped, from a server script"
-todo = true
-
-[["ref:native/TASK_BOAT_MISSION"]]
-title = "Task boat mission, from a server script"
-todo = true
-
-[["ref:native/TASK_CARRIABLE"]]
-title = "Task carriable, from a server script"
-todo = true
+title = "Make the player arrest another player named in the command"
+lua = '''
+Command.Register('taskarrestped', function(player, args)
+    if not player then return end
+    local target = Player.Get(args[1])
+    if not target then return end
+    player.Native.Task.TASK_ARREST_PED(player, target)
+end)
+'''
 
 [["ref:native/TASK_CLEAR_DEFENSIVE_AREA"]]
-title = "Task clear defensive area, from a server script"
-todo = true
+title = "Clear the defensive area of the player"
+lua = '''
+Command.Register('taskcleardefensivear', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLEAR_DEFENSIVE_AREA(player)
+end)
+'''
 
 [["ref:native/TASK_CLEAR_LOOK_AT"]]
-title = "Task clear look at, from a server script"
-todo = true
+title = "Stop the player looking at anything"
+lua = '''
+Command.Register('taskclearlookat', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLEAR_LOOK_AT(player)
+end)
+'''
 
 [["ref:native/TASK_CLIMB"]]
-title = "Task climb, from a server script"
-todo = true
-
-[["ref:native/TASK_DRIVE_BY"]]
-title = "Task drive by, from a server script"
-todo = true
+title = "Make the player climb"
+lua = '''
+Command.Register('taskclimb', function(player, args)
+    if not player then return end
+    player.Native.Task.TASK_CLIMB(player, false)
+end)
+'''

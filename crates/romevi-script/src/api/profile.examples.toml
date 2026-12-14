@@ -11,3 +11,12 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:method/Player:GetProfile"]]
+title = "Print the username a player shares with the server"
+lua = '''
+Player.OnJoining(function(player)
+    local profile = player:GetProfile({ 'username' }):Await()
+    print(player.Name, profile.shared.username or 'not shared')
+end)
+'''

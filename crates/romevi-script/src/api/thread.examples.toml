@@ -11,3 +11,34 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Thread"]]
+title = "Count to three, one second apart"
+lua = '''
+Thread.Create(function()
+    for i = 1, 3 do
+        print(i)
+        Thread.Wait(1000)
+    end
+end)
+'''
+
+[["ref:function/Thread.Create"]]
+title = "Start a thread with an argument"
+lua = '''
+Thread.Create(function(name)
+    Thread.Wait(500)
+    print('Hello,', name)
+end, 'world')
+'''
+
+[["ref:function/Thread.Wait"]]
+title = "Print a line every second after a command"
+lua = '''
+Command.Register('count', function()
+    for i = 1, 3 do
+        print('Second', i)
+        Thread.Wait(1000)
+    end
+end)
+'''

@@ -11,3 +11,253 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Vector2"]]
+title = "Add two 2D vectors"
+lua = '''
+local sum = Vector2(1.0, 2.0) + Vector2(3.0, 4.0)
+local result = sum
+print('Result:', result)
+'''
+
+[["ref:method/Vector2:Length"]]
+title = "Print the length of a 2D vector"
+lua = '''
+local vector = Vector2(3.0, 4.0)
+local result = vector:Length()
+print('Result:', result)
+'''
+
+[["ref:method/Vector2:Normalized"]]
+title = "Print a 2D vector with length 1"
+lua = '''
+local vector = Vector2(3.0, 4.0)
+local result = vector:Normalized()
+print('Result:', result)
+'''
+
+[["ref:method/Vector2:Distance"]]
+title = "Print the distance between two 2D points"
+lua = '''
+local distance = Vector2(0.0, 0.0):Distance(Vector2(3.0, 4.0))
+local result = distance
+print('Result:', result)
+'''
+
+[["ref:method/Vector2:Dot"]]
+title = "Print the dot product of two 2D vectors"
+lua = '''
+local dot = Vector2(1.0, 0.0):Dot(Vector2(0.0, 1.0))
+local result = dot
+print('Result:', result)
+'''
+
+[["ref:method/Vector2:Unpack"]]
+title = "Read the two numbers of a 2D vector"
+lua = '''
+local x, y = Vector2(1.5, 2.5):Unpack()
+local result = x, y
+print('Result:', result)
+'''
+
+[["ref:property/Vector2.x"]]
+title = "Print the x of a 2D vector"
+lua = '''
+local vector = Vector2(1.5, 2.5)
+local result = vector.x
+print('Result:', result)
+'''
+
+[["ref:property/Vector2.y"]]
+title = "Print the y of a 2D vector"
+lua = '''
+local vector = Vector2(1.5, 2.5)
+local result = vector.y
+print('Result:', result)
+'''
+
+[["ref:class/Vector3"]]
+title = "Move a player's position up by two meters"
+lua = '''
+Command.Register('up', function(player)
+    if not player then return end
+    player:SetPosition(player:GetPosition() + Vector3(0.0, 0.0, 2.0))
+end)
+'''
+
+[["ref:method/Vector3:Length"]]
+title = "Print the length of a 3D vector"
+lua = '''
+local vector = Vector3(1.0, 2.0, 2.0)
+local result = vector:Length()
+print('Result:', result)
+'''
+
+[["ref:method/Vector3:Normalized"]]
+title = "Print a 3D vector with length 1"
+lua = '''
+local vector = Vector3(0.0, 0.0, 5.0)
+local result = vector:Normalized()
+print('Result:', result)
+'''
+
+[["ref:method/Vector3:Distance"]]
+title = "Print how far a player is from a point"
+lua = '''
+Player.OnSpawned(function(player)
+    local point = Vector3(-990.0, -2700.0, 20.0)
+    print(player:GetPosition():Distance(point))
+end)
+'''
+
+[["ref:method/Vector3:Dot"]]
+title = "Print the dot product of two 3D vectors"
+lua = '''
+local dot = Vector3(1.0, 0.0, 0.0):Dot(Vector3(0.0, 1.0, 0.0))
+local result = dot
+print('Result:', result)
+'''
+
+[["ref:method/Vector3:Cross"]]
+title = "Print the cross product of two 3D vectors"
+lua = '''
+local cross = Vector3(1.0, 0.0, 0.0):Cross(Vector3(0.0, 1.0, 0.0))
+local result = cross
+print('Result:', result)
+'''
+
+[["ref:method/Vector3:ToVector2"]]
+title = "Drop the height of a 3D vector"
+lua = '''
+local flat = Vector3(1.0, 2.0, 3.0):ToVector2()
+local result = flat
+print('Result:', result)
+'''
+
+[["ref:method/Vector3:Unpack"]]
+title = "Read the three numbers of a 3D vector"
+lua = '''
+local x, y, z = Vector3(1.0, 2.0, 3.0):Unpack()
+local result = x, y, z
+print('Result:', result)
+'''
+
+[["ref:property/Vector3.x"]]
+title = "Print the x of a 3D vector"
+lua = '''
+local vector = Vector3(1.0, 2.0, 3.0)
+local result = vector.x
+print('Result:', result)
+'''
+
+[["ref:property/Vector3.y"]]
+title = "Print the y of a 3D vector"
+lua = '''
+local vector = Vector3(1.0, 2.0, 3.0)
+local result = vector.y
+print('Result:', result)
+'''
+
+[["ref:property/Vector3.z"]]
+title = "Print the z of a 3D vector"
+lua = '''
+local vector = Vector3(1.0, 2.0, 3.0)
+local result = vector.z
+print('Result:', result)
+'''
+
+[["ref:class/Vector4"]]
+title = "Make a position with a heading"
+lua = '''
+local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+local result = spot, spot.w
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:Length"]]
+title = "Print the length of a 4D vector"
+lua = '''
+local vector = Vector4(1.0, 2.0, 2.0, 4.0)
+local result = vector:Length()
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:Normalized"]]
+title = "Print a 4D vector with length 1"
+lua = '''
+local vector = Vector4(0.0, 0.0, 0.0, 5.0)
+local result = vector:Normalized()
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:Distance"]]
+title = "Print the distance between two 4D points"
+lua = '''
+local distance = Vector4(0.0, 0.0, 0.0, 0.0):Distance(Vector4(1.0, 2.0, 2.0, 0.0))
+local result = distance
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:Dot"]]
+title = "Print the dot product of two 4D vectors"
+lua = '''
+local dot = Vector4(1.0, 0.0, 0.0, 0.0):Dot(Vector4(1.0, 5.0, 0.0, 0.0))
+local result = dot
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:ToVector2"]]
+title = "Take the first two numbers of a 4D vector"
+lua = '''
+local flat = Vector4(1.0, 2.0, 3.0, 4.0):ToVector2()
+local result = flat
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:ToVector3"]]
+title = "Take the position out of a position with a heading"
+lua = '''
+local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+local result = spot:ToVector3()
+print('Result:', result)
+'''
+
+[["ref:method/Vector4:Unpack"]]
+title = "Read the four numbers of a 4D vector"
+lua = '''
+local x, y, z, w = Vector4(1.0, 2.0, 3.0, 4.0):Unpack()
+local result = x, y, z, w
+print('Result:', result)
+'''
+
+[["ref:property/Vector4.x"]]
+title = "Print the x of a 4D vector"
+lua = '''
+local vector = Vector4(1.0, 2.0, 3.0, 4.0)
+local result = vector.x
+print('Result:', result)
+'''
+
+[["ref:property/Vector4.y"]]
+title = "Print the y of a 4D vector"
+lua = '''
+local vector = Vector4(1.0, 2.0, 3.0, 4.0)
+local result = vector.y
+print('Result:', result)
+'''
+
+[["ref:property/Vector4.z"]]
+title = "Print the z of a 4D vector"
+lua = '''
+local vector = Vector4(1.0, 2.0, 3.0, 4.0)
+local result = vector.z
+print('Result:', result)
+'''
+
+[["ref:property/Vector4.w"]]
+title = "Print the heading of a position with a heading"
+lua = '''
+local spot = Vector4(-990.0, -2700.0, 20.0, 90.0)
+local result = spot.w
+print('Result:', result)
+'''

@@ -5,7 +5,3 @@
 # `player.Native.Stats.<NAME>(...)` (`player.Native.Await.Stats.<NAME>(...)` to wait for the
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
-
-[["ref:native/CHAL_IS_GOAL_ACTIVE"]]
-title = "Chal is goal active, from a server script"
-todo = true

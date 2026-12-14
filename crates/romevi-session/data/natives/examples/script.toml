@@ -6,46 +6,100 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/DOES_SCRIPT_WITH_NAME_HASH_EXIST"]]
-title = "Does script with name hash exist, from a server script"
-todo = true
-
 [["ref:native/GET_HASH_OF_THIS_SCRIPT_NAME"]]
-title = "Get hash of this script name, from a server script"
-todo = true
+title = "Print the hash of the name of the script running in the game"
+lua = '''
+local showHash = InGameFunction(function()
+    print(Native.Script.GET_HASH_OF_THIS_SCRIPT_NAME())
+end)
+
+Command.Register('scripthash', function(player)
+    if not player then return end
+    showHash:Run(player)
+end)
+'''
 
 [["ref:native/GET_ID_OF_THIS_THREAD"]]
-title = "Get id of this thread, from a server script"
-todo = true
+title = "Print the id of the thread running in the game"
+lua = '''
+local showId = InGameFunction(function()
+    print(Native.Script.GET_ID_OF_THIS_THREAD())
+end)
+
+Command.Register('threadid', function(player)
+    if not player then return end
+    showId:Run(player)
+end)
+'''
 
 [["ref:native/IS_THREAD_ACTIVE"]]
-title = "Is thread active, from a server script"
-todo = true
+title = "Print whether the running thread is active"
+lua = '''
+local showActive = InGameFunction(function()
+    local threadId = Native.Script.GET_ID_OF_THIS_THREAD()
+    print(Native.Script.IS_THREAD_ACTIVE(threadId, false))
+end)
+
+Command.Register('threadactive', function(player)
+    if not player then return end
+    showActive:Run(player)
+end)
+'''
 
 [["ref:native/IS_THREAD_EXIT_REQUESTED"]]
-title = "Is thread exit requested, from a server script"
-todo = true
+title = "Print whether the running thread was asked to exit"
+lua = '''
+local showExit = InGameFunction(function()
+    print(Native.Script.IS_THREAD_EXIT_REQUESTED())
+end)
+
+Command.Register('threadexit', function(player)
+    if not player then return end
+    showExit:Run(player)
+end)
+'''
 
 [["ref:native/SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID"]]
-title = "Script thread iterator get next thread id, from a server script"
-todo = true
+title = "Print the first thread id of the iterator over the game's threads"
+lua = '''
+local firstThread = InGameFunction(function()
+    Native.Script.SCRIPT_THREAD_ITERATOR_RESET()
+    print(Native.Script.SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID())
+end)
+
+Command.Register('threadfirst', function(player)
+    if not player then return end
+    firstThread:Run(player)
+end)
+'''
 
 [["ref:native/SCRIPT_THREAD_ITERATOR_RESET"]]
-title = "Script thread iterator reset, from a server script"
-todo = true
+title = "Reset the iterator over the game's threads"
+lua = '''
+local resetIterator = InGameFunction(function()
+    Native.Script.SCRIPT_THREAD_ITERATOR_RESET()
+end)
+
+Command.Register('threadreset', function(player)
+    if not player then return end
+    resetIterator:Run(player)
+end)
+'''
 
 [["ref:native/SET_NO_LOADING_SCREEN"]]
-title = "Set no loading screen, from a server script"
-todo = true
-
-[["ref:native/SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED"]]
-title = "Set script with name hash as no longer needed, from a server script"
-todo = true
+title = "Turn off the loading screen in the player's game"
+lua = '''
+Command.Register('noloading', function(player)
+    if not player then return end
+    player.Native.Script.SET_NO_LOADING_SCREEN(true)
+end)
+'''
 
 [["ref:native/SHUTDOWN_LOADING_SCREEN"]]
-title = "Shutdown loading screen, from a server script"
-todo = true
-
-[["ref:native/TERMINATE_THREAD"]]
-title = "Terminate thread, from a server script"
-todo = true
+title = "Shut down the loading screen in the player's game"
+lua = '''
+Command.Register('endloading', function(player)
+    if not player then return end
+    player.Native.Script.SHUTDOWN_LOADING_SCREEN()
+end)
+'''

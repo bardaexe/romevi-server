@@ -11,3 +11,21 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:global/print"]]
+title = "Print a table as JSON"
+lua = '''
+Command.Register('show', function()
+    local data = { name = 'Ann', score = 3 }
+    print('Data:', Json.Encode(data))
+end)
+'''
+
+[["ref:global/require"]]
+title = "Run another script of the resource and use what it returns"
+lua = '''
+Command.Register('load', function()
+    local util = require('lib.util')
+    print(util)
+end)
+'''

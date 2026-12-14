@@ -11,3 +11,35 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Event"]]
+title = "Hear an event and raise it after a second"
+lua = '''
+Event.On('bank:paid', function(amount)
+    print('Paid', amount)
+end)
+
+Timer.After(1000, function()
+    Event.Emit('bank:paid', 50)
+end)
+'''
+
+[["ref:function/Event.On"]]
+title = "Print what each welcome event carries"
+lua = '''
+Event.On('shop:welcome', function(name)
+    print('Welcome to the shop,', name)
+end)
+'''
+
+[["ref:function/Event.Emit"]]
+title = "Raise an event when a player spawns"
+lua = '''
+Event.On('shop:welcome', function(name)
+    print('Welcome,', name)
+end)
+
+Player.OnSpawned(function(player)
+    Event.Emit('shop:welcome', player.Name)
+end)
+'''

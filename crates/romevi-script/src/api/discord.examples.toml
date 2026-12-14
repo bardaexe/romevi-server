@@ -11,3 +11,45 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Discord"]]
+title = "Show a presence on every player's Discord profile"
+lua = '''
+Discord.SetDefaultPresence({
+    details = 'Driving around',
+    state = 'Having fun',
+})
+'''
+
+[["ref:function/Discord.SetPresence"]]
+title = "Show each spawned player's name on their Discord profile"
+lua = '''
+Player.OnSpawned(function(player)
+    Discord.SetPresence(player, { details = 'Playing as ' .. player.Name })
+end)
+'''
+
+[["ref:function/Discord.SetDefaultPresence"]]
+title = "Set one presence for everyone"
+lua = '''
+Command.Register('presence', function()
+    Discord.SetDefaultPresence({ details = 'Event night', state = 'Join us' })
+end)
+'''
+
+[["ref:function/Discord.ClearPresence"]]
+title = "Clear a player's presence when they ask"
+lua = '''
+Command.Register('clearpresence', function(player)
+    if not player then return end
+    Discord.ClearPresence(player)
+end)
+'''
+
+[["ref:function/Discord.ClearDefaultPresence"]]
+title = "Clear the presence set for everyone"
+lua = '''
+Command.Register('clearall', function()
+    Discord.ClearDefaultPresence()
+end)
+'''

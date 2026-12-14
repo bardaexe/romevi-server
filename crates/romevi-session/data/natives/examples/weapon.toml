@@ -7,93 +7,187 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/CLEAR_PED_LAST_WEAPON_DAMAGE"]]
-title = "Clear ped last weapon damage, from a server script"
-todo = true
+title = "Clear the last weapon damage of the player's ped"
+lua = '''
+Command.Register('clearlastdamage', function(player)
+    if not player then return end
+    player.Native.Weapon.CLEAR_PED_LAST_WEAPON_DAMAGE(player)
+end)
+'''
 
 [["ref:native/GET_CURRENT_PED_VEHICLE_WEAPON"]]
-title = "Get current ped vehicle weapon, from a server script"
-todo = true
+title = "Print the vehicle weapon the player's ped holds"
+lua = '''
+Command.Register('vehicleweapon', function(player)
+    if not player then return end
+    local ok, weapon = player.Native.Await.Weapon.GET_CURRENT_PED_VEHICLE_WEAPON(player, Native.Out('int'))
+    print(ok, weapon)
+end)
+'''
 
 [["ref:native/GET_MAX_AMMO"]]
-title = "Get max ammo, from a server script"
-todo = true
+title = "Print the most ammo the player's ped can carry for a weapon"
+lua = '''
+Command.Register('maxammo', function(player)
+    if not player then return end
+    local ok, ammo = player.Native.Await.Weapon.GET_MAX_AMMO(player, Native.Out('int'), 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(ok, ammo)
+end)
+'''
 
 [["ref:native/GET_MAX_AMMO_IN_CLIP"]]
-title = "Get max ammo in clip, from a server script"
-todo = true
+title = "Print the size of a weapon's clip"
+lua = '''
+Command.Register('clipsize', function(player)
+    if not player then return end
+    local size = player.Native.Await.Weapon.GET_MAX_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(size)
+end)
+'''
 
 [["ref:native/GET_WEAPONTYPE_GROUP"]]
-title = "Get weapontype group, from a server script"
-todo = true
+title = "Print the group of a weapon"
+lua = '''
+Command.Register('typegroup', function(player)
+    if not player then return end
+    local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(group)
+end)
+'''
 
 [["ref:native/GET_WEAPON_OBJECT_FROM_PED"]]
-title = "Get weapon object from ped, from a server script"
-todo = true
-
-[["ref:native/IS_PED_ARMED"]]
-title = "Is ped armed, from a server script"
-todo = true
+title = "Print the object of the weapon in the player's hands"
+lua = '''
+Command.Register('handobject', function(player)
+    if not player then return end
+    local object = player.Native.Await.Weapon.GET_WEAPON_OBJECT_FROM_PED(player)
+    print(object)
+end)
+'''
 
 [["ref:native/IS_PED_CARRYING_WEAPON"]]
-title = "Is ped carrying weapon, from a server script"
-todo = true
+title = "Print whether the player's ped carries a weapon"
+lua = '''
+Command.Register('carrying', function(player)
+    if not player then return end
+    local carrying = player.Native.Await.Weapon.IS_PED_CARRYING_WEAPON(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(carrying)
+end)
+'''
 
 [["ref:native/IS_PED_WEAPON_READY_TO_SHOOT"]]
-title = "Is ped weapon ready to shoot, from a server script"
-todo = true
+title = "Print whether the player's weapon is ready to shoot"
+lua = '''
+Command.Register('ready', function(player)
+    if not player then return end
+    local ready = player.Native.Await.Weapon.IS_PED_WEAPON_READY_TO_SHOOT(player)
+    print(ready)
+end)
+'''
 
 [["ref:native/IS_WEAPON_A_GUN"]]
-title = "Is weapon a gun, from a server script"
-todo = true
+title = "Print whether a weapon is a gun"
+lua = '''
+Command.Register('isweaponagun', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_A_GUN('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_MELEE_WEAPON"]]
-title = "Is weapon melee weapon, from a server script"
-todo = true
+title = "Print whether a weapon is a melee weapon"
+lua = '''
+Command.Register('isweaponmeleeweapon', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_MELEE_WEAPON('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_PISTOL"]]
-title = "Is weapon pistol, from a server script"
-todo = true
+title = "Print whether a weapon is a pistol"
+lua = '''
+Command.Register('isweaponpistol', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_PISTOL('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_REVOLVER"]]
-title = "Is weapon revolver, from a server script"
-todo = true
+title = "Print whether a weapon is a revolver"
+lua = '''
+Command.Register('isweaponrevolver', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_REVOLVER('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_RIFLE"]]
-title = "Is weapon rifle, from a server script"
-todo = true
+title = "Print whether a weapon is a rifle"
+lua = '''
+Command.Register('isweaponrifle', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_RIFLE('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_SHOTGUN"]]
-title = "Is weapon shotgun, from a server script"
-todo = true
+title = "Print whether a weapon is a shotgun"
+lua = '''
+Command.Register('isweaponshotgun', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_SHOTGUN('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/IS_WEAPON_VALID"]]
-title = "Is weapon valid, from a server script"
-todo = true
+title = "Print whether a weapon is a valid weapon"
+lua = '''
+Command.Register('isweaponvalid', function(player)
+    if not player then return end
+    local answer = player.Native.Await.Weapon.IS_WEAPON_VALID('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print(answer)
+end)
+'''
 
 [["ref:native/MAKE_PED_RELOAD"]]
-title = "Make ped reload, from a server script"
-todo = true
+title = "Make the player's ped reload"
+lua = '''
+Command.Register('reload', function(player)
+    if not player then return end
+    player.Native.Weapon.MAKE_PED_RELOAD(player)
+end)
+'''
 
 [["ref:native/SET_ALLOW_ANY_WEAPON_DROP"]]
-title = "Set allow any weapon drop, from a server script"
-todo = true
+title = "Let the player's ped drop any weapon"
+lua = '''
+Command.Register('dropany', function(player)
+    if not player then return end
+    player.Native.Weapon.SET_ALLOW_ANY_WEAPON_DROP(player, true)
+end)
+'''
 
 [["ref:native/SET_AMMO_IN_CLIP"]]
-title = "Set ammo in clip, from a server script"
-todo = true
-
-[["ref:native/SET_CURRENT_PED_VEHICLE_WEAPON"]]
-title = "Set current ped vehicle weapon, from a server script"
-todo = true
+title = "Fill the player's clip with 12 rounds"
+lua = '''
+Command.Register('fillclip', function(player)
+    if not player then return end
+    player.Native.Weapon.SET_AMMO_IN_CLIP(player, 'WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 12)
+end)
+'''
 
 [["ref:native/_GET_PED_CURRENT_HELD_WEAPON"]]
-title = "Get ped current held weapon, from a server script"
-todo = true
-
-[["ref:native/_GIVE_WEAPON_COLLECTION_TO_PED"]]
-title = "Give weapon collection to ped, from a server script"
-todo = true
-
-[["ref:native/_REMOVE_WEAPON_FROM_PED_BY_GUID"]]
-title = "Remove weapon from ped by guid, from a server script"
-todo = true
+title = "Print the weapon the player's ped holds"
+lua = '''
+Command.Register('held', function(player)
+    if not player then return end
+    local weapon = player.Native.Await.Weapon._GET_PED_CURRENT_HELD_WEAPON(player)
+    print(weapon)
+end)
+'''

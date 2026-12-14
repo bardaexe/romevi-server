@@ -1,4 +1,4 @@
-# Examples of the entries promise.api.toml describes, keyed by id: `ref:class/<Class>`,
+# Examples of the entries pending.api.toml describes, keyed by id: `ref:class/<Class>`,
 # `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
 # `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
 # `title` and the `lua` of a server script (and for a page example the page's JavaScript,
@@ -11,3 +11,110 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Promise"]]
+title = "Make a promise, settle it later and wait for it"
+lua = '''
+Command.Register('later', function()
+    local pending = Promise.New()
+    Timer.After(500, function() pending:Resolve('done') end)
+    print(pending:Await())
+end)
+'''
+
+[["ref:function/Promise.New"]]
+title = "Make a promise whose executor resolves it"
+lua = '''
+Command.Register('make', function()
+    local pending = Promise.New(function(resolve)
+        resolve('ready')
+    end)
+    print(pending:Await())
+end)
+'''
+
+[["ref:function/Promise.All"]]
+title = "Wait for two promises at once"
+lua = '''
+Command.Register('both', function()
+    local first = Promise.New(function(resolve) resolve(1) end)
+    local second = Promise.New(function(resolve) resolve(2) end)
+    local results = Promise.All({ first, second }):Await()
+    print(results[1], results[2])
+end)
+'''
+
+[["ref:function/Promise.First"]]
+title = "Take the answer of whichever promise settles first"
+lua = '''
+Command.Register('race', function()
+    local slow = Promise.New()
+    local fast = Promise.New()
+    Timer.After(1000, function() slow:Resolve('slow') end)
+    Timer.After(100, function() fast:Resolve('fast') end)
+    print(Promise.First({ slow, fast }):Await())
+end)
+'''
+
+[["ref:function/Promise.Map"]]
+title = "Double each number through a promise"
+lua = '''
+Command.Register('double', function()
+    local results = Promise.Map({ 1, 2, 3 }, function(item)
+        return item * 2
+    end):Await()
+    print(results[1], results[2], results[3])
+end)
+'''
+
+[["ref:method/Promise:Resolve"]]
+title = "Resolve a promise from a timer"
+lua = '''
+Command.Register('resolve', function()
+    local pending = Promise.New()
+    Timer.After(500, function() pending:Resolve('hello') end)
+    print(pending:Await())
+end)
+'''
+
+[["ref:method/Promise:Reject"]]
+title = "Reject a promise and catch the reason"
+lua = '''
+Command.Register('reject', function()
+    local pending = Promise.New()
+    pending:Reject('no luck')
+    local ok, reason = pcall(function() return pending:Await() end)
+    print(ok, reason)
+end)
+'''
+
+[["ref:method/Promise:Then"]]
+title = "Print the value of a promise when it arrives"
+lua = '''
+Command.Register('then', function()
+    local pending = Promise.New()
+    pending:Then(function(value) print('Got', value) end)
+    pending:Resolve(42)
+end)
+'''
+
+[["ref:method/Promise:Await"]]
+title = "Wait in a command for a promise to resolve"
+lua = '''
+Command.Register('wait', function()
+    local pending = Promise.New()
+    Timer.After(500, function() pending:Resolve('ok') end)
+    print('Answer:', pending:Await())
+end)
+'''
+
+[["ref:method/Promise:GetState"]]
+title = "Print a promise's state before and after it settles"
+lua = '''
+Command.Register('state', function()
+    local pending = Promise.New()
+    print(pending:GetState())
+    pending:Resolve(1)
+    print(pending:GetState())
+end)
+'''

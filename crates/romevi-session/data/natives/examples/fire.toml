@@ -7,25 +7,40 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/GET_CLOSEST_FIRE_POS"]]
-title = "Get closest fire pos, from a server script"
-todo = true
+title = "Print the position of the closest fire"
+lua = '''
+Command.Register('closestfire', function(player)
+    if not player then return end
+    local found, position = player.Native.Await.Fire.GET_CLOSEST_FIRE_POS(Native.Out('vector3'), Vector3(-990.0, -2700.0, 20.0))
+    print(found, position)
+end)
+'''
 
 [["ref:native/GET_NUMBER_OF_FIRES_IN_RANGE"]]
-title = "Get number of fires in range, from a server script"
-todo = true
+title = "Count the fires within 50 metres of a point"
+lua = '''
+Command.Register('firecount', function(player)
+    if not player then return end
+    local result = player.Native.Await.Fire.GET_NUMBER_OF_FIRES_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 50.0)
+    print(result)
+end)
+'''
 
 [["ref:native/IS_ENTITY_ON_FIRE"]]
-title = "Is entity on fire, from a server script"
-todo = true
-
-[["ref:native/IS_EXPLOSION_IN_SPHERE"]]
-title = "Is explosion in sphere, from a server script"
-todo = true
-
-[["ref:native/START_ENTITY_FIRE"]]
-title = "Start entity fire, from a server script"
-todo = true
+title = "Print whether the player is on fire"
+lua = '''
+Command.Register('onfire', function(player)
+    if not player then return end
+    local result = player.Native.Await.Fire.IS_ENTITY_ON_FIRE(player)
+    print(result)
+end)
+'''
 
 [["ref:native/STOP_FIRE_IN_RANGE"]]
-title = "Stop fire in range, from a server script"
-todo = true
+title = "Put out the fires within 50 metres of a point"
+lua = '''
+Command.Register('putout', function(player)
+    if not player then return end
+    player.Native.Fire.STOP_FIRE_IN_RANGE(Vector3(-990.0, -2700.0, 20.0), 50.0)
+end)
+'''

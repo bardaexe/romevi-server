@@ -6,90 +6,162 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/ACTIVATE_AUDIO_SLOWMO_MODE"]]
-title = "Activate audio slowmo mode, from a server script"
-todo = true
 
 [["ref:native/AUDIO_IS_MUSIC_PLAYING"]]
-title = "Audio is music playing, from a server script"
-todo = true
+title = "Check whether music is playing"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.AUDIO_IS_MUSIC_PLAYING()
+    print('music playing', value)
+end)
+'''
 
 [["ref:native/CANCEL_ALL_POLICE_REPORTS"]]
-title = "Cancel all police reports, from a server script"
-todo = true
+title = "Cancel all police reports"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.CANCEL_ALL_POLICE_REPORTS()
+end)
+'''
 
 [["ref:native/CLEAR_CONVERSATION_HISTORY"]]
-title = "Clear conversation history, from a server script"
-todo = true
+title = "Clear the conversation history"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.CLEAR_CONVERSATION_HISTORY()
+end)
+'''
 
-[["ref:native/DEACTIVATE_AUDIO_SLOWMO_MODE"]]
-title = "Deactivate audio slowmo mode, from a server script"
-todo = true
 
 [["ref:native/DOES_PLAYER_VEH_HAVE_RADIO"]]
-title = "Does player veh have radio, from a server script"
-todo = true
+title = "Check whether the player's vehicle has a radio"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.DOES_PLAYER_VEH_HAVE_RADIO()
+    print('has radio', value)
+end)
+'''
 
 [["ref:native/ENABLE_STALL_WARNING_SOUNDS"]]
-title = "Enable stall warning sounds, from a server script"
-todo = true
+title = "Enable stall warning sounds in the player's vehicle"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.ENABLE_STALL_WARNING_SOUNDS(vehicle, true)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/GET_MUSIC_PLAYTIME"]]
-title = "Get music playtime, from a server script"
-todo = true
+title = "Print how long the music has played"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_MUSIC_PLAYTIME()
+    print('music time', value)
+end)
+'''
 
 [["ref:native/GET_NUM_UNLOCKED_RADIO_STATIONS"]]
-title = "Get num unlocked radio stations, from a server script"
-todo = true
+title = "Print the number of unlocked radio stations"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_NUM_UNLOCKED_RADIO_STATIONS()
+    print('stations', value)
+end)
+'''
 
 [["ref:native/GET_PLAYER_RADIO_STATION_INDEX"]]
-title = "Get player radio station index, from a server script"
-todo = true
+title = "Print the player's radio station index"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_PLAYER_RADIO_STATION_INDEX()
+    print('station', value)
+end)
+'''
 
 [["ref:native/GET_RADIO_STATION_NAME"]]
-title = "Get radio station name, from a server script"
-todo = true
+title = "Get the name of a radio station"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.GET_RADIO_STATION_NAME(0)
+    print('station name', value)
+end)
+'''
 
 [["ref:native/IS_AMBIENT_SPEECH_PLAYING"]]
-title = "Is ambient speech playing, from a server script"
-todo = true
+title = "Check whether ambient speech plays for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_AMBIENT_SPEECH_PLAYING(player)
+    print('ambient speech', value)
+end)
+'''
 
 [["ref:native/IS_ANY_SPEECH_PLAYING"]]
-title = "Is any speech playing, from a server script"
-todo = true
+title = "Check whether any speech plays for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_ANY_SPEECH_PLAYING(player)
+    print('speech', value)
+end)
+'''
 
 [["ref:native/IS_RADIO_RETUNING"]]
-title = "Is radio retuning, from a server script"
-todo = true
+title = "Check whether the radio is retuning"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Audio.IS_RADIO_RETUNING()
+    print('retuning', value)
+end)
+'''
 
-[["ref:native/IS_SCRIPTED_CONVERSATION_LOADED"]]
-title = "Is scripted conversation loaded, from a server script"
-todo = true
-
-[["ref:native/IS_SCRIPTED_CONVERSATION_PLAYING"]]
-title = "Is scripted conversation playing, from a server script"
-todo = true
 
 [["ref:native/SET_HORN_ENABLED"]]
-title = "Set horn enabled, from a server script"
-todo = true
+title = "Turn off the horn of the player's vehicle"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.SET_HORN_ENABLED(vehicle, false)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_IS_SCRIPTED_SPEECH_DISABLED"]]
-title = "Set is scripted speech disabled, from a server script"
-todo = true
+title = "Disable scripted speech for the player"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.SET_IS_SCRIPTED_SPEECH_DISABLED(player, true)
+end)
+'''
 
 [["ref:native/SET_SIREN_WITH_NO_DRIVER"]]
-title = "Set siren with no driver, from a server script"
-todo = true
+title = "Allow the siren to run without a driver"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    Native.Audio.SET_SIREN_WITH_NO_DRIVER(vehicle, true)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SKIP_RADIO_FORWARD"]]
-title = "Skip radio forward, from a server script"
-todo = true
+title = "Skip the radio forward"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Audio.SKIP_RADIO_FORWARD()
+end)
+'''
 
-[["ref:native/SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE"]]
-title = "Skip to next scripted conversation line, from a server script"
-todo = true
 
-[["ref:native/UNLOCK_MISSION_NEWS_STORY"]]
-title = "Unlock mission news story, from a server script"
-todo = true

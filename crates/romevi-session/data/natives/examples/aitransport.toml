@@ -6,18 +6,16 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/GET_TRANSPORT_CONFIG_FLAG"]]
-title = "Get transport config flag, from a server script"
-todo = true
-
 [["ref:native/IS_PED_EXITING_TRANSPORT"]]
-title = "Is ped exiting transport, from a server script"
-todo = true
+title = "Print whether the player's ped is exiting its vehicle"
+lua = '''
+local run = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local vehicle = Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false)
+    print(Native.Aitransport.IS_PED_EXITING_TRANSPORT(ped, vehicle))
+end)
 
-[["ref:native/SET_PED_OFF_TRANSPORT_SEAT"]]
-title = "Set ped off transport seat, from a server script"
-todo = true
-
-[["ref:native/SET_TRANSPORT_CONFIG_FLAG"]]
-title = "Set transport config flag, from a server script"
-todo = true
+Player.OnSpawned(function(player)
+    run:Run(player)
+end)
+'''

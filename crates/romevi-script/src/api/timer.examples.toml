@@ -11,3 +11,58 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Timer"]]
+title = "Say hello once after two seconds"
+lua = '''
+Timer.After(2000, function()
+    print('Hello after two seconds')
+end)
+'''
+
+[["ref:function/Timer.After"]]
+title = "Welcome a player five seconds after they spawn"
+lua = '''
+Player.OnSpawned(function(player)
+    Timer.After(5000, function()
+        print('Welcome,', player.Name)
+    end)
+end)
+'''
+
+[["ref:function/Timer.Every"]]
+title = "Print the number of players every ten seconds"
+lua = '''
+Timer.Every(10000, function()
+    print('Players:', Player.Count())
+end)
+'''
+
+[["ref:function/Timer.Now"]]
+title = "Print how long the server has run"
+lua = '''
+Command.Register('uptime', function()
+    print('Up for', Timer.Now(), 'ms')
+end)
+'''
+
+[["ref:method/Timer:Cancel"]]
+title = "Cancel a repeating timer after three calls"
+lua = '''
+local calls = 0
+local timer
+timer = Timer.Every(1000, function()
+    calls = calls + 1
+    print('Call', calls)
+    if calls == 3 then timer:Cancel() end
+end)
+'''
+
+[["ref:method/Timer:IsActive"]]
+title = "Print whether a timer will still call"
+lua = '''
+local timer = Timer.After(1000, function() print('late') end)
+print(timer:IsActive())
+timer:Cancel()
+print(timer:IsActive())
+'''

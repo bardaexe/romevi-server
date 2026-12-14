@@ -11,3 +11,27 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Hash"]]
+title = "Print the hash of a weather name"
+lua = '''
+Command.Register('hash', function()
+    print(Hash.Of('CLEAR'))
+end)
+'''
+
+[["ref:function/Hash.Of"]]
+title = "Print the hash of a weapon name"
+lua = '''
+Command.Register('hashof', function()
+    print(Hash.Of('WEAPONSPEC_PISTOL_SERVICE_DEFAULT'))
+end)
+'''
+
+[["ref:function/Hash.Model"]]
+title = "Print the key of a vehicle model"
+lua = '''
+Command.Register('modelkey', function()
+    print(Hash.Model('airbus'))
+end)
+'''

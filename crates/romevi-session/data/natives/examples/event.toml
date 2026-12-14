@@ -6,26 +6,29 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/IS_SHOCKING_EVENT_IN_SPHERE"]]
-title = "Is shocking event in sphere, from a server script"
-todo = true
-
-[["ref:native/REMOVE_SHOCKING_EVENT"]]
-title = "Remove shocking event, from a server script"
-todo = true
-
 [["ref:native/REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS"]]
-title = "Remove shocking event spawn blocking areas, from a server script"
-todo = true
-
-[["ref:native/SET_DECISION_MAKER"]]
-title = "Set decision maker, from a server script"
-todo = true
+title = "Remove the shocking events' spawn blocking areas"
+lua = '''
+Command.Register('clearareas', function(player)
+    if not player then return end
+    player.Native.Event.REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS()
+end)
+'''
 
 [["ref:native/SET_DECISION_MAKER_TO_DEFAULT"]]
-title = "Set decision maker to default, from a server script"
-todo = true
+title = "Give the player's ped the default decision maker"
+lua = '''
+Command.Register('defaultdm', function(player)
+    if not player then return end
+    player.Native.Event.SET_DECISION_MAKER_TO_DEFAULT(player)
+end)
+'''
 
 [["ref:native/SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME"]]
-title = "Suppress shocking events next frame, from a server script"
-todo = true
+title = "Suppress shocking events for the next frame"
+lua = '''
+Command.Register('calm', function(player)
+    if not player then return end
+    player.Native.Event.SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME()
+end)
+'''

@@ -11,3 +11,20 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Permission"]]
+title = "Tell a player whether the moderators group may kick"
+lua = '''
+Command.Register('canmodkick', function()
+    print(Permission.IsAllowed('group.mod', 'command.kick'))
+end)
+'''
+
+[["ref:function/Permission.IsAllowed"]]
+title = "Ask whether the moderators group may kick"
+lua = '''
+Player.OnSpawned(function(player)
+    local allowed = Permission.IsAllowed('group.mod', 'command.kick')
+    print('Moderators may kick:', allowed)
+end)
+'''

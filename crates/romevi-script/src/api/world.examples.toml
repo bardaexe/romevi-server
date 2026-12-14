@@ -11,3 +11,109 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/World"]]
+title = "Explode where the player stands"
+lua = '''
+Command.Register('boom', function(player)
+    if not player then return end
+    World.CreateExplosion(player:GetPosition(), 0)
+end)
+'''
+
+[["ref:function/World.CreateExplosion"]]
+title = "Make an explosion beside the player, blamed on them"
+lua = '''
+Command.Register('boom', function(player)
+    if not player then return end
+    World.CreateExplosion(player:GetPosition(), 0, { scale = 1.0, owner = player })
+end)
+'''
+
+[["ref:function/World.StartFire"]]
+title = "Start a fire where the player stands"
+lua = '''
+Command.Register('fire', function(player)
+    if not player then return end
+    World.StartFire(player:GetPosition(), player)
+end)
+'''
+
+[["ref:function/World.SetExplosionAllowed"]]
+title = "Forbid every explosion players' games cause"
+lua = '''
+Resource.OnStarted(function(name)
+    World.SetExplosionAllowed('all', false)
+    print('Explosions forbidden')
+end)
+'''
+
+[["ref:function/World.SetExplosionDamage"]]
+title = "Set the damage and reach of explosion type 0"
+lua = '''
+Resource.OnStarted(function(name)
+    World.SetExplosionDamage(0, 30, 5.0)
+    print('Explosion damage set')
+end)
+'''
+
+[["ref:function/World.SetProjectileAllowed"]]
+title = "Forbid every rocket and grenade"
+lua = '''
+Resource.OnStarted(function(name)
+    World.SetProjectileAllowed('all', false)
+    print('Projectiles forbidden')
+end)
+'''
+
+[["ref:function/World.SetFireAllowed"]]
+title = "Forbid players' games to start fires"
+lua = '''
+Resource.OnStarted(function(name)
+    World.SetFireAllowed(false)
+    print('Fires forbidden')
+end)
+'''
+
+[["ref:function/World.AddNoBlastZone"]]
+title = "Make a place where no explosion or fire is taken"
+lua = '''
+Resource.OnStarted(function(name)
+    World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+    print('No-blast zone added')
+end)
+'''
+
+[["ref:function/World.RemoveNoBlastZone"]]
+title = "Remove the no-blast zone with a command"
+lua = '''
+World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 50.0)
+Command.Register('blast', function()
+    print('Removed:', World.RemoveNoBlastZone('spawn'))
+end)
+'''
+
+[["ref:hook/World.OnExplosion"]]
+title = "Print every explosion the server takes"
+lua = '''
+World.OnExplosion(function(explosion)
+    local position = explosion.position
+    print('Explosion type', explosion.type, 'at', position.x, position.y)
+end)
+'''
+
+[["ref:hook/World.OnProjectile"]]
+title = "Print who launched a rocket or threw a grenade"
+lua = '''
+World.OnProjectile(function(player, projectile)
+    print(player.Name, 'launched weapon', projectile.weapon)
+end)
+'''
+
+[["ref:hook/World.OnFire"]]
+title = "Print each fire the server takes"
+lua = '''
+World.OnFire(function(fire)
+    print('Fire at', fire.position.x, fire.position.y)
+end)
+'''

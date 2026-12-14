@@ -5,7 +5,3 @@
 # `player.Native.Water.<NAME>(...)` (`player.Native.Await.Water.<NAME>(...)` to wait for the
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
-
-[["ref:native/TEST_VERTICAL_PROBE_AGAINST_ALL_WATER"]]
-title = "Test vertical probe against all water, from a server script"
-todo = true

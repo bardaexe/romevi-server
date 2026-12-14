@@ -11,3 +11,39 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Native"]]
+title = "Read a player's health from their game"
+lua = '''
+local readHealth = InGameFunction(function()
+    return Native.Entity.GET_ENTITY_HEALTH(Native.Player.PLAYER_PED_ID())
+end)
+
+Player.OnSpawned(function(player)
+    print(player.Name, 'has', readHealth:Run(player):Await(), 'health')
+end)
+'''
+
+[["ref:function/Native.Out"]]
+title = "Read the weapon a player holds into an out argument"
+lua = '''
+local readWeapon = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    local ok, weapon = Native.Weapon.GET_CURRENT_PED_WEAPON(ped, Native.Out('int'), 1, false)
+    return weapon
+end)
+
+Player.OnSpawned(function(player)
+    print(player.Name, 'holds weapon', readWeapon:Run(player):Await())
+end)
+'''
+
+[["ref:property/Player.Native"]]
+title = "Set a player's armour and read their health in their game"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Ped.SET_PED_ARMOUR(player, 50)
+    local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+    print(player.Name, 'has', health, 'health in their game')
+end)
+'''

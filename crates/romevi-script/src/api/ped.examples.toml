@@ -11,3 +11,359 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Ped"]]
+title = "Create a guard ped and print its health"
+lua = '''
+Command.Register('guard', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print(ped.Id, ped:GetHealth())
+end)
+'''
+
+[["ref:function/Ped.Create"]]
+title = "Create a guard ped in front of the player"
+lua = '''
+Command.Register('guard', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', player:GetPosition(), 90.0)
+    print('Created ped', ped.Id)
+end)
+'''
+
+[["ref:function/Ped.CreateInVehicle"]]
+title = "Create a guard ped driving an airbus"
+lua = '''
+Command.Register('driver', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+    print('Driver', ped.Id, 'in seat', ped:GetSeat())
+end)
+'''
+
+[["ref:function/Ped.Get"]]
+title = "Find a ped by its id and print its health"
+lua = '''
+Command.Register('pedhealth', function(player, args)
+    local ped = Ped.Get(args[1])
+    if ped then print(ped:GetHealth()) end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Ped.All"]]
+title = "Print how many shared peds there are"
+lua = '''
+Command.Register('peds', function(player)
+    print(#Ped.All(), 'peds')
+end)
+'''
+
+[["ref:method/Ped:GetHealth"]]
+title = "Print a new ped's health"
+lua = '''
+Command.Register('pedhp', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Health:', ped:GetHealth())
+end)
+'''
+
+[["ref:method/Ped:SetHealth"]]
+title = "Halve a new ped's health"
+lua = '''
+Command.Register('hurtped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetHealth(ped:GetHealth() / 2)
+end)
+'''
+
+[["ref:method/Ped:GetMaxHealth"]]
+title = "Print a new ped's maximum health"
+lua = '''
+Command.Register('pedmax', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Max health:', ped:GetMaxHealth())
+end)
+'''
+
+[["ref:method/Ped:SetMaxHealth"]]
+title = "Make a tougher ped"
+lua = '''
+Command.Register('toughped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetMaxHealth(500)
+    ped:SetHealth(500)
+end)
+'''
+
+[["ref:method/Ped:GetArmour"]]
+title = "Print a new ped's armour"
+lua = '''
+Command.Register('pedarmour', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Armour:', ped:GetArmour())
+end)
+'''
+
+[["ref:method/Ped:SetArmour"]]
+title = "Give a new ped full armour"
+lua = '''
+Command.Register('armoredped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetArmour(100)
+end)
+'''
+
+[["ref:method/Ped:IsDead"]]
+title = "Kill a ped and ask whether it is dead"
+lua = '''
+Command.Register('killped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetHealth(0)
+    print('Dead:', ped:IsDead())
+end)
+'''
+
+[["ref:method/Ped:IsInvincible"]]
+title = "Print whether a new ped is invincible"
+lua = '''
+Command.Register('pedinv', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Invincible:', ped:IsInvincible())
+end)
+'''
+
+[["ref:method/Ped:SetInvincible"]]
+title = "Make a ped that hits cannot hurt"
+lua = '''
+Command.Register('stoneped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetInvincible(true)
+end)
+'''
+
+[["ref:method/Ped:IsFrozen"]]
+title = "Print whether a new ped is held in place"
+lua = '''
+Command.Register('pedfrozen', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Frozen:', ped:IsFrozen())
+end)
+'''
+
+[["ref:method/Ped:SetFrozen"]]
+title = "Hold a new ped in place"
+lua = '''
+Command.Register('freezeped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetFrozen(true)
+end)
+'''
+
+[["ref:method/Ped:GiveWeapon"]]
+title = "Give a new ped a pistol"
+lua = '''
+Command.Register('armedped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+end)
+'''
+
+[["ref:method/Ped:RemoveWeapon"]]
+title = "Give a ped a pistol, then take it away"
+lua = '''
+Command.Register('disarmped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    ped:RemoveWeapon()
+end)
+'''
+
+[["ref:method/Ped:GetWeapon"]]
+title = "Print the weapon hash a ped holds"
+lua = '''
+Command.Register('pedweapon', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+    print('Holds', ped:GetWeapon())
+end)
+'''
+
+[["ref:method/Ped:GetGroup"]]
+title = "Print the relationship group of a ped"
+lua = '''
+Command.Register('pedgroup', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetGroup('guards')
+    print(ped:GetGroup().Name)
+end)
+'''
+
+[["ref:method/Ped:SetGroup"]]
+title = "Put a new ped in the group guards"
+lua = '''
+Command.Register('groupped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:SetGroup('guards')
+end)
+'''
+
+[["ref:method/Ped:GetVehicle"]]
+title = "Print whether a driver ped sits in a vehicle"
+lua = '''
+Command.Register('pedcar', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+    print(ped:GetVehicle() == vehicle)
+end)
+'''
+
+[["ref:method/Ped:GetSeat"]]
+title = "Print the seat a driver ped sits in"
+lua = '''
+Command.Register('pedseat', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+    print('Seat:', ped:GetSeat())
+end)
+'''
+
+[["ref:method/Ped:PutInVehicle"]]
+title = "Seat a new ped in an airbus at once"
+lua = '''
+Command.Register('seatped', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:PutInVehicle(vehicle)
+end)
+'''
+
+[["ref:method/Ped:StandStill"]]
+title = "Order a new ped to stand still"
+lua = '''
+Command.Register('standped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:StandStill()
+end)
+'''
+
+[["ref:method/Ped:Wander"]]
+title = "Order a new ped to wander around"
+lua = '''
+Command.Register('wanderped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Wander()
+end)
+'''
+
+[["ref:method/Ped:GoTo"]]
+title = "Order a new ped to run to the player"
+lua = '''
+Command.Register('comeped', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:GoTo(player:GetPosition(), 2)
+end)
+'''
+
+[["ref:method/Ped:Follow"]]
+title = "Order a new ped to follow the player"
+lua = '''
+Command.Register('followme', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Follow(player, 2)
+end)
+'''
+
+[["ref:method/Ped:FollowAtOffset"]]
+title = "Order a new ped to follow the player from their right"
+lua = '''
+Command.Register('flank', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:FollowAtOffset(player, Vector3(2.0, 0.0, 0.0))
+end)
+'''
+
+[["ref:method/Ped:EnterVehicle"]]
+title = "Order a new ped into an airbus"
+lua = '''
+Command.Register('boardped', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:EnterVehicle(vehicle)
+end)
+'''
+
+[["ref:method/Ped:LeaveVehicle"]]
+title = "Order a driver ped out of its vehicle"
+lua = '''
+Command.Register('exitped', function(player)
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    local ped = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', vehicle)
+    ped:LeaveVehicle()
+end)
+'''
+
+[["ref:method/Ped:PlayAnimation"]]
+title = "Order a new ped to play an animation (placeholder names)"
+lua = '''
+Command.Register('animped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:PlayAnimation('your@dictionary', 'your_clip')
+end)
+'''
+
+[["ref:method/Ped:Attack"]]
+title = "Order a new ped to attack the player"
+lua = '''
+Command.Register('attackme', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Attack(player)
+end)
+'''
+
+[["ref:method/Ped:ClearTask"]]
+title = "Order a wandering ped to stop"
+lua = '''
+Command.Register('stopped', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Wander()
+    ped:ClearTask()
+end)
+'''
+
+[["ref:method/Ped:GetTask"]]
+title = "Print the task of a wandering ped"
+lua = '''
+Command.Register('pedtask', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Wander()
+    print(ped:GetTask())
+end)
+'''
+
+[["ref:hook/Ped.OnDamaged"]]
+title = "Print each hit that lowers a ped's health"
+lua = '''
+Ped.OnDamaged(function(ped, hit)
+    print('Ped', ped.Id, 'took', hit.damage, 'and has', hit.health)
+end)
+'''
+
+[["ref:hook/Ped.OnDied"]]
+title = "Print when a ped dies"
+lua = '''
+Ped.OnDied(function(ped, death)
+    print('Ped', ped.Id, 'died with weapon', death.weapon)
+end)
+'''
+
+[["ref:hook/Ped.OnTaskEnded"]]
+title = "Print each task that ends"
+lua = '''
+Ped.OnTaskEnded(function(ped, task, number)
+    print('Ped', ped.Id, 'ended task', task, number)
+end)
+'''

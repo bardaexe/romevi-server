@@ -11,3 +11,136 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Bucket"]]
+title = "Move a player who spawns into their own bucket"
+lua = '''
+Player.OnSpawned(function(player)
+    local bucket = Bucket.Get(player.Id + 100)
+    player:SetBucket(bucket)
+    print(player.Name, 'is in', tostring(bucket))
+end)
+'''
+
+[["ref:function/Bucket.Get"]]
+title = "Print the number of bucket 5"
+lua = '''
+Command.Register('bucket', function()
+    local bucket = Bucket.Get(5)
+    print('Bucket number:', bucket.Id)
+end)
+'''
+
+[["ref:function/Bucket.All"]]
+title = "Print every open bucket"
+lua = '''
+Command.Register('buckets', function()
+    for _, bucket in ipairs(Bucket.All()) do
+        print(tostring(bucket))
+    end
+end)
+'''
+
+[["ref:method/Bucket:IsOpen"]]
+title = "Print whether bucket 5 is open"
+lua = '''
+Command.Register('isopen', function()
+    print('Bucket 5 open:', Bucket.Get(5):IsOpen())
+end)
+'''
+
+[["ref:method/Bucket:GetPlayers"]]
+title = "Print the names of the players in the player's bucket"
+lua = '''
+Command.Register('here', function(player)
+    if not player then return end
+    for _, other in ipairs(player:GetBucket():GetPlayers()) do
+        print(other.Name)
+    end
+end)
+'''
+
+[["ref:method/Bucket:SetPopulationEnabled"]]
+title = "Turn off the traffic and pedestrians of bucket 5"
+lua = '''
+Command.Register('quietstreets', function()
+    Bucket.Get(5):SetPopulationEnabled(false)
+end)
+'''
+
+[["ref:method/Bucket:SetEntityLockdown"]]
+title = "Let only resources make things in bucket 5"
+lua = '''
+Command.Register('lockdown', function()
+    Bucket.Get(5):SetEntityLockdown('strict')
+end)
+'''
+
+[["ref:method/Bucket:GetWeather"]]
+title = "Print the weather hash of bucket 5"
+lua = '''
+Command.Register('weather', function()
+    print('Weather hash:', Bucket.Get(5):GetWeather())
+end)
+'''
+
+[["ref:method/Bucket:SetWeather"]]
+title = "Set clear weather in bucket 5"
+lua = '''
+Command.Register('clear', function()
+    Bucket.Get(5):SetWeather('CLEAR')
+end)
+'''
+
+[["ref:method/Bucket:GetTime"]]
+title = "Print the time of day in bucket 5"
+lua = '''
+Command.Register('time', function()
+    local hour, minute = Bucket.Get(5):GetTime()
+    print(hour, minute)
+end)
+'''
+
+[["ref:method/Bucket:SetTime"]]
+title = "Set bucket 5 to noon"
+lua = '''
+Command.Register('noon', function()
+    Bucket.Get(5):SetTime(12, 0)
+end)
+'''
+
+[["ref:method/Bucket:SetTimeFrozen"]]
+title = "Stop the clock of bucket 5 at midnight"
+lua = '''
+Command.Register('midnight', function()
+    local bucket = Bucket.Get(5)
+    bucket:SetTime(0, 0)
+    bucket:SetTimeFrozen(true)
+end)
+'''
+
+[["ref:method/Bucket:Close"]]
+title = "Close bucket 5 and send its players to bucket 0"
+lua = '''
+Command.Register('closebucket', function()
+    local wasOpen = Bucket.Get(5):Close()
+    print('Was open:', wasOpen)
+end)
+'''
+
+[["ref:hook/Bucket.OnClosed"]]
+title = "Print the number of every bucket that closes"
+lua = '''
+Bucket.OnClosed(function(bucket)
+    print(tostring(bucket), 'closed')
+end)
+'''
+
+[["ref:property/Bucket.Id"]]
+title = "Print the number of the player's bucket"
+lua = '''
+Command.Register('mybucket', function(player)
+    if not player then return end
+    print(player:GetBucket().Id)
+end)
+'''

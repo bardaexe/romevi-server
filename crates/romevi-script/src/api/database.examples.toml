@@ -11,3 +11,64 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Database"]]
+title = "Make a table and save each joining player's name"
+lua = '''
+Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+Player.OnJoining(function(player)
+    Database.Insert('INSERT INTO demo_visits (name) VALUES (?)', { player.Name })
+end)
+'''
+
+[["ref:function/Database.Query"]]
+title = "Print every saved visit"
+lua = '''
+Command.Register('visits', function()
+    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+    for _, row in ipairs(Database.Query('SELECT name FROM demo_visits')) do
+        print(row.name)
+    end
+end)
+'''
+
+[["ref:function/Database.Scalar"]]
+title = "Print how many visits are saved"
+lua = '''
+Command.Register('count', function()
+    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+    print(Database.Scalar('SELECT COUNT(*) FROM demo_visits'))
+end)
+'''
+
+[["ref:function/Database.Insert"]]
+title = "Save a visit and print its row id"
+lua = '''
+Command.Register('visit', function(player)
+    if not player then return end
+    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+    local id = Database.Insert('INSERT INTO demo_visits (name) VALUES (?)', { player.Name })
+    print('Row', id)
+end)
+'''
+
+[["ref:function/Database.Execute"]]
+title = "Delete every saved visit and print how many went"
+lua = '''
+Command.Register('clearvisits', function()
+    Database.Execute('CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)')
+    print(Database.Execute('DELETE FROM demo_visits'), 'rows deleted')
+end)
+'''
+
+[["ref:function/Database.Transaction"]]
+title = "Make a table and save two rows together"
+lua = '''
+Command.Register('seed', function()
+    Database.Transaction({
+        { sql = 'CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)' },
+        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'first' } },
+        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'second' } },
+    })
+end)
+'''

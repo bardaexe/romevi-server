@@ -11,3 +11,75 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Door"]]
+title = "Add a gate door and lock it"
+lua = '''
+Command.Register('lockgate', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    door:SetLocked(true)
+end)
+'''
+
+[["ref:function/Door.Add"]]
+title = "Put the gate under the server's lock"
+lua = '''
+Command.Register('addgate', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    print('Added', door.Name)
+end)
+'''
+
+[["ref:function/Door.Get"]]
+title = "Find the gate again by its name"
+lua = '''
+Command.Register('gate', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    print(Door.Get('gate') == door)
+end)
+'''
+
+[["ref:function/Door.All"]]
+title = "Print how many doors this resource keeps"
+lua = '''
+Command.Register('doors', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    print(#Door.All(), 'doors')
+end)
+'''
+
+[["ref:method/Door:IsLocked"]]
+title = "Print whether the gate is locked"
+lua = '''
+Command.Register('gatelocked', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    print('Locked:', door:IsLocked())
+end)
+'''
+
+[["ref:method/Door:SetLocked"]]
+title = "Unlock the gate for everyone"
+lua = '''
+Command.Register('opengate', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    door:SetLocked(false)
+end)
+'''
+
+[["ref:method/Door:Remove"]]
+title = "Give the gate back to the game"
+lua = '''
+Command.Register('freegate', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    door:Remove()
+end)
+'''
+
+[["ref:property/Door.Name"]]
+title = "Print the name of a door"
+lua = '''
+Command.Register('gatename', function(player)
+    local door = Door.Add('gate', 'prop_am_gate_compound_02b_l', Vector3(-990.0, -2700.0, 20.0))
+    print(door.Name)
+end)
+'''

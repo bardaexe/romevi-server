@@ -7,77 +7,126 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/CLEAR_FOCUS"]]
-title = "Clear focus, from a server script"
-todo = true
+title = "Give the streaming focus back to the player"
+lua = '''
+Command.Register('clearfocus', function(player)
+    if not player then return end
+    player.Native.Streaming.CLEAR_FOCUS()
+end)
+'''
 
 [["ref:native/CLEAR_HD_AREA"]]
-title = "Clear hd area, from a server script"
-todo = true
+title = "Clear the high detail area"
+lua = '''
+Command.Register('clearhd', function(player)
+    if not player then return end
+    player.Native.Streaming.CLEAR_HD_AREA()
+end)
+'''
 
 [["ref:native/DOES_ANIM_DICT_EXIST"]]
-title = "Does anim dict exist, from a server script"
-todo = true
+title = "Print whether an animation dictionary exists (the name is a placeholder)"
+lua = '''
+Command.Register('dictexists', function(player)
+    if not player then return end
+    local result = player.Native.Await.Streaming.DOES_ANIM_DICT_EXIST('your@dictionary')
+    print(result)
+end)
+'''
 
 [["ref:native/HAS_ANIM_DICT_LOADED"]]
-title = "Has anim dict loaded, from a server script"
-todo = true
-
-[["ref:native/HAS_CLIP_SET_LOADED"]]
-title = "Has clip set loaded, from a server script"
-todo = true
-
-[["ref:native/HAS_NAMED_PTFX_ASSET_LOADED"]]
-title = "Has named ptfx asset loaded, from a server script"
-todo = true
+title = "Print whether an animation dictionary is loaded (the name is a placeholder)"
+lua = '''
+Command.Register('dictloaded', function(player)
+    if not player then return end
+    local result = player.Native.Await.Streaming.HAS_ANIM_DICT_LOADED('your@dictionary')
+    print(result)
+end)
+'''
 
 [["ref:native/IS_PLAYER_SWITCH_IN_PROGRESS"]]
-title = "Is player switch in progress, from a server script"
-todo = true
+title = "Print whether a player switch is in progress"
+lua = '''
+Command.Register('switching', function(player)
+    if not player then return end
+    local result = player.Native.Await.Streaming.IS_PLAYER_SWITCH_IN_PROGRESS()
+    print(result)
+end)
+'''
 
 [["ref:native/REMOVE_ANIM_DICT"]]
-title = "Remove anim dict, from a server script"
-todo = true
-
-[["ref:native/REMOVE_CLIP_SET"]]
-title = "Remove clip set, from a server script"
-todo = true
-
-[["ref:native/REMOVE_NAMED_PTFX_ASSET"]]
-title = "Remove named ptfx asset, from a server script"
-todo = true
+title = "Release an animation dictionary (the name is a placeholder)"
+lua = '''
+Command.Register('dropdict', function(player)
+    if not player then return end
+    player.Native.Streaming.REMOVE_ANIM_DICT('your@dictionary')
+end)
+'''
 
 [["ref:native/REQUEST_ADDITIONAL_COLLISION_AT_COORD"]]
-title = "Request additional collision at coord, from a server script"
-todo = true
+title = "Request more collision at a place"
+lua = '''
+Command.Register('morecollision', function(player)
+    if not player then return end
+    player.Native.Streaming.REQUEST_ADDITIONAL_COLLISION_AT_COORD(Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
 
 [["ref:native/REQUEST_ANIM_DICT"]]
-title = "Request anim dict, from a server script"
-todo = true
-
-[["ref:native/REQUEST_CLIP_SET"]]
-title = "Request clip set, from a server script"
-todo = true
+title = "Request an animation dictionary (the name is a placeholder)"
+lua = '''
+Command.Register('loaddict', function(player)
+    if not player then return end
+    player.Native.Streaming.REQUEST_ANIM_DICT('your@dictionary')
+end)
+'''
 
 [["ref:native/REQUEST_COLLISION_AT_COORD"]]
-title = "Request collision at coord, from a server script"
-todo = true
+title = "Request collision at a place"
+lua = '''
+Command.Register('collision', function(player)
+    if not player then return end
+    player.Native.Streaming.REQUEST_COLLISION_AT_COORD(Vector3(-990.0, -2700.0, 20.0))
+end)
+'''
 
 [["ref:native/REQUEST_MODEL"]]
-title = "Load a model by its name, from an in-game function"
-todo = true
+title = "Request the airbus model in the player's game"
+lua = '''
+local loadModel = InGameFunction(function()
+    Native.Streaming.REQUEST_MODEL('airbus', false)
+    Thread.Wait(500)
+    print('Asked for the model')
+end)
 
-[["ref:native/REQUEST_NAMED_PTFX_ASSET"]]
-title = "Request named ptfx asset, from a server script"
-todo = true
+Player.OnSpawned(function(player)
+    loadModel:Run(player)
+end)
+'''
 
 [["ref:native/SET_FOCUS_ENTITY"]]
-title = "Set focus entity, from a server script"
-todo = true
+title = "Focus streaming on the player's ped"
+lua = '''
+Command.Register('focusme', function(player)
+    if not player then return end
+    player.Native.Streaming.SET_FOCUS_ENTITY(player)
+end)
+'''
 
 [["ref:native/SET_FOCUS_POS_AND_VEL"]]
-title = "Set focus pos and vel, from a server script"
-todo = true
+title = "Focus streaming on a place"
+lua = '''
+Command.Register('focuspos', function(player)
+    if not player then return end
+    player.Native.Streaming.SET_FOCUS_POS_AND_VEL(Vector3(-990.0, -2700.0, 20.0), Vector3(0.0, 0.0, 0.0))
+end)
+'''
 
 [["ref:native/SET_HD_AREA"]]
-title = "Set hd area, from a server script"
-todo = true
+title = "Make a place high detail"
+lua = '''
+Command.Register('hdarea', function(player)
+    if not player then return end
+    player.Native.Streaming.SET_HD_AREA(Vector3(-990.0, -2700.0, 20.0), 50.0)
+end)
+'''

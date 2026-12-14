@@ -11,3 +11,31 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Storage"]]
+title = "Count how many times each player has spawned"
+lua = '''
+Player.OnSpawned(function(player)
+    local key = 'spawns_' .. player.Id
+    local count = (Storage.Get(key) or 0) + 1
+    Storage.Set(key, count)
+    print(player.Name, 'spawned', count, 'times')
+end)
+'''
+
+[["ref:function/Storage.Set"]]
+title = "Save a welcome message that survives restarts"
+lua = '''
+Command.Register('setwelcome', function(player, args, raw)
+    Storage.Set('welcome', raw)
+    print('Saved:', raw)
+end)
+'''
+
+[["ref:function/Storage.Get"]]
+title = "Print the saved welcome message"
+lua = '''
+Command.Register('welcome', function()
+    print(Storage.Get('welcome') or 'Nothing saved yet')
+end)
+'''

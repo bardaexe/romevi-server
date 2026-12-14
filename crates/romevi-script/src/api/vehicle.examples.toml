@@ -11,3 +11,209 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Vehicle"]]
+title = "Give the player a car and seat them in it"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+end)
+'''
+
+[["ref:function/Vehicle.Create"]]
+title = "Create a vehicle at a place, facing 90 degrees"
+lua = '''
+Command.Register('spawncar', function()
+    local vehicle = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Created vehicle', vehicle.Id)
+end)
+'''
+
+[["ref:function/Vehicle.Get"]]
+title = "Print the engine health of the vehicle whose id is given"
+lua = '''
+Command.Register('carinfo', function(player, args)
+    local vehicle = Vehicle.Get(args[1])
+    if vehicle then
+        print(vehicle:GetEngineHealth())
+    else
+        print('No vehicle with that id')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Vehicle.All"]]
+title = "Print the id of every vehicle"
+lua = '''
+Command.Register('cars', function()
+    for _, vehicle in ipairs(Vehicle.All()) do
+        print(vehicle.Id)
+    end
+end)
+'''
+
+[["ref:method/Vehicle:GetEngineHealth"]]
+title = "Print the engine health of a new vehicle"
+lua = '''
+Command.Register('enginehealth', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:GetEngineHealth())
+end)
+'''
+
+[["ref:method/Vehicle:SetEngineHealth"]]
+title = "Give a new vehicle a damaged engine"
+lua = '''
+Command.Register('damageengine', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetEngineHealth(200.0)
+end)
+'''
+
+[["ref:method/Vehicle:GetBodyHealth"]]
+title = "Print the body health of a new vehicle"
+lua = '''
+Command.Register('bodyhealth', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print(vehicle:GetBodyHealth())
+end)
+'''
+
+[["ref:method/Vehicle:SetBodyHealth"]]
+title = "Give a new vehicle a damaged body"
+lua = '''
+Command.Register('damagebody', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetBodyHealth(300.0)
+end)
+'''
+
+[["ref:method/Vehicle:IsEngineOn"]]
+title = "Print whether a new vehicle's engine runs"
+lua = '''
+Command.Register('engine', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print('Engine on:', vehicle:IsEngineOn())
+end)
+'''
+
+[["ref:method/Vehicle:SetEngineOn"]]
+title = "Create a vehicle with its engine running"
+lua = '''
+Command.Register('runningcar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetEngineOn(true)
+end)
+'''
+
+[["ref:method/Vehicle:IsLocked"]]
+title = "Print whether a new vehicle is locked"
+lua = '''
+Command.Register('islocked', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    print('Locked:', vehicle:IsLocked())
+end)
+'''
+
+[["ref:method/Vehicle:SetLocked"]]
+title = "Create a locked vehicle"
+lua = '''
+Command.Register('lockedcar', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:SetLocked(true)
+end)
+'''
+
+[["ref:method/Vehicle:Destroy"]]
+title = "Wreck a new vehicle"
+lua = '''
+Command.Register('wreck', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:Destroy()
+end)
+'''
+
+[["ref:method/Vehicle:IsDestroyed"]]
+title = "Print whether a wrecked vehicle is destroyed"
+lua = '''
+Command.Register('wrecked', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    vehicle:Destroy()
+    print('Destroyed:', vehicle:IsDestroyed())
+end)
+'''
+
+[["ref:method/Vehicle:GetOccupant"]]
+title = "Print who drives a new vehicle"
+lua = '''
+Command.Register('driver', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player:PutInVehicle(vehicle)
+    print(vehicle:GetOccupant(-1))
+end)
+'''
+
+[["ref:hook/Vehicle.OnProposed"]]
+title = "Refuse to share every car a player drove off in from the streets"
+lua = '''
+Vehicle.OnProposed(function(player, proposal)
+    print(player.Name, 'proposed a car')
+    return false
+end)
+'''
+
+[["ref:hook/Vehicle.OnEntering"]]
+title = "Refuse the driver's seat of every vehicle"
+lua = '''
+Vehicle.OnEntering(function(vehicle, player, seat)
+    if seat == -1 then
+        return false
+    end
+end)
+'''
+
+[["ref:hook/Vehicle.OnEntered"]]
+title = "Print who sits in which seat"
+lua = '''
+Vehicle.OnEntered(function(vehicle, player, seat, fromSeat)
+    print(player.Name, 'sat in seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnLeft"]]
+title = "Print who left which seat"
+lua = '''
+Vehicle.OnLeft(function(vehicle, player, seat)
+    print(player.Name, 'left seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnPedLeft"]]
+title = "Print when a ped leaves a seat"
+lua = '''
+Vehicle.OnPedLeft(function(vehicle, ped, seat)
+    print('Ped', ped.Id, 'left seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnDestroyed"]]
+title = "Delete every vehicle that is wrecked"
+lua = '''
+Vehicle.OnDestroyed(function(vehicle)
+    print('Vehicle', vehicle.Id, 'was wrecked')
+    vehicle:Delete()
+end)
+'''

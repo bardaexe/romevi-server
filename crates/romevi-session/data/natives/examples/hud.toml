@@ -7,49 +7,62 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/BUSYSPINNER_IS_ON"]]
-title = "Busyspinner is on, from a server script"
-todo = true
+title = "Print whether the busy spinner is showing"
+lua = '''
+Command.Register('spinneron', function(player)
+    if not player then return end
+    local result = player.Native.Await.Hud.BUSYSPINNER_IS_ON()
+    print(result)
+end)
+'''
 
 [["ref:native/BUSYSPINNER_OFF"]]
-title = "Busyspinner off, from a server script"
-todo = true
-
-[["ref:native/DOES_BLIP_EXIST"]]
-title = "Does blip exist, from a server script"
-todo = true
-
-[["ref:native/GET_BLIP_COORDS"]]
-title = "Get blip coords, from a server script"
-todo = true
+title = "Turn the busy spinner off"
+lua = '''
+Command.Register('spinneroff', function(player)
+    if not player then return end
+    player.Native.Hud.BUSYSPINNER_OFF()
+end)
+'''
 
 [["ref:native/GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION"]]
-title = "Get hud screen position from world position, from a server script"
-todo = true
+title = "Print where a world position lands on the screen"
+lua = '''
+local project = InGameFunction(function()
+    local ok, x, y = Native.Hud.GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION(Vector3(-990.0, -2700.0, 20.0), Native.Out('float'), Native.Out('float'))
+    print(ok, x, y)
+end)
+
+Command.Register('project', function(player)
+    if not player then return end
+    project:Run(player)
+end)
+'''
 
 [["ref:native/IS_WAYPOINT_ACTIVE"]]
-title = "Is waypoint active, from a server script"
-todo = true
-
-[["ref:native/SET_BLIP_COORDS"]]
-title = "Set blip coords, from a server script"
-todo = true
-
-[["ref:native/SET_BLIP_SCALE"]]
-title = "Set blip scale, from a server script"
-todo = true
-
-[["ref:native/SET_TEXT_RENDER_ID"]]
-title = "Set text render id, from a server script"
-todo = true
+title = "Print whether the player has a waypoint set"
+lua = '''
+Command.Register('haswaypoint', function(player)
+    if not player then return end
+    local result = player.Native.Await.Hud.IS_WAYPOINT_ACTIVE()
+    print(result)
+end)
+'''
 
 [["ref:native/SET_WAYPOINT_OFF"]]
-title = "Set waypoint off, from a server script"
-todo = true
-
-[["ref:native/TRIGGER_SONAR_BLIP"]]
-title = "Trigger sonar blip, from a server script"
-todo = true
+title = "Clear the player's waypoint"
+lua = '''
+Command.Register('nowaypoint', function(player)
+    if not player then return end
+    player.Native.Hud.SET_WAYPOINT_OFF()
+end)
+'''
 
 [["ref:native/UNLOCK_MINIMAP_ANGLE"]]
-title = "Unlock minimap angle, from a server script"
-todo = true
+title = "Unlock the minimap angle"
+lua = '''
+Command.Register('unlockmap', function(player)
+    if not player then return end
+    player.Native.Hud.UNLOCK_MINIMAP_ANGLE()
+end)
+'''

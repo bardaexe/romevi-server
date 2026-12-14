@@ -7,189 +7,381 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
-title = "Set random vehicle density multiplier this frame, from an in-game function"
-todo = true
+title = "Thin out random traffic every frame"
+lua = '''
+local thin = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.2)
+        Thread.Wait(0)
+    end
+end)
 
-[["ref:native/SET_TRAIN_CRUISE_SPEED"]]
-title = "Set train cruise speed, from a server script"
-todo = true
-
-[["ref:native/SET_TRAIN_SPEED"]]
-title = "Set train speed, from a server script"
-todo = true
-
-[["ref:native/SET_TRAIN_STOPS_FOR_STATIONS"]]
-title = "Set train stops for stations, from a server script"
-todo = true
+Player.OnSpawned(function(player)
+    thin:Run(player)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS"]]
-title = "Set vehicle ai can use exclusive seats, from a server script"
-todo = true
+title = "Let AI drivers use exclusive seats"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON"]]
-title = "Set vehicle allow homing missle lockon, from a server script"
-todo = true
+title = "Allow homing missiles to lock on to the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ALLOW_HOMING_MISSLE_LOCKON(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_BODY_HEALTH"]]
-title = "Set vehicle body health, from a server script"
-todo = true
+title = "Set the car body health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_BODY_HEALTH(vehicle, 1000.0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_CAN_BE_TARGETTED"]]
-title = "Set vehicle can be targetted, from a server script"
-todo = true
+title = "Let the car be targeted"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BE_TARGETTED(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED"]]
-title = "Set vehicle can be visibly damaged, from a server script"
-todo = true
+title = "Stop the car from showing damage"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_CAN_BREAK"]]
-title = "Set vehicle can break, from a server script"
-todo = true
+title = "Make the car unbreakable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_CAN_BREAK(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
-title = "Set vehicle density multiplier this frame, from an in-game function"
-todo = true
+title = "Thin out parked and driving traffic every frame"
+lua = '''
+local thin = InGameFunction(function()
+    while true do
+        Native.Vehicle.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.5)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    thin:Run(player)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_DIRT_LEVEL"]]
-title = "Set vehicle dirt level, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_DOORS_LOCKED"]]
-title = "Set vehicle doors locked, from a server script"
-todo = true
+title = "Make the car spotless"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DIRT_LEVEL(vehicle, 0.0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS"]]
-title = "Set vehicle doors locked for all players, from a server script"
-todo = true
+title = "Lock the car doors for all players"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_DOORS_SHUT"]]
-title = "Set vehicle doors shut, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_DOOR_BROKEN"]]
-title = "Set vehicle door broken, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_DOOR_CONTROL"]]
-title = "Set vehicle door control, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_DOOR_OPEN"]]
-title = "Set vehicle door open, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_DOOR_SHUT"]]
-title = "Set vehicle door shut, from a server script"
-todo = true
+title = "Close every door of the car at once"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_DOORS_SHUT(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_ENGINE_CAN_DEGRADE"]]
-title = "Set vehicle engine can degrade, from a server script"
-todo = true
+title = "Stop the engine from degrading"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_CAN_DEGRADE(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_ENGINE_HEALTH"]]
-title = "Set vehicle engine health, from a server script"
-todo = true
+title = "Set the engine health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_HEALTH(vehicle, 1000.0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_ENGINE_ON"]]
-title = "Set vehicle engine on, from a server script"
-todo = true
+title = "Start the car engine"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_ENGINE_ON(vehicle, true, true, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_EXCLUSIVE_DRIVER"]]
-title = "Set vehicle exclusive driver, from a server script"
-todo = true
+title = "Make the player the exclusive driver"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_EXCLUSIVE_DRIVER(vehicle, player, 0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE"]]
-title = "Set vehicle explodes on high explosion damage, from a server script"
-todo = true
+title = "Let the car blow up under heavy explosions"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_EXPLODES_ON_HIGH_EXPLOSION_DAMAGE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_FIXED"]]
-title = "Set vehicle fixed, from a server script"
-todo = true
+title = "Repair the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_FIXED(vehicle)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_HANDBRAKE"]]
-title = "Set vehicle handbrake, from a server script"
-todo = true
+title = "Pull the car handbrake"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HANDBRAKE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER"]]
-title = "Set vehicle has been owned by player, from a server script"
-todo = true
+title = "Mark the car as owned by a player"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_HAS_STRONG_AXLES"]]
-title = "Set vehicle has strong axles, from a server script"
-todo = true
+title = "Give the car strong axles"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_STRONG_AXLES(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS"]]
-title = "Set vehicle has unbreakable lights, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_INDIVIDUAL_DOORS_LOCKED"]]
-title = "Set vehicle individual doors locked, from a server script"
-todo = true
+title = "Make the car lights unbreakable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_HAS_UNBREAKABLE_LIGHTS(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_INFLUENCES_WANTED_LEVEL"]]
-title = "Set vehicle influences wanted level, from a server script"
-todo = true
+title = "Stop the car from raising the wanted level"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_INFLUENCES_WANTED_LEVEL(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_IS_CONSIDERED_BY_PLAYER"]]
-title = "Set vehicle is considered by player, from a server script"
-todo = true
+title = "Stop the player from considering the car"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_IS_CONSIDERED_BY_PLAYER(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_IS_STOLEN"]]
-title = "Set vehicle is stolen, from a server script"
-todo = true
+title = "Mark the car as stolen"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_IS_STOLEN(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED"]]
-title = "Set vehicle keep engine on when abandoned, from a server script"
-todo = true
-
-[["ref:native/SET_VEHICLE_LIGHTS"]]
-title = "Set vehicle lights, from a server script"
-todo = true
+title = "Keep the engine running when nobody is inside"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_KEEP_ENGINE_ON_WHEN_ABANDONED(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE"]]
-title = "Set vehicle limit speed when player inactive, from a server script"
-todo = true
+title = "Limit the car speed when its player is inactive"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_LIMIT_SPEED_WHEN_PLAYER_INACTIVE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_LOD_MULTIPLIER"]]
-title = "Set vehicle lod multiplier, from a server script"
-todo = true
+title = "Draw the car in detail from further away"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_LOD_MULTIPLIER(vehicle, 2.0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_PETROL_TANK_HEALTH"]]
-title = "Set vehicle petrol tank health, from a server script"
-todo = true
+title = "Set the petrol tank health to full"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_PETROL_TANK_HEALTH(vehicle, 1000.0)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP"]]
-title = "Set vehicle stays frozen when cleaned up, from a server script"
-todo = true
+title = "Keep the car frozen when it is cleaned up"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_STEER_BIAS"]]
-title = "Set vehicle steer bias, from a server script"
-todo = true
+title = "Pull the car slightly to the left"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STEER_BIAS(vehicle, -0.2)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE"]]
-title = "Set vehicle stop instantly when player inactive, from a server script"
-todo = true
+title = "Stop the car at once when its player is inactive"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_STRONG"]]
-title = "Set vehicle strong, from a server script"
-todo = true
+title = "Make the car strong"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_STRONG(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_TYRES_CAN_BURST"]]
-title = "Set vehicle tyres can burst, from a server script"
-todo = true
+title = "Make the car tyres unburstable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_TYRES_CAN_BURST(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_UNDRIVEABLE"]]
-title = "Set vehicle undriveable, from a server script"
-todo = true
+title = "Make the car undriveable"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_UNDRIVEABLE(vehicle, true)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_WHEELS_CAN_BREAK"]]
-title = "Set vehicle wheels can break, from a server script"
-todo = true
+title = "Stop the car wheels from breaking"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK(vehicle, false)
+end)
+'''
 
 [["ref:native/SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP"]]
-title = "Set vehicle wheels can break off when blow up, from a server script"
-todo = true
+title = "Let the wheels break off when the car blows up"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.SET_VEHICLE_WHEELS_CAN_BREAK_OFF_WHEN_BLOW_UP(vehicle, true)
+end)
+'''
 
 [["ref:native/STOP_BRINGING_VEHICLE_TO_HALT"]]
-title = "Stop bringing vehicle to halt, from a server script"
-todo = true
+title = "Stop bringing the car to a halt"
+lua = '''
+Command.Register('car', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle)
+end)
+'''

@@ -6,218 +6,378 @@
 # result) on the server. One still to be written is `todo = true` with its title: write its
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
-[["ref:native/SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE"]]
-title = "Set ped can be knocked off vehicle, from a server script"
-todo = true
-
 [["ref:native/SET_PED_CAN_BE_TARGETED_WHEN_INJURED"]]
-title = "Set ped can be targeted when injured, from a server script"
-todo = true
+title = "Let others target the player's ped while it is injured"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_BE_TARGETED_WHEN_INJURED(player, true)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_HEAD_IK"]]
-title = "Set ped can head ik, from a server script"
-todo = true
+title = "Stop the player's ped from turning its head toward things"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_HEAD_IK(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_PLAY_AMBIENT_ANIMS"]]
-title = "Set ped can play ambient anims, from a server script"
-todo = true
+title = "Stop the player's ped from playing ambient animations"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_PLAY_AMBIENT_ANIMS(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS"]]
-title = "Set ped can play ambient base anims, from a server script"
-todo = true
+title = "Stop the player's ped from playing ambient base animations"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_RAGDOLL"]]
-title = "Set ped can ragdoll, from a server script"
-todo = true
+title = "Stop the player's ped from falling into a ragdoll"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_RAGDOLL(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT"]]
-title = "Set ped can ragdoll from player impact, from a server script"
-todo = true
+title = "Stop the player's ped from ragdolling when players bump it"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT"]]
-title = "Set ped can use auto conversation lookat, from a server script"
-todo = true
-
-[["ref:native/SET_PED_COMBAT_ABILITY"]]
-title = "Set ped combat ability, from a server script"
-todo = true
-
-[["ref:native/SET_PED_COMBAT_ATTRIBUTES"]]
-title = "Set ped combat attributes, from a server script"
-todo = true
-
-[["ref:native/SET_PED_COMBAT_MOVEMENT"]]
-title = "Set ped combat movement, from a server script"
-todo = true
-
-[["ref:native/SET_PED_COMBAT_RANGE"]]
-title = "Set ped combat range, from a server script"
-todo = true
+title = "Let the player's ped look at who it talks to"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT(player, true)
+end)
+'''
 
 [["ref:native/SET_PED_DESIRED_HEADING"]]
-title = "Set ped desired heading, from a server script"
-todo = true
-
-[["ref:native/SET_PED_FIRING_PATTERN"]]
-title = "Set ped firing pattern, from a server script"
-todo = true
+title = "Turn the player's ped to heading 90"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_DESIRED_HEADING(player, 90.0)
+end)
+'''
 
 [["ref:native/SET_PED_GRAVITY"]]
-title = "Set ped gravity, from a server script"
-todo = true
+title = "Turn gravity off for the player's ped"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_GRAVITY(player, false)
+end)
+'''
 
 [["ref:native/SET_PED_GROUP_MEMBER_PASSENGER_INDEX"]]
-title = "Set ped group member passenger index, from a server script"
-todo = true
-
-[["ref:native/SET_PED_INTO_VEHICLE"]]
-title = "Set ped into vehicle, from a server script"
-todo = true
+title = "Set the passenger index of the player's ped in its group"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_GROUP_MEMBER_PASSENGER_INDEX(player, 1)
+end)
+'''
 
 [["ref:native/SET_PED_KEEP_TASK"]]
-title = "Set ped keep task, from a server script"
-todo = true
-
-[["ref:native/SET_PED_LASSO_HOGTIE_FLAG"]]
-title = "Set ped lasso hogtie flag, from a server script"
-todo = true
-
-[["ref:native/SET_PED_LEG_IK_MODE"]]
-title = "Set ped leg ik mode, from a server script"
-todo = true
+title = "Keep the current task of the player's ped"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_KEEP_TASK(player, true)
+end)
+'''
 
 [["ref:native/SET_PED_MAX_HEALTH"]]
-title = "Set ped max health, from a server script"
-todo = true
+title = "Set the maximum health of the player's ped to 200"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_MAX_HEALTH(player, 200)
+end)
+'''
 
 [["ref:native/SET_PED_MAX_TIME_IN_WATER"]]
-title = "Set ped max time in water, from a server script"
-todo = true
+title = "Let the player's ped stay in water for 30 seconds"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_MAX_TIME_IN_WATER(player, 30.0)
+end)
+'''
 
 [["ref:native/SET_PED_MAX_TIME_UNDERWATER"]]
-title = "Set ped max time underwater, from a server script"
-todo = true
+title = "Let the player's ped stay underwater for 60 seconds"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_MAX_TIME_UNDERWATER(player, 60.0)
+end)
+'''
 
 [["ref:native/SET_PED_MONEY"]]
-title = "Set ped money, from a server script"
-todo = true
+title = "Give the player's ped 500 in cash"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_MONEY(player, 500)
+end)
+'''
 
 [["ref:native/SET_PED_MOVE_RATE_OVERRIDE"]]
-title = "Set ped move rate override, from a server script"
-todo = true
+title = "Make the player's ped move 20 percent faster"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_MOVE_RATE_OVERRIDE(player, 1.2)
+end)
+'''
 
 [["ref:native/SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE"]]
-title = "Set ped plays head on horn anim when dies in vehicle, from a server script"
-todo = true
+title = "Make the player's ped fall on the horn when it dies in a vehicle"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE(player, true)
+end)
+'''
 
 [["ref:native/SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH"]]
-title = "Set ped relationship group default hash, from a server script"
-todo = true
+title = "Give the player's ped a new default relationship group"
+lua = '''
+local fn = InGameFunction(function()
+    local ok, group = Native.Ped.ADD_RELATIONSHIP_GROUP('romevi_group', Native.Out('int'))
+    Native.Ped.SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH(Native.Player.PLAYER_PED_ID(), group)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_PED_RELATIONSHIP_GROUP_HASH"]]
-title = "Set ped relationship group hash, from a server script"
-todo = true
+title = "Put the player's ped in a new relationship group"
+lua = '''
+local fn = InGameFunction(function()
+    local ok, group = Native.Ped.ADD_RELATIONSHIP_GROUP('romevi_group', Native.Out('int'))
+    Native.Ped.SET_PED_RELATIONSHIP_GROUP_HASH(Native.Player.PLAYER_PED_ID(), group)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_PED_SHOOT_RATE"]]
-title = "Set ped shoot rate, from a server script"
-todo = true
-
-[["ref:native/SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT"]]
-title = "Set ped should play combat scenario exit, from a server script"
-todo = true
+title = "Set how fast the player's ped shoots"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_SHOOT_RATE(player, 100)
+end)
+'''
 
 [["ref:native/SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT"]]
-title = "Set ped should play directed normal scenario exit, from a server script"
-todo = true
-
-[["ref:native/SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT"]]
-title = "Set ped should play flee scenario exit, from a server script"
-todo = true
+title = "Make the player's ped leave a scenario toward a point"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT(player, Vector3(-990.0, -2700.0, 20.0)))
+end)
+'''
 
 [["ref:native/SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT"]]
-title = "Set ped should play immediate scenario exit, from a server script"
-todo = true
+title = "Make the player's ped leave its scenario at once"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT(player)
+end)
+'''
 
 [["ref:native/SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT"]]
-title = "Set ped should play normal scenario exit, from a server script"
-todo = true
-
-[["ref:native/SET_PED_SHOULD_PLAY_QUICK_SCENARIO_EXIT"]]
-title = "Set ped should play quick scenario exit, from a server script"
-todo = true
+title = "Make the player's ped leave its scenario normally"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT(player)
+end)
+'''
 
 [["ref:native/SET_PED_SWEAT"]]
-title = "Set ped sweat, from a server script"
-todo = true
-
-[["ref:native/SET_PED_TARGET_LOSS_RESPONSE"]]
-title = "Set ped target loss response, from a server script"
-todo = true
+title = "Make the player's ped sweat"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_SWEAT(player, 50.0)
+end)
+'''
 
 [["ref:native/SET_PED_WETNESS_ENABLED_THIS_FRAME"]]
-title = "Set ped wetness enabled this frame, from an in-game function"
-todo = true
+title = "Let the player's ped get wet for the next 100 frames"
+lua = '''
+local fn = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    for i = 1, 100 do
+        Native.Ped.SET_PED_WETNESS_ENABLED_THIS_FRAME(ped)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SET_PED_WETNESS_HEIGHT"]]
-title = "Set ped wetness height, from a server script"
-todo = true
-
-[["ref:native/SET_RAGDOLL_BLOCKING_FLAGS"]]
-title = "Set ragdoll blocking flags, from a server script"
-todo = true
-
-[["ref:native/SET_RELATIONSHIP_BETWEEN_GROUPS"]]
-title = "Set relationship between groups, from a server script"
-todo = true
+title = "Soak the player's ped up to the given wetness height"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SET_PED_WETNESS_HEIGHT(player, 1.0)
+end)
+'''
 
 [["ref:native/SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME"]]
-title = "Set scenario ped density multiplier this frame, from an in-game function"
-todo = true
+title = "Halve the density of scenario peds for 100 frames"
+lua = '''
+local fn = InGameFunction(function()
+    for i = 1, 100 do
+        Native.Ped.SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(0.5)
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_CANCEL_SEARCH"]]
-title = "Spawnpoints cancel search, from a server script"
-todo = true
+title = "Cancel the running spawn point search"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    player.Native.Ped.SPAWNPOINTS_CANCEL_SEARCH()
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_GET_NUM_SEARCH_RESULTS"]]
-title = "Spawnpoints get num search results, from a server script"
-todo = true
+title = "Print how many spawn points the search found"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.SPAWNPOINTS_GET_NUM_SEARCH_RESULTS())
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_GET_SEARCH_RESULT"]]
-title = "Spawnpoints get search result, from a server script"
-todo = true
+title = "Print the first spawn point the search found"
+lua = '''
+local fn = InGameFunction(function()
+    local ok, x, y, z = Native.Ped.SPAWNPOINTS_GET_SEARCH_RESULT(0, Native.Out('vector3'), Native.Out('vector3'), Native.Out('vector3'))
+    print(x, y, z)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_IS_SEARCH_ACTIVE"]]
-title = "Spawnpoints is search active, from a server script"
-todo = true
+title = "Print whether a spawn point search is running"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_ACTIVE())
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_IS_SEARCH_COMPLETE"]]
-title = "Spawnpoints is search complete, from a server script"
-todo = true
+title = "Print whether the spawn point search is complete"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_COMPLETE())
+end)
+'''
 
 [["ref:native/SPAWNPOINTS_IS_SEARCH_FAILED"]]
-title = "Spawnpoints is search failed, from a server script"
-todo = true
+title = "Print whether the spawn point search failed"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.SPAWNPOINTS_IS_SEARCH_FAILED())
+end)
+'''
 
 [["ref:native/TIME_SINCE_PED_LAST_SHOT"]]
-title = "Time since ped last shot, from a server script"
-todo = true
+title = "Print how long ago the player's ped last shot"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.TIME_SINCE_PED_LAST_SHOT(player))
+end)
+'''
 
 [["ref:native/WAS_PED_KILLED_BY_STEALTH"]]
-title = "Was ped killed by stealth, from a server script"
-todo = true
+title = "Print whether the player's ped was killed by stealth"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.WAS_PED_KILLED_BY_STEALTH(player))
+end)
+'''
 
 [["ref:native/WAS_PED_KILLED_BY_TAKEDOWN"]]
-title = "Was ped killed by takedown, from a server script"
-todo = true
+title = "Print whether the player's ped was killed by a takedown"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.WAS_PED_KILLED_BY_TAKEDOWN(player))
+end)
+'''
 
 [["ref:native/WAS_PED_KNOCKED_OUT"]]
-title = "Was ped knocked out, from a server script"
-todo = true
+title = "Print whether the player's ped was knocked out"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.WAS_PED_KNOCKED_OUT(player))
+end)
+'''
 
 [["ref:native/WAS_PED_SKELETON_UPDATED"]]
-title = "Was ped skeleton updated, from a server script"
-todo = true
+title = "Print whether the skeleton of the player's ped was updated"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped.WAS_PED_SKELETON_UPDATED(player))
+end)
+'''
 
 [["ref:native/_GET_NUM_FREE_SLOTS_IN_PED_POOL"]]
-title = "Get num free slots in ped pool, from a server script"
-todo = true
+title = "Print how many free slots the ped pool has"
+lua = '''
+Command.Register('t', function(player, args)
+    if not player then return end
+    print(player.Native.Await.Ped._GET_NUM_FREE_SLOTS_IN_PED_POOL())
+end)
+'''

@@ -7,117 +7,250 @@
 # `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
 
 [["ref:native/CLEAR_AREA"]]
-title = "Clear area, from a server script"
-todo = true
+title = "Clear the area around a player's spawn"
+lua = '''
+Player.OnSpawned(function(player)
+    local at = Vector3(-990.0, -2700.0, 20.0)
+    player.Native.Misc.CLEAR_AREA(at, 50.0, 0)
+end)
+'''
 
 [["ref:native/CLEAR_OVERRIDE_WEATHER"]]
-title = "Clear override weather, from a server script"
-todo = true
+title = "Clear the weather override"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.CLEAR_OVERRIDE_WEATHER()
+end)
+'''
 
 [["ref:native/CLEAR_WEATHER_TYPE_PERSIST"]]
-title = "Clear weather type persist, from a server script"
-todo = true
+title = "Clear the persisting weather type"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.CLEAR_WEATHER_TYPE_PERSIST()
+end)
+'''
 
-[["ref:native/DELETE_INCIDENT"]]
-title = "Delete incident, from a server script"
-todo = true
 
 [["ref:native/FORCE_LIGHTNING_FLASH"]]
-title = "Force lightning flash, from a server script"
-todo = true
+title = "Force a lightning flash"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.FORCE_LIGHTNING_FLASH()
+end)
+'''
 
 [["ref:native/GET_ANGLE_BETWEEN_2D_VECTORS"]]
-title = "Get angle between 2d vectors, from a server script"
-todo = true
+title = "Get the angle between two 2D vectors"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_ANGLE_BETWEEN_2D_VECTORS(1.0, 0.0, 0.0, 1.0)
+    print('angle', value)
+end)
+'''
 
 [["ref:native/GET_CURR_WEATHER_STATE"]]
-title = "Get curr weather state, from a server script"
-todo = true
+title = "Read the current weather state"
+lua = '''
+local fn = InGameFunction(function()
+    local _, first, second, percent = Native.Misc.GET_CURR_WEATHER_STATE(Native.Out('int'), Native.Out('int'), Native.Out('vector3'))
+    print(first, second, percent)
+end)
+
+Player.OnSpawned(function(player)
+    fn:Run(player)
+end)
+'''
 
 [["ref:native/GET_FRAME_COUNT"]]
-title = "Get frame count, from a server script"
-todo = true
+title = "Print the game's frame count"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_FRAME_COUNT()
+    print('frames', value)
+end)
+'''
 
 [["ref:native/GET_FRAME_TIME"]]
-title = "Get frame time, from a server script"
-todo = true
+title = "Print the last frame's time"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_FRAME_TIME()
+    print('frame time', value)
+end)
+'''
 
 [["ref:native/GET_GAME_TIMER"]]
-title = "Get game timer, from a server script"
-todo = true
+title = "Print the game timer"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_GAME_TIMER()
+    print('timer', value)
+end)
+'''
 
 [["ref:native/GET_HEADING_FROM_VECTOR_2D"]]
-title = "Get heading from vector 2d, from a server script"
-todo = true
+title = "Get the heading of a 2D direction"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_HEADING_FROM_VECTOR_2D(0.0, 1.0)
+    print('heading', value)
+end)
+'''
 
 [["ref:native/GET_NEXT_WEATHER_TYPE_HASH_NAME"]]
-title = "Get next weather type hash name, from a server script"
-todo = true
+title = "Print the hash of the next weather type"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME()
+    print('next weather', value)
+end)
+'''
 
 [["ref:native/GET_PREV_WEATHER_TYPE_HASH_NAME"]]
-title = "Get prev weather type hash name, from a server script"
-todo = true
+title = "Print the hash of the previous weather type"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_PREV_WEATHER_TYPE_HASH_NAME()
+    print('previous weather', value)
+end)
+'''
 
 [["ref:native/GET_RAIN_LEVEL"]]
-title = "Get rain level, from a server script"
-todo = true
+title = "Print the rain level"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_RAIN_LEVEL()
+    print('rain', value)
+end)
+'''
 
 [["ref:native/GET_REAL_WORLD_TIME"]]
-title = "Get real world time, from a server script"
-todo = true
+title = "Print the real world time"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_REAL_WORLD_TIME()
+    print('real time', value)
+end)
+'''
 
 [["ref:native/GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS"]]
-title = "Get script time within frame in microseconds, from a server script"
-todo = true
+title = "Print the script time used in this frame"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS()
+    print('microseconds', value)
+end)
+'''
 
 [["ref:native/GET_SNOW_LEVEL"]]
-title = "Get snow level, from a server script"
-todo = true
+title = "Print the snow level"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_SNOW_LEVEL()
+    print('snow', value)
+end)
+'''
 
 [["ref:native/GET_SYSTEM_TIME"]]
-title = "Get system time, from a server script"
-todo = true
+title = "Print the system time"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_SYSTEM_TIME()
+    print('system time', value)
+end)
+'''
 
 [["ref:native/GET_SYSTEM_TIME_STEP"]]
-title = "Get system time step, from a server script"
-todo = true
+title = "Print the system time step"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_SYSTEM_TIME_STEP()
+    print('step', value)
+end)
+'''
 
 [["ref:native/GET_WIND_SPEED"]]
-title = "Get wind speed, from a server script"
-todo = true
+title = "Print the wind speed"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.GET_WIND_SPEED()
+    print('wind', value)
+end)
+'''
 
 [["ref:native/IS_BULLET_IN_AREA"]]
-title = "Is bullet in area, from a server script"
-todo = true
+title = "Check for a bullet near a spot"
+lua = '''
+Player.OnSpawned(function(player)
+    local value = player.Native.Await.Misc.IS_BULLET_IN_AREA(Vector3(-990.0, -2700.0, 20.0), 25.0, false)
+    print('bullet near', value)
+end)
+'''
 
 [["ref:native/IS_PROJECTILE_TYPE_WITHIN_DISTANCE"]]
-title = "Is projectile type within distance, from a server script"
-todo = true
+title = "Check for a projectile near a spot"
+lua = '''
+Command.Register('projectile', function(player, args)
+    if not player then return end
+    local near = player.Native.Await.Misc.IS_PROJECTILE_TYPE_WITHIN_DISTANCE(Vector3(-990.0, -2700.0, 20.0), args[1], 25.0, false)
+    print('projectile near', near)
+end)
+'''
 
 [["ref:native/NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME"]]
-title = "Network set script is safe for network game, from a server script"
-todo = true
+title = "Mark the script as safe for a network game"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()
+end)
+'''
 
 [["ref:native/SET_CURR_WEATHER_STATE"]]
-title = "Set curr weather state, from a server script"
-todo = true
+title = "Set the weather state from two weather hashes"
+lua = '''
+Command.Register('weatherstate', function(player, args)
+    if not player then return end
+    player.Native.Misc.SET_CURR_WEATHER_STATE(args[1], args[2], 0.5, true)
+end)
+'''
 
 [["ref:native/SET_GAME_PAUSED"]]
-title = "Set game paused, from a server script"
-todo = true
+title = "Pause the game"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.SET_GAME_PAUSED(true)
+end)
+'''
 
 [["ref:native/SET_RAIN"]]
-title = "Set rain, from a server script"
-todo = true
+title = "Make it rain"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.SET_RAIN(0.8)
+end)
+'''
 
 [["ref:native/SET_THIS_SCRIPT_CAN_BE_PAUSED"]]
-title = "Set this script can be paused, from a server script"
-todo = true
+title = "Let the script be paused"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)
+end)
+'''
 
 [["ref:native/SET_TIME_SCALE"]]
-title = "Set time scale, from a server script"
-todo = true
+title = "Slow time down"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.SET_TIME_SCALE(0.5)
+end)
+'''
 
 [["ref:native/SET_WIND_SPEED"]]
-title = "Set wind speed, from a server script"
-todo = true
+title = "Set the wind speed"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Native.Misc.SET_WIND_SPEED(5.0)
+end)
+'''

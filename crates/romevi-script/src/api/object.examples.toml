@@ -11,3 +11,65 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Object"]]
+title = "Place a barrier where the player stands"
+lua = '''
+Command.Register('barrier', function(player)
+    if not player then return end
+    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+    print('Placed object', object.Id)
+end)
+'''
+
+[["ref:function/Object.Create"]]
+title = "Create a barrier at a fixed place"
+lua = '''
+Command.Register('placebarrier', function()
+    local object = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
+    print('Created object', object.Id)
+end)
+'''
+
+[["ref:function/Object.Get"]]
+title = "Print the position of the object whose id is given"
+lua = '''
+Command.Register('objectinfo', function(player, args)
+    local object = Object.Get(args[1])
+    if object then
+        print(object:GetPosition())
+    else
+        print('No object with that id')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Object.All"]]
+title = "Print the id of every object"
+lua = '''
+Command.Register('objects', function()
+    for _, object in ipairs(Object.All()) do
+        print(object.Id)
+    end
+end)
+'''
+
+[["ref:method/Object:IsFrozen"]]
+title = "Print whether a new object is held in place"
+lua = '''
+Command.Register('isfrozen', function(player)
+    if not player then return end
+    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+    print('Frozen:', object:IsFrozen())
+end)
+'''
+
+[["ref:method/Object:SetFrozen"]]
+title = "Hold a new barrier exactly where it was put"
+lua = '''
+Command.Register('fixbarrier', function(player)
+    if not player then return end
+    local object = Object.Create('prop_am_barrier_rope_01c', player:GetPosition())
+    object:SetFrozen(true)
+end)
+'''

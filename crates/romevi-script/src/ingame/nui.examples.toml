@@ -11,3 +11,53 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:function/Nui.Send@ingame"]]
+title = "Send the page a message from inside the player's game"
+lua = '''
+local greet = InGameFunction(function()
+    Nui.Send({ text = 'Hello from the game' })
+end)
+
+Player.OnSpawned(function(player)
+    greet:Run(player)
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.text
+})
+'''
+
+[["ref:function/Nui.SetFocus@ingame"]]
+title = "Give the page the keyboard and mouse from inside the game"
+lua = '''
+local openPage = InGameFunction(function()
+    Nui.SetFocus(true, true)
+end)
+
+Command.Register('page', function(player)
+    if not player then return end
+    openPage:Run(player)
+end)
+'''
+
+[["ref:hook/Nui.OnCallback@ingame"]]
+title = "Answer the page's call inside the player's game"
+lua = '''
+local listen = InGameFunction(function()
+    Nui.OnCallback('ping', function(data)
+        return 'pong'
+    end)
+    while true do Thread.Wait(1000) end
+end)
+
+Player.OnSpawned(function(player)
+    listen:Run(player)
+end)
+'''
+page = '''
+Nui.call('ping').then(function(answer) {
+    document.body.textContent = answer
+})
+'''

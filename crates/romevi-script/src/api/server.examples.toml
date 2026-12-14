@@ -11,3 +11,60 @@
 #     '''
 #
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Server"]]
+title = "Print the server's name and slots"
+lua = '''
+Command.Register('info', function()
+    print(Server.GetSetting('sv_hostname'), Server.GetSetting('sv_maxclients', 0))
+end)
+'''
+
+[["ref:function/Server.GetSetting"]]
+title = "Read the number of player slots as a number"
+lua = '''
+Command.Register('slots', function()
+    local slots = Server.GetSetting('sv_maxclients', 0)
+    print('Slots:', slots)
+end)
+'''
+
+[["ref:function/Server.Report@ingame"]]
+title = "Report the game's time from the player's game"
+lua = '''
+local reportTime = InGameFunction(function()
+    Server.Report({ now = Timer.Now() })
+end)
+
+Player.OnSpawned(function(player)
+    reportTime:Run(player):OnReport(function(report)
+        print(player.Name, 'game time', report.now)
+    end)
+end)
+'''
+
+[["ref:hook/Server.OnTick"]]
+title = "Print the milliseconds between ticks, once a second"
+lua = '''
+local last = 0
+Server.OnTick(function(elapsedMs)
+    if Timer.Now() - last < 1000 then return end
+    last = Timer.Now()
+    print('Tick took', elapsedMs, 'ms')
+end)
+'''
+
+[["ref:hook/Server.OnMessage@ingame"]]
+title = "Print in the player's game what the server sends"
+lua = '''
+local listen = InGameFunction(function()
+    Server.OnMessage(function(data)
+        print('Server says', data)
+    end)
+    Thread.Wait(5000)
+end)
+
+Player.OnSpawned(function(player)
+    listen:Run(player):Send('welcome')
+end)
+'''
