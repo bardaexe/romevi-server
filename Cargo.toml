@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui"]
+members = ["crates/romevi-session", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-nui", "crates/romevi-quic"]
 
 [workspace.package]
 version = "0.1.0"

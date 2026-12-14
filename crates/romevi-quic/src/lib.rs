@@ -1,0 +1,34 @@
+//! QUIC transport for ROME VI sessions.
+//!
+//! Built on `quinn-proto` (the sans-IO QUIC state machine) with `quinn-udp` sockets polled by
+//! `mio`: no async runtime. Each [`Endpoint`] owns one UDP socket and one std thread
+//! (`romevi-quic`) that drives every connection; application threads use blocking handles
+//! ([`Connection`], [`Stream`]) with deadlines, like `TcpStream`.
+//!
+//! - TLS 1.3 through `rustls` with `aws-lc-rs`, ALPN [`ALPN`] (`romevi/1`), no SNI, no 0-RTT and
+//!   no session tickets.
+//! - The server's identity is an Ed25519 key ([`Identity`]); clients pin its [`Fingerprint`]
+//!   ([`Trust::Key`]) or, on loopback addresses only, accept any key ([`Trust::Loopback`]).
+//! - Unreliable datagrams (RFC 9221) beside the streams; close codes ([`Close`]); the reason a
+//!   connection ended ([`Reason`]).
+//! - `ROMEVI_KEYLOGFILE` writes TLS secrets for Wireshark ([`keylog`]).
+//! - [`MemoryNetwork`] replaces the socket in tests with one that drops, reorders, duplicates and
+//!   delays.
+
+pub mod config;
+mod connection;
+mod endpoint;
+mod identity;
+pub mod keylog;
+mod link;
+mod stream;
+mod trust;
+
+pub use bytes::Bytes;
+pub use config::{ALPN, Config, Limits};
+pub use connection::{Close, Connection, Reason};
+pub use endpoint::Endpoint;
+pub use identity::{Identity, IdentityError};
+pub use link::{Conditions, MemoryLink, MemoryNetwork, Traffic};
+pub use stream::Stream;
+pub use trust::{BadFingerprint, Fingerprint, Trust};
