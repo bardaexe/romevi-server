@@ -306,6 +306,12 @@ pub struct Runtime {
     players: Mutex<Vec<ScriptPlayer>>,
 }
 
+impl Default for Runtime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Runtime {
     pub fn new() -> Self {
         Self {
