@@ -1,0 +1,187 @@
+# Examples of the natives of `Native.Cam`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Cam.<NAME>(...)` inside an in-game function, or
+# `player.Native.Cam.<NAME>(...)` (`player.Native.Await.Cam.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ATTACH_CAM_TO_PED_BONE"]]
+title = "Attach cam to ped bone, from a server script"
+todo = true
+
+[["ref:native/DESTROY_CAM"]]
+title = "Destroy cam, from a server script"
+todo = true
+
+[["ref:native/DETACH_CAM"]]
+title = "Detach cam, from a server script"
+todo = true
+
+[["ref:native/DOES_CAM_EXIST"]]
+title = "Does cam exist, from a server script"
+todo = true
+
+[["ref:native/GET_CAM_COORD"]]
+title = "Get cam coord, from a server script"
+todo = true
+
+[["ref:native/GET_CAM_FOV"]]
+title = "Get cam fov, from a server script"
+todo = true
+
+[["ref:native/GET_CAM_ROT"]]
+title = "Get cam rot, from a server script"
+todo = true
+
+[["ref:native/GET_FINAL_RENDERED_CAM_COORD"]]
+title = "Get final rendered cam coord, from a server script"
+todo = true
+
+[["ref:native/GET_FINAL_RENDERED_CAM_FOV"]]
+title = "Get final rendered cam fov, from a server script"
+todo = true
+
+[["ref:native/GET_FINAL_RENDERED_CAM_ROT"]]
+title = "Get final rendered cam rot, from a server script"
+todo = true
+
+[["ref:native/GET_GAMEPLAY_CAM_COORD"]]
+title = "Get gameplay cam coord, from a server script"
+todo = true
+
+[["ref:native/GET_GAMEPLAY_CAM_FOV"]]
+title = "Get gameplay cam fov, from a server script"
+todo = true
+
+[["ref:native/GET_GAMEPLAY_CAM_RELATIVE_HEADING"]]
+title = "Get gameplay cam relative heading, from a server script"
+todo = true
+
+[["ref:native/GET_GAMEPLAY_CAM_RELATIVE_PITCH"]]
+title = "Get gameplay cam relative pitch, from a server script"
+todo = true
+
+[["ref:native/IS_AIM_CAM_ACTIVE"]]
+title = "Is aim cam active, from a server script"
+todo = true
+
+[["ref:native/IS_CAM_ACTIVE"]]
+title = "Is cam active, from a server script"
+todo = true
+
+[["ref:native/IS_CAM_INTERPOLATING"]]
+title = "Is cam interpolating, from a server script"
+todo = true
+
+[["ref:native/IS_CAM_RENDERING"]]
+title = "Is cam rendering, from a server script"
+todo = true
+
+[["ref:native/IS_CAM_SHAKING"]]
+title = "Is cam shaking, from a server script"
+todo = true
+
+[["ref:native/IS_CINEMATIC_CAM_RENDERING"]]
+title = "Is cinematic cam rendering, from a server script"
+todo = true
+
+[["ref:native/IS_FIRST_PERSON_AIM_CAM_ACTIVE"]]
+title = "Is first person aim cam active, from a server script"
+todo = true
+
+[["ref:native/IS_GAMEPLAY_CAM_LOOKING_BEHIND"]]
+title = "Is gameplay cam looking behind, from a server script"
+todo = true
+
+[["ref:native/IS_GAMEPLAY_CAM_RENDERING"]]
+title = "Is gameplay cam rendering, from a server script"
+todo = true
+
+[["ref:native/IS_GAMEPLAY_CAM_SHAKING"]]
+title = "Is gameplay cam shaking, from a server script"
+todo = true
+
+[["ref:native/IS_INTERPOLATING_FROM_SCRIPT_CAMS"]]
+title = "Is interpolating from script cams, from a server script"
+todo = true
+
+[["ref:native/IS_INTERPOLATING_TO_SCRIPT_CAMS"]]
+title = "Is interpolating to script cams, from a server script"
+todo = true
+
+[["ref:native/IS_SCREEN_FADED_IN"]]
+title = "Is screen faded in, from a server script"
+todo = true
+
+[["ref:native/IS_SCREEN_FADED_OUT"]]
+title = "Is screen faded out, from a server script"
+todo = true
+
+[["ref:native/IS_SCREEN_FADING_IN"]]
+title = "Is screen fading in, from a server script"
+todo = true
+
+[["ref:native/IS_SCREEN_FADING_OUT"]]
+title = "Is screen fading out, from a server script"
+todo = true
+
+[["ref:native/IS_SPHERE_VISIBLE"]]
+title = "Is sphere visible, from a server script"
+todo = true
+
+[["ref:native/POINT_CAM_AT_COORD"]]
+title = "Point cam at coord, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_ACTIVE"]]
+title = "Set cam active, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_ACTIVE_WITH_INTERP"]]
+title = "Set cam active with interp, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_CONTROLS_MINI_MAP_HEADING"]]
+title = "Set cam controls mini map heading, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_FAR_CLIP"]]
+title = "Set cam far clip, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_FOV"]]
+title = "Set cam fov, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_MOTION_BLUR_STRENGTH"]]
+title = "Set cam motion blur strength, from a server script"
+todo = true
+
+[["ref:native/SET_CAM_NEAR_CLIP"]]
+title = "Set cam near clip, from a server script"
+todo = true
+
+[["ref:native/SET_GAMEPLAY_CAM_SHAKE_AMPLITUDE"]]
+title = "Set gameplay cam shake amplitude, from a server script"
+todo = true
+
+[["ref:native/SHAKE_CAM"]]
+title = "Shake cam, from a server script"
+todo = true
+
+[["ref:native/SHAKE_GAMEPLAY_CAM"]]
+title = "Shake gameplay cam, from a server script"
+todo = true
+
+[["ref:native/STOP_CAM_POINTING"]]
+title = "Stop cam pointing, from a server script"
+todo = true
+
+[["ref:native/_GET_OBJECT_FROM_DOOR_HASH"]]
+title = "Get object from door hash, from a server script"
+todo = true
+
+[["ref:native/_HAS_DOOR_BEEN_REGISTERED"]]
+title = "Has door been registered, from a server script"
+todo = true

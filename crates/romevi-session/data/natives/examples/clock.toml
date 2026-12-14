@@ -1,0 +1,55 @@
+# Examples of the natives of `Native.Clock`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Clock.<NAME>(...)` inside an in-game function, or
+# `player.Native.Clock.<NAME>(...)` (`player.Native.Await.Clock.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ADD_TO_CLOCK_TIME"]]
+title = "Add to clock time, from a server script"
+todo = true
+
+[["ref:native/ADVANCE_CLOCK_TIME_TO"]]
+title = "Advance clock time to, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_DAY_OF_MONTH"]]
+title = "Get clock day of month, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_DAY_OF_WEEK"]]
+title = "Get clock day of week, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_HOURS"]]
+title = "Get clock hours, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_MINUTES"]]
+title = "Get clock minutes, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_MONTH"]]
+title = "Get clock month, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_SECONDS"]]
+title = "Get clock seconds, from a server script"
+todo = true
+
+[["ref:native/GET_CLOCK_YEAR"]]
+title = "Get clock year, from a server script"
+todo = true
+
+[["ref:native/GET_MILLISECONDS_PER_GAME_MINUTE"]]
+title = "Get milliseconds per game minute, from a server script"
+todo = true
+
+[["ref:native/PAUSE_CLOCK"]]
+title = "Pause clock, from a server script"
+todo = true
+
+[["ref:native/SET_CLOCK_DATE"]]
+title = "Set clock date, from a server script"
+todo = true

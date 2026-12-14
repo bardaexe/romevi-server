@@ -1,0 +1,175 @@
+# Examples of the natives of `Native.Entity`, keyed by id (`ref:native/<NAME>`): part 2 of 2, IS_ENTITY_A_MISSION_ENTITY to SET_ENTITY_VISIBLE.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Entity.<NAME>(...)` inside an in-game function, or
+# `player.Native.Entity.<NAME>(...)` (`player.Native.Await.Entity.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_ENTITY_A_MISSION_ENTITY"]]
+title = "Is entity a mission entity, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_A_PED"]]
+title = "Is entity a ped, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_A_VEHICLE"]]
+title = "Is entity a vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_DEAD"]]
+title = "Is entity dead, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_IN_AIR"]]
+title = "Is entity in air, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_IN_WATER"]]
+title = "Is entity in water, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_OCCLUDED"]]
+title = "Is entity occluded, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ON_SCREEN"]]
+title = "Is entity on screen, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_PLAYING_ANIM"]]
+title = "Is entity playing anim, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_STATIC"]]
+title = "Is entity static, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_TOUCHING_ENTITY"]]
+title = "Is entity touching entity, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_TOUCHING_MODEL"]]
+title = "Is entity touching model, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_UPRIGHT"]]
+title = "Is entity upright, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_UPSIDEDOWN"]]
+title = "Is entity upsidedown, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_VISIBLE"]]
+title = "Is entity visible, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_VISIBLE_TO_SCRIPT"]]
+title = "Is entity visible to script, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_WAITING_FOR_WORLD_COLLISION"]]
+title = "Is entity waiting for world collision, from a server script"
+todo = true
+
+[["ref:native/PIN_CLOSEST_MAP_ENTITY"]]
+title = "Pin closest map entity, from a server script"
+todo = true
+
+[["ref:native/RESET_ENTITY_ALPHA"]]
+title = "Reset entity alpha, from a server script"
+todo = true
+
+[["ref:native/SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT"]]
+title = "Script override entity loot table permanent, from a server script"
+todo = true
+
+[["ref:native/SET_CAN_AUTO_VAULT_ON_ENTITY"]]
+title = "Set can auto vault on entity, from a server script"
+todo = true
+
+[["ref:native/SET_CAN_CLIMB_ON_ENTITY"]]
+title = "Set can climb on entity, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_ALPHA"]]
+title = "Set entity alpha, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_AS_MISSION_ENTITY"]]
+title = "Set entity as mission entity, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_CAN_BE_DAMAGED"]]
+title = "Set entity can be damaged, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_GROUP"]]
+title = "Set entity can be damaged by relationship group, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_CAN_BE_TARGETED_WITHOUT_LOS"]]
+title = "Set entity can be targeted without los, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_COMPLETELY_DISABLE_COLLISION"]]
+title = "Set entity completely disable collision, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_DYNAMIC"]]
+title = "Set entity dynamic, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_HAS_GRAVITY"]]
+title = "Set entity has gravity, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_HEADING"]]
+title = "Turn a player to face north"
+todo = true
+
+[["ref:native/SET_ENTITY_HEALTH"]]
+title = "Heal a player, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_INVINCIBLE"]]
+title = "Set entity invincible, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_LOAD_COLLISION_FLAG"]]
+title = "Set entity load collision flag, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_LOD_DIST"]]
+title = "Set entity lod dist, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_MAX_HEALTH"]]
+title = "Set entity max health, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_NOWEAPONDECALS"]]
+title = "Set entity noweapondecals, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_ONLY_DAMAGED_BY_PLAYER"]]
+title = "Set entity only damaged by player, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_PROOFS"]]
+title = "Set entity proofs, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION"]]
+title = "Set entity should freeze waiting on collision, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_VELOCITY"]]
+title = "Set entity velocity, from a server script"
+todo = true
+
+[["ref:native/SET_ENTITY_VISIBLE"]]
+title = "Set entity visible, from a server script"
+todo = true

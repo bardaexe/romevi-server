@@ -1,0 +1,75 @@
+# Examples of the natives of `Native.Interior`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Interior.<NAME>(...)` inside an in-game function, or
+# `player.Native.Interior.<NAME>(...)` (`player.Native.Await.Interior.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_ROOM_FOR_ENTITY"]]
+title = "Clear room for entity, from a server script"
+todo = true
+
+[["ref:native/FORCE_ROOM_FOR_ENTITY"]]
+title = "Force room for entity, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_AT_COORDS"]]
+title = "Get interior at coords, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_AT_COORDS_WITH_TYPE"]]
+title = "Get interior at coords with type, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_FROM_COLLISION"]]
+title = "Get interior from collision, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_FROM_ENTITY"]]
+title = "Get interior from entity, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_FROM_PRIMARY_VIEW"]]
+title = "Get interior from primary view, from a server script"
+todo = true
+
+[["ref:native/GET_INTERIOR_LOCATION_AND_NAMEHASH"]]
+title = "Get interior location and namehash, from a server script"
+todo = true
+
+[["ref:native/GET_KEY_FOR_ENTITY_IN_ROOM"]]
+title = "Get key for entity in room, from a server script"
+todo = true
+
+[["ref:native/GET_ROOM_KEY_FROM_ENTITY"]]
+title = "Get room key from entity, from a server script"
+todo = true
+
+[["ref:native/IS_COLLISION_MARKED_OUTSIDE"]]
+title = "Is collision marked outside, from a server script"
+todo = true
+
+[["ref:native/IS_INTERIOR_ENTITY_SET_ACTIVE"]]
+title = "Is interior entity set active, from a server script"
+todo = true
+
+[["ref:native/IS_INTERIOR_READY"]]
+title = "Is interior ready, from a server script"
+todo = true
+
+[["ref:native/IS_VALID_INTERIOR"]]
+title = "Is valid interior, from a server script"
+todo = true
+
+[["ref:native/PIN_INTERIOR_IN_MEMORY"]]
+title = "Pin interior in memory, from a server script"
+todo = true
+
+[["ref:native/RETAIN_ENTITY_IN_INTERIOR"]]
+title = "Retain entity in interior, from a server script"
+todo = true
+
+[["ref:native/UNPIN_INTERIOR"]]
+title = "Unpin interior, from a server script"
+todo = true

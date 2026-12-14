@@ -1,0 +1,27 @@
+# Examples of the natives of `Native.Itemset`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Itemset.<NAME>(...)` inside an in-game function, or
+# `player.Native.Itemset.<NAME>(...)` (`player.Native.Await.Itemset.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DESTROY_ITEMSET"]]
+title = "Destroy itemset, from a server script"
+todo = true
+
+[["ref:native/GET_INDEXED_ITEM_IN_ITEMSET"]]
+title = "Get indexed item in itemset, from a server script"
+todo = true
+
+[["ref:native/GET_ITEMSET_SIZE"]]
+title = "Get itemset size, from a server script"
+todo = true
+
+[["ref:native/IS_ITEMSET_VALID"]]
+title = "Is itemset valid, from a server script"
+todo = true
+
+[["ref:native/REMOVE_FROM_ITEMSET"]]
+title = "Remove from itemset, from a server script"
+todo = true

@@ -1480,6 +1480,13 @@ function Player.Count() end
 ---A player's game reached the server's world.
 ---
 ---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.
+---
+---**Spawn every player who joins**
+---```lua
+---Player.OnJoining(function(player)
+---    player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)
+---end)
+---```
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnJoining(fn) end

@@ -1,0 +1,223 @@
+# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 3 of 3, SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE to _GET_NUM_FREE_SLOTS_IN_PED_POOL.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Ped.<NAME>(...)` inside an in-game function, or
+# `player.Native.Ped.<NAME>(...)` (`player.Native.Await.Ped.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE"]]
+title = "Set ped can be knocked off vehicle, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_BE_TARGETED_WHEN_INJURED"]]
+title = "Set ped can be targeted when injured, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_HEAD_IK"]]
+title = "Set ped can head ik, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_PLAY_AMBIENT_ANIMS"]]
+title = "Set ped can play ambient anims, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_PLAY_AMBIENT_BASE_ANIMS"]]
+title = "Set ped can play ambient base anims, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_RAGDOLL"]]
+title = "Set ped can ragdoll, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT"]]
+title = "Set ped can ragdoll from player impact, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_USE_AUTO_CONVERSATION_LOOKAT"]]
+title = "Set ped can use auto conversation lookat, from a server script"
+todo = true
+
+[["ref:native/SET_PED_COMBAT_ABILITY"]]
+title = "Set ped combat ability, from a server script"
+todo = true
+
+[["ref:native/SET_PED_COMBAT_ATTRIBUTES"]]
+title = "Set ped combat attributes, from a server script"
+todo = true
+
+[["ref:native/SET_PED_COMBAT_MOVEMENT"]]
+title = "Set ped combat movement, from a server script"
+todo = true
+
+[["ref:native/SET_PED_COMBAT_RANGE"]]
+title = "Set ped combat range, from a server script"
+todo = true
+
+[["ref:native/SET_PED_DESIRED_HEADING"]]
+title = "Set ped desired heading, from a server script"
+todo = true
+
+[["ref:native/SET_PED_FIRING_PATTERN"]]
+title = "Set ped firing pattern, from a server script"
+todo = true
+
+[["ref:native/SET_PED_GRAVITY"]]
+title = "Set ped gravity, from a server script"
+todo = true
+
+[["ref:native/SET_PED_GROUP_MEMBER_PASSENGER_INDEX"]]
+title = "Set ped group member passenger index, from a server script"
+todo = true
+
+[["ref:native/SET_PED_INTO_VEHICLE"]]
+title = "Set ped into vehicle, from a server script"
+todo = true
+
+[["ref:native/SET_PED_KEEP_TASK"]]
+title = "Set ped keep task, from a server script"
+todo = true
+
+[["ref:native/SET_PED_LASSO_HOGTIE_FLAG"]]
+title = "Set ped lasso hogtie flag, from a server script"
+todo = true
+
+[["ref:native/SET_PED_LEG_IK_MODE"]]
+title = "Set ped leg ik mode, from a server script"
+todo = true
+
+[["ref:native/SET_PED_MAX_HEALTH"]]
+title = "Set ped max health, from a server script"
+todo = true
+
+[["ref:native/SET_PED_MAX_TIME_IN_WATER"]]
+title = "Set ped max time in water, from a server script"
+todo = true
+
+[["ref:native/SET_PED_MAX_TIME_UNDERWATER"]]
+title = "Set ped max time underwater, from a server script"
+todo = true
+
+[["ref:native/SET_PED_MONEY"]]
+title = "Set ped money, from a server script"
+todo = true
+
+[["ref:native/SET_PED_MOVE_RATE_OVERRIDE"]]
+title = "Set ped move rate override, from a server script"
+todo = true
+
+[["ref:native/SET_PED_PLAYS_HEAD_ON_HORN_ANIM_WHEN_DIES_IN_VEHICLE"]]
+title = "Set ped plays head on horn anim when dies in vehicle, from a server script"
+todo = true
+
+[["ref:native/SET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH"]]
+title = "Set ped relationship group default hash, from a server script"
+todo = true
+
+[["ref:native/SET_PED_RELATIONSHIP_GROUP_HASH"]]
+title = "Set ped relationship group hash, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOOT_RATE"]]
+title = "Set ped shoot rate, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_COMBAT_SCENARIO_EXIT"]]
+title = "Set ped should play combat scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_DIRECTED_NORMAL_SCENARIO_EXIT"]]
+title = "Set ped should play directed normal scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_FLEE_SCENARIO_EXIT"]]
+title = "Set ped should play flee scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_IMMEDIATE_SCENARIO_EXIT"]]
+title = "Set ped should play immediate scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_NORMAL_SCENARIO_EXIT"]]
+title = "Set ped should play normal scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SHOULD_PLAY_QUICK_SCENARIO_EXIT"]]
+title = "Set ped should play quick scenario exit, from a server script"
+todo = true
+
+[["ref:native/SET_PED_SWEAT"]]
+title = "Set ped sweat, from a server script"
+todo = true
+
+[["ref:native/SET_PED_TARGET_LOSS_RESPONSE"]]
+title = "Set ped target loss response, from a server script"
+todo = true
+
+[["ref:native/SET_PED_WETNESS_ENABLED_THIS_FRAME"]]
+title = "Set ped wetness enabled this frame, from an in-game function"
+todo = true
+
+[["ref:native/SET_PED_WETNESS_HEIGHT"]]
+title = "Set ped wetness height, from a server script"
+todo = true
+
+[["ref:native/SET_RAGDOLL_BLOCKING_FLAGS"]]
+title = "Set ragdoll blocking flags, from a server script"
+todo = true
+
+[["ref:native/SET_RELATIONSHIP_BETWEEN_GROUPS"]]
+title = "Set relationship between groups, from a server script"
+todo = true
+
+[["ref:native/SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME"]]
+title = "Set scenario ped density multiplier this frame, from an in-game function"
+todo = true
+
+[["ref:native/SPAWNPOINTS_CANCEL_SEARCH"]]
+title = "Spawnpoints cancel search, from a server script"
+todo = true
+
+[["ref:native/SPAWNPOINTS_GET_NUM_SEARCH_RESULTS"]]
+title = "Spawnpoints get num search results, from a server script"
+todo = true
+
+[["ref:native/SPAWNPOINTS_GET_SEARCH_RESULT"]]
+title = "Spawnpoints get search result, from a server script"
+todo = true
+
+[["ref:native/SPAWNPOINTS_IS_SEARCH_ACTIVE"]]
+title = "Spawnpoints is search active, from a server script"
+todo = true
+
+[["ref:native/SPAWNPOINTS_IS_SEARCH_COMPLETE"]]
+title = "Spawnpoints is search complete, from a server script"
+todo = true
+
+[["ref:native/SPAWNPOINTS_IS_SEARCH_FAILED"]]
+title = "Spawnpoints is search failed, from a server script"
+todo = true
+
+[["ref:native/TIME_SINCE_PED_LAST_SHOT"]]
+title = "Time since ped last shot, from a server script"
+todo = true
+
+[["ref:native/WAS_PED_KILLED_BY_STEALTH"]]
+title = "Was ped killed by stealth, from a server script"
+todo = true
+
+[["ref:native/WAS_PED_KILLED_BY_TAKEDOWN"]]
+title = "Was ped killed by takedown, from a server script"
+todo = true
+
+[["ref:native/WAS_PED_KNOCKED_OUT"]]
+title = "Was ped knocked out, from a server script"
+todo = true
+
+[["ref:native/WAS_PED_SKELETON_UPDATED"]]
+title = "Was ped skeleton updated, from a server script"
+todo = true
+
+[["ref:native/_GET_NUM_FREE_SLOTS_IN_PED_POOL"]]
+title = "Get num free slots in ped pool, from a server script"
+todo = true

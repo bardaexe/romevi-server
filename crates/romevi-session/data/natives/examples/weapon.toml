@@ -1,0 +1,99 @@
+# Examples of the natives of `Native.Weapon`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Weapon.<NAME>(...)` inside an in-game function, or
+# `player.Native.Weapon.<NAME>(...)` (`player.Native.Await.Weapon.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_PED_LAST_WEAPON_DAMAGE"]]
+title = "Clear ped last weapon damage, from a server script"
+todo = true
+
+[["ref:native/GET_CURRENT_PED_VEHICLE_WEAPON"]]
+title = "Get current ped vehicle weapon, from a server script"
+todo = true
+
+[["ref:native/GET_MAX_AMMO"]]
+title = "Get max ammo, from a server script"
+todo = true
+
+[["ref:native/GET_MAX_AMMO_IN_CLIP"]]
+title = "Get max ammo in clip, from a server script"
+todo = true
+
+[["ref:native/GET_WEAPONTYPE_GROUP"]]
+title = "Get weapontype group, from a server script"
+todo = true
+
+[["ref:native/GET_WEAPON_OBJECT_FROM_PED"]]
+title = "Get weapon object from ped, from a server script"
+todo = true
+
+[["ref:native/IS_PED_ARMED"]]
+title = "Is ped armed, from a server script"
+todo = true
+
+[["ref:native/IS_PED_CARRYING_WEAPON"]]
+title = "Is ped carrying weapon, from a server script"
+todo = true
+
+[["ref:native/IS_PED_WEAPON_READY_TO_SHOOT"]]
+title = "Is ped weapon ready to shoot, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_A_GUN"]]
+title = "Is weapon a gun, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_MELEE_WEAPON"]]
+title = "Is weapon melee weapon, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_PISTOL"]]
+title = "Is weapon pistol, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_REVOLVER"]]
+title = "Is weapon revolver, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_RIFLE"]]
+title = "Is weapon rifle, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_SHOTGUN"]]
+title = "Is weapon shotgun, from a server script"
+todo = true
+
+[["ref:native/IS_WEAPON_VALID"]]
+title = "Is weapon valid, from a server script"
+todo = true
+
+[["ref:native/MAKE_PED_RELOAD"]]
+title = "Make ped reload, from a server script"
+todo = true
+
+[["ref:native/SET_ALLOW_ANY_WEAPON_DROP"]]
+title = "Set allow any weapon drop, from a server script"
+todo = true
+
+[["ref:native/SET_AMMO_IN_CLIP"]]
+title = "Set ammo in clip, from a server script"
+todo = true
+
+[["ref:native/SET_CURRENT_PED_VEHICLE_WEAPON"]]
+title = "Set current ped vehicle weapon, from a server script"
+todo = true
+
+[["ref:native/_GET_PED_CURRENT_HELD_WEAPON"]]
+title = "Get ped current held weapon, from a server script"
+todo = true
+
+[["ref:native/_GIVE_WEAPON_COLLECTION_TO_PED"]]
+title = "Give weapon collection to ped, from a server script"
+todo = true
+
+[["ref:native/_REMOVE_WEAPON_FROM_PED_BY_GUID"]]
+title = "Remove weapon from ped by guid, from a server script"
+todo = true

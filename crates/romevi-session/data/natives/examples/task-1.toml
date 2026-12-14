@@ -1,0 +1,235 @@
+# Examples of the natives of `Native.Task`, keyed by id (`ref:native/<NAME>`): part 1 of 2, ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES to TASK_DRIVE_BY.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Task.<NAME>(...)` inside an in-game function, or
+# `player.Native.Task.<NAME>(...)` (`player.Native.Await.Task.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ASSISTED_MOVEMENT_SET_ROUTE_PROPERTIES"]]
+title = "Assisted movement set route properties, from a server script"
+todo = true
+
+[["ref:native/CLEAR_PED_SECONDARY_TASK"]]
+title = "Clear ped secondary task, from a server script"
+todo = true
+
+[["ref:native/CLEAR_SEQUENCE_TASK"]]
+title = "Clear sequence task, from a server script"
+todo = true
+
+[["ref:native/CLOSE_SEQUENCE_TASK"]]
+title = "Close sequence task, from a server script"
+todo = true
+
+[["ref:native/CUFF_PED"]]
+title = "Cuff ped, from a server script"
+todo = true
+
+[["ref:native/GET_ACTIVE_VEHICLE_MISSION_TYPE"]]
+title = "Get active vehicle mission type, from a server script"
+todo = true
+
+[["ref:native/GET_IS_CARRIABLE_ENTITY"]]
+title = "Get is carriable entity, from a server script"
+todo = true
+
+[["ref:native/GET_IS_TASK_ACTIVE"]]
+title = "Get is task active, from a server script"
+todo = true
+
+[["ref:native/GET_IS_WAYPOINT_RECORDING_LOADED"]]
+title = "Get is waypoint recording loaded, from a server script"
+todo = true
+
+[["ref:native/GET_ITEM_INTERACTION_STATE"]]
+title = "Get item interaction state, from a server script"
+todo = true
+
+[["ref:native/GET_NAVMESH_ROUTE_DISTANCE_REMAINING"]]
+title = "Get navmesh route distance remaining, from a server script"
+todo = true
+
+[["ref:native/GET_NAVMESH_ROUTE_RESULT"]]
+title = "Get navmesh route result, from a server script"
+todo = true
+
+[["ref:native/GET_PED_DESIRED_MOVE_BLEND_RATIO"]]
+title = "Get ped desired move blend ratio, from a server script"
+todo = true
+
+[["ref:native/GET_PED_WAYPOINT_PROGRESS"]]
+title = "Get ped waypoint progress, from a server script"
+todo = true
+
+[["ref:native/GET_SCRIPTED_COVER_POINT_COORDS"]]
+title = "Get scripted cover point coords, from a server script"
+todo = true
+
+[["ref:native/GET_SCRIPT_TASK_STATUS"]]
+title = "Get script task status, from a server script"
+todo = true
+
+[["ref:native/GET_SEQUENCE_PROGRESS"]]
+title = "Get sequence progress, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_WAYPOINT_PROGRESS"]]
+title = "Get vehicle waypoint progress, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_WAYPOINT_TARGET_POINT"]]
+title = "Get vehicle waypoint target point, from a server script"
+todo = true
+
+[["ref:native/GET_WAYPOINT_DISTANCE_ALONG_ROUTE"]]
+title = "Get waypoint distance along route, from a server script"
+todo = true
+
+[["ref:native/IS_MOVE_BLEND_RATIO_RUNNING"]]
+title = "Is move blend ratio running, from a server script"
+todo = true
+
+[["ref:native/IS_MOVE_BLEND_RATIO_SPRINTING"]]
+title = "Is move blend ratio sprinting, from a server script"
+todo = true
+
+[["ref:native/IS_PED_ACTIVE_IN_SCENARIO"]]
+title = "Is ped active in scenario, from a server script"
+todo = true
+
+[["ref:native/IS_PED_BEING_ARRESTED"]]
+title = "Is ped being arrested, from a server script"
+todo = true
+
+[["ref:native/IS_PED_CUFFED"]]
+title = "Is ped cuffed, from a server script"
+todo = true
+
+[["ref:native/IS_PED_GETTING_UP"]]
+title = "Is ped getting up, from a server script"
+todo = true
+
+[["ref:native/IS_PED_IN_WRITHE"]]
+title = "Is ped in writhe, from a server script"
+todo = true
+
+[["ref:native/IS_PED_RUNNING"]]
+title = "Is ped running, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SPRINTING"]]
+title = "Is ped sprinting, from a server script"
+todo = true
+
+[["ref:native/IS_PED_STILL"]]
+title = "Is ped still, from a server script"
+todo = true
+
+[["ref:native/IS_PED_STRAFING"]]
+title = "Is ped strafing, from a server script"
+todo = true
+
+[["ref:native/IS_PED_WALKING"]]
+title = "Is ped walking, from a server script"
+todo = true
+
+[["ref:native/IS_WAYPOINT_PLAYBACK_GOING_ON_FOR_PED"]]
+title = "Is waypoint playback going on for ped, from a server script"
+todo = true
+
+[["ref:native/MAKE_OBJECT_NOT_CARRIABLE"]]
+title = "Make object not carriable, from a server script"
+todo = true
+
+[["ref:native/OPEN_SEQUENCE_TASK"]]
+title = "Open sequence task, from a server script"
+todo = true
+
+[["ref:native/PED_HAS_USE_SCENARIO_TASK"]]
+title = "Ped has use scenario task, from a server script"
+todo = true
+
+[["ref:native/REMOVE_COVER_POINT"]]
+title = "Remove cover point, from a server script"
+todo = true
+
+[["ref:native/REMOVE_WAYPOINT_RECORDING"]]
+title = "Remove waypoint recording, from a server script"
+todo = true
+
+[["ref:native/REQUEST_WAYPOINT_RECORDING"]]
+title = "Request waypoint recording, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVE_TASK_CRUISE_SPEED"]]
+title = "Set drive task cruise speed, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVE_TASK_DRIVING_STYLE"]]
+title = "Set drive task driving style, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVE_TASK_MAX_CRUISE_SPEED"]]
+title = "Set drive task max cruise speed, from a server script"
+todo = true
+
+[["ref:native/SET_MOUNTED_WEAPON_TARGET"]]
+title = "Set mounted weapon target, from a server script"
+todo = true
+
+[["ref:native/SET_PED_DESIRED_MOVE_BLEND_RATIO"]]
+title = "Set ped desired move blend ratio, from a server script"
+todo = true
+
+[["ref:native/SET_SEQUENCE_TO_REPEAT"]]
+title = "Set sequence to repeat, from a server script"
+todo = true
+
+[["ref:native/SET_TASK_VEHICLE_CHASE_BEHAVIOR_FLAG"]]
+title = "Set task vehicle chase behavior flag, from a server script"
+todo = true
+
+[["ref:native/SET_TASK_VEHICLE_CHASE_IDEAL_PURSUIT_DISTANCE"]]
+title = "Set task vehicle chase ideal pursuit distance, from a server script"
+todo = true
+
+[["ref:native/STOP_ANIM_PLAYBACK"]]
+title = "Stop anim playback, from a server script"
+todo = true
+
+[["ref:native/STOP_ANIM_TASK"]]
+title = "Stop anim task, from a server script"
+todo = true
+
+[["ref:native/TASK_ACHIEVE_HEADING"]]
+title = "Task achieve heading, from a server script"
+todo = true
+
+[["ref:native/TASK_ARREST_PED"]]
+title = "Task arrest ped, from a server script"
+todo = true
+
+[["ref:native/TASK_BOAT_MISSION"]]
+title = "Task boat mission, from a server script"
+todo = true
+
+[["ref:native/TASK_CARRIABLE"]]
+title = "Task carriable, from a server script"
+todo = true
+
+[["ref:native/TASK_CLEAR_DEFENSIVE_AREA"]]
+title = "Task clear defensive area, from a server script"
+todo = true
+
+[["ref:native/TASK_CLEAR_LOOK_AT"]]
+title = "Task clear look at, from a server script"
+todo = true
+
+[["ref:native/TASK_CLIMB"]]
+title = "Task climb, from a server script"
+todo = true
+
+[["ref:native/TASK_DRIVE_BY"]]
+title = "Task drive by, from a server script"
+todo = true

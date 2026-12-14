@@ -1,0 +1,83 @@
+# Examples of the natives of `Native.Streaming`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Streaming.<NAME>(...)` inside an in-game function, or
+# `player.Native.Streaming.<NAME>(...)` (`player.Native.Await.Streaming.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_FOCUS"]]
+title = "Clear focus, from a server script"
+todo = true
+
+[["ref:native/CLEAR_HD_AREA"]]
+title = "Clear hd area, from a server script"
+todo = true
+
+[["ref:native/DOES_ANIM_DICT_EXIST"]]
+title = "Does anim dict exist, from a server script"
+todo = true
+
+[["ref:native/HAS_ANIM_DICT_LOADED"]]
+title = "Has anim dict loaded, from a server script"
+todo = true
+
+[["ref:native/HAS_CLIP_SET_LOADED"]]
+title = "Has clip set loaded, from a server script"
+todo = true
+
+[["ref:native/HAS_NAMED_PTFX_ASSET_LOADED"]]
+title = "Has named ptfx asset loaded, from a server script"
+todo = true
+
+[["ref:native/IS_PLAYER_SWITCH_IN_PROGRESS"]]
+title = "Is player switch in progress, from a server script"
+todo = true
+
+[["ref:native/REMOVE_ANIM_DICT"]]
+title = "Remove anim dict, from a server script"
+todo = true
+
+[["ref:native/REMOVE_CLIP_SET"]]
+title = "Remove clip set, from a server script"
+todo = true
+
+[["ref:native/REMOVE_NAMED_PTFX_ASSET"]]
+title = "Remove named ptfx asset, from a server script"
+todo = true
+
+[["ref:native/REQUEST_ADDITIONAL_COLLISION_AT_COORD"]]
+title = "Request additional collision at coord, from a server script"
+todo = true
+
+[["ref:native/REQUEST_ANIM_DICT"]]
+title = "Request anim dict, from a server script"
+todo = true
+
+[["ref:native/REQUEST_CLIP_SET"]]
+title = "Request clip set, from a server script"
+todo = true
+
+[["ref:native/REQUEST_COLLISION_AT_COORD"]]
+title = "Request collision at coord, from a server script"
+todo = true
+
+[["ref:native/REQUEST_MODEL"]]
+title = "Load a model by its name, from an in-game function"
+todo = true
+
+[["ref:native/REQUEST_NAMED_PTFX_ASSET"]]
+title = "Request named ptfx asset, from a server script"
+todo = true
+
+[["ref:native/SET_FOCUS_ENTITY"]]
+title = "Set focus entity, from a server script"
+todo = true
+
+[["ref:native/SET_FOCUS_POS_AND_VEL"]]
+title = "Set focus pos and vel, from a server script"
+todo = true
+
+[["ref:native/SET_HD_AREA"]]
+title = "Set hd area, from a server script"
+todo = true

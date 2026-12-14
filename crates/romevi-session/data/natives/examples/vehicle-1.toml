@@ -1,0 +1,199 @@
+# Examples of the natives of `Native.Vehicle`, keyed by id (`ref:native/<NAME>`): part 1 of 2, DELETE_ALL_TRAINS to SET_RANDOM_TRAINS.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Vehicle.<NAME>(...)` inside an in-game function, or
+# `player.Native.Vehicle.<NAME>(...)` (`player.Native.Await.Vehicle.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DELETE_ALL_TRAINS"]]
+title = "Delete all trains, from a server script"
+todo = true
+
+[["ref:native/GET_CLOSEST_VEHICLE"]]
+title = "Get closest vehicle, from a server script"
+todo = true
+
+[["ref:native/GET_DRIVER_OF_VEHICLE"]]
+title = "Get driver of vehicle, from a server script"
+todo = true
+
+[["ref:native/GET_LAST_PED_IN_VEHICLE_SEAT"]]
+title = "Get last ped in vehicle seat, from a server script"
+todo = true
+
+[["ref:native/GET_PED_IN_VEHICLE_SEAT"]]
+title = "Get ped in vehicle seat, from a server script"
+todo = true
+
+[["ref:native/GET_TRAIN_CARRIAGE"]]
+title = "Get train carriage, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_BODY_HEALTH"]]
+title = "Get vehicle body health, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_DOOR_LOCK_STATUS"]]
+title = "Get vehicle door lock status, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_ENGINE_HEALTH"]]
+title = "Get vehicle engine health, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_ESTIMATED_MAX_SPEED"]]
+title = "Get vehicle estimated max speed, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS"]]
+title = "Get vehicle max number of passengers, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_MODEL_NUMBER_OF_SEATS"]]
+title = "Get vehicle model number of seats, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_NUMBER_OF_PASSENGERS"]]
+title = "Get vehicle number of passengers, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_PETROL_TANK_HEALTH"]]
+title = "Get vehicle petrol tank health, from a server script"
+todo = true
+
+[["ref:native/HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED"]]
+title = "Has instant fill vehicle population finished, from a server script"
+todo = true
+
+[["ref:native/HAS_VEHICLE_ASSET_LOADED"]]
+title = "Has vehicle asset loaded, from a server script"
+todo = true
+
+[["ref:native/INSTANTLY_FILL_VEHICLE_POPULATION"]]
+title = "Instantly fill vehicle population, from a server script"
+todo = true
+
+[["ref:native/IS_ENTRY_POINT_FOR_SEAT_CLEAR"]]
+title = "Is entry point for seat clear, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_DOOR_FULLY_OPEN"]]
+title = "Is vehicle door fully open, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_IN_BURNOUT"]]
+title = "Is vehicle in burnout, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_MODEL"]]
+title = "Is vehicle model, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_ON_ALL_WHEELS"]]
+title = "Is vehicle on all wheels, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_SEAT_FREE"]]
+title = "Is vehicle seat free, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_STOPPED"]]
+title = "Is vehicle stopped, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_STUCK_TIMER_UP"]]
+title = "Is vehicle stuck timer up, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_WINDOW_INTACT"]]
+title = "Is vehicle window intact, from a server script"
+todo = true
+
+[["ref:native/MODIFY_VEHICLE_TOP_SPEED"]]
+title = "Modify vehicle top speed, from a server script"
+todo = true
+
+[["ref:native/REMOVE_VEHICLE_ASSET"]]
+title = "Remove vehicle asset, from a server script"
+todo = true
+
+[["ref:native/REMOVE_VEHICLE_WINDOW"]]
+title = "Remove vehicle window, from a server script"
+todo = true
+
+[["ref:native/REQUEST_VEHICLE_ASSET"]]
+title = "Request vehicle asset, from a server script"
+todo = true
+
+[["ref:native/REQUEST_VEHICLE_HIGH_DETAIL_MODEL"]]
+title = "Request vehicle high detail model, from a server script"
+todo = true
+
+[["ref:native/RESET_VEHICLE_STUCK_TIMER"]]
+title = "Reset vehicle stuck timer, from a server script"
+todo = true
+
+[["ref:native/SET_ALLOW_VEHICLE_EXPLODES_ON_CONTACT"]]
+title = "Set allow vehicle explodes on contact, from a server script"
+todo = true
+
+[["ref:native/SET_ALL_VEHICLE_GENERATORS_ACTIVE"]]
+title = "Set all vehicle generators active, from a server script"
+todo = true
+
+[["ref:native/SET_BOAT_ANCHOR"]]
+title = "Set boat anchor, from a server script"
+todo = true
+
+[["ref:native/SET_BOAT_LOW_LOD_ANCHOR_DISTANCE"]]
+title = "Set boat low lod anchor distance, from a server script"
+todo = true
+
+[["ref:native/SET_BOAT_SINKS_WHEN_WRECKED"]]
+title = "Set boat sinks when wrecked, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_RANDOM_TRAINS_THIS_FRAME"]]
+title = "Set disable random trains this frame, from an in-game function"
+todo = true
+
+[["ref:native/SET_DISABLE_SUPERDUMMY"]]
+title = "Set disable superdummy, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_VEHICLE_ENGINE_FIRES"]]
+title = "Set disable vehicle engine fires, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE"]]
+title = "Set disable vehicle petrol tank damage, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_VEHICLE_PETROL_TANK_FIRES"]]
+title = "Set disable vehicle petrol tank fires, from a server script"
+todo = true
+
+[["ref:native/SET_DOOR_ALLOWED_TO_BE_BROKEN_OFF"]]
+title = "Set door allowed to be broken off, from a server script"
+todo = true
+
+[["ref:native/SET_ENABLE_VEHICLE_SLIPSTREAMING"]]
+title = "Set enable vehicle slipstreaming, from a server script"
+todo = true
+
+[["ref:native/SET_FORCE_VEHICLE_ENGINE_DAMAGE_BY_BULLET"]]
+title = "Set force vehicle engine damage by bullet, from a server script"
+todo = true
+
+[["ref:native/SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME"]]
+title = "Set parked vehicle density multiplier this frame, from an in-game function"
+todo = true
+
+[["ref:native/SET_RANDOM_BOATS"]]
+title = "Set random boats, from a server script"
+todo = true
+
+[["ref:native/SET_RANDOM_TRAINS"]]
+title = "Set random trains, from a server script"
+todo = true

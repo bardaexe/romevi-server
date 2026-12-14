@@ -1,0 +1,223 @@
+# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 1 of 3, ADD_RELATIONSHIP_GROUP to IS_PED_DIVING.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Ped.<NAME>(...)` inside an in-game function, or
+# `player.Native.Ped.<NAME>(...)` (`player.Native.Await.Ped.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ADD_RELATIONSHIP_GROUP"]]
+title = "Add relationship group, from a server script"
+todo = true
+
+[["ref:native/APPLY_PED_DAMAGE_PACK"]]
+title = "Apply ped damage pack, from a server script"
+todo = true
+
+[["ref:native/CAN_PED_IN_COMBAT_SEE_TARGET"]]
+title = "Can ped in combat see target, from a server script"
+todo = true
+
+[["ref:native/CAN_PED_SEE_PED_CACHED"]]
+title = "Can ped see ped cached, from a server script"
+todo = true
+
+[["ref:native/CLEAR_FACIAL_IDLE_ANIM_OVERRIDE"]]
+title = "Clear facial idle anim override, from a server script"
+todo = true
+
+[["ref:native/CLEAR_PED_BLOOD_DAMAGE"]]
+title = "Clear ped blood damage, from a server script"
+todo = true
+
+[["ref:native/CLEAR_PED_ENV_DIRT"]]
+title = "Clear ped env dirt, from a server script"
+todo = true
+
+[["ref:native/CLEAR_PED_WETNESS"]]
+title = "Clear ped wetness, from a server script"
+todo = true
+
+[["ref:native/CLEAR_RAGDOLL_BLOCKING_FLAGS"]]
+title = "Clear ragdoll blocking flags, from a server script"
+todo = true
+
+[["ref:native/COUNT_PEDS_IN_COMBAT_WITH_TARGET"]]
+title = "Count peds in combat with target, from a server script"
+todo = true
+
+[["ref:native/COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS"]]
+title = "Count peds in combat with target within radius, from a server script"
+todo = true
+
+[["ref:native/CREATE_GROUP"]]
+title = "Create group, from a server script"
+todo = true
+
+[["ref:native/DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR"]]
+title = "Disable ped injured on ground behaviour, from a server script"
+todo = true
+
+[["ref:native/FIND_ALL_ATTACHED_CARRIABLE_ENTITIES"]]
+title = "Find all attached carriable entities, from a server script"
+todo = true
+
+[["ref:native/FORCE_INSTANT_LEG_IK_SETUP"]]
+title = "Force instant leg ik setup, from a server script"
+todo = true
+
+[["ref:native/FORCE_PED_MOTION_STATE"]]
+title = "Force ped motion state, from a server script"
+todo = true
+
+[["ref:native/FORCE_PED_TO_OPEN_PARACHUTE"]]
+title = "Force ped to open parachute, from a server script"
+todo = true
+
+[["ref:native/GET_CURRENT_TARGET_FOR_PED"]]
+title = "Get current target for ped, from a server script"
+todo = true
+
+[["ref:native/GET_JACK_TARGET"]]
+title = "Get jack target, from a server script"
+todo = true
+
+[["ref:native/GET_MELEE_TARGET_FOR_PED"]]
+title = "Get melee target for ped, from a server script"
+todo = true
+
+[["ref:native/GET_PEDS_JACKER"]]
+title = "Get peds jacker, from a server script"
+todo = true
+
+[["ref:native/GET_PED_ACCURACY"]]
+title = "Get ped accuracy, from a server script"
+todo = true
+
+[["ref:native/GET_PED_BLACKBOARD_SCRIPT_BOOL"]]
+title = "Get ped blackboard script bool, from a server script"
+todo = true
+
+[["ref:native/GET_PED_BLACKBOARD_SCRIPT_FLOAT"]]
+title = "Get ped blackboard script float, from a server script"
+todo = true
+
+[["ref:native/GET_PED_BLACKBOARD_SCRIPT_INT"]]
+title = "Get ped blackboard script int, from a server script"
+todo = true
+
+[["ref:native/GET_PED_CAUSE_OF_DEATH"]]
+title = "Get ped cause of death, from a server script"
+todo = true
+
+[["ref:native/GET_PED_COMBAT_MOVEMENT"]]
+title = "Get ped combat movement, from a server script"
+todo = true
+
+[["ref:native/GET_PED_COMBAT_RANGE"]]
+title = "Get ped combat range, from a server script"
+todo = true
+
+[["ref:native/GET_PED_CURRENT_MOVE_BLEND_RATIO"]]
+title = "Get ped current move blend ratio, from a server script"
+todo = true
+
+[["ref:native/GET_PED_GRAPPLE_STATE"]]
+title = "Get ped grapple state, from a server script"
+todo = true
+
+[["ref:native/GET_PED_GROUP_INDEX"]]
+title = "Get ped group index, from a server script"
+todo = true
+
+[["ref:native/GET_PED_IS_BEING_GRAPPLED"]]
+title = "Get ped is being grappled, from a server script"
+todo = true
+
+[["ref:native/GET_PED_IS_GRAPPLING"]]
+title = "Get ped is grappling, from a server script"
+todo = true
+
+[["ref:native/GET_PED_LAST_DAMAGE_BONE"]]
+title = "Get ped last damage bone, from a server script"
+todo = true
+
+[["ref:native/GET_PED_MAX_HEALTH"]]
+title = "Get ped max health, from a server script"
+todo = true
+
+[["ref:native/GET_PED_MONEY"]]
+title = "Get ped money, from a server script"
+todo = true
+
+[["ref:native/GET_PED_PARACHUTE_STATE"]]
+title = "Get ped parachute state, from a server script"
+todo = true
+
+[["ref:native/GET_PED_RELATIONSHIP_GROUP_DEFAULT_HASH"]]
+title = "Get ped relationship group default hash, from a server script"
+todo = true
+
+[["ref:native/GET_PED_RELATIONSHIP_GROUP_HASH"]]
+title = "Get ped relationship group hash, from a server script"
+todo = true
+
+[["ref:native/GET_PED_SOURCE_OF_DEATH"]]
+title = "Get ped source of death, from a server script"
+todo = true
+
+[["ref:native/GET_PED_TIME_OF_DEATH"]]
+title = "Get ped time of death, from a server script"
+todo = true
+
+[["ref:native/GET_SEAT_PED_IS_TRYING_TO_ENTER"]]
+title = "Get seat ped is trying to enter, from a server script"
+todo = true
+
+[["ref:native/GET_SEAT_PED_IS_USING"]]
+title = "Get seat ped is using, from a server script"
+todo = true
+
+[["ref:native/HAS_MOTION_TYPE_ASSET_LOADED"]]
+title = "Has motion type asset loaded, from a server script"
+todo = true
+
+[["ref:native/INSTANTLY_FILL_PED_POPULATION"]]
+title = "Instantly fill ped population, from a server script"
+todo = true
+
+[["ref:native/IS_ANY_HOSTILE_PED_NEAR_POINT"]]
+title = "Is any hostile ped near point, from a server script"
+todo = true
+
+[["ref:native/IS_INSTANTLY_FILL_PED_POPULATION_FINISHED"]]
+title = "Is instantly fill ped population finished, from a server script"
+todo = true
+
+[["ref:native/IS_PED_AIMING_FROM_COVER"]]
+title = "Is ped aiming from cover, from a server script"
+todo = true
+
+[["ref:native/IS_PED_A_PLAYER"]]
+title = "Is ped a player, from a server script"
+todo = true
+
+[["ref:native/IS_PED_BEING_JACKED"]]
+title = "Is ped being jacked, from a server script"
+todo = true
+
+[["ref:native/IS_PED_BEING_STEALTH_KILLED"]]
+title = "Is ped being stealth killed, from a server script"
+todo = true
+
+[["ref:native/IS_PED_CLIMBING"]]
+title = "Is ped climbing, from a server script"
+todo = true
+
+[["ref:native/IS_PED_DEAD_OR_DYING"]]
+title = "Is ped dead or dying, from a server script"
+todo = true
+
+[["ref:native/IS_PED_DIVING"]]
+title = "Is ped diving, from a server script"
+todo = true

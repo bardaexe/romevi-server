@@ -1,0 +1,223 @@
+# Examples of the natives of `Native.Ped`, keyed by id (`ref:native/<NAME>`): part 2 of 3, IS_PED_DOING_DRIVEBY to SET_PED_CAN_ARM_IK.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Ped.<NAME>(...)` inside an in-game function, or
+# `player.Native.Ped.<NAME>(...)` (`player.Native.Await.Ped.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_PED_DOING_DRIVEBY"]]
+title = "Is ped doing driveby, from a server script"
+todo = true
+
+[["ref:native/IS_PED_ENTERING_ANY_TRANSPORT"]]
+title = "Is ped entering any transport, from a server script"
+todo = true
+
+[["ref:native/IS_PED_FACING_PED"]]
+title = "Is ped facing ped, from a server script"
+todo = true
+
+[["ref:native/IS_PED_FALLING"]]
+title = "Is ped falling, from a server script"
+todo = true
+
+[["ref:native/IS_PED_FALLING_OVER"]]
+title = "Is ped falling over, from a server script"
+todo = true
+
+[["ref:native/IS_PED_FATALLY_INJURED"]]
+title = "Is ped fatally injured, from a server script"
+todo = true
+
+[["ref:native/IS_PED_FLEEING"]]
+title = "Is ped fleeing, from a server script"
+todo = true
+
+[["ref:native/IS_PED_GETTING_INTO_A_VEHICLE"]]
+title = "Is ped getting into a vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_PED_GOING_INTO_COVER"]]
+title = "Is ped going into cover, from a server script"
+todo = true
+
+[["ref:native/IS_PED_HUMAN"]]
+title = "Is ped human, from a server script"
+todo = true
+
+[["ref:native/IS_PED_INVESTIGATING"]]
+title = "Is ped investigating, from a server script"
+todo = true
+
+[["ref:native/IS_PED_IN_COMBAT"]]
+title = "Is ped in combat, from a server script"
+todo = true
+
+[["ref:native/IS_PED_IN_MELEE_COMBAT"]]
+title = "Is ped in melee combat, from a server script"
+todo = true
+
+[["ref:native/IS_PED_IN_PARACHUTE_FREE_FALL"]]
+title = "Is ped in parachute free fall, from a server script"
+todo = true
+
+[["ref:native/IS_PED_JACKING"]]
+title = "Is ped jacking, from a server script"
+todo = true
+
+[["ref:native/IS_PED_JUMPING"]]
+title = "Is ped jumping, from a server script"
+todo = true
+
+[["ref:native/IS_PED_JUMPING_OUT_OF_VEHICLE"]]
+title = "Is ped jumping out of vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_PED_MALE"]]
+title = "Is ped male, from a server script"
+todo = true
+
+[["ref:native/IS_PED_MODEL"]]
+title = "Is ped model, from a server script"
+todo = true
+
+[["ref:native/IS_PED_ON_FOOT"]]
+title = "Is ped on foot, from a server script"
+todo = true
+
+[["ref:native/IS_PED_RAGDOLL"]]
+title = "Is ped ragdoll, from a server script"
+todo = true
+
+[["ref:native/IS_PED_READY_TO_RENDER"]]
+title = "Is ped ready to render, from a server script"
+todo = true
+
+[["ref:native/IS_PED_RELOADING"]]
+title = "Is ped reloading, from a server script"
+todo = true
+
+[["ref:native/IS_PED_RESPONDING_TO_EVENT"]]
+title = "Is ped responding to event, from a server script"
+todo = true
+
+[["ref:native/IS_PED_RESPONDING_TO_THREAT"]]
+title = "Is ped responding to threat, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SHOOTING"]]
+title = "Is ped shooting, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SITTING_IN_ANY_VEHICLE"]]
+title = "Is ped sitting in any vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SITTING_IN_VEHICLE"]]
+title = "Is ped sitting in vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_PED_STOPPED"]]
+title = "Is ped stopped, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SWIMMING"]]
+title = "Is ped swimming, from a server script"
+todo = true
+
+[["ref:native/IS_PED_SWIMMING_UNDER_WATER"]]
+title = "Is ped swimming under water, from a server script"
+todo = true
+
+[["ref:native/IS_PED_TRYING_TO_ENTER_A_LOCKED_VEHICLE"]]
+title = "Is ped trying to enter a locked vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_PED_USING_ACTION_MODE"]]
+title = "Is ped using action mode, from a server script"
+todo = true
+
+[["ref:native/IS_PED_USING_SCENARIO_HASH"]]
+title = "Is ped using scenario hash, from a server script"
+todo = true
+
+[["ref:native/IS_PED_VAULTING"]]
+title = "Is ped vaulting, from a server script"
+todo = true
+
+[["ref:native/KNOCK_PED_OFF_VEHICLE"]]
+title = "Knock ped off vehicle, from a server script"
+todo = true
+
+[["ref:native/PLAY_FACIAL_ANIM"]]
+title = "Play facial anim, from a server script"
+todo = true
+
+[["ref:native/REMOVE_PED_DEFENSIVE_AREA"]]
+title = "Remove ped defensive area, from a server script"
+todo = true
+
+[["ref:native/REMOVE_PED_FROM_GROUP"]]
+title = "Remove ped from group, from a server script"
+todo = true
+
+[["ref:native/REMOVE_RELATIONSHIP_GROUP"]]
+title = "Remove relationship group, from a server script"
+todo = true
+
+[["ref:native/REMOVE_SCENARIO_BLOCKING_AREAS"]]
+title = "Remove scenario blocking areas, from a server script"
+todo = true
+
+[["ref:native/RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER"]]
+title = "Reset ai melee weapon damage modifier, from a server script"
+todo = true
+
+[["ref:native/RESET_PED_LAST_VEHICLE"]]
+title = "Reset ped last vehicle, from a server script"
+todo = true
+
+[["ref:native/RESURRECT_PED"]]
+title = "Resurrect ped, from a server script"
+todo = true
+
+[["ref:native/REVIVE_INJURED_PED"]]
+title = "Revive injured ped, from a server script"
+todo = true
+
+[["ref:native/SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER"]]
+title = "Set ai melee weapon damage modifier, from a server script"
+todo = true
+
+[["ref:native/SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"]]
+title = "Set blocking of non temporary events, from a server script"
+todo = true
+
+[["ref:native/SET_CREATE_RANDOM_COPS"]]
+title = "Set create random cops, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVER_ABILITY"]]
+title = "Set driver ability, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVER_AGGRESSIVENESS"]]
+title = "Set driver aggressiveness, from a server script"
+todo = true
+
+[["ref:native/SET_DRIVER_RACING_MODIFIER"]]
+title = "Set driver racing modifier, from a server script"
+todo = true
+
+[["ref:native/SET_ENABLE_BOUND_ANKLES"]]
+title = "Set enable bound ankles, from a server script"
+todo = true
+
+[["ref:native/SET_PED_ARMOUR"]]
+title = "Set ped armour, from a server script"
+todo = true
+
+[["ref:native/SET_PED_CAN_ARM_IK"]]
+title = "Set ped can arm ik, from a server script"
+todo = true

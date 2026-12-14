@@ -1,0 +1,15 @@
+# Examples of the natives of `Native.Txd`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Txd.<NAME>(...)` inside an in-game function, or
+# `player.Native.Txd.<NAME>(...)` (`player.Native.Await.Txd.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DOES_STREAMED_TXD_EXIST"]]
+title = "Does streamed txd exist, from a server script"
+todo = true
+
+[["ref:native/HAS_STREAMED_TXD_LOADED"]]
+title = "Has streamed txd loaded, from a server script"
+todo = true

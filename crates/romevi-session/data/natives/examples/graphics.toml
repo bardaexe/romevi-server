@@ -1,0 +1,155 @@
+# Examples of the natives of `Native.Graphics`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Graphics.<NAME>(...)` inside an in-game function, or
+# `player.Native.Graphics.<NAME>(...)` (`player.Native.Await.Graphics.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ANIMPOSTFX_STOP_ALL"]]
+title = "Animpostfx stop all, from a server script"
+todo = true
+
+[["ref:native/BEGIN_TAKE_HIGH_QUALITY_PHOTO"]]
+title = "Begin take high quality photo, from a server script"
+todo = true
+
+[["ref:native/CLEAR_TIMECYCLE_MODIFIER"]]
+title = "Clear timecycle modifier, from a server script"
+todo = true
+
+[["ref:native/CREATE_TRACKED_POINT"]]
+title = "Create tracked point, from a server script"
+todo = true
+
+[["ref:native/DESTROY_TRACKED_POINT"]]
+title = "Destroy tracked point, from a server script"
+todo = true
+
+[["ref:native/DISABLE_ENTITYMASK"]]
+title = "Disable entitymask, from a server script"
+todo = true
+
+[["ref:native/DOES_PARTICLE_FX_LOOPED_EXIST"]]
+title = "Does particle fx looped exist, from a server script"
+todo = true
+
+[["ref:native/DRAW_LIGHT_WITH_RANGE"]]
+title = "Draw light with range, from an in-game function"
+todo = true
+
+[["ref:native/ENABLE_ENTITYMASK"]]
+title = "Enable entitymask, from a server script"
+todo = true
+
+[["ref:native/END_PETROL_TRAIL_DECALS"]]
+title = "End petrol trail decals, from a server script"
+todo = true
+
+[["ref:native/FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO"]]
+title = "Free memory for high quality photo, from a server script"
+todo = true
+
+[["ref:native/GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO"]]
+title = "Get status of save high quality photo, from a server script"
+todo = true
+
+[["ref:native/GET_STATUS_OF_SORTED_LIST_OPERATION"]]
+title = "Get status of sorted list operation, from a server script"
+todo = true
+
+[["ref:native/GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO"]]
+title = "Get status of take high quality photo, from a server script"
+todo = true
+
+[["ref:native/GET_TIMECYCLE_MODIFIER_INDEX"]]
+title = "Get timecycle modifier index, from a server script"
+todo = true
+
+[["ref:native/IS_TRACKED_POINT_VISIBLE"]]
+title = "Is tracked point visible, from a server script"
+todo = true
+
+[["ref:native/QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS"]]
+title = "Queue operation to create sorted list of photos, from a server script"
+todo = true
+
+[["ref:native/REMOVE_DECAL"]]
+title = "Remove decal, from a server script"
+todo = true
+
+[["ref:native/REMOVE_DECALS_FROM_OBJECT"]]
+title = "Remove decals from object, from a server script"
+todo = true
+
+[["ref:native/REMOVE_DECALS_IN_RANGE"]]
+title = "Remove decals in range, from a server script"
+todo = true
+
+[["ref:native/REMOVE_PARTICLE_FX_IN_RANGE"]]
+title = "Remove particle fx in range, from a server script"
+todo = true
+
+[["ref:native/RESET_PARTICLE_FX_OVERRIDE"]]
+title = "Reset particle fx override, from a server script"
+todo = true
+
+[["ref:native/SAVE_HIGH_QUALITY_PHOTO"]]
+title = "Save high quality photo, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_LOOPED_ALPHA"]]
+title = "Set particle fx looped alpha, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_LOOPED_FAR_CLIP_DIST"]]
+title = "Set particle fx looped far clip dist, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_LOOPED_OFFSETS"]]
+title = "Set particle fx looped offsets, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_LOOPED_SCALE"]]
+title = "Set particle fx looped scale, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_NON_LOOPED_ALPHA"]]
+title = "Set particle fx non looped alpha, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_NON_LOOPED_COLOUR"]]
+title = "Set particle fx non looped colour, from a server script"
+todo = true
+
+[["ref:native/SET_PARTICLE_FX_OVERRIDE"]]
+title = "Set particle fx override, from a server script"
+todo = true
+
+[["ref:native/SET_SCRIPT_GFX_DRAW_ORDER"]]
+title = "Set script gfx draw order, from a server script"
+todo = true
+
+[["ref:native/SET_TIMECYCLE_MODIFIER_STRENGTH"]]
+title = "Set timecycle modifier strength, from a server script"
+todo = true
+
+[["ref:native/SET_TRACKED_POINT_INFO"]]
+title = "Set tracked point info, from a server script"
+todo = true
+
+[["ref:native/SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER"]]
+title = "Set transition out of timecycle modifier, from a server script"
+todo = true
+
+[["ref:native/SET_TRANSITION_TIMECYCLE_MODIFIER"]]
+title = "Set transition timecycle modifier, from a server script"
+todo = true
+
+[["ref:native/USE_PARTICLE_FX_ASSET"]]
+title = "Use particle fx asset, from a server script"
+todo = true
+
+[["ref:native/_GET_ASPECT_RATIO"]]
+title = "Get aspect ratio, from a server script"
+todo = true

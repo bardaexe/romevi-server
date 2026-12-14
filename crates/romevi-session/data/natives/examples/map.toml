@@ -1,0 +1,23 @@
+# Examples of the natives of `Native.Map`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Map.<NAME>(...)` inside an in-game function, or
+# `player.Native.Map.<NAME>(...)` (`player.Native.Await.Map.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/BLIP_ADD_FOR_COORDS"]]
+title = "Blip add for coords, from a server script"
+todo = true
+
+[["ref:native/BLIP_ADD_MODIFIER"]]
+title = "Blip add modifier, from a server script"
+todo = true
+
+[["ref:native/BLIP_REMOVE_MODIFIER"]]
+title = "Blip remove modifier, from a server script"
+todo = true
+
+[["ref:native/RESET_MINIMAP_FOW"]]
+title = "Reset minimap fow, from a server script"
+todo = true

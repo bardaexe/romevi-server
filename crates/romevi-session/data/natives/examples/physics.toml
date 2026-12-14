@@ -1,0 +1,23 @@
+# Examples of the natives of `Native.Physics`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Physics.<NAME>(...)` inside an in-game function, or
+# `player.Native.Physics.<NAME>(...)` (`player.Native.Await.Physics.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ACTIVATE_PHYSICS"]]
+title = "Activate physics, from a server script"
+todo = true
+
+[["ref:native/GET_CGOFFSET"]]
+title = "Get cgoffset, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_BREAKING"]]
+title = "Set disable breaking, from a server script"
+todo = true
+
+[["ref:native/SET_DISABLE_FRAG_DAMAGE"]]
+title = "Set disable frag damage, from a server script"
+todo = true

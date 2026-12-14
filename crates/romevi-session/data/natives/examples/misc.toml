@@ -1,0 +1,123 @@
+# Examples of the natives of `Native.Misc`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Misc.<NAME>(...)` inside an in-game function, or
+# `player.Native.Misc.<NAME>(...)` (`player.Native.Await.Misc.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_AREA"]]
+title = "Clear area, from a server script"
+todo = true
+
+[["ref:native/CLEAR_OVERRIDE_WEATHER"]]
+title = "Clear override weather, from a server script"
+todo = true
+
+[["ref:native/CLEAR_WEATHER_TYPE_PERSIST"]]
+title = "Clear weather type persist, from a server script"
+todo = true
+
+[["ref:native/DELETE_INCIDENT"]]
+title = "Delete incident, from a server script"
+todo = true
+
+[["ref:native/FORCE_LIGHTNING_FLASH"]]
+title = "Force lightning flash, from a server script"
+todo = true
+
+[["ref:native/GET_ANGLE_BETWEEN_2D_VECTORS"]]
+title = "Get angle between 2d vectors, from a server script"
+todo = true
+
+[["ref:native/GET_CURR_WEATHER_STATE"]]
+title = "Get curr weather state, from a server script"
+todo = true
+
+[["ref:native/GET_FRAME_COUNT"]]
+title = "Get frame count, from a server script"
+todo = true
+
+[["ref:native/GET_FRAME_TIME"]]
+title = "Get frame time, from a server script"
+todo = true
+
+[["ref:native/GET_GAME_TIMER"]]
+title = "Get game timer, from a server script"
+todo = true
+
+[["ref:native/GET_HEADING_FROM_VECTOR_2D"]]
+title = "Get heading from vector 2d, from a server script"
+todo = true
+
+[["ref:native/GET_NEXT_WEATHER_TYPE_HASH_NAME"]]
+title = "Get next weather type hash name, from a server script"
+todo = true
+
+[["ref:native/GET_PREV_WEATHER_TYPE_HASH_NAME"]]
+title = "Get prev weather type hash name, from a server script"
+todo = true
+
+[["ref:native/GET_RAIN_LEVEL"]]
+title = "Get rain level, from a server script"
+todo = true
+
+[["ref:native/GET_REAL_WORLD_TIME"]]
+title = "Get real world time, from a server script"
+todo = true
+
+[["ref:native/GET_SCRIPT_TIME_WITHIN_FRAME_IN_MICROSECONDS"]]
+title = "Get script time within frame in microseconds, from a server script"
+todo = true
+
+[["ref:native/GET_SNOW_LEVEL"]]
+title = "Get snow level, from a server script"
+todo = true
+
+[["ref:native/GET_SYSTEM_TIME"]]
+title = "Get system time, from a server script"
+todo = true
+
+[["ref:native/GET_SYSTEM_TIME_STEP"]]
+title = "Get system time step, from a server script"
+todo = true
+
+[["ref:native/GET_WIND_SPEED"]]
+title = "Get wind speed, from a server script"
+todo = true
+
+[["ref:native/IS_BULLET_IN_AREA"]]
+title = "Is bullet in area, from a server script"
+todo = true
+
+[["ref:native/IS_PROJECTILE_TYPE_WITHIN_DISTANCE"]]
+title = "Is projectile type within distance, from a server script"
+todo = true
+
+[["ref:native/NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME"]]
+title = "Network set script is safe for network game, from a server script"
+todo = true
+
+[["ref:native/SET_CURR_WEATHER_STATE"]]
+title = "Set curr weather state, from a server script"
+todo = true
+
+[["ref:native/SET_GAME_PAUSED"]]
+title = "Set game paused, from a server script"
+todo = true
+
+[["ref:native/SET_RAIN"]]
+title = "Set rain, from a server script"
+todo = true
+
+[["ref:native/SET_THIS_SCRIPT_CAN_BE_PAUSED"]]
+title = "Set this script can be paused, from a server script"
+todo = true
+
+[["ref:native/SET_TIME_SCALE"]]
+title = "Set time scale, from a server script"
+todo = true
+
+[["ref:native/SET_WIND_SPEED"]]
+title = "Set wind speed, from a server script"
+todo = true

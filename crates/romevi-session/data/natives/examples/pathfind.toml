@@ -1,0 +1,51 @@
+# Examples of the natives of `Native.Pathfind`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Pathfind.<NAME>(...)` inside an in-game function, or
+# `player.Native.Pathfind.<NAME>(...)` (`player.Native.Await.Pathfind.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ARE_ALL_NAVMESH_REGIONS_LOADED"]]
+title = "Are all navmesh regions loaded, from a server script"
+todo = true
+
+[["ref:native/GET_APPROX_FLOOR_FOR_POINT"]]
+title = "Get approx floor for point, from a server script"
+todo = true
+
+[["ref:native/GET_APPROX_HEIGHT_FOR_POINT"]]
+title = "Get approx height for point, from a server script"
+todo = true
+
+[["ref:native/GET_GPS_BLIP_ROUTE_FOUND"]]
+title = "Get gps blip route found, from a server script"
+todo = true
+
+[["ref:native/GET_GPS_BLIP_ROUTE_LENGTH"]]
+title = "Get gps blip route length, from a server script"
+todo = true
+
+[["ref:native/GET_SAFE_COORD_FOR_PED"]]
+title = "Get safe coord for ped, from a server script"
+todo = true
+
+[["ref:native/GET_STREET_NAME_AT_COORD"]]
+title = "Get street name at coord, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_NODE_IS_SWITCHED_OFF"]]
+title = "Get vehicle node is switched off, from a server script"
+todo = true
+
+[["ref:native/GET_VEHICLE_NODE_POSITION"]]
+title = "Get vehicle node position, from a server script"
+todo = true
+
+[["ref:native/IS_POINT_ON_ROAD"]]
+title = "Is point on road, from a server script"
+todo = true
+
+[["ref:native/IS_VEHICLE_NODE_ID_VALID"]]
+title = "Is vehicle node id valid, from a server script"
+todo = true

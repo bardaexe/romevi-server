@@ -1,0 +1,51 @@
+# Examples of the natives of `Native.Script`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Script.<NAME>(...)` inside an in-game function, or
+# `player.Native.Script.<NAME>(...)` (`player.Native.Await.Script.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DOES_SCRIPT_WITH_NAME_HASH_EXIST"]]
+title = "Does script with name hash exist, from a server script"
+todo = true
+
+[["ref:native/GET_HASH_OF_THIS_SCRIPT_NAME"]]
+title = "Get hash of this script name, from a server script"
+todo = true
+
+[["ref:native/GET_ID_OF_THIS_THREAD"]]
+title = "Get id of this thread, from a server script"
+todo = true
+
+[["ref:native/IS_THREAD_ACTIVE"]]
+title = "Is thread active, from a server script"
+todo = true
+
+[["ref:native/IS_THREAD_EXIT_REQUESTED"]]
+title = "Is thread exit requested, from a server script"
+todo = true
+
+[["ref:native/SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID"]]
+title = "Script thread iterator get next thread id, from a server script"
+todo = true
+
+[["ref:native/SCRIPT_THREAD_ITERATOR_RESET"]]
+title = "Script thread iterator reset, from a server script"
+todo = true
+
+[["ref:native/SET_NO_LOADING_SCREEN"]]
+title = "Set no loading screen, from a server script"
+todo = true
+
+[["ref:native/SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED"]]
+title = "Set script with name hash as no longer needed, from a server script"
+todo = true
+
+[["ref:native/SHUTDOWN_LOADING_SCREEN"]]
+title = "Shutdown loading screen, from a server script"
+todo = true
+
+[["ref:native/TERMINATE_THREAD"]]
+title = "Terminate thread, from a server script"
+todo = true

@@ -37,6 +37,70 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
     listed
 }
 
+/// Start each script of `scripts` as a resource of its own, whose manifest is
+/// `script 'server.lua'`, as the server starts resources (with a world, its entities, storage
+/// and database), one after the other: each starts, runs its first tick and stops. For each, none
+/// when that went without an error, or the error. The reference's examples are checked so
+/// (`crates/romevi-api`).
+pub fn start_scripts(scripts: &[String]) -> anyhow::Result<Vec<Option<String>>> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|error| anyhow::anyhow!("{error}"))?;
+    let root = std::env::temp_dir().join(format!("romevi-examples-{}", u64::from_le_bytes(random)));
+    let started = (|| -> anyhow::Result<Vec<Option<String>>> {
+        // Several hosts, each with a world and a folder of its own, share the work.
+        let hosts = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+        let size = scripts.len().div_ceil(hosts).max(1);
+        let mut chunks = Vec::new();
+        for (part, chunk) in scripts.chunks(size).enumerate() {
+            let resources = root.join(format!("resources-{part}"));
+            let mut names = Vec::with_capacity(chunk.len());
+            for (at, script) in chunk.iter().enumerate() {
+                let name = format!("example-{}", part * size + at);
+                let folder = resources.join(&name);
+                std::fs::create_dir_all(&folder)?;
+                std::fs::write(folder.join("manifest.lua"), "script 'server.lua'\n")?;
+                std::fs::write(folder.join("server.lua"), script)?;
+                names.push(name);
+            }
+            chunks.push((
+                resources,
+                root.join(format!("framework-{part}.sqlite")),
+                names,
+            ));
+        }
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = chunks
+                .into_iter()
+                .map(|(resources, database, names)| {
+                    scope.spawn(move || {
+                        let server = crate::Server::bind(crate::ServerOptions {
+                            listen: "127.0.0.1:0".parse()?,
+                            capacity: 4,
+                            key: String::new(),
+                        })?;
+                        crate::resources::try_resources(
+                            resources,
+                            database,
+                            std::sync::Arc::downgrade(&server.shared),
+                            &names,
+                        )
+                    })
+                })
+                .collect();
+            let mut results = Vec::with_capacity(scripts.len());
+            for worker in workers {
+                let started = worker
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("a host starting examples panicked"))??;
+                results.extend(started);
+            }
+            Ok(results)
+        })
+    })();
+    let _ = std::fs::remove_dir_all(&root);
+    started
+}
+
 /// One of the console's own commands.
 pub struct ConsoleCommand {
     pub name: &'static str,

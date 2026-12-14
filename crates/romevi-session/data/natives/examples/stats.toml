@@ -1,0 +1,11 @@
+# Examples of the natives of `Native.Stats`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Stats.<NAME>(...)` inside an in-game function, or
+# `player.Native.Stats.<NAME>(...)` (`player.Native.Await.Stats.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CHAL_IS_GOAL_ACTIVE"]]
+title = "Chal is goal active, from a server script"
+todo = true

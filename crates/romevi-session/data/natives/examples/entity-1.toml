@@ -1,0 +1,179 @@
+# Examples of the natives of `Native.Entity`, keyed by id (`ref:native/<NAME>`): part 1 of 2, CLEAR_ENTITY_LAST_DAMAGE_ENTITY to IS_ENTITY_ATTACHED_TO_ENTITY.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Entity.<NAME>(...)` inside an in-game function, or
+# `player.Native.Entity.<NAME>(...)` (`player.Native.Await.Entity.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_ENTITY_LAST_DAMAGE_ENTITY"]]
+title = "Clear entity last damage entity, from a server script"
+todo = true
+
+[["ref:native/DETACH_ENTITY"]]
+title = "Detach entity, from a server script"
+todo = true
+
+[["ref:native/DOES_ENTITY_BELONG_TO_THIS_SCRIPT"]]
+title = "Does entity belong to this script, from a server script"
+todo = true
+
+[["ref:native/DOES_ENTITY_EXIST"]]
+title = "Does entity exist, from a server script"
+todo = true
+
+[["ref:native/DOES_ENTITY_HAVE_DRAWABLE"]]
+title = "Does entity have drawable, from a server script"
+todo = true
+
+[["ref:native/DOES_ENTITY_HAVE_PHYSICS"]]
+title = "Does entity have physics, from a server script"
+todo = true
+
+[["ref:native/FREEZE_ENTITY_POSITION"]]
+title = "Freeze entity position, from a server script"
+todo = true
+
+[["ref:native/GET_CARRIABLE_ENTITY_STATE"]]
+title = "Get carriable entity state, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_ALPHA"]]
+title = "Get entity alpha, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_ANIM_CURRENT_TIME"]]
+title = "Get entity anim current time, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_ATTACHED_TO"]]
+title = "Get entity attached to, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_BONE_INDEX_BY_NAME"]]
+title = "Get entity bone index by name, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_CAN_BE_DAMAGED"]]
+title = "Get entity can be damaged, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_COLLISION_DISABLED"]]
+title = "Get entity collision disabled, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_COORDS"]]
+title = "Get entity coords, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_FORWARD_VECTOR"]]
+title = "Get entity forward vector, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_HEADING"]]
+title = "Get entity heading, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_HEALTH"]]
+title = "Show the player's health on the page, from an in-game function"
+todo = true
+
+[["ref:native/GET_ENTITY_HEIGHT"]]
+title = "Get entity height, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_LOD_DIST"]]
+title = "Get entity lod dist, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_MODEL"]]
+title = "Check which car a player drives, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_POPULATION_TYPE"]]
+title = "Get entity population type, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_PROOFS"]]
+title = "Get entity proofs, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_SPEED"]]
+title = "Get entity speed, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_SUBMERGED_LEVEL"]]
+title = "Get entity submerged level, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_TYPE"]]
+title = "Get entity type, from a server script"
+todo = true
+
+[["ref:native/GET_ENTITY_UPRIGHT_VALUE"]]
+title = "Get entity upright value, from a server script"
+todo = true
+
+[["ref:native/GET_IS_ANIMAL"]]
+title = "Get is animal, from a server script"
+todo = true
+
+[["ref:native/GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS"]]
+title = "Get offset from entity given world coords, from a server script"
+todo = true
+
+[["ref:native/GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"]]
+title = "Get offset from entity in world coords, from a server script"
+todo = true
+
+[["ref:native/GET_WORLD_POSITION_OF_ENTITY_BONE"]]
+title = "Get world position of entity bone, from a server script"
+todo = true
+
+[["ref:native/HAS_ANIM_EVENT_FIRED"]]
+title = "Has anim event fired, from a server script"
+todo = true
+
+[["ref:native/HAS_COLLISION_LOADED_AROUND_ENTITY"]]
+title = "Has collision loaded around entity, from a server script"
+todo = true
+
+[["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_OBJECT"]]
+title = "Has entity been damaged by any object, from a server script"
+todo = true
+
+[["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED"]]
+title = "Has entity been damaged by any ped, from a server script"
+todo = true
+
+[["ref:native/HAS_ENTITY_BEEN_DAMAGED_BY_ANY_VEHICLE"]]
+title = "Has entity been damaged by any vehicle, from a server script"
+todo = true
+
+[["ref:native/HAS_ENTITY_COLLIDED_WITH_ANYTHING"]]
+title = "Has entity collided with anything, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_AN_OBJECT"]]
+title = "Is entity an object, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ATTACHED"]]
+title = "Is entity attached, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ATTACHED_TO_ANY_OBJECT"]]
+title = "Is entity attached to any object, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ATTACHED_TO_ANY_PED"]]
+title = "Is entity attached to any ped, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ATTACHED_TO_ANY_VEHICLE"]]
+title = "Is entity attached to any vehicle, from a server script"
+todo = true
+
+[["ref:native/IS_ENTITY_ATTACHED_TO_ENTITY"]]
+title = "Is entity attached to entity, from a server script"
+todo = true

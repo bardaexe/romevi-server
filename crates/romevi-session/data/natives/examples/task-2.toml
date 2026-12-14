@@ -1,0 +1,231 @@
+# Examples of the natives of `Native.Task`, keyed by id (`ref:native/<NAME>`): part 2 of 2, TASK_ENTER_VEHICLE to WAYPOINT_RECORDING_GET_SPEED_AT_POINT.
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Task.<NAME>(...)` inside an in-game function, or
+# `player.Native.Task.<NAME>(...)` (`player.Native.Await.Task.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/TASK_ENTER_VEHICLE"]]
+title = "Task enter vehicle, from a server script"
+todo = true
+
+[["ref:native/TASK_FLY_AWAY"]]
+title = "Task fly away, from a server script"
+todo = true
+
+[["ref:native/TASK_FOLLOW_NAV_MESH_TO_COORD"]]
+title = "Task follow nav mesh to coord, from a server script"
+todo = true
+
+[["ref:native/TASK_FORCE_MOTION_STATE"]]
+title = "Task force motion state, from a server script"
+todo = true
+
+[["ref:native/TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD"]]
+title = "Task go to coord and aim at hated entities near coord, from a server script"
+todo = true
+
+[["ref:native/TASK_GO_TO_COORD_ANY_MEANS_EXTRA_PARAMS"]]
+title = "Task go to coord any means extra params, from a server script"
+todo = true
+
+[["ref:native/TASK_GO_TO_ENTITY"]]
+title = "Task go to entity, from a server script"
+todo = true
+
+[["ref:native/TASK_GO_TO_ENTITY_WHILE_AIMING_AT_COORD"]]
+title = "Task go to entity while aiming at coord, from a server script"
+todo = true
+
+[["ref:native/TASK_GUARD_ASSIGNED_DEFENSIVE_AREA"]]
+title = "Task guard assigned defensive area, from a server script"
+todo = true
+
+[["ref:native/TASK_GUARD_CURRENT_POSITION"]]
+title = "Task guard current position, from a server script"
+todo = true
+
+[["ref:native/TASK_HANDS_UP"]]
+title = "Task hands up, from a server script"
+todo = true
+
+[["ref:native/TASK_HELI_CHASE"]]
+title = "Task heli chase, from a server script"
+todo = true
+
+[["ref:native/TASK_JUMP"]]
+title = "Task jump, from a server script"
+todo = true
+
+[["ref:native/TASK_LEAVE_ANY_VEHICLE"]]
+title = "Task leave any vehicle, from a server script"
+todo = true
+
+[["ref:native/TASK_OPEN_VEHICLE_DOOR"]]
+title = "Task open vehicle door, from a server script"
+todo = true
+
+[["ref:native/TASK_PAUSE"]]
+title = "Task pause, from a server script"
+todo = true
+
+[["ref:native/TASK_PERFORM_SEQUENCE"]]
+title = "Task perform sequence, from a server script"
+todo = true
+
+[["ref:native/TASK_PERFORM_SEQUENCE_FROM_PROGRESS"]]
+title = "Task perform sequence from progress, from a server script"
+todo = true
+
+[["ref:native/TASK_PERSISTENT_CHARACTER"]]
+title = "Task persistent character, from a server script"
+todo = true
+
+[["ref:native/TASK_PUT_PED_DIRECTLY_INTO_MELEE"]]
+title = "Task put ped directly into melee, from a server script"
+todo = true
+
+[["ref:native/TASK_RAPPEL_FROM_HELI"]]
+title = "Task rappel from heli, from a server script"
+todo = true
+
+[["ref:native/TASK_RELOAD_WEAPON"]]
+title = "Task reload weapon, from a server script"
+todo = true
+
+[["ref:native/TASK_SET_BLOCKING_OF_NON_TEMPORARY_EVENTS"]]
+title = "Task set blocking of non temporary events, from a server script"
+todo = true
+
+[["ref:native/TASK_SET_SPHERE_DEFENSIVE_AREA"]]
+title = "Task set sphere defensive area, from a server script"
+todo = true
+
+[["ref:native/TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT"]]
+title = "Task shuffle to next vehicle seat, from a server script"
+todo = true
+
+[["ref:native/TASK_SKY_DIVE"]]
+title = "Task sky dive, from a server script"
+todo = true
+
+[["ref:native/TASK_STAND_STILL"]]
+title = "Task stand still, from a server script"
+todo = true
+
+[["ref:native/TASK_TURN_PED_TO_FACE_COORD"]]
+title = "Task turn ped to face coord, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_AIM_AT_COORD"]]
+title = "Task vehicle aim at coord, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_AIM_AT_PED"]]
+title = "Task vehicle aim at ped, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_DRIVE_TO_COORD"]]
+title = "Task vehicle drive to coord, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_ESCORT"]]
+title = "Task vehicle escort, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_GOTO_NAVMESH"]]
+title = "Task vehicle goto navmesh, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_MISSION"]]
+title = "Task vehicle mission, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_MISSION_COORS_TARGET"]]
+title = "Task vehicle mission coors target, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_MISSION_PED_TARGET"]]
+title = "Task vehicle mission ped target, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_PARK"]]
+title = "Task vehicle park, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_SHOOT_AT_COORD"]]
+title = "Task vehicle shoot at coord, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_SHOOT_AT_PED"]]
+title = "Task vehicle shoot at ped, from a server script"
+todo = true
+
+[["ref:native/TASK_VEHICLE_TEMP_ACTION"]]
+title = "Task vehicle temp action, from a server script"
+todo = true
+
+[["ref:native/TASK_WALK_AWAY"]]
+title = "Task walk away, from a server script"
+todo = true
+
+[["ref:native/TASK_WANDER_STANDARD"]]
+title = "Task wander standard, from a server script"
+todo = true
+
+[["ref:native/TASK_WARP_PED_INTO_VEHICLE"]]
+title = "Task warp ped into vehicle, from a server script"
+todo = true
+
+[["ref:native/UNCUFF_PED"]]
+title = "Uncuff ped, from a server script"
+todo = true
+
+[["ref:native/UPDATE_TASK_HANDS_UP_DURATION"]]
+title = "Update task hands up duration, from a server script"
+todo = true
+
+[["ref:native/VEHICLE_WAYPOINT_PLAYBACK_GET_IS_PAUSED"]]
+title = "Vehicle waypoint playback get is paused, from a server script"
+todo = true
+
+[["ref:native/VEHICLE_WAYPOINT_PLAYBACK_OVERRIDE_SPEED"]]
+title = "Vehicle waypoint playback override speed, from a server script"
+todo = true
+
+[["ref:native/VEHICLE_WAYPOINT_PLAYBACK_PAUSE"]]
+title = "Vehicle waypoint playback pause, from a server script"
+todo = true
+
+[["ref:native/VEHICLE_WAYPOINT_PLAYBACK_RESUME"]]
+title = "Vehicle waypoint playback resume, from a server script"
+todo = true
+
+[["ref:native/VEHICLE_WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED"]]
+title = "Vehicle waypoint playback use default speed, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_PLAYBACK_GET_IS_PAUSED"]]
+title = "Waypoint playback get is paused, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_PLAYBACK_STOP_AIMING_OR_SHOOTING"]]
+title = "Waypoint playback stop aiming or shooting, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_PLAYBACK_USE_DEFAULT_SPEED"]]
+title = "Waypoint playback use default speed, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_RECORDING_GET_COORD"]]
+title = "Waypoint recording get coord, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_RECORDING_GET_NUM_POINTS"]]
+title = "Waypoint recording get num points, from a server script"
+todo = true
+
+[["ref:native/WAYPOINT_RECORDING_GET_SPEED_AT_POINT"]]
+title = "Waypoint recording get speed at point, from a server script"
+todo = true

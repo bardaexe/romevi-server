@@ -1,0 +1,79 @@
+# Examples of the natives of `Native.Player`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Player.<NAME>(...)` inside an in-game function, or
+# `player.Native.Player.<NAME>(...)` (`player.Native.Await.Player.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CLEAR_PLAYER_WANTED_LEVEL"]]
+title = "Clear player wanted level, from a server script"
+todo = true
+
+[["ref:native/GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY"]]
+title = "Get discoverable name hash and type for entity, from a server script"
+todo = true
+
+[["ref:native/GET_MAX_WANTED_LEVEL"]]
+title = "Get max wanted level, from a server script"
+todo = true
+
+[["ref:native/GET_PLAYERS_LAST_VEHICLE"]]
+title = "Get players last vehicle, from a server script"
+todo = true
+
+[["ref:native/GET_PLAYER_INDEX"]]
+title = "Get player index, from a server script"
+todo = true
+
+[["ref:native/GET_PLAYER_WANTED_LEVEL"]]
+title = "Get player wanted level, from a server script"
+todo = true
+
+[["ref:native/GET_WANTED_LEVEL_THRESHOLD"]]
+title = "Get wanted level threshold, from a server script"
+todo = true
+
+[["ref:native/IS_PLAYER_TELEPORT_ACTIVE"]]
+title = "Is player teleport active, from a server script"
+todo = true
+
+[["ref:native/IS_PLAYER_WANTED_LEVEL_GREATER"]]
+title = "Is player wanted level greater, from a server script"
+todo = true
+
+[["ref:native/PLAYER_PED_ID"]]
+title = "Player ped id, from a server script"
+todo = true
+
+[["ref:native/REPORT_CRIME"]]
+title = "Report crime, from a server script"
+todo = true
+
+[["ref:native/RESET_PLAYER_ARREST_STATE"]]
+title = "Reset player arrest state, from a server script"
+todo = true
+
+[["ref:native/RESET_WANTED_LEVEL_DIFFICULTY"]]
+title = "Reset wanted level difficulty, from a server script"
+todo = true
+
+[["ref:native/SET_ALL_NEUTRAL_RANDOM_PEDS_FLEE_THIS_FRAME"]]
+title = "Set all neutral random peds flee this frame, from an in-game function"
+todo = true
+
+[["ref:native/SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME"]]
+title = "Set all random peds flee this frame, from an in-game function"
+todo = true
+
+[["ref:native/SET_EVERYONE_IGNORE_PLAYER"]]
+title = "Set everyone ignore player, from a server script"
+todo = true
+
+[["ref:native/SET_MAX_WANTED_LEVEL"]]
+title = "Set max wanted level, from a server script"
+todo = true
+
+[["ref:native/STOP_PLAYER_TELEPORT"]]
+title = "Stop player teleport, from a server script"
+todo = true

@@ -1,0 +1,55 @@
+# Examples of the natives of `Native.Hud`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Hud.<NAME>(...)` inside an in-game function, or
+# `player.Native.Hud.<NAME>(...)` (`player.Native.Await.Hud.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/BUSYSPINNER_IS_ON"]]
+title = "Busyspinner is on, from a server script"
+todo = true
+
+[["ref:native/BUSYSPINNER_OFF"]]
+title = "Busyspinner off, from a server script"
+todo = true
+
+[["ref:native/DOES_BLIP_EXIST"]]
+title = "Does blip exist, from a server script"
+todo = true
+
+[["ref:native/GET_BLIP_COORDS"]]
+title = "Get blip coords, from a server script"
+todo = true
+
+[["ref:native/GET_HUD_SCREEN_POSITION_FROM_WORLD_POSITION"]]
+title = "Get hud screen position from world position, from a server script"
+todo = true
+
+[["ref:native/IS_WAYPOINT_ACTIVE"]]
+title = "Is waypoint active, from a server script"
+todo = true
+
+[["ref:native/SET_BLIP_COORDS"]]
+title = "Set blip coords, from a server script"
+todo = true
+
+[["ref:native/SET_BLIP_SCALE"]]
+title = "Set blip scale, from a server script"
+todo = true
+
+[["ref:native/SET_TEXT_RENDER_ID"]]
+title = "Set text render id, from a server script"
+todo = true
+
+[["ref:native/SET_WAYPOINT_OFF"]]
+title = "Set waypoint off, from a server script"
+todo = true
+
+[["ref:native/TRIGGER_SONAR_BLIP"]]
+title = "Trigger sonar blip, from a server script"
+todo = true
+
+[["ref:native/UNLOCK_MINIMAP_ANGLE"]]
+title = "Unlock minimap angle, from a server script"
+todo = true

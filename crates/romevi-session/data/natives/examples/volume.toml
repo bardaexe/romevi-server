@@ -1,0 +1,51 @@
+# Examples of the natives of `Native.Volume`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Volume.<NAME>(...)` inside an in-game function, or
+# `player.Native.Volume.<NAME>(...)` (`player.Native.Await.Volume.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/CREATE_VOLUME_AGGREGATE"]]
+title = "Create volume aggregate, from a server script"
+todo = true
+
+[["ref:native/DELETE_VOLUME"]]
+title = "Delete volume, from a server script"
+todo = true
+
+[["ref:native/DOES_VOLUME_EXIST"]]
+title = "Does volume exist, from a server script"
+todo = true
+
+[["ref:native/GET_VOLUME_COORDS"]]
+title = "Get volume coords, from a server script"
+todo = true
+
+[["ref:native/GET_VOLUME_LOCK_REQUEST_STATUS"]]
+title = "Get volume lock request status, from a server script"
+todo = true
+
+[["ref:native/GET_VOLUME_ROTATION"]]
+title = "Get volume rotation, from a server script"
+todo = true
+
+[["ref:native/GET_VOLUME_SCALE"]]
+title = "Get volume scale, from a server script"
+todo = true
+
+[["ref:native/IS_POINT_IN_VOLUME"]]
+title = "Is point in volume, from a server script"
+todo = true
+
+[["ref:native/SET_VOLUME_COORDS"]]
+title = "Set volume coords, from a server script"
+todo = true
+
+[["ref:native/SET_VOLUME_ROTATION"]]
+title = "Set volume rotation, from a server script"
+todo = true
+
+[["ref:native/SET_VOLUME_SCALE"]]
+title = "Set volume scale, from a server script"
+todo = true

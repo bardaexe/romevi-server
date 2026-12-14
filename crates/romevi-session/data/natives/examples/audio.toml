@@ -1,0 +1,95 @@
+# Examples of the natives of `Native.Audio`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Audio.<NAME>(...)` inside an in-game function, or
+# `player.Native.Audio.<NAME>(...)` (`player.Native.Await.Audio.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/ACTIVATE_AUDIO_SLOWMO_MODE"]]
+title = "Activate audio slowmo mode, from a server script"
+todo = true
+
+[["ref:native/AUDIO_IS_MUSIC_PLAYING"]]
+title = "Audio is music playing, from a server script"
+todo = true
+
+[["ref:native/CANCEL_ALL_POLICE_REPORTS"]]
+title = "Cancel all police reports, from a server script"
+todo = true
+
+[["ref:native/CLEAR_CONVERSATION_HISTORY"]]
+title = "Clear conversation history, from a server script"
+todo = true
+
+[["ref:native/DEACTIVATE_AUDIO_SLOWMO_MODE"]]
+title = "Deactivate audio slowmo mode, from a server script"
+todo = true
+
+[["ref:native/DOES_PLAYER_VEH_HAVE_RADIO"]]
+title = "Does player veh have radio, from a server script"
+todo = true
+
+[["ref:native/ENABLE_STALL_WARNING_SOUNDS"]]
+title = "Enable stall warning sounds, from a server script"
+todo = true
+
+[["ref:native/GET_MUSIC_PLAYTIME"]]
+title = "Get music playtime, from a server script"
+todo = true
+
+[["ref:native/GET_NUM_UNLOCKED_RADIO_STATIONS"]]
+title = "Get num unlocked radio stations, from a server script"
+todo = true
+
+[["ref:native/GET_PLAYER_RADIO_STATION_INDEX"]]
+title = "Get player radio station index, from a server script"
+todo = true
+
+[["ref:native/GET_RADIO_STATION_NAME"]]
+title = "Get radio station name, from a server script"
+todo = true
+
+[["ref:native/IS_AMBIENT_SPEECH_PLAYING"]]
+title = "Is ambient speech playing, from a server script"
+todo = true
+
+[["ref:native/IS_ANY_SPEECH_PLAYING"]]
+title = "Is any speech playing, from a server script"
+todo = true
+
+[["ref:native/IS_RADIO_RETUNING"]]
+title = "Is radio retuning, from a server script"
+todo = true
+
+[["ref:native/IS_SCRIPTED_CONVERSATION_LOADED"]]
+title = "Is scripted conversation loaded, from a server script"
+todo = true
+
+[["ref:native/IS_SCRIPTED_CONVERSATION_PLAYING"]]
+title = "Is scripted conversation playing, from a server script"
+todo = true
+
+[["ref:native/SET_HORN_ENABLED"]]
+title = "Set horn enabled, from a server script"
+todo = true
+
+[["ref:native/SET_IS_SCRIPTED_SPEECH_DISABLED"]]
+title = "Set is scripted speech disabled, from a server script"
+todo = true
+
+[["ref:native/SET_SIREN_WITH_NO_DRIVER"]]
+title = "Set siren with no driver, from a server script"
+todo = true
+
+[["ref:native/SKIP_RADIO_FORWARD"]]
+title = "Skip radio forward, from a server script"
+todo = true
+
+[["ref:native/SKIP_TO_NEXT_SCRIPTED_CONVERSATION_LINE"]]
+title = "Skip to next scripted conversation line, from a server script"
+todo = true
+
+[["ref:native/UNLOCK_MISSION_NEWS_STORY"]]
+title = "Unlock mission news story, from a server script"
+todo = true

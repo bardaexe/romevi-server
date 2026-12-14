@@ -1,0 +1,75 @@
+# Examples of the natives of `Native.Object`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Object.<NAME>(...)` inside an in-game function, or
+# `player.Native.Object.<NAME>(...)` (`player.Native.Await.Object.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/DOES_PICKUP_EXIST"]]
+title = "Does pickup exist, from a server script"
+todo = true
+
+[["ref:native/DOES_PICKUP_OBJECT_EXIST"]]
+title = "Does pickup object exist, from a server script"
+todo = true
+
+[["ref:native/FIX_OBJECT_FRAGMENT"]]
+title = "Fix object fragment, from a server script"
+todo = true
+
+[["ref:native/GET_PICKUP_OBJECT"]]
+title = "Get pickup object, from a server script"
+todo = true
+
+[["ref:native/IS_DOOR_CLOSED"]]
+title = "Is door closed, from a server script"
+todo = true
+
+[["ref:native/ONLY_CLEAN_UP_OBJECT_WHEN_OUT_OF_RANGE"]]
+title = "Only clean up object when out of range, from a server script"
+todo = true
+
+[["ref:native/REMOVE_PICKUP"]]
+title = "Remove pickup, from a server script"
+todo = true
+
+[["ref:native/SET_ACTIVATE_OBJECT_PHYSICS_AS_SOON_AS_IT_IS_UNFROZEN"]]
+title = "Set activate object physics as soon as it is unfrozen, from a server script"
+todo = true
+
+[["ref:native/SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY"]]
+title = "Set object allow low lod buoyancy, from a server script"
+todo = true
+
+[["ref:native/SET_OBJECT_FORCE_VEHICLES_TO_AVOID"]]
+title = "Set object force vehicles to avoid, from a server script"
+todo = true
+
+[["ref:native/SET_OBJECT_TAKES_DAMAGE_FROM_COLLIDING_WITH_BUILDINGS"]]
+title = "Set object takes damage from colliding with buildings, from a server script"
+todo = true
+
+[["ref:native/SET_OBJECT_TARGETTABLE"]]
+title = "Set object targettable, from a server script"
+todo = true
+
+[["ref:native/_GET_DOOR_FROM_ENTITY"]]
+title = "Get door from entity, from a server script"
+todo = true
+
+[["ref:native/_GET_DOOR_FROM_HASH"]]
+title = "Get door from hash, from a server script"
+todo = true
+
+[["ref:native/_GET_DOOR_OPEN_RATIO"]]
+title = "Get door open ratio, from a server script"
+todo = true
+
+[["ref:native/_IS_LOCKED_DOOR"]]
+title = "Is locked door, from a server script"
+todo = true
+
+[["ref:native/_SET_DOOR_LOCK_STATE"]]
+title = "Set door lock state, from a server script"
+todo = true

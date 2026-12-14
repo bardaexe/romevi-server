@@ -1,0 +1,23 @@
+# Examples of the natives of `Native.Aitransport`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Aitransport.<NAME>(...)` inside an in-game function, or
+# `player.Native.Aitransport.<NAME>(...)` (`player.Native.Await.Aitransport.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/GET_TRANSPORT_CONFIG_FLAG"]]
+title = "Get transport config flag, from a server script"
+todo = true
+
+[["ref:native/IS_PED_EXITING_TRANSPORT"]]
+title = "Is ped exiting transport, from a server script"
+todo = true
+
+[["ref:native/SET_PED_OFF_TRANSPORT_SEAT"]]
+title = "Set ped off transport seat, from a server script"
+todo = true
+
+[["ref:native/SET_TRANSPORT_CONFIG_FLAG"]]
+title = "Set transport config flag, from a server script"
+todo = true

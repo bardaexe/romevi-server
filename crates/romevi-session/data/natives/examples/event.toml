@@ -1,0 +1,31 @@
+# Examples of the natives of `Native.Event`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Event.<NAME>(...)` inside an in-game function, or
+# `player.Native.Event.<NAME>(...)` (`player.Native.Await.Event.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/IS_SHOCKING_EVENT_IN_SPHERE"]]
+title = "Is shocking event in sphere, from a server script"
+todo = true
+
+[["ref:native/REMOVE_SHOCKING_EVENT"]]
+title = "Remove shocking event, from a server script"
+todo = true
+
+[["ref:native/REMOVE_SHOCKING_EVENT_SPAWN_BLOCKING_AREAS"]]
+title = "Remove shocking event spawn blocking areas, from a server script"
+todo = true
+
+[["ref:native/SET_DECISION_MAKER"]]
+title = "Set decision maker, from a server script"
+todo = true
+
+[["ref:native/SET_DECISION_MAKER_TO_DEFAULT"]]
+title = "Set decision maker to default, from a server script"
+todo = true
+
+[["ref:native/SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME"]]
+title = "Suppress shocking events next frame, from a server script"
+todo = true

@@ -1,0 +1,71 @@
+# Examples of the natives of `Native.Network`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Network.<NAME>(...)` inside an in-game function, or
+# `player.Native.Network.<NAME>(...)` (`player.Native.Await.Network.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/GET_NETWORK_TIME"]]
+title = "Get network time, from a server script"
+todo = true
+
+[["ref:native/GET_NETWORK_TIME_ACCURATE"]]
+title = "Get network time accurate, from a server script"
+todo = true
+
+[["ref:native/GET_TIME_DIFFERENCE"]]
+title = "Get time difference, from a server script"
+todo = true
+
+[["ref:native/NETWORK_CAN_BAIL"]]
+title = "Network can bail, from a server script"
+todo = true
+
+[["ref:native/NETWORK_CHECK_ACCESS_AND_ALERT_IF_FAIL"]]
+title = "Network check access and alert if fail, from a server script"
+todo = true
+
+[["ref:native/NETWORK_GET_ENTITY_IS_NETWORKED"]]
+title = "Network get entity is networked, from a server script"
+todo = true
+
+[["ref:native/NETWORK_GET_PLAYER_INDEX_FROM_PED"]]
+title = "Network get player index from ped, from a server script"
+todo = true
+
+[["ref:native/NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT"]]
+title = "Network get this script is network script, from a server script"
+todo = true
+
+[["ref:native/NETWORK_HANDLE_FROM_MEMBER_ID"]]
+title = "Network handle from member id, from a server script"
+todo = true
+
+[["ref:native/NETWORK_HANDLE_FROM_USER_ID"]]
+title = "Network handle from user id, from a server script"
+todo = true
+
+[["ref:native/NETWORK_HAS_AGE_RESTRICTIONS"]]
+title = "Network has age restrictions, from a server script"
+todo = true
+
+[["ref:native/NETWORK_IS_HOST_OF_THIS_SCRIPT"]]
+title = "Network is host of this script, from a server script"
+todo = true
+
+[["ref:native/NETWORK_SET_SCRIPT_READY_FOR_EVENTS"]]
+title = "Network set script ready for events, from a server script"
+todo = true
+
+[["ref:native/NETWORK_SPAWN_CONFIG_SET_FLAGS"]]
+title = "Network spawn config set flags, from a server script"
+todo = true
+
+[["ref:native/NETWORK_SPAWN_CONFIG_SET_GROUND_TO_ROOT_OFFSET"]]
+title = "Network spawn config set ground to root offset, from a server script"
+todo = true
+
+[["ref:native/NETWORK_UNREGISTER_NETWORKED_ENTITY"]]
+title = "Network unregister networked entity, from a server script"
+todo = true
