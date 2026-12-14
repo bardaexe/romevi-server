@@ -676,7 +676,7 @@ mod tests {
         let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
         let options = zip::write::SimpleFileOptions::default();
         out.start_file("manifest.lua", options).unwrap();
-        out.write_all(b"server_script 'server.lua'").unwrap();
+        out.write_all(b"script 'server.lua'").unwrap();
         out.start_file("server.lua", options).unwrap();
         out.write_all(b"print(1)").unwrap();
         let zip = out.finish().unwrap().into_inner();

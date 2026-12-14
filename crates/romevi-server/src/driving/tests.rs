@@ -169,7 +169,7 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         .unwrap();
     ask(&mut b, far, 0);
     assert_eq!(next(&b_stream, "romevi:seat")["code"].as_u64(), Some(7));
-    // A resource refuses (as `CancelEvent` in `romevi:enteringVehicle` does).
+    // A resource refuses (as a `Vehicle.OnEntering` handler that returns false does).
     let connection = shared.lobby.lock().unwrap().seats[&b_id].connection;
     shared.settle(
         Pending::Seat {

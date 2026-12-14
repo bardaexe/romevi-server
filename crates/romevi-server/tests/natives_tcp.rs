@@ -31,22 +31,20 @@ impl Fixture {
         ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
-        std::fs::write(game.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+        std::fs::write(game.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(
             game.join("server.lua"),
             r#"
             -- Turn the player to face where their x coordinate says: three natives, two of
             -- them answered by the player's game.
-            RegisterCommand('face', function(_, args)
-                local player = tonumber(args[1])
-                CreateThread(function()
-                    local ped = AwaitNative(player, 'PLAYER_PED_ID')
-                    local coords = AwaitNative(player, 'GetEntityCoords', ped, true)
-                    InvokeNative(player, 'SET_ENTITY_HEADING', ped, coords.x)
-                    local ok, why = pcall(AwaitNative, player, 'GET_ENTITY_HEADING', ped)
-                    InvokeNative(player, 'SET_ENTITY_HEADING', ped, ok and 1 or (why:find('no such native') and 2 or 3))
-                end)
-            end, true)
+            Command.Register('face', function(_, args)
+                local player = Player.Get(tonumber(args[1]))
+                local ped = player.Native.Await.Player.PLAYER_PED_ID()
+                local coords = player.Native.Await.Entity.GET_ENTITY_COORDS(ped, true)
+                player.Native.Entity.SET_ENTITY_HEADING(ped, coords.x)
+                local ok, why = pcall(player.Native.Await.Entity.GET_ENTITY_HEADING, ped)
+                player.Native.Entity.SET_ENTITY_HEADING(ped, ok and 1 or (why:find('no such native') and 2 or 3))
+            end, { restricted = true })
             -- The scripting API: natives hang off the player.
             Command.Register('modern', function(_, args)
                 local player = Player.Get(tonumber(args[1]))
@@ -57,11 +55,12 @@ impl Fixture {
                 local ok, why = pcall(player.Native.Await.Entity.GET_ENTITY_HEALTH, ped)
                 player.Native.Entity.SET_ENTITY_HEALTH(player, why:find('gone') and 7 or 8, nil, false, false)
             end, { restricted = true })
-            RegisterCommand('burst', function(_, args)
+            Command.Register('burst', function(_, args)
+                local player = Player.Get(tonumber(args[1]))
                 for i = 1, 300 do
-                    InvokeNative(tonumber(args[1]), 'SET_ENTITY_HEADING', nil, i)
+                    player.Native.Entity.SET_ENTITY_HEADING(player, i)
                 end
-            end, true)
+            end, { restricted = true })
             "#,
         )
         .unwrap();

@@ -64,6 +64,10 @@ pub(super) struct Host {
     in_world: std::collections::BTreeSet<u64>,
     /// What the server keeps of the players for the scripting API's classes (players.rs).
     pub(super) book: players::Players,
+    /// What the resources printed, as `(resource, message)`: how the tests' scripts report what
+    /// they saw.
+    #[cfg(test)]
+    pub(super) printed: Vec<(String, String)>,
 }
 
 pub(super) enum WorldAction {
@@ -140,6 +144,8 @@ impl Host {
             listeners: BTreeMap::new(),
             in_world: Default::default(),
             book,
+            #[cfg(test)]
+            printed: Vec::new(),
         };
         host.start_loaded(loaded);
         Ok(host)
@@ -1049,7 +1055,9 @@ impl Host {
                         }
                     }
                     Outbound::Log { resource, message } => {
-                        info!("script", "{resource} · {message}")
+                        info!("script", "{resource} · {message}");
+                        #[cfg(test)]
+                        self.printed.push((resource, message));
                     }
                     Outbound::Debug { resource, message } => {
                         debug!("script", "{resource} · {message}")

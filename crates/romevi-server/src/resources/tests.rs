@@ -25,7 +25,8 @@ impl Fixture {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("manifest.lua"), manifest).unwrap();
-        std::fs::write(root.join("server.lua"), server).unwrap();
+        std::fs::write(root.join("server.lua"), format!("{SEEN}{server}")).unwrap();
+        // phase 6: delete with the old API (only a legacy resource's manifest lists it)
         std::fs::write(
             root.join("client.lua"),
             b"RegisterNetEvent('pong',function() end)",
@@ -58,6 +59,38 @@ fn grant(host: &Host, line: &str) {
         .unwrap();
 }
 
+/// The first line of the tests' scripts: `seen(...)` reports values to the test, as one printed
+/// line of JSON that [`seen`] takes back. A `nil` among them is `null`. It ends without a line
+/// break, so the script's own lines keep their numbers.
+pub(super) const SEEN: &str = "local function seen(...) local parts = {} for i = 1, select('#', ...) do \
+    local value = select(i, ...) parts[i] = value == nil and 'null' or Json.Encode(value) end \
+    print('seen [' .. table.concat(parts, ',') .. ']') end ";
+
+/// What the resources reported with `seen` since the last call, each as its values, in order.
+pub(super) fn seen(host: &mut Host) -> Vec<Vec<serde_json::Value>> {
+    let mut found = Vec::new();
+    host.printed
+        .retain(|(_, message)| match message.strip_prefix("seen ") {
+            Some(json) => {
+                found.push(serde_json::from_str(json).expect("seen reports JSON"));
+                false
+            }
+            None => true,
+        });
+    found
+}
+
+/// What the resources reported with `seen` since the last call, by the first value (a name).
+fn seen_named(host: &mut Host) -> Vec<(String, Vec<serde_json::Value>)> {
+    seen(host)
+        .into_iter()
+        .map(|mut values| {
+            let name = values.remove(0).as_str().expect("a name first").to_owned();
+            (name, values)
+        })
+        .collect()
+}
+
 pub(super) fn player(id: u64) -> ScriptPlayer {
     ScriptPlayer {
         id,
@@ -76,13 +109,13 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     let fixture = Fixture::new();
     fixture.resource(
         "base",
-        "server_script 'server.lua'; client_script 'client.lua'; legacy_client_scripts 'yes'",
-        "exports('ready',function() return true end)",
+        "script 'server.lua'",
+        "Resource.Export('ready', function() return true end)",
     );
     fixture.resource(
         "consumer",
-        "dependency 'base'; server_script 'server.lua'",
-        "assert(exports.base:ready())",
+        "dependency 'base'; script 'server.lua'",
+        "assert(Resource.Import('base').ready())",
     );
     let mut host = fixture.host(&["consumer"]);
     assert_eq!(
@@ -92,8 +125,10 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
             .collect::<Vec<_>>(),
         ["base", "consumer"]
     );
+    // Players are offered the manifest, never a script (what a legacy resource's players got is
+    // `client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode`'s).
     let files = host.frame(1, "FILES base").unwrap();
-    assert!(files.contains("client.lua:"));
+    assert!(files.contains("manifest.lua:"), "{files}");
     assert!(!files.contains("server.lua:"));
     assert!(matches!(
         host.frame(1, "FETCH base server.lua 0"),
@@ -102,11 +137,7 @@ fn resources_obey_dependency_order_cycles_and_server_file_privacy() {
     assert!(host.console("stop base").is_err());
     host.console("restart consumer").unwrap();
     // A dependency cycle leaves both resources out, flagged, and does not stop the host.
-    fixture.resource(
-        "base",
-        "dependency 'consumer'; server_script 'server.lua'",
-        "",
-    );
+    fixture.resource("base", "dependency 'consumer'; script 'server.lua'", "");
     let host = Host::with_starts(
         fixture.0.clone(),
         fixture.0.join("other.sqlite"),
@@ -128,28 +159,24 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
     let fixture = Fixture::new();
     fixture.resource(
         "good",
-        "server_script 'server.lua'",
-        "exports('ready',function() return true end)",
+        "script 'server.lua'",
+        "Resource.Export('ready', function() return true end)",
     );
-    fixture.resource(
-        "bad_manifest",
-        "server_script 'server.lua'; this is not lua",
-        "",
-    );
+    fixture.resource("bad_manifest", "script 'server.lua'; this is not lua", "");
     fixture.resource(
         "bad_script",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "error('broken on start')",
     );
     fixture.resource(
         "needs_bad",
-        "dependency 'bad_script'; server_script 'server.lua'",
+        "dependency 'bad_script'; script 'server.lua'",
         "",
     );
     fixture.resource(
         "needs_good",
-        "dependency 'good'; server_script 'server.lua'",
-        "assert(exports.good:ready())",
+        "dependency 'good'; script 'server.lua'",
+        "assert(Resource.Import('good').ready())",
     );
     let starts = [
         "good",
@@ -202,19 +229,15 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it() {
     let fixture = Fixture::new();
     fixture.resource(
         "base",
-        "server_script 'server.lua'",
-        "exports('ready',function() return true end)",
+        "script 'server.lua'",
+        "Resource.Export('ready', function() return true end)",
     );
     fixture.resource(
         "consumer",
-        "dependency 'base'; server_script 'server.lua'",
-        "assert(exports.base:ready())",
+        "dependency 'base'; script 'server.lua'",
+        "assert(Resource.Import('base').ready())",
     );
-    fixture.resource(
-        "unused",
-        "server_script 'server.lua'",
-        "error('must not start')",
-    );
+    fixture.resource("unused", "script 'server.lua'", "error('must not start')");
     // The config's start list is authoritative: unlisted resources never start.
     let mut host = Host::with_starts(
         fixture.0.clone(),
@@ -230,12 +253,10 @@ fn cfg_start_list_controls_loaded_resources_and_refresh_preserves_it() {
 
 #[test]
 fn events_are_rate_limited_queued_once_and_frame_bounded() {
+    // No script hears a player's game: what waits for the game is the server's own (a spawn,
+    // a command's reply...), put in its queue here.
     let fixture = Fixture::new();
-    fixture.resource(
-        "chat",
-        "server_script 'server.lua'",
-        "RegisterNetEvent('ping', function(value) TriggerClientEvent('pong',source,value) end)",
-    );
+    fixture.resource("chat", "script 'server.lua'", "");
     let mut host = fixture.host(&["chat"]);
     host.players(vec![player(1)]);
     let request = Event::new("ping", vec![serde_json::json!(42)])
@@ -247,6 +268,11 @@ fn events_are_rate_limited_queued_once_and_frame_bounded() {
     }
     assert!(matches!(host.frame(1, &request), Err(Error::Rate)));
     host.outgoing();
+    let pong = Event::new("pong", vec![serde_json::json!(42)]).unwrap();
+    host.queues
+        .get_mut(&1)
+        .unwrap()
+        .extend(std::iter::repeat_n(pong, resource::MAX_EVENTS_PER_SECOND));
     // The push stream takes every event that waits, once, in frames that fit.
     let (send, pushed) = std::sync::mpsc::channel();
     host.listen(1, 0, send);
@@ -308,25 +334,29 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
             .is_err(),
         "parameterized ATTACH must also be denied"
     );
-    fixture.resource("a", "server_script 'server.lua'", r#"
-        assert(MySQL.scalar('SELECT value FROM resource_kvp WHERE key=?',{'missing'}) == nil)
-        SetResourceKvp('state','saved')
-        assert(GetResourceKvp('state')=='saved')
-        MySQL.query('CREATE TABLE sample(id INTEGER PRIMARY KEY, label TEXT)',{})
-        local id = MySQL.insert.await('INSERT INTO sample(label) VALUES (?)',{"quoted' value"})
-        MySQL.query('SELECT label FROM sample WHERE id=?',{id},function(rows) assert(rows[1].label=="quoted' value") end)
-        assert(not pcall(MySQL.query,'ATTACH DATABASE ? AS other',{':memory:'}))
-        assert(not pcall(MySQL.query,'PRAGMA writable_schema=ON',{}))
-        assert(not pcall(MySQL.transaction,{
-            {query='INSERT INTO sample(label) VALUES (?)',values={'rolled back'}},
-            {query='INSERT INTO missing_table VALUES (?)',values={1}}
+    fixture.resource(
+        "a",
+        "script 'server.lua'",
+        r#"
+        assert(Database.Scalar('SELECT value FROM resource_kvp WHERE key=?',{'missing'}) == nil)
+        Storage.Set('state','saved')
+        assert(Storage.Get('state')=='saved')
+        Database.Execute('CREATE TABLE sample(id INTEGER PRIMARY KEY, label TEXT)')
+        local id = Database.Insert('INSERT INTO sample(label) VALUES (?)',{"quoted' value"})
+        assert(Database.Query('SELECT label FROM sample WHERE id=?',{id})[1].label=="quoted' value")
+        assert(not pcall(Database.Query,'ATTACH DATABASE ? AS other',{':memory:'}))
+        assert(not pcall(Database.Execute,'PRAGMA writable_schema=ON'))
+        assert(not pcall(Database.Transaction,{
+            {sql='INSERT INTO sample(label) VALUES (?)',params={'rolled back'}},
+            {sql='INSERT INTO missing_table VALUES (?)',params={1}}
         }))
-        assert(MySQL.scalar('SELECT COUNT(*) FROM sample',{})==1)
-    "#);
+        assert(Database.Scalar('SELECT COUNT(*) FROM sample')==1)
+    "#,
+    );
     fixture.resource(
         "b",
-        "server_script 'server.lua'",
-        "assert(GetResourceKvp('state')==nil)",
+        "script 'server.lua'",
+        "assert(Storage.Get('state')==nil)",
     );
     let host = fixture.host(&["a", "b"]);
     assert!(host.runtime.errors.is_empty());
@@ -339,7 +369,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     let mut scripts = a.scripts;
     scripts.files.insert(
         "server.lua".into(),
-        b"assert(GetResourceKvp('state')=='saved')".to_vec(),
+        b"assert(Storage.Get('state')=='saved')".to_vec(),
     );
     runtime.start(&scripts, None).unwrap();
 }
@@ -347,10 +377,14 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
 #[test]
 fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms() {
     let fixture = Fixture::new();
-    fixture.resource("spawner", "server_script 'server.lua'", "
-        AddEventHandler('playerJoining', function() SpawnPlayer(source, 1.0, 2.0, 10.0, 0.5) end)
-        AddEventHandler('romevi:playerSpawned', function() TriggerClientEvent('welcome', source) end)
-        RegisterNetEvent('later', function() DespawnPlayer(source) end)");
+    fixture.resource(
+        "spawner",
+        "script 'server.lua'",
+        "
+        Player.OnJoining(function(player) player:Spawn(Vector3(1.0, 2.0, 10.0), 90.0) end)
+        Player.OnSpawned(function(player) seen('welcome', player.Id) end)
+        Command.Register('later', function(player) player:Despawn() end)",
+    );
     let mut host = fixture.host(&["spawner"]);
     host.players(vec![player(1)]);
     let names = |host: &Host| {
@@ -382,12 +416,12 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
         .find(|event| event.name == "romevi:spawn")
         .cloned()
         .expect("spawn sent");
-    assert_eq!(
-        (
-            spawn.args[0]["x"].as_f64(),
-            spawn.args[0]["heading"].as_f64()
-        ),
-        (Some(1.0), Some(0.5))
+    // 90 degrees, which the game takes in radians.
+    let heading = spawn.args[0]["heading"].as_f64().unwrap();
+    assert_eq!(spawn.args[0]["x"].as_f64(), Some(1.0));
+    assert!(
+        (heading - std::f64::consts::FRAC_PI_2).abs() < 1e-6,
+        "{heading}"
     );
     let answer = |token: serde_json::Value| {
         Event::new("romevi:spawned", vec![token])
@@ -415,13 +449,26 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     host.entered(1, &prepared);
     host.outgoing();
     assert!(
-        names(&host).ends_with(&["romevi:playerSpawned".to_owned(), "welcome".to_owned()]),
+        names(&host).ends_with(&["romevi:playerSpawned".to_owned()]),
         "{:?}",
         names(&host)
     );
+    assert_eq!(
+        seen(&mut host),
+        [vec![serde_json::json!("welcome"), serde_json::json!(1)]]
+    );
     // A resource can take the player out again.
-    host.frame(1, &Event::new("later", vec![]).unwrap().request().unwrap())
-        .unwrap();
+    host.frame(
+        1,
+        &Event::new(
+            romevi_script::COMMAND_EVENT,
+            vec![serde_json::json!("/later")],
+        )
+        .unwrap()
+        .request()
+        .unwrap(),
+    )
+    .unwrap();
     assert!(
         host.outgoing()
             .iter()
@@ -436,10 +483,14 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
 #[test]
 fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
     let fixture = Fixture::new();
-    fixture.resource("tools", "server_script 'server.lua'", "
-        RegisterCommand('heal', function(player) TriggerClientEvent('healed', player) end, true)
-        RegisterCommand('wave', function(player) TriggerClientEvent('waved', player) end, false)
-        RegisterNetEvent('whoami', function() TriggerClientEvent('admin', source, IsPlayerAdmin(source)) end)");
+    fixture.resource(
+        "tools",
+        "script 'server.lua'",
+        "
+        Command.Register('heal', function(player) seen('healed') end, { restricted = true })
+        Command.Register('wave', function(player) seen('waved') end)
+        Command.Register('whoami', function(player) seen('admin', player:IsAdmin()) end)",
+    );
     let mut host = fixture.host(&["tools"]);
     // Player 2 is in group.admin, which may run every command (`group.admin command allow`).
     grant(&host, "add_principal player.2 group.admin");
@@ -462,14 +513,26 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
         .unwrap();
         host.frame(
             id,
-            &Event::new("whoami", vec![]).unwrap().request().unwrap(),
+            &Event::new(
+                romevi_script::COMMAND_EVENT,
+                vec![serde_json::json!("/whoami")],
+            )
+            .unwrap()
+            .request()
+            .unwrap(),
         )
         .unwrap();
         host.outgoing();
-        host.queues[&id]
+        let mut heard = host.queues[&id]
             .iter()
             .map(|event| (event.name.clone(), event.args.first().cloned()))
-            .collect::<Vec<_>>()
+            .collect::<Vec<_>>();
+        heard.extend(
+            seen_named(host)
+                .into_iter()
+                .map(|(name, values)| (name, values.first().cloned())),
+        );
+        heard
     };
     let player_one = run(&mut host, 1, "/heal");
     assert_eq!(player_one[0].0, "romevi:commandReply");
@@ -491,11 +554,11 @@ fn the_presence_resources_set_is_handed_to_the_leases_per_player() {
     let fixture = Fixture::new();
     fixture.resource(
         "presence",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         r#"
-        SetRichPresence(-1, "In the city")
-        AddEventHandler("playerJoining", function()
-            SetDiscordRichPresenceDetails(source, "Just arrived")
+        Discord.SetDefaultPresence({ state = "In the city" })
+        Player.OnJoining(function(player)
+            Discord.SetPresence(player, { details = "Just arrived" })
         end)
         "#,
     );
@@ -523,14 +586,14 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     let fixture = Fixture::new();
     fixture.resource(
         "bad_script",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "\nlocal x = nil\nx.y = 1",
     );
-    fixture.resource("bad_syntax", "server_script 'server.lua'", "function(");
-    fixture.resource("missing_file", "server_script 'nope.lua'", "");
+    fixture.resource("bad_syntax", "script 'server.lua'", "function(");
+    fixture.resource("missing_file", "script 'nope.lua'", "");
     fixture.resource(
         "web_page",
-        "fx_version 'cerulean'\nfiles {\n  'html/index.html'\n}",
+        "description 'a page'\nfiles {\n  'html/index.html'\n}",
         "",
     );
     fixture.resource("needs_web", "dependency 'web_page'", "");
@@ -571,7 +634,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     assert_eq!(
         why("missing_file"),
         format!(
-            "`server_scripts` names nope.lua, which does not exist in {}",
+            "`scripts` names nope.lua, which does not exist in {}",
             fixture.0.join("missing_file").display()
         )
     );
@@ -593,6 +656,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         "{}",
         why("loop_a")
     );
+    // phase 6: delete with the old API (the search for other manifest names)
     assert!(
         why("fivem").contains("has no manifest.lua; it has FiveM's fxmanifest.lua instead"),
         "{}",
@@ -614,15 +678,11 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
 #[test]
 fn category_folders_hold_resources_and_start_together() {
     let fixture = Fixture::new();
-    fixture.resource("[core]/alpha", "server_script 'server.lua'", "");
-    fixture.resource(
-        "[core]/beta",
-        "dependency 'gamma'; server_script 'server.lua'",
-        "",
-    );
-    fixture.resource("[core]/[deep]/gamma", "server_script 'server.lua'", "");
-    fixture.resource("[gameplay]/delta", "server_script 'server.lua'", "");
-    fixture.resource("top", "dependency 'delta'; server_script 'server.lua'", "");
+    fixture.resource("[core]/alpha", "script 'server.lua'", "");
+    fixture.resource("[core]/beta", "dependency 'gamma'; script 'server.lua'", "");
+    fixture.resource("[core]/[deep]/gamma", "script 'server.lua'", "");
+    fixture.resource("[gameplay]/delta", "script 'server.lua'", "");
+    fixture.resource("top", "dependency 'delta'; script 'server.lua'", "");
     // A name is its folder's name, wherever the folder is.
     let mut host = fixture.host(&["[core]", "top", "[nothing]"]);
     assert_eq!(
@@ -681,9 +741,9 @@ fn category_folders_hold_resources_and_start_together() {
 #[test]
 fn two_folders_of_one_name_are_refused_naming_both() {
     let fixture = Fixture::new();
-    fixture.resource("[a]/twin", "server_script 'server.lua'", "");
-    fixture.resource("[b]/[c]/twin", "server_script 'server.lua'", "");
-    fixture.resource("[b]/single", "server_script 'server.lua'", "");
+    fixture.resource("[a]/twin", "script 'server.lua'", "");
+    fixture.resource("[b]/[c]/twin", "script 'server.lua'", "");
+    fixture.resource("[b]/single", "script 'server.lua'", "");
     let host = fixture.host(&["twin", "[b]"]);
     assert_eq!(host.runtime.names(), ["single"]);
     let why = &host.failed.iter().find(|(n, _)| n == "twin").unwrap().1;
@@ -703,20 +763,20 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     let fixture = Fixture::new();
     fixture.resource(
         "oxlib",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        RegisterCommand('run', function(_, args, raw) ExecuteCommand(raw:sub(5)) end, false)
-        RegisterNetEvent('check', function()
-          TriggerClientEvent('result', source, IsPlayerAceAllowed(source, 'vehicle.spawn'),
-            IsAceAllowed('command.add_ace'), IsPrincipalAceAllowed('group.admin', 'command.kick'),
-            IsPrincipalAceAllowed('builtin.everyone', 'command.kick'))
+        Command.Register('run', function(_, args, raw) Command.Run(raw:sub(5)) end)
+        Command.Register('probe', function()
+          seen('result', Player.Get(1):IsAllowed('vehicle.spawn'),
+            Resource.IsAllowed('command.add_ace'), Permission.IsAllowed('group.admin', 'command.kick'),
+            Permission.IsAllowed('builtin.everyone', 'command.kick'))
         end)",
     );
     fixture.resource(
         "tools",
-        "server_script 'server.lua'",
-        "RegisterCommand('secret', function() TriggerClientEvent('secret', -1) end, true)
-         RegisterCommand('wave', function() TriggerClientEvent('waved', -1) end, false)",
+        "script 'server.lua'",
+        "Command.Register('secret', function() seen('secret') end, { restricted = true })
+         Command.Register('wave', function() seen('waved') end)",
     );
     let mut host = fixture.host(&["oxlib", "tools"]);
     host.players(vec![player(1)]);
@@ -729,20 +789,19 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     };
     let events = |host: &mut Host| {
         host.outgoing();
-        let names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        let mut names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
         host.queues.get_mut(&1).unwrap().clear();
+        names.extend(seen_named(host).into_iter().map(|(name, _)| name));
         names
     };
     let check = |host: &mut Host| {
-        host.frame(1, &Event::new("check", vec![]).unwrap().request().unwrap())
-            .unwrap();
+        host.console("probe").unwrap();
         host.outgoing();
-        let result = host.queues[&1]
-            .iter()
-            .find(|e| e.name == "result")
+        let result = seen_named(host)
+            .into_iter()
+            .find(|(name, _)| name == "result")
             .unwrap()
-            .args
-            .clone();
+            .1;
         host.queues.get_mut(&1).unwrap().clear();
         result
     };
@@ -904,8 +963,39 @@ fn the_nui_demo_example_starts_and_talks_to_its_page() {
     assert!(heard(&mut host).is_empty());
 }
 
+/// A resource's scripts, run in the order `scripts` lists them, and its data files are the
+/// server's own: players are offered the manifest, never a script or a data file.
+#[test]
+fn a_resource_s_scripts_and_files_stay_on_the_server() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "native",
+        "scripts { 'shared.lua', 'server.lua' }\nfile 'data.json'",
+        "assert(Shared == 1 and Resource.LoadFile('data.json') == '{}')",
+    );
+    std::fs::write(fixture.0.join("native/shared.lua"), "Shared = 1").unwrap();
+    std::fs::write(fixture.0.join("native/data.json"), "{}").unwrap();
+    let mut host = fixture.host(&["native"]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(host.running_names(), ["native"]);
+    let files = host.frame(1, "FILES native").unwrap();
+    assert!(
+        files.contains("manifest.lua:")
+            && !files.contains("shared.lua")
+            && !files.contains("server.lua")
+            && !files.contains("data.json"),
+        "{files}"
+    );
+    assert!(matches!(
+        host.frame(1, "FETCH native shared.lua 0"),
+        Err(Error::Resource)
+    ));
+}
+
 /// ROME VI resources run on the server. A FiveM resource's client scripts are refused with the
 /// reason and the way out; with `legacy_client_scripts 'yes'` they are sent to players.
+// phase 6: delete with the old API (client scripts go as a whole; the server's side is
+// `a_resource_s_scripts_and_files_stay_on_the_server`)
 #[test]
 fn client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode() {
     let fixture = Fixture::new();
@@ -970,40 +1060,43 @@ fn client_scripts_are_refused_unless_the_resource_asks_for_legacy_mode() {
 #[test]
 fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     let fixture = Fixture::new();
+    // What the player typed comes from the chat's page.
     fixture.resource(
         "chat",
-        "server_script 'server.lua'",
+        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
         "
-        RegisterNetEvent('typed', function(line) ExecuteCommand(line, source) end)
-        AddEventHandler('romevi:commandReply', function(player, text)
-          TriggerClientEvent('shown', player, text)
-        end)",
+        Nui.OnCallback('typed', function(player, data) return player:RunCommand(data.line) end)
+        Command.OnReply(function(player, text) seen('shown', player.Id, text) end)",
     );
+    std::fs::write(fixture.0.join("chat/ui.html"), "<!doctype html>").unwrap();
     fixture.resource(
         "tools",
-        "server_script 'server.lua'",
-        "RegisterCommand('secret', function(player) TriggerClientEvent('secret', player) end, true)
-         RegisterCommand('wave', function(player) TriggerClientEvent('waved', player) end, false)",
+        "script 'server.lua'",
+        "Command.Register('secret', function(player) seen('secret', player.Id) end, { restricted = true })
+         Command.Register('wave', function(player) seen('waved', player.Id) end)",
     );
     let mut host = fixture.host(&["chat", "tools"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
     host.players(vec![player(1)]);
-    let typed = |host: &mut Host, line: &str| {
-        host.frame(
-            1,
-            &Event::new("typed", vec![serde_json::json!(line)])
-                .unwrap()
-                .request()
-                .unwrap(),
-        )
-        .unwrap();
+    let mut call = 0;
+    let mut typed = |host: &mut Host, line: &str| {
+        call += 1;
+        let packet = romevi_session::packet::ToServer::NuiCallback {
+            resource: "chat".into(),
+            name: "typed".into(),
+            id: call,
+            body: serde_json::json!({ "line": line }),
+        };
+        host.push(1, &packet.encode().unwrap()).unwrap();
         // The command leaves the script on one pass and its effects on the next.
         host.outgoing();
         host.outgoing();
-        let names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
+        let mut names: Vec<_> = host.queues[&1].iter().map(|e| e.name.clone()).collect();
         host.queues.get_mut(&1).unwrap().clear();
+        names.extend(seen_named(host).into_iter().map(|(name, _)| name));
         names
     };
-    // Unrestricted: the player's to run, and it runs with them as its source.
+    // Unrestricted: the player's to run, and it runs with them as its player.
     assert_eq!(typed(&mut host, "/wave"), ["waved"]);
     // Restricted: the player's permissions decide, not the chat resource's.
     grant(&host, "add_ace resource.chat command allow");
@@ -1136,15 +1229,15 @@ fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
     let fixture = Fixture::new();
     fixture.resource(
         "arena",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        AddSafeZone('spawn', 1.0, 2.0, 3.0, 25.0)
-        SetFireAllowed(false)
-        AddEventHandler('onResourceStop', function(name)
-            if name == GetCurrentResourceName() then
-                AddSafeZone('late', 1.0, 2.0, 3.0, 25.0)
-                SetFireAllowed(false)
-                AddExplosion(1.0, 2.0, 3.0, 2, 1.0)
+        Fight.AddSafeZone('spawn', Vector3(1.0, 2.0, 3.0), 25.0)
+        World.SetFireAllowed(false)
+        Resource.OnStopping(function(name)
+            if name == Resource.Name then
+                Fight.AddSafeZone('late', Vector3(1.0, 2.0, 3.0), 25.0)
+                World.SetFireAllowed(false)
+                World.CreateExplosion(Vector3(1.0, 2.0, 3.0), 2, { scale = 1.0 })
             end
         end)",
     );
@@ -1183,25 +1276,29 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
     let fixture = Fixture::new();
     fixture.resource(
         "arena",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        SetWeaponDamage('WEAPONSPEC_TEST', 40)
-        SetWeaponDamage(0x63701876, nil)
-        SetFriendlyFire(false)
-        SetPlayerTeam(1, 'blue')
-        AddSafeZone('spawn', 1.0, 2.0, 3.0, 25.0)
-        RemoveSafeZone('old')
-        assert(not pcall(AddSafeZone, 'bad', 0, 0, 0, -1))
-        assert(not pcall(SetWeaponDamage, 1, 5000))
-        AddEventHandler('romevi:playerDamaged', function(hit)
-            TriggerClientEvent('hurt', source, hit.attacker, hit.damage, GetPlayerHealth(source))
+        -- Run once the players are here: a team is a player's.
+        Command.Register('rules', function()
+            Fight.SetWeaponDamage('WEAPONSPEC_TEST', 40)
+            Fight.SetWeaponDamage(0x63701876, nil)
+            Fight.SetFriendlyFire(false)
+            Player.Get(1):SetTeam('blue')
+            Fight.AddSafeZone('spawn', Vector3(1.0, 2.0, 3.0), 25.0)
+            Fight.RemoveSafeZone('old')
+            assert(not pcall(Fight.AddSafeZone, 'bad', Vector3(0, 0, 0), -1))
+            assert(not pcall(Fight.SetWeaponDamage, 1, 5000))
         end)
-        AddEventHandler('romevi:playerDied', function(death)
-            TriggerClientEvent('died', source, death.killer)
+        Player.OnDamaged(function(player, hit)
+            seen('hurt', hit.attacker.Id, hit.damage, player:GetHealth())
+        end)
+        Player.OnDied(function(player, death)
+            seen('died', death.killer.Id)
         end)",
     );
     let mut host = fixture.host(&["arena"]);
     host.players(vec![player(1), player(2)]);
+    host.console("rules").unwrap();
     let rules: Vec<romevi_script::FightRule> = host
         .outgoing()
         .into_iter()
@@ -1240,7 +1337,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         ]
     );
     // What the referee tells resources reaches their handlers.
-    host.runtime.lifecycle(
+    host.lifecycle(
         &Event::new(
             "romevi:playerDamaged",
             vec![serde_json::json!({"attacker": 2, "weapon": 1, "damage": 50.0, "health": 150.0, "bone": 0})],
@@ -1248,7 +1345,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         .unwrap(),
         1,
     );
-    host.runtime.lifecycle(
+    host.lifecycle(
         &Event::new(
             "romevi:playerDied",
             vec![serde_json::json!({"killer": 2, "weapon": 1})],
@@ -1257,11 +1354,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
         1,
     );
     host.outgoing();
-    let sent: Vec<_> = host.queues[&1]
-        .iter()
-        .filter(|event| event.name == "hurt" || event.name == "died")
-        .map(|event| (event.name.clone(), event.args.clone()))
-        .collect();
+    let sent = seen_named(&mut host);
     assert_eq!(
         sent,
         [
@@ -1283,44 +1376,49 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
     let fixture = Fixture::new();
     fixture.resource(
         "range",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        SetExplosionAllowed(21, false)
-        SetExplosionAllowed('all', true)
-        SetExplosionDamage(0, 80, 6)
-        SetExplosionDamage(0, nil)
-        SetProjectileAllowed('WEAPONSPEC_TEST', false)
-        SetProjectileAllowed(0x9C7767FE, true)
-        SetFireAllowed(false)
-        AddNoBlastZone('spawn', 1.0, 2.0, 3.0, 25.0)
-        RemoveNoBlastZone('old')
-        AddExplosion(10.0, 20.0, 30.0, 4)
-        AddExplosion(10.0, 20.0, 30.0, 7, 0.5, 2)
-        StartFire(5.0, 6.0, 7.0, 1)
-        SetPlayerOnFire(2)
-        assert(not pcall(SetExplosionAllowed, -1, true))
-        assert(not pcall(SetExplosionDamage, 'all', 10))
-        assert(not pcall(SetExplosionDamage, 0, 5000))
-        assert(not pcall(AddNoBlastZone, 'bad', 0, 0, 0, -1))
-        assert(not pcall(AddExplosion, 0/0, 0, 0, 4))
-        assert(not pcall(AddExplosion, 0, 0, 0, 4, 10))
-        assert(not pcall(StartFire, 1e9, 0, 0))
-        assert(not pcall(SetPlayerOnFire, 0))
-        AddEventHandler('romevi:explosion', function(e)
-            TriggerClientEvent('boom', source, e.type, e.x, e.owner, e.projectile)
+        -- Run once the players are here: an owner, and who is set alight, are players.
+        Command.Register('rules', function()
+            World.SetExplosionAllowed(21, false)
+            World.SetExplosionAllowed('all', true)
+            World.SetExplosionDamage(0, 80, 6)
+            World.SetExplosionDamage(0, nil)
+            World.SetProjectileAllowed('WEAPONSPEC_TEST', false)
+            World.SetProjectileAllowed(0x9C7767FE, true)
+            World.SetFireAllowed(false)
+            World.AddNoBlastZone('spawn', Vector3(1.0, 2.0, 3.0), 25.0)
+            World.RemoveNoBlastZone('old')
+            World.CreateExplosion(Vector3(10.0, 20.0, 30.0), 4)
+            World.CreateExplosion(Vector3(10.0, 20.0, 30.0), 7, { scale = 0.5, owner = Player.Get(2) })
+            World.StartFire(Vector3(5.0, 6.0, 7.0), Player.Get(1))
+            Player.Get(2):SetOnFire()
+            assert(not pcall(World.SetExplosionAllowed, -1, true))
+            assert(not pcall(World.SetExplosionDamage, 'all', 10))
+            assert(not pcall(World.SetExplosionDamage, 0, 5000))
+            assert(not pcall(World.AddNoBlastZone, 'bad', Vector3(0, 0, 0), -1))
+            assert(not pcall(World.CreateExplosion, Vector3(0/0, 0, 0), 4))
+            assert(not pcall(World.CreateExplosion, Vector3(0, 0, 0), 4, { scale = 10 }))
+            assert(not pcall(World.StartFire, Vector3(1e9, 0, 0)))
         end)
-        AddEventHandler('romevi:projectile', function(p)
-            TriggerClientEvent('launched', source, p.weapon, p.vx)
+        World.OnExplosion(function(e)
+            seen('boom', e.type, e.position.x, e.owner.Id, e.projectile)
         end)
-        AddEventHandler('romevi:fire', function(f)
-            TriggerClientEvent('burning', source, f.player)
+        World.OnProjectile(function(player, p)
+            seen('launched', p.weapon, p.velocity.x)
         end)
-        AddEventHandler('romevi:playerDamaged', function(hit)
-            TriggerClientEvent('hurt', source, hit.cause, hit.attacker)
+        World.OnFire(function(f)
+            seen('burning', f.player.Id)
+        end)
+        Player.OnDamaged(function(player, hit)
+            seen('hurt', hit.cause, hit.attacker)
         end)",
     );
     let mut host = fixture.host(&["range"]);
     host.players(vec![player(1), player(2)]);
+    // Who is set alight is in the world.
+    super::players::spawned(&host.book, 2);
+    host.console("rules").unwrap();
     let blasts: Vec<romevi_script::Blast> = host
         .outgoing()
         .into_iter()
@@ -1396,8 +1494,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
     );
     // What the blast referee tells resources reaches their handlers.
     let tell = |host: &mut Host, name: &str, body: serde_json::Value| {
-        host.runtime
-            .lifecycle(&Event::new(name, vec![body]).unwrap(), 1);
+        host.lifecycle(&Event::new(name, vec![body]).unwrap(), 1);
     };
     tell(
         &mut host,
@@ -1424,11 +1521,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
             "bone": 0, "cause": "fire"}),
     );
     host.outgoing();
-    let sent: Vec<_> = host.queues[&1]
-        .iter()
-        .filter(|event| ["boom", "launched", "burning", "hurt"].contains(&event.name.as_str()))
-        .map(|event| (event.name.clone(), event.args.clone()))
-        .collect();
+    let sent = seen_named(&mut host);
     use serde_json::json;
     assert_eq!(
         sent,
@@ -1582,63 +1675,62 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         key: String::new(),
     })
     .unwrap();
-    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
-    let mut runtime = Runtime::new(Side::Server);
-    storage::install(
-        &mut runtime,
-        db,
-        Some(std::sync::Arc::downgrade(&server.shared)),
-    );
     fixture.resource(
         "garage",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         r#"
-        local car = CreateVehicle(0x1234, 10.0, 20.0, 1.0, 90.0)
-        assert(car >= 1048576)
-        assert(DoesEntityExist(car) and not DoesEntityExist(car + 1))
-        assert(GetEntityType(car) == 2 and GetEntityModel(car) == 0x1234)
-        local at = GetEntityCoords(car)
+        local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0), 90.0)
+        assert(car.Id >= 1048576)
+        assert(car:Exists() and Entity.Get(car.Id + 1) == nil)
+        assert(car.Kind == 'vehicle' and car.Model == 0x1234)
+        local at = car:GetPosition()
         assert(at.x == 10.0 and at.y == 20.0 and at.z == 1.0)
-        assert(math.abs(GetEntityHeading(car) - 90.0) < 0.01)
-        assert(NetworkGetEntityOwner(car) == -1)
-        assert(GetEntityCreator(car) == 'garage')
-        assert(GetEntityPopulationType(car) == 7 and GetEntityPopulationType(1) == 0)
-        assert(GetVehicleDoorLockStatus(car) == 1)
-        SetVehicleDoorsLocked(car, 2)
-        assert(GetVehicleDoorLockStatus(car) == 2)
-        SetEntityCoords(car, 1.0, 2.0, 3.0)
-        assert(GetEntityCoords(car).x == 1.0)
-        SetVehicleEngineHealth(car, 250.0)
-        assert(GetVehicleEngineHealth(car) == 250.0)
-        SetEntityOrphanMode(car, 2)
-        assert(not pcall(SetEntityOrphanMode, car, 7))
-        assert(GetPedInVehicleSeat(car, -1) == 0)
-        -- Nobody is in the world to seat.
-        assert(not pcall(SetPedIntoVehicle, 1, car, -1))
+        assert(math.abs(car:GetHeading() - 90.0) < 0.01)
+        assert(car:GetSimulator() == nil)
+        assert(car:GetCreator() == 'garage')
+        assert(not car:IsFromStreets() and Entity.Get(1) == nil)
+        assert(not car:IsLocked())
+        car:SetLocked(true)
+        assert(car:IsLocked())
+        car:SetPosition(Vector3(1.0, 2.0, 3.0))
+        assert(car:GetPosition().x == 1.0)
+        car:SetEngineHealth(250.0)
+        assert(car:GetEngineHealth() == 250.0)
+        car:SetLifetime('forever')
+        assert(not pcall(car.SetLifetime, car, 'never'))
+        assert(car:GetOccupant(-1) == nil)
         -- A model by its name is its 64-bit key; a 32-bit name hash is no model key.
-        local airbus = CreateVehicle('airbus', 30.0, 20.0, 1.0)
-        assert(GetEntityModel(airbus) == GetModelKey('airbus'))
-        assert(GetEntityModel(airbus) == 0xEEBAE6AD3830E800)
-        assert(GetEntityModel(CreateVehicle(GetModelKey('airbus'), 40.0, 20.0, 1.0)) == GetModelKey('airbus'))
-        assert(GetEntityModel(CreateVehicle(GetHashKey('airbus'), 50.0, 20.0, 1.0)) ~= GetModelKey('airbus'))
-        assert(not pcall(CreateVehicle, '', 0.0, 0.0, 0.0))
-        assert(not pcall(CreateVehicle, {}, 0.0, 0.0, 0.0))
-        for _, other in ipairs(GetAllVehicles()) do
-            if other ~= car then DeleteEntity(other) end
+        local airbus = Vehicle.Create('airbus', Vector3(30.0, 20.0, 1.0))
+        assert(airbus.Model == Hash.Model('airbus'))
+        assert(airbus.Model == 0xEEBAE6AD3830E800)
+        assert(Vehicle.Create(Hash.Model('airbus'), Vector3(40.0, 20.0, 1.0)).Model == Hash.Model('airbus'))
+        assert(Vehicle.Create(Hash.Of('airbus'), Vector3(50.0, 20.0, 1.0)).Model ~= Hash.Model('airbus'))
+        assert(not pcall(Vehicle.Create, '', Vector3(0.0, 0.0, 0.0)))
+        assert(not pcall(Vehicle.Create, {}, Vector3(0.0, 0.0, 0.0)))
+        for _, other in ipairs(Vehicle.All()) do
+            if other ~= car then other:Delete() end
         end
-        local all = GetAllVehicles()
+        local all = Vehicle.All()
         assert(#all == 1 and all[1] == car)
-        WreckVehicle(car)
-        assert(IsVehicleDestroyed(car) and GetVehicleEngineHealth(car) == -4000.0)
-        assert(not pcall(CreateVehicle, 0, 0.0, 0.0, 0.0))
-        AddEventHandler('romevi:enteringVehicle', function(entering)
-            if entering.seat == -1 then CancelEvent() end
+        car:Destroy()
+        assert(car:IsDestroyed() and car:GetEngineHealth() == -4000.0)
+        assert(not pcall(Vehicle.Create, 0, Vector3(0.0, 0.0, 0.0)))
+        Vehicle.OnEntering(function(vehicle, player, seat)
+            if seat == -1 then return false end
         end)
-        garage = car
         "#,
     );
-    let bundles = super::catalog::load_selected(&fixture.0, &["garage".into()]).bundles;
-    runtime.start(&bundles[0].scripts, None).unwrap();
+    // A player is who asks for a seat.
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["garage".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    let runtime = &mut host.runtime;
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     let car = server.shared.vehicles()[0];
     let pending = |seat| super::super::driving::Pending::Seat {
@@ -1647,9 +1739,11 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         entity: car,
         seat,
     };
+    let mut hooks = super::entity_api::EntityHooks::default();
     for (seat, refused) in [(-1, true), (0, false)] {
         let pending = pending(seat);
-        assert_eq!(runtime.lifecycle_cancellable(&pending.event(), 1), refused);
+        let allowed = hooks.asked(runtime, Some(&server.shared), &pending.event(), 1);
+        assert_eq!(!allowed, refused);
     }
     assert!(server.shared.delete_entity(car));
     assert!(server.shared.vehicles().is_empty());
@@ -1675,42 +1769,43 @@ fn resources_open_set_and_delete_routing_buckets() {
     );
     fixture.resource(
         "instances",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         r#"
         -- Nobody is here: no player to move, and every bucket is 0's.
-        assert(GetPlayerRoutingBucket(1) == 0)
-        SetPlayerRoutingBucket(1, 3)
-        assert(not pcall(SetPlayerRoutingBucket, 1, -1))
-        assert(not pcall(SetEntityRoutingBucket, 1, 3))
-        local car = CreateVehicle(0x1234, 10.0, 20.0, 1.0)
-        assert(GetEntityRoutingBucket(car) == 0)
-        SetEntityRoutingBucket(car, 7)
-        assert(GetEntityRoutingBucket(car) == 7)
-        local open = GetRoutingBuckets()
-        assert(#open == 2 and open[1] == 0 and open[2] == 7)
-        assert(#GetPlayersInRoutingBucket(7) == 0)
-        SetRoutingBucketPopulationEnabled(7, false)
-        SetRoutingBucketEntityLockdownMode(7, 'strict')
-        SetRoutingBucketEntityLockdownMode(7, 'relaxed')
-        assert(not pcall(SetRoutingBucketEntityLockdownMode, 7, 'locked'))
+        assert(Player.Get(1) == nil and #Bucket.Get(3):GetPlayers() == 0)
+        assert(not pcall(Bucket.Get, -1))
+        local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        assert(car:GetBucket() == Bucket.Get(0))
+        assert(not pcall(car.SetBucket, car, -1))
+        car:SetBucket(7)
+        local seven = Bucket.Get(7)
+        assert(car:GetBucket() == seven and seven.Id == 7)
+        local open = Bucket.All()
+        assert(#open == 2 and open[1].Id == 0 and open[2] == seven)
+        assert(#seven:GetPlayers() == 0)
+        seven:SetPopulationEnabled(false)
+        seven:SetEntityLockdown('strict')
+        seven:SetEntityLockdown('relaxed')
+        assert(not pcall(seven.SetEntityLockdown, seven, 'locked'))
         -- Its own time and weather; bucket 0 follows the server's.
-        SetRoutingBucketTime(7, 6, 30)
-        FreezeRoutingBucketTime(7, true)
-        local hour, minute = GetRoutingBucketTime(7)
+        seven:SetTime(6, 30)
+        seven:SetTimeFrozen(true)
+        local hour, minute = seven:GetTime()
         assert(hour == 6 and minute == 30)
-        assert(not pcall(SetRoutingBucketTime, 7, 24, 0))
-        SetRoutingBucketWeather(7, GetHashKey('CLEAR'))
-        assert(GetRoutingBucketWeather(7) == GetHashKey('CLEAR'))
-        assert(GetRoutingBucketWeather(0) == 0)
-        assert(not pcall(SetRoutingBucketTime, 0, 6, 0))
-        assert(not pcall(SetRoutingBucketWeather, 0, 1))
-        assert(not pcall(FreezeRoutingBucketTime, 0, true))
-        -- Deleted: its entities leave the world; bucket 0 is never deleted.
-        assert(DeleteRoutingBucket(7) == true)
-        assert(not DoesEntityExist(car))
-        assert(DeleteRoutingBucket(7) == false)
-        assert(not pcall(DeleteRoutingBucket, 0))
-        assert(#GetRoutingBuckets() == 1)
+        assert(not pcall(seven.SetTime, seven, 24, 0))
+        seven:SetWeather(Hash.Of('CLEAR'))
+        assert(seven:GetWeather() == Hash.Of('CLEAR'))
+        local zero = Bucket.Get(0)
+        assert(zero:GetWeather() == nil)
+        assert(not pcall(zero.SetTime, zero, 6, 0))
+        assert(not pcall(zero.SetWeather, zero, 1))
+        assert(not pcall(zero.SetTimeFrozen, zero, true))
+        -- Closed: its entities leave the world; bucket 0 is never closed.
+        assert(seven:Close() == true)
+        assert(not car:Exists())
+        assert(seven:Close() == false)
+        assert(not pcall(zero.Close, zero))
+        assert(#Bucket.All() == 1)
         "#,
     );
     let bundles = super::catalog::load_selected(&fixture.0, &["instances".into()]).bundles;
@@ -1719,8 +1814,8 @@ fn resources_open_set_and_delete_routing_buckets() {
     assert!(server.shared.vehicles().is_empty());
 }
 
-/// Resources keep models out of the shared streets: by model (`SetStreetModelAllowed`), and by
-/// cancelling `romevi:streetEntity`, which names the model, the kind and the place. A model
+/// Resources keep models out of the shared streets: by model (`Streets.SetModelAllowed`), and
+/// by refusing in `Streets.OnProposed`, which names the model, the kind and the place. A model
 /// refused by model is not put to the handlers; a stopped resource's refusals go with it.
 #[test]
 fn resources_refuse_street_entities_by_model_and_by_event() {
@@ -1733,20 +1828,20 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     .unwrap();
     fixture.resource(
         "tidy",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         r#"
-        SetStreetModelAllowed(0x1111, false)
-        SetStreetModelAllowed(0x2222, false)
-        SetStreetModelAllowed(0x2222, true)
-        assert(not pcall(SetStreetModelAllowed, 0, false))
+        Streets.SetModelAllowed(0x1111, false)
+        Streets.SetModelAllowed(0x2222, false)
+        Streets.SetModelAllowed(0x2222, true)
+        assert(not pcall(Streets.SetModelAllowed, 0, false))
         -- By name or by key, the same model.
-        SetStreetModelAllowed('airbus', false)
-        SetStreetModelAllowed('bogan', false)
-        SetStreetModelAllowed(GetModelKey('bogan'), true)
-        AddEventHandler('romevi:streetEntity', function(entity)
-            assert(entity.kind == 'ped' or entity.kind == 'vehicle')
-            assert(#entity.position == 3)
-            if entity.model == 0x3333 and entity.position[1] > 100.0 then CancelEvent() end
+        Streets.SetModelAllowed('airbus', false)
+        Streets.SetModelAllowed('bogan', false)
+        Streets.SetModelAllowed(Hash.Model('bogan'), true)
+        Streets.OnProposed(function(player, proposal)
+            assert(proposal.kind == 'ped' or proposal.kind == 'vehicle')
+            assert(proposal.position.z ~= nil)
+            if proposal.model == 0x3333 and proposal.position.x > 100.0 then return false end
         end)
         "#,
     );
@@ -1758,7 +1853,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     )
     .unwrap();
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
-    assert!(host.runtime.listens(crate::streets::STREET_ENTITY));
+    assert!(host.street_heard());
     assert!(server.shared.street_model_refused(0x1111));
     assert!(!server.shared.street_model_refused(0x2222));
     let key = romevi_session::natives::model_key;
@@ -1786,6 +1881,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
             ambient(4, 0x3333, 150.0),
         ],
     };
+    host.players(vec![player(1)]);
     let events = server.shared.street_events(&asked);
     assert_eq!(
         events.iter().map(|(r, _)| *r).collect::<Vec<_>>(),
@@ -1794,14 +1890,14 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     );
     let cancelled: Vec<u32> = events
         .iter()
-        .filter(|(_, event)| host.runtime.lifecycle_cancellable(event, 1))
+        .filter(|(_, event)| host.street(event, 1))
         .map(|(r, _)| *r)
         .collect();
     assert_eq!(cancelled, [4]);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     host.stop_all();
     assert!(!server.shared.street_model_refused(0x1111));
-    assert!(!host.runtime.listens(crate::streets::STREET_ENTITY));
+    assert!(!host.street_heard());
 }
 
 /// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
@@ -1907,81 +2003,78 @@ fn resources_create_and_command_peds_and_objects() {
     );
     fixture.resource(
         "guards",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         r#"
-        local guard = CreatePed(4, 0x1234, 10.0, 20.0, 1.0, 45.0)
-        assert(guard >= 1048576 and GetEntityType(guard) == 1)
-        assert(GetEntityModel(guard) == 0x1234 and GetEntityCoords(guard).x == 10.0)
-        assert(GetEntityHealth(guard) == 200 and GetEntityMaxHealth(guard) == 200)
-        SetPedMaxHealth(guard, 300)
-        SetEntityHealth(guard, 250)
-        assert(GetEntityHealth(guard) == 250 and GetEntityMaxHealth(guard) == 300)
-        SetPedArmour(guard, 40)
-        assert(GetPedArmour(guard) == 40)
-        GiveWeaponToPed(guard, -1716589765, 100, false, true)
-        assert(GetSelectedPedWeapon(guard) == 2578377531)
-        SetEntityInvincible(guard, true)
-        assert(GetEntityInvincible(guard))
-        local ok, group = AddRelationshipGroup('GUARDS')
-        assert(ok and group == GetHashKey('GUARDS'))
-        SetPedRelationshipGroupHash(guard, group)
-        assert(GetPedRelationshipGroupHash(guard) == group)
-        SetRelationshipBetweenGroups(5, group, GetHashKey('PLAYER'))
-        assert(GetRelationshipBetweenGroups(group, GetHashKey('PLAYER')) == 5)
-        assert(not pcall(SetRelationshipBetweenGroups, 9, group, group))
-        ClearRelationshipBetweenGroups(5, group, GetHashKey('PLAYER'))
-        assert(GetRelationshipBetweenGroups(group, GetHashKey('PLAYER')) == 255)
-        TaskGoToCoordAnyMeans(guard, 15.0, 20.0, 1.0, 2.0)
-        local task, number, ended = GetPedTask(guard)
+        local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0), 45.0)
+        assert(guard.Id >= 1048576 and guard.Kind == 'ped')
+        assert(guard.Model == 0x1234 and guard:GetPosition().x == 10.0)
+        assert(guard:GetHealth() == 200 and guard:GetMaxHealth() == 200)
+        guard:SetMaxHealth(300)
+        guard:SetHealth(250)
+        assert(guard:GetHealth() == 250 and guard:GetMaxHealth() == 300)
+        guard:SetArmour(40)
+        assert(guard:GetArmour() == 40)
+        guard:GiveWeapon(-1716589765)
+        assert(guard:GetWeapon() == 2578377531)
+        guard:SetInvincible(true)
+        assert(guard:IsInvincible())
+        local group = RelationshipGroup.Create('GUARDS')
+        assert(group.Hash == Hash.Of('GUARDS'))
+        guard:SetGroup(group)
+        assert(guard:GetGroup() == group)
+        local players = RelationshipGroup.Create('PLAYER')
+        group:SetFeeling(players, 'hate')
+        assert(group:GetFeeling(players) == 'hate')
+        assert(not pcall(group.SetFeeling, group, group, 'love'))
+        group:ClearFeeling(players)
+        assert(group:GetFeeling(players) == nil)
+        guard:GoTo(Vector3(15.0, 20.0, 1.0), 2.0)
+        local task, number, ended = guard:GetTask()
         assert(task == 'goTo' and number == 1 and not ended)
-        TaskWanderStandard(guard)
-        TaskCombatPed(guard, 3)
-        TaskPlayAnim(guard, 'amb@world', 'idle', 8.0, 8.0, -1, 1)
-        assert(select(2, GetPedTask(guard)) == 4)
-        assert(not pcall(TaskCombatPed, guard, guard), 'not itself')
-        assert(not pcall(TaskGoToCoordAnyMeans, 1, 0.0, 0.0, 0.0), 'a player is not a ped')
-        local car = CreateVehicle(0x99, 10.0, 25.0, 1.0)
-        TaskEnterVehicle(guard, car, 10000, -1)
-        assert(GetPedInVehicleSeat(car, -1) == guard)
-        local driver = CreatePedInsideVehicle(car, 4, 's_m_x_aa_airlineattendant_00', 0)
-        assert(GetPedInVehicleSeat(car, 0) == driver)
-        assert(GetEntityModel(driver) == GetModelKey('s_m_x_aa_airlineattendant_00'))
+        guard:Wander()
+        guard:Attack(3)
+        guard:PlayAnimation('amb@world', 'idle', { flags = 1 })
+        assert(select(2, guard:GetTask()) == 4)
+        assert(not pcall(guard.Attack, guard, guard), 'not itself')
+        local car = Vehicle.Create(0x99, Vector3(10.0, 25.0, 1.0))
+        guard:EnterVehicle(car, -1)
+        assert(car:GetOccupant(-1) == guard)
+        local driver = Ped.CreateInVehicle('s_m_x_aa_airlineattendant_00', car, 0)
+        assert(car:GetOccupant(0) == driver)
+        assert(driver.Model == Hash.Model('s_m_x_aa_airlineattendant_00'))
         -- Two peds is this resource's limit.
-        assert(not pcall(CreatePed, 4, 0x1234, 0.0, 0.0, 0.0, 0.0))
-        TaskLeaveVehicle(guard, car, 0)
-        assert(GetPedInVehicleSeat(car, -1) == 0)
-        local peds = GetAllPeds()
+        assert(not pcall(Ped.Create, 0x1234, Vector3(0.0, 0.0, 0.0), 0.0))
+        guard:LeaveVehicle()
+        assert(car:GetOccupant(-1) == nil)
+        local peds = Ped.All()
         assert(#peds == 2)
         -- The game's second flag set (its animation task's AI flags), after the first.
-        TaskPlayAnim(driver, 'amb@world', 'idle', 8.0, 8.0, 2000, 1, 1)
-        SetEntityHealth(driver, 0)
-        assert(IsPedDeadOrDying(driver) and IsEntityDead(driver))
+        driver:PlayAnimation('amb@world', 'idle', { duration = 2000, flags = 1, aiFlags = 1 })
+        driver:SetHealth(0)
+        assert(driver:IsDead())
 
-        local crate = CreateObject('prop_am_barrier_rope_01c', 1.0, 2.0, 3.0, true, true, false)
-        assert(GetEntityType(crate) == 3 and not IsEntityPositionFrozen(crate))
-        assert(GetEntityModel(crate) == 0x0CEE2D4BBA4C2556)
-        FreezeEntityPosition(crate, true)
-        assert(IsEntityPositionFrozen(crate))
-        local door = GetHashKey('compound_gate')
-        assert(not IsDoorRegisteredWithSystem(door))
-        AddDoorToSystem(door, 0x66, 4.0, 5.0, 6.0, false, false, false)
-        assert(IsDoorRegisteredWithSystem(door) and DoorSystemGetDoorState(door) == 0)
-        DoorSystemSetDoorState(door, 1, false, false)
-        assert(DoorSystemGetDoorState(door) == 1)
-        assert(not pcall(DoorSystemSetDoorState, door, 7), 'states are 0 and 1')
-        assert(not pcall(DoorSystemSetDoorState, crate, 1), 'a crate is not a door')
-        assert(DoorSystemGetDoorState(crate) == nil)
+        local crate = Object.Create('prop_am_barrier_rope_01c', Vector3(1.0, 2.0, 3.0))
+        assert(crate.Kind == 'object' and not crate:IsFrozen())
+        assert(crate.Model == 0x0CEE2D4BBA4C2556)
+        crate:SetFrozen(true)
+        assert(crate:IsFrozen())
+        assert(Door.Get('compound_gate') == nil)
+        local door = Door.Add('compound_gate', 0x66, Vector3(4.0, 5.0, 6.0))
+        assert(Door.Get('compound_gate') == door and not door:IsLocked())
+        door:SetLocked(true)
+        assert(door:IsLocked())
+        assert(not pcall(door.SetLocked, door, 7), 'locked or not')
         -- Added again, it is the same door somewhere else, unlocked.
-        AddDoorToSystem(door, 0x66, 4.0, 5.0, 7.0)
-        assert(DoorSystemGetDoorState(door) == 0)
-        assert(not pcall(AddDoorToSystem, 0, 0x66, 4.0, 5.0, 6.0), 'a hash is not 0')
-        local pickup = CreatePickup(0x77, 7.0, 8.0, 9.0, 30)
-        assert(IsPickupAvailable(pickup) and not IsPickupAvailable(crate))
-        assert(not pcall(CreatePickup, 0x77, 0.0, 0.0, 0.0, -1))
-        assert(#GetAllObjects() == 3)
-        local kept = CreateVehicle(0x99, 30.0, 25.0, 1.0)
-        SetEntityOrphanMode(kept, 2)
-        made = { guard = guard, crate = crate, car = car }
+        assert(Door.Add('compound_gate', 0x66, Vector3(4.0, 5.0, 7.0)) == door)
+        assert(not door:IsLocked())
+        assert(not pcall(Door.Add, '', 0x66, Vector3(4.0, 5.0, 6.0)), 'a door has a name')
+        local pickup = Pickup.Create(0x77, Vector3(7.0, 8.0, 9.0), 30000)
+        assert(pickup:IsAvailable() and Pickup.Get(crate.Id) == nil)
+        assert(not pcall(Pickup.Create, 0x77, Vector3(0.0, 0.0, 0.0), -1))
+        -- A door is the map's, not an object of the resource's.
+        assert(#Object.All() == 2 and #Door.All() == 1)
+        local kept = Vehicle.Create(0x99, Vector3(30.0, 25.0, 1.0))
+        kept:SetLifetime('forever')
         "#,
     );
     let bundles = super::catalog::load_selected(&fixture.0, &["guards".into()]).bundles;
@@ -2030,10 +2123,107 @@ fn resources_create_and_command_peds_and_objects() {
     assert_eq!(shared.with_entity(kept[0], |e| e.position()[0]), Some(30.0));
 }
 
+/// A player's health set by a resource is the server's word, ordered to their game as damage
+/// is. (Their weapon and armour: `players_are_spawned_moved_armed_and_heard_spawning`.)
+#[test]
+fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let shared = &server.shared;
+    let (member, _) = shared
+        .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
+        .unwrap();
+    let id = member.id;
+    shared.request(&member, "LOADED 0 free-roam").unwrap();
+    let pose = romevi_session::Transform::new([1.0, 2.0, 3.0], 0.0)
+        .unwrap()
+        .with_combat(Some(romevi_session::Combat {
+            weapon: 0x1B06_D571,
+            health: 150,
+            max_health: 200,
+            aim: None,
+        }))
+        .unwrap();
+    let sync = romevi_session::state::Sync {
+        epoch: 0,
+        sequence: 1,
+        ack: 0,
+        base: 0,
+        sample: Some(romevi_session::state::Packed::pack(pose)),
+        reports: Vec::new(),
+    }
+    .encode(None);
+    shared
+        .sync(
+            &crate::Requester {
+                id,
+                connection: member.connection,
+            },
+            &sync,
+        )
+        .unwrap();
+    let (stream, orders) = std::sync::mpsc::channel();
+    shared
+        .streams
+        .lock()
+        .unwrap()
+        .insert(id, (member.connection, stream));
+    fixture.resource(
+        "mode",
+        "script 'server.lua'",
+        "Command.Register('heal', function(_, args)
+            seen('heal', Player.Get(tonumber(args[1])):SetHealth(120))
+        end)",
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["mode".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    host.players(vec![player(id.get())]);
+    super::players::spawned(&host.book, id.get());
+    host.console(&format!("heal {}", id.get())).unwrap();
+    host.outgoing();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(
+        seen(&mut host),
+        [vec![
+            serde_json::json!("heal"),
+            serde_json::json!(true),
+            serde_json::Value::Null
+        ]]
+    );
+    let ordered: Vec<Event> = orders
+        .try_iter()
+        .flat_map(|outgoing| match outgoing {
+            super::Outgoing::Events(tokens) => tokens,
+            super::Outgoing::Packets(_) | super::Outgoing::World => Vec::new(),
+        })
+        .map(|token| Event::parse(&token).unwrap())
+        .collect();
+    assert_eq!(
+        ordered
+            .iter()
+            .find(|event| event.name == crate::referee::DAMAGE)
+            .map(|event| event.args[0]["health"].clone()),
+        Some(serde_json::json!(120.0))
+    );
+}
+
 /// A player's id where a ped's is taken (`GetPlayerPed(player)` is the player's id): health
 /// and its maximum, the weapon in hand, and giving a weapon and armour, which are orders to the
 /// player's game. The calls the server cannot do for a player say so, naming the id as a
 /// player's.
+// phase 6: delete with the old API (the new API's are
+// `a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage` and the players'
+// tests)
 #[test]
 fn ped_functions_take_a_player_s_id_where_the_server_can_do_it() {
     let fixture = Fixture::new();
@@ -2275,11 +2465,17 @@ fn game_frame(
     use romevi_session::packet::{Keys, ToClient, ToServer};
     let mut said: Vec<String> = host.runtime.errors.drain(..).collect();
     host.outgoing();
-    let events: Vec<Event> = host
+    let mut events: Vec<Event> = host
         .queues
         .get_mut(&1)
         .map(|queue| queue.drain(..).collect())
         .unwrap_or_default();
+    // What the scripts reported, as events of their name.
+    events.extend(
+        seen_named(host)
+            .into_iter()
+            .map(|(name, values)| Event::new(&name, values).unwrap()),
+    );
     for line in romevi_session::packet::lines(&host.pull(1)) {
         match ToClient::decode(line).unwrap() {
             ToClient::Define { resource, function } => game.define(&resource, &function),
@@ -2324,19 +2520,20 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        Clock = InGameFunction(function(hour) while true do Wait(1000) end end)
-        Effects = InGameFunction(function(accuracy) return accuracy * 2 end)
-        RegisterKeyMapping('mode:menu', 'Menu', 'keyboard', 'F5')
-        AddEventHandler('playerJoining', function()
-            Clock:run(source, 12)
-            SpawnPlayer(source, 1.0, 2.0, 10.0, 0.0)
+        local Clock = InGameFunction(function(hour) while true do Thread.Wait(1000) end end)
+        local Effects = InGameFunction(function(accuracy) return accuracy * 2 end)
+        Key.OnPressed('F5', function(player) end)
+        Player.OnJoining(function(player)
+            Clock:Run(player, 12)
+            player:Spawn(Vector3(1.0, 2.0, 10.0), 0.0)
         end)
-        AddEventHandler('romevi:playerSpawned', function()
-            local player = source
-            Effects:run(player, 21):onDone(function(ok, doubled)
-                TriggerClientEvent('effects', player, ok, doubled)
+        Player.OnSpawned(function(player)
+            Effects:Run(player, 21):Then(function(doubled)
+                seen('effects', true, doubled)
+            end, function(why)
+                seen('effects', false, why)
             end)
         end)
         ",
@@ -2407,8 +2604,7 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
     // A game that lost them anyway (whatever lost them) says so: it gets the definitions
     // again and the run with them, once; the run succeeds.
     game.forget("mode");
-    host.runtime
-        .lifecycle(&Event::new("romevi:playerSpawned", vec![]).unwrap(), 1);
+    host.lifecycle(&Event::new("romevi:playerSpawned", vec![]).unwrap(), 1);
     let mut events = Vec::new();
     for _ in 0..4 {
         let (heard, said) = frame(&mut host, &mut game);
@@ -2427,12 +2623,15 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
-        "server_script 'server.lua'",
+        "script 'server.lua'",
         "
-        Effects = InGameFunction(function(accuracy) return accuracy end)
-        RegisterNetEvent('go', function()
-            local player = source
-            Effects:run(player, 1):onDone(function(ok, why) TriggerClientEvent('done', player, ok, why) end)
+        local Effects = InGameFunction(function(accuracy) return accuracy end)
+        Command.Register('go', function(player)
+            Effects:Run(player, 1):Then(function(value)
+                seen('done', true, value)
+            end, function(why)
+                seen('done', false, why)
+            end)
         end)
         ",
     );
@@ -2440,8 +2639,14 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
     host.players(vec![player(1)]);
     host.outgoing();
     host.pull(1);
-    host.frame(1, &Event::new("go", vec![]).unwrap().request().unwrap())
-        .unwrap();
+    host.frame(
+        1,
+        &Event::new(romevi_script::COMMAND_EVENT, vec![serde_json::json!("/go")])
+            .unwrap()
+            .request()
+            .unwrap(),
+    )
+    .unwrap();
     host.outgoing();
     let task = romevi_session::packet::lines(&host.pull(1))
         .find_map(
@@ -2495,9 +2700,10 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
             .any(|error| error.contains(romevi_script::ingame::LOST)),
         "{errors:?}"
     );
+    host.outgoing();
     assert!(
-        host.queues[&1]
+        seen_named(&mut host)
             .iter()
-            .any(|event| event.name == "done" && event.args[0] == serde_json::json!(false))
+            .any(|(name, values)| name == "done" && values[0] == serde_json::json!(false))
     );
 }

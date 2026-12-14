@@ -31,7 +31,7 @@ impl Folder {
     pub(in crate::resources) fn resource(&self, name: &str, script: &str) {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "server_script 'main.lua'").unwrap();
+        std::fs::write(root.join("manifest.lua"), "script 'main.lua'").unwrap();
         std::fs::write(root.join("main.lua"), script).unwrap();
     }
 
@@ -196,15 +196,14 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
             assert(#five:GetPlayers() == 0)
             local player = everyone[1]
             assert(player == Player.Get(player.Id), 'the Player object')
-            local id = player.Id
-            SetPlayerRoutingBucket(id, 5)
+            player:SetBucket(5)
             assert(#zero:GetPlayers() == 0 and five:GetPlayers()[1] == player)
 
             -- Closing: its players back in 0, its settings forgotten, the object the same.
             assert(five:Close() == true)
             assert(not five:IsOpen() and Bucket.Get(5) == five)
             assert(#zero:GetPlayers() == 1 and #five:GetPlayers() == 0)
-            assert(GetPlayerRoutingBucket(id) == 0)
+            assert(player:GetBucket() == zero)
             assert(five:GetWeather() == 7, 'a closed bucket would start with bucket 0\'s sky')
             assert(five:Close() == false, 'it was not open')
             assert(#Bucket.All() == 2)
@@ -309,6 +308,7 @@ fn players_and_entities_move_between_buckets_as_objects() {
             assert(player:GetBucket() == Bucket.Get(0), tostring(player:GetBucket()))
             assert(player:SetBucket(Bucket.Get(4)) == true)
             assert(player:GetBucket() == Bucket.Get(4) and Bucket.Get(4):IsOpen())
+            -- phase 6: delete with the old API
             assert(GetPlayerRoutingBucket(player.Id) == 4, 'the old call agrees')
             assert(Bucket.Get(4):GetPlayers()[1] == player and #Bucket.Get(0):GetPlayers() == 0)
             assert(player:SetBucket(0) == true and player:GetBucket().Id == 0)
@@ -321,6 +321,7 @@ fn players_and_entities_move_between_buckets_as_objects() {
             assert(car:GetBucket() == Bucket.Get(0))
             assert(car:SetBucket(Bucket.Get(4)) == true)
             assert(car:GetBucket() == Bucket.Get(4))
+            -- phase 6: delete with the old API
             assert(GetEntityRoutingBucket(car.Id) == 4, 'the old call agrees')
             assert(car:SetBucket(7) == true and car:GetBucket() == Bucket.Get(7))
             fails('entity:SetBucket: argument 1 %(bucket%) is a number from 0 to 4294967295',

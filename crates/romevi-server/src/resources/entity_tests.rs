@@ -59,7 +59,7 @@ impl World {
         for (name, script) in resources {
             let folder = self.root.join(name);
             std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+            std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
             std::fs::write(folder.join("server.lua"), script).unwrap();
         }
         let names: Vec<String> = resources.iter().map(|(n, _)| (*n).to_owned()).collect();
@@ -708,10 +708,7 @@ fn entity_handlers_come_off_and_entities_need_the_server() {
 
     let mut bare = Runtime::new(Side::Server);
     let files = std::collections::BTreeMap::from([
-        (
-            "manifest.lua".to_owned(),
-            b"server_script 'main.lua'".to_vec(),
-        ),
+        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
         (
             "main.lua".to_owned(),
             br#"

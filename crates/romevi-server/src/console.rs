@@ -1546,14 +1546,10 @@ mod tests {
         std::fs::create_dir_all(root.join("greeter")).unwrap();
         std::fs::create_dir_all(root.join("[extras]/waver")).unwrap();
         std::fs::write(root.join("[extras]/waver/manifest.lua"), "").unwrap();
-        std::fs::write(
-            root.join("greeter/manifest.lua"),
-            "server_script 'server.lua'",
-        )
-        .unwrap();
+        std::fs::write(root.join("greeter/manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(
             root.join("greeter/server.lua"),
-            "RegisterCommand('greet', function(source, args, raw, options) end, false, \
+            "Command.Register('greet', function(player, args, raw, options) end, \
              { help = 'Say hello', params = { { name = 'player', type = 'player' } }, \
                options = { { name = 'loud' } } })",
         )

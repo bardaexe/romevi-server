@@ -22,26 +22,24 @@ struct Fixture {
 
 const SCRIPT: &str = r#"
 Shown = InGameFunction(function(health)
-    local ped = PLAYER_PED_ID()
-    Report({ seen = health })
-    Wait(0)
+    local ped = Native.Player.PLAYER_PED_ID()
+    Server.Report({ seen = health })
+    Thread.Wait(0)
     return health * 2
 end)
 local Marker = InGameFunction(function(colour)
-    while true do Wait(250) end
+    while true do Thread.Wait(250) end
 end)
-Markers = Marker:run(-1, 'red')
+Markers = Marker:RunForAll('red')
 
 -- What the games answer comes back as natives the test can see.
-RegisterCommand('hud', function(_, args)
-    local player = tonumber(args[1])
-    CreateThread(function()
-        local task = Shown:run(player, 21)
-        task:onReport(function(data) InvokeNative(player, 'SET_ENTITY_HEADING', nil, data.seen) end)
-        local ok, value = pcall(task.await, task)
-        InvokeNative(player, 'SET_ENTITY_HEADING', nil, ok and value or -1)
-    end)
-end, true)
+Command.Register('hud', function(_, args)
+    local player = Player.Get(tonumber(args[1]))
+    local task = Shown:Run(player, 21)
+    task:OnReport(function(data) player.Native.Entity.SET_ENTITY_HEADING(player, data.seen) end)
+    local ok, value = pcall(task.Await, task)
+    player.Native.Entity.SET_ENTITY_HEADING(player, ok and value or -1)
+end, { restricted = true })
 "#;
 
 /// The scripting API's way: `fn:Run`, a task's messages and reports, and a key watched in every
@@ -84,7 +82,7 @@ impl Fixture {
         ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
-        std::fs::write(game.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+        std::fs::write(game.join("manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(game.join("server.lua"), script).unwrap();
         let server = Server::bind(ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),

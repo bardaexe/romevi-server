@@ -509,18 +509,18 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     let root = std::env::temp_dir().join(format!("romevi-join-spawn-{}", std::process::id()));
     let mode = root.join("mode");
     std::fs::create_dir_all(&mode).unwrap();
-    std::fs::write(mode.join("manifest.lua"), "server_script 'server.lua'").unwrap();
+    std::fs::write(mode.join("manifest.lua"), "script 'server.lua'").unwrap();
     std::fs::write(
         mode.join("server.lua"),
         "
-        AddEventHandler('playerJoining', function()
-            local player = source
-            local rows = MySQL.query.await('SELECT ? AS id', { GetPlayerIdentifiers(player)[1] })
+        Player.OnJoining(function(player)
+            local rows = Database.Query('SELECT ? AS id', { player:GetIdentifiers()[1] })
             assert(rows[1].id, 'the player is known when they join')
-            SpawnPlayer(player, 12.0, 34.0, 56.0, 0.0)
+            player:Spawn(Vector3(12.0, 34.0, 56.0), 0.0)
         end)
-        AddEventHandler('romevi:playerSpawned', function()
-            TriggerClientEvent('welcome', source)
+        -- What the game mode does once they are in reaches their game: armour, here.
+        Player.OnSpawned(function(player)
+            player:SetArmour(100)
         end)
         ",
     )
@@ -570,7 +570,7 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
             .unwrap(),
     )
     .expect("answered");
-    heard_one(&listener, "welcome");
+    heard_one(&listener, "romevi:armour");
     drop(listener);
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -599,11 +599,12 @@ fn load_one(
     client.insert(manifest::FILE.into(), client_manifest);
     all.extend(client.clone());
     all.insert(manifest::FILE.into(), source);
+    // `scripts` (or the old `server_scripts`, the same list): named by the new key.
     for path in &manifest.server_scripts {
         if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("server_scripts"));
+            return Err(LoadError::ManifestListed("scripts"));
         }
-        all.insert(path.clone(), folder.read("server_scripts", path)?);
+        all.insert(path.clone(), folder.read("scripts", path)?);
     }
     let client = CachedResource {
         info: ResourceInfo {

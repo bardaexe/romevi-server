@@ -88,6 +88,8 @@ fn heard_until(listener: &Listener, name: &str) -> Vec<Event> {
     }
 }
 
+// phase 6: delete with the old API (client scripts and their events go as a whole; a page's
+// download, cache and reload are `nui_tcp`'s)
 #[test]
 fn two_headless_clients_download_cache_reload_and_exchange_script_events() {
     let mut fixture = Fixture::start();

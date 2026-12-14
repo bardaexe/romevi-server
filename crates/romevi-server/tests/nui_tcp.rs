@@ -35,20 +35,20 @@ impl Fixture {
         std::fs::create_dir_all(hud.join("ui/assets/Fonts Folder")).unwrap();
         std::fs::write(
             hud.join("manifest.lua"),
-            "server_script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html', 'ui/**/*.png', 'ui/assets/**' }",
+            "script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html', 'ui/**/*.png', 'ui/assets/**' }",
         )
         .unwrap();
         std::fs::write(
             hud.join("server.lua"),
             r#"
-            RegisterNUICallback('ready', function(data, cb)
-                SendNUIMessage(source, { action = 'open', echo = data.hello })
-                SetNuiFocus(source, true, true)
-                cb({ ok = true, player = source })
+            Nui.OnCallback('ready', function(player, data)
+                Nui.Send(player, { action = 'open', echo = data.hello })
+                Nui.SetFocus(player, true, true)
+                return { ok = true, player = player.Id }
             end)
-            RegisterCommand('announce', function(_, args)
-                SendNUIMessage(-1, { action = 'announce', text = args[1] })
-            end, true)
+            Command.Register('announce', function(_, args)
+                Nui.SendAll({ action = 'announce', text = args[1] })
+            end, { restricted = true })
             "#,
         )
         .unwrap();
@@ -61,12 +61,12 @@ impl Fixture {
         .unwrap();
         // Never sent: not named by `files`.
         std::fs::write(hud.join("ui/notes.md"), "private").unwrap();
-        // The same page on the new API: `Nui.OnCallback` answers with what its handler returns.
+        // Another page: its callback waits a tick before it answers.
         let shop = root.join("shop");
         std::fs::create_dir_all(shop.join("ui")).unwrap();
         std::fs::write(
             shop.join("manifest.lua"),
-            "server_script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html' }",
+            "script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html' }",
         )
         .unwrap();
         std::fs::write(
@@ -83,11 +83,7 @@ impl Fixture {
         .unwrap();
         std::fs::write(shop.join("ui/index.html"), "<html><body>shop</body></html>").unwrap();
         std::fs::create_dir_all(root.join("plain")).unwrap();
-        std::fs::write(
-            root.join("plain/manifest.lua"),
-            "server_script 'server.lua'",
-        )
-        .unwrap();
+        std::fs::write(root.join("plain/manifest.lua"), "script 'server.lua'").unwrap();
         std::fs::write(root.join("plain/server.lua"), "").unwrap();
         let server = Server::bind(ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
@@ -257,7 +253,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
         Err(Error::Resource)
     ));
 
-    // The new API's page callback: it talks to the page, waits a tick, then answers.
+    // A page callback that talks to the page, waits a tick, then answers.
     a.push(&ToServer::NuiCallback {
         resource: "shop".into(),
         name: "ready".into(),

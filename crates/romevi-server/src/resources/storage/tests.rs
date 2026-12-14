@@ -25,7 +25,7 @@ impl Folder {
     fn resource(&self, name: &str, script: &str) {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "server_script 'main.lua'").unwrap();
+        std::fs::write(root.join("manifest.lua"), "script 'main.lua'").unwrap();
         std::fs::write(root.join("main.lua"), script).unwrap();
     }
 
@@ -119,8 +119,7 @@ fn storage_keeps_json_values_per_resource_across_restarts() {
         -- A key of 128 bytes is fine.
         Storage.Set(string.rep('k', 128), 1)
 
-        -- A value kept as plain text reads as that text.
-        SetResourceKvp('plain', 'not json')
+        -- A value kept as plain text (written before values were JSON) reads as that text.
         assert(Storage.Get('plain') == 'not json')
         Storage.Set('done', true)
         "#,
@@ -132,6 +131,15 @@ fn storage_keeps_json_values_per_resource_across_restarts() {
         Storage.Set('shared', 'other')
         "#,
     );
+    super::open(&folder.database())
+        .unwrap()
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO resource_kvp VALUES ('keeper', 'plain', 'not json')",
+            [],
+        )
+        .unwrap();
     let mut host = folder.host(&["keeper", "other"]);
     clean(&host);
     assert_eq!(folder.kept("keeper", "done").as_deref(), Some("true"));
@@ -271,7 +279,7 @@ fn without_the_server_the_groups_say_so() {
     // The runtime alone has the classes but not the server's primitives.
     let mut runtime = romevi_script::Runtime::new(romevi_script::Side::Server);
     let files = std::collections::BTreeMap::from([
-        ("manifest.lua".into(), b"server_script 'main.lua'".to_vec()),
+        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
         (
             "main.lua".into(),
             br#"

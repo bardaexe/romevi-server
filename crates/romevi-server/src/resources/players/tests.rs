@@ -1,6 +1,6 @@
 //! `Player`, `Fight`, `World`, `Streets`, `Command.OnReply` and the shared world's settings, as
 //! resources use them: real resources in the resource host, which the tests drive as the server
-//! does. A resource reports what it saw to player 1's game (`seen`), which never leaves.
+//! does. A resource reports what it saw with `seen` (`resources::tests::SEEN`).
 use super::super::host::{Host, WorldAction};
 use romevi_script::{FightRule, ScriptPlayer};
 use romevi_session::resource::Event;
@@ -24,9 +24,9 @@ impl Fixture {
         ));
         let root = path.join("mode");
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("manifest.lua"), "server_script 'server.lua'").unwrap();
-        let prelude = "local function seen(...) TriggerClientEvent('seen', 1, ...) end\n";
-        std::fs::write(root.join("server.lua"), format!("{prelude}{script}")).unwrap();
+        std::fs::write(root.join("manifest.lua"), "script 'server.lua'").unwrap();
+        let prelude = super::super::tests::SEEN;
+        std::fs::write(root.join("server.lua"), format!("{prelude}\n{script}")).unwrap();
         Self(path)
     }
 
@@ -93,17 +93,7 @@ fn tick(host: &mut Host, ms: u64) -> Vec<WorldAction> {
 
 /// What the resource reported since the last call, each as its values.
 fn seen(host: &mut Host) -> Vec<Vec<Value>> {
-    let queue = host.queues.get_mut(&1).expect("player 1 is here");
-    let mut found = Vec::new();
-    queue.retain(|event| {
-        if event.name == "seen" {
-            found.push(event.args.clone());
-            false
-        } else {
-            true
-        }
-    });
-    found
+    super::super::tests::seen(host)
 }
 
 /// The events of player `id`'s queue named `name`, taken out of it.
