@@ -755,6 +755,7 @@ impl Shared {
             ToServer::TaskEnded { entity, number } => self.task_ended(member, entity, number),
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Street { entities } => self.propose_street(member, &entities),
+            ToServer::Appearance { entities } => self.street_appearance(member, &entities),
             _ => return None,
         })
     }

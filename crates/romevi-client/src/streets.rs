@@ -32,6 +32,13 @@
 //!   census sweeps away what its own population had made, by the same rules: only what is
 //!   proven the game's ambient population, never what the server, a resource or the framework
 //!   made, nor anything shared.
+//! - **Appearance.** A proposal carries how the entity looks, as far as natives in the table
+//!   read it: a pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt
+//!   (`GET_VEHICLE_DIRT_LEVEL`). The other games ask for it (`street.appearance`, answered
+//!   `romevi:appearance`) for each copy of the streets' own they make, and give it to the copy
+//!   once (`_SET_PRESET_OUTFIT_FOR_PED`, which takes only an outfit the game knows;
+//!   `SET_VEHICLE_DIRT_LEVEL`). The table has no natives for a car's colours or plate text,
+//!   so those are the copy's game's own.
 //! - **Traffic.** A street car's driver this game simulates is told to drive about
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it.
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
@@ -43,7 +50,8 @@
 //!
 //! To be confirmed in the game: the population types the census sees (the diagnostic logs
 //! them), how the deletions look to the player, and whether a plain `DELETE_ENTITY` removes the
-//! game's own (the log counts the ones that needed a second try).
+//! game's own (the log counts the ones that needed a second try), and whether the outfit the
+//! getter reads is one the setter puts on (the log counts the outfits put on and refused).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -51,7 +59,9 @@ use std::time::{Duration, Instant};
 
 use romevi_game::pools;
 use romevi_session::entity::{self, EntityId, Kind, status};
-use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS, ToServer};
+use romevi_session::packet::{
+    Ambient, Appearance, MAX_APPEARANCES, MAX_STREET_PROPOSALS, ToServer,
+};
 use romevi_session::resource::Event;
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
 use serde_json::{Value, json};
@@ -68,6 +78,9 @@ use crate::telemetry::{self, Entity, Record, act, decision};
 
 const STREETS: &str = "romevi:streets";
 const ANSWER: &str = "romevi:street";
+const APPEARANCE: &str = "romevi:appearance";
+/// An appearance not answered is asked for again after this.
+const ASK_AGAIN: Duration = Duration::from_secs(5);
 /// What is proposed is this near the player (the server takes up to 150 m).
 const REACH: f32 = 140.0;
 /// An accepted one the views do not list within this is let go.
@@ -97,6 +110,8 @@ enum Order {
         accepted: Vec<(u32, EntityId)>,
         refused: Vec<(u32, u32)>,
     },
+    /// How the streets' own asked about look.
+    Appearance(Vec<(EntityId, Appearance)>),
 }
 
 fn read(event: &Event) -> Option<Order> {
@@ -154,6 +169,18 @@ fn read(event: &Event) -> Option<Order> {
                 .collect();
             Some(Order::Answer { accepted, refused })
         }
+        APPEARANCE => Some(Order::Appearance(
+            body.get("looks")?
+                .as_array()?
+                .iter()
+                .filter_map(|look| {
+                    let id = EntityId::new(look.get(0)?.as_u64()?)?;
+                    let outfit = u32::try_from(look.get(1)?.as_u64()?).ok()?;
+                    let dirt = look.get(2)?.as_f64().map(|dirt| dirt as f32);
+                    Some((id, Appearance { outfit, dirt }.checked()))
+                })
+                .collect(),
+        )),
         _ => None,
     }
 }
@@ -214,7 +241,22 @@ struct Streets {
     driving: BTreeMap<EntityId, u32>,
     /// Street entities the player dealt with (telemetry, once each).
     dealt: BTreeSet<(EntityId, i32)>,
+    dressing: Dressing,
     reset: bool,
+}
+
+/// The copies of the streets' own made to look as the entity their game proposed.
+#[derive(Default)]
+struct Dressing {
+    /// What the server said, by shared entity.
+    known: BTreeMap<EntityId, Appearance>,
+    /// Asked about, and when.
+    asked: BTreeMap<EntityId, Instant>,
+    /// The copy an appearance was given to, by shared entity.
+    dressed: BTreeMap<EntityId, u128>,
+    /// Outfits put on, and outfits the game refused (one it does not know), for the log.
+    worn: u32,
+    refused: u32,
 }
 
 static STATE: LazyLock<Mutex<Streets>> = LazyLock::new(Mutex::default);
@@ -264,6 +306,7 @@ pub(crate) fn moved() {
 }
 
 fn forget_bucket(streets: &mut Streets) {
+    streets.dressing = Dressing::default();
     streets.own.clear();
     streets.driving.clear();
     streets.dealt.clear();
@@ -334,6 +377,12 @@ pub(crate) fn tick(
             Order::Answer { accepted, refused } => {
                 answered(game, streets, &accepted, &refused, now);
             }
+            Order::Appearance(looks) => {
+                for (id, appearance) in looks {
+                    streets.dressing.asked.remove(&id);
+                    streets.dressing.known.insert(id, appearance);
+                }
+            }
         }
     }
     // Accepted ones become copies once listed; those never listed go.
@@ -342,6 +391,8 @@ pub(crate) fn tick(
     let mut waiting = Vec::new();
     for (id, own) in std::mem::take(&mut streets.accepted) {
         if listed.contains_key(&id) {
+            // This game's own looks as it did.
+            streets.dressing.dressed.insert(id, own.guid);
             match own.kind {
                 Kind::Vehicle => crate::vehicles::adopt(game, id, own.guid, own.model),
                 _ => crate::peds::adopt(game, id, own.guid, own.model),
@@ -353,6 +404,9 @@ pub(crate) fn tick(
         }
     }
     streets.accepted = waiting;
+    if let Some(ask) = dress(game, &mut streets.dressing, &listed, now) {
+        streets.outgoing.push(ask);
+    }
     drive(game, streets, me, entities);
     let (Some(reading), Some(population)) = (reading, population) else {
         return;
@@ -516,6 +570,105 @@ fn check_deletions(game: &Game, streets: &mut Streets, census: &Census, now: Ins
             after.again,
             after.stuck
         );
+    }
+}
+
+/// How this game's own `entity` (of `kind`) looks: a pedestrian's outfit
+/// (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`). What cannot be
+/// read is left out.
+fn appearance(game: &Game, kind: Kind, entity: &Value) -> Appearance {
+    let one = std::slice::from_ref(entity);
+    match kind {
+        // The outfit is a hash: its 32 bits, however the native's int came back.
+        Kind::Ped => Appearance {
+            outfit: game
+                .int("_GET_EQUIPPED_OUTFIT_FOR_PED", one)
+                .map_or(0, |outfit| outfit as u32),
+            dirt: None,
+        },
+        Kind::Vehicle => Appearance {
+            outfit: 0,
+            dirt: game.float("GET_VEHICLE_DIRT_LEVEL", one),
+        },
+        Kind::Object => Appearance::default(),
+    }
+    .checked()
+}
+
+/// Once a frame: each copy of the streets' own is given the appearance the server has for it,
+/// once per copy; what is not known yet is asked about (the request to send, if any). What
+/// the views no longer list is forgotten.
+fn dress(
+    game: &Game,
+    dressing: &mut Dressing,
+    listed: &BTreeMap<EntityId, &entity::Shared>,
+    now: Instant,
+) -> Option<ToServer> {
+    let street = |id: &EntityId| listed.get(id).is_some_and(|shared| shared.street);
+    dressing.known.retain(|id, _| street(id));
+    dressing.asked.retain(|id, _| street(id));
+    dressing.dressed.retain(|id, _| street(id));
+    let copies = crate::vehicles::copies()
+        .into_iter()
+        .map(|(id, guid, _)| (id, guid, Kind::Vehicle))
+        .chain(
+            crate::peds::copies()
+                .into_iter()
+                .map(|(id, guid, _)| (id, guid, Kind::Ped)),
+        );
+    let mut ask = Vec::new();
+    for (id, guid, kind) in copies.filter(|(id, _, _)| street(id)) {
+        if dressing.dressed.get(&id) == Some(&guid) {
+            continue;
+        }
+        if let Some(appearance) = dressing.known.get(&id).copied() {
+            put_on(game, dressing, kind, guid, appearance);
+            dressing.dressed.insert(id, guid);
+        } else if ask.len() < MAX_APPEARANCES
+            && dressing
+                .asked
+                .get(&id)
+                .is_none_or(|since| now.saturating_duration_since(*since) >= ASK_AGAIN)
+        {
+            dressing.asked.insert(id, now);
+            ask.push(id.get());
+        }
+    }
+    (!ask.is_empty()).then_some(ToServer::Appearance { entities: ask })
+}
+
+/// Give copy `guid` (of `kind`) `appearance`.
+fn put_on(game: &Game, dressing: &mut Dressing, kind: Kind, guid: u128, appearance: Appearance) {
+    let entity = handle_value(guid);
+    match kind {
+        Kind::Ped if appearance.outfit != 0 => {
+            // The game takes only an outfit it knows, and says so.
+            let worn = game.bool(
+                "_SET_PRESET_OUTFIT_FOR_PED",
+                &[entity, json!(appearance.outfit as i32)],
+            );
+            let (before_worn, before_refused) = (dressing.worn, dressing.refused);
+            if worn {
+                dressing.worn += 1;
+            } else {
+                dressing.refused += 1;
+            }
+            // Logged as the counts double: enough to tell in the game whether outfits carry.
+            let doubled = |before: u32, after: u32| after != before && after.is_power_of_two();
+            if doubled(before_worn, dressing.worn) || doubled(before_refused, dressing.refused) {
+                tracing::info!(
+                    "streets: {} outfits put on copies of the streets' pedestrians, {} the game refused",
+                    dressing.worn,
+                    dressing.refused
+                );
+            }
+        }
+        Kind::Vehicle => {
+            if let Some(dirt) = appearance.dirt {
+                game.run("SET_VEHICLE_DIRT_LEVEL", &[entity, json!(dirt)]);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -776,6 +929,7 @@ impl Look<'_> {
                 0,
             ),
         };
+        let appearance = appearance(game, kind, &entity);
         let streets = &mut *self.streets;
         streets.references = streets.references.wrapping_add(1).max(1);
         let reference = streets.references;
@@ -790,6 +944,7 @@ impl Look<'_> {
             body,
             flags,
             seat,
+            appearance,
         });
         streets.proposed.insert(
             reference,
@@ -1137,6 +1292,51 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn appearances_are_read_as_they_can_be_used() {
+        let base = 1u64 << 20;
+        let looks = Event::new(
+            APPEARANCE,
+            vec![json!({"looks": [
+                [base, 0xABCD, null],
+                [base + 1, 0, 4.5],
+                // Dirt past 15 is none; an id that is not one, or an outfit past 32 bits, is
+                // left out.
+                [base + 2, 0, 99.0],
+                [7, 1, null],
+                [base + 3, 1u64 << 40, null]
+            ]})],
+        )
+        .unwrap();
+        let id = |n: u64| EntityId::new(base + n).unwrap();
+        assert_eq!(
+            read(&looks),
+            Some(Order::Appearance(vec![
+                (
+                    id(0),
+                    Appearance {
+                        outfit: 0xABCD,
+                        dirt: None
+                    }
+                ),
+                (
+                    id(1),
+                    Appearance {
+                        outfit: 0,
+                        dirt: Some(4.5)
+                    }
+                ),
+                (id(2), Appearance::default()),
+            ]))
+        );
+        // Another bucket's appearances are forgotten with it.
+        let mut streets = Streets::default();
+        streets.dressing.known.insert(id(0), Appearance::default());
+        streets.dressing.dressed.insert(id(0), 5);
+        forget_bucket(&mut streets);
+        assert!(streets.dressing.known.is_empty() && streets.dressing.dressed.is_empty());
     }
 
     #[test]

@@ -48,7 +48,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, PedDetail, Task, status};
-use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
+use romevi_session::packet::{Ambient, Appearance, MAX_APPEARANCES, MAX_STREET_PROPOSALS};
 use romevi_session::resource::Event;
 use romevi_session::{DRIVER, Error, MAX_SEAT, PlayerId};
 use serde_json::json;
@@ -81,6 +81,8 @@ const STREETS: &str = "romevi:streets";
 /// `{model, kind, position}`.
 pub(crate) const STREET_ENTITY: &str = "romevi:streetEntity";
 const ANSWER: &str = "romevi:street";
+/// To a game: how the streets' own it asked about look.
+const APPEARANCE: &str = "romevi:appearance";
 
 /// Within this of a player, one of the streets' own is still needed: a little past where the
 /// views stop showing it.
@@ -409,6 +411,9 @@ fn settle_one(
         _ => Detail::None,
     };
     let id = registry.create_with(kind, proposal.model, &body, Origin::Street(player), detail)?;
+    if let Some(entity) = registry.get_mut(id) {
+        entity.appearance = appearance_of(kind, proposal.appearance);
+    }
     registry.hand(id, Some(player));
     if let Some((vehicle, seat)) = seat
         && let Err(code) = registry.sit_ped(id, vehicle, seat)
@@ -417,6 +422,36 @@ fn settle_one(
         return Err(code);
     }
     Ok(id)
+}
+
+/// What is kept of a proposal's appearance: what is one, and only what its kind has (an outfit
+/// for a pedestrian, dirt for a car).
+fn appearance_of(kind: Kind, proposed: Appearance) -> Appearance {
+    let checked = proposed.checked();
+    match kind {
+        Kind::Ped => Appearance {
+            dirt: None,
+            ..checked
+        },
+        Kind::Vehicle => Appearance {
+            outfit: 0,
+            ..checked
+        },
+        Kind::Object => Appearance::default(),
+    }
+}
+
+/// How the streets' own among `ids` look, for a game in routing bucket `bucket`: an entry for
+/// each of them in that bucket, `[id, outfit, dirt]` (0 and null for what is not known).
+fn appearances(registry: &Registry, bucket: u32, ids: &[u32]) -> Vec<serde_json::Value> {
+    ids.iter()
+        .filter_map(|id| {
+            let id = EntityId::new(u64::from(*id))?;
+            let entity = registry.get(id)?;
+            (matches!(entity.origin, Origin::Street(_)) && entity.bucket == bucket)
+                .then(|| json!([id.get(), entity.appearance.outfit, entity.appearance.dirt]))
+        })
+        .collect()
 }
 
 /// A game's proposals, while the resources are asked about them.
@@ -599,6 +634,25 @@ impl Shared {
                 .map(|p| Answer::Refused(p.reference, Refusal::Resource)),
         );
         self.answer_street(asked.player, answers);
+    }
+
+    /// `street.appearance` from `member`'s game: how the streets' own of its routing bucket
+    /// among `ids` look, answered `romevi:appearance`.
+    pub(crate) fn street_appearance(&self, member: &Requester, ids: &[u32]) -> Result<(), Error> {
+        if ids.is_empty() || ids.len() > MAX_APPEARANCES {
+            return Err(Error::BadFrame);
+        }
+        let looks = {
+            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+            let bucket = lobby.entities.bucket_of(member.id);
+            appearances(&lobby.entities, bucket, ids)
+        };
+        let mut decisions = Decisions::default();
+        if let Ok(event) = Event::new(APPEARANCE, vec![json!({ "looks": looks })]) {
+            decisions.order([member.id], &event);
+        }
+        self.send(decisions);
+        Ok(())
     }
 
     /// `romevi:street` to `player`'s game.

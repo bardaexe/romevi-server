@@ -372,6 +372,11 @@ name = "romevi:street"
 audience = "internal"
 summary = "To a game: which of the pedestrians and cars it proposed for the shared streets were taken."
 
+[[event]]
+name = "romevi:appearance"
+audience = "internal"
+summary = "To a game: how the shared streets' pedestrians and cars it asked about look (outfit, dirt)."
+
 [[not_event]]
 name = "romevi:preload"
 why = "The name of ROME VI's own in-game function behind `player:Preload`."

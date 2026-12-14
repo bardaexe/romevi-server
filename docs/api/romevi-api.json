@@ -27,7 +27,7 @@
     "classes": 36,
     "commands": 36,
     "convars": 13,
-    "events": 39,
+    "events": 40,
     "globals": 2,
     "manifest": 8,
     "members": 300,
@@ -12525,6 +12525,19 @@
     }
   ],
   "events": [
+    {
+      "id": "ref:event/romevi:appearance",
+      "name": "romevi:appearance",
+      "audience": "internal",
+      "summary": "To a game: how the shared streets' pedestrians and cars it asked about look (outfit, dirt).",
+      "description": "",
+      "source": "",
+      "args": [],
+      "fields": [],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
     {
       "id": "ref:event/romevi:armour",
       "name": "romevi:armour",

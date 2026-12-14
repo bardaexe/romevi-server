@@ -154,7 +154,10 @@ Only these to the server, and nothing a server did not set up:
 - that its player reached a shared pickup (`pickup.take`): the server gives it only to a player
   in the world, alive and within 3 m, once, and resources may refuse it;
 - pedestrians and cars its own population made (`street.propose`, phase 5: kind, model, place,
-  rotation, velocity, health; a driver names its car), at most 32 a packet. The server takes one
+  rotation, velocity, health, appearance; someone seated names the car and seat), at most 32 a
+  packet. The appearance is only kept as its kind has it (a pedestrian's outfit, a car's dirt
+  from 0 to 15), and another game asking for it (`street.appearance`, at most 64 ids) is told
+  only of the streets' own of its routing bucket. The server takes one
   only in a cell it gave that game to populate, within 150 m of its player, with a finite state on
   the map and no other of its kind within 2 m, and only under the owner's limits a cell
   (`street_cell_peds`, `street_cell_vehicles`) and a game (`street_player_peds`,

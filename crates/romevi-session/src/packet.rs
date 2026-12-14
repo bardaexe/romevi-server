@@ -248,6 +248,10 @@ pub enum ToServer {
     /// refused, they are this game's alone.
     #[serde(rename = "street.propose")]
     Street { entities: Vec<Ambient> },
+    /// How shared street entities look, for the copies this game makes of them: at most
+    /// [`MAX_APPEARANCES`] ids. The server answers `romevi:appearance` with what it has.
+    #[serde(rename = "street.appearance")]
+    Appearance { entities: Vec<u32> },
     /// An explosion that went off in this game, not by the server's order ([`blast`]).
     #[serde(rename = "blast.explosion")]
     Explosion(blast::Explosion),
@@ -282,6 +286,47 @@ pub enum ToServer {
 
 /// The most ambient entities one `street.propose` carries.
 pub const MAX_STREET_PROPOSALS: usize = 32;
+/// The most entities one `street.appearance` asks about.
+pub const MAX_APPEARANCES: usize = 64;
+
+/// How one of the streets' own looks, as the game that proposed it read it, so that the other
+/// games' copies look the same. Each part is optional: what the game could not read is left to
+/// the copy's game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appearance {
+    /// A pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`, put on with
+    /// `_SET_PRESET_OUTFIT_FOR_PED`); 0 unknown.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub outfit: u32,
+    /// A car's dirt, 0 (clean) to 15 (`GET_VEHICLE_DIRT_LEVEL`, `SET_VEHICLE_DIRT_LEVEL`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dirt: Option<f32>,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+/// The most dirt a car has.
+pub const MAX_DIRT: f32 = 15.0;
+
+impl Appearance {
+    /// Nothing known.
+    pub fn is_empty(&self) -> bool {
+        self.outfit == 0 && self.dirt.is_none()
+    }
+
+    /// The appearance with what is not one dropped (dirt that is not a number from 0 to 15).
+    pub fn checked(self) -> Self {
+        Self {
+            dirt: self
+                .dirt
+                .filter(|dirt| dirt.is_finite() && (0.0..=MAX_DIRT).contains(dirt)),
+            ..self
+        }
+    }
+}
 
 /// A pedestrian or a vehicle of the game's own population, as it proposes it for the shared
 /// streets: the game's number for it (`reference`, which the answer names), what it is
@@ -307,6 +352,9 @@ pub struct Ambient {
     pub flags: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seat: Option<(u32, i8)>,
+    /// How it looks ([`Appearance`]).
+    #[serde(default, skip_serializing_if = "Appearance::is_empty")]
+    pub appearance: Appearance,
 }
 
 /// What a shot hit, as the shooter's game saw it: the player (the server's id) or the shared
@@ -492,6 +540,10 @@ mod tests {
                         body: 1000.0,
                         flags: 1,
                         seat: None,
+                        appearance: Appearance {
+                            outfit: 0,
+                            dirt: Some(4.5),
+                        },
                     },
                     Ambient {
                         reference: 2,
@@ -504,8 +556,15 @@ mod tests {
                         body: 0.0,
                         flags: 0,
                         seat: Some((1, -1)),
+                        appearance: Appearance {
+                            outfit: 0x1234,
+                            dirt: None,
+                        },
                     },
                 ],
+            },
+            ToServer::Appearance {
+                entities: vec![1 << 20, (1 << 20) + 1],
             },
             ToServer::Shot {
                 seen: 5,

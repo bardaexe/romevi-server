@@ -266,6 +266,16 @@ players together see one crowd.
 - **Spread.** Where players stand together, the server hands street entities from the game
   that proposed them to the others of the crowd, to even out what each simulates; a game takes
   one up as it takes any hand-over (a new generation naming it the simulator).
+- **Appearance.** A proposal carries how the entity looks, as far as natives in the table read
+  it (`Ambient::appearance`): a pedestrian's outfit (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's
+  dirt (`GET_VEHICLE_DIRT_LEVEL`). The server keeps what each kind has (dirt 0 to 15). A game
+  asks for the appearance of each copy of the streets' own it makes (`street.appearance`, at
+  most 64 ids; `romevi:appearance` `{looks: [[entity, outfit, dirt]]}` answers, for the
+  streets' own of the asker's routing bucket only), and gives it to the copy once
+  (`_SET_PRESET_OUTFIT_FOR_PED`, `SET_VEHICLE_DIRT_LEVEL`). By disassembly, the outfit setter
+  looks the outfit up and refuses one the game does not know (it returns false and changes
+  nothing), and every one of these natives checks its entity. The table has no natives for a
+  car's colours, its plate text or a pedestrian's other looks, so those stay each game's own.
 - **Views** mark the streets' own (the kind byte's high bit, `entity::STREET`; `Shared::street`).
   A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
   generation; a pedestrian it simulates gets the server's task, wander.
@@ -274,15 +284,18 @@ Verified without the game: the pool, entity, seat-component and native-lock layo
 disassembly of the supported build (`GAME.md`, "The entity pools and seats" and "The native
 lock"); the census's self-checks, the seat lookup and the lock rule by unit tests over fake
 memory; the server's handling of settings, empty buckets, every seat, parked cars and limits by
-its tests, and its cost with car parks and full cars by the load test.
+its tests, and its cost with car parks and full cars by the load test; the appearance kept
+per kind and answered per bucket by tests.
 
 To be confirmed in the game: the `census:` diagnostic in `framework.log` (pool counts, the
 population types the game uses, seat components, memory against `GET_ENTITY_COORDS` and
 `GET_PED_IN_VEHICLE_SEAT`); that types 2 to 5 are the population and nothing a script made; that
 the ped pool the seats name is the pool table's; whether a plain `DELETE_ENTITY` removes the
 game's own (the log's counts); how deleting in other players' cells and sweeping an empty
-bucket look; adopting the game's own ped or car as a copy; the drivers' wander; and how many
-script values the game can hold for its population.
+bucket look; adopting the game's own ped or car as a copy; the drivers' wander; how many
+script values the game can hold for its population; and whether the outfit the getter reads is
+one the setter puts on (the log counts outfits put on and refused) and shows on the copy (the
+getter and the setter go through different ped components).
 
 ## Fights
 

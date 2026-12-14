@@ -349,6 +349,8 @@ pub(crate) struct Entity {
     /// Since when a ped is dead, as maintenance saw it.
     dead_since: Option<Instant>,
     cell: (i32, i32),
+    /// How one of the streets' own looks, as its game proposed it (`crate::streets`).
+    pub appearance: romevi_session::packet::Appearance,
 }
 
 impl Entity {
@@ -684,6 +686,7 @@ impl Registry {
                 idle_since: None,
                 dead_since: None,
                 cell,
+                appearance: Default::default(),
             },
         );
         Ok(id)

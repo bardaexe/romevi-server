@@ -571,7 +571,7 @@ Grouped by the reference file that describes them today. **Where** is where it e
 | `vector3` | `Vector3` | `#v` becomes `v:Length()`; `.xy` becomes `v:ToVector2()`. |
 | `vector4` | `Vector4` | `.xy` and `.xyz` become `v:ToVector2()` and `v:ToVector3()`. |
 
-### 2.3 Events (43)
+### 2.3 Events (44)
 
 The 28 events resources hear become hooks. `source` is gone from all of them: the player it named
 is an argument, or a field (`reporter`) where there may be none.
@@ -619,6 +619,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:seatOrder` | internal | internal: not part of the API |  |
 | `romevi:spawn` | internal | internal: not part of the API |  |
 | `romevi:spawned` | internal | internal: not part of the API |  |
+| `romevi:appearance` | internal | internal: not part of the API |  |
 | `romevi:street` | internal | internal: not part of the API |  |
 | `romevi:streets` | internal | internal: not part of the API |  |
 

@@ -149,6 +149,7 @@ impl Game {
                 body: if vehicle { 1000.0 } else { 0.0 },
                 flags: 0,
                 seat: None,
+                appearance: Default::default(),
             };
             if self.mix == Mix::Walkers || !vehicle {
                 entities.push(one);

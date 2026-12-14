@@ -590,9 +590,15 @@ list that does not add up (its log says why, once). It deals only with what the 
 made for its streets: never a player, a stand-in, a copy of a shared entity, the player's own
 car, or anything a resource or the server made.
 
+**How they look.** A pedestrian's outfit and a car's dirt go with what a game shares, and the
+other players' games dress their copies the same. A car's colours and plate, and a pedestrian's
+other looks, are each game's own for now: the game offers no way to read or set them that the
+framework knows.
+
 **Not tried in the game yet.** All of it runs only in the game, and the game was not run while
-it was built: the reading of the lists, which entries are the game's own population, and how
-deleting in other players' cells and emptying a routing bucket look. The game's log
+it was built: the reading of the lists, which entries are the game's own population, how
+deleting in other players' cells and emptying a routing bucket look, and whether outfits carry
+over (the log counts the outfits put on and the ones the game refused). The game's log
 (`framework.log`) writes a `census:` line a minute that shows whether the reading is right.
 
 ### Routing buckets

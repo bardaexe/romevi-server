@@ -1837,6 +1837,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         body: 0.0,
         flags: 0,
         seat: None,
+        appearance: Default::default(),
     };
     let asked = crate::streets::Asked {
         player: romevi_session::PlayerId::new(1),

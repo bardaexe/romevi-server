@@ -566,6 +566,7 @@ impl Host {
                 ToServer::Shot { .. }
                 | ToServer::Propose { .. }
                 | ToServer::Street { .. }
+                | ToServer::Appearance { .. }
                 | ToServer::Seat { .. }
                 | ToServer::Leave { .. }
                 | ToServer::TaskEnded { .. }

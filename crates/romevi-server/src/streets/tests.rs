@@ -31,6 +31,7 @@ fn ped(reference: u32, x: f32, y: f32) -> Ambient {
         body: 0.0,
         flags: 0,
         seat: None,
+        appearance: Default::default(),
     }
 }
 
@@ -414,6 +415,113 @@ fn a_parked_car_is_taken_empty_and_stays_parked() {
         LIMITS,
     );
     assert_eq!(answers, [Answer::Refused(3, Refusal::Limit)]);
+}
+
+#[test]
+fn an_appearance_is_kept_as_its_kind_has_it_and_told_in_its_bucket() {
+    use romevi_session::packet::Appearance;
+    let mut registry = Registry::default();
+    let one = PlayerId::new(1);
+    registry.maintain(Instant::now(), &[at(1, 10.0, 10.0)], lifetimes());
+    // Each kind keeps only its own part; dirt past 15 or not a number is not dirt.
+    let both = Appearance {
+        outfit: 0xABCD,
+        dirt: Some(3.5),
+    };
+    let answers = settle(
+        &mut registry,
+        one,
+        Some([10.0, 10.0, 0.0]),
+        &[
+            Ambient {
+                appearance: both,
+                ..ped(1, 20.0, 20.0)
+            },
+            Ambient {
+                appearance: both,
+                ..car(2, 30.0, 20.0)
+            },
+            Ambient {
+                appearance: Appearance {
+                    outfit: 0,
+                    dirt: Some(f32::NAN),
+                },
+                ..car(3, 40.0, 20.0)
+            },
+            Ambient {
+                appearance: Appearance {
+                    outfit: 0,
+                    dirt: Some(16.0),
+                },
+                ..ped(4, 50.0, 20.0)
+            },
+        ],
+        LIMITS,
+    );
+    // Cars are settled first: the answers by reference.
+    let taken: BTreeMap<u32, EntityId> = answers
+        .iter()
+        .filter_map(|answer| match answer {
+            Answer::Accepted(reference, id) => Some((*reference, *id)),
+            Answer::Refused(..) => None,
+        })
+        .collect();
+    assert_eq!(taken.len(), 4, "{answers:?}");
+    let (walker, car, muddy, plain) = (taken[&1], taken[&2], taken[&3], taken[&4]);
+    let appearance = |id| registry.get(id).unwrap().appearance;
+    assert_eq!(
+        appearance(walker),
+        Appearance {
+            outfit: 0xABCD,
+            dirt: None
+        }
+    );
+    assert_eq!(
+        appearance(car),
+        Appearance {
+            outfit: 0,
+            dirt: Some(3.5)
+        }
+    );
+    assert!(appearance(muddy).is_empty());
+    assert!(appearance(plain).is_empty());
+    // Told only of the streets' own in the asker's bucket; an unknown id, or something not the
+    // streets', is left out.
+    registry.get_mut(plain).unwrap().bucket = 7;
+    let resource = registry
+        .create_with(
+            Kind::Vehicle,
+            0xC0FFEE,
+            &car_body(),
+            Origin::Resource("garage".into()),
+            Detail::None,
+        )
+        .unwrap();
+    let ids = [walker, car, muddy, plain, resource].map(|id| id.get());
+    let told = appearances(&registry, 0, &[ids.as_slice(), &[u32::MAX, 0]].concat());
+    assert_eq!(
+        told,
+        [
+            json!([walker.get(), 0xABCD, null]),
+            json!([car.get(), 0, 3.5]),
+            json!([muddy.get(), 0, null]),
+        ]
+    );
+    assert_eq!(
+        appearances(&registry, 7, &ids),
+        [json!([plain.get(), 0, null])]
+    );
+}
+
+fn car_body() -> Body {
+    Body {
+        position: [0.0; 3],
+        rotation: [0.0; 3],
+        velocity: [0.0; 3],
+        engine: 1000.0,
+        body: 1000.0,
+        flags: 0,
+    }
 }
 
 #[test]
