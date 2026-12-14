@@ -31,7 +31,7 @@ export class Resources {
     return lists;
   }
 
-  /** What a Lua file is: a server, shared or legacy client script, a manifest, or another file. */
+  /** What a Lua file is: one of the resource's scripts, a manifest, or another file. */
   kindOf(uri: vscode.Uri): ScriptKind {
     if (uri.scheme !== 'file') return 'other';
     const file = uri.fsPath;

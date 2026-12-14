@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { Reference, parseApi } from './api';
 
-export const LUA_FILES = ['server.lua', 'ingame.lua', 'legacy.lua', 'natives.lua'];
+export const LUA_FILES = ['server.lua', 'ingame.lua', 'natives.lua'];
 
 const REGENERATED = 'romevi.definitions.regenerated';
 

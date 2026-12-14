@@ -30,7 +30,8 @@ test('the reference is of the schema the extension reads', () => {
   assert.equal(ref.api.schema_version, SCHEMA_VERSION);
   assert.ok(ref.nativeList.length > 1000);
   assert.ok(ref.cfgCommands.has('ensure'));
-  assert.ok(ref.manifestKeys.has('server_script'));
+  assert.ok(ref.manifestKeys.has('script'));
+  assert.ok(!ref.manifestKeys.has('server_script'));
 });
 
 test('the server.cfg grammar knows every server.cfg command, and only those', () => {

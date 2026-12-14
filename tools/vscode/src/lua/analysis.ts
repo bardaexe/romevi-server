@@ -1,9 +1,9 @@
 // A script's tokens, its in-game function bodies, and which side each position runs on; and
 // the problems the extension reports on its own (LuaLS reports the rest).
-import { Native, Reference, Side } from '../api';
+import { Reference, Side } from '../api';
 import { Finding } from '../findings';
 import { ScriptKind } from '../manifest/parse';
-import { CallContext, Range, callAt, inGameBodies } from './structure';
+import { Range, inGameBodies } from './structure';
 import { Token, tokenAt, tokenize } from './tokens';
 
 export class LuaAnalysis {
@@ -12,59 +12,16 @@ export class LuaAnalysis {
 
   constructor(readonly text: string, readonly kind: ScriptKind) {
     this.tokens = tokenize(text);
-    this.bodies = kind === 'legacy' || kind === 'manifest' ? [] : inGameBodies(this.tokens, text.length);
+    this.bodies = kind === 'manifest' ? [] : inGameBodies(this.tokens, text.length);
   }
 
   /** Where code at `offset` runs. */
   sideAt(offset: number): Side {
-    if (this.kind === 'legacy') return 'legacy';
     return this.bodies.some((b) => offset >= b.start && offset <= b.end) ? 'ingame' : 'server';
   }
 
   tokenAt(offset: number): Token | undefined {
     return tokenAt(this.tokens, offset);
-  }
-
-  callAt(offset: number): CallContext | undefined {
-    return callAt(this.tokens, offset);
-  }
-
-  /** The string that names a native at `offset`, with its call, if the offset is in one. */
-  nativeStringAt(offset: number): { token: Token; call: CallContext } | undefined {
-    const token = this.tokenAt(offset);
-    if (!token || token.kind !== 'string') return undefined;
-    if (offset < token.contentStart! || offset > token.contentEnd!) return undefined;
-    const call = this.callAt(token.start + 1);
-    if (!call) return undefined;
-    const index = nativeArgument(call.callee);
-    if (index === undefined || call.argument !== index) return undefined;
-    // The string must be the whole argument, not part of an expression.
-    if (this.tokens[call.argumentStarts[index]!] !== token) return undefined;
-    return { token, call };
-  }
-
-  /** For a native call (`InvokeNative(player, 'NAME', ...)`), the native's name and the argument at `offset`. */
-  nativeCallAt(offset: number): { name: string; nameToken: Token; argument: number; call: CallContext } | undefined {
-    const call = this.callAt(offset);
-    if (!call) return undefined;
-    const index = nativeArgument(call.callee);
-    if (index === undefined || call.argument <= index) return undefined;
-    const nameToken = this.tokens[call.argumentStarts[index]!];
-    if (!nameToken || nameToken.kind !== 'string') return undefined;
-    return { name: nameToken.value, nameToken, argument: call.argument - index - 1, call };
-  }
-}
-
-/** Which argument of a call names a native: `InvokeNative(player, NAME, ...)`, `Citizen.InvokeNative(NAME, ...)`. */
-export function nativeArgument(callee: string): number | undefined {
-  switch (callee) {
-    case 'InvokeNative':
-    case 'AwaitNative':
-      return 1;
-    case 'Citizen.InvokeNative':
-      return 0;
-    default:
-      return undefined;
   }
 }
 
@@ -117,56 +74,30 @@ function globalFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
     // A table's key: `{ name = 1 }`.
     if (next?.value === '=' && prev && (prev.value === '{' || prev.value === ',' || prev.value === ';')) continue;
     const side = analysis.sideAt(t.start);
-    if (side === 'server') {
-      if (next?.value !== '(' || ref.globals.server.has(t.value)) continue;
-      const native = ref.native(t.value);
-      if (native && t.value.length > 3) {
-        findings.push({
-          start: t.start,
-          end: t.end,
-          severity: 'information',
-          code: 'native-on-server',
-          message: `${native.name} is a native: it runs in a player's game. From a server script, \`InvokeNative(player, '${t.value}', ...)\` or \`AwaitNative(player, '${t.value}', ...)\`; or call it inside an in-game function.`,
-        });
-      }
+    if (ref.globals[side].has(t.value)) continue;
+    const native = next?.value === '(' && t.value.length > 3 ? ref.native(t.value) : undefined;
+    if (native) {
+      findings.push({
+        start: t.start,
+        end: t.end,
+        severity: 'information',
+        code: 'bare-native',
+        message:
+          side === 'ingame'
+            ? `${native.name} is a native: call it as \`Native.${native.domain}.${native.name}(...)\`.`
+            : `${native.name} is a native: it runs in a player's game. From the server, \`player.Native.${native.domain}.${native.name}(...)\` (or \`player.Native.Await.${native.domain}.${native.name}(...)\` for its answer); or call it inside an in-game function.`,
+      });
       continue;
     }
-    if (ref.globals[side].has(t.value) || ref.native(t.value)) continue;
+    if (side !== 'ingame') continue;
     const server = ref.globals.server.get(t.value);
     if (server && !server.sides.includes(side)) {
       findings.push({
         start: t.start,
         end: t.end,
         severity: 'warning',
-        code: side === 'ingame' ? 'server-global-in-game' : 'server-global-in-legacy',
-        message:
-          side === 'ingame'
-            ? `\`${t.value}\` is a server script's; an in-game function runs in the player's game and does not have it. Report to the server (\`Report(data)\`) and do it there.`
-            : `\`${t.value}\` is a server script's; a legacy client script runs in the player's game and does not have it.`,
-      });
-    }
-  }
-  return findings;
-}
-
-/** Native names in `InvokeNative`/`AwaitNative` that the natives table does not have, or that never run. */
-function nativeNameFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
-  const findings: Finding[] = [];
-  for (const t of analysis.tokens) {
-    if (t.kind !== 'string' || !t.closed) continue;
-    const found = analysis.nativeStringAt(t.contentStart!);
-    if (!found) continue;
-    const native: Native | undefined = ref.native(t.value);
-    const at = { start: t.contentStart!, end: t.contentEnd! };
-    if (!native) {
-      if (/^0x[0-9a-f]+$/i.test(t.value)) continue;
-      findings.push({ ...at, severity: 'warning', code: 'unknown-native', message: `\`${t.value}\` is not a native of game build ${ref.api.game_build}: the call fails` });
-    } else if (native.refused) {
-      findings.push({
-        ...at,
-        severity: 'warning',
-        code: 'refused-native',
-        message: native.refused === 'crash' ? `${native.name} never runs: it crashes the game, so the server refuses it` : `${native.name} never runs: it has no name yet`,
+        code: 'server-global-in-game',
+        message: `\`${t.value}\` is a server script's; an in-game function runs in the player's game and does not have it. Report to the server (\`Server.Report(data)\`) and do it there.`,
       });
     }
   }
@@ -175,5 +106,5 @@ function nativeNameFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
 
 export function checkLua(analysis: LuaAnalysis, ref: Reference): Finding[] {
   if (analysis.kind === 'manifest') return [];
-  return [...globalFindings(analysis, ref), ...nativeNameFindings(analysis, ref)];
+  return globalFindings(analysis, ref);
 }

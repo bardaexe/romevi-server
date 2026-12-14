@@ -155,7 +155,7 @@
         "romevi.lua.diagnostics": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Report what LuaLS cannot: server functions used in in-game functions or legacy client scripts, natives called directly from server scripts, unknown native names in `InvokeNative`."
+          "markdownDescription": "Report what LuaLS cannot: server names used in in-game functions, and natives called by their bare name."
         },
         "romevi.cfg.detect": {
           "type": "boolean",

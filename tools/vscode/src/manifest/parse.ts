@@ -1,6 +1,6 @@
 // manifest.lua as the editor sees it: each key the manifest calls, where, and what it gives.
 // The server runs the manifest as Lua (crates/romevi-script/src/manifest.rs); a manifest is a
-// list of calls (`server_script 'server.lua'`, `files { ... }`), which is what is read here.
+// list of calls (`scripts { 'server.lua' }`, `files { ... }`), which is what is read here.
 import { Token, tokenize } from '../lua/tokens';
 
 /** One value given to a key: a quoted name, a list of them, or something else. */
@@ -137,25 +137,18 @@ function readArguments(tokens: Token[], open: number, into: ManifestValue[]): nu
   return j;
 }
 
-/** The lists of script files a manifest names, by the list's plural name. */
+/** The lists a manifest names, by the list's plural name. */
 export interface ManifestLists {
-  client_scripts: string[];
-  server_scripts: string[];
-  shared_scripts: string[];
+  scripts: string[];
   files: string[];
   dependencies: string[];
   ui_page?: string;
   ui_sites: string[];
-  legacy: boolean;
 }
 
 const SINGULAR: Record<string, keyof ManifestLists> = {
-  client_script: 'client_scripts',
-  client_scripts: 'client_scripts',
-  server_script: 'server_scripts',
-  server_scripts: 'server_scripts',
-  shared_script: 'shared_scripts',
-  shared_scripts: 'shared_scripts',
+  script: 'scripts',
+  scripts: 'scripts',
   file: 'files',
   files: 'files',
   dependency: 'dependencies',
@@ -167,13 +160,10 @@ const SINGULAR: Record<string, keyof ManifestLists> = {
 /** What a parsed manifest lists, without checking it. */
 export function manifestLists(parsed: ParsedManifest): ManifestLists {
   const lists: ManifestLists = {
-    client_scripts: [],
-    server_scripts: [],
-    shared_scripts: [],
+    scripts: [],
     files: [],
     dependencies: [],
     ui_sites: [],
-    legacy: false,
   };
   for (const call of parsed.calls) {
     const list = SINGULAR[call.key];
@@ -183,16 +173,12 @@ export function manifestLists(parsed: ParsedManifest): ManifestLists {
     } else if (call.key === 'ui_page') {
       const first = call.values[0]?.strings[0];
       if (first && lists.ui_page === undefined) lists.ui_page = first.value;
-    } else if (call.key === 'legacy_client_scripts') {
-      const first = call.values[0];
-      const word = first?.strings[0]?.value ?? first?.others[0]?.value;
-      lists.legacy = word === 'yes' || word === 'true';
     }
   }
   return lists;
 }
 
-export type ScriptKind = 'server' | 'shared' | 'legacy' | 'manifest' | 'other';
+export type ScriptKind = 'server' | 'manifest' | 'other';
 
 /** What a file of the resource is, by its path relative to the resource's folder. */
 export function scriptKind(lists: ManifestLists, relative: string, caseInsensitive: boolean): ScriptKind {
@@ -203,8 +189,6 @@ export function scriptKind(lists: ManifestLists, relative: string, caseInsensiti
   const path = norm(relative);
   if (path === 'manifest.lua') return 'manifest';
   const has = (list: string[]) => list.some((p) => norm(p) === path);
-  if (has(lists.server_scripts)) return 'server';
-  if (has(lists.shared_scripts)) return 'shared';
-  if (has(lists.client_scripts)) return 'legacy';
+  if (has(lists.scripts)) return 'server';
   return 'other';
 }

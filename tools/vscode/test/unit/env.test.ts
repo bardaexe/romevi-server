@@ -8,7 +8,7 @@ import { EXT } from './helpers';
 
 function sources(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of ['server.lua', 'ingame.lua', 'legacy.lua', 'natives.lua']) out[f] = fs.readFileSync(path.join(EXT, 'data', 'api', 'lua', f), 'utf8');
+  for (const f of ['server.lua', 'ingame.lua', 'natives.lua']) out[f] = fs.readFileSync(path.join(EXT, 'data', 'api', 'lua', f), 'utf8');
   return out;
 }
 
@@ -16,40 +16,37 @@ const library = buildLibrary(sources(), { nativeUrl: 'https://docs.test/natives/
 const file = (name: string) => library.find((f) => f.name === name)!.text;
 
 test('the library has a file per environment, each a ---@meta file', () => {
-  assert.deepEqual(library.map((f) => f.name), ['romevi-server.lua', 'romevi-env-lua.lua', 'romevi-env-natives.lua', 'romevi-env-ingame.lua', 'romevi-env-legacy.lua']);
+  assert.deepEqual(library.map((f) => f.name), ['romevi-server.lua', 'romevi-env-lua.lua', 'romevi-natives.lua', 'romevi-env-ingame.lua']);
   for (const f of library) assert.ok(f.text.startsWith('---@meta'), f.name);
 });
 
 test('the server keeps its globals; a class table no longer hides a global function', () => {
   const server = file('romevi-server.lua');
-  assert.match(server, /^function InGameFunction\(/m);
-  assert.match(server, /^local InGameFunction_class = \{\}$/m);
-  assert.match(server, /^function InGameFunction_class:run\(/m);
-  assert.match(server, /^function vector3\(/m);
-  assert.doesNotMatch(server, /^local vector3 = \{\}$/m);
+  assert.match(server, /^Player = \{\}$/m);
+  assert.match(server, /^function Player\.Get\(/m);
+  assert.doesNotMatch(server, /^_INGAME/m);
+  assert.equal(fixShadowedClasses('local v = {}\nfunction v(x) end'), 'local v_class = {}\nfunction v(x) end');
 });
 
-test('in-game, legacy and native globals are fields of their environment', () => {
-  const natives = file('romevi-env-natives.lua');
-  assert.match(natives, /^---@class romevi\.env\.natives$/m);
-  assert.match(natives, /^function _NATIVES\.GET_ENTITY_HEALTH\(entity\) end$/m);
-  assert.match(natives, /^_NATIVES\.GetEntityHealth = _NATIVES\.GET_ENTITY_HEALTH$/m);
+test('in-game globals are fields of their environment; natives are classes by domain', () => {
+  const natives = file('romevi-natives.lua');
+  assert.ok(natives.startsWith('---@meta'));
+  assert.match(natives, /^---@class romevi\.native\.domain\.Entity$/m);
+  assert.match(natives, /^function Native_Entity\.GET_ENTITY_HEALTH\(entity\) end$/m);
   assert.doesNotMatch(natives, /^function [A-Z_]+\(/m);
   assert.doesNotMatch(natives, /^---\| "/m);
   assert.match(natives, /\[Reference\]\(https:\/\/docs\.test\/natives\/GET_ENTITY_HEALTH\)/);
   const ingame = file('romevi-env-ingame.lua');
-  assert.match(ingame, /^---@class romevi\.env\.ingame : romevi\.env\.natives, romevi\.env\.lua$/m);
-  assert.match(ingame, /^function _INGAME\.Report\(/m);
-  assert.match(ingame, /^_INGAME\.json = \{\}$/m);
-  assert.match(ingame, /^function _INGAME\.json\.decode\(/m);
-  const legacy = file('romevi-env-legacy.lua');
-  assert.match(legacy, /^function _LEGACY\.ExecuteCommand\(/m);
-  assert.match(legacy, /^_LEGACY\.source = nil$/m);
-  // No global is left in an environment file.
-  for (const name of ['romevi-env-ingame.lua', 'romevi-env-legacy.lua', 'romevi-env-natives.lua']) {
-    const stray = file(name).split('\n').filter((l) => /^[A-Za-z]/.test(l) && !/^(local |function _|_[A-Z]+[ .=])/.test(l));
-    assert.deepEqual(stray, [], name);
-  }
+  assert.match(ingame, /^---@class romevi\.env\.ingame : romevi\.env\.lua$/m);
+  assert.match(ingame, /^_INGAME\.Server = \{\}$/m);
+  assert.match(ingame, /^function _INGAME\.Server\.Report\(/m);
+  // No global is left in an environment file: what is not a field is a local class's method.
+  const locals = new Set([...ingame.matchAll(/^local ([A-Za-z_][A-Za-z0-9_]*) = \{\}$/gm)].map((m) => m[1]!));
+  const stray = ingame
+    .split('\n')
+    .filter((l) => /^[A-Za-z]/.test(l) && !/^(local |function _|_[A-Z]+[ .=])/.test(l))
+    .filter((l) => !locals.has(/^function ([A-Za-z_][A-Za-z0-9_]*)[:.]/.exec(l)?.[1] ?? ''));
+  assert.deepEqual(stray, []);
 });
 
 test('the rewriting rules', () => {

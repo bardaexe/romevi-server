@@ -1,14 +1,13 @@
 // The LuaLS library this extension installs, made from the generated definition files
 // (docs/api/lua). LuaLS's globals are the same for every file of a workspace, so only the
-// server's globals stay globals; the in-game, legacy and native globals become fields of
-// environment tables (`_INGAME`, `_LEGACY`, `_NATIVES`) that the LuaLS plugin (luals/plugin.lua)
-// hands to in-game function bodies and legacy client scripts as their `_ENV`.
+// server's globals stay globals; the in-game ones become fields of an environment table
+// (`_INGAME`) that the LuaLS plugin (luals/plugin.lua) hands to in-game function bodies as their
+// `_ENV`. The natives are classes only (`Native.<Domain>`, `player.Native.<Domain>`), shared by
+// both.
 
 /** The environment tables, by the definition file they are made from. */
 export const ENVIRONMENTS = {
   ingame: { table: '_INGAME', class: 'romevi.env.ingame' },
-  legacy: { table: '_LEGACY', class: 'romevi.env.legacy' },
-  natives: { table: '_NATIVES', class: 'romevi.env.natives' },
   lua: { table: '_LUA', class: 'romevi.env.lua' },
 } as const;
 
@@ -103,7 +102,7 @@ export function fixShadowedClasses(text: string): string {
   return out;
 }
 
-/** Drops the long list of native names (`---| "NAME"`): the extension completes them itself. */
+/** Drops a list of native names (`---| "NAME"`), if the definitions have one. */
 export function withoutNameList(text: string): string {
   return text
     .split(/\r?\n/)
@@ -127,9 +126,9 @@ function envHeader(env: { table: string; class: string }, parents: string[], doc
 }
 
 /**
- * The library: the server's globals as they are, and the in-game, legacy and native globals
- * as environment tables. `sources` maps the generated file names (server.lua, ingame.lua,
- * legacy.lua, natives.lua) to their text.
+ * The library: the server's globals as they are, and the in-game globals and the natives as
+ * environment tables. `sources` maps the generated file names (server.lua, ingame.lua,
+ * natives.lua) to their text.
  */
 export function buildLibrary(sources: Record<string, string>, options: LibraryOptions): LibraryFile[] {
   const get = (name: string): string => {
@@ -137,45 +136,33 @@ export function buildLibrary(sources: Record<string, string>, options: LibraryOp
     if (text === undefined) throw new Error(`the definitions have no ${name}`);
     return fixShadowedClasses(text);
   };
-  const { ingame, legacy, natives, lua } = ENVIRONMENTS;
+  const { ingame, lua } = ENVIRONMENTS;
   const banner = (what: string) =>
     `-- ${what}\n-- Made by the ROME VI extension from docs/api/lua; it is rewritten when the definitions change.\n`;
 
   const luaEnv = [
     '---@meta romevi-env-lua',
-    banner("Lua's own globals, for the environments of in-game functions and legacy client scripts."),
+    banner("Lua's own globals, for the environment of in-game functions."),
     envHeader(lua, [], "Lua's own library."),
     ...LUA_GLOBALS.map((name) => `${lua.table}.${name} = ${name}`),
     '',
   ].join('\n');
 
-  const nativesText = withNativeLinks(withoutNameList(get('natives.lua')), options.nativeUrl);
-  const nativesEnv = [
-    envHeader(natives, [], "The game's natives, by either spelling."),
-    toEnvironment(nativesText, natives.table, 'romevi-env-natives'),
-  ].join('\n');
-  // The `---@meta` line must come first.
-  const nativesFile = moveMetaFirst(nativesEnv);
+  const nativesFile = withNativeLinks(withoutNameList(get('natives.lua')), options.nativeUrl);
 
+  // The `---@meta` line must come first.
   const ingameFile = moveMetaFirst(
     [
-      envHeader(ingame, [natives.class, lua.class], 'What an in-game function finds in the player\'s game.'),
+      envHeader(ingame, [lua.class], 'What an in-game function finds in the player\'s game.'),
       toEnvironment(get('ingame.lua'), ingame.table, 'romevi-env-ingame'),
-    ].join('\n'),
-  );
-  const legacyFile = moveMetaFirst(
-    [
-      envHeader(legacy, [natives.class, lua.class], 'What a legacy client script finds in the player\'s game.'),
-      toEnvironment(get('legacy.lua'), legacy.table, 'romevi-env-legacy'),
     ].join('\n'),
   );
 
   return [
     { name: 'romevi-server.lua', text: get('server.lua') },
     { name: 'romevi-env-lua.lua', text: luaEnv },
-    { name: 'romevi-env-natives.lua', text: nativesFile },
+    { name: 'romevi-natives.lua', text: nativesFile },
     { name: 'romevi-env-ingame.lua', text: ingameFile },
-    { name: 'romevi-env-legacy.lua', text: legacyFile },
   ];
 }
 

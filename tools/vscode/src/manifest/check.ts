@@ -7,24 +7,36 @@ import { MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScript
 import { ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
-  client_scripts: 'client_script',
-  server_scripts: 'server_script',
-  shared_scripts: 'shared_script',
+  scripts: 'script',
   files: 'file',
   dependencies: 'dependency',
 };
 
-const SCRIPT_LISTS = new Set(['client_scripts', 'server_scripts', 'shared_scripts']);
+const SCRIPT_LISTS = new Set(['scripts']);
+
+/** The keys that take one quoted text. */
+const TEXTS = new Set(['description', 'author', 'version']);
 
 function canonical(ref: Reference, key: string): string | undefined {
   return ref.manifestKeys.get(key)?.name;
 }
 
-/** What `ignored-with-note` keys are told: the reason, from the reference's summary. */
-function ignoredReason(summary: string): string {
-  // "Ignored, with a warning: exports are registered from scripts with ..."
-  const m = /^Ignored[^:]*:\s*(.*)$/s.exec(summary.trim());
-  return (m ? m[1]! : summary).replace(/\.$/, '');
+/** What the server says of a key that is no more, instead of "unknown key". */
+export function goneKey(key: string): string | undefined {
+  switch (key) {
+    case 'server_scripts':
+    case 'server_script':
+      return `'${key}' is now '${key.replace('server_', '')}'`;
+    case 'shared_scripts':
+    case 'shared_script':
+      return `'${key}' is gone: list those scripts first in 'scripts'`;
+    case 'client_scripts':
+    case 'client_script':
+    case 'legacy_client_scripts':
+      return `'${key}' is gone: a resource's scripts run on the server, and what runs in players' games is an in-game function`;
+    default:
+      return undefined;
+  }
 }
 
 export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: FolderListing | undefined): Finding[] {
@@ -34,34 +46,25 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
 
   const entries: Record<string, { value: string; at: { start: number; end: number } }[]> = {};
   let page: { value: string; at: { start: number; end: number } } | undefined;
-  let legacy: boolean | undefined;
-  let firstClient: { value: string; at: { start: number; end: number } } | undefined;
   let sites = 0;
   let sitesAt: { start: number; end: number } | undefined;
-  const listNames = Object.entries(LISTS).flatMap(([plural, singular]) => [plural, singular]);
+  const keyNames = [...ref.manifestKeys.keys()];
 
   for (const call of parsed.calls) {
     const keyAt = { start: call.keyStart, end: call.keyEnd };
     const known = ref.manifestKeys.get(call.key);
     if (!known) {
-      const guess = near(call.key, listNames);
-      add(keyAt, 'warning', 'unknown-key', guess ? `unknown key \`${call.key}\` (did you mean \`${guess}\`?); ignored` : `unknown key \`${call.key}\`; ignored`);
+      const guess = near(call.key, keyNames);
+      const message = goneKey(call.key) ?? (guess ? `unknown key '${call.key}' (did you mean '${guess}'?)` : `unknown key '${call.key}'`);
+      add(keyAt, 'error', 'unknown-key', message);
       continue;
     }
-    if (known.status === 'ignored-with-note') {
-      add(keyAt, 'warning', 'ignored-key', `\`${call.key}\` is ignored: ${ignoredReason(known.summary)}`, true);
-      continue;
-    }
-    if (known.status === 'ignored') continue;
     const name = canonical(ref, call.key)!;
     if (name in LISTS) checkList(call, name, entries, add);
-    else if (name === 'legacy_client_scripts') {
+    else if (TEXTS.has(name)) {
       const value = call.values[0];
-      const word = value?.strings[0]?.value ?? value?.others[0]?.value;
-      if (value && call.values.length === 1 && value.kind !== 'list' && ['yes', 'true', 'no', 'false'].includes(word ?? '')) {
-        legacy = word === 'yes' || word === 'true';
-      } else {
-        add(value ?? keyAt, 'error', 'legacy-value', "`legacy_client_scripts` takes 'yes' or 'no'");
+      if (!value || value.kind !== 'string' || call.values.length !== 1) {
+        add(value ?? keyAt, 'error', 'text-value', `\`${call.key}\` takes one quoted text, not ${describe(value)}`);
       }
     } else if (name === 'ui_page') {
       const value = call.values[0];
@@ -94,12 +97,6 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   // The order the server checks things in does not matter here: every problem is shown.
-  const client = entries.client_scripts ?? [];
-  firstClient = client[0];
-  if (firstClient && legacy !== true) {
-    add(firstClient.at, 'error', 'client-scripts',
-      `\`client_scripts\` lists \`${firstClient.value}\`, but ROME VI resources have no client scripts: a resource runs on the server, which tells each player's game what to do (game natives with \`InvokeNative(player, ...)\`, pages with \`SendNUIMessage(player, ...)\`, what must run every frame with in-game functions). Move the script's work to a server script (docs/PORTING.md shows how). To run it in players' games as FiveM does meanwhile, add \`legacy_client_scripts 'yes'\` to the manifest (compatibility mode)`);
-  }
   if (sites > 0 && !page && sitesAt) add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page`; ignored', true);
 
   // `files` entries: patterns and page files only with a page.
@@ -115,18 +112,18 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
     }
   }
 
-  const server = new Set((entries.server_scripts ?? []).map((e) => e.value));
+  const server = new Set((entries.scripts ?? []).map((e) => e.value));
   for (const [list, items] of Object.entries(entries)) {
     for (const item of items) {
       if (item.value === 'manifest.lua' && list !== 'dependencies') {
         add(item.at, 'error', 'manifest-listed', `\`${list}\` lists manifest.lua; leave it out: the server makes the players' copy itself`);
-      } else if (list !== 'server_scripts' && list !== 'dependencies' && server.has(item.value)) {
-        add(item.at, 'error', 'server-file-shared', `${item.value} is a server script and also listed for players to download; server scripts are never sent to players, so list it in one place only`);
+      } else if (list !== 'scripts' && list !== 'dependencies' && server.has(item.value)) {
+        add(item.at, 'error', 'server-file-shared', `${item.value} is a script and also listed in \`files\`; scripts are never sent to players, so list it in one place only`);
       }
     }
   }
 
-  const count = ['client_scripts', 'server_scripts', 'shared_scripts', 'files'].reduce((n, l) => n + (entries[l]?.length ?? 0), 0);
+  const count = ['scripts', 'files'].reduce((n, l) => n + (entries[l]?.length ?? 0), 0);
   if (count > 63) {
     const first = parsed.calls[0];
     add(first ? { start: first.keyStart, end: first.keyEnd } : { start: 0, end: 0 }, 'error', 'too-many-files',
@@ -134,7 +131,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   if (folder) {
-    for (const list of ['client_scripts', 'server_scripts', 'shared_scripts', 'files']) {
+    for (const list of ['scripts', 'files']) {
       for (const item of entries[list] ?? []) {
         if (item.value === 'manifest.lua') continue;
         if (list === 'files' && isGlob(item.value)) {
@@ -188,10 +185,6 @@ function checkList(
     for (const s of value.strings) {
       const at = { start: s.start, end: s.end };
       if (list === 'dependencies') {
-        if (s.value.startsWith('/')) {
-          add(at, 'information', 'fivem-requirement', `dependency \`${s.value}\` is a FiveM server requirement; ignored`, true);
-          continue;
-        }
         const why = checkResourceName(s.value);
         if (why) add(at, 'error', 'name', `in \`dependencies\`, ${why}`);
       } else if (SCRIPT_LISTS.has(list)) {

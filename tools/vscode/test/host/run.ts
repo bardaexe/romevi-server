@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(server, 'server.cfg'), 'sv_hostname "Test"\nsv_maxclients 300\nensure [examples]\nensure nope\n');
   fs.writeFileSync(path.join(server, 'extra.cfg'), 'set population_crowd 3\n');
   fs.mkdirSync(path.join(server, 'resources', 'broken'));
-  fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "server_script 'missing.lua'\nclient_script 'c.lua'\n");
+  fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "scripts { 'missing.lua' }\nclient_script 'c.lua'\n");
   // The Lua setup is not offered in the test: it would wait for an answer.
   fs.mkdirSync(path.join(server, '.vscode'));
   fs.writeFileSync(path.join(server, '.vscode', 'settings.json'), JSON.stringify({ 'romevi.lua.setup': 'never' }));

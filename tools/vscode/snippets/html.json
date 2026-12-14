@@ -1,7 +1,10 @@
 {
   "ROME VI page": {
-    "prefix": ["romevi-page", "nui"],
-    "description": "A resource's page (NUI): hears the server's SendNUIMessage, calls its RegisterNUICallback.",
+    "prefix": [
+      "romevi-page",
+      "nui"
+    ],
+    "description": "A resource's page: hears the server's Nui.Send, calls its Nui.OnCallback.",
     "body": [
       "<!DOCTYPE html>",
       "<html>",
@@ -18,16 +21,15 @@
       "    <button id=\"close\">Close</button>",
       "  </main>",
       "  <script>",
-      "    const resource = '${2:my-resource}';",
       "    const panel = document.getElementById('panel');",
-      "    // What the server sends: SendNUIMessage(player, { action = 'open' })",
-      "    window.addEventListener('message', (event) => {",
-      "      if (event.data.action === 'open') panel.hidden = false;",
+      "    // What the server sends: Nui.Send(player, { action = 'open' })",
+      "    Nui.onMessage((data) => {",
+      "      if (data.action === 'open') panel.hidden = false;",
       "    });",
-      "    // What the server hears: RegisterNUICallback('close', function(data, cb) ... end)",
+      "    // What the server hears: Nui.OnCallback('close', function(player, data) ... end)",
       "    document.getElementById('close').addEventListener('click', () => {",
       "      panel.hidden = true;",
-      "      fetch(`https://\\${resource}/close`, { method: 'POST', body: '{}' });",
+      "      Nui.call('close', {});",
       "    });",
       "  </script>",
       "</body>",

@@ -56,7 +56,7 @@ export function blockEnd(tokens: Token[], from: number): number | undefined {
 }
 
 export interface CallContext {
-  /** The function called: `InvokeNative`, `Citizen.InvokeNative`, `task:send`. */
+  /** The function called: `Vehicle.Create`, `task:Send`. */
   callee: string;
   /** The `(` token's index. */
   open: number;
@@ -111,7 +111,7 @@ export function callAt(tokens: Token[], offset: number): CallContext | undefined
   return undefined;
 }
 
-/** The dotted name just before a `(`: `InvokeNative`, `Citizen.InvokeNative`, `task:send`. */
+/** The dotted name just before a `(`: `Vehicle.Create`, `task:Send`. */
 function calleeBefore(tokens: Token[], open: number): string | undefined {
   let k = open - 1;
   const name = tokens[k];

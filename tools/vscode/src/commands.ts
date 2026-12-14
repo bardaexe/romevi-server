@@ -113,17 +113,17 @@ function symbolAt(definitions: Definitions, editor: vscode.TextEditor): string |
     return undefined;
   }
   if (token.kind !== 'name') return undefined;
-  // `Citizen.Wait`, `task:await`: the dotted name when the reference has it.
+  // `Player.Get`, `player:Spawn`: the member when the reference has it.
   const index = tokens.indexOf(token);
   const before = tokens[index - 1];
   const owner = tokens[index - 2];
   if (before && owner && before.value === '.' && owner.kind === 'name') {
-    const dotted = ref.api.functions.find((f) => f.name === `${owner.value}.${value}`);
+    const dotted = ref.entries.find((f) => f.name === `${owner.value}.${value}`);
     if (dotted) return dotted.id;
   }
-  const fn = ref.globals.server.get(value) ?? ref.globals.ingame.get(value) ?? ref.globals.legacy.get(value);
+  const fn = ref.globals.server.get(value) ?? ref.globals.ingame.get(value);
   if (fn) return fn.id;
-  const method = ref.api.functions.find((f) => f.kind === 'method' && f.name.endsWith(`:${value}`));
+  const method = ref.entries.find((f) => f.kind === 'method' && f.name.endsWith(`:${value}`));
   if (method && before?.value === ':') return method.id;
   return ref.native(value)?.id;
 }
@@ -136,7 +136,7 @@ async function openDocs(definitions: Definitions): Promise<void> {
     const ref = definitions.reference;
     type Item = vscode.QuickPickItem & { id: string };
     const items: Item[] = [
-      ...ref.api.functions.map((f) => ({ label: f.name, description: 'function', detail: f.summary, id: f.id })),
+      ...ref.entries.map((f) => ({ label: f.name, description: f.kind === 'table' ? 'class' : f.kind, detail: f.summary, id: f.id })),
       ...ref.api.events.map((e) => ({ label: e.name, description: 'event', detail: e.summary, id: e.id })),
       ...ref.api.commands.map((c) => ({ label: c.name, description: 'command', detail: c.summary, id: c.id })),
       ...ref.api.settings.map((s) => ({ label: s.name, description: 'setting', detail: s.summary, id: s.id })),
@@ -214,6 +214,6 @@ async function regenerate(definitions: Definitions, luals: LuaSetup, output: vsc
   }
   const ref = definitions.reference;
   void vscode.window.showInformationMessage(
-    `ROME VI: definitions regenerated from ${checkout} (protocol ${ref.api.protocol}, ${ref.api.counts.functions ?? 0} functions, ${ref.nativeList.length} natives). "ROME VI: Use Bundled Definitions" goes back.`,
+    `ROME VI: definitions regenerated from ${checkout} (protocol ${ref.api.protocol}, ${ref.api.counts.members ?? 0} members, ${ref.nativeList.length} natives). "ROME VI: Use Bundled Definitions" goes back.`,
   );
 }

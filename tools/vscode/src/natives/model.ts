@@ -29,7 +29,7 @@ export function docsUrl(pattern: string, native: Native | string): string {
 export function nativeMarkdown(native: Native, urlPattern: string, options: { examples?: boolean } = {}): string {
   const parts: string[] = [];
   parts.push('```lua\n' + signature(native) + '\n```');
-  const names = [native.pascal_name, ...native.aliases].filter((n): n is string => !!n && n !== native.name);
+  const names = native.aliases.filter((n) => n !== native.name);
   parts.push(
     [
       `**${native.namespace}** \`${native.hash}\``,

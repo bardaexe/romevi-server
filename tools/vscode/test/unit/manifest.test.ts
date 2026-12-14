@@ -23,44 +23,53 @@ test('the shipped examples have no problems', () => {
 
 test('parses calls, lists, chained calls and parentheses', () => {
   const text = [
-    "fx_version 'cerulean'",
-    "server_scripts { 'a.lua', \"b.lua\", -- a comment",
+    "description 'x'",
+    "scripts { 'a.lua', \"b.lua\", -- a comment",
     "}",
-    "client_script('c.lua')",
+    "script('c.lua')",
     "data_file 'DLC_ITYP_REQUEST' 'stream/x.ytyp'",
     "ui_page [[ui/index.html]]",
   ].join('\n');
   const parsed = parseManifest(text);
-  assert.deepEqual(parsed.calls.map((c) => c.key), ['fx_version', 'server_scripts', 'client_script', 'data_file', 'ui_page']);
+  assert.deepEqual(parsed.calls.map((c) => c.key), ['description', 'scripts', 'script', 'data_file', 'ui_page']);
   const lists = manifestLists(parsed);
-  assert.deepEqual(lists.server_scripts, ['a.lua', 'b.lua']);
-  assert.deepEqual(lists.client_scripts, ['c.lua']);
+  assert.deepEqual(lists.scripts, ['a.lua', 'b.lua', 'c.lua']);
   assert.equal(lists.ui_page, 'ui/index.html');
   assert.equal(parsed.calls[3]!.values.length, 2);
-  assert.equal(scriptKind(lists, 'c.lua', false), 'legacy');
+  assert.equal(scriptKind(lists, 'c.lua', false), 'server');
   assert.equal(scriptKind(lists, 'A.lua', true), 'server');
   assert.equal(scriptKind(lists, 'other.lua', false), 'other');
 });
 
-test('an unknown key is a warning, with a near key suggested', () => {
-  const text = "server_scirpt 'server.lua'\nfoo 'x'";
+test('an unknown key is an error, with a near key suggested', () => {
+  const text = "scirpts { 'server.lua' }\nfoo 'x'";
   const findings = check(text);
   assert.equal(findings.length, 2);
-  assert.match(findings[0]!.message, /unknown key `server_scirpt` \(did you mean `server_script`\?\); ignored/);
-  assert.equal(covered(text, findings[0]!), 'server_scirpt');
-  assert.match(findings[1]!.message, /^unknown key `foo`; ignored$/);
-  assert.equal(findings[0]!.severity, 'warning');
+  assert.equal(findings[0]!.message, "unknown key 'scirpts' (did you mean 'scripts'?)");
+  assert.equal(covered(text, findings[0]!), 'scirpts');
+  assert.equal(findings[1]!.message, "unknown key 'foo'");
+  assert.equal(findings[0]!.severity, 'error');
 });
 
-test('a FiveM key ignored with a note says why; a quiet one says nothing', () => {
-  const findings = check("fx_version 'cerulean'\nexports { 'x' }\nloadscreen 'index.html'");
-  assert.equal(findings.length, 2);
-  assert.match(findings[0]!.message, /`exports` is ignored: exports are registered from scripts with `exports\('name', function\)`/);
-  assert.match(findings[1]!.message, /`loadscreen` is ignored: ROME VI has no loading-screen pages/);
+test('keys that are no more say what to write instead', () => {
+  const findings = check("server_scripts { 'a.lua' }\nshared_script 'b.lua'\nclient_script 'c.lua'\nlegacy_client_scripts 'yes'\nfx_version 'cerulean'");
+  assert.deepEqual(findings.map((f) => f.message), [
+    "'server_scripts' is now 'scripts'",
+    "'shared_script' is gone: list those scripts first in 'scripts'",
+    "'client_script' is gone: a resource's scripts run on the server, and what runs in players' games is an in-game function",
+    "'legacy_client_scripts' is gone: a resource's scripts run on the server, and what runs in players' games is an in-game function",
+    "unknown key 'fx_version'",
+  ]);
+});
+
+test('description, author and version take one quoted text', () => {
+  assert.deepEqual(check("description 'a'\nauthor 'b'\nversion '1.0'"), []);
+  assert.match(check('version(2)')[0]!.message, /takes one quoted text, not a number/);
+  assert.match(check("author { 'a', 'b' }")[0]!.message, /takes one quoted text, not a table/);
 });
 
 test('files listed that do not exist are errors; another case is a warning', () => {
-  const text = "server_scripts { 'server.lua', 'missing.lua', 'Shared.lua' }";
+  const text = "scripts { 'server.lua', 'missing.lua', 'Shared.lua' }";
   const findings = check(text, ['server.lua', 'shared.lua']);
   assert.equal(findings.length, 2);
   assert.equal(covered(text, findings[0]!), "'missing.lua'");
@@ -68,15 +77,6 @@ test('files listed that do not exist are errors; another case is a warning', () 
   assert.equal(findings[0]!.severity, 'error');
   assert.match(findings[1]!.message, /but the file is shared.lua/);
   assert.equal(findings[1]!.severity, 'warning');
-});
-
-test('client_scripts without legacy_client_scripts is refused; with it, it is not', () => {
-  const without = check("server_script 'server.lua'\nclient_script 'client.lua'", ['server.lua', 'client.lua']);
-  assert.equal(without.length, 1);
-  assert.match(without[0]!.message, /add `legacy_client_scripts 'yes'`/);
-  assert.equal(without[0]!.severity, 'error');
-  assert.deepEqual(check("legacy_client_scripts 'yes'\nclient_script 'client.lua'", ['client.lua']), []);
-  assert.match(check("legacy_client_scripts 'maybe'")[0]!.message, /takes 'yes' or 'no'/);
 });
 
 test('ui_sites: https host names only, no addresses or local names, at most 32', () => {
@@ -108,13 +108,12 @@ test('page files: patterns need a page and must match; the page must exist', () 
 });
 
 test('paths and names follow the server rules', () => {
-  assert.match(check("server_script '@other/x.lua'")[0]!.message, /names another resource's file/);
-  assert.match(check("server_script '../x.lua'")[0]!.message, /uses `.` or `..`/);
-  assert.match(check("server_script 'x.js'")[0]!.message, /is not a .lua, .json or .txt file/);
+  assert.match(check("script '@other/x.lua'")[0]!.message, /names another resource's file/);
+  assert.match(check("script '../x.lua'")[0]!.message, /uses `.` or `..`/);
+  assert.match(check("script 'x.js'")[0]!.message, /is not a .lua, .json or .txt file/);
   assert.match(check("dependency 'Base'")[0]!.message, /has capital letters/);
-  assert.equal(check("dependency '/server:5848'")[0]!.severity, 'information');
-  assert.match(check("server_script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
-  assert.match(check("server_script 'a.lua'\nshared_script 'a.lua'", ['a.lua'])[0]!.message, /is a server script and also listed/);
+  assert.match(check("script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
+  assert.match(check("script 'a.lua'\nfile 'a.lua'", ['a.lua'])[0]!.message, /is a script and also listed in `files`/);
 });
 
 test('a resource folder on disk is listed as the server lists it', () => {

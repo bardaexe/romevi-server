@@ -1,7 +1,7 @@
 // docs/api/romevi-api.json, as the extension reads it. The schema is
 // docs/api/romevi-api.schema.json; only the fields the extension uses are typed here.
 
-export type Side = 'server' | 'ingame' | 'legacy';
+export type Side = 'server' | 'ingame';
 
 export interface Param {
   name: string;
@@ -16,6 +16,11 @@ export interface Example {
   lua: string;
 }
 
+/**
+ * A name scripts use, as the extension shows it: a class or group (`Player`), one of its
+ * functions or hooks (`Player.Get`), a method (`Player:Spawn`) or a Lua global ROME VI defines
+ * (`print`). Built from the classes and globals of the reference.
+ */
 export interface ApiFunction {
   id: string;
   name: string;
@@ -86,7 +91,7 @@ export interface ManifestKey {
   id: string;
   name: string;
   aliases: string[];
-  status: 'read' | 'ignored' | 'ignored-with-note';
+  status: 'read';
   summary: string;
   description: string;
   takes: string;
@@ -118,7 +123,6 @@ export interface ApiEvent {
   source: string;
   args: Param[];
   fields: { name: string; type: string; optional: boolean; doc: string }[];
-  cancellable: boolean;
   since: string | null;
   see: string[];
 }
@@ -127,12 +131,13 @@ export interface Native {
   id: string;
   name: string;
   namespace: string;
+  /** `Native.<domain>.<name>`. */
+  domain: string;
   hash: string;
   params: { name: string; type: string }[];
   returns: string;
   confidence: string;
   aliases: string[];
-  pascal_name: string | null;
   refused: 'crash' | 'unnamed' | null;
   fully_documented: boolean;
   docs_page: string;
@@ -170,8 +175,37 @@ export interface ApiClass {
   properties: { id: string; name: string; type: string; sides: ('server' | 'ingame')[]; summary: string }[];
   functions: ApiMember[];
   methods: ApiMember[];
-  hooks: { id: string; name: string; sides: ('server' | 'ingame')[]; params: Param[]; args: Param[]; asks: boolean; summary: string }[];
+  hooks: {
+    id: string;
+    name: string;
+    sides: ('server' | 'ingame')[];
+    params: Param[];
+    args: Param[];
+    asks: boolean;
+    summary: string;
+    description: string;
+    see: string[];
+    examples: Example[];
+    defined_in: string;
+  }[];
+  see: string[];
   examples: Example[];
+  defined_in: string;
+}
+
+/** One of Lua's own names whose behaviour ROME VI defines (`print`, `require`). */
+export interface ApiGlobal {
+  id: string;
+  name: string;
+  sides: ('server' | 'ingame')[];
+  summary: string;
+  description: string;
+  params: Param[];
+  returns: { type: string; name?: string; doc: string }[];
+  since: string | null;
+  see: string[];
+  examples: Example[];
+  defined_in: string;
 }
 
 export interface Api {
@@ -182,10 +216,8 @@ export interface Api {
   counts: Record<string, number>;
   /** The API's classes and groups. */
   classes: ApiClass[];
-  /** The old API's globals, until it is deleted. */
-  functions: ApiFunction[];
-  /** The old API's types of value, until it is deleted. */
-  old_classes: { id: string; name: string; sides: Side[]; summary: string; description: string }[];
+  /** Lua's own names whose behaviour ROME VI defines. */
+  globals: ApiGlobal[];
   events: ApiEvent[];
   commands: ApiCommand[];
   settings: ApiSetting[];
@@ -213,14 +245,15 @@ export class Reference {
   readonly cfgCommands = new Map<string, ApiCommand>();
   readonly commands = new Map<string, ApiCommand>();
   readonly settings = new Map<string, ApiSetting>();
-  /** Natives by every name they answer to: name, aliases, FiveM's spelling. */
+  /** Natives by every name they answer to: name and aliases. */
   readonly natives = new Map<string, Native>();
-  /** Globals by side, by name (`Citizen.Wait` included). */
+  /** The global names scripts have, by side: classes, groups and Lua globals ROME VI defines. */
   readonly globals: Record<Side, Map<string, ApiFunction>> = {
     server: new Map(),
     ingame: new Map(),
-    legacy: new Map(),
   };
+  /** Every name of the API, members included (`Player.Get`, `Player:Spawn`). */
+  readonly entries: ApiFunction[] = [];
   readonly events = new Map<string, ApiEvent>();
   /** Every native once, in the order of the table. */
   readonly nativeList: Native[];
@@ -252,21 +285,11 @@ export class Reference {
     }
     for (const native of this.nativeList) {
       for (const alias of native.aliases) if (!this.natives.has(alias)) this.natives.set(alias, native);
-      if (native.pascal_name && !this.natives.has(native.pascal_name)) this.natives.set(native.pascal_name, native);
     }
-    for (const fn of api.functions) {
-      if (fn.kind === 'method') continue;
-      const side = sideOfId(fn.id);
-      if (side) {
-        this.globals[side].set(fn.name, fn);
-      } else {
-        for (const s of fn.sides) if (!this.globals[s].has(fn.name)) this.globals[s].set(fn.name, fn);
-      }
-    }
-    // A side-specific entry (ref:ingame/..., ref:legacy/...) wins over the shared one.
-    for (const fn of api.functions) {
-      const side = sideOfId(fn.id);
-      if (side && fn.kind !== 'method') this.globals[side].set(fn.name, fn);
+    for (const entry of entriesOf(api)) {
+      this.entries.push(entry);
+      const global = entry.kind !== 'method' && !entry.name.includes('.');
+      if (global) for (const side of entry.sides) if (!this.globals[side].has(entry.name)) this.globals[side].set(entry.name, entry);
     }
     for (const event of api.events) this.events.set(event.name, event);
   }
@@ -283,10 +306,43 @@ export class Reference {
   }
 }
 
-function sideOfId(id: string): Side | undefined {
-  if (id.startsWith('ref:ingame/')) return 'ingame';
-  if (id.startsWith('ref:legacy/')) return 'legacy';
-  return undefined;
+/** The classes (those scripts find by name), their members, and the Lua globals, as entries. */
+function entriesOf(api: Api): ApiFunction[] {
+  const entries: ApiFunction[] = [];
+  const base = { overloads: [], type: null, since: null };
+  for (const c of api.classes) {
+    if (c.global) {
+      entries.push({
+        ...base,
+        id: c.id,
+        name: c.name,
+        kind: c.call ? 'callable' : 'table',
+        sides: c.sides,
+        summary: c.summary,
+        description: c.description,
+        params: c.call?.params ?? [],
+        returns: c.call?.returns ?? [],
+        see: c.see,
+        examples: c.examples,
+        defined_in: c.defined_in,
+      });
+    }
+    for (const m of c.functions) entries.push({ ...base, ...m, name: `${c.name}.${m.name}`, kind: 'function' });
+    for (const m of c.methods) entries.push({ ...base, ...m, name: `${c.name}:${m.name}`, kind: 'method' });
+    for (const h of c.hooks) {
+      const handler = { name: 'fn', type: 'function', optional: false, variadic: false, doc: 'The handler.' };
+      entries.push({
+        ...base,
+        ...h,
+        name: `${c.name}.${h.name}`,
+        kind: 'function',
+        params: [...h.params, handler],
+        returns: [{ type: 'Handler', doc: '' }],
+      });
+    }
+  }
+  for (const g of api.globals) entries.push({ ...base, ...g, kind: 'function' });
+  return entries;
 }
 
 export function parseApi(text: string): Reference {

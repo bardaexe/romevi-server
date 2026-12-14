@@ -2,7 +2,7 @@
 // resource/ui.rs write them, with the same words. Kept in step by tests on the shipped
 // examples and by reading those files when they change.
 
-/** Script and data paths: what `server_scripts`, `client_scripts`, `shared_scripts` take. */
+/** Script and data paths: what `scripts` and (without a page) `files` take. */
 const SCRIPT_EXTENSIONS = ['.lua', '.json', '.txt'];
 
 function deviceName(part: string): boolean {

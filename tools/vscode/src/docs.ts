@@ -106,12 +106,9 @@ export function settingMarkdown(setting: ApiSetting, urls: DocUrls): string {
 }
 
 export function manifestKeyMarkdown(key: ManifestKey, urls: DocUrls): string {
-  const status =
-    key.status === 'read' ? '' : key.status === 'ignored' ? 'A FiveM key: ignored here.' : 'A FiveM key: ignored, with a warning.';
   const parts = [`**${key.name}**${key.aliases.length ? ` (also \`${key.aliases.join('`, `')}\`)` : ''}`, links(key.summary, urls)];
   if (key.description) parts.push(links(key.description, urls));
-  const facts = [`Takes: ${key.takes}`, status].filter(Boolean);
-  parts.push(facts.join(' · '));
+  parts.push(`Takes: ${key.takes}`);
   if (key.example) parts.push('```lua\n' + text(key.example) + '\n```');
   const more = [see(key.see, urls), `[Reference](${referenceUrl(urls, key.id)})`].filter(Boolean).join(' · ');
   parts.push(more);

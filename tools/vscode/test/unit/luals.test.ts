@@ -17,17 +17,13 @@ test('LuaLS finds no undefined globals in the examples, natives in in-game bodie
     const lib = path.join(work, 'library');
     fs.mkdirSync(lib);
     const sources: Record<string, string> = {};
-    for (const f of ['server.lua', 'ingame.lua', 'legacy.lua', 'natives.lua']) sources[f] = fs.readFileSync(path.join(EXT, 'data', 'api', 'lua', f), 'utf8');
+    for (const f of ['server.lua', 'ingame.lua', 'natives.lua']) sources[f] = fs.readFileSync(path.join(EXT, 'data', 'api', 'lua', f), 'utf8');
     for (const f of buildLibrary(sources, { nativeUrl: 'https://x/{name}' })) fs.writeFileSync(path.join(lib, f.name), f.text);
     const ws = path.join(work, 'ws');
     fs.cpSync(EXAMPLES, ws, { recursive: true });
-    // A legacy resource too.
-    fs.mkdirSync(path.join(ws, 'legacy'));
-    fs.writeFileSync(path.join(ws, 'legacy', 'manifest.lua'), "legacy_client_scripts 'yes'\nclient_script 'client.lua'\n");
-    fs.writeFileSync(path.join(ws, 'legacy', 'client.lua'), "local ped = PlayerPedId()\nprint(GetEntityHealth(ped))\nExecuteCommand('x')\n");
     // And a probe: a native called directly in a server script is undefined there.
     fs.mkdirSync(path.join(ws, 'probe'));
-    fs.writeFileSync(path.join(ws, 'probe', 'manifest.lua'), "server_script 'probe.lua'\n");
+    fs.writeFileSync(path.join(ws, 'probe', 'manifest.lua'), "scripts { 'probe.lua' }\n");
     fs.writeFileSync(path.join(ws, 'probe', 'probe.lua'), 'local x = PLAYER_PED_ID()\nprint(x)\n');
     const config = path.join(work, 'luarc.json');
     fs.writeFileSync(config, JSON.stringify({

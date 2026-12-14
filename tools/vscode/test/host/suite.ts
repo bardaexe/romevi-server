@@ -35,7 +35,7 @@ const tests: [string, () => Promise<void>][] = [
     const found = await until('manifest diagnostics', () => (diagnostics(doc).length >= 2 ? diagnostics(doc) : undefined));
     const messages = found.map((d) => d.message).join('\n');
     assert.match(messages, /missing\.lua, which does not exist/);
-    assert.match(messages, /legacy_client_scripts 'yes'/);
+    assert.match(messages, /'client_script' is gone/);
   }],
   ['the examples\' manifests have no problems', async () => {
     const doc = await open('resources/[examples]/hud-demo/manifest.lua');
@@ -73,27 +73,13 @@ const tests: [string, () => Promise<void>][] = [
     const found = await until('cfg diagnostics', () => (diagnostics(reopened).length ? diagnostics(reopened) : undefined));
     assert.match(found[0]!.message, /population_crowd must be 0 to 1.5/);
   }],
-  ['native names complete inside InvokeNative strings, and hover', async () => {
-    const doc = await vscode.workspace.openTextDocument({ language: 'lua', content: "InvokeNative(player, 'GET_ENTITY_HEA')" });
-    await vscode.window.showTextDocument(doc);
-    const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', doc.uri, new vscode.Position(0, 35));
-    const labels = list.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
-    assert.ok(labels.includes('GET_ENTITY_HEALTH'));
-    const doc2 = await vscode.workspace.openTextDocument({ language: 'lua', content: "InvokeNative(player, 'GET_ENTITY_HEALTH', ped)" });
-    const hover = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', doc2.uri, new vscode.Position(0, 25));
-    const text = hover.flatMap((h) => h.contents.map((c) => (typeof c === 'string' ? c : c.value))).join('\n');
-    assert.match(text, /GET_ENTITY_HEALTH\(entity: Entity\): int/);
-    assert.match(text, /portal\.romevi\.net\/docs\/natives\/GET_ENTITY_HEALTH/);
-    const help = await vscode.commands.executeCommand<vscode.SignatureHelp>('vscode.executeSignatureHelpProvider', doc2.uri, new vscode.Position(0, 44));
-    assert.match(help.signatures[0]!.label, /entity: Entity/);
-  }],
-  ['in-game function bodies complete the game\'s globals and natives', async () => {
-    const doc = await vscode.workspace.openTextDocument({ language: 'lua', content: 'local F = InGameFunction(function()\n  PLAYER_PE\nend)' });
-    const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', doc.uri, new vscode.Position(1, 11));
+  ['in-game function bodies complete the game\'s globals', async () => {
+    const doc = await vscode.workspace.openTextDocument({ language: 'lua', content: 'local F = InGameFunction(function()\n  Se\nend)' });
+    const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', doc.uri, new vscode.Position(1, 4));
     const labels = new Set(list.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label)));
-    assert.ok(labels.has('PLAYER_PED_ID'));
-    assert.ok(labels.has('Report'));
-    assert.ok(!labels.has('SpawnPlayer'));
+    assert.ok(labels.has('Server'));
+    assert.ok(labels.has('Native'));
+    assert.ok(!labels.has('Command'));
   }],
 ];
 

@@ -14,7 +14,6 @@ const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/manif
 
 /** The snippet a key is inserted with. */
 function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {
-  if (name === 'legacy_client_scripts') return new vscode.SnippetString(`${name} '\${1|yes,no|}'`);
   if (key.takes === 'list' && name.endsWith('s')) return new vscode.SnippetString(`${name} {\n\t'$1',\n}`);
   if (key.takes === 'list' || key.takes === 'string') return new vscode.SnippetString(`${name} '$1'`);
   return new vscode.SnippetString(`${name} '$1'`);
@@ -22,12 +21,8 @@ function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {
 
 /** Which files a list's entries are, for completing them. */
 const FILE_LISTS: Record<string, (file: string) => boolean> = {
-  server_scripts: (f) => f.endsWith('.lua'),
-  server_script: (f) => f.endsWith('.lua'),
-  client_scripts: (f) => f.endsWith('.lua'),
-  client_script: (f) => f.endsWith('.lua'),
-  shared_scripts: (f) => f.endsWith('.lua'),
-  shared_script: (f) => f.endsWith('.lua'),
+  scripts: (f) => f.endsWith('.lua'),
+  script: (f) => f.endsWith('.lua'),
   files: () => true,
   file: () => true,
   ui_page: (f) => /\.html?$/i.test(f),
@@ -150,13 +145,12 @@ export class ManifestFeatures implements vscode.Disposable {
         if (seen.has(name)) continue;
         seen.add(name);
         const item = new vscode.CompletionItem(
-          { label: name, description: key.status === 'read' ? key.summary : key.status === 'ignored' ? 'FiveM key: ignored' : 'FiveM key: ignored with a warning' },
+          { label: name, description: key.summary },
           vscode.CompletionItemKind.Property,
         );
         item.insertText = keySnippet(key, name);
         item.documentation = markdown(manifestKeyMarkdown(key, docUrls()));
-        item.sortText = `${key.status === 'read' ? '0' : key.status === 'ignored' ? '1' : '2'}${name}`;
-        if (key.status === 'ignored-with-note') item.tags = [vscode.CompletionItemTag.Deprecated];
+        item.sortText = `0${name}`;
         if (word) item.range = word;
         items.push(item);
       }

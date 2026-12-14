@@ -130,7 +130,7 @@ export class LuaSetup {
     if (this.context.workspaceState.get<boolean>('romevi.luals.notHere') && !force) return;
     const yes = 'Set up';
     const answer = await vscode.window.showInformationMessage(
-      'Set up Lua IntelliSense for ROME VI in this workspace? Server scripts get the server\'s globals, in-game function bodies and legacy client scripts get the game\'s and its natives. It writes Lua.workspace.library and Lua.runtime.plugin to the workspace settings; LuaLS asks once to trust the plugin.',
+      'Set up Lua IntelliSense for ROME VI in this workspace? Server scripts get the server\'s globals, in-game function bodies get the game\'s. It writes Lua.workspace.library and Lua.runtime.plugin to the workspace settings; LuaLS asks once to trust the plugin.',
       yes,
       'Not in this workspace',
     );
