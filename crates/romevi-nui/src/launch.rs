@@ -11,7 +11,8 @@
 //!   clipboard, no desktop or display changes, no other process's windows; it ends with
 //!   the game (the job closes with the game's handle to it).
 //! - **Mitigations**: no extension points (no DLL that Windows would inject), no DLL from the
-//!   network or written by a low process, heap corruption ends the process.
+//!   network or written by a low process, heap corruption ends the process. Strict handle
+//!   checks are off (`MITIGATIONS` says why).
 //!
 //! Its only links to the game are two pipes and the picture's memory, handed to it at start
 //! and nothing else (the handle list): no socket, no name another program could open.
@@ -465,7 +466,15 @@ const CHILD_PROCESS_POLICY: usize = 0x0002_000E;
 const NO_CHILD: u32 = 0x01;
 /// Heap corruption ends it, ASLR bottom-up, no extension points (AppInit DLLs, hooks), no
 /// image from the network or written by a low process.
-const MITIGATIONS: u64 = (1 << 12) | (1 << 16) | (1 << 32) | (1 << 52) | (1 << 56);
+///
+/// And strict handle checks off (`STRICT_HANDLE_CHECKS_ALWAYS_OFF`, 2 << 24), which an
+/// AppContainer otherwise has on: with them, any use of a closed handle ends the process
+/// (0xc0000008), and the graphics driver the engine draws through uses one at times while it
+/// sets up OpenGL (the NVIDIA driver's own thread, waiting on and setting an event it closed:
+/// seen in the debugger, and in nearly half the starts when hosts start together). Off,
+/// such a call fails, as it does in every other program, and the page goes on. What else holds
+/// the host is unchanged.
+const MITIGATIONS: u64 = (1 << 12) | (1 << 16) | (2 << 24) | (1 << 32) | (1 << 52) | (1 << 56);
 
 /// The attribute list of a start, and what its entries point to (kept alive with it).
 struct Attributes {

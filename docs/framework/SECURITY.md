@@ -266,7 +266,10 @@ The program itself is held by Windows (`romevi-nui/src/launch.rs`):
   clipboard, no changes to the desktop or the display, no other process's windows; it
   ends with the game;
 - **mitigations**: no extension points (DLLs Windows would inject), no image loaded from
-  the network or written by a low process, heap corruption ends it.
+  the network or written by a low process, heap corruption ends it. Strict handle checks,
+  which an AppContainer has on by default, are turned off: the graphics driver uses a handle
+  it closed at times while it sets up OpenGL (seen with NVIDIA's), which with them on ends
+  the program (`0xc0000008`) and with them off is a failed call, as in any other program.
 
 Its only links to the game are two anonymous pipes and the picture's memory (unnamed),
 handed to it when it starts and to nothing else (not even the game's standard handles; the
