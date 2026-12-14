@@ -126,6 +126,38 @@ function Json.Encode(value) end
 ---@return any
 function Json.Decode(text) end
 
+---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
+---
+---A native is one of the game's script functions, called by the game's name for it in one of 58
+---domains: `Native.Ped.SET_PED_ARMOUR`, `Native.Entity.GET_ENTITY_COORDS`. A domain is one of the
+---game's namespaces, its first letter upper case and the rest lower case. Only a native's one
+---current name can be called; a wrong name raises an error that names the closest one, or the
+---domain the native is in.
+---
+---Inside an in-game function `Native.<Domain>.<NAME>(...)` runs in that game, in the frame, and
+---returns the result. On the server the global `Native` has only `Native.Out`: a native runs in one
+---player's game, so it hangs off the player, as `player.Native.<Domain>.<NAME>(...)`.
+---
+---Arguments are checked against the native's signature before anything runs or is sent: a wrong
+---count or type raises. A number or a boolean is given as itself; a hash as the number or the name
+---it is the hash of; a model key as the number or the model's name; a position as a `Vector3`. For
+---an entity, give a handle a native of the same game returned, or an API object: a `Vehicle`, `Ped`,
+---`Object` or `Pickup` is that game's entity for the shared one, and a `Player` is that player's ped
+---in that game. A native returns numbers, booleans, a `Vector3` for a position, and a handle for an
+---entity: the game's own value for it, which means something only in that game while the entity
+---lives, and which can be given back to that game's natives.
+---@class Native
+Native = {}
+
+---Room for a native to write into, given in place of a parameter it fills.
+---
+---What the native wrote comes back after its own result, in the order of the parameters. `kind` is
+---`'int'` (the default), `'float'`, `'bool'`, `'vector3'`, `'entity'` (a handle comes back), or a
+---number of 8-byte cells from 1 to 32 (a list of whole numbers comes back).
+---@param kind? 'int'|'float'|'bool'|'vector3'|'entity'|integer What the native writes; 'int' when left out.
+---@return romevi.native.Out
+function Native.Out(kind) end
+
 ---Asks the server's ACE lists.
 ---
 ---The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
@@ -138,6 +170,24 @@ Permission = {}
 ---@param object string What is asked for: `command.kick`.
 ---@return boolean
 function Permission.IsAllowed(principal, object) end
+
+---A player in the server.
+---
+---There is one `Player` object for each player while they are in the server: the same object every
+---time, so it can be compared with `==` and used as a table key.
+---@class Player
+---@field Id integer The player's number in this server, from 1; another player may get it after they leave.
+---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
+local Player_methods = {}
+
+---A player in the server.
+---@class romevi.class.Player
+Player = {}
+
+---The player who has this number, or nil when nobody in the server has it.
+---@param id integer The player's number.
+---@return Player?
+function Player.Get(id) end
 
 ---A value that arrives later.
 ---

@@ -859,6 +859,21 @@ impl Runtime {
     }
 
     pub(crate) fn record(&mut self, error: String) {
+        if let Some(at) = error.find(crate::failure::QUIET) {
+            // A thread that waited on a player who left: one line in the debug log (1.8).
+            let resource = error.split('/').next().unwrap_or_default().to_owned();
+            let message = error[at + crate::failure::QUIET.len()..]
+                .lines()
+                .next()
+                .unwrap_or_default();
+            if self.stopped_outgoing.len() < 256 {
+                self.stopped_outgoing.push(Outbound::Debug {
+                    resource,
+                    message: format!("a waiting thread ended: {message}"),
+                });
+            }
+            return;
+        }
         if self.errors.len() == 64 {
             self.errors.pop_front();
         }

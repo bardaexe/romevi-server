@@ -374,11 +374,12 @@
     },
     "native": {
       "type": "object",
-      "required": ["id", "name", "namespace", "hash", "params", "returns", "confidence", "aliases", "pascal_name", "refused", "fully_documented", "docs_page", "examples"],
+      "required": ["id", "name", "namespace", "domain", "hash", "params", "returns", "confidence", "aliases", "pascal_name", "refused", "fully_documented", "docs_page", "examples"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
         "namespace": { "type": "string" },
+        "domain": { "type": "string", "pattern": "^[A-Z][a-z0-9]*$" },
         "hash": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
         "params": {
           "type": "array",

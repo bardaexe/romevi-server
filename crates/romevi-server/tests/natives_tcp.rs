@@ -22,7 +22,13 @@ struct Fixture {
 
 impl Fixture {
     fn start() -> Self {
-        let root = std::env::temp_dir().join(format!("romevi-natives-tcp-{}", std::process::id()));
+        // One folder per fixture: the tests of this file run at the same time.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "romevi-natives-tcp-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
         std::fs::write(game.join("manifest.lua"), "server_script 'server.lua'").unwrap();
@@ -41,6 +47,16 @@ impl Fixture {
                     InvokeNative(player, 'SET_ENTITY_HEADING', ped, ok and 1 or (why:find('no such native') and 2 or 3))
                 end)
             end, true)
+            -- The scripting API: natives hang off the player.
+            Command.Register('modern', function(_, args)
+                local player = Player.Get(tonumber(args[1]))
+                player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)
+                local health = player.Native.Await.Entity.GET_ENTITY_HEALTH(player)
+                local ped = player.Native.Await.Player.PLAYER_PED_ID()
+                player.Native.Entity.SET_ENTITY_HEALTH(ped, health + 1, nil, false, false)
+                local ok, why = pcall(player.Native.Await.Entity.GET_ENTITY_HEALTH, ped)
+                player.Native.Entity.SET_ENTITY_HEALTH(player, why:find('gone') and 7 or 8, nil, false, false)
+            end, { restricted = true })
             RegisterCommand('burst', function(_, args)
                 for i = 1, 300 do
                     InvokeNative(tonumber(args[1]), 'SET_ENTITY_HEADING', nil, i)
@@ -219,4 +235,58 @@ fn a_server_script_runs_natives_in_one_players_game_and_reads_their_results() {
     }
     assert_eq!(headings, (1..=300).map(f64::from).collect::<Vec<_>>());
     assert!(no_packets(&heard_a));
+}
+
+#[test]
+fn the_scripting_api_sends_natives_from_the_player_and_awaits_their_results() {
+    let mut fixture = Fixture::start();
+    let mut a = Connection::join(fixture.address, "alice", "").unwrap();
+    let heard_a = a.listen().unwrap();
+    let table = romevi_session::natives::table();
+    let hash = |name: &str| format!("0x{:016X}", table.find(name).unwrap().hash);
+    let me = a.player_id.get();
+
+    writeln!(fixture.console, "modern {me}").unwrap();
+    // Sent and forgotten, then one awaited: the player stands for their ped in their game.
+    let asked = packets(&heard_a);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    let (id, name, args) = native(&asked[0]);
+    assert!(id == 0 && name == hash("CLEAR_PED_BLOOD_DAMAGE"));
+    assert_eq!(args, [json!({ "player": me })]);
+    let (id, name, args) = native(&asked[1]);
+    assert!(id != 0 && name == hash("GET_ENTITY_HEALTH"));
+    assert_eq!(args, [json!({ "player": me })]);
+    a.push(&ToServer::NativeResult {
+        id,
+        error: None,
+        results: vec![json!(150)],
+    })
+    .unwrap();
+    let asked = packets(&heard_a);
+    let (id, name, _) = native(&asked[0]);
+    assert!(id != 0 && name == hash("PLAYER_PED_ID"));
+    a.push(&ToServer::NativeResult {
+        id,
+        error: None,
+        results: vec![json!(PED)],
+    })
+    .unwrap();
+    // The handle goes back to the game it came from; then the game refuses one call.
+    let asked = packets(&heard_a);
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    let (id, name, args) = native(&asked[0]);
+    assert!(id == 0 && name == hash("SET_ENTITY_HEALTH"));
+    assert_eq!(args[..2], [json!(PED), json!(151)]);
+    let (id, _, _) = native(&asked[1]);
+    a.push(&ToServer::NativeResult {
+        id,
+        error: Some("the entity is gone".into()),
+        results: vec![],
+    })
+    .unwrap();
+    let asked = packets(&heard_a);
+    assert_eq!(
+        native(&asked[0]).2[..2],
+        [json!({ "player": me }), json!(7)]
+    );
 }

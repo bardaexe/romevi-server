@@ -173,8 +173,11 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             lua.set_named_registry_value(INWARD, inward)
         })?,
     )?;
+    p.set("quiet", crate::failure::QUIET)?;
     threads(resource, &p)?;
     server(resource, &p, &context)?;
+    crate::natives::primitives(resource, &p, context.name)?;
+    crate::ingame::server::primitives(resource, &p, context.name)?;
     crate::exports::primitives(
         &p,
         lua,
@@ -499,7 +502,12 @@ pub(crate) fn exec(resource: &Resource, bytes: &[u8], name: &str) -> mlua::Resul
 
 /// Run the handlers of hook `id` in one resource with `args`. Whether one refused (a hook that
 /// asks), and the errors to log.
-fn fire_hook(resource: &Resource, owner: &str, id: &str, args: MultiValue) -> (bool, Vec<String>) {
+pub(crate) fn fire_hook(
+    resource: &Resource,
+    owner: &str,
+    id: &str,
+    args: MultiValue,
+) -> (bool, Vec<String>) {
     let mut errors = Vec::new();
     match fire_in(resource, owner, id, args, &mut errors) {
         Ok(refused) => (refused, errors),

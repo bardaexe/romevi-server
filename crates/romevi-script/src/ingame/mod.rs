@@ -45,6 +45,11 @@ pub const BUILT_IN: [&str; 3] = [PRELOAD, KEY_MAPPING, CONTROLS];
 /// sends the resource's definitions to that game again, and the run, once.
 pub const LOST: &str = "the game does not have this in-game function";
 
+/// Set in the id of a run of the scripting API's `fn:Run` and `fn:RunForAll`: the game hands
+/// the function its arguments, and takes its results and reports, as the scripting API has
+/// them (vectors, handles; 5.4). The packets stay as they were.
+pub const MODERN: u64 = 1 << 62;
+
 /// Ids of runs, and of runs for everyone; never 0.
 static NEXT: AtomicU64 = AtomicU64::new(1);
 

@@ -81,7 +81,14 @@ thread_local! {
 /// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
 pub unsafe fn tick(image: &Image) {
     IMAGE.set(image);
-    let frame = crate::ingame::frame();
+    let mut frame = crate::ingame::frame();
+    // The API objects a run is given are this game's handles for them.
+    for packet in &mut frame.packets {
+        if let romevi_session::packet::ToClient::Run { args, .. } = packet {
+            // SAFETY: the caller's promise for the thread and scope.
+            unsafe { crate::natives::arrive(image, args) };
+        }
+    }
     let functions = FUNCTIONS.with(|functions| match functions.try_borrow_mut() {
         Ok(mut functions) => {
             if frame.reset {

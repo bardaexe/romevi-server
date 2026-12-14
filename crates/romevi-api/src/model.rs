@@ -390,6 +390,9 @@ pub struct Native {
     pub id: String,
     pub name: String,
     pub namespace: String,
+    /// The scripting API's domain: `Native.<domain>.<name>` (the namespace, its first letter
+    /// upper case and the rest lower case).
+    pub domain: String,
     /// `0x` and 16 hex digits.
     pub hash: String,
     pub params: Vec<NativeParam>,

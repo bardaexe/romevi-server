@@ -1,0 +1,19 @@
+[[class]]
+name = "Player"
+kind = "class"
+summary = "A player in the server."
+description = """
+There is one `Player` object for each player while they are in the server: the same object every
+time, so it can be compared with `==` and used as a table key.
+"""
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The player's number in this server, from 1; another player may get it after they leave."
+
+[[class.function]]
+name = "Get"
+summary = "The player who has this number, or nil when nobody in the server has it."
+params = [{ name = "id", type = "integer", doc = "The player's number." }]
+returns = [{ type = "Player?" }]

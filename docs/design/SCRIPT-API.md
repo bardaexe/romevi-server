@@ -1937,6 +1937,39 @@ Where this document left a choice open, phase 2 took these, and phase 3 keeps th
 - A class's reference lives beside its Lua file (`src/api/<name>.api.toml`) rather than in
   `runtime.api.toml` and `api.api.toml`, so that the streams of phase 3 never edit the same file.
 
+Stream 3e (natives) took these:
+
+- **Arguments, shared by natives and in-game functions.** A `Player` crosses as
+  `{"player": id}` (a native's argument) or `{"romevi:player": id}` (an in-game function's, at
+  any depth); a `Vehicle`, `Ped`, `Object` or `Pickup` (anything built on `Entity`, read through
+  its public `Id`) as `{"entity": id}` or `{"romevi:entity": id}`; a `Vector3` or `Vector4` as
+  `{x, y, z}`; `Native.Out(kind)` as `{"out": kind}`; a handle as its 32 hex digits (in-game
+  argument: `{"romevi:handle": hex}`), and only to the game it came from. Any other API object
+  raises. A script's own table that uses a `romevi:` key raises. The game turns a player into
+  `PLAYER_PED_ID` in their own game and the ped it shows for them in another; a native naming one
+  the game lacks is not made (the sending form logs it in the game's debug log, the awaiting form
+  raises), an in-game argument arrives as nil.
+- A handle is an opaque table, one per entity and game (per player and guid on the server), so
+  that `==` and table keys work. A native's string results are always entity guids (the table's
+  `const char*` results come back as booleans), so every string result is a handle.
+- The scripting API needs every argument: `prepare_exact` refuses a short call, where the old
+  `InvokeNative` fills the rest with nothing.
+- Only the native's exact current name in its own domain is callable. The error names the
+  closest name in the domain, the domain the native is in, or its current name when an older
+  name or the other spelling was used.
+- The awaiting form's thread ends quietly when the player leaves: the error it raises starts with
+  a marker (`api.Quiet`) that the runtime logs as one debug line instead of an error. Wherever a
+  thread raises it (a hook, a timer, a command), the same.
+- `class.lua` has one option more, `missing = function(key, object)`, which a class may give for
+  names it does not have: `Native.Ped` on the server raises through it.
+- `player.Native`'s type in the reference is `romevi.native.Player`, a name that the generated
+  `natives.lua` declares (the checker accepts names that start with `romevi.native.`). The
+  natives' parameters take `romevi.native.Entity` (a handle, a `Player`, `Ped`, `Vehicle`,
+  `Object` or `Pickup`), so the editor needs the classes of stream 3b for those names.
+- Until stream 3a's `Player` arrives, `api/player.lua` is a stand-in with `Player.Get` and
+  `player.Id` only (a player is there while their game is ready for in-game functions). The
+  merge takes 3a's files of the same names.
+
 ### 8.4 What is generated
 
 | Output | From | For |
