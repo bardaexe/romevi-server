@@ -36,6 +36,13 @@ section: Help
   the server or the launcher. The launcher says why; see [Joining fails](#joining-fails).
 - **The game closes at once with exit code 70.** ROME VI's own memory for game calls ran out.
   That is a bug in ROME VI: send a problem report.
+- **Server pages keep disappearing, or never show.** Pages (a server's menus, HUD and other
+  screens over the game) are drawn by a separate program, and some graphics drivers (seen with
+  NVIDIA's) crash it while it starts. `framework.log` (see [Logs](#logs)) then says the host
+  ended with code `0xc0000008`, and after five such crashes in ten minutes "pages (NUI) are off
+  for this game". Turn off Settings › Shaders and launch › **Strict handle checks for server
+  pages** and start the game again. Leave it on otherwise: it is an extra protection, and the
+  rest of the pages' sandbox stays either way.
 - **Only on one server.** A server can run anything its resources ask of your game. Try another
   server; if the crash only happens on that one, tell its owner.
 

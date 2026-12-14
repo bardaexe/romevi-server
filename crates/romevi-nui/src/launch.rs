@@ -11,7 +11,9 @@
 //!   clipboard, no desktop or display changes, no other process's windows; it ends with
 //!   the game (the job closes with the game's handle to it).
 //! - **Mitigations**: no extension points (no DLL that Windows would inject), no DLL from the
-//!   network or written by a low process, heap corruption ends the process.
+//!   network or written by a low process, heap corruption ends the process. Strict handle
+//!   checks stay on as the AppContainer gives them, unless the player turned them off
+//!   ([`Options::strict_handles`], `STRICT_HANDLES_OFF` says why one would).
 //!
 //! Its only links to the game are two pipes and the picture's memory, handed to it at start
 //! and nothing else (the handle list): no socket, no name another program could open.
@@ -48,7 +50,7 @@ use windows::Win32::{
             CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
             GetAppContainerFolderPath,
         },
-        PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
+        PSECURITY_DESCRIPTOR, PSID, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
         SUB_CONTAINERS_AND_OBJECTS_INHERIT, TOKEN_ASSIGN_PRIMARY, TOKEN_DUPLICATE, TOKEN_QUERY,
     },
     System::{
@@ -73,7 +75,7 @@ use windows::Win32::{
             DETACHED_PROCESS, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
             GetCurrentProcess, GetExitCodeProcess, InitializeProcThreadAttributeList,
             LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken, PROCESS_INFORMATION, ResumeThread,
-            STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
+            STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute, WaitForSingleObject,
         },
     },
 };
@@ -110,6 +112,11 @@ pub struct Options {
     pub width: u32,
     pub height: u32,
     pub limits: Limits,
+    /// Keep strict handle checks (the AppContainer's default): any use of a closed handle ends
+    /// the host. `false` turns them off (`STRICT_HANDLES_OFF`), for graphics drivers that use
+    /// one while they set up. The player's choice (`ROMEVI_PAGES_STRICT_HANDLES`, which the
+    /// framework reads).
+    pub strict_handles: bool,
 }
 
 /// How the host is held.
@@ -136,15 +143,25 @@ pub struct Host {
 impl Host {
     /// End it now (and anything it may have started).
     pub fn kill(&self) {
-        // SAFETY: the job handle is ours.
-        let _ = unsafe { TerminateJobObject(handle(&self.job), 1) };
+        // SAFETY: the job and process handles are ours. The process too: under Wine it may not
+        // be in the job.
+        unsafe {
+            let _ = TerminateJobObject(handle(&self.job), 1);
+            let _ = windows::Win32::System::Threading::TerminateProcess(handle(&self.process), 1);
+        }
     }
 
     /// Its exit code once it has ended.
     pub fn ended(&self) -> Option<u32> {
+        self.wait(std::time::Duration::ZERO)
+    }
+
+    /// Wait up to `timeout` for it to end: its exit code if it did.
+    pub fn wait(&self, timeout: std::time::Duration) -> Option<u32> {
         let process = handle(&self.process);
-        // SAFETY: the process handle is ours; a zero wait only asks.
-        if unsafe { WaitForSingleObject(process, 0) } != WAIT_OBJECT_0 {
+        let milliseconds = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX - 1);
+        // SAFETY: the process handle is ours; the wait is bounded.
+        if unsafe { WaitForSingleObject(process, milliseconds) } != WAIT_OBJECT_0 {
             return None;
         }
         let mut code = 0u32;
@@ -154,9 +171,16 @@ impl Host {
     }
 }
 
+/// How long dropping a host waits for it to be gone.
+const GONE: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Drop for Host {
+    /// Ends it, and waits until it has: a host never overlaps the next one (they share the
+    /// picture's memory and the sandbox's folder), and its pipes and memory are not let go
+    /// while it may still use them.
     fn drop(&mut self) {
         self.kill();
+        let _ = self.wait(GONE);
     }
 }
 
@@ -394,25 +418,22 @@ fn granted(dacl: *mut ACL, sid: PSID, access: u32) -> bool {
     })
 }
 
-/// A pipe whose one end the host inherits: (the game's end, the host's end).
+/// A pipe whose one end the host inherits: (the game's end, the host's end). The game's end is
+/// never inheritable, not even for a moment (another start in the game, one that hands down
+/// every inheritable handle, could take it); the host's is, until the host is started and it
+/// is closed here.
 fn pipe(host_reads: bool) -> Result<(OwnedHandle, OwnedHandle), String> {
-    let inherit = SECURITY_ATTRIBUTES {
-        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-        lpSecurityDescriptor: std::ptr::null_mut(),
-        bInheritHandle: true.into(),
-    };
     let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
-    // SAFETY: out pointers to two handles, owned below.
-    unsafe { CreatePipe(&mut read, &mut write, Some(&inherit), 1 << 20) }
-        .map_err(|e| error("a pipe", e))?;
+    // SAFETY: out pointers to two handles, owned below; neither is inheritable.
+    unsafe { CreatePipe(&mut read, &mut write, None, 1 << 20) }.map_err(|e| error("a pipe", e))?;
     let (read, write) = (owned(read), owned(write));
     let (game, host) = if host_reads {
         (write, read)
     } else {
         (read, write)
     };
-    // SAFETY: the game's end is ours; it is not to be inherited by anything.
-    unsafe { SetHandleInformation(handle(&game), HANDLE_FLAG_INHERIT.0, Default::default()) }
+    // SAFETY: the host's end is ours; the host inherits it (and only it, the handle list).
+    unsafe { SetHandleInformation(handle(&host), HANDLE_FLAG_INHERIT.0, HANDLE_FLAG_INHERIT) }
         .map_err(|e| error("a pipe", e))?;
     Ok((game, host))
 }
@@ -450,8 +471,20 @@ const CHILD_PROCESS_POLICY: usize = 0x0002_000E;
 /// No child process: PROCESS_CREATION_CHILD_PROCESS_RESTRICTED.
 const NO_CHILD: u32 = 0x01;
 /// Heap corruption ends it, ASLR bottom-up, no extension points (AppInit DLLs, hooks), no
-/// image from the network or written by a low process.
+/// image from the network or written by a low process. Strict handle checks are not named:
+/// an AppContainer has them on by default.
 const MITIGATIONS: u64 = (1 << 12) | (1 << 16) | (1 << 32) | (1 << 52) | (1 << 56);
+
+/// Strict handle checks off (`STRICT_HANDLE_CHECKS_ALWAYS_OFF`), added to [`MITIGATIONS`]
+/// when the player chose so ([`Options::strict_handles`] false).
+///
+/// With them on, any use of a closed handle ends the process (0xc0000008). That catches a
+/// handle mix-up before it can touch the wrong object, but the graphics driver the engine draws
+/// through uses one at times while it sets up OpenGL (the NVIDIA driver's own thread, waiting
+/// on and setting an event it closed: seen in the debugger, and in nearly half the starts when
+/// hosts start together), and then the host ends. Off, such a call fails, as it does in every
+/// other program, and the page goes on. What else holds the host is unchanged.
+const STRICT_HANDLES_OFF: u64 = 2 << 24;
 
 /// The attribute list of a start, and what its entries point to (kept alive with it).
 struct Attributes {
@@ -479,6 +512,7 @@ fn attributes(
     handles: Vec<HANDLE>,
     capabilities: Option<SECURITY_CAPABILITIES>,
     locked: bool,
+    mitigations: u64,
 ) -> Result<Attributes, String> {
     let count = 1 + u32::from(capabilities.is_some()) + if locked { 2 } else { 0 };
     let mut size = 0usize;
@@ -489,7 +523,7 @@ fn attributes(
         _handles: handles,
         _capabilities: capabilities.map(Box::new),
         _no_child: Box::new(NO_CHILD),
-        _mitigations: Box::new(MITIGATIONS),
+        _mitigations: Box::new(mitigations),
     };
     let list = attributes.list();
     // SAFETY: a buffer of the size asked for.
@@ -692,12 +726,22 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
     let environment = environment(temp.as_deref());
     let directory: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
     let mut command: Vec<u16> = wide(&command);
+    let mitigations = if options.strict_handles {
+        MITIGATIONS
+    } else {
+        MITIGATIONS | STRICT_HANDLES_OFF
+    };
 
     let launch = |locked: bool, command: &mut Vec<u16>| -> Result<PROCESS_INFORMATION, String> {
-        let mut attributes = attributes(handles.clone(), capabilities, locked)?;
+        let mut attributes = attributes(handles.clone(), capabilities, locked, mitigations)?;
         let mut startup = STARTUPINFOEXW::default();
         startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
         startup.lpAttributeList = attributes.list();
+        // No standard handles. Without this, a start that inherits handles gives the host the
+        // numbers of the game's own (whatever the game was started with), which the handle
+        // list does not hand down: numbers that name nothing in the host, or later one of its
+        // own handles.
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
         // No console at all (not a hidden one: that would be a child process, conhost).
         let flags = EXTENDED_STARTUPINFO_PRESENT
             | CREATE_SUSPENDED

@@ -564,6 +564,13 @@ server ── UI / BLOB (files by hash) ─────────────�
    lists it, checked against its hash. Every other address is refused but for the sites a
    page's manifest lists (`ui_sites`). The DLL restarts a host that stops saying it runs, ends,
    or has a page that stopped answering (left out until its resource sends it again).
+   Pages arrive one after another as they download, so a start waits until none has come for
+   300 ms (3 s at most) and shows them all at once. The host has the network only when a page
+   lists sites, and that is fixed when it starts: a page that lists sites, arriving while the
+   host runs without it, is held, and once the pages stop arriving and the host has finished
+   starting, the host is asked to quit and started again with every page. Every other page goes
+   to the running host at once. One host runs at a time: the DLL waits for one to be gone
+   before it starts the next, and drops what an earlier host asked for.
 3. **Talk.** `Nui.Send` reaches the page as `postMessage`, which the page's `Nui.onMessage`
    handlers get; the page's `Nui.call(name, data)`, from a small script put first in every HTML
    file (`assets/bridge.js`), goes to its own address (with a secret only that page has, its body
@@ -583,6 +590,19 @@ server ── UI / BLOB (files by hash) ─────────────�
    answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
    focus. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
+
+**Strict handle checks.** The host's AppContainer has strict handle checks on: any use of a
+closed handle ends it (`0xc0000008`). They stay on unless the player turns them off: the switch
+`ROMEVI_PAGES_STRICT_HANDLES` (default `1`; the launcher sets it from Settings, "Strict handle
+checks for server pages") is read when the DLL starts a host and passed to
+`romevi_nui::launch::start` (`Options::strict_handles`); `0` adds
+`STRICT_HANDLE_CHECKS_ALWAYS_OFF` to the host's mitigations. Some graphics drivers (seen with
+NVIDIA's OpenGL driver) use an event handle they already closed while they set up OpenGL, which
+with the checks on crashes the host, often enough that pages are turned off for the game. Off,
+that call fails as in any other program and the pages go on; what is given up is one layer of
+defence in depth (a stale handle use is no longer stopped on the spot), and the rest of the
+sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008` in
+`framework.log`, which says at each host start which way it is.
 
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,

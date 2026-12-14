@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 9] = [
+pub const SWITCHES: [(&str, &str); 10] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -20,10 +20,16 @@ pub const SWITCHES: [(&str, &str); 9] = [
     ("ROMEVI_SHARED_WORLD_PEDS", "0"),
     // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
     (GAME_HOOKS, "0"),
+    // Strict handle checks in the pages' sandbox (`romevi_nui::launch::Options::strict_handles`).
+    (PAGES_STRICT_HANDLES, "1"),
 ];
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.
 pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
+
+/// The switch that keeps strict handle checks on the page host (`romevi-nui.exe`): `1`, as its
+/// sandbox has them; `0` turns them off, for graphics drivers that crash the host with them.
+pub const PAGES_STRICT_HANDLES: &str = "ROMEVI_PAGES_STRICT_HANDLES";
 
 /// Local voice settings `client-settings.json` may hold.
 pub const VOICE: [&str; 6] = [
@@ -131,6 +137,10 @@ mod tests {
         assert_eq!(
             out[GAME_HOOKS], "0",
             "the game hooks are off unless turned on"
+        );
+        assert_eq!(
+            out[PAGES_STRICT_HANDLES], "1",
+            "the page host keeps strict handle checks unless turned off"
         );
         assert!(out["ROMEVI_SCRIPT_PLUGIN"].ends_with(LUA_PLUGIN));
 
