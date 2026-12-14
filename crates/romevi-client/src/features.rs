@@ -55,6 +55,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The shared entities near this player: vehicles (copies, what this game simulates,
     // seats), then peds (which sit in the vehicles' copies) and objects.
     let entities = session.entities();
+    // The game's own population, read from its pools.
+    let _population = crate::census::tick(&game, session.in_world(), reading.as_ref());
     // The streets first: what this game's population gave is adopted before copies are made.
     crate::streets::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     let vehicles: Vec<_> = entities

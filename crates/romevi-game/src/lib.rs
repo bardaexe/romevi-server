@@ -12,6 +12,7 @@ pub mod image;
 pub mod memory;
 pub mod natives;
 pub mod player;
+pub mod pools;
 pub mod script;
 pub mod spawn;
 pub mod story;

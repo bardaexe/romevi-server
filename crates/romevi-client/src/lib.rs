@@ -3,6 +3,7 @@
 pub use romevi_abi as abi;
 pub mod attach;
 mod blasts;
+mod census;
 pub mod compose;
 mod fatal;
 mod features;

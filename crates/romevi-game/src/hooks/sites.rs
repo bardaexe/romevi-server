@@ -115,6 +115,15 @@ pub const ENTITY_FROM_VALUE: u64 = 0x7B_A630;
 /// The pool table: one pointer per entity type, to `{ base, stride: u32, .., generations @ +0x28 }`.
 pub const POOLS: u64 = 0xABB_E7C0;
 
+/// The slot holding the ped pool (the same kind of pool as [`POOLS`]' own):
+/// `_GET_NUM_FREE_SLOTS_IN_PED_POOL` (`+0x4E4BC50`) reads its capacity and count from it, and the
+/// seat reader (`+0x4DB6390`) resolves a seat's ped through it.
+pub const PED_POOL: u64 = 0xABB_6918;
+
+/// The component table: 0x238 bytes per entity type. `+0x4EB3780(handle)` finds an entity's seat
+/// component through it (`crate::pools::seat_component`).
+pub const COMPONENTS: u64 = 0xABB_F3B0;
+
 /// The slot holding the physics level: its instance table, at `+0x28`, has 16-byte entries
 /// `{ instance, generation: u16 @ +8 }`. The game's component-to-bone lookup (`+0x302820`, behind
 /// `GET_PED_LAST_DAMAGE_BONE`) finds a component reference's instance through it.
@@ -205,6 +214,8 @@ mod tests {
             ENTITY_FROM_VALUE,
             POOLS,
             POOLS + 31 * 8,
+            PED_POOL,
+            COMPONENTS + 31 * 0x238,
             PHYSICS_LEVEL,
         ];
         for target in ALL {

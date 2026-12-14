@@ -6,7 +6,7 @@ executable's image base. They hold only for the executable whose BLAKE3 is
 
 `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`
 
-and whose mapped image is at least `0xABBF400` bytes (it maps `0xB06D000`). The framework refuses any other build.
+and whose mapped image is at least `0xABC4000` bytes (it maps `0xB06D000`). The framework refuses any other build.
 
 Checked against that executable on 2026-12-11: all 80 natives identify themselves at their
 offsets, the three hook sites hold the expected bytes, and the replaced call at `+0x29ED097`
@@ -221,3 +221,45 @@ To confirm in the game: shoot a stand-in or shared ped in the head, chest, a han
 read `hit.bone`/`hit.part` in a resource's `Player.OnDamaged` / `Ped.OnDamaged` hook. A hit that
 gives `bone` 0 means the reference did not resolve (an instance kind not followed, or a component
 the game left unset); a nonzero tag with `part` nil is a bone missing from the table.
+
+## The entity pools and seats
+
+The shared streets find the game's own population by reading its entity pools directly, with
+guarded reads, no native and no game lock (`pools.rs`, `census.rs` in the client). Read on
+2026-12-14 with a disassembler:
+
+- **The pool table** at `+0xABBE7C0` holds a pointer per entity type (2 vehicles, 3 peds). The
+  seats name peds in the pool whose pointer is at `+0xABB6918`; that this is the table's ped
+  pool is to be confirmed in the game (the diagnostic says). A pool's header: the first slot at `+0x00`, the
+  slot size (u32) at `+0x08`, the capacity (u32) at `+0x0C`, the slots in use (u32) at `+0x10`,
+  a u32 word per slot at `+0x28` and the live mask (u32) at `+0x30`. A slot is live when its
+  word has every bit of the mask; bits 17 to 26 of the word are its generation.
+  `_GET_NUM_FREE_SLOTS_IN_PED_POOL` (`+0x4E4BC50`, from its handler `+0x4BCB700`) returns
+  `capacity - in use` from `+0x0C` and `+0x10` of the pool at `+0xABB6918`.
+- **An entity** has its kind byte at `+0x30`, its own handle at `+0x9C` (slot, type in bits 17
+  to 21, the generation in 22 to 31) and its population type in bits 18 to 21 of the u32 at
+  `+0xE8` (`GET_ENTITY_POPULATION_TYPE`'s worker `+0x3C2FD10`; the script value is a table at
+  `+0x6536C64` of this). `SET_ENTITY_AS_MISSION_ENTITY`'s worker (`+0x1852BB0`) takes over
+  population types 2 to 5 as the population's own; the framework calls those, and only those,
+  the game's ambient population.
+- **The seat component** of a vehicle is found by its handle at `+0x4EB3780`: the table at
+  `+0xABBF3B0`, 0x238 bytes per entity type; a column count (u32) at `+0x14`, the seats' column
+  (u8, `0xFF` none) at `+0x77`, a u16 index per slot and column at `[+0x20]` (`0xFFFF` none),
+  and the column's store `{base, stride}` at `[+0x30] + column * 16`. The component holds the
+  vehicle at `+0x08` (the low four bits are tags) and sixteen seats from `+0x84`: seat 0 is the
+  driver's (the script's -1). `+0x4DB6390` reads a seat: `0x1FFFF` is empty, any other value is
+  a ped's slot (bits 0 to 16) and generation (17 to 26) in the pool at `+0xABB6918`.
+  `GET_PED_IN_VEHICLE_SEAT` (`+0x4AAE900`) checks the lookup for none. Some vehicles have none.
+- **A census** reads a pool's header, its slot words in one read, and `0xF0` bytes of each live
+  slot; an entity is kept only when its kind byte and its own handle are those its slot implies.
+  The census is not trusted, and nothing is done with it, when the slots marked live differ from
+  the pool's count, when the count changed during the read, or when more than half the marked
+  slots (and more than four) fail their checks. The log says why once each time the reason
+  changes.
+
+To confirm in the game: `framework.log` gets a `census:` line soon after the player is in the
+world and once a minute after, with each pool's capacity, count, kept and skipped entities and
+population types, the vehicles with and without a seat component, and whether the seats' ped
+pool is the pool table's; then `census check:` lines comparing the position read from memory
+with `GET_ENTITY_COORDS` for the player's ped and vehicle, and the driver read from memory with
+`GET_PED_IN_VEHICLE_SEAT`. Each says `DISAGREE` or `MISSES` when they do not match.

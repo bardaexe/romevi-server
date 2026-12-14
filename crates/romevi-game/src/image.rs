@@ -9,10 +9,10 @@ pub const SUPPORTED_BLAKE3: [u8; 32] = [
     0xb9, 0x9f, 0x87, 0x6b, 0x74, 0xd4, 0xa7, 0x7f, 0x03, 0xaf, 0x5f, 0x87, 0x82, 0x23, 0xb2, 0x7b,
     0xd6, 0x47, 0xb5, 0xc3, 0x5a, 0x79, 0xd5, 0xde, 0xcd, 0x9f, 0x71, 0x65, 0x04, 0x23, 0x9e, 0x93,
 ];
-/// The mapped image must reach at least this far: the highest offset used (the physics level's
-/// slot, `hooks::sites::PHYSICS_LEVEL`) is just below it. The supported build maps 0xB06_D000
-/// bytes.
-pub const MIN_IMAGE_SIZE: u64 = 0xABB_F400;
+/// The mapped image must reach at least this far: the highest offsets used (the component table,
+/// `hooks::sites::COMPONENTS`, 32 entity types of 0x238 bytes) are just below it. The supported
+/// build maps 0xB06_D000 bytes.
+pub const MIN_IMAGE_SIZE: u64 = 0xABC_4000;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
