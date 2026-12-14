@@ -88,6 +88,18 @@ Things that differ under Proton or Wine:
 - Some of Windows' extra protections around server pages are not there; ROME VI's own rules still
   apply.
 
+## A server's menu holds the keyboard or mouse
+
+A server's page (a menu, a shop, a chat box) can take your keyboard and mouse while it is open;
+it usually closes with Escape or a Close button. If one does not let go (it shows nothing, or its
+Close does nothing), **hold Escape for 5 seconds**. Every server page lets go of the keyboard and
+mouse at once, and the game has them again. A short press of Escape still goes to the page as
+usual.
+
+`framework.log` (see [Logs](#logs)) then says `Escape held 5 s: the keyboard and mouse were taken
+back from the page of` and the resource's name. If it happens often on one server, tell its
+owner which menu it was.
+
 ## Logs
 
 - **The launcher's job logs** (install, update, play): `%LOCALAPPDATA%\romevi\logs`.

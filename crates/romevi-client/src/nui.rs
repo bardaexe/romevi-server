@@ -33,7 +33,7 @@ use romevi_session::{
     },
 };
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     io::{BufReader, Write},
     path::PathBuf,
     sync::{
@@ -80,6 +80,58 @@ struct Polled {
     pointer: (i32, i32),
     /// The keys and mouse buttons held, with what each key types.
     held: BTreeMap<u32, Option<char>>,
+    /// Keys held while a page had the keyboard ([`kept_from_game`]).
+    kept: BTreeSet<u32>,
+    /// The keys log said they are kept from the game.
+    told_kept: bool,
+    escape: EscapeHold,
+}
+
+/// Escape (its virtual key).
+const ESCAPE: u32 = 0x1B;
+/// Escape held this long takes the keyboard and mouse back from the server's pages.
+pub const ESCAPE_HOLD: Duration = Duration::from_secs(5);
+
+/// Escape held while a page has the focus, counted from when it went down: held for
+/// [`ESCAPE_HOLD`], the player takes the keyboard and mouse back. Let go sooner, it starts over.
+#[derive(Default)]
+struct EscapeHold {
+    since: Option<Instant>,
+}
+
+impl EscapeHold {
+    /// One poll: whether Escape is `held` (and reaches the pages), whether a page has the focus.
+    /// True once a hold reaches [`ESCAPE_HOLD`]; then the hold starts over.
+    fn poll(&mut self, held: bool, focused: bool, now: Instant) -> bool {
+        if !held || !focused {
+            self.since = None;
+            return false;
+        }
+        let since = *self.since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= ESCAPE_HOLD {
+            self.since = None;
+            return true;
+        }
+        false
+    }
+}
+
+/// The keys a page had stay away from the game until they are let go: a page that closes on
+/// Escape or Enter loses the keyboard while the key is still down, and the game would take it
+/// as a fresh press (its pause menu, its jump). While a page has the keyboard the keys held are
+/// noted; after, true while any of those is still held. Mouse buttons are the mouse's.
+fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) -> bool {
+    let held: BTreeSet<u32> = keys
+        .iter()
+        .map(|key| key & 0xff)
+        .filter(|code| !matches!(code, 0 | 1 | 2 | 4))
+        .collect();
+    if keyboard {
+        polled.kept = held;
+        return false;
+    }
+    polled.kept.retain(|code| held.contains(code));
+    !polled.kept.is_empty()
 }
 
 /// What the supervisor ([`supervise`]) does with the host.
@@ -277,6 +329,8 @@ struct Nui {
     pages: Mutex<BTreeMap<String, Shown>>,
     /// The framework's own pages shown, by name.
     builtins: Mutex<BTreeMap<&'static str, &'static Builtin>>,
+    /// Resources whose page the player took the focus back from, for the server.
+    released: Mutex<Vec<String>>,
 }
 
 /// Whether the host keeps strict handle checks: the player's switch, on unless it says `0`.
@@ -383,6 +437,7 @@ fn launch() -> Result<Nui, String> {
         polled: Mutex::default(),
         pages: Mutex::default(),
         builtins: Mutex::default(),
+        released: Mutex::default(),
     })
 }
 
@@ -846,6 +901,65 @@ pub fn release_focus() {
     }
 }
 
+impl Nui {
+    /// The player held Escape: the server's pages let go of the keyboard and mouse now, and
+    /// the server is told which ([`released`]). The framework's own pages keep theirs.
+    fn let_go(&self) {
+        let builtins: BTreeSet<&str> = self
+            .builtins
+            .lock()
+            .map(|builtins| builtins.keys().copied().collect())
+            .unwrap_or_default();
+        let resources: Vec<String> = self
+            .focus
+            .lock()
+            .map(|mut focus| {
+                let resources: Vec<String> = focus
+                    .keys()
+                    .filter(|resource| !builtins.contains(resource.as_str()))
+                    .cloned()
+                    .collect();
+                for resource in &resources {
+                    focus.remove(resource);
+                }
+                resources
+            })
+            .unwrap_or_default();
+        if resources.is_empty() {
+            return;
+        }
+        self.refocus();
+        tracing::info!(
+            "Escape held {} s: the keyboard and mouse were taken back from the page of {}",
+            ESCAPE_HOLD.as_secs(),
+            resources.join(", ")
+        );
+        for resource in &resources {
+            self.send(ToHost::Focus {
+                resource: resource.clone(),
+                focus: false,
+                cursor: false,
+            });
+        }
+        if let Ok(mut released) = self.released.lock() {
+            released.extend(resources);
+        }
+    }
+}
+
+/// The resources whose page the player took the keyboard and mouse back from (holding Escape)
+/// since the last call, for the server.
+pub fn released() -> Vec<String> {
+    nui()
+        .and_then(|nui| {
+            nui.released
+                .lock()
+                .ok()
+                .map(|mut r| std::mem::take(&mut *r))
+        })
+        .unwrap_or_default()
+}
+
 /// What the server said to a page. `false`: not for pages.
 pub fn deliver(packet: ToClient) -> bool {
     let Some(nui) = nui() else {
@@ -1016,6 +1130,16 @@ pub unsafe fn input(input: *const Input) -> u32 {
         // SAFETY: the caller's contract; at most 512 are read.
         unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
     };
+    let Ok(mut polled) = nui.polled.lock() else {
+        return 0;
+    };
+    // Escape held for a while takes the keyboard and mouse back from the pages, whatever they
+    // show (a page that took the focus and shows nothing cannot hold the player). A short
+    // press reaches the page as any key does.
+    let escape = input.flags == 0 && keys.iter().any(|key| key & 0xff == ESCAPE);
+    if polled.escape.poll(escape, focused(), Instant::now()) {
+        nui.let_go();
+    }
     // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
     // them) hold nothing, whatever their focus.
     let focus = if crate::compose::drawn_lately() {
@@ -1026,12 +1150,24 @@ pub unsafe fn input(input: *const Input) -> u32 {
     } else {
         (false, false)
     };
-    if let Ok(mut polled) = nui.polled.lock() {
-        for message in changes(&mut polled, input, keys, focus) {
-            nui.send(message);
-        }
+    for message in changes(&mut polled, input, keys, focus) {
+        nui.send(message);
     }
-    (if focus.0 { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
+    let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
+    if kept && !polled.told_kept && crate::ingame::keys_log() {
+        tracing::info!(
+            "keys: the page let go of the keyboard; the game gets it once {} {} let go",
+            polled
+                .kept
+                .iter()
+                .map(|code| format!("0x{code:02X}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            if polled.kept.len() == 1 { "is" } else { "are" }
+        );
+    }
+    polled.told_kept = kept;
+    (if focus.0 || kept { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
 }
 
 #[cfg(test)]
@@ -1146,6 +1282,63 @@ mod tests {
     }
 
     #[test]
+    fn escape_held_five_seconds_lets_go_and_a_shorter_hold_starts_over() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut hold = EscapeHold::default();
+        // Held from 0 with a page focused, polled every 8 ms: nothing at 4.9 s ...
+        let mut ms = 0;
+        while ms <= 4_900 {
+            assert!(!hold.poll(true, true, at(ms)), "{ms} ms");
+            ms += 8;
+        }
+        assert!(!hold.poll(true, true, at(4_999)));
+        // ... at 5 s it lets go, once.
+        assert!(hold.poll(true, true, at(5_000)));
+        assert!(!hold.poll(true, true, at(5_008)));
+        // Let go at 4.9 s: the next hold counts from its own start.
+        let mut hold = EscapeHold::default();
+        assert!(!hold.poll(true, true, at(0)));
+        assert!(!hold.poll(true, true, at(4_900)));
+        assert!(!hold.poll(false, true, at(4_908)));
+        assert!(!hold.poll(true, true, at(5_000)));
+        assert!(!hold.poll(true, true, at(9_999)));
+        assert!(hold.poll(true, true, at(10_000)));
+        // Without a page that has the focus, Escape is the game's: nothing is counted.
+        let mut hold = EscapeHold::default();
+        assert!(!hold.poll(true, false, at(0)));
+        assert!(!hold.poll(true, false, at(6_000)));
+        assert!(!hold.poll(true, true, at(6_008)));
+        assert!(hold.poll(true, true, at(11_008)));
+    }
+
+    #[test]
+    fn a_key_a_page_had_stays_away_from_the_game_until_it_is_let_go() {
+        let mut polled = Polled::default();
+        let escape = [ESCAPE];
+        // The page has the keyboard: nothing is kept (the page's focus takes it anyway).
+        assert!(!kept_from_game(&mut polled, true, &[]));
+        assert!(!kept_from_game(&mut polled, true, &escape));
+        // Escape closed the page; the server let go of the focus while it is still down: the
+        // game does not get it as a fresh press (its pause menu), nor does W pressed meanwhile.
+        assert!(kept_from_game(&mut polled, false, &escape));
+        assert!(kept_from_game(
+            &mut polled,
+            false,
+            &[ESCAPE, u32::from(b'W')]
+        ));
+        // Escape let go: the game has the keyboard again, W included.
+        assert!(!kept_from_game(&mut polled, false, &[u32::from(b'W')]));
+        assert!(!kept_from_game(&mut polled, false, &escape));
+        // Mouse buttons are the mouse's, never kept.
+        assert!(!kept_from_game(&mut polled, true, &[1, 2]));
+        assert!(!kept_from_game(&mut polled, false, &[1, 2]));
+        // Nothing was held when the page let go: the game has it at once.
+        assert!(!kept_from_game(&mut polled, true, &[]));
+        assert!(!kept_from_game(&mut polled, false, &escape));
+    }
+
+    #[test]
     fn without_a_host_nothing_is_shown_and_nothing_breaks() {
         // The host was never started in the test environment.
         let keys = [];
@@ -1153,7 +1346,7 @@ mod tests {
         // SAFETY: valid pointers for the call.
         assert_eq!(unsafe { super::input(&poll_input) }, 0);
         assert!(picture().is_none() && !focused());
-        assert!(callbacks().is_empty() && pages().is_empty());
+        assert!(callbacks().is_empty() && pages().is_empty() && released().is_empty());
         release_focus();
         unload("hud");
         remove_builtin("__romevi-profile");

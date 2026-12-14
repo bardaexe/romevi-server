@@ -45,6 +45,9 @@ summary = "Gives a player's page their keyboard, and with `cursor` their mouse t
 description = """
 While the page has the keyboard the game gets none. The page keeps it until the server gives it
 back, so always give the player a way out (a Close button, or Escape) that calls the server.
+
+A player can always take the keyboard and mouse back by holding Escape for 5 seconds; the
+resource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.
 """
 params = [
   { name = "player", type = "Player|integer", doc = "The player, or their id." },
@@ -52,6 +55,23 @@ params = [
   { name = "cursor", type = "boolean", optional = true, doc = "Show a cursor and give the page the mouse too. False if left out." },
 ]
 returns = [{ type = "boolean", doc = "False when the player is not here." }]
+see = ["ref:hook/Nui.OnFocusLost"]
+
+[[class.hook]]
+name = "OnFocusLost"
+side = "server"
+asks = false
+summary = "The player took the keyboard and mouse back from this resource's page, by holding Escape."
+description = """
+Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in
+that player's game, at once and whatever the pages show, so that a page can never trap a player.
+Each resource whose page had them hears it, and only for its own page; the page itself stays
+shown. Treat it as the player closing the page: hide it, and forget that it was open.
+"""
+args = [
+  { name = "player", type = "Player", doc = "The player who took the focus back." },
+]
+see = ["ref:function/Nui.SetFocus"]
 
 [[class.hook]]
 name = "OnCallback"

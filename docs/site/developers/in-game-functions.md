@@ -278,7 +278,9 @@ end)
 A key is named as a script writes it: a letter or a digit (`'E'`, `'7'`), `'F1'` to `'F24'`,
 `'NUMPAD0'` to `'NUMPAD9'`, a name such as `'LSHIFT'`, `'RETURN'`, `'SPACE'` or `'MOUSE_LEFT'`
 (any case), or a Windows virtual key's number. Nothing is pressed while a page has the keyboard,
-the game's settings menu is open, or the game is not in front.
+the game's settings menu is open, or the game is not in front. After a page lets go of the
+keyboard, the keys still held from it (the Escape that closed it) are let go first; keys pressed
+meanwhile count from then.
 
 In an in-game function:
 

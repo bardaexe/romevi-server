@@ -1066,6 +1066,56 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     assert!(typed(&mut host, "/secret").contains(&"secret".to_owned()));
 }
 
+/// A player who held Escape took the focus back from a page: the resource whose page it was hears
+/// it, a resource without a page does not, and a game cannot make the hook run past the rate.
+#[test]
+fn a_focus_taken_back_reaches_the_resource_whose_page_it_was() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "menu",
+        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "Nui.OnFocusLost(function(player) seen('lost', player.Id) end)",
+    );
+    std::fs::write(fixture.0.join("menu/ui.html"), "<!doctype html>").unwrap();
+    fixture.resource(
+        "tools",
+        "script 'server.lua'",
+        "Nui.OnFocusLost(function(player) seen('tools', player.Id) end)",
+    );
+    let mut host = fixture.host(&["menu", "tools"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    let released = |resource: &str| {
+        romevi_session::packet::ToServer::NuiReleased {
+            resource: resource.into(),
+        }
+        .encode()
+        .unwrap()
+    };
+    host.push(1, &released("menu")).unwrap();
+    host.push(1, &released("tools")).unwrap();
+    host.push(1, &released("gone")).unwrap();
+    host.outgoing();
+    assert_eq!(
+        seen_named(&mut host),
+        [("lost".to_owned(), vec![serde_json::json!(1)])]
+    );
+    // Past the page calls' rate the rest are dropped, and the push is not refused.
+    let many: Vec<u8> = (0..romevi_session::packet::MAX_PER_SECOND + 5)
+        .flat_map(|_| {
+            let mut line = released("menu");
+            line.push(b'\n');
+            line
+        })
+        .collect();
+    host.push(1, &many).unwrap();
+    host.outgoing();
+    assert_eq!(
+        seen_named(&mut host).len(),
+        romevi_session::packet::MAX_PER_SECOND - 1
+    );
+}
+
 /// The in-game function example (`examples/resources/[examples]/hud-demo`) starts as it is, a
 /// player's game gets it, and it runs there: the page hears the HUD, F7 opens the panel, and the
 /// panel's button reaches the server as a report.

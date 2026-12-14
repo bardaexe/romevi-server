@@ -30,7 +30,7 @@
     "events": 40,
     "globals": 2,
     "manifest": 8,
-    "members": 300,
+    "members": 301,
     "natives": 6829,
     "page": 3,
     "principals": 7,
@@ -3394,7 +3394,7 @@
             "server"
           ],
           "summary": "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game.",
-          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.",
+          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.\n\nA player can always take the keyboard and mouse back by holding Escape for 5 seconds; the\nresource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.",
           "params": [
             {
               "name": "player",
@@ -3427,7 +3427,9 @@
           "reasons": [],
           "waits": false,
           "since": null,
-          "see": [],
+          "see": [
+            "ref:hook/Nui.OnFocusLost"
+          ],
           "examples": [
             {
               "title": "Give a player's page the keyboard and mouse, and take it back",
@@ -3508,6 +3510,38 @@
       ],
       "methods": [],
       "hooks": [
+        {
+          "id": "ref:hook/Nui.OnFocusLost",
+          "name": "OnFocusLost",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who took the focus back."
+            }
+          ],
+          "asks": false,
+          "summary": "The player took the keyboard and mouse back from this resource's page, by holding Escape.",
+          "description": "Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in\nthat player's game, at once and whatever the pages show, so that a page can never trap a player.\nEach resource whose page had them hears it, and only for its own page; the page itself stays\nshown. Treat it as the player closing the page: hide it, and forget that it was open.",
+          "since": null,
+          "see": [
+            "ref:function/Nui.SetFocus"
+          ],
+          "examples": [
+            {
+              "title": "Close the menu when the player takes the focus back",
+              "lua": "Command.Register('menu', function(player)\n    if not player then return end\n    Nui.Send(player, { action = 'open' })\n    Nui.SetFocus(player, true, true)\nend)\n\nNui.OnFocusLost(function(player)\n    Nui.Send(player, { action = 'close' })\nend)\n",
+              "page": "Nui.onMessage(function(data) {\n    document.body.hidden = data.action === 'close'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/nui.api.toml"
+        },
         {
           "id": "ref:hook/Nui.OnCallback",
           "name": "OnCallback",

@@ -170,15 +170,33 @@ impl Pages {
                 }
             }
         }
+        // The pages the player took the keyboard and mouse back from (Escape held): their
+        // resources hear it. A server that does not know the word, or a resource that stopped,
+        // has nobody to tell.
+        for resource in crate::nui::released() {
+            match connection.push(&ToServer::NuiReleased { resource }) {
+                Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
+                Err(error) => return Err(error),
+            }
+        }
         // What in-game functions gave back.
         let mut answers = crate::ingame::answers();
         while !answers.is_empty() {
             match connection.push_all(&answers) {
                 Ok(sent) => {
-                    answers.drain(..sent.max(1));
+                    let sent = sent.max(1);
+                    if crate::ingame::keys_log() {
+                        log_reports(&answers[..sent.min(answers.len())], "sent");
+                    }
+                    answers.drain(..sent);
                 }
                 // An answer the server no longer waits for is nobody's loss.
-                Err(Error::Rate | Error::Resource | Error::BadFrame) => break,
+                Err(error @ (Error::Rate | Error::Resource | Error::BadFrame)) => {
+                    if crate::ingame::keys_log() {
+                        log_reports(&answers, &format!("refused by the server ({error})"));
+                    }
+                    break;
+                }
                 Err(error) => {
                     crate::ingame::unsent(answers);
                     return Err(error);
@@ -201,6 +219,21 @@ impl Pages {
             }
         }
         Ok(())
+    }
+}
+
+/// The keys log (`ROMEVI_KEYS_LOG=1`): the in-game functions' reports among `answers`, and what
+/// became of them.
+fn log_reports(answers: &[ToServer], what: &str) {
+    for answer in answers {
+        if let ToServer::Report { task, data } = answer {
+            let whole = data.to_string();
+            let mut data: String = whole.chars().take(64).collect();
+            if data.len() < whole.len() {
+                data.push('…');
+            }
+            tracing::info!("keys: report of run {task} {what}: {data}");
+        }
     }
 }
 

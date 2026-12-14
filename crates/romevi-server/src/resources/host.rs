@@ -503,6 +503,30 @@ impl Host {
                     self.runtime
                         .nui_callback(&resource, &name, (source, id), &body);
                 }
+                // The player took the keyboard and mouse back from a running resource's page
+                // (held Escape): the resource hears it. Within the callbacks' rate; past it, or
+                // for a resource without a page, it is dropped.
+                ToServer::NuiReleased { resource } => {
+                    if !self
+                        .bundle(&resource)
+                        .is_ok_and(|bundle| bundle.ui.is_some())
+                    {
+                        continue;
+                    }
+                    let now = Instant::now();
+                    let rate = self.pushes.entry(source).or_default();
+                    while rate
+                        .front()
+                        .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
+                    {
+                        rate.pop_front();
+                    }
+                    if rate.len() >= packet::MAX_PER_SECOND {
+                        continue;
+                    }
+                    rate.push_back(now);
+                    self.runtime.nui_released(&resource, source);
+                }
                 // Only an answer a script waits for, from the game it asked, is taken: a game
                 // cannot make one up, answer for another player, or answer twice.
                 ToServer::NativeResult { id, error, results } => {

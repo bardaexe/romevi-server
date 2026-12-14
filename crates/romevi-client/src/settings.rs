@@ -31,6 +31,9 @@ pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
 /// sandbox has them; `0` turns them off, for graphics drivers that crash the host with them.
 pub const PAGES_STRICT_HANDLES: &str = "ROMEVI_PAGES_STRICT_HANDLES";
 
+/// `1` logs the keys in-game functions see and the reports they send (`crate::ingame::keys_log`).
+pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
+
 /// Local voice settings `client-settings.json` may hold.
 pub const VOICE: [&str; 6] = [
     "ROMEVI_ASR_MODEL",

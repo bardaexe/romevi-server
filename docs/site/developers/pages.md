@@ -49,6 +49,7 @@ Limits: 16 MiB a file, 64 MiB and 2048 files a page, 256 MiB for all running pag
 | [`Nui.SendAll(data)`](ref:function/Nui.SendAll) | | Sends it to the page of every player here now. |
 | [`Nui.SetFocus(player, focus, cursor?)`](ref:function/Nui.SetFocus) | `boolean` | Gives the player's page their keyboard (the game gets none), and with `cursor` their mouse too; `false` gives them back to the game. |
 | [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback) | `Handler` | Answers the page's `Nui.call(name, data)`: `fn(player, data)` gets the player whose page called and what it sent. What it returns is the answer. |
+| [`Nui.OnFocusLost(fn)`](ref:hook/Nui.OnFocusLost) | `Handler` | `fn(player)`: the player took the keyboard and mouse back from this resource's page by holding Escape (see [Focus](#focus)). |
 
 ```lua
 Command.Register('menu', function(player)
@@ -135,6 +136,23 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') Nui.call('close')
 })
 ```
+
+A short press of Escape reaches the page like any other key. **Holding Escape for 5 seconds**
+always takes the keyboard and mouse back from every page that has them, at once, whatever the
+pages show: a page that took the focus and then failed to draw its menu cannot trap the player.
+The pages stay shown; only the focus goes. The resource hears it with
+[`Nui.OnFocusLost`](ref:hook/Nui.OnFocusLost), and should treat it as the player closing the
+page:
+
+```lua
+Nui.OnFocusLost(function(player)
+    Nui.Send(player, { action = 'close' })
+end)
+```
+
+When a page lets go of the keyboard while a key is still down (it closed on Escape or Enter), the
+game gets the keyboard back once that key is let go, so the key is not taken again by the game
+(Escape would open its pause menu). Keys pressed meanwhile reach the game then.
 
 ## From an in-game function
 

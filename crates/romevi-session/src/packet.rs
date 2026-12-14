@@ -168,6 +168,10 @@ pub enum ToServer {
         id: u64,
         body: Value,
     },
+    /// The player took the keyboard and mouse back from the resource's page (held Escape): the
+    /// page no longer has the focus in this game.
+    #[serde(rename = "nui.released")]
+    NuiReleased { resource: String },
     /// What a native the server ran gave back, or why it could not run.
     #[serde(rename = "native.result")]
     NativeResult {
@@ -580,6 +584,9 @@ mod tests {
             },
             ToServer::Burning { burning: true },
             ToServer::Hooks { on: false },
+            ToServer::NuiReleased {
+                resource: "hud".into(),
+            },
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
         }

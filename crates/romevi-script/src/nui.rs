@@ -179,4 +179,13 @@ impl Runtime {
         });
         true
     }
+
+    /// Player `player` took the keyboard and mouse back from resource `resource`'s page (they
+    /// held Escape): that resource hears it with `Nui.OnFocusLost`.
+    pub fn nui_released(&mut self, resource: &str, player: u64) {
+        self.fire(
+            "Nui.OnFocusLost",
+            &[serde_json::json!(resource), serde_json::json!(player)],
+        );
+    }
 }

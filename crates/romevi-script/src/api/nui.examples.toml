@@ -70,6 +70,25 @@ document.addEventListener('keydown', function(event) {
 })
 '''
 
+[["ref:hook/Nui.OnFocusLost"]]
+title = "Close the menu when the player takes the focus back"
+lua = '''
+Command.Register('menu', function(player)
+    if not player then return end
+    Nui.Send(player, { action = 'open' })
+    Nui.SetFocus(player, true, true)
+end)
+
+Nui.OnFocusLost(function(player)
+    Nui.Send(player, { action = 'close' })
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.hidden = data.action === 'close'
+})
+'''
+
 [["ref:hook/Nui.OnCallback"]]
 title = "Answer the page's request for the player's name"
 lua = '''

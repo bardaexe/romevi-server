@@ -47,6 +47,13 @@ struct Input {
 
 static INPUT: Mutex<Option<Input>> = Mutex::new(None);
 
+/// Whether the keys log is on (`ROMEVI_KEYS_LOG=1`): each key going down or up as the input poll
+/// sees it, each report an in-game function sends the server, and the keys a page let go of.
+pub fn keys_log() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var(crate::settings::KEYS_LOG).as_deref() == Ok("1"))
+}
+
 /// The runtime's input poll (`romevi_input_v1`): `keys` held, as it gives them. `blocked`: the
 /// game is not in front, its menu is open, or a page has the keyboard; then nothing is held.
 pub fn input(keys: &[u32], blocked: bool) {
@@ -62,10 +69,22 @@ pub fn input(keys: &[u32], blocked: bool) {
             .filter(|code| *code != 0)
             .collect()
     };
+    let log = keys_log();
     for code in held.difference(&input.held) {
+        if log {
+            tracing::info!("keys: 0x{code:02X} down");
+        }
         input.pressed.insert(*code);
     }
     for code in input.held.difference(&held) {
+        if log {
+            let why = if blocked {
+                " (blocked: a page has the keyboard, the game's menu is open or the game is not in front)"
+            } else {
+                ""
+            };
+            tracing::info!("keys: 0x{code:02X} up{why}");
+        }
         input.released.insert(*code);
     }
     input.held = held;
@@ -77,11 +96,26 @@ fn keys() -> Keys {
         return Keys::default();
     };
     let input = input.get_or_insert_with(Input::default);
-    Keys {
+    let keys = Keys {
         held: input.held.iter().copied().collect(),
         pressed: std::mem::take(&mut input.pressed).into_iter().collect(),
         released: std::mem::take(&mut input.released).into_iter().collect(),
+    };
+    if keys_log() && !(keys.pressed.is_empty() && keys.released.is_empty()) {
+        let codes = |codes: &[u32]| {
+            codes
+                .iter()
+                .map(|code| format!("0x{code:02X}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        tracing::info!(
+            "keys: the game's frame takes pressed [{}] released [{}]",
+            codes(&keys.pressed),
+            codes(&keys.released)
+        );
     }
+    keys
 }
 
 /// From the session thread: a `fn.*` packet the server pushed.

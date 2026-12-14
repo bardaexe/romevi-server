@@ -628,6 +628,91 @@ fn a_press_is_reported_once_even_in_a_frame_the_watchers_missed_or_past_the_repo
     assert!(world.errors().is_empty());
 }
 
+/// A menu as servers make them: F1 opens it (its page takes the keyboard and mouse), the page's
+/// Escape closes it through a callback. Taps of every length, from one inside a frame to six
+/// frames, close together or apart, each reach the handler once: from the game's keys to the
+/// server's hook nothing is lost. Holding Escape tells the resource with `Nui.OnFocusLost`.
+#[test]
+fn every_press_of_a_menu_s_key_reaches_the_server_and_a_focus_taken_back_is_heard() {
+    let mut world = World::new(
+        r#"
+        Opened, Closed, Lost = 0, 0, 0
+        Key.OnPressed('F1', function(player)
+            Opened = Opened + 1
+            Nui.SetFocus(player, true, true)
+        end)
+        Nui.OnCallback('close', function(player)
+            Closed = Closed + 1
+            Nui.SetFocus(player, false, false)
+            return true
+        end)
+        Nui.OnFocusLost(function(player)
+            Lost = Lost + player.Id
+        end)
+        "#,
+    );
+    world.frames(4);
+    const F1: u32 = 0x70;
+    let keys = |held: &[u32], pressed: &[u32], released: &[u32]| Keys {
+        held: held.to_vec(),
+        pressed: pressed.to_vec(),
+        released: released.to_vec(),
+    };
+    // Whether the page has the focus, as the game hears it from the server.
+    let mut focused = false;
+    let frame = |world: &mut World, keys: Keys, focused: &mut bool| {
+        for outbound in world.frame(keys) {
+            if let Outbound::NuiFocus { focus, .. } = outbound {
+                *focused = focus;
+            }
+        }
+    };
+    const TAPS: usize = 42;
+    for tap in 0..TAPS {
+        // The menu is up: the player closes it with Escape a few frames later (the page's
+        // callback), and the game has no key until the server lets go.
+        let mut waited = 0;
+        while focused {
+            if waited == 2 {
+                world
+                    .server
+                    .nui_hook("hud", "close", (1, tap as u64), &json!(null));
+            }
+            frame(&mut world, Keys::default(), &mut focused);
+            waited += 1;
+            assert!(waited < 30, "the menu never closed: {:?}", world.logs);
+        }
+        match tap % 7 {
+            // Down and up between two of the game's frames.
+            0 => frame(&mut world, keys(&[], &[F1], &[F1]), &mut focused),
+            length => {
+                frame(&mut world, keys(&[F1], &[F1], &[]), &mut focused);
+                for _ in 1..length {
+                    frame(&mut world, keys(&[F1], &[], &[]), &mut focused);
+                }
+                frame(&mut world, keys(&[], &[], &[F1]), &mut focused);
+            }
+        }
+        for _ in 0..tap % 4 {
+            frame(&mut world, Keys::default(), &mut focused);
+        }
+    }
+    world.frames(20);
+    assert_eq!(
+        world.global::<i64>("Opened"),
+        TAPS as i64,
+        "{:?}",
+        world.logs
+    );
+    // Taps that came before the server's focus did were all heard; every menu was closed.
+    assert!(world.global::<i64>("Closed") >= 1);
+    // The player held Escape: only the resource whose page it was hears it.
+    world.server.nui_released("hud", 1);
+    world.server.nui_released("chat", 1);
+    assert_eq!(world.global::<i64>("Lost"), 1);
+    assert!(world.errors().is_empty());
+}
+
 #[test]
 fn the_scripting_api_s_own_functions_preload_and_disable_controls() {
     let mut world = World::new(

@@ -72,6 +72,15 @@ Nui:Hook('OnCallback', {
     end,
 })
 
+-- Rust fires 'Nui.OnFocusLost' with (resource, player id) when the player took the keyboard and
+-- mouse back from a resource's page (Runtime::nui_released); only that resource hears it.
+Nui:Hook('OnFocusLost', {
+    from = function(resource, id)
+        if resource ~= P.name then return end
+        return Player.Get(id) or id
+    end,
+})
+
 -- The handler's result is the answer, so the registered function wraps it.
 local register = rawget(Nui.Public, 'OnCallback')
 rawset(Nui.Public, 'OnCallback', function(name, fn, ...)

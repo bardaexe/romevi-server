@@ -1713,6 +1713,9 @@ function Nui.SendAll(data) end
 ---While the page has the keyboard the game gets none. The page keeps it until the server gives it
 ---back, so always give the player a way out (a Close button, or Escape) that calls the server.
 ---
+---A player can always take the keyboard and mouse back by holding Escape for 5 seconds; the
+---resource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.
+---
 ---**Give a player's page the keyboard and mouse, and take it back**
 ---```lua
 ---Command.Register('menu', function(player)
@@ -1724,11 +1727,38 @@ function Nui.SendAll(data) end
 ---    Nui.SetFocus(player, false)
 ---end)
 ---```
+---
+---See: ref:hook/Nui.OnFocusLost
 ---@param player Player|integer The player, or their id.
 ---@param focus boolean True gives the page the keyboard; false gives it back to the game.
 ---@param cursor? boolean Show a cursor and give the page the mouse too. False if left out.
 ---@return boolean # False when the player is not here.
 function Nui.SetFocus(player, focus, cursor) end
+
+---The player took the keyboard and mouse back from this resource's page, by holding Escape.
+---
+---Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in
+---that player's game, at once and whatever the pages show, so that a page can never trap a player.
+---Each resource whose page had them hears it, and only for its own page; the page itself stays
+---shown. Treat it as the player closing the page: hide it, and forget that it was open.
+---
+---**Close the menu when the player takes the focus back**
+---```lua
+---Command.Register('menu', function(player)
+---    if not player then return end
+---    Nui.Send(player, { action = 'open' })
+---    Nui.SetFocus(player, true, true)
+---end)
+---
+---Nui.OnFocusLost(function(player)
+---    Nui.Send(player, { action = 'close' })
+---end)
+---```
+---
+---See: ref:function/Nui.SetFocus
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Nui.OnFocusLost(fn) end
 
 ---Answers the page's `Nui.call(name, data)`.
 ---
