@@ -133,13 +133,13 @@ reasons = ["gone", "not-spawned"]
 [[class.method]]
 name = "GetBucket"
 summary = "The routing bucket they are in."
-returns = [{ type = "any", doc = "Their `Bucket`; nil once they left." }]
+returns = [{ type = "Bucket?", doc = "Nil once they left." }]
 
 [[class.method]]
 name = "SetBucket"
 summary = "Moves them to another routing bucket."
 description = "They leave any seat; what their game kept in the world is handed to others in the bucket they left."
-params = [{ name = "bucket", type = "any", doc = "A `Bucket`, or its number." }]
+params = [{ name = "bucket", type = "Bucket|integer", doc = "A bucket, or its number." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
@@ -264,7 +264,7 @@ args = [
 name = "PlayerHit"
 summary = "What `Player.OnDamaged` hands over about one hit."
 fields = [
-  { name = "attacker", type = "any", optional = true, doc = "The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started)." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)." },
   { name = "weapon", type = "integer", doc = "The weapon's 32-bit hash; 0 for none." },
   { name = "damage", type = "number", doc = "The health taken, in the game's units." },
   { name = "health", type = "number", doc = "Their health after it." },
@@ -277,7 +277,7 @@ fields = [
 name = "PlayerDeath"
 summary = "What `Player.OnDied` hands over about a death."
 fields = [
-  { name = "killer", type = "any", optional = true, doc = "The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or the ped who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)." },
   { name = "weapon", type = "integer", doc = "The killing weapon's 32-bit hash; 0 for none." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 when unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

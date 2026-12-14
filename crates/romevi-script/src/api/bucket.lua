@@ -66,9 +66,10 @@ end)
 Bucket:Method('GetPlayers', function(self)
     server('bucket:GetPlayers')
     local list = {}
-    for i, player in ipairs(P.bucketPlayers(id(self))) do
-        -- The Player object once the Player class is there; its id until then.
-        list[i] = api.Player(player) or player
+    for _, player in ipairs(P.bucketPlayers(id(self))) do
+        -- The connected Player of each id (player.lua); one the resources are not told of yet
+        -- (a game still joining) is left out.
+        list[#list + 1] = api.Player(player)
     end
     return list
 end)

@@ -32,7 +32,7 @@ Pickup:Method('IsAvailable', function(self)
 end)
 
 local function taker(ref, player)
-    local pickup, who = api.EntityRef(ref), api.PlayerOf(player)
+    local pickup, who = api.EntityRef(ref), api.Player(player)
     if not api.Is(pickup, 'Pickup') or who == nil then return end
     return pickup, who
 end

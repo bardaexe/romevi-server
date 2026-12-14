@@ -191,7 +191,7 @@ reasons = ["gone", "dead"]
 name = "Follow"
 summary = "Orders it to follow a player, a ped or a vehicle, until another order."
 params = [
-  { name = "target", type = "any", doc = "A `Player`, a `Ped` or a `Vehicle`, or its id." },
+  { name = "target", type = "Player|Ped|Vehicle|integer", doc = "A player, a ped or a vehicle, or its id." },
   { name = "distance", type = "number", optional = true, doc = "Metres behind it: 1 if left out." },
   { name = "speed", type = "number", optional = true, doc = "1 walks (the default), 2 runs." },
 ]
@@ -202,7 +202,7 @@ reasons = ["gone", "dead", "bucket"]
 name = "FollowAtOffset"
 summary = "Orders it to follow a target, keeping to an offset from it."
 params = [
-  { name = "target", type = "any", doc = "A `Player`, a `Ped` or a `Vehicle`, or its id." },
+  { name = "target", type = "Player|Ped|Vehicle|integer", doc = "A player, a ped or a vehicle, or its id." },
   { name = "offset", type = "Vector3|table", doc = "Metres to the target's right, ahead of it and above it." },
   { name = "speed", type = "number", optional = true, doc = "1 walks (the default), 2 runs." },
 ]
@@ -242,7 +242,7 @@ reasons = ["gone", "dead"]
 name = "Attack"
 summary = "Orders it to fight a player or another ped."
 description = "Its game decides how it fights; the server decides what its hits do."
-params = [{ name = "target", type = "any", doc = "A `Player` or a `Ped`, or its id." }]
+params = [{ name = "target", type = "Player|Ped|integer", doc = "A player or a ped, or its id." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "bucket"]
 
@@ -301,7 +301,7 @@ fields = [
 name = "PedHit"
 summary = "A hit that lowered a ped's health."
 fields = [
-  { name = "attacker", type = "any", optional = true, doc = "The `Player` or `Ped` who hit it, or nil." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
   { name = "damage", type = "number", doc = "The health it took." },
   { name = "health", type = "number", doc = "The health left." },
@@ -313,7 +313,7 @@ fields = [
 name = "PedDeath"
 summary = "How a ped died."
 fields = [
-  { name = "killer", type = "any", optional = true, doc = "The `Player` or `Ped` who killed it, or nil." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil." },
   { name = "weapon", type = "integer", doc = "The weapon's hash; 0 unknown." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

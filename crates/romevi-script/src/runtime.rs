@@ -515,11 +515,16 @@ impl Runtime {
                     },
                 )?;
             }
+            // Each initializer is one part of `P`: none may replace another's names.
+            let lua = &resource.vm.lua;
             if let Some(initialize) = &self.initializer {
-                initialize(name, &resource.vm.lua)?;
+                crate::classes::part(lua, "Runtime::configure's initializer", || {
+                    initialize(name, lua)
+                })?;
             }
-            for initialize in &self.initializers {
-                initialize(name, &resource.vm.lua)?;
+            for (i, initialize) in self.initializers.iter().enumerate() {
+                let owner = format!("Runtime::also_configure's initializer {}", i + 1);
+                crate::classes::part(lua, &owner, || initialize(name, lua))?;
             }
             if self.side == Side::Server {
                 crate::classes::load(&resource)?;

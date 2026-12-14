@@ -341,4 +341,4 @@ pub(super) fn hooks(runtime: &mut romevi_script::Runtime, event: &romevi_session
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -86,7 +86,7 @@ local function vehicleOf(ref)
 end
 
 Vehicle:Hook('OnProposed', { asks = true, from = function(player, proposal)
-    player = api.PlayerOf(player)
+    player = api.Player(player)
     if player == nil or type(proposal) ~= 'table' then return end
     local at = proposal.position or {}
     return player, {
@@ -97,19 +97,19 @@ Vehicle:Hook('OnProposed', { asks = true, from = function(player, proposal)
 end })
 
 Vehicle:Hook('OnEntering', { asks = true, from = function(ref, player, seat)
-    local vehicle, who = vehicleOf(ref), api.PlayerOf(player)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
     if vehicle == nil or who == nil then return end
     return vehicle, who, seat
 end })
 
 Vehicle:Hook('OnEntered', { from = function(ref, player, seat, fromSeat)
-    local vehicle, who = vehicleOf(ref), api.PlayerOf(player)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
     if vehicle == nil or who == nil then return end
     return vehicle, who, seat, fromSeat
 end })
 
 Vehicle:Hook('OnLeft', { from = function(ref, player, seat)
-    local vehicle, who = vehicleOf(ref), api.PlayerOf(player)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
     if vehicle == nil or who == nil then return end
     return vehicle, who, seat
 end })

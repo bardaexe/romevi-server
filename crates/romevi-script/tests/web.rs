@@ -1,8 +1,8 @@
 //! Web, pages, presence and profiles in the new API (docs/design/SCRIPT-API.md, stream 3d), as
 //! resources use them: real resources started in a runtime, ticked by hand.
 //!
-//! `Player` here is the stand-in of `api/player.lua` until the players' stream replaces it: the
-//! tests make players with `Player.Get(id)` and tell the runtime who is here.
+//! `Player.Get(id)` finds only the players the runtime was told of (`set_players`), and only
+//! running resources are told: the tests list them after the resources start, as the server does.
 use romevi_script::{Outbound, Runtime, ScriptPlayer, Side};
 use romevi_session::resource::{self, cache::CachedResource};
 use serde_json::json;

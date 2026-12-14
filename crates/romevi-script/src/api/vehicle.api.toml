@@ -97,7 +97,7 @@ returns = [{ type = "boolean" }]
 name = "GetOccupant"
 summary = "Who sits in a seat."
 params = [{ name = "seat", type = "integer", doc = "-1 for the driver's, 0 to 15 for the passengers'." }]
-returns = [{ type = "any", doc = "A `Player`, a `Ped`, or nil for an empty seat." }]
+returns = [{ type = "Player|Ped|nil", doc = "Nil for an empty seat." }]
 
 [[class.hook]]
 name = "OnProposed"
@@ -108,7 +108,7 @@ handler still runs. A handler that waits before it returns has allowed.
 """
 asks = true
 args = [
-  { name = "player", type = "any", doc = "The `Player` driving it." },
+  { name = "player", type = "Player", doc = "The player driving it." },
   { name = "proposal", type = "VehicleProposal" },
 ]
 
@@ -122,7 +122,7 @@ that waits before it returns has allowed.
 asks = true
 args = [
   { name = "vehicle", type = "Vehicle" },
-  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "player", type = "Player" },
   { name = "seat", type = "integer" },
 ]
 
@@ -132,7 +132,7 @@ summary = "A player sits in a seat."
 asks = false
 args = [
   { name = "vehicle", type = "Vehicle" },
-  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "player", type = "Player" },
   { name = "seat", type = "integer" },
   { name = "fromSeat", type = "integer?", doc = "The seat they moved from inside this vehicle, or nil." },
 ]
@@ -143,7 +143,7 @@ summary = "A player left a seat."
 asks = false
 args = [
   { name = "vehicle", type = "Vehicle" },
-  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "player", type = "Player" },
   { name = "seat", type = "integer" },
 ]
 

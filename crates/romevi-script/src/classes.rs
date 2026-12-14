@@ -56,6 +56,58 @@ pub fn primitives(lua: &Lua) -> mlua::Result<Table> {
     lua.named_registry_value(PRIMITIVES)
 }
 
+/// Who set each name of `P` (debug builds only): [`part`]'s record.
+const OWNERS: &str = "romevi.primitives.owners";
+
+/// Run one part of a resource's primitives (`owner`: the core, a stream's file, a server
+/// initializer). In debug builds, and so in every test, a part that replaces a name of `P` that
+/// another part set fails the resource's start, naming the name and both parts: each stream puts
+/// its own names on `P`, and none may take another's (SCRIPT-API.md 8.3.2).
+pub(crate) fn part(
+    lua: &Lua,
+    owner: &str,
+    install: impl FnOnce() -> mlua::Result<()>,
+) -> mlua::Result<()> {
+    if !cfg!(debug_assertions) {
+        return install();
+    }
+    let Ok(p) = primitives(lua) else {
+        return install();
+    };
+    let owners = match lua.named_registry_value::<Option<Table>>(OWNERS)? {
+        Some(owners) => owners,
+        None => {
+            let owners = lua.create_table()?;
+            lua.set_named_registry_value(OWNERS, &owners)?;
+            owners
+        }
+    };
+    // What was set before the first part (the table's own names) is the core's.
+    let before: Vec<(Value, Value)> = p.pairs().collect::<mlua::Result<_>>()?;
+    for (key, _) in &before {
+        if owners.raw_get::<Value>(key.clone())?.is_nil() {
+            owners.raw_set(key.clone(), "the core")?;
+        }
+    }
+    install()?;
+    for (key, value) in &before {
+        if p.raw_get::<Value>(key.clone())? != *value {
+            let first: String = owners.raw_get(key.clone())?;
+            return Err(mlua::Error::runtime(format!(
+                "P.{}: {owner} replaced what {first} set; a part of the API must not take another's name",
+                key.to_string()?
+            )));
+        }
+    }
+    for pair in p.pairs::<Value, Value>() {
+        let (key, _) = pair?;
+        if owners.raw_get::<Value>(key.clone())?.is_nil() {
+            owners.raw_set(key, owner)?;
+        }
+    }
+    Ok(())
+}
+
 /// A timer of `Timer.After` or `Timer.Every`.
 pub(crate) struct TimerEntry {
     id: u64,
@@ -173,22 +225,30 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             lua.set_named_registry_value(INWARD, inward)
         })?,
     )?;
-    threads(resource, &p)?;
-    server(resource, &p, &context)?;
+    part(lua, "the core's threads", || threads(resource, &p))?;
+    part(lua, "the core's server", || server(resource, &p, &context))?;
     // Web, pages, presence and profiles (stream 3d).
-    crate::http::primitives(resource, &p)?;
-    crate::nui::primitives(resource, &p)?;
-    crate::presence::primitives(resource, &p)?;
-    crate::profiles::primitives(resource, &p)?;
+    part(lua, "http.rs", || crate::http::primitives(resource, &p))?;
+    part(lua, "nui.rs", || crate::nui::primitives(resource, &p))?;
+    part(lua, "presence.rs", || {
+        crate::presence::primitives(resource, &p)
+    })?;
+    part(lua, "profiles.rs", || {
+        crate::profiles::primitives(resource, &p)
+    })?;
     // Players, fights, the world and streets (stream 3a).
-    crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))?;
-    crate::exports::primitives(
-        &p,
-        lua,
-        context.name,
-        context.exports.clone(),
-        Arc::clone(&context.budget),
-    )
+    part(lua, "players.rs", || {
+        crate::players::primitives(resource, &p, context.name, Arc::clone(&context.aces))
+    })?;
+    part(lua, "exports.rs", || {
+        crate::exports::primitives(
+            &p,
+            lua,
+            context.name,
+            context.exports.clone(),
+            Arc::clone(&context.budget),
+        )
+    })
 }
 
 /// Hooks, threads, timers and events.

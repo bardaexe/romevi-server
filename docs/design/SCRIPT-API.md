@@ -2071,6 +2071,32 @@ Stream 3b (entities) took these:
   with only `Id`. Where the reference would say `Player` (or `Bucket`), it says `any` and names
   the class in the text, because the reference check knows no class another stream declares.
 
+Tying streams 3a to 3d together took these (they replace what the streams above say would hold
+"until" another stream's class was there):
+
+- The class files load in name order (`bucket`, `command`, `entity`, ..., `player`, `profile`,
+  ...); a file uses another's helpers only when called, never while it loads, so the order does not
+  matter. `api.Player` is `player.lua`'s; `command.lua` keeps a default only for that window.
+- A player anywhere in the API is `api.Player(id)`: the connected `Player` of an id, or nil. The
+  entity classes' stand-in and `api.PlayerOf` are gone, so a player who left is nil in an entity
+  hook or result (`entity:GetCreator()`, `vehicle:GetOccupant()`, `Vehicle.OnEntered`...).
+- `api.Entity(id)` is `entity.lua`'s `api.EntityOf(id)`, and nil in a runtime without the
+  server's entities: a ped that hurt or killed a player arrives in `Player.OnDamaged` and
+  `Player.OnDied` as its `Ped`, an exploding or burning vehicle in `World.OnExplosion` and
+  `World.OnFire` as its `Vehicle`.
+- 3b's `api.PlayerId(where, index, value)` took 3a's name `api.PlayerId(value)` and was never
+  called: it is gone. `api.TargetId` reads a `Player` with `api.Is`.
+- `bucket:GetPlayers()` lists `Player` objects only: a game in the bucket that the resources have
+  not been told of yet (still joining) is left out. The resources are told who is here after they
+  start and at every turn of the resource worker, so a script's top level sees no players.
+- `entity:GetBucket`/`SetBucket` keep 3b's own primitives (`P.entities.bucket`, `setBucket`):
+  they call the same server functions as 3c's `P.entityBucket`/`P.setEntityBucket`, which stay for
+  the old globals' file and any later class. `player:GetBucket`/`SetBucket` use 3c's.
+- The reference says `Player`, `Ped`, `Vehicle` and `Bucket` where the streams wrote `any`.
+- Every name on `P` belongs to one part: the core, a stream's file, or a server initializer
+  (`Runtime::configure`, `also_configure`). In debug builds, and so in every test, a part that
+  replaces another part's name fails the resource's start naming both (`classes::part`).
+
 ### 8.4 What is generated
 
 | Output | From | For |

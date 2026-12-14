@@ -46,7 +46,7 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "GetPlayers"
 summary = "The players in it, by id."
-returns = [{ type = "any[]", doc = "The players." }]
+returns = [{ type = "Player[]" }]
 
 [[class.method]]
 name = "SetPopulationEnabled"

@@ -50,7 +50,7 @@ handler that waits before it returns has allowed.
 asks = true
 args = [
   { name = "pickup", type = "Pickup" },
-  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "player", type = "Player" },
 ]
 
 [[class.hook]]
@@ -59,7 +59,7 @@ summary = "A player has a pickup: give them what it is for."
 asks = false
 args = [
   { name = "pickup", type = "Pickup" },
-  { name = "player", type = "any", doc = "The `Player`." },
+  { name = "player", type = "Player" },
 ]
 
 [[class.hook]]

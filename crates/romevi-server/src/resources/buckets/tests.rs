@@ -15,10 +15,10 @@ use std::{
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-struct Folder(PathBuf);
+pub(in crate::resources) struct Folder(pub(in crate::resources) PathBuf);
 
 impl Folder {
-    fn new() -> Self {
+    pub(in crate::resources) fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
             "romevi-bucket-class-{}-{}",
             std::process::id(),
@@ -28,19 +28,19 @@ impl Folder {
         Self(path)
     }
 
-    fn resource(&self, name: &str, script: &str) {
+    pub(in crate::resources) fn resource(&self, name: &str, script: &str) {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("manifest.lua"), "server_script 'main.lua'").unwrap();
         std::fs::write(root.join("main.lua"), script).unwrap();
     }
 
-    fn database(&self) -> PathBuf {
+    pub(in crate::resources) fn database(&self) -> PathBuf {
         self.0.join("framework.sqlite")
     }
 
     /// What resource `owner` keeps under `key` (`Storage`), as text.
-    fn kept(&self, owner: &str, key: &str) -> Option<String> {
+    pub(in crate::resources) fn kept(&self, owner: &str, key: &str) -> Option<String> {
         use rusqlite::OptionalExtension;
         rusqlite::Connection::open(self.database())
             .ok()?
@@ -61,7 +61,7 @@ impl Drop for Folder {
 }
 
 /// A server on loopback TCP with a world (weather 7).
-fn serve() -> Server {
+pub(in crate::resources) fn serve() -> Server {
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -85,7 +85,7 @@ fn serve() -> Server {
 }
 
 /// A game in the server's world.
-fn join(server: &Server, name: &str) -> Connection {
+pub(in crate::resources) fn join(server: &Server, name: &str) -> Connection {
     let mut connection = Connection::join(server.local_addr().unwrap(), name, "").unwrap();
     connection.report_loaded(0).unwrap();
     let pose = Transform::new([0.0, 0.0, 0.0], 0.0).unwrap();
@@ -93,7 +93,16 @@ fn join(server: &Server, name: &str) -> Connection {
     connection
 }
 
-fn tick(host: &mut Host, ms: u64) {
+/// Tell the resources who is here, as the server's resource worker does every turn.
+pub(in crate::resources) fn listed(server: &Server, host: &mut Host) {
+    let players = {
+        let lobby = server.shared.lobby.lock().unwrap();
+        super::super::script_players(&server.shared, &lobby)
+    };
+    host.players(players);
+}
+
+pub(in crate::resources) fn tick(host: &mut Host, ms: u64) {
     host.runtime
         .tick(Duration::from_millis(ms), Duration::from_millis(100));
 }
@@ -179,29 +188,31 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
         local all = Bucket.All()
         assert(#all == 3 and all[1] == zero and all[2] == five and all[3] == Bucket.Get(6))
 
-        -- Players: the one game is in bucket 0.
-        local everyone = zero:GetPlayers()
-        assert(#everyone == 1, #everyone)
-        assert(#five:GetPlayers() == 0)
-        local player = everyone[1]
-        local id = type(player) == 'number' and player or player.Id
-        SetPlayerRoutingBucket(id, 5)
-        assert(#zero:GetPlayers() == 0 and #five:GetPlayers() == 1)
-        local moved = five:GetPlayers()[1]
-        assert((type(moved) == 'number' and moved or moved.Id) == id)
+        -- Players, once the resources are told who is here: the one game is in bucket 0.
+        assert(#zero:GetPlayers() == 0, 'a game the resources are not told of yet is left out')
+        Event.On('rooms:listed', function()
+            local everyone = zero:GetPlayers()
+            assert(#everyone == 1, #everyone)
+            assert(#five:GetPlayers() == 0)
+            local player = everyone[1]
+            assert(player == Player.Get(player.Id), 'the Player object')
+            local id = player.Id
+            SetPlayerRoutingBucket(id, 5)
+            assert(#zero:GetPlayers() == 0 and five:GetPlayers()[1] == player)
 
-        -- Closing: its players back in 0, its settings forgotten, the object the same.
-        assert(five:Close() == true)
-        assert(not five:IsOpen() and Bucket.Get(5) == five)
-        assert(#zero:GetPlayers() == 1 and #five:GetPlayers() == 0)
-        assert(GetPlayerRoutingBucket(id) == 0)
-        assert(five:GetWeather() == 7, 'a closed bucket would start with bucket 0\'s sky')
-        assert(five:Close() == false, 'it was not open')
-        assert(#Bucket.All() == 2)
+            -- Closing: its players back in 0, its settings forgotten, the object the same.
+            assert(five:Close() == true)
+            assert(not five:IsOpen() and Bucket.Get(5) == five)
+            assert(#zero:GetPlayers() == 1 and #five:GetPlayers() == 0)
+            assert(GetPlayerRoutingBucket(id) == 0)
+            assert(five:GetWeather() == 7, 'a closed bucket would start with bucket 0\'s sky')
+            assert(five:Close() == false, 'it was not open')
+            assert(#Bucket.All() == 2)
 
-        -- A bucket crosses to another resource as that resource's object.
-        Event.Emit('rooms:bucket', Bucket.Get(6))
-        Storage.Set('done', true)
+            -- A bucket crosses to another resource as that resource's object.
+            Event.Emit('rooms:bucket', Bucket.Get(6))
+            Storage.Set('done', true)
+        end)
         "#,
     );
     folder.resource(
@@ -221,6 +232,8 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
     )
     .unwrap();
     assert!(host.failed.is_empty(), "{:?}", host.failed);
+    listed(&server, &mut host);
+    host.runtime.fire("event rooms:listed", &[]);
     tick(&mut host, 10);
     tick(&mut host, 20);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
@@ -273,4 +286,76 @@ fn a_closed_bucket_tells_the_resources_and_handlers_may_wait() {
             .unwrap()
             .shutdown(Duration::from_secs(5))
     );
+}
+
+#[test]
+fn players_and_entities_move_between_buckets_as_objects() {
+    let server = serve();
+    let _game = join(&server, "ana");
+    let folder = Folder::new();
+    folder.resource(
+        "movers",
+        r#"
+        local function fails(pattern, fn, ...)
+            local ok, why = pcall(fn, ...)
+            assert(not ok, 'expected a failure: ' .. pattern)
+            assert(tostring(why):find(pattern), tostring(why))
+        end
+        local kept, car
+        Event.On('movers:go', function()
+            -- A player: player:GetBucket gives the Bucket; SetBucket takes one or its number.
+            local player = Player.All()[1]
+            kept = player
+            assert(player:GetBucket() == Bucket.Get(0), tostring(player:GetBucket()))
+            assert(player:SetBucket(Bucket.Get(4)) == true)
+            assert(player:GetBucket() == Bucket.Get(4) and Bucket.Get(4):IsOpen())
+            assert(GetPlayerRoutingBucket(player.Id) == 4, 'the old call agrees')
+            assert(Bucket.Get(4):GetPlayers()[1] == player and #Bucket.Get(0):GetPlayers() == 0)
+            assert(player:SetBucket(0) == true and player:GetBucket().Id == 0)
+            fails('player:SetBucket: argument 1 %(bucket%) is a number from 0 to 4294967295, not %-1',
+                player.SetBucket, player, -1)
+            fails('player:SetBucket: argument 1 %(bucket%) must be a Bucket', player.SetBucket, player, 'four')
+
+            -- An entity: the same, through the entity's own primitives.
+            car = Vehicle.Create(0x99, Vector3(10.0, 20.0, 1.0))
+            assert(car:GetBucket() == Bucket.Get(0))
+            assert(car:SetBucket(Bucket.Get(4)) == true)
+            assert(car:GetBucket() == Bucket.Get(4))
+            assert(GetEntityRoutingBucket(car.Id) == 4, 'the old call agrees')
+            assert(car:SetBucket(7) == true and car:GetBucket() == Bucket.Get(7))
+            fails('entity:SetBucket: argument 1 %(bucket%) is a number from 0 to 4294967295',
+                car.SetBucket, car, 4294967296)
+            assert(car:Delete())
+            local ok, why = car:SetBucket(1)
+            assert(not ok and why == 'gone' and car:GetBucket() == nil)
+            Storage.Set('moved', true)
+        end)
+        -- After the player left: their object finds nothing.
+        Event.On('movers:after', function()
+            assert(kept:GetBucket() == nil)
+            local ok, why = kept:SetBucket(2)
+            assert(not ok and why == 'gone')
+            Storage.Set('after', true)
+        end)
+        "#,
+    );
+    let mut host = Host::with_world(
+        folder.0.clone(),
+        folder.database(),
+        vec!["movers".into()],
+        Some(Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    listed(&server, &mut host);
+    host.runtime.fire("event movers:go", &[]);
+    tick(&mut host, 10);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(folder.kept("movers", "moved").as_deref(), Some("true"));
+    host.players(Vec::new());
+    host.runtime.fire("event movers:after", &[]);
+    tick(&mut host, 20);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(folder.kept("movers", "after").as_deref(), Some("true"));
+    host.stop_all();
 }

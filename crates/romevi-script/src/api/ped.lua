@@ -219,7 +219,7 @@ end)
 
 -- Who hit or killed: a Player (an id), a Ped (a reference), or nobody.
 local function someone(value)
-    if mathtype(value) == 'integer' then return api.PlayerOf(value) end
+    if mathtype(value) == 'integer' then return api.Player(value) end
     if type(value) == 'table' then return api.EntityRef(value) end
     return nil
 end

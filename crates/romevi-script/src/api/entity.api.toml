@@ -92,12 +92,12 @@ returns = [{ type = "number?" }]
 [[class.method]]
 name = "GetBucket"
 summary = "The routing bucket it is in."
-returns = [{ type = "any", doc = "The `Bucket`; nil when the entity is gone." }]
+returns = [{ type = "Bucket?", doc = "Nil when the entity is gone." }]
 
 [[class.method]]
 name = "SetBucket"
 summary = "Moves it to another routing bucket."
-params = [{ name = "bucket", type = "any", doc = "A `Bucket` or its number, 0 to 4294967295." }]
+params = [{ name = "bucket", type = "Bucket|integer", doc = "A bucket or its number, 0 to 4294967295." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
@@ -108,12 +108,12 @@ description = """
 The `Player` whose game brought it in (a car they drove off in), the name of the resource that
 created it, or nil for one of the streets' own.
 """
-returns = [{ type = "any", doc = "A `Player`, a resource's name, or nil." }]
+returns = [{ type = "Player|string|nil", doc = "A player, a resource's name, or nil." }]
 
 [[class.method]]
 name = "GetSimulator"
 summary = "The player whose game simulates it now."
-returns = [{ type = "any", doc = "A `Player`, or nil when no game does." }]
+returns = [{ type = "Player?", doc = "Nil when no game does." }]
 
 [[class.method]]
 name = "IsFromStreets"
@@ -141,7 +141,7 @@ description = "Made by a resource, or brought in by a player's game."
 asks = false
 args = [
   { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
-  { name = "creator", type = "any", doc = "A `Player`, a resource's name, or nil." },
+  { name = "creator", type = "Player|string|nil", doc = "A player, a resource's name, or nil." },
 ]
 
 [[class.hook]]
@@ -171,6 +171,6 @@ summary = "Another game simulates an entity now."
 asks = false
 args = [
   { name = "entity", type = "Vehicle|Ped|Object|Pickup" },
-  { name = "simulator", type = "any", doc = "The `Player` whose game simulates it now, or nil." },
-  { name = "previous", type = "any", doc = "The `Player` whose game did, or nil." },
+  { name = "simulator", type = "Player?", doc = "The player whose game simulates it now, or nil." },
+  { name = "previous", type = "Player?", doc = "The player whose game did, or nil." },
 ]

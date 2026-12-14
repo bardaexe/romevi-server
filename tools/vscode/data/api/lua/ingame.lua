@@ -91,14 +91,14 @@
 
 ---How a ped died.
 ---@class PedDeath
----@field killer? any The `Player` or `Ped` who killed it, or nil.
+---@field killer? Player|Ped The player or ped who killed it, or nil.
 ---@field weapon integer The weapon's hash; 0 unknown.
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---A hit that lowered a ped's health.
 ---@class PedHit
----@field attacker? any The `Player` or `Ped` who hit it, or nil.
+---@field attacker? Player|Ped The player or ped who hit it, or nil.
 ---@field weapon integer The weapon's hash.
 ---@field damage number The health it took.
 ---@field health number The health left.
@@ -107,14 +107,14 @@
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
----@field killer? any The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
+---@field killer? Player|Ped The player or the ped who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
 ---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
 ---@field bone integer The killing blow's bone tag; 0 when unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---What `Player.OnDamaged` hands over about one hit.
 ---@class PlayerHit
----@field attacker? any The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started).
+---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started).
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
 ---@field damage number The health taken, in the game's units.
 ---@field health number Their health after it.
@@ -147,7 +147,7 @@
 ---@field owner? Player The player blamed.
 ---@field weapon integer The weapon that caused it; 0 for none.
 ---@field projectile boolean True when a rocket or a grenade detonated.
----@field vehicle? any The shared `Vehicle` that exploded, if it was one.
+---@field vehicle? Vehicle The shared vehicle that exploded, if it was one.
 ---@field reporter? Player The player whose game reported it; nil when a resource made it.
 
 ---What `World.OnFire` hands over.
@@ -155,7 +155,7 @@
 ---@field position Vector3
 ---@field owner? Player The player blamed.
 ---@field player? Player The player set alight; nil for a fire on the ground.
----@field vehicle? any The shared `Vehicle` set alight, if one was.
+---@field vehicle? Vehicle The shared vehicle set alight, if one was.
 ---@field weapon integer The weapon that caused it; 0 for none.
 ---@field reporter? Player The player whose game reported it; nil when a resource made it.
 

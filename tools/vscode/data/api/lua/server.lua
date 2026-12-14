@@ -91,14 +91,14 @@
 
 ---How a ped died.
 ---@class PedDeath
----@field killer? any The `Player` or `Ped` who killed it, or nil.
+---@field killer? Player|Ped The player or ped who killed it, or nil.
 ---@field weapon integer The weapon's hash; 0 unknown.
 ---@field bone integer The killing blow's bone tag; 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---A hit that lowered a ped's health.
 ---@class PedHit
----@field attacker? any The `Player` or `Ped` who hit it, or nil.
+---@field attacker? Player|Ped The player or ped who hit it, or nil.
 ---@field weapon integer The weapon's hash.
 ---@field damage number The health it took.
 ---@field health number The health left.
@@ -107,14 +107,14 @@
 
 ---What `Player.OnDied` hands over about a death.
 ---@class PlayerDeath
----@field killer? any The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
+---@field killer? Player|Ped The player or the ped who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`).
 ---@field weapon integer The killing weapon's 32-bit hash; 0 for none.
 ---@field bone integer The killing blow's bone tag; 0 when unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The killing blow's body part; nil when unknown.
 
 ---What `Player.OnDamaged` hands over about one hit.
 ---@class PlayerHit
----@field attacker? any The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started).
+---@field attacker? Player|Ped The player or the ped who hit them; nil for nobody (a fall, a fire nobody started).
 ---@field weapon integer The weapon's 32-bit hash; 0 for none.
 ---@field damage number The health taken, in the game's units.
 ---@field health number Their health after it.
@@ -147,7 +147,7 @@
 ---@field owner? Player The player blamed.
 ---@field weapon integer The weapon that caused it; 0 for none.
 ---@field projectile boolean True when a rocket or a grenade detonated.
----@field vehicle? any The shared `Vehicle` that exploded, if it was one.
+---@field vehicle? Vehicle The shared vehicle that exploded, if it was one.
 ---@field reporter? Player The player whose game reported it; nil when a resource made it.
 
 ---What `World.OnFire` hands over.
@@ -155,7 +155,7 @@
 ---@field position Vector3
 ---@field owner? Player The player blamed.
 ---@field player? Player The player set alight; nil for a fire on the ground.
----@field vehicle? any The shared `Vehicle` set alight, if one was.
+---@field vehicle? Vehicle The shared vehicle set alight, if one was.
 ---@field weapon integer The weapon that caused it; 0 for none.
 ---@field reporter? Player The player whose game reported it; nil when a resource made it.
 
@@ -194,7 +194,7 @@ local Bucket_methods = {}
 function Bucket_methods:IsOpen() end
 
 ---The players in it, by id.
----@return any[] # The players.
+---@return Player[]
 function Bucket_methods:GetPlayers() end
 
 ---Whether its players' streets have the game's own traffic and pedestrians.
@@ -501,11 +501,11 @@ function Entity_methods:SetVelocity(velocity) end
 function Entity_methods:GetSpeed() end
 
 ---The routing bucket it is in.
----@return any # The `Bucket`; nil when the entity is gone.
+---@return Bucket? # Nil when the entity is gone.
 function Entity_methods:GetBucket() end
 
 ---Moves it to another routing bucket.
----@param bucket any A `Bucket` or its number, 0 to 4294967295.
+---@param bucket Bucket|integer A bucket or its number, 0 to 4294967295.
 ---@return boolean
 ---@return reason?
 function Entity_methods:SetBucket(bucket) end
@@ -514,11 +514,11 @@ function Entity_methods:SetBucket(bucket) end
 ---
 ---The `Player` whose game brought it in (a car they drove off in), the name of the resource that
 ---created it, or nil for one of the streets' own.
----@return any # A `Player`, a resource's name, or nil.
+---@return Player|string|nil # A player, a resource's name, or nil.
 function Entity_methods:GetCreator() end
 
 ---The player whose game simulates it now.
----@return any # A `Player`, or nil when no game does.
+---@return Player? # Nil when no game does.
 function Entity_methods:GetSimulator() end
 
 ---Whether it came from the game's own traffic and pedestrians.
@@ -553,7 +553,7 @@ function Entity.All() end
 ---An entity came into the world.
 ---
 ---Made by a resource, or brought in by a player's game.
----@param fn fun(entity: Vehicle|Ped|Object|Pickup, creator: any) The handler.
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, creator: Player|string|nil) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnCreated(fn) end
 
@@ -574,7 +574,7 @@ function Entity.OnCreated(fn) end
 function Entity.OnRemoved(fn) end
 
 ---Another game simulates an entity now.
----@param fn fun(entity: Vehicle|Ped|Object|Pickup, simulator: any, previous: any) The handler.
+---@param fn fun(entity: Vehicle|Ped|Object|Pickup, simulator: Player?, previous: Player?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Entity.OnSimulatorChanged(fn) end
 
@@ -949,7 +949,7 @@ function Ped_methods:Wander() end
 function Ped_methods:GoTo(position, speed) end
 
 ---Orders it to follow a player, a ped or a vehicle, until another order.
----@param target any A `Player`, a `Ped` or a `Vehicle`, or its id.
+---@param target Player|Ped|Vehicle|integer A player, a ped or a vehicle, or its id.
 ---@param distance? number Metres behind it: 1 if left out.
 ---@param speed? number 1 walks (the default), 2 runs.
 ---@return boolean
@@ -957,7 +957,7 @@ function Ped_methods:GoTo(position, speed) end
 function Ped_methods:Follow(target, distance, speed) end
 
 ---Orders it to follow a target, keeping to an offset from it.
----@param target any A `Player`, a `Ped` or a `Vehicle`, or its id.
+---@param target Player|Ped|Vehicle|integer A player, a ped or a vehicle, or its id.
 ---@param offset Vector3|table Metres to the target's right, ahead of it and above it.
 ---@param speed? number 1 walks (the default), 2 runs.
 ---@return boolean
@@ -991,7 +991,7 @@ function Ped_methods:PlayAnimation(dictionary, name, options) end
 ---Orders it to fight a player or another ped.
 ---
 ---Its game decides how it fights; the server decides what its hits do.
----@param target any A `Player` or a `Ped`, or its id.
+---@param target Player|Ped|integer A player or a ped, or its id.
 ---@return boolean
 ---@return reason?
 function Ped_methods:Attack(target) end
@@ -1109,12 +1109,12 @@ function Pickup.All() end
 ---
 ---Return `false` to refuse: the pickup stays. One refusal is enough; every handler still runs. A
 ---handler that waits before it returns has allowed.
----@param fn fun(pickup: Pickup, player: any): boolean? The handler: return false to refuse.
+---@param fn fun(pickup: Pickup, player: Player): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Pickup.OnPickingUp(fn) end
 
 ---A player has a pickup: give them what it is for.
----@param fn fun(pickup: Pickup, player: any) The handler.
+---@param fn fun(pickup: Pickup, player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Pickup.OnCollected(fn) end
 
@@ -1205,13 +1205,13 @@ function Player_methods:GetPosition() end
 function Player_methods:SetPosition(position) end
 
 ---The routing bucket they are in.
----@return any # Their `Bucket`; nil once they left.
+---@return Bucket? # Nil once they left.
 function Player_methods:GetBucket() end
 
 ---Moves them to another routing bucket.
 ---
 ---They leave any seat; what their game kept in the world is handed to others in the bucket they left.
----@param bucket any A `Bucket`, or its number.
+---@param bucket Bucket|integer A bucket, or its number.
 ---@return boolean
 ---@return reason?
 function Player_methods:SetBucket(bucket) end
@@ -1847,7 +1847,7 @@ function Vehicle_methods:IsDestroyed() end
 
 ---Who sits in a seat.
 ---@param seat integer -1 for the driver's, 0 to 15 for the passengers'.
----@return any # A `Player`, a `Ped`, or nil for an empty seat.
+---@return Player|Ped|nil # Nil for an empty seat.
 function Vehicle_methods:GetOccupant(seat) end
 
 ---A shared vehicle.
@@ -1876,7 +1876,7 @@ function Vehicle.All() end
 ---
 ---Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
 ---handler still runs. A handler that waits before it returns has allowed.
----@param fn fun(player: any, proposal: VehicleProposal): boolean? The handler: return false to refuse.
+---@param fn fun(player: Player, proposal: VehicleProposal): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnProposed(fn) end
 
@@ -1884,17 +1884,17 @@ function Vehicle.OnProposed(fn) end
 ---
 ---Return `false` to refuse the seat. One refusal is enough; every handler still runs. A handler
 ---that waits before it returns has allowed.
----@param fn fun(vehicle: Vehicle, player: any, seat: integer): boolean? The handler: return false to refuse.
+---@param fn fun(vehicle: Vehicle, player: Player, seat: integer): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnEntering(fn) end
 
 ---A player sits in a seat.
----@param fn fun(vehicle: Vehicle, player: any, seat: integer, fromSeat: integer?) The handler.
+---@param fn fun(vehicle: Vehicle, player: Player, seat: integer, fromSeat: integer?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnEntered(fn) end
 
 ---A player left a seat.
----@param fn fun(vehicle: Vehicle, player: any, seat: integer) The handler.
+---@param fn fun(vehicle: Vehicle, player: Player, seat: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnLeft(fn) end
 

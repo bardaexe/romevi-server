@@ -549,3 +549,47 @@ fn a_failing_handler_is_logged_with_its_traceback_and_the_others_run() {
         "{error}"
     );
 }
+
+#[test]
+fn no_part_of_the_api_takes_another_parts_name_on_p() {
+    // The core and every stream's primitives start together: no part replaced another's name.
+    let mut runtime = started(&[("plain", "print('started')")]);
+    assert_eq!(printed(&mut runtime), ["started"]);
+    // A server initializer that sets a name a stream set (3a's playerIds) stops the start.
+    let mut runtime = Runtime::new(Side::Server);
+    runtime.also_configure(|_, lua| {
+        romevi_script::primitives(lua)?.set(
+            "playerIds",
+            lua.create_function(|_, ()| Ok(Vec::<u64>::new()))?,
+        )
+    });
+    let error = runtime
+        .start(&bundle("taker", "print('never')"), None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "P.playerIds: Runtime::also_configure's initializer 1 replaced what players.rs set"
+        ),
+        "{error}"
+    );
+    // Between initializers too: each adds names of its own, and none takes an earlier one's.
+    let mut runtime = Runtime::new(Side::Server);
+    runtime.configure(|_, lua| romevi_script::primitives(lua)?.set("mine", 1));
+    runtime.also_configure(|_, lua| romevi_script::primitives(lua)?.set("yours", 2));
+    runtime
+        .start(&bundle("sharing", "print('ok')"), None)
+        .unwrap();
+    runtime.also_configure(|_, lua| romevi_script::primitives(lua)?.set("mine", 3));
+    let error = runtime
+        .start(&bundle("taking", "print('never')"), None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(
+            "P.mine: Runtime::also_configure's initializer 2 replaced what Runtime::configure's initializer set"
+        ),
+        "{error}"
+    );
+    assert!(!printed(&mut runtime).iter().any(|line| line == "never"));
+}

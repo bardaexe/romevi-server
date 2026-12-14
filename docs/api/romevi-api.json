@@ -161,8 +161,8 @@
           "params": [],
           "returns": [
             {
-              "type": "any[]",
-              "doc": "The players."
+              "type": "Player[]",
+              "doc": ""
             }
           ],
           "reasons": [],
@@ -1466,8 +1466,8 @@
           "params": [],
           "returns": [
             {
-              "type": "any",
-              "doc": "The `Bucket`; nil when the entity is gone."
+              "type": "Bucket?",
+              "doc": "Nil when the entity is gone."
             }
           ],
           "reasons": [],
@@ -1488,10 +1488,10 @@
           "params": [
             {
               "name": "bucket",
-              "type": "any",
+              "type": "Bucket|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A `Bucket` or its number, 0 to 4294967295."
+              "doc": "A bucket or its number, 0 to 4294967295."
             }
           ],
           "returns": [
@@ -1524,8 +1524,8 @@
           "params": [],
           "returns": [
             {
-              "type": "any",
-              "doc": "A `Player`, a resource's name, or nil."
+              "type": "Player|string|nil",
+              "doc": "A player, a resource's name, or nil."
             }
           ],
           "reasons": [],
@@ -1546,8 +1546,8 @@
           "params": [],
           "returns": [
             {
-              "type": "any",
-              "doc": "A `Player`, or nil when no game does."
+              "type": "Player?",
+              "doc": "Nil when no game does."
             }
           ],
           "reasons": [],
@@ -1634,10 +1634,10 @@
             },
             {
               "name": "creator",
-              "type": "any",
+              "type": "Player|string|nil",
               "optional": false,
               "variadic": false,
-              "doc": "A `Player`, a resource's name, or nil."
+              "doc": "A player, a resource's name, or nil."
             }
           ],
           "asks": false,
@@ -1696,17 +1696,17 @@
             },
             {
               "name": "simulator",
-              "type": "any",
+              "type": "Player?",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player` whose game simulates it now, or nil."
+              "doc": "The player whose game simulates it now, or nil."
             },
             {
               "name": "previous",
-              "type": "any",
+              "type": "Player?",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player` whose game did, or nil."
+              "doc": "The player whose game did, or nil."
             }
           ],
           "asks": false,
@@ -3493,10 +3493,10 @@
           "params": [
             {
               "name": "target",
-              "type": "any",
+              "type": "Player|Ped|Vehicle|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A `Player`, a `Ped` or a `Vehicle`, or its id."
+              "doc": "A player, a ped or a vehicle, or its id."
             },
             {
               "name": "distance",
@@ -3545,10 +3545,10 @@
           "params": [
             {
               "name": "target",
-              "type": "any",
+              "type": "Player|Ped|Vehicle|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A `Player`, a `Ped` or a `Vehicle`, or its id."
+              "doc": "A player, a ped or a vehicle, or its id."
             },
             {
               "name": "offset",
@@ -3723,10 +3723,10 @@
           "params": [
             {
               "name": "target",
-              "type": "any",
+              "type": "Player|Ped|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A `Player` or a `Ped`, or its id."
+              "doc": "A player or a ped, or its id."
             }
           ],
           "returns": [
@@ -4131,10 +4131,10 @@
             },
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player`."
+              "doc": ""
             }
           ],
           "asks": true,
@@ -4162,10 +4162,10 @@
             },
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player`."
+              "doc": ""
             }
           ],
           "asks": false,
@@ -4677,8 +4677,8 @@
           "params": [],
           "returns": [
             {
-              "type": "any",
-              "doc": "Their `Bucket`; nil once they left."
+              "type": "Bucket?",
+              "doc": "Nil once they left."
             }
           ],
           "reasons": [],
@@ -4699,10 +4699,10 @@
           "params": [
             {
               "name": "bucket",
-              "type": "any",
+              "type": "Bucket|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A `Bucket`, or its number."
+              "doc": "A bucket, or its number."
             }
           ],
           "returns": [
@@ -7741,8 +7741,8 @@
           ],
           "returns": [
             {
-              "type": "any",
-              "doc": "A `Player`, a `Ped`, or nil for an empty seat."
+              "type": "Player|Ped|nil",
+              "doc": "Nil for an empty seat."
             }
           ],
           "reasons": [],
@@ -7764,10 +7764,10 @@
           "args": [
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player` driving it."
+              "doc": "The player driving it."
             },
             {
               "name": "proposal",
@@ -7802,10 +7802,10 @@
             },
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player`."
+              "doc": ""
             },
             {
               "name": "seat",
@@ -7840,10 +7840,10 @@
             },
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player`."
+              "doc": ""
             },
             {
               "name": "seat",
@@ -7885,10 +7885,10 @@
             },
             {
               "name": "player",
-              "type": "any",
+              "type": "Player",
               "optional": false,
               "variadic": false,
-              "doc": "The `Player`."
+              "doc": ""
             },
             {
               "name": "seat",
@@ -8734,9 +8734,9 @@
       "fields": [
         {
           "name": "killer",
-          "type": "any",
+          "type": "Player|Ped",
           "optional": true,
-          "doc": "The `Player` or `Ped` who killed it, or nil."
+          "doc": "The player or ped who killed it, or nil."
         },
         {
           "name": "weapon",
@@ -8769,9 +8769,9 @@
       "fields": [
         {
           "name": "attacker",
-          "type": "any",
+          "type": "Player|Ped",
           "optional": true,
-          "doc": "The `Player` or `Ped` who hit it, or nil."
+          "doc": "The player or ped who hit it, or nil."
         },
         {
           "name": "weapon",
@@ -8816,9 +8816,9 @@
       "fields": [
         {
           "name": "killer",
-          "type": "any",
+          "type": "Player|Ped",
           "optional": true,
-          "doc": "The `Player` or the `Ped` who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)."
+          "doc": "The player or the ped who killed them; nil for nobody (their own fall, a resource's `player:SetHealth(0)`)."
         },
         {
           "name": "weapon",
@@ -8851,9 +8851,9 @@
       "fields": [
         {
           "name": "attacker",
-          "type": "any",
+          "type": "Player|Ped",
           "optional": true,
-          "doc": "The `Player` or the `Ped` who hit them; nil for nobody (a fall, a fire nobody started)."
+          "doc": "The player or the ped who hit them; nil for nobody (a fall, a fire nobody started)."
         },
         {
           "name": "weapon",
@@ -9021,9 +9021,9 @@
         },
         {
           "name": "vehicle",
-          "type": "any",
+          "type": "Vehicle",
           "optional": true,
-          "doc": "The shared `Vehicle` that exploded, if it was one."
+          "doc": "The shared vehicle that exploded, if it was one."
         },
         {
           "name": "reporter",
@@ -9062,9 +9062,9 @@
         },
         {
           "name": "vehicle",
-          "type": "any",
+          "type": "Vehicle",
           "optional": true,
-          "doc": "The shared `Vehicle` set alight, if one was."
+          "doc": "The shared vehicle set alight, if one was."
         },
         {
           "name": "weapon",

@@ -23,6 +23,8 @@ mod peds;
 mod players;
 mod storage;
 #[cfg(test)]
+mod streams_tests;
+#[cfg(test)]
 mod tests;
 mod vehicles;
 

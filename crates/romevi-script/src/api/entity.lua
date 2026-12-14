@@ -11,12 +11,15 @@
 --                                    answers `false, 'gone'`)
 --   api.State(entity)                its state while it is in the world, else nil
 --   api.Answer(where, ok, word)      a primitive's answer as a method returns it
---   api.PlayerOf(id), api.PlayerId(where, i, v), api.TargetId(where, i, v)
+--   api.TargetId(where, i, v)        a Player, a Ped or a Vehicle, or its id: the id
+--
+-- For the Player and World hooks (player.lua, world.lua), api.Entity(id) is api.EntityOf(id), and
+-- nil where there are no entities (a runtime without the server). A player is api.Player(id)
+-- (player.lua): the connected Player of an id, or nil.
 --   api.Position(where, i, v)        x, y, z and the heading of a Vector4 (or nil)
 --   api.Model(where, i, v), api.Weapon(where, i, v), api.Number(where, i, v, low, high, name)
 local api, P = ...
-local type, mathtype, sqrt, tostring, setmetatable, getmetatable, ipairs = type, math.type,
-    math.sqrt, tostring, setmetatable, getmetatable, ipairs
+local type, mathtype, sqrt, tostring, ipairs = type, math.type, math.sqrt, tostring, ipairs
 
 local Entity = api.Class('Entity', { var = 'entity', noun = 'entity' })
 local BASE = 1048576
@@ -53,6 +56,11 @@ function api.EntityOf(id)
     local kind, model = E('Entity').info(id)
     if not kind then return nil end
     return make(id, kind, model)
+end
+
+function api.Entity(id)
+    if not P.entities then return nil end
+    return api.EntityOf(id)
 end
 
 function api.EntityRef(ref)
@@ -100,46 +108,12 @@ function api.Answer(where, ok, why)
 end
 local answer = api.Answer
 
--- Players ------------------------------------------------------------------------------------
-
--- Until the Player class is there, a player is a stand-in with its Id (the same object for the
--- same id); after, the Player.
-local standIns = setmetatable({}, { __mode = 'v' })
-local before = api.Player
-local function standIn(id)
-    local found = standIns[id]
-    if found then return found end
-    found = setmetatable({}, {
-        __index = function(_, key)
-            if key == 'Id' then return id end
-            api.Unknown('Player', key, { 'Id' })
-        end,
-        __newindex = function() api.Fail('Player.Id cannot be changed: properties are read-only') end,
-        __tostring = function() return 'Player ' .. id end,
-        __metatable = 'Player',
-    })
-    standIns[id] = found
-    return found
-end
-
-function api.PlayerOf(id)
-    if mathtype(id) ~= 'integer' or id <= 0 then return nil end
-    if api.Player ~= before then return api.Player(id) end
-    return standIn(id)
-end
-
--- A player argument: a Player or its id.
-function api.PlayerId(where, index, value, name)
-    if type(value) == 'table' and (api.ClassOf(value) == 'Player' or getmetatable(value) == 'Player') then
-        return value.Id
-    end
-    return api.Arg(where, index, value, 'integer', name or 'player')
-end
+-- Targets ------------------------------------------------------------------------------------
 
 -- A target (3: a Player, a Ped or a Vehicle, or its id): the id.
 function api.TargetId(where, index, value, name)
     if type(value) == 'table' then
-        if api.ClassOf(value) == 'Player' or getmetatable(value) == 'Player' then return value.Id end
+        if api.Is(value, 'Player') then return value.Id end
         if api.Is(value, 'Ped') or api.Is(value, 'Vehicle') then return api.Data(value).id end
         api.Fail('%s: argument %d (%s) must be a Player, a Ped or a Vehicle, or its id', where, index,
             name or 'target')
@@ -219,7 +193,7 @@ end
 function api.Occupant(id)
     if id == nil then return nil end
     if id >= 1048576 then return api.EntityOf(id) end
-    return api.PlayerOf(id)
+    return api.Player(id)
 end
 
 -- Making a new one: the class's own error when the server says no.
@@ -338,13 +312,13 @@ Entity:Method('GetCreator', function(self)
     local state = alive(self)
     if not state then return nil end
     local kind, who = E('entity:GetCreator').creator(state.id)
-    if kind == 'player' then return api.PlayerOf(who) end
+    if kind == 'player' then return api.Player(who) end
     return who
 end)
 
 Entity:Method('GetSimulator', function(self)
     local state = alive(self)
-    return state and api.PlayerOf(E('entity:GetSimulator').simulator(state.id)) or nil
+    return state and api.Player(E('entity:GetSimulator').simulator(state.id)) or nil
 end)
 
 Entity:Method('IsFromStreets', function(self)
@@ -368,7 +342,7 @@ end)
 Entity:Hook('OnCreated', { from = function(ref, creator)
     local entity = api.EntityRef(ref)
     if entity == nil then return end
-    if mathtype(creator) == 'integer' then creator = api.PlayerOf(creator) end
+    if mathtype(creator) == 'integer' then creator = api.Player(creator) end
     return entity, creator
 end })
 
@@ -381,7 +355,7 @@ end })
 Entity:Hook('OnSimulatorChanged', { from = function(ref, simulator, previous)
     local entity = api.EntityRef(ref)
     if entity == nil then return end
-    return entity, api.PlayerOf(simulator), api.PlayerOf(previous)
+    return entity, api.Player(simulator), api.Player(previous)
 end })
 
 -- What every entity class shares: its text in a log, and crossing to another resource by id.

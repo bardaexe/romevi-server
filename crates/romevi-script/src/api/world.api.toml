@@ -118,7 +118,7 @@ fields = [
   { name = "owner", type = "Player", optional = true, doc = "The player blamed." },
   { name = "weapon", type = "integer", doc = "The weapon that caused it; 0 for none." },
   { name = "projectile", type = "boolean", doc = "True when a rocket or a grenade detonated." },
-  { name = "vehicle", type = "any", optional = true, doc = "The shared `Vehicle` that exploded, if it was one." },
+  { name = "vehicle", type = "Vehicle", optional = true, doc = "The shared vehicle that exploded, if it was one." },
   { name = "reporter", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource made it." },
 ]
 
@@ -139,7 +139,7 @@ fields = [
   { name = "position", type = "Vector3" },
   { name = "owner", type = "Player", optional = true, doc = "The player blamed." },
   { name = "player", type = "Player", optional = true, doc = "The player set alight; nil for a fire on the ground." },
-  { name = "vehicle", type = "any", optional = true, doc = "The shared `Vehicle` set alight, if one was." },
+  { name = "vehicle", type = "Vehicle", optional = true, doc = "The shared vehicle set alight, if one was." },
   { name = "weapon", type = "integer", doc = "The weapon that caused it; 0 for none." },
   { name = "reporter", type = "Player", optional = true, doc = "The player whose game reported it; nil when a resource made it." },
 ]
