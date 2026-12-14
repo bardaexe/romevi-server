@@ -2,8 +2,9 @@
 //! with completion (Tab), hints and history (see `editor`); without one (a service, a pipe) it
 //! reads plain lines. The log prints above it.
 //!
-//! The server's own commands are below (`builtins`); resources add theirs with `RegisterCommand`,
-//! described by its optional fourth argument so completion and `help` know their arguments.
+//! The server's own commands are below (`builtins`); resources add theirs with
+//! `Command.Register`, whose options (help, params, flags) tell completion and `help` their
+//! arguments.
 use crate::{
     Shared,
     log::{self, Level},

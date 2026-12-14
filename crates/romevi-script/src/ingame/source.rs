@@ -71,7 +71,7 @@ pub(crate) fn extract(
         return Err(format!(
             "{place}: the in-game function uses `{name}`, a local variable of the server script. \
              It runs in the player's game, where the server's variables are not: pass the value \
-             as an argument (fn:run(player, {name})), or make it a global if it is another \
+             as an argument (fn:Run(player, {name})), or make it a global if it is another \
              in-game function"
         ));
     }

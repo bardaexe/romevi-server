@@ -1510,6 +1510,10 @@ function Player.OnDied(fn) end
 ---
 ---A promise settles once: only the first `Resolve` or `Reject` counts. Resolving with another
 ---promise follows it. `promise:Then` does not wait; `promise:Await()` waits in a thread.
+---
+---A rejection that nothing handles by the end of the tick (no `Then` with a second function, no
+---`Await`, no promise built on it) is logged as the resource's error, with the traceback of where
+---it was rejected. A task's failures are not: they are on the console already.
 ---@class Promise
 local Promise_methods = {}
 

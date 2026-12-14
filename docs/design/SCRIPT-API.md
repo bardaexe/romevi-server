@@ -1239,6 +1239,11 @@ A value that arrives later.
 | `promise:Await()` | the values | Waits in this thread until it settles; returns its values, or raises its reason. |
 | `promise:GetState()` | `string` | `'pending'`, `'resolved'` or `'rejected'`. |
 
+A rejection that nothing handles by the end of the tick (no `Then`, no `Await`, no promise built on
+it) is logged as the resource's error, with the traceback of where it was rejected. A `Task`'s
+failures are not: a failure in the game is on the console already, and the others were asked for
+or are quiet.
+
 ### 3.25 `Http`
 
 Requests from the server to the web. Each returns a promise of a **response**, and never rejects:
@@ -2233,6 +2238,58 @@ Phase 5, part B took these:
   `runtime.lifecycle` now hand them over as the server does (`Host::lifecycle` for players,
   `EntityHooks` for entities), so the new hooks hear them. Phase 5, part A moves that file; the
   change is those three tests' event lines only.
+
+Phase 6 took these:
+
+- The wire (protocol 16): `FILES`, `FETCH` and `CHUNK` are gone; a page comes by `UI` and `BLOB`
+  only, and a resource's version in `RESOURCES` is the hash of its page's line. `EVENT` takes only
+  `romevi:spawned`. Every in-game run uses the API's values, so the task id's API bit (bit 62) and
+  the old values' path are gone. `romevi:commandReply` no longer goes to games: a command's reply
+  reaches only `Command.OnReply`. The phase-5 notes above that end "until phase 6" are done: the
+  old `playerJoining` and `fn:run` are gone with the rest.
+- The page's bridge is `Nui.call` alone; a callback nobody registered answers 404.
+- In a game, an in-game function's name is found by scanning the globals with `P.fnHashOf`.
+- `Runtime::new()` and `Runtime::start(bundle)` take no side and no game: every runtime is the
+  server's.
+- Manifests are strict (section 6): an error reads `manifest.lua:<line>: <message>`, a key that is
+  no more says what to write instead, and a folder without `manifest.lua` is refused with "has no
+  manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })". Only
+  `files` is read as data. Wildcards in `scripts` are not supported (left for later).
+- A command param may be `'integer'` (`ParamKind::Integer`) beside `'number'`.
+- A bare `coroutine.yield` at a script's top level is an error, not a wait.
+- The old server globals are gone from `romevi-server` too: KVP, MySQL and `GetGameMode`
+  (`resources/storage.rs`), and the vehicle, ped, object and bucket globals. `entity_api.rs` keeps
+  the helpers the classes share.
+- The reference: `[[function]]` and `[[old_class]]` are gone. `print` and `require` are
+  `[[global]]`s (`crates/romevi-script/src/globals.api.toml`). Rule 1 is exact for each side:
+  every global a resource finds is one of the API's own, a class the record has, a `[[global]]`
+  of that side, or Lua's baseline; and every `[[global]]` exists on the sides it names. Events lose
+  "cancellable" (a hook that returns false refuses); the events that stay (resource-audience) point
+  at the hooks and methods in their `see`. `pascal_name` leaves the JSON; `schema_version` stays 2,
+  as no reader of it shipped. `natives.lua` has only the domains, and each native's line starts
+  with its name. `legacy.lua` is no more.
+- The VS Code extension follows: no legacy environment, `scripts` manifests with the server's own
+  words for old keys, natives as classes by domain in the LuaLS library, and a bare native name
+  pointed at `Native.<Domain>` (in a game) or `player.Native.<Domain>` (on the server). Its native
+  string features (`InvokeNative` completion and hints) are gone with `InvokeNative`.
+- `tools/convert-fivem.py` and its tests are deleted, and no longer shipped. The porting guide and
+  the `port-fivem-resource` skill stay.
+- Promises are cheap: a class whose objects have methods only finds them in a table, a method
+  checks its own class first, and `Promise` reads its state directly (`api.DataTable`). About
+  1,700 promises made and resolved fit in one resume (500 did not).
+- A rejection that nothing handles by the end of the tick (no `Then`, no `Await`, no promise built
+  on it) is the resource's error, `<resource>/unhandled rejection: <reason>` with the traceback of
+  where it was rejected (`P.traceback`: the script's frames only), at most eight a tick and then a
+  count. A `Task`'s rejections never are: a failure in the game is on the console already, and the
+  others were asked for (cancelled) or are quiet (left, stopped).
+- `TriggerClientEvent` needs no replacement: `Nui.Send`/`Nui.SendAll` reach a page,
+  `task:Send`/`group:Send` an in-game run, `fn:RunForAll` every game, and `player.Native` a game's
+  natives.
+- Left for later phases: `crates/romevi-session/data/natives.examples.toml` (the natives'
+  examples, which `natives.lua` and the JSON now show) is still written in the old API and needs
+  rewriting in phase 7; events keep their `source` field and the `routingBucketClosed` name; 8.1
+  wants `[[event]]` for internal events only; the docs (HOSTING.md, the site, READMEs, the
+  extension's README and changelog) are phase 8's.
 
 ### 8.4 What is generated
 
