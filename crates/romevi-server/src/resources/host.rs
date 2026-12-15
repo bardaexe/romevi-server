@@ -926,8 +926,12 @@ impl Host {
             self.ui_outgoing();
             let events = self.runtime.drain();
             let orders = players::orders(&self.book);
-            if events.is_empty() && orders.is_empty() {
+            let money = self.money_changes();
+            if events.is_empty() && orders.is_empty() && money.is_empty() {
                 break;
+            }
+            for (player, changed) in money {
+                players::money_changed(&mut self.runtime, player, &changed);
             }
             for (player, order) in orders {
                 self.enqueue(player, order);
@@ -1485,6 +1489,9 @@ impl Host {
             .unwrap_or_default();
         let decision = self.decision(&principals, &command_object(command));
         let authorized = decision == Some(true);
+        if command_object(command) == "command.money" {
+            return self.money_command(source, command, authorized);
+        }
         if let Some(result) = crate::moderation::parse(command, source, &self.connections) {
             if !authorized {
                 self.reply(source, NOT_PERMITTED);
@@ -1526,6 +1533,24 @@ impl Host {
                 }
             }
         }
+    }
+
+    /// `/money ...` as player `source` ran it: the console's `money`, for a player allowed
+    /// `command.money`.
+    fn money_command(&mut self, source: u64, command: &str, authorized: bool) {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let (Some(shared), true) = (shared, authorized) else {
+            self.reply(source, NOT_PERMITTED);
+            return;
+        };
+        let by = self.players.get(&source).map_or_else(
+            || format!("player {source}"),
+            |p| format!("{} · #{source}", p.name),
+        );
+        let args: Vec<&str> = command.split_whitespace().skip(1).collect();
+        info!("command", "{by} ran {command}");
+        let answer = crate::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
+        self.reply(source, &answer);
     }
 
     fn resource_command(&mut self, resource: &str, line: &str) {
@@ -1699,6 +1724,43 @@ impl Host {
             players::kicked(&self.book, *target);
         }
         self.actions.push(WorldAction::Moderate(command));
+    }
+
+    /// The balances that changed since the last turn, each with the player of its account. A
+    /// change to an account nobody here plays is not heard.
+    fn money_changes(&self) -> Vec<(u64, crate::money::Changed)> {
+        let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return Vec::new();
+        };
+        shared
+            .money()
+            .take_changed()
+            .into_iter()
+            .filter_map(|changed| {
+                let player = self
+                    .players
+                    .values()
+                    .find(|p| p.account.as_deref() == Some(changed.account.as_str()))?;
+                Some((player.id, changed))
+            })
+            .collect()
+    }
+
+    /// Put a change a player's game made to its own money to the resources
+    /// (`Player.OnMoneyChanging`, once for each balance it changes): whether they allowed it.
+    /// One the server would refuse anyway is not put to them.
+    pub(super) fn money_asked(&mut self, proposal: &crate::money::Proposal) -> bool {
+        let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return true;
+        };
+        let start = shared.money_settings().start;
+        let Ok(old) = shared.money().seen(&proposal.account, start) else {
+            return true;
+        };
+        let Ok(new) = proposal.change.apply(old) else {
+            return true;
+        };
+        players::money_asked(&mut self.runtime, proposal.player, old, new, proposal.cause)
     }
 
     /// The answer to a player's command (the server console prints it). A resource shows it

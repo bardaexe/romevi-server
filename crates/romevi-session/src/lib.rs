@@ -142,9 +142,12 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// (`ui.support`); an older game would refuse the new packets.
 /// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
 /// and a server talk only when both are 18.
+/// The push stream also carries `romevi:features` beside `romevi:world` ([`features`]); a game
+/// that does not know it ignores it, and one that does applies nothing without it.
 pub const VERSION: &str = "18";
 pub mod datagram;
 pub mod discovery;
+pub mod features;
 pub mod files;
 pub use files::{Files, FilesLink};
 pub mod memory;

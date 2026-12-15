@@ -1,6 +1,6 @@
 # ROME VI server configuration. Every setting is a line here; the console takes the same
 # commands while the server runs. Lines starting with # are comments.
-# The full list, with every value each setting takes: https://portal.romevi.net/docs/owners/server-cfg
+# The full list, with every value each setting takes: https://docs.romevi.net/owners/server-cfg
 
 # --- Identity ---------------------------------------------------------------------------
 
@@ -60,6 +60,47 @@ set vehicle_abandon_seconds 600
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
 # resources close them. Bucket 0, where everyone starts, never closes.
 set routing_bucket_idle_seconds 300
+
+# --- Map and places ---------------------------------------------------------------------
+
+# The whole map uncovered (no fog), and whether the game's own "Explore Leonida" entry stays
+# on the map.
+set map_revealed on
+set map_idle_entry off
+
+# Each kind of place, on or off. Not yet active: places open in a later update.
+set gun_shops on
+set clothing_shops on
+set barbers on
+set tattoo_shops on
+set pawn_shops on
+set jewelry_stores on
+set convenience_stores on
+set liquor_stores on
+set restaurants on
+set bars on
+set mod_shops on
+set pay_and_spray on
+set car_washes on
+set gas_stations on
+set clubs on
+set banks on
+set atms on
+set safehouses on
+set garages on
+set real_estate off
+set activities off
+set world_events off
+
+# --- Money ------------------------------------------------------------------------------
+
+# The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
+# db/world.sqlite. What a portal account starts with the first time it joins:
+set money_start_cash 0
+set money_start_bank 0
+
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
+set money_from_game on
 
 # --- Resources --------------------------------------------------------------------------
 

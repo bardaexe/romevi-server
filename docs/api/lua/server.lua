@@ -8,8 +8,11 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
----| 'limit' # Too many at once: a rate or a count was reached.
+---| 'invalid' # The amount is not one: negative, or not a whole number.
+---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
 ---| 'refused' # A handler of a hook that asks refused it.
@@ -144,6 +147,18 @@
 ---@class MenuSelection
 ---@field item MenuItem The server's item, as this player was shown it, with its `data`.
 ---@field index integer Its place in the menu's items, 1 the first.
+
+---What `Player.GetMoney` gives: both balances of an account.
+---@class MoneyBalances
+---@field cash integer Cash, 0 to 2,147,483,647.
+---@field bank integer The bank balance, 0 to 2,147,483,647.
+
+---What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.
+---@class MoneyChange
+---@field account 'cash'|'bank' Which balance.
+---@field old integer Before the change.
+---@field new integer After the change.
+---@field cause 'script'|'purchase'|'transfer'|'gain'|'spend'|'console' Why it changed.
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
@@ -3832,6 +3847,169 @@ function Player_methods:GetTeam() end
 ---@return reason?
 function Player_methods:SetOnFire(owner) end
 
+---The cash they carry, as the server keeps it.
+---
+---The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.
+---
+---**Print how much cash a player carries when they spawn**
+---```lua
+---Player.OnSpawned(function(player)
+---    print(player.Name, 'carries $' .. player:GetCash())
+---end)
+---```
+---@return integer # 0 to 2,147,483,647.
+function Player_methods:GetCash() end
+
+---Sets their cash.
+---
+---`Player.OnMoneyChanged` follows with cause `script` when it changed.
+---
+---**Set a player's cash to an amount they type**
+---```lua
+---Command.Register('setcash', function(player, args)
+---    if not player then return end
+---    local ok, reason = player:SetCash(args[1])
+---    print(ok and 'Cash set' or ('Not set: ' .. reason))
+---end, { params = { { name = 'amount', type = 'integer' } } })
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:SetCash(amount) end
+
+---Gives them cash.
+---
+---Refused with `limit`, and nothing changes, when they would have more than 2,147,483,647.
+---
+---**Pay every player a salary every ten minutes**
+---```lua
+---Timer.Every(600000, function()
+---    for _, player in ipairs(Player.All()) do
+---        player:AddCash(250)
+---    end
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:AddCash(amount) end
+
+---Takes cash from them.
+---
+---Refused with `not-enough`, and nothing is taken, when they have less.
+---
+---**Charge a player $500 for a repair kit**
+---```lua
+---Command.Register('repairkit', function(player)
+---    if not player then return end
+---    local ok, reason = player:RemoveCash(500)
+---    if ok then
+---        print(player.Name, 'bought a repair kit')
+---    else
+---        print(player.Name, 'cannot pay:', reason)
+---    end
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:RemoveCash(amount) end
+
+---Their bank balance, as the server keeps it.
+---
+---The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.
+---
+---**Print a player's bank balance when they type a command**
+---```lua
+---Command.Register('balance', function(player)
+---    if not player then return end
+---    print(player.Name, 'has $' .. player:GetBank(), 'in the bank')
+---end)
+---```
+---@return integer # 0 to 2,147,483,647.
+function Player_methods:GetBank() end
+
+---Sets their bank balance.
+---
+---`Player.OnMoneyChanged` follows with cause `script` when it changed.
+---
+---**Empty a player's bank account when they spawn**
+---```lua
+---Player.OnSpawned(function(player)
+---    player:SetBank(0)
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:SetBank(amount) end
+
+---Pays money into their bank account.
+---
+---Refused with `limit`, and nothing changes, when the balance would pass 2,147,483,647.
+---
+---**Pay $1000 into the bank of every player who joins**
+---```lua
+---Player.OnJoining(function(player)
+---    local ok, reason = player:AddBank(1000)
+---    print(player.Name, ok and 'got a welcome bonus' or reason)
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:AddBank(amount) end
+
+---Takes money from their bank account.
+---
+---Refused with `not-enough`, and nothing is taken, when the balance is lower.
+---
+---**Take a $100 fee from the bank of a player who dies**
+---```lua
+---Player.OnDied(function(player)
+---    local ok = player:RemoveBank(100)
+---    print(player.Name, ok and 'paid the hospital fee' or 'could not pay the hospital')
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:RemoveBank(amount) end
+
+---Moves cash into their bank account.
+---
+---One change: both balances move, or neither. `not-enough` when they carry less cash; `limit` when the bank balance would pass 2,147,483,647.
+---
+---**Put all of a player's cash in the bank**
+---```lua
+---Command.Register('deposit', function(player)
+---    if not player then return end
+---    local ok, reason = player:Deposit(player:GetCash())
+---    print(ok and 'Deposited' or ('Not deposited: ' .. reason))
+---end)
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:Deposit(amount) end
+
+---Moves money from their bank account to their cash.
+---
+---One change: both balances move, or neither. `not-enough` when the bank balance is lower; `limit` when their cash would pass 2,147,483,647.
+---
+---**Take an amount out of the bank as cash**
+---```lua
+---Command.Register('withdraw', function(player, args)
+---    if not player then return end
+---    local ok, reason = player:Withdraw(args[1])
+---    print(ok and 'Withdrawn' or ('Not withdrawn: ' .. reason))
+---end, { params = { { name = 'amount', type = 'integer' } } })
+---```
+---@param amount integer Whole dollars, 0 or more.
+---@return boolean
+---@return reason?
+function Player_methods:Withdraw(amount) end
+
 ---Loads in the player's game what is about to be used.
 ---
 ---The task ends when everything is loaded, and fails after the timeout, naming what did not load,
@@ -4007,6 +4185,43 @@ function Player.All() end
 ---@return integer
 function Player.Count() end
 
+---The cash and bank of a portal account, connected or not.
+---
+---For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.
+---
+---**Print the cash and bank of a portal account**
+---```lua
+---Command.Register('accountmoney', function(player, args)
+---    local money = Player.GetMoney(args[1])
+---    if money then
+---        print('Cash:', money.cash, 'Bank:', money.bank)
+---    else
+---        print('This server never saw that account')
+---    end
+---end, { params = { { name = 'account', type = 'string' } }, restricted = true })
+---```
+---@param account string As `player.Account` gives it (`account:3f2a-77`), with or without `account:`.
+---@return MoneyBalances? # Nil when the server never saw this account.
+function Player.GetMoney(account) end
+
+---Sets the cash and bank of a portal account, connected or not.
+---
+---Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`.
+---
+---**Reset the money of a portal account to nothing**
+---```lua
+---Command.Register('resetmoney', function(player, args)
+---    local ok, reason = Player.SetMoney(args[1], 0, 0)
+---    print(ok and 'Reset' or ('Not reset: ' .. reason))
+---end, { params = { { name = 'account', type = 'string' } }, restricted = true })
+---```
+---@param account string As `player.Account` gives it, with or without `account:`.
+---@param cash integer Whole dollars, 0 to 2,147,483,647.
+---@param bank integer Whole dollars, 0 to 2,147,483,647.
+---@return boolean
+---@return reason?
+function Player.SetMoney(account, cash, bank) end
+
 ---A player's game reached the server's world.
 ---
 ---They are hidden until a resource spawns them (`player:Spawn`). Heard again when their game reconnects. Not heard for the players already here when a resource starts: its top level finds those with `Player.All()`.
@@ -4073,6 +4288,42 @@ function Player.OnDamaged(fn) end
 ---@param fn fun(player: Player, death: PlayerDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnDied(fn) end
+
+---A balance of a player's account changed.
+---
+---Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after
+---the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
+---resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
+---bank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.
+---
+---**Print every change of a player's money**
+---```lua
+---Player.OnMoneyChanged(function(player, change)
+---    print(player.Name, change.account, change.old, '->', change.new, 'by', change.cause)
+---end)
+---```
+---@param fn fun(player: Player, change: MoneyChange) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnMoneyChanged(fn) end
+
+---A player's game changed its money by itself; return `false` to refuse.
+---
+---Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
+---took. A resource's own changes and the console's are not asked. A transfer asks once for each
+---balance; refusing either refuses both. Refused, the server's balances stay as they were.
+---
+---**Refuse money the game hands out above $10000 at once**
+---```lua
+---Player.OnMoneyChanging(function(player, change)
+---    if change.cause == 'gain' and change.new - change.old > 10000 then
+---        print('Refused a gain of', change.new - change.old, 'for', player.Name)
+---        return false
+---    end
+---end)
+---```
+---@param fn fun(player: Player, change: MoneyChange): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnMoneyChanging(fn) end
 
 ---A value that arrives later.
 ---

@@ -33,8 +33,8 @@ export function markdown(text: string): vscode.MarkdownString {
 export function docUrls(): { native: string; reference: string } {
   const config = vscode.workspace.getConfiguration('romevi');
   return {
-    native: config.get<string>('docs.nativeUrl') || 'https://portal.romevi.net/docs/natives/{name}',
-    reference: config.get<string>('docs.referenceUrl') || 'https://portal.romevi.net/docs/reference/{kind}/{name}',
+    native: config.get<string>('docs.nativeUrl') || 'https://docs.romevi.net/natives/{name}',
+    reference: config.get<string>('docs.referenceUrl') || 'https://docs.romevi.net/reference/{kind}/{name}',
   };
 }
 

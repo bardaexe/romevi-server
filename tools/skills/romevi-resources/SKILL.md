@@ -24,7 +24,7 @@ generated from the server's code. Use it before writing a name:
 
 If the MCP is not connected, ask the user to add it
 (`claude mcp add --transport http romevi https://api.romevi.net/mcp`) or read the same pages at
-`https://portal.romevi.net/docs`.
+`https://docs.romevi.net`.
 
 <!-- rules:begin -->
 ## The rules

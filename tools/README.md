@@ -4,7 +4,8 @@
 
 Skills for AI assistants (Claude Code): copy a folder into `.claude/skills/` of the folder you
 work in; the server package has them there already. `mcp.json` connects the assistant to the
-ROME VI portal's MCP server, which answers from the same reference as the portal's pages.
+ROME VI docs MCP server, which answers from the same reference as the docs site's pages
+(https://docs.romevi.net).
 
 - `skills/romevi-resources`: writes ROME VI resources in the scripting API: a `manifest.lua`
   that lists the scripts, and server scripts made of the API's classes, groups and hooks

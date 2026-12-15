@@ -2,7 +2,7 @@
 title: Shared streets
 description: How the pedestrians and traffic every player sees are shared, how a resource keeps models or places clear with Streets, and how a routing bucket turns its streets off.
 audience: developers
-order: 22
+order: 23
 section: The shared world
 ---
 

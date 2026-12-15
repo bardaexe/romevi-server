@@ -234,6 +234,31 @@ fn the_owner_s_idle_time_closes_empty_buckets() {
     assert_eq!(shared.open_buckets(), [0]);
 }
 
+#[test]
+fn every_game_is_told_what_exists_and_again_when_the_owner_changes_it() {
+    let server = serve();
+    let game = Game::join(&server, "alice", 0.0);
+    let stream = game.connection.listen().unwrap();
+    // Beside `romevi:world`: the defaults.
+    let features = next(&stream, "romevi:features", any);
+    let parsed = romevi_session::features::Features::parse(&features).unwrap();
+    assert!(parsed.map_revealed && !parsed.map_idle_entry);
+    assert!(parsed.place("gun_shops") && parsed.place("atms"));
+    assert!(!parsed.place("real_estate"));
+    // `set gun_shops off` on the console: sent again within a seat check.
+    server
+        .shared
+        .convars
+        .write()
+        .unwrap()
+        .insert("gun_shops".into(), "off".into());
+    let changed = next(&stream, "romevi:features", |f| {
+        f["places"]["gun_shops"] == false
+    });
+    assert_eq!(changed["places"]["banks"], true);
+    assert_eq!(changed["mapRevealed"], true);
+}
+
 /// A server on loopback (QUIC) with a world (weather 7).
 fn serve() -> Server {
     let server = bare();

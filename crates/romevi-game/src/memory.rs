@@ -56,6 +56,12 @@ pub fn check(number: u32) -> Result<(), InUse> {
     imp::check(u64::from(number))
 }
 
+/// Whether the byte at `address` is in committed memory the game may write (read-write, or
+/// copy-on-write, executable or not), so a write there cannot fault.
+pub fn writable(address: u64) -> bool {
+    imp::writable(address)
+}
+
 /// The fixed memory of native calls: `size` bytes, readable and writable, right before a page
 /// nothing may read or write.
 pub struct Arena {
@@ -145,6 +151,30 @@ mod imp {
         })
     }
 
+    /// Read-write, copy-on-write, and their executable forms; no guard page.
+    const WRITABLE: [u32; 4] = [0x04, 0x08, 0x40, 0x80];
+    const PAGE_GUARD: u32 = 0x100;
+
+    pub fn writable(address: u64) -> bool {
+        let mut info = std::mem::MaybeUninit::<BasicInformation>::zeroed();
+        // SAFETY: as in `query`.
+        let written = unsafe {
+            VirtualQuery(
+                address as usize as *const c_void,
+                info.as_mut_ptr(),
+                size_of::<BasicInformation>(),
+            )
+        };
+        if written == 0 {
+            return false;
+        }
+        // SAFETY: the call filled it.
+        let info = unsafe { info.assume_init() };
+        info.state == MEM_COMMIT
+            && info.protect & PAGE_GUARD == 0
+            && WRITABLE.contains(&(info.protect & 0xFF))
+    }
+
     pub fn check(address: u64) -> Result<(), InUse> {
         let Some(region) = query(address) else {
             return Ok(());
@@ -201,6 +231,10 @@ mod imp {
         Ok(())
     }
 
+    pub fn writable(_: u64) -> bool {
+        false
+    }
+
     /// No guard page here: the framework runs on Windows (or Wine); this is for tests.
     pub fn arena(size: usize) -> std::io::Result<Arena> {
         let mut owned = vec![0u128; size.div_ceil(16)].into_boxed_slice();
@@ -241,6 +275,18 @@ mod tests {
         assert_eq!(fault.code, 0xC000_0005);
         // The guard page is no address a script's number can reach: it is above 4 GiB.
         assert!(past as u64 >= LOW, "{past:p}");
+    }
+
+    #[test]
+    fn only_committed_writable_memory_is_writable() {
+        let arena = Arena::new(100).unwrap();
+        let base = arena.base().as_ptr() as u64;
+        assert!(writable(base));
+        assert!(!writable(base + arena.size() as u64), "the guard page");
+        assert!(!writable(0x10), "nothing is there");
+        // The code of this test is not writable.
+        let code = only_committed_writable_memory_is_writable as *const () as u64;
+        assert!(!writable(code));
     }
 
     #[test]

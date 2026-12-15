@@ -168,6 +168,67 @@ What one player receives levels off near 22 KB/s however many are near. The cons
 `status` shows what synchronisation costs on your own server, and how much of it holds the
 world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % of the time).
 
+## Map and places
+
+What exists in every player's game: the map, each kind of place, the game's activities and its
+street events. Each is a switch: `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set map_revealed on\|off`](ref:setting/map_revealed) | The whole map uncovered: no fog on the radar or the pause map | on | live |
+| [`set map_idle_entry on\|off`](ref:setting/map_idle_entry) | Keeps the game's own "Explore Leonida" entry on the map. Off removes it | off | live |
+
+**Places.** One switch per kind of place. A place that is on is open: it has its blip and its
+door, counter or menu works. A place that is off keeps its building, but it has no blip and
+nothing happens there; a resource can still build its own shop in it.
+
+| Command | Places | Default | Console |
+| --- | --- | --- | --- |
+| [`set gun_shops on\|off`](ref:setting/gun_shops) | Gun shops | on | live |
+| [`set clothing_shops on\|off`](ref:setting/clothing_shops) | Clothing stores | on | live |
+| [`set barbers on\|off`](ref:setting/barbers) | Barbers | on | live |
+| [`set tattoo_shops on\|off`](ref:setting/tattoo_shops) | Tattoo parlours | on | live |
+| [`set pawn_shops on\|off`](ref:setting/pawn_shops) | Pawn shops | on | live |
+| [`set jewelry_stores on\|off`](ref:setting/jewelry_stores) | Jewellers | on | live |
+| [`set convenience_stores on\|off`](ref:setting/convenience_stores) | Convenience stores | on | live |
+| [`set liquor_stores on\|off`](ref:setting/liquor_stores) | Liquor stores | on | live |
+| [`set restaurants on\|off`](ref:setting/restaurants) | Restaurants and food trucks | on | live |
+| [`set bars on\|off`](ref:setting/bars) | Bars | on | live |
+| [`set mod_shops on\|off`](ref:setting/mod_shops) | Car and bike mod shops | on | live |
+| [`set pay_and_spray on\|off`](ref:setting/pay_and_spray) | Pay 'n' Spray (respray and repair) | on | live |
+| [`set car_washes on\|off`](ref:setting/car_washes) | Car washes | on | live |
+| [`set gas_stations on\|off`](ref:setting/gas_stations) | Gas stations | on | live |
+| [`set clubs on\|off`](ref:setting/clubs) | Nightclubs and strip clubs, as places to go | on | live |
+| [`set banks on\|off`](ref:setting/banks) | Bank branches | on | live |
+| [`set atms on\|off`](ref:setting/atms) | Cash machines | on | live |
+| [`set safehouses on\|off`](ref:setting/safehouses) | Safehouses | on | live |
+| [`set garages on\|off`](ref:setting/garages) | Garages | on | live |
+| [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
+| [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
+| [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
+
+```cfg
+# The whole map, no gun shops, no cash machines.
+set map_revealed on
+set gun_shops off
+set atms off
+```
+
+A change on the console reaches every game within a few seconds.
+
+**The map works today.** With `map_revealed on` each player's radar and pause map have no fog
+once they are in the world; turned off, the fog comes back within a few seconds. With
+`map_idle_entry off` the game's "Explore Leonida" entry, which the game shows when it has nothing
+else on offer, is not on the map. Each game checks the game's own code first and changes nothing
+it does not recognise: its log (`framework.log`) says so in a `map:` line.
+
+**The places are not yet active.** Their switches are read and sent to every game today, but no
+place opens yet. A kind of place opens in a later update, once everything bought there goes
+through your server and every other player sees it: what a player wears, the weapons they
+carry, how their car looks. Until then every place stays as it is in the game today, whatever its
+switch says. `real_estate` stays off by default even then: buying a home needs the server to
+keep who owns which house, which is a feature of its own.
+
 ## Fights
 
 | Command | What it does | Default | Console |
@@ -232,6 +293,33 @@ happens only when your server **and** the player allow it. A player who turned i
 like anyone else; there is no setting to require telemetry. See the player's view in
 [Privacy and telemetry](../players/privacy.md).
 
+## Money
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
+| [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
+| [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
+
+```cfg
+set money_start_cash 500
+set money_start_bank 5000
+```
+
+Your server keeps every player's cash and bank balance itself, per portal account, in
+`db/world.sqlite`: the same on every visit and after a restart. Each balance is a whole number
+from 0 to 2,147,483,647; a change past that is refused, never cut down to fit. Keep the `db`
+folder when moving the server.
+
+- The start amounts are given **once**, the first time an account joins. Changing them later
+  does not touch accounts your server already keeps.
+- Your resources read and change the money, and may refuse what a player's game does with it.
+  The console's [`money`](ref:command/money) command shows and changes a player's balances; see
+  [The console](console.md#money).
+- With `money_from_game off`, money the game hands out is refused and the player keeps the
+  balance your server has; money the game takes and moves between cash and bank still counts.
+  Players' games do not report money of their own yet, so for now this setting changes nothing.
+
 ## Logging
 
 | Command | What it does | Default | Console |
@@ -244,7 +332,7 @@ set verbosity debug
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
 resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
-`script`, `hook`, `event`, `command` and `setting`. See [The console](console.md).
+`script`, `hook`, `event`, `command`, `setting` and `money`. See [The console](console.md).
 
 ## Resources and permissions
 
@@ -312,9 +400,17 @@ set voice_radius 30
 set population_crowd 0.8
 set population_traffic 0.8
 
+# Map and places
+set map_revealed on
+set real_estate off
+
 # Fights and entities
 set hit_rewind_ms 200
 set vehicle_abandon_seconds 600
+
+# Money
+set money_start_cash 500
+set money_start_bank 0
 
 # Logging
 set verbosity info

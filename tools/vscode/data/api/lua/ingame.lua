@@ -8,8 +8,11 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
----| 'limit' # Too many at once: a rate or a count was reached.
+---| 'invalid' # The amount is not one: negative, or not a whole number.
+---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
 ---| 'refused' # A handler of a hook that asks refused it.
@@ -144,6 +147,18 @@
 ---@class MenuSelection
 ---@field item MenuItem The server's item, as this player was shown it, with its `data`.
 ---@field index integer Its place in the menu's items, 1 the first.
+
+---What `Player.GetMoney` gives: both balances of an account.
+---@class MoneyBalances
+---@field cash integer Cash, 0 to 2,147,483,647.
+---@field bank integer The bank balance, 0 to 2,147,483,647.
+
+---What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.
+---@class MoneyChange
+---@field account 'cash'|'bank' Which balance.
+---@field old integer Before the change.
+---@field new integer After the change.
+---@field cause 'script'|'purchase'|'transfer'|'gain'|'spend'|'console' Why it changed.
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions

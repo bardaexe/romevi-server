@@ -44,9 +44,11 @@ mod datagrams;
 pub mod discovery;
 mod driving;
 mod entities;
+mod features;
 mod fights;
 mod launcher;
 mod moderation;
+mod money;
 mod npcs;
 pub mod portal;
 mod profiles;
@@ -186,6 +188,8 @@ struct Shared {
     portal_id: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
     world: std::sync::OnceLock<world::Service>,
+    /// Every portal account's cash and bank (`money`), in the world's database.
+    money: std::sync::OnceLock<money::Store>,
     require_launcher: AtomicBool,
     launchers: launcher::Registry,
     removals: moderation::Pending,
@@ -303,6 +307,7 @@ impl Server {
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
             world: std::sync::OnceLock::new(),
+            money: std::sync::OnceLock::new(),
             require_launcher: AtomicBool::new(account_only),
             launchers: launcher::Registry::default(),
             removals: moderation::Pending::default(),
@@ -355,11 +360,16 @@ impl Server {
     pub fn require_launcher(&self) {
         self.shared.require_launcher.store(true, Ordering::Release);
     }
+    /// The world's database (`db/world.sqlite`): its clock and weather, and the players' money.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         self.shared
             .world
             .set(world::Service::open(path, weather)?)
-            .map_err(|_| anyhow::anyhow!("shared world already configured"))
+            .map_err(|_| anyhow::anyhow!("shared world already configured"))?;
+        self.shared
+            .money
+            .set(money::Store::open(path)?)
+            .map_err(|_| anyhow::anyhow!("the money is already kept elsewhere"))
     }
     /// The UDP address the server listens on.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
@@ -1053,17 +1063,21 @@ impl Shared {
             // The owner's settings and the player's bucket are read again at least every seat
             // check: a change reaches every game within one, and a bucket's at once (`World`).
             let settings = self.world_settings();
+            let features = self.features();
             let (place, stamp) = self.place_of(id);
             if again
                 || clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY)
-                || sent != Some((settings, stamp))
+                || sent != Some((settings, features, stamp))
             {
                 if let Some(world) = self.world.get() {
                     let event = world.event_in(settings, &place)?;
-                    wire.write(&format!("EVENTS {}", event.token()?))?;
+                    // What exists in the game (the map, the places) goes with it, as an event
+                    // of its own: a game that does not know it ignores it.
+                    let features = features.event(world::now())?;
+                    wire.write(&format!("EVENTS {} {}", event.token()?, features.token()?))?;
                 }
                 clock = Some(Instant::now());
-                sent = Some((settings, stamp));
+                sent = Some((settings, features, stamp));
                 again = false;
             }
             let next = pushed.recv_timeout(push::SEAT_CHECK_EVERY);
@@ -1097,6 +1111,14 @@ impl Shared {
             .read()
             .map(|convars| world::Settings::from_convars(&convars))
             .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
+    }
+
+    /// What exists in every game (the map, the places), from the convars.
+    pub(crate) fn features(&self) -> features::Features {
+        self.convars
+            .read()
+            .map(|convars| features::Features::from_convars(&convars))
+            .unwrap_or_default()
     }
 
     /// `FILES <version>`: the files stream of the seat its connection holds, one at a time: the
@@ -1315,6 +1337,11 @@ impl Shared {
             lobby.players.len(),
             self.capacity.load(Ordering::Acquire)
         );
+        drop(lobby);
+        // An account seen for the first time gets the start amounts (`money`).
+        if let Some((_, _, account)) = &signed {
+            self.money_seen(account);
+        }
         Ok((
             Member {
                 server: self,

@@ -112,6 +112,9 @@ enum Request {
     /// What a game's population made, for the shared streets: each put to the resources
     /// (`romevi:streetEntity`, when one listens), then settled.
     Street(crate::streets::Asked),
+    /// A change a player's game made to its own money: put to the resources
+    /// (`Player.OnMoneyChanging`), then settled.
+    Money(crate::money::Proposal),
     /// Stop every resource, then answer: the server is closing.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -184,6 +187,25 @@ impl Service {
             .map_err(|error| match error {
                 mpsc::TrySendError::Full(Request::Street(asked))
                 | mpsc::TrySendError::Disconnected(Request::Street(asked)) => asked,
+                _ => unreachable!("the request sent is handed back"),
+            })
+    }
+
+    /// Ask the resources about a change a player's game made to its own money; it is settled
+    /// once they answered. It is handed back when the resources' queue is full.
+    #[allow(
+        dead_code,
+        reason = "the players' games report their own changes later"
+    )]
+    pub(crate) fn money(
+        &self,
+        proposal: crate::money::Proposal,
+    ) -> Result<(), crate::money::Proposal> {
+        self.0
+            .try_send(Request::Money(proposal))
+            .map_err(|error| match error {
+                mpsc::TrySendError::Full(Request::Money(proposal))
+                | mpsc::TrySendError::Disconnected(Request::Money(proposal)) => proposal,
                 _ => unreachable!("the request sent is handed back"),
             })
     }
@@ -411,6 +433,10 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
                         }
                     }
                     server.settle_street(asked, &refused);
+                }
+                Request::Money(proposal) => {
+                    let allowed = host.money_asked(&proposal);
+                    let _ = server.settle_money(proposal, !allowed);
                 }
                 Request::Push(id, connection, packet, reply) => {
                     let response = if seated(&server, id, connection) {

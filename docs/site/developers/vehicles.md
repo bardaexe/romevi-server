@@ -2,7 +2,7 @@
 title: Vehicles
 description: Shared vehicles with the Vehicle class and the Entity methods - creating and finding them, seats, locks, health, who simulates them, refusing cars and seats, and when they leave the world.
 audience: developers
-order: 19
+order: 20
 section: The shared world
 ---
 

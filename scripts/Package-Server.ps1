@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -LiteralPath $binary -Destination $destination
 foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
 # The hosting guide. The rest of the documentation (the guides, the porting guide, the API
-# reference and the natives) is on the portal, https://portal.romevi.net/docs, and not shipped.
+# reference and the natives) is on the docs site, https://docs.romevi.net, and not shipped.
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')
 # The skills for Claude Code, found when it is run in the server's folder, and the docs MCP
 # server it offers to connect there (.mcp.json).

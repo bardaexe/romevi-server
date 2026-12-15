@@ -25,7 +25,7 @@ Check every name you write against the ROME VI reference. The `romevi` MCP serve
 
 If it is not connected, ask the user to add it
 (`claude mcp add --transport http romevi https://api.romevi.net/mcp`) or read the same reference
-and guides at `https://portal.romevi.net/docs` (the porting guide is under "Moving over"). Do not
+and guides at `https://docs.romevi.net` (the porting guide is under "Moving over"). Do not
 port from memory: a name you cannot find in the reference does not exist.
 
 ## How to work

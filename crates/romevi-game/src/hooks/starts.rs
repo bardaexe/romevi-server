@@ -73,7 +73,13 @@ pub fn refused_count() -> u64 {
 extern "C" fn start_by_name(hash: u64, args: u64, stack: u64, r9: u64) -> u64 {
     // The name hash is `ecx`: the upper half of the register is not part of it.
     let name = hash as u32;
-    if !story::start_allowed(name, story::begun()) {
+    let begun = story::begun();
+    let allowed = story::start_allowed(name, begun);
+    if begun {
+        // Only with the development probe on (`crate::probe`): every start, for the log.
+        let _ = std::panic::catch_unwind(|| crate::probe::started(name, allowed));
+    }
+    if !allowed {
         let _ = std::panic::catch_unwind(|| note(name));
         return 0;
     }

@@ -402,3 +402,141 @@ Player.OnDied(function(player, death)
     end
 end)
 '''
+
+[["ref:method/Player:GetCash"]]
+title = "Print how much cash a player carries when they spawn"
+lua = '''
+Player.OnSpawned(function(player)
+    print(player.Name, 'carries $' .. player:GetCash())
+end)
+'''
+
+[["ref:method/Player:SetCash"]]
+title = "Set a player's cash to an amount they type"
+lua = '''
+Command.Register('setcash', function(player, args)
+    if not player then return end
+    local ok, reason = player:SetCash(args[1])
+    print(ok and 'Cash set' or ('Not set: ' .. reason))
+end, { params = { { name = 'amount', type = 'integer' } } })
+'''
+
+[["ref:method/Player:AddCash"]]
+title = "Pay every player a salary every ten minutes"
+lua = '''
+Timer.Every(600000, function()
+    for _, player in ipairs(Player.All()) do
+        player:AddCash(250)
+    end
+end)
+'''
+
+[["ref:method/Player:RemoveCash"]]
+title = "Charge a player $500 for a repair kit"
+lua = '''
+Command.Register('repairkit', function(player)
+    if not player then return end
+    local ok, reason = player:RemoveCash(500)
+    if ok then
+        print(player.Name, 'bought a repair kit')
+    else
+        print(player.Name, 'cannot pay:', reason)
+    end
+end)
+'''
+
+[["ref:method/Player:GetBank"]]
+title = "Print a player's bank balance when they type a command"
+lua = '''
+Command.Register('balance', function(player)
+    if not player then return end
+    print(player.Name, 'has $' .. player:GetBank(), 'in the bank')
+end)
+'''
+
+[["ref:method/Player:SetBank"]]
+title = "Empty a player's bank account when they spawn"
+lua = '''
+Player.OnSpawned(function(player)
+    player:SetBank(0)
+end)
+'''
+
+[["ref:method/Player:AddBank"]]
+title = "Pay $1000 into the bank of every player who joins"
+lua = '''
+Player.OnJoining(function(player)
+    local ok, reason = player:AddBank(1000)
+    print(player.Name, ok and 'got a welcome bonus' or reason)
+end)
+'''
+
+[["ref:method/Player:RemoveBank"]]
+title = "Take a $100 fee from the bank of a player who dies"
+lua = '''
+Player.OnDied(function(player)
+    local ok = player:RemoveBank(100)
+    print(player.Name, ok and 'paid the hospital fee' or 'could not pay the hospital')
+end)
+'''
+
+[["ref:method/Player:Deposit"]]
+title = "Put all of a player's cash in the bank"
+lua = '''
+Command.Register('deposit', function(player)
+    if not player then return end
+    local ok, reason = player:Deposit(player:GetCash())
+    print(ok and 'Deposited' or ('Not deposited: ' .. reason))
+end)
+'''
+
+[["ref:method/Player:Withdraw"]]
+title = "Take an amount out of the bank as cash"
+lua = '''
+Command.Register('withdraw', function(player, args)
+    if not player then return end
+    local ok, reason = player:Withdraw(args[1])
+    print(ok and 'Withdrawn' or ('Not withdrawn: ' .. reason))
+end, { params = { { name = 'amount', type = 'integer' } } })
+'''
+
+[["ref:function/Player.GetMoney"]]
+title = "Print the cash and bank of a portal account"
+lua = '''
+Command.Register('accountmoney', function(player, args)
+    local money = Player.GetMoney(args[1])
+    if money then
+        print('Cash:', money.cash, 'Bank:', money.bank)
+    else
+        print('This server never saw that account')
+    end
+end, { params = { { name = 'account', type = 'string' } }, restricted = true })
+'''
+
+[["ref:function/Player.SetMoney"]]
+title = "Reset the money of a portal account to nothing"
+lua = '''
+Command.Register('resetmoney', function(player, args)
+    local ok, reason = Player.SetMoney(args[1], 0, 0)
+    print(ok and 'Reset' or ('Not reset: ' .. reason))
+end, { params = { { name = 'account', type = 'string' } }, restricted = true })
+'''
+
+[["ref:hook/Player.OnMoneyChanged"]]
+title = "Print every change of a player's money"
+lua = '''
+Player.OnMoneyChanged(function(player, change)
+    print(player.Name, change.account, change.old, '->', change.new, 'by', change.cause)
+end)
+'''
+
+[["ref:hook/Player.OnMoneyChanging"]]
+title = "Refuse money the game hands out above $10000 at once"
+lua = '''
+Player.OnMoneyChanging(function(player, change)
+    if change.cause == 'gain' and change.new - change.old > 10000 then
+        print('Refused a gain of', change.new - change.old, 'for', player.Name)
+        return false
+    end
+end)
+'''

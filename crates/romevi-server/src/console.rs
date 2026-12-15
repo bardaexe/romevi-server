@@ -256,6 +256,36 @@ pub(crate) fn builtins() -> &'static [Builtin] {
                 false,
             ),
             b(
+                "money",
+                &[],
+                "Players",
+                spec(
+                    "A player's cash and bank, or change one",
+                    vec![
+                        param(
+                            "player",
+                            Player,
+                            false,
+                            "The player's id (players lists them)",
+                        ),
+                        choice("account", &["cash", "bank"], true, "cash or bank"),
+                        choice(
+                            "action",
+                            &["set", "add", "remove"],
+                            true,
+                            "set, add or remove",
+                        ),
+                        param(
+                            "amount",
+                            Integer,
+                            true,
+                            "Whole dollars, 0 to 2147483647",
+                        ),
+                    ],
+                ),
+                false,
+            ),
+            b(
                 "add_ace",
                 &[],
                 "Permissions",
@@ -681,6 +711,10 @@ fn run(shared: &Arc<Shared>, name: &str, args: &[&str]) -> Flow {
         "list_aces" => list_aces(shared),
         "list_principals" => list_principals(shared),
         "test_ace" => test_ace(shared, args[0], args[1]),
+        "money" => match crate::money::command(shared, args, "the console") {
+            Ok(text) => done(&text),
+            Err(why) => fail(&why),
+        },
         "resources" => resources(shared),
         "hostname" => hostname(shared, &args.join(" ")),
         "maxclients" => slots(shared, args.first().copied()),
@@ -1610,8 +1644,9 @@ mod tests {
         let mut complete = editor::Complete(Arc::downgrade(&shared));
         let values = |c: &mut editor::Complete, line: &str| {
             c.complete(line, line.len())
-                .into_iter()
-                .map(|s| s.value)
+                .suggestions()
+                .iter()
+                .map(|s| s.value.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(values(&mut complete, "ki"), ["kick"]);
@@ -1655,7 +1690,7 @@ mod tests {
         for (name, _) in crate::config::WORLD_SETTINGS {
             execute(&shared, &format!("set {name} 1"));
             assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name}");
-            execute(&shared, &format!("set {name} 1000000"));
+            execute(&shared, &format!("set {name} 99999999999"));
             assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name} refused");
             execute(&shared, &format!("unset {name}"));
         }

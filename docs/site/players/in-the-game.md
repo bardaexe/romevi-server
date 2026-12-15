@@ -1,6 +1,6 @@
 ---
 title: In the game
-description: Running and sprinting indoors, and the keys the game shows, on every server.
+description: Running and sprinting indoors, the keys the game shows, and the map, on every server.
 audience: players
 order: 5
 section: Playing
@@ -8,7 +8,7 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors, and the game's button prompts show your own keys.
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys. The map is the server's: see [The map](#the-map).
 
 ## Running indoors
 
@@ -64,3 +64,15 @@ the game's list menu for you, ask you a question there, and show the game's noti
 sound and work as the game's own: the use key you set, the menu keys to move, choose and go back.
 While such a menu is open, attacking, aiming, the phone and getting into a vehicle do nothing;
 go back on its first page to close it. The pause menu and the map close it too.
+
+## The map
+
+On most servers the whole map is uncovered from the start: no fog on the radar or on the pause
+map, wherever you have been. The server's owner decides, and can put the fog back.
+
+The game's own "Explore Leonida" entry, which the single-player story shows when it has nothing
+else for you, is not on the map on most servers either: there is no story online. A server can
+keep it.
+
+Which shops, banks, cash machines and other places are open is the server's choice too. Today
+every place is as it is in the game; places open server by server in later updates.

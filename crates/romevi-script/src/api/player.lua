@@ -358,6 +358,113 @@ Player:Method('GetWeapon', function(self)
     return (kit(id))
 end)
 
+-- Money ------------------------------------------------------------------------------------------
+-- The server's own, per portal account: P.money(account) an account's cash and bank (nil when
+-- the server never saw it), P.playerMoney(account) a player's (the start amounts the first time),
+-- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason.
+-- Without them (the runtime's own tests) there is no money, and asking for it raises.
+
+local MAX_MONEY = 2147483647
+
+local function bank(where)
+    if not (P.money and P.playerMoney and P.changeMoney) then
+        api.Fail('%s: this server keeps no money', where)
+    end
+end
+
+-- A reason that is the database failing raises; any other is the answer.
+local function answer(where, ok, why)
+    if why == 'storage' then api.Fail('%s: the server\'s database failed (the server log says why)', where) end
+    return ok, why
+end
+
+-- An amount of money: a whole number 0 or more, as an integer (past the limit, one more than
+-- it, which the server refuses as what the change is); nil when it is not one.
+local function whole(where, index, value, name)
+    value = api.Arg(where, index, value, 'number', name or 'amount')
+    if value ~= value or value < 0 or value ~= math.floor(value) then return nil end
+    if value > MAX_MONEY then return MAX_MONEY + 1 end
+    return math.tointeger(value)
+end
+
+-- A portal account as `player.Account` gives it, with or without `account:`.
+local function account(where, index, value)
+    api.Arg(where, index, value, 'string', 'account')
+    local key = value:sub(1, 8) == 'account:' and value:sub(9) or value
+    if #key < 1 or #key > 64 or key:find('[^%w_%-]') then
+        api.Fail('%s: argument %d (account) must be a portal account, as player.Account gives it', where, index)
+    end
+    return key
+end
+
+local function balances(where, self)
+    bank(where)
+    local _, found = now(self)
+    if not found or not found.account then return nil end
+    local cash, money, why = P.playerMoney(found.account)
+    answer(where, nil, why)
+    return cash, money
+end
+
+-- Change `self`'s money: `change` of `purse` (or both, for a transfer) by `value`.
+local function change(where, self, kind, purse, value)
+    bank(where)
+    local amount = whole(where, 1, value)
+    local _, found = now(self)
+    if not found then return false, 'gone' end
+    if not found.account then return false, 'no-account' end
+    if amount == nil then return false, 'invalid' end
+    return answer(where, P.changeMoney(found.account, kind, purse, amount, nil, true))
+end
+
+Player:Method('GetCash', function(self)
+    local cash = balances('player:GetCash', self)
+    return cash or 0
+end)
+
+Player:Method('GetBank', function(self)
+    local _, money = balances('player:GetBank', self)
+    return money or 0
+end)
+
+for _, purse in ipairs({ 'Cash', 'Bank' }) do
+    local key = purse:lower()
+    for _, kind in ipairs({ 'Set', 'Add', 'Remove' }) do
+        local name = kind .. purse
+        local where = 'player:' .. name
+        Player:Method(name, function(self, amount)
+            return change(where, self, kind:lower(), key, amount)
+        end)
+    end
+end
+
+Player:Method('Deposit', function(self, amount)
+    return change('player:Deposit', self, 'deposit', nil, amount)
+end)
+
+Player:Method('Withdraw', function(self, amount)
+    return change('player:Withdraw', self, 'withdraw', nil, amount)
+end)
+
+Player:Function('GetMoney', function(of)
+    local where = 'Player.GetMoney'
+    local key = account(where, 1, of)
+    bank(where)
+    local cash, money, why = P.money(key)
+    answer(where, nil, why)
+    if cash == nil then return nil end
+    return { cash = cash, bank = money }
+end)
+
+Player:Function('SetMoney', function(of, cash, money)
+    local where = 'Player.SetMoney'
+    local key = account(where, 1, of)
+    local first, second = whole(where, 2, cash, 'cash'), whole(where, 3, money, 'bank')
+    bank(where)
+    if first == nil or second == nil then return false, 'invalid' end
+    return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
+end)
+
 -- Fights -----------------------------------------------------------------------------------------
 
 Player:Method('SetTeam', function(self, team)
@@ -434,6 +541,18 @@ Player:Hook('OnDied', { from = function(id, death)
         part = death.part,
     }
 end })
+
+-- A balance of the player's account: `change = { account, old, new, cause }`, `account` 'cash'
+-- or 'bank'.
+local function moneyChange(id, change)
+    local player = api.Player(id)
+    if not player or type(change) ~= 'table' then return end
+    return player, { account = change.account, old = change.old, new = change.new, cause = change.cause }
+end
+
+Player:Hook('OnMoneyChanged', { from = moneyChange })
+
+Player:Hook('OnMoneyChanging', { asks = true, from = moneyChange })
 
 Player:ToString(function(self)
     local state = api.Data(self)

@@ -126,7 +126,9 @@ pub fn console_commands() -> Vec<ConsoleCommand> {
 /// The server's own commands a player may run, when an ACE allows them (`command.<name>`);
 /// the rest are the console's and resources'.
 pub fn player_commands() -> Vec<&'static str> {
-    crate::moderation::PLAYER_COMMANDS.to_vec()
+    let mut commands = crate::moderation::PLAYER_COMMANDS.to_vec();
+    commands.push("money");
+    commands
 }
 
 /// Settings server.cfg holds that the console's `set` refuses: they change with a restart.
@@ -204,6 +206,7 @@ pub const MAX_ENTITIES: usize = crate::entities::MAX_ENTITIES;
 /// What a shared-world setting is when nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
     let world = crate::world::Settings::from_convars(&Default::default());
+    let money = crate::money::Settings::from_convars(&Default::default());
     let seconds = |duration: std::time::Duration| duration.as_secs().to_string();
     Some(match name {
         "population_crowd" => world.crowd.to_string(),
@@ -221,7 +224,10 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "street_player_vehicles" => crate::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
         "interaction_limit" => crate::ui::DEFAULT_LIMIT.to_string(),
         "interaction_resource_limit" => crate::ui::DEFAULT_RESOURCE_LIMIT.to_string(),
-        _ => return None,
+        "money_start_cash" => money.start.cash.to_string(),
+        "money_start_bank" => money.start.bank.to_string(),
+        "money_from_game" => if money.from_game { "on" } else { "off" }.to_owned(),
+        _ => return crate::features::default_of(name),
     })
 }
 

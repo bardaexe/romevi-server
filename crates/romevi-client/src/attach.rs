@@ -139,6 +139,44 @@ fn attach(host: &HostV1) -> Result<(), String> {
             "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
         ),
     }
+    // The development probe (never on for players): settled before the start hook is in place.
+    let probe =
+        romevi_game::probe::configure(std::env::var(romevi_game::probe::ENV).ok().as_deref());
+    if probe.on() {
+        tracing::warn!(
+            "world probe on ({}): starts logged {}, saves counted {}, scripts allowed in free roam: {}",
+            romevi_game::probe::ENV,
+            probe.starts,
+            probe.saves,
+            if probe.allowed.is_empty() {
+                "none".to_owned()
+            } else {
+                probe
+                    .allowed
+                    .iter()
+                    .map(|h| format!("{h:08X}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        );
+    }
+    if !probe.ignored.is_empty() {
+        tracing::warn!(
+            "world probe: ignored {:?} in {}",
+            probe.ignored,
+            romevi_game::probe::ENV
+        );
+    }
+    if let Some(codes) = romevi_game::probe::install(image) {
+        for (native, code) in codes {
+            match code {
+                0 => tracing::info!("world probe: {native} requests are counted"),
+                code => tracing::warn!(
+                    "world probe: {native} cannot be counted on this build (the runtime answered {code})"
+                ),
+            }
+        }
+    }
     // Free roam refuses the game's later script starts, hooks or not.
     match romevi_game::hooks::starts::install(image) {
         0 => tracing::info!(

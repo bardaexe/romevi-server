@@ -119,7 +119,8 @@ moving past its last row turns to the next.
 | [`menu:Delete()`](ref:method/Menu:Delete) | `boolean` | Closes it everywhere and forgets it. |
 
 An item has an `id`, a `label` and may have a `description`, a `price` (a whole number shown
-after the currency: only text, it takes no money), a `category`, `disabled` (greyed, never
+after the currency: only text, it takes no money; take it in the hook with
+[`player:RemoveCash`](ref:method/Player:RemoveCash)), a `category`, `disabled` (greyed, never
 chosen) and `data`. A game is sent only what a row shows: never the id or the data.
 
 `menu:Open` takes `at` (where the menu hangs: a `Vector3`, a vehicle, ped, object, player or an

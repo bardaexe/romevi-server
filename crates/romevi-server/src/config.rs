@@ -8,6 +8,8 @@ use std::{
 mod tokenize;
 mod values;
 pub(crate) use tokenize::words;
+#[cfg(test)]
+pub(crate) use values::world_setting;
 pub(crate) use values::{Takes, WORLD_SETTINGS, check_world_setting, switch};
 #[derive(Debug, Default)]
 pub struct Settings {
@@ -478,6 +480,33 @@ mod tests {
             ("street_cell_vehicles", "6"),
             ("street_player_peds", "40"),
             ("street_player_vehicles", "24"),
+            ("map_revealed", "off"),
+            ("map_idle_entry", "on"),
+            ("gun_shops", "off"),
+            ("clothing_shops", "on"),
+            ("barbers", "off"),
+            ("tattoo_shops", "on"),
+            ("pawn_shops", "off"),
+            ("jewelry_stores", "on"),
+            ("convenience_stores", "off"),
+            ("liquor_stores", "on"),
+            ("restaurants", "off"),
+            ("bars", "on"),
+            ("mod_shops", "off"),
+            ("pay_and_spray", "on"),
+            ("car_washes", "off"),
+            ("gas_stations", "on"),
+            ("clubs", "off"),
+            ("banks", "on"),
+            ("atms", "off"),
+            ("safehouses", "on"),
+            ("garages", "off"),
+            ("real_estate", "on"),
+            ("activities", "off"),
+            ("world_events", "on"),
+            ("money_start_cash", "500"),
+            ("money_start_bank", "2147483647"),
+            ("money_from_game", "off"),
             ("interaction_limit", "4096"),
             ("interaction_resource_limit", "100"),
         ];
@@ -513,6 +542,11 @@ mod tests {
             ("street_cell_vehicles", "-3"),
             ("street_player_peds", "257"),
             ("street_player_vehicles", ""),
+            ("map_revealed", "sometimes"),
+            ("atms", ""),
+            ("money_start_cash", "2147483648"),
+            ("money_start_bank", "-1"),
+            ("money_from_game", "sometimes"),
             ("interaction_limit", "65537"),
             ("interaction_resource_limit", "-1"),
         ] {

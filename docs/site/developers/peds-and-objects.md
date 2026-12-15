@@ -2,7 +2,7 @@
 title: Peds, objects, doors and pickups
 description: Shared peds with their health, weapons, groups and orders; objects; pickups; and the doors of the map that the server keeps locked.
 audience: developers
-order: 20
+order: 21
 section: The shared world
 ---
 

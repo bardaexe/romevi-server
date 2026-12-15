@@ -81,9 +81,10 @@ pub fn begun() -> bool {
 
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
-/// copy of it).
+/// copy of it), and a script the development probe names ([`crate::probe::allows`]; never on for
+/// players).
 pub fn start_allowed(hash: u32, begun: bool) -> bool {
-    !begun || hash == STORY_HASH
+    !begun || hash == STORY_HASH || crate::probe::allows(hash)
 }
 
 /// What the readiness natives answered, in one frame.
@@ -230,7 +231,10 @@ impl Isolation {
             still
         });
         for thread in live.iter().copied() {
-            if thread.kind == Kind::Animation || thread.hash == STORY_HASH {
+            if thread.kind == Kind::Animation
+                || thread.hash == STORY_HASH
+                || crate::probe::allows(thread.hash)
+            {
                 plan.keep.push(thread.id);
                 continue;
             }
