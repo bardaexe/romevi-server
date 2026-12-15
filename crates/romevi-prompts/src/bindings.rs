@@ -371,7 +371,8 @@ pub struct Bindings {
     pub yaw_left: u8,
     pub yaw_right: u8,
     pub keyboard_driving: bool,
-    pub shown: Shown,
+    /// `None` when the file has no `Prompts` line (or one this does not read).
+    pub shown: Option<Shown>,
 }
 
 impl Bindings {
@@ -421,7 +422,7 @@ impl Bindings {
             yaw_left: single("AircraftYawLeft"),
             yaw_right: single("AircraftYawRight"),
             keyboard_driving,
-            shown: last("Prompts").and_then(Shown::parse).unwrap_or_default(),
+            shown: last("Prompts").and_then(Shown::parse),
         }
     }
 }
@@ -486,7 +487,16 @@ mod tests {
     #[test]
     fn the_default_file_gives_every_control_its_default_keys() {
         let b = Bindings::parse(DEFAULT_TEXT);
-        assert_eq!(b, Bindings::parse(""), "the defaults, line or not");
+        let empty = Bindings::parse("");
+        assert_eq!(empty.shown, None, "no Prompts line");
+        assert_eq!(
+            Bindings {
+                shown: None,
+                ..b.clone()
+            },
+            empty,
+            "the defaults, line or not"
+        );
         assert_eq!(b.keys(C::A), [0x10, 0x0D]);
         assert_eq!(b.keys(C::B), [b'R', 0x08]);
         assert_eq!(b.keys(C::X), [0x20, b'X']);
@@ -499,7 +509,7 @@ mod tests {
         assert!(b.sprint.is_empty());
         assert_eq!(b.sprint_mode, SprintMode::Tap);
         assert!(b.keyboard_driving);
-        assert_eq!(b.shown, Shown::Auto);
+        assert_eq!(b.shown, Some(Shown::Auto));
     }
 
     #[test]
@@ -521,7 +531,7 @@ mod tests {
         assert!(b.keys(C::B).is_empty());
         assert_eq!((b.handbrake, b.yaw_left, b.yaw_right), (0, 0xBA, 0));
         assert!(!b.keyboard_driving);
-        assert_eq!(b.shown, Shown::PlayStation);
+        assert_eq!(b.shown, Some(Shown::PlayStation));
         assert_eq!(
             (b.sprint.as_slice(), b.sprint_mode),
             (&[0xA0][..], SprintMode::HoldA)

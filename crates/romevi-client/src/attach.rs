@@ -218,6 +218,8 @@ static TICK: Mutex<Option<Tick>> = Mutex::new(None);
 /// Once per frame, on the game's main thread.
 fn tick() {
     let Some(image) = Image::get() else { return };
+    // The key prompts' situation: the game's menus and map.
+    crate::prompts::ui(image.native_ui());
     let Ok(mut guard) = TICK.lock() else { return };
     let Some(state) = guard.as_mut() else { return };
     if state.failed {

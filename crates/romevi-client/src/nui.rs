@@ -1108,6 +1108,7 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) {
         unsafe { std::slice::from_raw_parts(input.keys, input.count.min(512)) }
     };
     crate::ingame::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
+    crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
 }
 
 /// The runtime's poll: take the input, and say who has it ([`KEYBOARD`], [`POINTER`]).
