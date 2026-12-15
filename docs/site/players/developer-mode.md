@@ -1,6 +1,6 @@
 ---
 title: Developer mode and custom builds
-description: Turn on Developer mode, play the Dev channel, and run a ROME VI build of your own from its folder.
+description: Turn on Developer mode, play the Dev channel, start a build as the plain single-player game, and run a ROME VI build of your own from its folder.
 audience: players
 order: 5
 section: Playing
@@ -22,7 +22,39 @@ With it on, the launcher shows:
 - the **MODS** page in the top bar;
 - **Settings › Mods** and **Settings › Network**, and the build tools under **Game and tools**;
 - **Run in console** in a build's ⋮ menu, which shows the game's output in a window as it runs;
+- **Launch single-player** in a build's ⋮ menu, which starts the plain game with that build
+  (see [Single player for testing](#single-player-for-testing));
 - **Add your own build** on the PLAY page.
+
+## Single player for testing
+
+**Launch single-player**, in the selected build's ⋮ menu, starts the game as itself: its own
+main menu, story and saves, with no ROME VI on top. Use it to check how the build runs the
+game without anything online in the way.
+
+What it leaves out:
+
+- ROME VI's **framework**: no ROME VI menus, chat, pages or scripts in the game;
+- the **server**: it joins none, and needs no server to be running;
+- **free roam**: you get the game's own main menu and story, as on a console. The intro movies
+  are skipped or played as the build's **Skip intro movies** setting says.
+
+What stays the same as **Play**:
+
+- the build's own game client;
+- its **shader and pipeline cache**, shared with the build's channel, so what Play already
+  compiled is not compiled again;
+- its launch options, its game settings (changes you make in the launcher while it runs still
+  apply at once), its mouse and keyboard keys and its overlay theme;
+- mods stay off.
+
+Your **single-player saves** are the game's own and live in the build's folder, in `data`, apart
+from the online saves in `data-online`. Online play never reads or writes them, and single player
+never touches the online ones. The game's settings are the same for both.
+
+The item shows only while Developer mode is on, and only for builds that can start this way:
+an older build without it needs an update. The game starts this way only from the launcher's
+menu, never on its own. Discord shows the build's name, not a server.
 
 ## A build of your own
 
