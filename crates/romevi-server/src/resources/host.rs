@@ -558,8 +558,8 @@ impl Host {
                     rate.push_back(now);
                     self.runtime.function_report(source, task, &data);
                 }
-                // The game is closing itself (its memory for natives ran out): the player's
-                // word, logged; the player leaves as any player does.
+                // The game is closing itself (a native faulted, or its memory for natives ran
+                // out): the player's word, logged; the player leaves as any player does.
                 ToServer::Ended {
                     reason,
                     resource,

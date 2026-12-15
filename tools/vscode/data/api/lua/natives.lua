@@ -12226,10 +12226,10 @@ function Native_Interior._IS_INTERIOR_ENTITY_SET_DISABLED(i0, i1) end
 function Native_Interior._IS_INTERIOR_ENTITY_SET_VALID(interior, entitySetName) end
 
 ---_UPDATE_OUTFIT_COLLECTION_ITEM `0xE06C2F161AC98A65`. Name known: vise:proposed. [Reference](docs/natives/INTERIOR.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
+---@param collection integer int
+---@param item integer Hash64
 ---@return boolean # BOOL
-function Native_Interior._UPDATE_OUTFIT_COLLECTION_ITEM(i0, any1) end
+function Native_Interior._UPDATE_OUTFIT_COLLECTION_ITEM(collection, item) end
 
 ---_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM `0x6C2584EC05513F56`. Name known: vise:proposed. [Reference](docs/natives/INTERIOR.md)
 ---@param i0 integer int
@@ -12270,7 +12270,7 @@ function Native_Interior._WORLD_GET_ENTITY_FROM_INVENTORY_ID(i0) end
 ---@field _GET_INTERIOR_BY_NAME_HASH fun(ref0: romevi.native.Out)
 ---@field _IS_INTERIOR_ENTITY_SET_DISABLED fun(i0: integer, i1: integer)
 ---@field _IS_INTERIOR_ENTITY_SET_VALID fun(interior: integer, entitySetName: integer)
----@field _UPDATE_OUTFIT_COLLECTION_ITEM fun(i0: integer, any1: number|boolean|romevi.native.Handle)
+---@field _UPDATE_OUTFIT_COLLECTION_ITEM fun(collection: integer, item: integer)
 ---@field _WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM fun(i0: integer, any1: number|boolean|romevi.native.Handle)
 ---@field _WORLD_GET_ENTITY_FROM_INVENTORY_ID fun(i0: integer)
 
@@ -16160,22 +16160,22 @@ function Native_Misc._FIND_SPAWN_POSITION_FOR_PED(any0, ped1, vec2, f3, i4, b5, 
 function Native_Misc._FLUSH_MAP_STATE_REQUESTS() end
 
 ---_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED `0xE8D8030504D180D3`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param ped2 romevi.native.Entity Ped
----@param any3 number|boolean|romevi.native.Handle Any
----@param any4 number|boolean|romevi.native.Handle Any
+---@param collection integer int
+---@param outfit integer Hash64
+---@param ped romevi.native.Entity Ped
+---@param any3 integer Hash64
+---@param any4 integer Hash64
 ---@param i5 integer int
 ---@return boolean # BOOL
-function Native_Misc._FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(i0, any1, ped2, any3, any4, i5) end
+function Native_Misc._FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED(collection, outfit, ped, any3, any4, i5) end
 
 ---_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED `0x445E49C55E96BD9E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
----@param ped2 romevi.native.Entity Ped
----@param i3 integer int
+---@param collection integer int
+---@param outfit integer Hash64
+---@param ped romevi.native.Entity Ped
+---@param flags integer int
 ---@return boolean # BOOL
-function Native_Misc._FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED(i0, any1, ped2, i3) end
+function Native_Misc._FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED(collection, outfit, ped, flags) end
 
 ---_FORCE_ENTITY_COP_BLIP_ALERT `0x1B2FD25990E7ED74`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param any0 number|boolean|romevi.native.Handle Any
@@ -17434,10 +17434,10 @@ function Native_Misc._INSERT_DISPATCH_BLOCKING_SPHERE(vec0, f1) end
 function Native_Misc._INSERT_INCIDENT_LOCATION(i0, any1) end
 
 ---_INSERT_OUTFIT_COLLECTION_ITEM `0x702229C7017811F7`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
+---@param collection integer int
+---@param item integer Hash64
 ---@return boolean # BOOL
-function Native_Misc._INSERT_OUTFIT_COLLECTION_ITEM(i0, any1) end
+function Native_Misc._INSERT_OUTFIT_COLLECTION_ITEM(collection, item) end
 
 ---_INSERT_OUTFIT_COLLECTION_NAMED_ITEM `0x3E3C457F9E0D201B`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -18059,11 +18059,6 @@ function Native_Misc._REMOVE_AREA_ACTIVATION(i0) end
 ---@param i0 integer int
 ---@param i1 integer int
 function Native_Misc._REMOVE_CHILD_GOAL_CONTEXT(i0, i1) end
-
----_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS `0x24B7F84B4D189D25`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
-function Native_Misc._REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS(i0, any1) end
 
 ---_REMOVE_MAP_STATE_REQUEST `0xE52EA7D1124F58AF`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -19240,8 +19235,8 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _FIND_SCRIPT_AREA_AT_COORDS fun(vec0: Vector3)
 ---@field _FIND_SPAWN_POSITION_FOR_PED fun(any0: number|boolean|romevi.native.Handle, ped1: romevi.native.Entity, vec2: Vector3, f3: number, i4: integer, b5: boolean, b6: boolean, any7: number|boolean|romevi.native.Handle)
 ---@field _FLUSH_MAP_STATE_REQUESTS fun()
----@field _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED fun(i0: integer, any1: number|boolean|romevi.native.Handle, ped2: romevi.native.Entity, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, i5: integer)
----@field _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED fun(i0: integer, any1: number|boolean|romevi.native.Handle, ped2: romevi.native.Entity, i3: integer)
+---@field _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED fun(collection: integer, outfit: integer, ped: romevi.native.Entity, any3: integer, any4: integer, i5: integer)
+---@field _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED fun(collection: integer, outfit: integer, ped: romevi.native.Entity, flags: integer)
 ---@field _FORCE_ENTITY_COP_BLIP_ALERT fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, b2: boolean)
 ---@field _FORCE_ENTITY_COP_BLIP_SEARCH fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, b2: boolean)
 ---@field _FORCE_LIGHTNING_FLASH_AT_COORDS fun(coords: Vector3)
@@ -19474,7 +19469,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _INSERT_DISPATCH_BLOCKING_SCRIPT_AREA fun(i0: integer)
 ---@field _INSERT_DISPATCH_BLOCKING_SPHERE fun(vec0: Vector3, f1: number)
 ---@field _INSERT_INCIDENT_LOCATION fun(i0: integer, any1: number|boolean|romevi.native.Handle)
----@field _INSERT_OUTFIT_COLLECTION_ITEM fun(i0: integer, any1: number|boolean|romevi.native.Handle)
+---@field _INSERT_OUTFIT_COLLECTION_ITEM fun(collection: integer, item: integer)
 ---@field _INSERT_OUTFIT_COLLECTION_NAMED_ITEM fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle)
 ---@field _INSERT_POP_MULTIPLIER_SPHERE fun(any0: number|boolean|romevi.native.Handle, any1: number|boolean|romevi.native.Handle, any2: number|boolean|romevi.native.Handle, any3: number|boolean|romevi.native.Handle, any4: number|boolean|romevi.native.Handle, b5: boolean, b6: boolean)
 ---@field _INSTRUCT_ELEVATOR_TO_CLOSE_DOORS fun(i0: integer, i1: integer, b2: boolean, f3: number, i4: integer, b5: boolean)
@@ -19583,7 +19578,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _REMOVE_AREA fun(i0: integer)
 ---@field _REMOVE_AREA_ACTIVATION fun(i0: integer)
 ---@field _REMOVE_CHILD_GOAL_CONTEXT fun(i0: integer, i1: integer)
----@field _REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS fun(i0: integer, any1: number|boolean|romevi.native.Handle)
 ---@field _REMOVE_MAP_STATE_REQUEST fun(i0: integer, i1: integer, b2: boolean)
 ---@field _REMOVE_OUTFIT_COLLECTION_ITEM fun(i0: integer, i1: integer)
 ---@field _REMOVE_OUTFIT_COLLECTION_ITEMS_WITH_TAG fun(i0: integer, i1: integer)

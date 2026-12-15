@@ -1590,8 +1590,9 @@ mod tests {
             .filter(|n| n.parameters.iter().any(|p| p.kind == Kind::Hash64))
             .count();
         // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
-        // natives take a door's 64-bit handle, three a model key.
-        assert_eq!(keyed, 26);
+        // natives take a door's 64-bit handle, three a model key. Four outfit natives take a
+        // 64-bit item (`tools/natives/generate.py`'s corrections).
+        assert_eq!(keyed, 30);
         // GET_ENTITY_MODEL gives a key back whole, for the next native.
         let get = table.find("GET_ENTITY_MODEL").unwrap();
         let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -1764,6 +1765,83 @@ mod tests {
         assert!(prepare(by_hash, &[Value::Null, json!(1.0)]).is_ok());
         // A hash nobody registered is no native at all.
         assert!(table.find("0x0000000000000001").is_none());
+    }
+
+    #[test]
+    fn an_outfit_item_reaches_the_game_with_all_64_bits() {
+        // The item's key low, its state high: `base` (0x44E21C90) for most garments. Above 2^53,
+        // where a float would round it; and one with the top bit set (a negative Lua integer).
+        let table = table();
+        let mut scratch = Scratch::heap(SCRATCH_BYTES);
+        for item in [
+            (0x44E2_1C90u64 << 32) | 0x1234_ABCD,
+            (0x44E2_1C90u64 << 32) | 0xFFFF_FFFF,
+            (0xC4E2_1C90u64 << 32) | 0x0000_0001,
+        ] {
+            assert!(item > 1 << 53);
+            for name in [
+                "_INSERT_OUTFIT_COLLECTION_ITEM",
+                "_UPDATE_OUTFIT_COLLECTION_ITEM",
+            ] {
+                let native = table.find(name).unwrap();
+                assert_eq!(
+                    native.signature(),
+                    format!("BOOL {name}(int collection, Hash64 item)")
+                );
+                let wire = prepare_exact(native, &[json!(3), json!(item as i64)]).unwrap();
+                // As the server sends it to the game, and the game reads it.
+                let sent = crate::packet::ToClient::Native {
+                    id: 1,
+                    name: format!("0x{:016X}", native.hash),
+                    args: wire,
+                    resource: Some("wardrobe".into()),
+                };
+                let crate::packet::ToClient::Native { args, .. } =
+                    crate::packet::ToClient::decode(&sent.encode().unwrap()).unwrap()
+                else {
+                    panic!("not a native");
+                };
+                let call = marshal(native, &args, &mut scratch).unwrap();
+                assert_eq!(call.cells(), [3, item], "{name}");
+                // Data, not an address: not among the numbers checked against memory.
+                assert_eq!(call.numbers().collect::<Vec<_>>(), [(0, 3)]);
+            }
+            for (name, outfit_at, cells) in [
+                ("_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED", 1, 5),
+                (
+                    "_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED",
+                    1,
+                    7,
+                ),
+            ] {
+                let native = table.find(name).unwrap();
+                assert_eq!(native.parameters[outfit_at].name, "outfit");
+                assert_eq!(native.parameters[outfit_at].kind, Kind::Hash64);
+                assert_eq!(native.cells(), cells, "{name}");
+                let given: Vec<Value> = native
+                    .parameters
+                    .iter()
+                    .map(|p| match p.kind {
+                        Kind::Guid => Value::Null,
+                        Kind::Hash64 => json!(item as i64),
+                        _ => json!(0),
+                    })
+                    .collect();
+                let wire = prepare_exact(native, &given).unwrap();
+                let call = marshal(native, &wire, &mut scratch).unwrap();
+                assert_eq!(call.cells()[1], item, "{name}");
+            }
+        }
+        // Not callable: its second argument is a script array.
+        let conflicts = table
+            .find("_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS")
+            .unwrap();
+        assert!(conflicts.denied);
+        assert!(
+            prepare(conflicts, &[json!(3), json!(1)])
+                .unwrap_err()
+                .contains("is refused")
+        );
     }
 
     #[test]
@@ -2021,7 +2099,11 @@ mod tests {
                     continue;
                 }
                 assert!(
-                    matches!(parameter.name, "modelKey" | "door" | "iplKey"),
+                    // An outfit's item, outfit and the overrides' pairs: numbers only.
+                    matches!(
+                        parameter.name,
+                        "modelKey" | "door" | "iplKey" | "item" | "outfit" | "any3" | "any4"
+                    ),
                     "{}: `{}` is a 64-bit key of another kind: say whether it takes a name",
                     native.name,
                     parameter.name

@@ -438,9 +438,7 @@ impl Creation {
         let results = unsafe { crate::natives::invoke_cells(image, id, offset, &cells(token)) }
             .map_err(|refused| match refused {
                 crate::natives::Refused::Absent => Failed::Absent,
-                crate::natives::Refused::Faulted(_) | crate::natives::Refused::FaultedLocked(_) => {
-                    Failed::Faulted
-                }
+                crate::natives::Refused::Faulted(..) => Failed::Faulted,
             })?;
         let task = results[0];
         if image.read::<0x40>(task).is_none() {

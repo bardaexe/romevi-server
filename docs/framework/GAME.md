@@ -270,11 +270,26 @@ Every native handler takes the lock at `+0xAAD44E0` first (`call +0x4B40`) and l
 (a tail jump to `+0x4D9DAB0`), as `GET_CLOSEST_VEHICLE`'s handler (`+0x4A824C0`) shows. The
 lock is a u64 whose high 32 bits are the owner's thread index (`0xFFFFFFFF` free) and whose low
 32 count the waiters; its depth (u32) is at `+0x10`. A thread's index is the u32 at `+0x1454` of
-the game's thread-local block (`gs:[0x58]`, the first slot), -1 until its first lock. Taking the
+the game's thread-local block, -1 until its first lock (in practice the thread's id). Taking the
 lock again from the owner adds one to the depth; letting it go takes one and frees the lock at
-0. After a guarded native faults, the framework reads the lock and this thread's index: the
-fault left it held when this thread owns it and did not before the call, or owns it deeper. The
-game then ends (`fatal::end`) with the resource and the native named, and the lock is not let go.
+0; a thread that finds it taken spins, then waits in `+0xA7C330` (`WaitForSingleObject`).
+
+The block is not in the first slot of the thread's TLS array: `+0x4B40` calls a stub of the
+game's loader, 0x10000 below the image, `mov rax, gs:[0x58]; lea rax, [rax + 0x68]; ret`, and
+reads `[rax]`: slot 13. Read from slot 0, every thread's index is 0, so a native that faulted
+holding the lock looked as if it had let go, and the next native on another pool thread waited
+forever (the clothing probe of 2026-12-15, in `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`). The
+framework (`romevi_game::lock`) follows `+0x4B40`'s call to the stub and decodes the slot from
+it, checks that slot's index against the thread's id, and, on the first framework frame, takes
+the lock through `+0x4B40`, compares the owner it set with the index it reads, and lets it go
+through `+0x4D9DAB0`; `framework.log` says `the game's native lock is checked`, or that it does
+not read as expected.
+
+After any fault inside a native, or in the framework's own call under the lock, the game ends
+(`fatal::end`): the native may hold the lock, and if it reads let go what the native did is half
+done. The log names the resource, the native with its arguments, the fault, and whether the lock
+was still held (only believed once the check agreed); the launcher shows the player a short
+reason. The lock is not let go.
 
 `GET_CLOSEST_VEHICLE`'s worker (`+0x4AB3780`) runs a filter (`+0x4AAD3A0`) on each vehicle it
 finds. The filter looks up the seat component (`call +0x4EB3780` at `+0x4AAD519`) and reads

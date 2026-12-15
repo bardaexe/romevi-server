@@ -3,9 +3,11 @@
 //! The memory natives are called with is fixed and emptied after every call
 //! (`romevi_session::natives::Scratch`), sized for the largest call the table allows, so it
 //! does not run out. If it does anyway (a bug in ROME VI), or cannot be had at all, the game
-//! does not go on dropping natives the server asked for: it says why in `framework.log`, tells
-//! the server which resource and native it was running (if the connection allows), leaves the
-//! server and gives the launcher its lease back, and closes.
+//! does not go on dropping natives the server asked for. Nor does it go on after a native
+//! faulted (`crate::natives::native_fault`): the native may hold the game's native lock, and
+//! the game would freeze. Either way it says why in `framework.log`, tells the server which
+//! resource and native it was running (if the connection allows), leaves the server and gives
+//! the launcher its lease back, tells the launcher why in words for the player, and closes.
 
 use std::time::{Duration, Instant};
 
@@ -22,7 +24,10 @@ pub const EXIT_CODE: i32 = 70;
 /// Why the game is ending, and what was running.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Ending {
+    /// For `framework.log` and the server: everything known.
     pub reason: String,
+    /// For the player, shown by the launcher: short, and what to do.
+    pub shown: String,
     pub resource: String,
     pub native: String,
 }
@@ -47,7 +52,20 @@ pub(crate) fn end(ending: Ending) -> ! {
         "the game closes now (exit code {EXIT_CODE}): {}",
         ending.reason
     );
+    tell_launcher(&ending.shown);
     std::process::exit(EXIT_CODE)
+}
+
+/// The game's last request: why it closes, for the launcher to show the player. An older
+/// launcher does not know it; the game closes all the same.
+fn tell_launcher(reason: &str) {
+    if let Ok(link) = crate::launcher::Link::from_env() {
+        let reason: String = reason.chars().take(REASON_CHARS).collect();
+        // The game's last request: no number can come after it.
+        if let Err(error) = link.request(u64::MAX, &crate::launcher::Request::Offline { reason }) {
+            tracing::warn!("the launcher was not told why: {error:?}");
+        }
+    }
 }
 
 /// The game's exit code when it closes because it is not on the server (`EX_UNAVAILABLE`).
@@ -62,13 +80,7 @@ const REASON_CHARS: usize = 300;
 /// launcher, which shows it; then the game closes. From the game's main thread.
 pub(crate) fn offline(reason: &str) -> ! {
     tracing::error!("not on the server, the game closes (exit code {OFFLINE_EXIT_CODE}): {reason}");
-    if let Ok(link) = crate::launcher::Link::from_env() {
-        let reason: String = reason.chars().take(REASON_CHARS).collect();
-        // The game's last request: no number can come after it.
-        if let Err(error) = link.request(u64::MAX, &crate::launcher::Request::Offline { reason }) {
-            tracing::warn!("the launcher was not told why: {error:?}");
-        }
-    }
+    tell_launcher(reason);
     std::process::exit(OFFLINE_EXIT_CODE)
 }
 

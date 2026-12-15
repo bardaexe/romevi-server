@@ -16096,7 +16096,7 @@
   "natives": {
     "source": "crates/romevi-session/data/natives.tsv",
     "count": 6829,
-    "callable": 6816,
+    "callable": 6815,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
     "fully_documented": 820,
     "refused_names": [
@@ -55891,12 +55891,12 @@
         "hash": "0xE06C2F161AC98A65",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "item",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -69757,24 +69757,24 @@
         "hash": "0xE8D8030504D180D3",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "outfit",
+            "type": "Hash64"
           },
           {
-            "name": "ped2",
+            "name": "ped",
             "type": "Ped"
           },
           {
             "name": "any3",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "any4",
-            "type": "Any"
+            "type": "Hash64"
           },
           {
             "name": "i5",
@@ -69797,19 +69797,19 @@
         "hash": "0x445E49C55E96BD9E",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "outfit",
+            "type": "Hash64"
           },
           {
-            "name": "ped2",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "i3",
+            "name": "flags",
             "type": "int"
           }
         ],
@@ -74904,12 +74904,12 @@
         "hash": "0x702229C7017811F7",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "item",
+            "type": "Hash64"
           }
         ],
         "returns": "BOOL",
@@ -77572,7 +77572,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []

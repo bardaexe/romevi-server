@@ -35,9 +35,9 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | It cannot | Because |
 | --- | --- |
 | Run code of its own in the game's process | Natives are called by table lookup; Lua runs in the sandbox below; pages run in another process |
-| Call a native that is not registered under a name | `romevi_session::natives`: the server's request is looked up in the build's table, refused if the native has no name there or is one of the two known to crash, and its handler must identify itself in the running game (`romevi-client/src/natives.rs`, `romevi-game/src/natives.rs`) |
+| Call a native that is not registered under a name | `romevi_session::natives`: the server's request is looked up in the build's table, refused if the native has no name there or is refused there (`deny`: the two known to crash, and one that takes a script array), and its handler must identify itself in the running game (`romevi-client/src/natives.rs`, `romevi-game/src/natives.rs`) |
 | Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points into memory in use below 4 GiB (see [below](#what-a-number-given-to-a-native-can-be)) |
-| Crash the game with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native ends that call with an error. See the limits below |
+| Crash the game without a word, or freeze it, with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/guard.rs`): a hardware fault inside the native is caught, and the game ends with the resource, the native and its arguments named rather than freeze on the native lock. See the limits below |
 | Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_session::natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
 | Read or write the player's files, start programs, open sockets from Lua | The Lua sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode |
 | Freeze the game or exhaust its memory from Lua | 16 MiB a resource, and running out stops the thread even if the script catches the error; 100,000 instructions a run of a thread or handler, then it is stopped; 2 ms a frame for all in-game functions together; string patterns are matched step by step on the same instruction budget, so no pattern can hold the game inside one call |
@@ -52,15 +52,17 @@ illegal instruction. It does not catch a native that never returns, one that ove
 the stack, or one that writes through a pointer that happens to be valid and so damages
 the game without faulting. A native stopped half-way does not undo what it had done: it
 may leave a structure half written, and the game may misbehave or stop later. Every
-native holds the game's native lock while it runs; after a fault the framework reads that
-lock, and when the native left it held (this thread owns it and did not before, or owns
-it deeper), the game ends at once (`fatal::end`), naming the resource and the native,
-rather than freeze at the next native. Other locks a native may take are not checked. The guard turns the usual crash into an error; a server that wants to break the
-session it runs still can.
+native holds the game's native lock while it runs, and one stopped by a fault may never let
+it go: the next native would wait forever. So after any fault inside a native the game ends
+at once (`fatal::end`), naming the resource, the native and its arguments, rather than
+freeze at the next native or go on with a native's work half done. The log also says whether
+the lock was still held (`romevi-game/src/lock.rs`, believed only once the framework's check
+of the lock agreed). Other locks a native may take are not checked. The guard turns the usual
+crash into a clear ending; a server that wants to break the session it runs still can.
 
 Natives are GTA VI's own script functions, the same ones the game's own scripts call.
 Which of them can reach outside the game (files, network, the shell) has not been
-reviewed one by one; the two known to crash are refused, and the list of refused natives
+reviewed one by one; the two known to crash and one that takes a script array are refused, and the list of refused natives
 (`deny` in `natives.tsv`) is where others go.
 
 ### What a number given to a native can be

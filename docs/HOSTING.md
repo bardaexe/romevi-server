@@ -1228,15 +1228,21 @@ end)
   Use natives to show and to do; decide money, items and permissions from what the server
   itself knows.
 - **Care.** A native runs in the player's game exactly as given. The game guards each
-  call: one that faults (a wrong handle, a bad pointer inside the game) fails with an
-  error naming the native, and the game goes on. That catches the common crash, not
-  everything: a native that never returns, overflows the stack or damages the game's
-  memory without faulting is not caught, and one stopped half-way may leave the game in
-  a state it does not recover from. One that faults while it holds the game's native
-  lock would freeze the game: the game ends at once instead, and its leaving names the
-  resource and the native. The two natives known to always crash are refused;
+  call, so one that faults (a wrong handle, a number where the native expects something
+  else) does not crash the game without a word; but every native holds the game's native
+  lock while it runs, one stopped by a fault may never let it go, and the game would
+  freeze at the next native. So after any fault inside a native the game ends at once:
+  the launcher tells the player which resource called which native, `framework.log` has
+  the native with every argument and whether the lock was still held, and the console
+  shows the player's game ending itself with the resource and the native. Not everything
+  is caught: a native that never returns, overflows the stack or damages the game's
+  memory without faulting is not. The two natives known to always crash, and
+  `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS` (it takes a script array), are refused;
   `GET_CLOSEST_VEHICLE`, whose own fault near a vehicle without seats the framework
-  repairs in the game, is safe.
+  repairs in the game, is safe. An outfit item (`_INSERT_OUTFIT_COLLECTION_ITEM`,
+  `_UPDATE_OUTFIT_COLLECTION_ITEM`, the outfit of `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED`)
+  is one 64-bit number, the item's key low and its state high (`base`, `0x44E21C90`, for
+  most garments): `(0x44E21C90 << 32) | key`.
   The memory a call is given in the game is fixed and emptied after every call, so a long
   session does not wear it down; were it ever to run out (a bug in ROME VI), the player's
   game closes rather than drop calls, and the console logs which resource and native it was

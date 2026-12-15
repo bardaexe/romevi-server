@@ -397,6 +397,75 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_outfit_item_above_2_53_reaches_the_game_s_cells_unchanged() {
+        // Lua → the server's wire → the packet to the game → the cells its handler reads.
+        let mut runtime = started(
+            r#"
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                local item = (0x44E21C90 << 32) | 0x1234ABCD
+                assert(math.type(item) == 'integer' and item > 2^53)
+                player.Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, item)
+                player.Native.Interior._UPDATE_OUTFIT_COLLECTION_ITEM(3, item)
+                player.Native.Misc._FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED(3, item, player, 0)
+                -- The top bit set: a negative Lua integer, the same 64 bits.
+                player.Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, (0xC4E21C90 << 32) | 1)
+            end)
+            "#,
+        );
+        joined(&mut runtime);
+        runtime.drain();
+        runtime.command(0, "go", true).unwrap();
+        let sent = calls(&mut runtime);
+        assert_eq!(sent.len(), 4, "{sent:?}");
+        let item = (0x44E2_1C90u64 << 32) | 0x1234_ABCD;
+        let expected = [
+            vec![3, item],
+            vec![3, item],
+            vec![3, item, 7, 0, 0],
+            vec![3, (0xC4E2_1C90u64 << 32) | 1],
+        ];
+        let mut scratch =
+            romevi_session::natives::Scratch::heap(romevi_session::natives::SCRATCH_BYTES);
+        for ((_, hash, args), expected) in sent.into_iter().zip(expected) {
+            let packet = romevi_session::packet::ToClient::Native {
+                id: 0,
+                name: format!("0x{hash:016X}"),
+                args,
+                resource: Some("game".into()),
+            };
+            let romevi_session::packet::ToClient::Native { name, mut args, .. } =
+                romevi_session::packet::ToClient::decode(&packet.encode().unwrap()).unwrap()
+            else {
+                panic!("not a native");
+            };
+            // As the game does: player 3 is its ped, entity 7.
+            romevi_session::natives::resolve_handles(&mut args, |_| None, |_| Some(7)).unwrap();
+            let native = romevi_session::natives::table().find(&name).unwrap();
+            let call = romevi_session::natives::marshal(native, &args, &mut scratch).unwrap();
+            assert_eq!(call.cells(), expected, "{}", native.name);
+        }
+    }
+
+    #[test]
+    fn a_native_that_takes_a_script_array_is_refused_where_the_script_calls_it() {
+        let mut runtime = started(
+            r#"
+            Command.Register('go', function()
+                Player.Get(3).Native.Misc._REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS(3, 1)
+            end)
+            "#,
+        );
+        joined(&mut runtime);
+        runtime.drain();
+        let error = runtime.command(0, "go", true).unwrap_err().to_string();
+        assert!(
+            error.contains("_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS is refused"),
+            "{error}"
+        );
+    }
+
     /// The calls a runtime sent: id, hash, arguments.
     fn calls(runtime: &mut Runtime) -> Vec<(u64, u64, Vec<serde_json::Value>)> {
         runtime

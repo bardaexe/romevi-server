@@ -16,7 +16,7 @@
 //! emptied after each. If it ever runs out anyway, the game ends ([`crate::fatal`]) rather
 //! than drop calls.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -119,9 +119,12 @@ struct Memory {
 thread_local! {
     /// Made on the first call; natives run on the game's main thread only.
     static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
-    /// Whose native runs now, for [`locked_fault`].
+    /// Whose native runs now, for [`native_fault`].
     static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAMEWORK) };
     static RUNNING_NAMES: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    /// The call in the game now, for [`native_fault`]: the native and its wire arguments, set by
+    /// [`execute`] around the call only (both live on its frame for that long).
+    static CALLING: Cell<Option<(*const natives::Native, *const [Value])>> = const { Cell::new(None) };
 }
 
 /// Whose natives the framework runs now; the framework's own outside [`execute`].
@@ -129,17 +132,65 @@ fn running() -> String {
     RUNNING.with(|running| running.borrow().to_string())
 }
 
-/// A native faulted holding the game's native lock: no native can run again, so the game ends
-/// at once (`romevi_game::natives::on_locked_fault`), naming the resource and the native. The
-/// lock is not let go: what the native was doing is half done.
-pub(crate) fn locked_fault(id: Option<u64>, fault: romevi_game::guard::Fault) -> ! {
-    crate::fatal::end(locked_ending(&running(), id, fault))
-}
-
-fn locked_ending(
-    resource: &str,
+/// A native faulted (`romevi_game::natives::on_fault`): it may hold the game's native lock, and
+/// then no native, the game's own included, could run again and the game would freeze. So the
+/// game ends at once, naming the resource, the native and its arguments. The lock is not let go:
+/// what the native was doing is half done.
+pub(crate) fn native_fault(
     id: Option<u64>,
     fault: romevi_game::guard::Fault,
+    held: romevi_game::lock::Held,
+) -> ! {
+    // SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame
+    // (the native and the arguments) is still on the stack below this one.
+    let call = CALLING
+        .with(Cell::get)
+        .map(|(native, args)| unsafe { described(&*native, &*args) });
+    crate::fatal::end(fault_ending(&running(), id, call, fault, held))
+}
+
+/// The longest argument list a fault's message shows, in characters.
+const CALL_CHARS: usize = 600;
+/// The longest string argument shown.
+const TEXT_CHARS: usize = 48;
+
+/// `NAME(name = value, …)`: a native and its wire arguments, for the log. Big numbers are shown
+/// in hex too (a 64-bit item, a key).
+fn described(native: &natives::Native, args: &[Value]) -> String {
+    let value = |value: &Value| match value {
+        Value::Number(number) => match number.as_i64() {
+            Some(whole) if whole.unsigned_abs() > 0xFFFF => {
+                format!("{number} ({:#X})", whole as u64)
+            }
+            _ => number.to_string(),
+        },
+        Value::String(text) if text.chars().count() > TEXT_CHARS => {
+            format!("{:?}…", text.chars().take(TEXT_CHARS).collect::<String>())
+        }
+        Value::String(text) => format!("{text:?}"),
+        other => other.to_string(),
+    };
+    let list: Vec<String> = native
+        .parameters
+        .iter()
+        .zip(args)
+        .map(|(parameter, arg)| format!("{} = {}", parameter.name, value(arg)))
+        .collect();
+    let list = list.join(", ");
+    let list = if list.chars().count() > CALL_CHARS {
+        format!("{}…", list.chars().take(CALL_CHARS).collect::<String>())
+    } else {
+        list
+    };
+    format!("{}({list})", native.name)
+}
+
+fn fault_ending(
+    resource: &str,
+    id: Option<u64>,
+    call: Option<String>,
+    fault: romevi_game::guard::Fault,
+    held: romevi_game::lock::Held,
 ) -> crate::fatal::Ending {
     let native = match id {
         Some(id) => natives::table()
@@ -147,10 +198,31 @@ fn locked_ending(
             .map_or_else(|| format!("{id:#018X}"), |native| native.name.to_owned()),
         None => "the game's lookup of an entity's script value".to_owned(),
     };
+    let call = call.unwrap_or_else(|| format!("{native} (arguments laid out by ROME VI)"));
+    let lock = match held {
+        romevi_game::lock::Held::Yes => "it still held the game's native lock",
+        romevi_game::lock::Held::No => {
+            "it had let go of the game's native lock, but what it was doing is left half done"
+        }
+        romevi_game::lock::Held::Unknown => {
+            "whether it still held the game's native lock could not be read"
+        }
+    };
     crate::fatal::Ending {
         reason: format!(
-            "{native}, run by {resource}, failed in the game with {fault} while it held the \
-             game's native lock: no native could run again, so the game ends"
+            "native {call}, run by {resource}, failed in the game with {fault}; {lock}. A native \
+             that fails can leave the game's native lock held, and then no native (the game's \
+             own too) runs again and the game freezes, so the game ends instead"
+        ),
+        shown: format!(
+            "The game closed: {resource} called the game function {native} with values it could \
+             not handle ({fault}). Going on could freeze the game. {} framework.log has the \
+             details.",
+            if resource == FRAMEWORK {
+                "Please send a problem report."
+            } else {
+                "Tell the server's owner."
+            }
         ),
         resource: resource.to_owned(),
         native,
@@ -170,6 +242,11 @@ fn ending(resource: &str, native: &natives::Native, why: impl std::fmt::Display)
     Failed::Fatal(crate::fatal::Ending {
         reason: format!(
             "ROME VI ran out of memory for natives while {resource} ran {}: {why}",
+            native.name
+        ),
+        shown: format!(
+            "The game closed: ROME VI ran out of memory for game functions while {resource} \
+             ran {}. framework.log has the details.",
             native.name
         ),
         resource: resource.to_owned(),
@@ -264,10 +341,14 @@ pub(crate) unsafe fn execute(
         };
         execute_in(&mut memory.scratch, resource, native, args, |call| {
             let (cells, count, results) = call.buffers();
+            // Named if the native faults (`native_fault`); `native` and `args` outlive the call.
+            let outer = CALLING.with(|calling| {
+                calling.replace(Some((std::ptr::from_ref(native), std::ptr::from_ref(args))))
+            });
             // SAFETY: the caller's promise for the thread and scope. The cells are laid out
             // by `marshal` for this native's parameters, its pointers point into the call's
             // scratch, and the call lives until after the results are read.
-            unsafe {
+            let outcome = unsafe {
                 romevi_game::natives::invoke(
                     image,
                     native.hash,
@@ -276,8 +357,9 @@ pub(crate) unsafe fn execute(
                     count,
                     results,
                 )
-            }
-            .map_err(|refused| faulted(native, refused))
+            };
+            CALLING.with(|calling| calling.set(outer));
+            outcome.map_err(|refused| faulted(native, refused))
         })
     });
     RUNNING.with(|running| *running.borrow_mut() = previous);
@@ -303,20 +385,29 @@ pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Ve
     unsafe { execute(image, FRAMEWORK, native, &wire) }
 }
 
-/// Why the game did not run `native`, for the server; a fault is logged here too.
+/// Why the game did not run `native`, for the server; a fault is logged here too (one reaches
+/// here only when no fault handler is set: the handler ends the game first).
 pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::Refused) -> String {
-    match refused {
-        romevi_game::natives::Refused::Faulted(fault) => tracing::warn!(
-            "native {} failed with {fault} and let go of the game's native lock; the game goes on",
+    if let romevi_game::natives::Refused::Faulted(fault, held) = refused {
+        tracing::error!(
+            "native {} failed with {fault} (lock: {held:?})",
             native.name
-        ),
-        romevi_game::natives::Refused::FaultedLocked(fault) => tracing::error!(
-            "native {} failed with {fault} while it held the game's native lock",
-            native.name
-        ),
-        romevi_game::natives::Refused::Absent => {}
+        );
     }
     format!("{}: {refused}", native.name)
+}
+
+/// Check the game's native lock once, on the thread natives run on, before the first of them
+/// (`romevi_game::lock::check`): whether what is read of it after a fault can be believed.
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+pub(crate) unsafe fn check_lock(image: &Image) {
+    static CHECKED: std::sync::Once = std::sync::Once::new();
+    CHECKED.call_once(|| {
+        // SAFETY: as above. What it found is logged, and kept for the lock's reading.
+        let _ = unsafe { romevi_game::lock::check(image) };
+    });
 }
 
 /// Find what a request names: everything that can be refused before the call is laid out.
@@ -541,28 +632,68 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_fault_holding_the_native_lock_names_the_resource_and_the_native() {
+    fn a_fault_in_a_native_ends_the_game_naming_the_resource_the_native_and_its_arguments() {
+        use romevi_game::lock::Held;
         let fault = romevi_game::guard::Fault {
             code: 0xC000_0005,
             at: 0x1_44AA_D563,
         };
-        let id = natives::table().find("GET_CLOSEST_VEHICLE").unwrap().hash;
-        let ending = locked_ending("traffic", Some(id), fault);
-        assert_eq!(ending.resource, "traffic");
-        assert_eq!(ending.native, "GET_CLOSEST_VEHICLE");
+        let native = natives::table()
+            .find("_INSERT_OUTFIT_COLLECTION_ITEM")
+            .unwrap();
+        let item = (0x44E2_1C90u64 << 32) | 0x1234_ABCD;
+        let call = described(native, &[json!(3), json!(item as i64)]);
+        assert_eq!(
+            call,
+            format!("_INSERT_OUTFIT_COLLECTION_ITEM(collection = 3, item = {item} ({item:#X}))")
+        );
+        let ending = fault_ending("wardrobe", Some(native.hash), Some(call), fault, Held::Yes);
+        assert_eq!(ending.resource, "wardrobe");
+        assert_eq!(ending.native, "_INSERT_OUTFIT_COLLECTION_ITEM");
         assert!(
-            ending
+            ending.reason.starts_with(
+                "native _INSERT_OUTFIT_COLLECTION_ITEM(collection = 3, item = 4963"
+            ) && ending
                 .reason
-                .contains("GET_CLOSEST_VEHICLE, run by traffic, failed")
-                && ending.reason.contains("native lock"),
+                .contains("run by wardrobe, failed in the game with an access violation at 0x144aad563; it still held the game's native lock")
+                && ending.reason.contains("the game ends instead"),
             "{}",
             ending.reason
         );
-        let ending = locked_ending(FRAMEWORK, None, fault);
+        assert!(
+            ending.shown.starts_with(
+                "The game closed: wardrobe called the game function _INSERT_OUTFIT_COLLECTION_ITEM"
+            ) && ending.shown.chars().count() <= 300,
+            "{}",
+            ending.shown
+        );
+        // Whatever the lock reads, the game ends; the log says what was read.
+        for (held, says) in [
+            (Held::No, "had let go"),
+            (Held::Unknown, "could not be read"),
+        ] {
+            let ending = fault_ending("wardrobe", Some(native.hash), None, fault, held);
+            assert!(ending.reason.contains(says), "{}", ending.reason);
+            assert!(ending.reason.contains("arguments laid out by ROME VI"));
+        }
+        let ending = fault_ending(FRAMEWORK, None, None, fault, Held::Yes);
         assert_eq!(ending.resource, FRAMEWORK);
         assert!(ending.native.contains("script value"));
-        // Whose natives run, outside any call: the framework's.
+        // Whose natives run, outside any call: the framework's; and no call is named.
         assert_eq!(running(), FRAMEWORK);
+        assert!(CALLING.with(Cell::get).is_none());
+        // Small numbers, negative ones too, are shown as they are.
+        let health = natives::table().find("SET_ENTITY_HEALTH").unwrap();
+        let call = described(health, &[Value::Null, json!(-1), json!(0x1_0000)]);
+        assert!(
+            call.starts_with("SET_ENTITY_HEALTH(entity = null, healthAmount = -1, ")
+                && call.contains("= 65536 (0x10000)"),
+            "{call}"
+        );
+        // Long arguments are cut.
+        let print = natives::table().find("PRINTSTRING").unwrap();
+        let long = described(print, &[json!("x".repeat(5000))]);
+        assert!(long.chars().count() < 80, "{long}");
     }
 
     /// What `request` comes to, laid out in `scratch` and handed to a stand-in for the game

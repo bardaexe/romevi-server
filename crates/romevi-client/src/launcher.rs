@@ -165,9 +165,10 @@ pub enum Request {
     /// Whether the player allows telemetry now (the launcher's Settings › Privacy): answered
     /// `{telemetry: bool}`. An older launcher does not know it and refuses.
     TelemetryConsent,
-    /// The game is not on the server, and closes: why, in words for the player, for the
-    /// launcher to show. The game's last request. An older launcher does not know it and
-    /// refuses; the game closes all the same.
+    /// The game is not on the server, and closes (it could not join or lost the server, or it
+    /// ended itself: `crate::fatal`): why, in words for the player, for the launcher to show.
+    /// The game's last request. An older launcher does not know it and refuses; the game
+    /// closes all the same.
     Offline { reason: String },
     /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
     /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:

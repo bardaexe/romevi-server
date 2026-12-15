@@ -130,8 +130,8 @@ fn attach(host: &HostV1) -> Result<(), String> {
         frames: 0,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
-    // A native that faults holding the game's native lock ends the game, naming it.
-    romevi_game::natives::on_locked_fault(crate::natives::locked_fault);
+    // A native that faults may hold the game's native lock: the game ends, naming it.
+    romevi_game::natives::on_fault(crate::natives::native_fault);
     // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach is repaired, hooks or not.
     match romevi_game::repair::install(image) {
         0 => tracing::info!("GET_CLOSEST_VEHICLE is repaired for vehicles without seats"),
@@ -245,9 +245,13 @@ fn tick() {
     };
     // SAFETY: as above.
     let verified = state.verified;
-    if let Err(error) =
-        unsafe { owner.tick(image, || crate::features::tick(image, verified, owner.id)) }
-    {
+    if let Err(error) = unsafe {
+        owner.tick(image, || {
+            // Before the first native: whether the lock reads true on this build.
+            crate::natives::check_lock(image);
+            crate::features::tick(image, verified, owner.id)
+        })
+    } {
         tracing::error!("framework tick stopped: {error}");
         state.failed = true;
     }

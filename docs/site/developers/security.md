@@ -32,7 +32,7 @@ player's answer is to leave, and leaving is always possible.
 | It cannot | Because |
 | --- | --- |
 | Run its own machine code in the game | Natives are looked up by name in a table; Lua runs in a sandbox; pages run in a separate program |
-| Call a native the reference does not name | Natives without a name, and the two known to crash the game, cannot be called; there is no call by hash |
+| Call a native the reference does not name | Natives without a name, the two known to crash the game and one that takes a script array cannot be called; there is no call by hash |
 | Hand the game a memory address | Numbers are cut to 32 bits, the game keeps the memory a 32-bit number could reach empty, and a native's arguments are checked against its signature (see [Natives](natives.md)) |
 | Read or write the player's files, start programs, open connections from Lua | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest |
 | Freeze the game or eat its memory from Lua | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all Lua together |
@@ -60,9 +60,11 @@ script catches the error. It sees only the names of [In-game functions](in-game-
 
 The guard around each native catches the common crash: a bad pointer, a wrong handle. It does
 not catch a native that never returns or damages the game's memory without faulting. A native
-that faults while it holds the game's native lock would freeze the game, so the game ends at
-once instead, naming the resource and the native. Which
-natives can reach outside the game (files, network) has not been reviewed one by one.
+that faults may still hold the game's native lock, which would freeze the game, so after any
+fault inside a native the game ends at once instead, naming the resource, the native and its
+arguments. A server can make a player's game end this way, as it can by kicking them; it cannot
+make the game run anything else. Which natives can reach outside the game (files, network) has
+not been reviewed one by one.
 
 On Linux and the Steam Deck (Wine or Proton), the operating system's locks around the page
 program are not there, and more memory below 4 GiB is in use. The engine's own rules and the

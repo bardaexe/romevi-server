@@ -21,8 +21,11 @@ One row a native, tab separated:
 - return: `Type` or `Type/cells` when it fills more result cells than its type usually does.
 - parameters: `name:Type` separated by commas.
 - aliases: other names for the same native, separated by commas.
-- flags: `deny` for a native that must never be called (it crashes the game or writes through
-  a pointer it is not given).
+- flags: `deny` for a native that must never be called (it crashes the game, writes through
+  a pointer it is not given, or takes what a script cannot give, such as a script array).
+
+The sources are corrected by CORRECTIONS below, where this build's handlers were read and found
+to take something else.
 """
 import argparse
 import csv
@@ -38,6 +41,55 @@ NAME = re.compile(r"^_?[A-Z0-9][A-Z0-9_]*$")
 UNNAMED = re.compile(r"^_?0[xX][0-9A-Fa-f]{16}$")
 # How many result cells each kind of value fills.
 TWO_CELLS = {"Entity", "Ped", "Vehicle", "Object", "Pickup", "Vector3"}
+
+
+# What the sources have wrong, by hash, read from this build's handlers: parameters replaced (as
+# many cells as before) and natives refused. An outfit item is one 64-bit value, the item's key in
+# the low 32 bits and its state in the high 32 (`base`, 0x44E21C90, for most garments); the
+# handlers pass it on whole, as data, never as an address.
+CORRECTIONS = {
+    # _INSERT_OUTFIT_COLLECTION_ITEM: `mov rdx, [args + 8]`, the whole cell.
+    0x702229C7017811F7: {"parameters": [("collection", "int"), ("item", "Hash64")]},
+    # _UPDATE_OUTFIT_COLLECTION_ITEM: the same.
+    0xE06C2F161AC98A65: {"parameters": [("collection", "int"), ("item", "Hash64")]},
+    # _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED: the outfit is a whole cell (0 for none).
+    0x445E49C55E96BD9E: {
+        "parameters": [("collection", "int"), ("outfit", "Hash64"), ("ped", "Ped"), ("flags", "int")]
+    },
+    # _FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED: the outfit and the two cells after
+    # the ped are whole cells, each split into two 32-bit halves by its worker.
+    0xE8D8030504D180D3: {
+        "parameters": [
+            ("collection", "int"),
+            ("outfit", "Hash64"),
+            ("ped", "Ped"),
+            ("any3", "Hash64"),
+            ("any4", "Hash64"),
+            ("i5", "int"),
+        ]
+    },
+    # _REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS: its second argument is a script array, read
+    # through; a number there faults while the game's native lock is held.
+    0x24B7F84B4D189D25: {"deny": True},
+}
+
+
+def cells(kind):
+    return 2 if kind in ("Entity", "Ped", "Vehicle", "Object", "Pickup", "Vector3") else 1
+
+
+def correct(natives):
+    for key, correction in CORRECTIONS.items():
+        native = natives.get(key)
+        if native is None:
+            sys.exit(f"0x{key:016X}: corrected, but not in the table")
+        if "parameters" in correction:
+            new = correction["parameters"]
+            if sum(cells(kind) for _, kind in new) != sum(cells(kind) for _, kind in native["parameters"]):
+                sys.exit(f"{native['name']}: its correction does not add up to its argument cells")
+            native["parameters"] = list(new)
+        if correction.get("deny"):
+            native["deny"] = True
 
 
 def squash(name):
@@ -156,6 +208,7 @@ def main():
                 if not native["namespace"] and row["namespace"]:
                     native["namespace"] = row["namespace"]
 
+    correct(natives)
     for native in natives.values():
         if native["confidence"] == "unnamed":
             native["name"] = f"_0x{native['hash']:016X}"
