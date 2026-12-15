@@ -191,3 +191,6 @@ already on are spawned again by the loop at the top level.
   [Pages](pages.md)).
 - **A real leaderboard:** every kill as a row with [`Database`](ref:class/Database), and the top
   ten by account.
+- **A loadout menu:** an [`Interaction`](ref:class/Interaction) at each spawn point that opens a
+  [`Menu`](ref:class/Menu) of weapons, and a `player:Notify` for each kill (see
+  [Interactions, menus and notices](interactions-and-menus.md)).

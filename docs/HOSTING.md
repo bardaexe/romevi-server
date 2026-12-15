@@ -351,11 +351,12 @@ it as `vehicle`. A vehicle that is wrecked in its simulating game without a repo
 (its game's reports show it wrecked) raises `Vehicle.OnDestroyed` too.
 
 **Which games and servers talk.** A game and a server talk only when both speak the same
-protocol: this server speaks protocol 17 (one QUIC connection a game on the server's UDP port;
+protocol: this server speaks protocol 18 (one QUIC connection a game on the server's UDP port;
 players' state and shared vehicles, peds and objects as binary views in datagrams,
-`romevi:world` schema 2, fights, explosions, projectiles and fire, and resources' pages; no
-script is sent to a game). A game of protocol 16 or older cannot reach it at all (it speaks
-TCP), and a newer one is refused at the join with `ERROR version`.
+`romevi:world` schema 2, fights, explosions, projectiles and fire, resources' pages, and the
+game's own interactions, menus and notices for resources; no script is sent to a game). A game
+of protocol 16 or older cannot reach it at all (it speaks TCP), and one of protocol 17 or newer
+than 18 is refused at the join with `ERROR version`.
 
 ### Peds and objects
 
@@ -860,6 +861,7 @@ no other files. The console takes the same commands while the server runs, where
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
+| `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -1343,6 +1345,27 @@ end)
 
 `examples/resources/[examples]/hud-demo` is a complete small resource: a HUD page fed by an
 in-game function.
+
+## The game's own prompts, menus and notices
+
+Resources can use the game's own UI with no page: `Interaction` (a prompt such as "Buy a coffee"
+with the player's own use key, at a place or on an entity or player), `Menu` (the game's list
+menu), `Dialog.Ask` (a question with up to five answers on that menu) and `player:Notify` /
+`player:SetObjective` (the game's notices and objective line). The server keeps all of it: a
+game is sent the interactions near its player and the menu it should show, and reports only that
+the player used interaction N or chose row R of menu opening S. The server checks each report
+(it exists, the player may see it, is alive and in reach, the row was in the menu it sent)
+before a resource's hook runs.
+
+| Setting | Default | What it limits |
+| --- | --- | --- |
+| `set interaction_limit n` | 2048 | Interactions the server holds at once, every resource's together |
+| `set interaction_resource_limit n` | 256 | Interactions one resource may have at once |
+
+A player's game that cannot show one of them (a build of the title other than the one ROME VI
+supports) says so when it joins; the server sends it none, and the calls answer
+`false, 'unsupported'`. `examples/resources/[examples]/coffee-shop` is a complete small resource:
+a counter, a menu and money kept in storage.
 
 ## Discord Rich Presence
 
