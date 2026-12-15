@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The fight referee's side of the server (`fights` holds the rules): a game's shot is judged
 //! here, the damage and deaths are ordered to the games concerned over their push streams, and
 //! resources are told (`romevi:playerDamaged`, `romevi:playerDied`). The events resources hear

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
 use std::sync::{
     Arc,

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! An in-memory byte stream both ways ([`pipe`]): a [`Duplex`] with no network under it, so the
 //! frames and the handlers above them can be run without a socket (tests use it).
 use std::{

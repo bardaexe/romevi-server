@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The server's side of the scripting API's `Player`, `Fight`, `World` and `Streets`
 //! (docs/design/SCRIPT-API.md, 3.1 and 3.10 to 3.12; their Lua is `romevi-script`'s
 //! `api/player.lua`, `fight.lua`, `world.lua` and `streets.lua`).

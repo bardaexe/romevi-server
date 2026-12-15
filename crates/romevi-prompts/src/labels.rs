@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What each key cap reads, and the caps the framework's icon movie carries: one per key with a
 //! label, and the mouse that moves the camera.
 

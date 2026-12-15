@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Following the bindings file while the game runs: the launcher writes it when the player
 //! changes a key. A text counts once two reads in a row agree, so a file read half written is
 //! never applied.

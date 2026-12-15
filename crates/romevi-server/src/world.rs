@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use romevi_session::{Error, resource::Event};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{

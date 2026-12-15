@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Taking an in-game function's text out of the server script it is written in, and checking
 //! that the text is the function: compiled on its own, on the same lines, it must make the
 //! same code. A game is only ever sent source text, never bytecode.

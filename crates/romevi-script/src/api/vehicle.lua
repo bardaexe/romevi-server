@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Vehicle (3.3): a shared vehicle, an Entity. Every game within range shows it; the game of its
 -- driver simulates it. Its helpers are in entity.lua.
 local api = ...

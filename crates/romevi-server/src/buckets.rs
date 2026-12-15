@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Routing buckets: worlds side by side on one server.
 //!
 //! - **Bucket 0** is the default world: every player starts there, and it never closes. Any

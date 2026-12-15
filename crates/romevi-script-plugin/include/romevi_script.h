@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 #ifndef ROMEVI_SCRIPT_H
 #define ROMEVI_SCRIPT_H
 #include <stdint.h>

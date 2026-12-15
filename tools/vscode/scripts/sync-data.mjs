@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Copies romevi-server's docs/api (the generated reference and LuaLS definition files) into
 // the extension's data/api, so the package carries the reference of the code it was built
 // with. `npm run package` runs it; test/unit/data.test.ts fails when the copy is stale.

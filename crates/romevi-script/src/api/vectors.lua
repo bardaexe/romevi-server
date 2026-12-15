@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Vector2, Vector3, Vector4 (3.30): values, not objects. Two vectors with the same numbers are
 -- equal, and a vector never changes.
 --

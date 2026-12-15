@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // The extension's commands: New Resource, Open Docs for Symbol, Regenerate Definitions, and
 // the definitions and Lua setup around them.
 import { spawn } from 'child_process';

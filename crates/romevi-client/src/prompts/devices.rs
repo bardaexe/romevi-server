@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Which pad the player used last, for the automatic look: Xbox-type pads through XInput (the
 //! system's `xinput1_4.dll`, loaded by its full path), any other game pad as raw HID reports on
 //! a message-only window of the framework's own. Sony's pads show the PlayStation symbols. The

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Opt-in proximity speech. The server attaches authenticated seats; packets carry no identity claims.
 pub mod client;
 pub mod codec;

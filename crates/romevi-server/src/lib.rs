@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! ROME VI's dedicated multiplayer server: one free-roam world, its seats
 //! and every rule the players' games follow.
 //!

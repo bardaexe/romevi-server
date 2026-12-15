@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Small shared state for the render/input thread; audio never runs here.
 use std::{
     collections::BTreeMap,

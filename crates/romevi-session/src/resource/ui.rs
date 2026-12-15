@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A resource's page (NUI): the files a player's game shows as HTML over the game.
 //!
 //! A resource with `ui_page` has a UI bundle: the page and every file `files` lists (HTML,

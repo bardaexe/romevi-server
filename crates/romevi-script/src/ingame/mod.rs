@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! In-game functions: Lua a server resource writes, that runs in a player's game when the
 //! server says so.
 //!

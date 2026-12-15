@@ -89,3 +89,6 @@
     - title: Help
       pages:
         - players/troubleshooting.md
+    - title: About ROME VI
+      pages:
+        - players/licenses.md

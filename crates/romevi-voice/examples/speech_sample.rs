@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Opt-in local speech smoke test; neither joins a server nor records a microphone.
 use romevi_voice::speech::{Speech, write_wave};
 use std::path::PathBuf;

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Command (3.16): commands the console and players run.
 local api, P = ...
 local pairs, ipairs, tonumber, type, tostring, getmetatable, rawget =

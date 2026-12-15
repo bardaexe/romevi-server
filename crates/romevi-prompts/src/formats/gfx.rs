@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Scaleform GFx movies: the `GFX` container around a SWF tag stream.
 //!
 //! Ported from VODKA (by skuza, a fork of larp), `crates/larp-formats/src/gfx.rs`,

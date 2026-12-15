@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game's memory, as ROME VI arranges it for the natives servers run.
 //!
 //! - **The low 4 GiB.** A number a script gives a native for a one-cell `int`, `Any` or handle

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game executable as the runtime mapped it, and guarded access to its memory.
 
 use std::sync::OnceLock;

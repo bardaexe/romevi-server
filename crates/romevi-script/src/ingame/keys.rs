@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Keys in a player's game, as in-game functions read them: names (`E`, `F5`, `LSHIFT`,
 //! `MOUSE_LEFT`) for Windows virtual keys.
 

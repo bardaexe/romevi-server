@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use super::*;
 
 fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {

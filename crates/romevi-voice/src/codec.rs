@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! One 40 ms mono Opus frame per network packet.
 use crate::{FRAME_SAMPLES, MAX_PACKET, VoiceError, packet::Packet};
 use opus_pure::{Application, OpusDecoder, OpusEncoder};

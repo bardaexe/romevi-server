@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A player's ROME VI profile, as they choose to share it: `player:GetProfile(fields)`
 //! (`api/profile.lua`), a promise of `{ shared, refused }`.
 //!

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The server's world settings as a game holds them: the clock, the weather, how full the
 //! streets are and whether the game sends telemetry. They arrive as the event `romevi:world`
 //! (schema 2) when the push stream opens, every minute, and when the server's settings change.

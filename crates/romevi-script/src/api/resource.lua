@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Resource (3.14): this resource, and its dealings with the others.
 --
 -- Exports are called with a dot and run in the caller's thread: an export that waits makes its

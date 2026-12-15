@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `ROMEVI_KEYLOGFILE`: TLS secrets appended in the NSS key log format, which Wireshark reads to
 //! decrypt QUIC. An own variable, so a machine-wide browser setting never turns it on.
 

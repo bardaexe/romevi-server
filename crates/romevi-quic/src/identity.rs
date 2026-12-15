@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The server's identity: an Ed25519 key and a self-signed certificate made from it at each
 //! start. Only the key matters (its [`Fingerprint`]); dates and names are never checked.
 

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Who brought each vehicle in, and which are ghosted (no collisions with other vehicles) in
 -- every game.
 local owners = {}   -- vehicle -> player

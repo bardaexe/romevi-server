@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Shared vehicles, this game's side (phase 2). The server decides (`romevi-server`
 //! `driving.rs`); this game shows, asks and, for the vehicles it simulates, reports.
 //!

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- ROME VI: which globals each Lua file of a resource finds, for LuaLS (Lua.runtime.plugin).
 --
 -- LuaLS gives every file of a workspace the same globals; ROME VI does not. A resource's scripts

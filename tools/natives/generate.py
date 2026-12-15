@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 """Build ROME VI's table of the game's script natives and its reference pages.
 
     python tools/natives/generate.py --nova <nova-america checkout>

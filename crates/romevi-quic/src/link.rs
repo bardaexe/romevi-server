@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the I/O thread sends and receives through: a real UDP socket, or an in-memory network
 //! for tests that drops, reorders, duplicates and delays.
 

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 # Attribute each decompiled function to the Rust source files whose panic Locations it references.
 import re, struct, sys, collections, json
 dll = open(sys.argv[1], 'rb').read(); funcs = sys.argv[2]

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Lua 5.4 resource runtime, independent of the title engine.
 #![forbid(unsafe_code)]
 pub mod ace;

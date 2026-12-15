@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Being online: the launcher link and the server connection, on their own threads.
 //!
 //! The game's frame tick never waits on the network. It publishes the local player's state here

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The framework's copy of the icon movie, built once from the title's own, in memory:
 //!
 //! - `romevi_xbox.Main_Button_<N>`: the title's own icons again (a pad's pictures);

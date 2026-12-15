@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Commands arrive only through the authenticated resource command route or host console.
 use crate::{Shared, accounts::moderation::Reason};
 use anyhow::{Context, ensure};

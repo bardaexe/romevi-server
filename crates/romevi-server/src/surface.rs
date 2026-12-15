@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What server owners and resources can use, as the server itself defines it: the globals of a
 //! server script, the console's commands, the settings and their ranges. The API reference
 //! (`crates/romevi-api`) is generated from and checked against these, so nothing here is

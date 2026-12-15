@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- arena: a team deathmatch on the server's fight rules.
 --
 -- The server is the referee: it judges every hit, takes the damage from its weapon table and

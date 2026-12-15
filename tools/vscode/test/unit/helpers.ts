@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Shared by the unit tests: where the repository's files are, and the reference.
 import * as fs from 'fs';
 import * as path from 'path';

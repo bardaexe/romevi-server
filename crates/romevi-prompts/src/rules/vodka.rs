@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The vehicle rows for an unmodified VODKA (v0.7.x): what its `driving_keys_of`
 //! (`crates/larp-hle/src/modules/gameinput/mnk.rs`) puts on each pad control while driving. Its
 //! aircraft keys are the ones [`super::fork`] has. Re-check this table against `mnk.rs` at every

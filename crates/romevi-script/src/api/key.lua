@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Key (3.28) on the server: a key watched in every player's game. The first handler for a key
 -- starts ROME VI's own in-game function that watches it (romevi:keys) for everyone, now and
 -- later; its reports fire 'Key.OnPressed <code>' and 'Key.OnReleased <code>' with the player

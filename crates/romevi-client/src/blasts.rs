@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Explosions, projectiles and fire, this game's side (phase 3 of
 //! `docs/design/SERVER-AUTHORITY.md`). The server decides (`romevi-server` `blasts.rs`); this
 //! game claims what started in it, shows what the server orders, and never decides damage to

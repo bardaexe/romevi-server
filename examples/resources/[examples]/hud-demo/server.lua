@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- The server side, and the in-game function it runs in every player's game.
 --
 --   InGameFunction(function(...) ... end)  a function that runs in a player's game

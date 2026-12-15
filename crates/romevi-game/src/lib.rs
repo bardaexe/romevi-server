@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What ROME VI knows about the game: the one executable build it supports, where its functions
 //! are, its script natives and how its memory is laid out. Every address here is an offset from the
 //! game's image base and only holds for [`image::SUPPORTED_BLAKE3`]; `docs/GAME.md` explains them.

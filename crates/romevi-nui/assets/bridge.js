@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 // ROME VI NUI bridge: put at the top of every page of a resource.
 // The page talks to its resource's server script with `Nui.call(name, data)`. The call goes to
 // the page's own address with its secret; its body travels in a header, which the host reads

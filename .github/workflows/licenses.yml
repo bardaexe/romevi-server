@@ -1,0 +1,37 @@
+name: Licenses
+
+# Every pull request and push: each source file names the license of its path (the root LICENSE,
+# scripts/license-map.toml), every library is under an allowed license (deny.toml), and the
+# THIRD-PARTY-LICENSES lists can be made (about.toml). No secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  licenses:
+    name: Licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Every source file names the license of its path
+        run: python scripts/check-licenses.py
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-about
+      - name: Every library is under an allowed license
+        run: cargo deny --locked check licenses
+      - name: The third-party license lists can be made
+        run: |
+          for crate in romevi-server romevi-client romevi-script-plugin; do
+            cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o "THIRD-PARTY-LICENSES-$crate.txt"
+          done
+          cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o THIRD-PARTY-LICENSES-romevi-nui.txt

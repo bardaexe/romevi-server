@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A native that faults fails its call instead of ending the game.
 //!
 //! Servers are not trusted, and a native given a wrong argument can read or write where

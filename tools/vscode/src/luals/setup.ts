@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Lua IntelliSense through LuaLS (the sumneko.lua extension): the library and plugin are
 // written to the extension's global storage, whose path does not change between versions (so
 // LuaLS asks to trust the plugin once), and the workspace's settings point LuaLS at them.

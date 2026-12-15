@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `framework.log` in the ROME VI home folder: what the framework did, for bug reports.
 
 use std::path::Path;

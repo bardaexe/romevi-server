@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // server.cfg lines as the server reads them (crates/romevi-server/src/config/tokenize.rs):
 // words split on spaces, `"..."` and `'...'` quote, `\"` and `\\` escape inside quotes, and
 // `#` or `//` start a comment. `;` is refused: one directive per line.

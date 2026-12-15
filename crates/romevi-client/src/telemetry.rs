@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Player telemetry: what the player does in the game, recorded and sent straight to the portal,
 //! never through the game server (`romevi-portal` `docs/telemetry.md` is the contract: the batch
 //! format, the endpoint and the answers).

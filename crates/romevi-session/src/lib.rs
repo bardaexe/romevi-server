@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! ROME VI's private session protocol. It has no access to the title's saves.
 //!
 //! This crate is the client side only: the message types, their wire format

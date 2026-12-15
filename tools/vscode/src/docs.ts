@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // The reference's entries as Markdown for hovers and completion items.
 import { ApiCommand, ApiFunction, ApiSetting, ManifestKey } from './api';
 import { settingChoices, settingRange } from './cfg/check';

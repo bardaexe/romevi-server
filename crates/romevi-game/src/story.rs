@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Free roam: the game's own story never runs while the player is online.
 //!
 //! A fresh online save starts the game's story (its prologue). Once the player is in control in

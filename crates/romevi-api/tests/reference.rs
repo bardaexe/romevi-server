@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The reference in `docs/api` is what the code makes: every class, member, event, command,
 //! setting and manifest key the code has is described and nothing described is gone (the
 //! generator fails otherwise), every example compiles, and the committed files match.

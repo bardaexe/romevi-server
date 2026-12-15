@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Players' and shared entities' state on the wire (protocol 15): packed binary, sent as deltas.
 //!
 //! Every 50 ms a game sends its player's state and the state of the entities it simulates
