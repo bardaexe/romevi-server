@@ -1183,7 +1183,7 @@ Command.Register('clean', function(player)
 end)
 ```
 
-- **Names.** The one name [the reference](https://docs.romevi.net/docs/natives) gives the native, in its domain
+- **Names.** The one name [the reference](https://docs.romevi.net/natives) gives the native, in its domain
   (`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE`); a domain is the game's namespace with its first
   letter in upper case (`Ped`, `Entity`, `Vehicle`). There is no second spelling and no call by
   hash; a name built at run time is indexed (`player.Native.Ped[name](...)`). A name that starts
@@ -1286,7 +1286,7 @@ end)
 | In the game, inside the function | Does |
 |---|---|
 | `Thread.Wait(ms)` | Waits; `Thread.Wait(0)` is the next frame |
-| `Native.<Domain>.<NAME>(...)`, `Native.Out(kind)` | Every native of the [table](https://docs.romevi.net/docs/natives), run at once in that game, returning its result |
+| `Native.<Domain>.<NAME>(...)`, `Native.Out(kind)` | Every native of the [table](https://docs.romevi.net/natives), run at once in that game, returning its result |
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or a Windows virtual key. Nothing is down while a page has the keyboard or the game is not in front |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor)`, `Nui.OnCallback(name, fn)` | The resource's own page in that game, without going through the server. A callback registered here is answered here (`fn(data)`, its return value) |
 | `Server.OnMessage(fn)` | What `task:Send(data)` sends |
@@ -1320,7 +1320,7 @@ player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
   100,000 instructions between two waits; 2 ms a frame for all of them together; string
   patterns count their steps against the same 100,000, so any pattern works and none can hang
   the game. A function past one fails, and the game goes on. Natives are the named ones of the
-  [reference](https://docs.romevi.net/docs/natives) only. [The framework's security page](https://docs.romevi.net/docs/developers/security)
+  [reference](https://docs.romevi.net/natives) only. [The framework's security page](https://docs.romevi.net/developers/security)
   has the whole list. A resource defines at most 256 functions (1 MiB of text together,
   64 KiB each), has at most 64 runs going in one game and 4,096 in all.
 - **Trust.** A report, and what a function returns, come from the player's game, which the

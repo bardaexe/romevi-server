@@ -123,12 +123,12 @@
       "properties": {
         "romevi.docs.nativeUrl": {
           "type": "string",
-          "default": "https://docs.romevi.net/docs/natives/{name}",
+          "default": "https://docs.romevi.net/natives/{name}",
           "markdownDescription": "The page of a native's documentation; `{name}` is the native's name (`GET_ENTITY_HEALTH`)."
         },
         "romevi.docs.referenceUrl": {
           "type": "string",
-          "default": "https://docs.romevi.net/docs/reference/{kind}/{name}",
+          "default": "https://docs.romevi.net/reference/{kind}/{name}",
           "markdownDescription": "The page of a reference entry; `{kind}` is `function`, `event`, `command`, `setting`, `manifest`... and `{name}` its name."
         },
         "romevi.serverCheckout": {
