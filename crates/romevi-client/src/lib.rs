@@ -9,6 +9,7 @@ mod fatal;
 mod features;
 mod fight;
 mod hits;
+mod indoors;
 mod ingame;
 pub mod launcher;
 mod local;
