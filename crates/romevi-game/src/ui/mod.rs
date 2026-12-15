@@ -15,8 +15,111 @@
 //! `crates/romevi-client/NOTICE.md`.
 
 pub mod code;
+pub mod interaction;
+pub mod list_menu;
+pub mod notice;
+pub mod prompt;
+
+use std::sync::Mutex;
 
 use code::Code;
+
+use crate::image::Image;
+
+/// The direct function of the title running now, for the message that ends the game if it
+/// faults ([`running`]).
+static RUNNING: Mutex<Option<&'static str>> = Mutex::new(None);
+
+/// The name of the UI function of the title the framework is inside now, if any: what a fault
+/// handler names when the faulting call was not a native.
+pub fn running() -> Option<&'static str> {
+    RUNNING.lock().ok().and_then(|running| *running)
+}
+
+struct Body<'a> {
+    body: &'a mut dyn FnMut(),
+}
+
+unsafe extern "C" fn run_body(argument: *mut std::ffi::c_void) {
+    // SAFETY: `argument` is a `Body` on `guarded`'s stack, alive through the call.
+    unsafe { ((*argument.cast::<Body>()).body)() }
+}
+
+/// Run `body` under `lock` (taken and let go with the title's own functions), inside the guard:
+/// a fault ends the game as a native's does (`crate::natives::fault_checked`), since the lock may
+/// be held. `what` names it for that message. False when it faulted (and no fault handler ended
+/// the game: only in tests).
+///
+/// # Safety
+/// On the framework's script thread, inside its scope; `lock` is a lock of the title that its
+/// own code takes with [`crate::lock::ACQUIRE`]; `body` calls only functions of the title whose
+/// bytes were checked, with what they take.
+pub(crate) unsafe fn guarded(
+    image: &Image,
+    what: &'static str,
+    lock: u64,
+    body: &mut dyn FnMut(),
+) -> bool {
+    let acquire = image.at(crate::lock::ACQUIRE);
+    let release = image.at(crate::lock::RELEASE);
+    let mut locked = || {
+        // SAFETY: the title's own lock functions (checked: `LOCK`, `UNLOCK`), on its lock.
+        unsafe {
+            let take: unsafe extern "C" fn(u64) = std::mem::transmute(acquire as usize);
+            let give: unsafe extern "C" fn(u64) = std::mem::transmute(release as usize);
+            take(lock);
+            body();
+            give(lock);
+        }
+    };
+    let mut call = Body { body: &mut locked };
+    let outer = RUNNING
+        .lock()
+        .ok()
+        .and_then(|mut running| running.replace(what));
+    let before = crate::lock::state(image);
+    // SAFETY: the caller's promise; `call` lives on this frame through the guarded call.
+    let outcome = unsafe { crate::guard::call(run_body, (&raw mut call).cast()) };
+    let faulted = match outcome {
+        Ok(()) => false,
+        Err(fault) => {
+            crate::natives::fault_checked(image, None, before, fault);
+            true
+        }
+    };
+    if let Ok(mut running) = RUNNING.lock() {
+        *running = outer;
+    }
+    !faulted
+}
+
+/// [`guarded`] under the script native lock, as the natives run.
+///
+/// # Safety
+/// As [`guarded`].
+pub(crate) unsafe fn under_native_lock(
+    image: &Image,
+    what: &'static str,
+    body: &mut dyn FnMut(),
+) -> bool {
+    // SAFETY: the caller's promise; the native lock is the title's.
+    unsafe { guarded(image, what, image.at(crate::lock::SCRIPT_LOCK), body) }
+}
+
+/// Text the title can take: no NUL or control characters, at most `most` bytes, cut at a
+/// character.
+pub fn words(text: &str, most: usize) -> std::ffi::CString {
+    let mut clean: String = text.chars().filter(|c| !c.is_control()).collect();
+    if clean.len() > most {
+        let mut end = most;
+        while !clean.is_char_boundary(end) {
+            end -= 1;
+        }
+        clean.truncate(end);
+    }
+    // No NUL is left: the conversion cannot fail.
+    std::ffi::CString::new(clean).unwrap_or_default()
+}
 
 // --- Notices (`notice`) ------------------------------------------------------------------------
 

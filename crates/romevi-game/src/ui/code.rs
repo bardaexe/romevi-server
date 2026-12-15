@@ -92,10 +92,8 @@ pub fn holds(image: &Image, code: &Code) -> bool {
 /// Whether every one of `codes` holds.
 pub fn all_hold(image: &Image, codes: &[&Code]) -> bool {
     // Each is checked (and logged), not only up to the first that fails.
-    codes
-        .iter()
-        .map(|code| holds(image, code))
-        .fold(true, |all, held| all && held)
+    let held: Vec<bool> = codes.iter().map(|code| holds(image, code)).collect();
+    held.into_iter().all(|held| held)
 }
 
 /// The first call of a function, written to the log once.
