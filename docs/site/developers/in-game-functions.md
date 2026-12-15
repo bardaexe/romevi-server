@@ -318,14 +318,13 @@ Some keys do something in every player's game, whatever the resources:
 
 | Key | What the game does with it | Reaches scripts |
 | --- | --- | --- |
-| F7 | Switches the first-person view. | Yes. |
 | F5 | Switches the on-foot mode (mouse and keyboard). | Yes. |
 | F6 | Frees or catches the cursor (mouse and keyboard). | Yes. |
 | F8 | Changes how the steering centres itself, while driving (mouse and keyboard). | Yes. |
 | `[` and `]` | Lower and raise the aim's sensitivity, while the mouse looks around. | Yes. |
 
 Watch other keys for a resource's own actions: a player who presses one of these gets the game's
-action as well as the resource's. F1 to F4 and F9 to F12 are free (players change the game's settings in the launcher, not in the game); the letters and digits are too,
+action as well as the resource's. F1 to F4, F7 and F9 to F12 are free (players change the game's settings in the launcher, not in the game); the letters and digits are too,
 though the player's controls for walking, driving and fighting use some of them.
 
 ## The page from a function

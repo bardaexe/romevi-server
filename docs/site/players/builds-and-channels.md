@@ -100,9 +100,10 @@ further, for the smoothest start. Close the game first.
 ### Keys in the game
 
 There are no settings menus inside the game: everything is here. The game itself keeps a few
-keys with mouse and keyboard: F7 switches the first-person view, F5 the on-foot mode, F6 frees or
-catches the cursor, F8 changes how steering centres itself, and `[` and `]` lower and raise the
-aim's sensitivity. F9 and F10 do nothing in the game itself, so servers can use them.
+keys with mouse and keyboard: F5 switches the on-foot mode, F6 frees or catches the cursor, F8
+changes how steering centres itself, and `[` and `]` lower and raise the aim's sensitivity. The
+first-person view has no key: switch it in Settings, Display. F7, F9 and F10 do nothing in the
+game itself, so servers can use them.
 
 ## Can I have several?
 
