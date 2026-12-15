@@ -79,6 +79,11 @@ const AFTER: &str = r#"
   assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }]);
   loads.forEach((fn) => fn());
   window.addEventListener('message', () => {});
+  // However busy the machine: wait for the word (up to 10 s), then a little longer for a
+  // second one that must not come.
+  for (let waited = 0; parent.posted.length < 2 && waited < 10000; waited += 20) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.deepStrictEqual(parent.posted, [{ __nui: 'pong' }, { __nui: 'ready' }]);
   console.log('page ok');

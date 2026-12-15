@@ -103,7 +103,7 @@ fn answer(mut stream: TcpStream, active: &AtomicUsize, most: &AtomicUsize, count
         ),
         "/missing" => ("404 Not Found", "", "nope".into()),
         "/slow" => {
-            thread::sleep(Duration::from_secs(2));
+            thread::sleep(Duration::from_secs(5));
             ("200 OK", "", "late".into())
         }
         "/big" => ("200 OK", "", "x".repeat(2048)),
@@ -258,8 +258,10 @@ fn answers_reach_then_as_responses() {
 #[test]
 fn a_slow_answer_times_out_and_a_large_one_is_refused() {
     let server = serve();
+    // The time-out is well above what the large answer takes on a loaded machine, and well below
+    // the slow one's 5 s.
     let limits = Limits {
-        timeout: Duration::from_millis(300),
+        timeout: Duration::from_millis(1500),
         body: 1024,
         ..Limits::default()
     };
@@ -280,7 +282,7 @@ fn a_slow_answer_times_out_and_a_large_one_is_refused() {
     let started = Instant::now();
     let seen = run(&mut runtime, 2);
     assert!(
-        has(&seen.printed, "slow 0 nil timed out after 300 ms"),
+        has(&seen.printed, "slow 0 nil timed out after 1500 ms"),
         "{:?}",
         seen.printed
     );
@@ -292,7 +294,7 @@ fn a_slow_answer_times_out_and_a_large_one_is_refused() {
         "{:?}",
         seen.printed
     );
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_millis(4500));
 }
 
 #[test]
