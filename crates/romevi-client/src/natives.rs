@@ -2,7 +2,8 @@
 //!
 //! The server names a native by its hash with its arguments (`ToClient::Native`). The session
 //! thread queues the call; the framework's tick runs the queue once per frame, inside the
-//! framework's script scope, and what each native gave goes back with the next `PUSH`.
+//! framework's script scope, and what each native gave goes back with the next `PUSH`. Each call
+//! is written to `framework.log` with what it gave (`Trace`).
 //!
 //! The game ticks its scripts, and so the framework, on whichever of its worker threads is
 //! free, so one frame's tick may run on another OS thread than the last. What lasts from frame to
@@ -23,6 +24,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Mutex, TryLockError};
+use std::time::Instant;
 
 use romevi_game::image::Image;
 use romevi_session::natives::{self, Call, Failure, SCRATCH_BYTES, Scratch};
@@ -467,13 +469,85 @@ pub unsafe fn tick(image: &Image) {
         let resource = request.resource.as_deref().unwrap_or(SERVER);
         // A shared vehicle the call names is this game's copy of it; a player, their ped here.
         let mut args = request.args.clone();
+        let found = find(&request);
         let outcome = natives::resolve_handles(&mut args, shared_local, ped)
-            .and_then(|()| find(&request))
+            .and_then(|()| found.clone())
             .and_then(|native| {
                 // SAFETY: the caller's promise for the thread and scope.
                 unsafe { execute(image, resource, native, &args) }
             });
+        let call = match found {
+            Ok(native) => described(native, &request.args),
+            Err(_) => format!("{}(…)", request.name),
+        };
+        if let Some(line) = TRACE.note(Instant::now(), resource, request.id, &call, &outcome) {
+            tracing::info!("{line}");
+        }
         answer(request.id, outcome);
+    }
+}
+
+/// The server's natives in `framework.log`: each call with who asked and what it gave, so a
+/// session leaves a trace of them as of the natives its in-game functions run. At most
+/// [`Trace::PER_MINUTE`] lines a minute, then one line saying how many were left out.
+struct Trace {
+    window: Mutex<(Option<Instant>, usize)>,
+}
+
+static TRACE: Trace = Trace {
+    window: Mutex::new((None, 0)),
+};
+
+impl Trace {
+    const PER_MINUTE: usize = 240;
+    /// The longest results shown, in characters.
+    const RESULT_CHARS: usize = 300;
+
+    /// The line for one call at `now`, if there is room for it this minute.
+    fn note(
+        &self,
+        now: Instant,
+        resource: &str,
+        id: u64,
+        call: &str,
+        outcome: &Result<Vec<Value>, String>,
+    ) -> Option<String> {
+        let mut window = self.window.lock().ok()?;
+        let mut left_out = String::new();
+        match window.0 {
+            Some(start) if now.duration_since(start) < std::time::Duration::from_secs(60) => {}
+            _ => {
+                if window.1 > Self::PER_MINUTE {
+                    left_out = format!(
+                        " ({} more of the server's native calls in the minute before were not written here)",
+                        window.1 - Self::PER_MINUTE
+                    );
+                }
+                *window = (Some(now), 0);
+            }
+        }
+        window.1 += 1;
+        if window.1 > Self::PER_MINUTE {
+            return None;
+        }
+        let awaited = if id == 0 { "" } else { ", awaited" };
+        let gave = match outcome {
+            Ok(results) => {
+                let results = Value::Array(results.clone()).to_string();
+                if results.chars().count() > Self::RESULT_CHARS {
+                    format!(
+                        "{}…",
+                        results.chars().take(Self::RESULT_CHARS).collect::<String>()
+                    )
+                } else {
+                    results
+                }
+            }
+            Err(why) => format!("refused: {why}"),
+        };
+        Some(format!(
+            "the server ran {call} for {resource}{awaited} -> {gave}{left_out}"
+        ))
     }
 }
 
@@ -938,6 +1012,54 @@ mod tests {
         let name = running_name("hud");
         let elsewhere = std::thread::spawn(|| running_name("hud")).join().unwrap();
         assert!(std::ptr::eq(name, elsewhere));
+    }
+
+    #[test]
+    fn the_server_s_natives_are_written_to_the_log_a_few_hundred_a_minute() {
+        let trace = Trace {
+            window: Mutex::new((None, 0)),
+        };
+        let start = Instant::now();
+        let native = natives::table().find("GET_ENTITY_MODEL").unwrap();
+        let call = described(native, &[json!("000200036B21763C863DA74A99E65474")]);
+        let line = trace
+            .note(
+                start,
+                "clothing-probe",
+                7,
+                &call,
+                &Ok(vec![json!(7715711471892928598u64)]),
+            )
+            .unwrap();
+        assert_eq!(
+            line,
+            "the server ran GET_ENTITY_MODEL(entity = \"000200036B21763C863DA74A99E65474\") for \
+             clothing-probe, awaited -> [7715711471892928598]"
+        );
+        let refused = trace
+            .note(
+                start,
+                "hud",
+                0,
+                "X(…)",
+                &Err("this game build has no such native".into()),
+            )
+            .unwrap();
+        assert!(refused.ends_with("for hud -> refused: this game build has no such native"));
+        for _ in 2..Trace::PER_MINUTE {
+            assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_some());
+        }
+        assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_none());
+        assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_none());
+        // A minute on: written again, saying how many were left out.
+        let later = start + std::time::Duration::from_secs(61);
+        let line = trace.note(later, "hud", 0, "X()", &Ok(vec![])).unwrap();
+        assert!(
+            line.ends_with(
+                "(2 more of the server's native calls in the minute before were not written here)"
+            ),
+            "{line}"
+        );
     }
 
     #[test]
