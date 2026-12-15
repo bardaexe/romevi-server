@@ -139,11 +139,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// server closes a connection with a code when it removes a player.
 /// Phase 6, still 17 (nothing of 17 had shipped): the pages' files (`UI`, `BLOB`) left the
 /// control stream for a stream of their own (`FILES`), sent after the others.
+/// Protocol 18 adds the game's own UI for server resources ([`ui`]): the server sends a game
+/// the interactions it shows, a menu, a dialog, notices and the objective line (`ui.*`), and the
+/// game reports what the player used, chose and answered, and once a session what it can show
+/// (`ui.support`); an older game would refuse the new packets.
 /// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
-/// and a server talk only when both are 17.
-/// Still 17: the push stream carries `romevi:features` beside `romevi:world` ([`features`]); a
-/// game that does not know it ignores it, and one that does applies nothing without it.
-pub const VERSION: &str = "17";
+/// and a server talk only when both are 18.
+/// The push stream also carries `romevi:features` beside `romevi:world` ([`features`]); a game
+/// that does not know it ignores it, and one that does applies nothing without it.
+pub const VERSION: &str = "18";
 pub mod datagram;
 pub mod discovery;
 pub mod features;
@@ -157,6 +161,7 @@ pub use push::{Listener, Pushed};
 mod wire;
 pub use wire::{Duplex, Wire};
 pub mod shared_world;
+pub mod ui;
 pub const FRAME_LIMIT: usize = 8192;
 /// The most players a server holds unless its owner raises it (`set max_players`, phase 5).
 pub const MAX_PLAYERS: usize = 8;

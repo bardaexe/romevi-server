@@ -225,6 +225,8 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "street_cell_vehicles" => crate::streets::DEFAULT_CELL_VEHICLES.to_string(),
         "street_player_peds" => crate::streets::DEFAULT_PLAYER_PEDS.to_string(),
         "street_player_vehicles" => crate::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
+        "interaction_limit" => crate::ui::DEFAULT_LIMIT.to_string(),
+        "interaction_resource_limit" => crate::ui::DEFAULT_RESOURCE_LIMIT.to_string(),
         "money_start_cash" => money.start.cash.to_string(),
         "money_start_bank" => money.start.bank.to_string(),
         "money_from_game" => if money.from_game { "on" } else { "off" }.to_owned(),

@@ -164,6 +164,14 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
         Takes::Whole(0, crate::money::MAX as u64, ""),
     ),
     ("money_from_game", Takes::Switch),
+    (
+        "interaction_limit",
+        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+    ),
+    (
+        "interaction_resource_limit",
+        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+    ),
 ];
 
 /// What shared-world setting `name` takes, if it is one.

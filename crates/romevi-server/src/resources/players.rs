@@ -98,6 +98,11 @@ pub(super) fn left(players: &Players, id: u64) -> bool {
     book.kicked.remove(&id)
 }
 
+/// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
+pub(super) fn is_spawned(players: &Players, id: u64) -> bool {
+    book(players).spawned.contains(&id)
+}
+
 /// Player `id`'s game reconnected: they are not in the world until spawned again.
 pub(super) fn reconnected(players: &Players, id: u64) {
     book(players).spawned.remove(&id);

@@ -22,6 +22,8 @@ stated below.
      crates/romevi-game/src/callhook.rs
      crates/romevi-game/src/prompts.rs
      crates/romevi-client/src/prompts/
+     crates/romevi-game/src/ui/
+     crates/romevi-client/src/ui/mod.rs
 
    The GPL Files are distributed in the hope that they will be useful, but WITHOUT ANY
    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR

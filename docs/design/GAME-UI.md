@@ -1,0 +1,166 @@
+# The game's own UI for server resources
+
+For developers of the framework. How ROME VI shows the game's own prompts, list menu and notices
+for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`), and what it knows about
+the game's functions behind them. Addresses are offsets from the image base of the one supported
+build (`larp-image-b99f876b74d4a77f.dll`, game 1.0.2.1); the build never changes.
+
+Sources: SixM (`mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`,
+`list_menu.rs`; GPL-3.0-or-later), which has the recipes from VISE (Copyright (c) 2026 letilav0, MIT) and
+vise-skate (Copyright (c) 2026 xdyujx, MIT); our own reading of the image with a disassembler;
+the game's decoded script programs (kept outside the repository; the scripts that count calls and
+arguments are in `tools/framework-re/ui/`).
+
+Code taken from SixM lives only in the GPL paths of the root `LICENSE`: `crates/romevi-game/src/ui/`
+and `crates/romevi-client/src/ui/mod.rs`. The rest of the feature (the server, the protocol, the
+client's menu and interaction logic in `crates/romevi-client/src/ui/`) is ROME VI's own.
+
+## 1. The rule
+
+The game shows and reports; the server decides. A game reports only "interaction `id` was used",
+"row `n` of menu opening `serial` was chosen / highlighted", "the menu of opening `serial` was
+closed, and why", "dialog `id` was answered `n` or dismissed". The server checks every report
+against what it sent (existence, visibility, bucket, distance, enabled, serial, rate) before a
+resource hears it. Nothing a menu shows (a price, an item's data) comes back from the game.
+
+Where the game cannot show something (a function below does not start with its bytes), the game
+says so once a session (`ui.support`) and the server answers the resource `false, 'unsupported'`
+(the owner's decision of 2026-12-15: no built-in page stands in).
+
+## 2. Direct functions of the title
+
+Each is compared with its bytes before its first call (`romevi_game::ui::code`); the first check
+and the first call of each are written to `framework.log`. All of them were compared with the
+image file on 2026-12-15 (`ROMEVI_GAME_IMAGE=<image> cargo test -p romevi-game ui::`): **all
+match**.
+
+| Function | Offset | First bytes | Used for |
+| --- | --- | --- | --- |
+| The message manager `fn() -> manager` | `+0x1390610` | `48 8B 05 ?? ?? ?? ?? C3` | Notices |
+| Post a message record `fn(manager, type, record) -> id` | `+0x1CA1CD0` | `56 57 55 53 48 83 EC 38 4C 89 C6 45 8B 40 34` | Notices |
+| The allocator `fn(size) -> block` | `+0x4F97130` | `BA 10 00 00 00 E9` | Notices |
+| A message string field's setter `fn(field, const char*)` | `+0xC1B970` | `56 57 48 83 EC 28 48 89 CE 48 89 D1 BA FF FF FF FF` | Notices |
+| Banner, big, tip, toast, card constructors `fn(record) -> record` | `+0x587B1A0`, `+0x237E6E0`, `+0x237EA50`, `+0x5A7A130`, `+0x237F0E0` | `56 48 83 EC 20 ...` (each with its type) | Notices |
+| A prompt by handle `fn(handle) -> prompt` | `+0x29E8D30` | `56 48 83 EC 20 E8` | Button prompts' words |
+| A prompt's plain-text setter `fn(prompt, 0, const char*)` | `+0x508D30` | `48 85 C9 74 12 4D 85 C0 75 05 E9` | Button prompts' words |
+| An interaction's text setter `fn(id, const char*)` | `+0x20F48D0` | `41 56 56 57 53 48 83 EC 38 48 89 D3 E8` | Interactions' words |
+| `DOES_TEXT_LABEL_EXIST`'s body (its `lea rdi, [lock]` names the text lock) | `+0x1CD5270` | `56 57 53 48 83 EC 30 48 8D 3D ?? ?? ?? ?? 89 CE 48 89 F9 E8` | List menu rows |
+| A text entry by label hash `fn(selector*, label, by_hash, 0) -> entry` | `+0x37580D0` | `41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60` | List menu rows |
+| A plain text entry's words getter (vtable slot 1) | `+0x3756770` | `48 8B 41 08 C5 F8 57 C0 ...` | List menu rows |
+| Take / let go of a lock `fn(lock)` | `+0x4B40`, `+0x4D9DAB0` | (as `romevi_game::lock`) | All of them |
+
+Message record layout (as SixM): category `+0x34`, buttons `+0x38`, two sounds `+0x3C`/`+0x40`,
+type `+0x48`, seconds (f32) `+0x4C`; the words at a per-kind field (banner title `+0xD0`, big
+`+0x60` and line `+0x58`, tip and toast `+0x60`, card title `+0x98` and line `+0xA8`); record
+sizes `0xD8`, `0x70`, `0x68`, `0x68`, `0xC8`. The queue owns a posted record and frees a refused
+one. `_CLEAR_MESSAGE_REQUEST(type, id)` takes one down.
+
+## 3. Natives
+
+All from the natives table (`crates/romevi-session/data/natives.tsv`); names are proposed names,
+the ids are what count.
+
+| Native | Id | Use |
+| --- | --- | --- |
+| `_REGISTER_STANDALONE_INTERACTION(kind, position, entity, offset, b, b, i, b) -> id` | `80354D9FD1E3C19F` | An interaction; kind `0x86466347` is the plain press |
+| `_GRANT_INTERACTION(id)` | `1E2183CFA8476A5B` | Make it live |
+| `_GET_HAS_INTERACTION_BEEN_COMPLETED(id)` | `BBCAC00C33D6CC3C` | Polled: true while the press is held |
+| `_UNREGISTER_STANDALONE_INTERACTION(id)` | `00F6E2618E1D85F7` | Remove it |
+| `IS_PLAYER_CONTROL_ON(id)` (misnamed) | `BF3072E0CFFAE89E` | "Is this interaction live" |
+| `_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING(id, a, b)` | `500B1E24F3ADC6D1` | Hold; see 4.2 |
+| `_SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE(id, metres)` | `FFF1E79D2F051FFC` | Reach |
+| `_UI_PROMPT_REGISTER_BEGIN`, `_SET_TYPE`, `_SET_CONTROL_ACTION`, `_SET_STANDARD_MODE`, `_REGISTER_END`, `_IS_JUST_PRESSED`, `_IS_PRESSED`, `_DELETE` | (HUD) | The button prompt |
+| `_TASK_CLEAR_LIST_MENU_ITEMS`, `_CREATE_LOCALIZED_TEXT(0, label, 0)`, `_INSERT_LIST_MENU_ITEM(text, 1, 1, 1, -1)`, `_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT(text, subtext, 1, 1, 1, -1)`, `_UPDATE_LIST_MENU_ITEM_STATE(enabled, row)`, `_SET_ENTITY_LIST_MENU_HIGHLIGHT(row)`, `_OPEN_LIST_MENU_AT_COORDS(position, 0, 0)`, `_CLOSE_LIST_MENU` | (TASK, HUD) | The list menu |
+| `IS_CONTROL_JUST_PRESSED(0, action)`, `DISABLE_CONTROL_ACTION(0, action, true)` | (PAD) | The menu's buttons; what acts behind it |
+| `_CLEAR_MESSAGE_REQUEST(type, id)` | `028F05B3DB4CB0FA` | Take a notice down |
+| `UILOG_SET_CACHED_OBJECTIVE(text)`, `_UILOG_PRINT_CACHED_OBJECTIVE(0)`, `_UILOG_CLEAR_CACHED_OBJECTIVE()` | (UILOG) | The objective line |
+
+The text object `_CREATE_LOCALIZED_TEXT` gives is 64 bits (its handler writes the eight bytes its
+worker `+0x3758AE0(out*, i, label, any)` filled); it is passed back by the framework as the raw
+cell, never as a script number.
+
+Control actions: `INPUT_CONTEXT_A` `5181713D` (the game's "use" button), menu up `911CB09E`,
+down `4403F97F`, accept `43DBF61F`, cancel `308588E6`.
+
+## 4. Readings without the game (phase 0)
+
+1. **A text object from plain words.** `_CREATE_LOCALIZED_TEXT`'s handler only forwards to its
+   worker (`+0x3758AE0`, which calls `+0x3758B00` with one more argument); no sibling native was
+   found that takes a `const char*`. The list menu keeps the lead's way: **lending labels** (the
+   owner accepted it). Twelve rarely shown labels (`INTERACT_DEFUSE`, `_THREATEN`, `_INTIMIDATE`,
+   `_LOOT`, `_ROB`, `_INSPECT`, `_SEARCH`, `_SELL`, `_GIVE`, `_HELP`, `_BUY`, `_DRINK`) are
+   pointed at our words while a menu or the objective is shown, and back when it closes.
+2. **`_REGISTER_STANDALONE_INTERACTION`.** The argument order of the table matches the lead's
+   call (kind, position, entity, offset, false, false, 0, false). What the plain kind names and
+   which option flags mean "no need to face it" or "on foot only" is not known: the framework
+   decides "on foot" itself, and a resource that wants `facing = false` gets the button prompt
+   (5.1). `_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING(id, a, b)`'s worker (`+0x45115F0`) looks the
+   interaction up and queues a command that keeps `a` and `b` as two 32-bit numbers; which is the
+   hold time is for probe P2 (the framework passes `0, hold`).
+3. **The dialog.** `_SHOW_DIALOG_WITH_OPTIONS`' handler calls its worker `+0x44CEE80(title,
+   text, options*, flags) -> id`; `_REGISTER_DIALOG_CALLBACK` calls `+0x44D0F70(delegate)`. Where
+   the answer is kept before the delegate runs was not found. **`Dialog.Ask` is shown on the list
+   menu** (title as the menu's header, the text as a `card` notice, the choices as rows), which
+   needs nothing new; the game's own dialog stays research.
+4. **`_ON_SHOP_MENU_TOGGLED`.** Its handler calls `+0x3E9A4C0(open)`. Not hooked: a resource's
+   menu closes (`'busy'`) when the runtime says the game's own menu or map is showing
+   (`Image::native_ui`, bits 0 and 1), which also covers the pause menu. Whether a shop's screen
+   sets that bit is for probe P6; the shop screen work (phase 6, `world-economy-plan.md`) can add
+   the hook.
+5. **`UILOG_SET_CACHED_OBJECTIVE`** takes one 64-bit value, checked against a range of the
+   script heap (a script pointer to a text object); `player:SetObjective` lends one label and
+   gives the text object of it (probe P4).
+
+## 5. What each feature uses
+
+### 5.1 Interactions
+
+- **On an entity** (a shared vehicle, ped or object, or another player): the interaction manager,
+  registered on this game's copy of it (`_REGISTER_STANDALONE_INTERACTION` with the plain kind,
+  the words through `+0x20F48D0`, granted). The lead's recipe, seen working on this build.
+- **At a position**: the interaction manager with entity 0 and the position (the game's own
+  scripts do this), unless `facing = false` or the developer switch `ROMEVI_UI_POSITION_PROMPTS=1`
+  is set: then the button prompt (types 7 and 17, shown anywhere) is made and deleted by the
+  framework as the player comes within `radius` and leaves it. Probe P1 says which looks right.
+- Both are registered only while the player is within the interaction's radius (and on foot when
+  `onFoot`), and removed when they leave it; the manager decides by its own rule when it shows.
+- A press: `_GET_HAS_INTERACTION_BEEN_COMPLETED` (true while held) or `_UI_PROMPT_IS_JUST_PRESSED`
+  turns from false to true: one report. A hold on the button prompt is measured by the framework
+  (`_UI_PROMPT_IS_PRESSED` for `hold` ms; no ring).
+- The game drops an interaction when the script thread that made it ends; the framework's thread
+  lasts the session, and `IS_PLAYER_CONTROL_ON(id)` is checked each second: one that is gone is
+  made again.
+
+### 5.2 The list menu
+
+One menu at a time per game, run by the framework: it reads the menu buttons itself, keeps the
+highlighted row and moves the game's highlight. Up to eleven labels are lent per page (the
+twelfth is the objective line's): one for the
+header (the menu's title, or a category's name, with the page as `2/3`), one per row, and one more
+per row that has a second line (its price and description, `_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT`).
+A page holds as many rows as its labels allow; moving down past the last row turns the page,
+up past the first turns it back. A row of a category opens it; back returns to the list; back on
+the list closes the menu (`'back'`). Disabled rows are greyed (`_UPDATE_LIST_MENU_ITEM_STATE`) and
+accept does nothing on them. While a menu is open, attack, aim, enter vehicle, melee, the phone
+and the use button are disabled each frame (the weapon wheel's action was not found in the
+table). The code: `crates/romevi-client/src/ui/` (`runner.rs` the pages and buttons, `menu.rs`
+the reports, `interactions.rs` making and taking away, `mod.rs` the game's side).
+
+### 5.3 Notices
+
+The five kinds as SixM posts them: `banner` (type 0), `big` (1), `tip` (4), `toast` (11), `card`
+(12); words up to 200 bytes, at most 30 s.
+
+## 6. Probes (for the owner)
+
+`interaction-probe` (a server resource, in the owner's test server under `resources/[probes]/`)
+and its `HOW-TO.md` cover P1 to P6 and the checks C1 to C9 of the plan.
+
+| | Go / no-go before the game | What decides it in the game |
+| --- | --- | --- |
+| P1 interactions | Go: every function matches; entity interactions are the lead's | Position interactions through the manager, or the prompt switch |
+| P2 hold | Go, with the two numbers unknown | Which number is the hold |
+| P3 list menu | Go: the lead's recipe; subtext rows and the header row are new | Rows, second lines, header, paging, buttons |
+| P4 notices, objective | Go for notices (the lead's five kinds); objective unknown | The objective line |
+| P5 dialog | Shown on the list menu | Answer and dismiss |
+| P6 the game's own UI | `native_ui` read each frame | Pause menu, map, phone, shops |

@@ -60,6 +60,7 @@ mod referee;
 mod streets;
 #[doc(hidden)]
 pub mod surface;
+mod ui;
 mod views;
 mod voice;
 mod world;

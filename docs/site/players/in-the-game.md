@@ -57,6 +57,14 @@ and mouse, ROME VI shows your key there instead, drawn as a key cap: `Space`, `E
 
 Punctuation keys show the character your keyboard layout prints on them.
 
+## Prompts, menus and notices of servers
+
+A server can put the game's own prompts in the world ("Buy a coffee" with your use key), open
+the game's list menu for you, ask you a question there, and show the game's notices. They look,
+sound and work as the game's own: the use key you set, the menu keys to move, choose and go back.
+While such a menu is open, attacking, aiming, the phone and getting into a vehicle do nothing;
+go back on its first page to close it. The pause menu and the map close it too.
+
 ## The map
 
 On most servers the whole map is uncovered from the start: no fog on the radar or on the pause

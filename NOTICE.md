@@ -20,12 +20,13 @@ a shipped package:
 | Path | License |
 |---|---|
 | Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/ui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
 | `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-session/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
 | `crates/romevi-session/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
 
 In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
-code; `romevi-client.dll` (the framework) holds the GPL key-prompt code listed above.
+code; `romevi-client.dll` (the framework) holds the GPL key-prompt code and the game's own UI for server
+resources listed above.
 
 ## ROME VI contributors
 
@@ -40,6 +41,9 @@ Each file taken or ported from another project names its source in its first lin
 | **VODKA** by skuza and contributors, a fork of larp, https://github.com/skuza-oss/vodka | v0.7.3 | `crates/larp-formats/src/gfx.rs`, `abc.rs`; `crates/larp-game/src/prompts.rs`, `prompts/playstation.rs`, `prompts/font.rs`, `prompts/hook.rs` → the key prompts: reading and writing the icon movie and its ActionScript classes (`crates/romevi-prompts/src/formats/`), reading its icons and drawing them as key caps (`crates/romevi-prompts/src/icons.rs`), the PlayStation symbols (`crates/romevi-prompts/src/playstation.rs`), the way the live icon classes are compiled (`crates/romevi-prompts/src/live.rs`), the glyph outlines from the host's fonts (`crates/romevi-client/src/prompts/font.rs`) and the two title hooks (`crates/romevi-game/src/prompts.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
 | **larp**, as VODKA carries it | VODKA v0.7.3 | `crates/larp-loader/src/callhook.rs` → `crates/romevi-game/src/callhook.rs`, the thunks byte for byte | GPL-3.0-or-later |
 | **Darner** by tyr0nsur (TrustNo1) and contributors | as VODKA took it | `crates/darner-game/src/prompts/font.rs` and the prompt hooks, by way of VODKA → `crates/romevi-client/src/prompts/font.rs` | GPL-3.0-or-later |
+| **SixM** by traidy2222, https://github.com/traidy2222/sixm | commit `ad3eeab` | `mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs` → the game's own UI for server resources: the check of a function's first bytes, the HUD notices, the words of a button prompt and of a world interaction, and the list menu's lent labels (`crates/romevi-game/src/ui/`), and the natives' recipes for prompts, interactions and the list menu (`crates/romevi-client/src/ui/mod.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **VISE** by letilav0, https://github.com/letilav0/VISE, as SixM carries it | as SixM took it | The addresses, record layouts and recipes behind the SixM files above → `crates/romevi-game/src/ui/` | MIT, Copyright (c) 2026 letilav0 |
+| **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
 | **AutumnSoftwares** | the first 29 commits of this repository, 5 to 7 December 2026 | The first version of the server, the session protocol, the script runtime and the voice crate. Parts of it still survive in other files of this repository and stay under its license until they are replaced | GPL-3.0-or-later |
 | **Sprint Indoors & Hotel Fast Travel**, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/indoors.rs`. No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
 | **vicehook** (ViceHook) by Ethan Aldrich | the SDK as published in 2026 | The layouts of the object and weapon requests (`VI_CREATE_OBJECT_ASYNC`, giving a weapon) → `crates/romevi-game/src/spawn.rs`; the weapon list and its classes → `crates/romevi-server/src/fights/weapons.rs` | MIT, Copyright (c) 2026 Ethan Aldrich |
@@ -150,9 +154,9 @@ ones the code and data taken from other projects require to be kept.
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-### MIT: VISE, gta6-hash-database, openrage, GTAVI-Native-Database
+### MIT: VISE, vise-skate, gta6-hash-database, openrage, GTAVI-Native-Database
 
-For VISE (Copyright (c) 2026 letilav0), gta6-hash-database (Copyright (c) 2026 NotHGM),
+For VISE (Copyright (c) 2026 letilav0), vise-skate (Copyright (c) 2026 xdyujx), gta6-hash-database (Copyright (c) 2026 NotHGM),
 openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (Copyright (c)
 2026 RAGEngineer & Contributors):
 

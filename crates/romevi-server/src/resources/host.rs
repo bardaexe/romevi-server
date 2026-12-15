@@ -65,6 +65,10 @@ pub(super) struct Host {
     in_world: std::collections::BTreeSet<u64>,
     /// What the server keeps of the players for the scripting API's classes (players.rs).
     pub(super) book: players::Players,
+    /// The game's own UI for resources: interactions, menus, dialogs, notices (`crate::ui`).
+    pub(super) ui: super::ui_api::Ui,
+    /// When the UI registry last ran its maintain step.
+    ui_maintained: Option<Instant>,
     /// What the resources printed, as `(resource, message)`: how the tests' scripts report what
     /// they saw.
     #[cfg(test)]
@@ -123,6 +127,8 @@ impl Host {
         storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let book = players::Players::default();
         players::install(&mut runtime, std::sync::Arc::clone(&book), world.clone());
+        let ui = super::ui_api::Ui::default();
+        super::ui_api::install(&mut runtime, std::sync::Arc::clone(&ui), world.clone());
         let mut host = Self {
             world,
             entries: Default::default(),
@@ -145,6 +151,8 @@ impl Host {
             listeners: BTreeMap::new(),
             in_world: Default::default(),
             book,
+            ui,
+            ui_maintained: None,
             #[cfg(test)]
             printed: Vec::new(),
         };
@@ -243,6 +251,22 @@ impl Host {
         (resources, index.categories.into_keys().collect())
     }
     pub fn players(&mut self, players: Vec<ScriptPlayer>) {
+        // Their menus close and their dialogs end while resources still know who they were.
+        let leaving: Vec<u64> = self
+            .players
+            .keys()
+            .filter(|id| !players.iter().any(|player| player.id == **id))
+            .copied()
+            .collect();
+        if !leaving.is_empty() {
+            {
+                let mut state = super::ui_api::lock(&self.ui);
+                for id in &leaving {
+                    state.registry.left(*id);
+                }
+            }
+            self.ui_outgoing();
+        }
         self.runtime.set_players(&players);
         let next: BTreeMap<_, _> = players.into_iter().map(|p| (p.id, p)).collect();
         for (id, gone) in self.players.iter().filter(|(id, _)| !next.contains_key(id)) {
@@ -300,6 +324,7 @@ impl Host {
             // game gets the definitions again.
             self.runtime.player_left(source);
             players::reconnected(&self.book, source);
+            super::ui_api::lock(&self.ui).registry.reconnected(source);
             if let Some(player) = self.players.get(&source).cloned() {
                 players::leaving(&mut self.runtime, &player, "reconnected");
             }
@@ -587,6 +612,48 @@ impl Host {
                         short(Some(&reason), 512)
                     );
                 }
+                // The game's own UI: what the player used, chose, answered; the registry decides
+                // whether it counts (`crate::ui`).
+                ToServer::UiUsed { id } => {
+                    self.ui_report(|registry, live, now| {
+                        registry.used(live, now, source, id);
+                    });
+                }
+                ToServer::UiMenuSelected { serial, row } => {
+                    self.ui_report(|registry, _, _| {
+                        registry.selected(source, serial, row);
+                    });
+                }
+                ToServer::UiMenuHighlighted { serial, row } => {
+                    self.ui_report(|registry, _, now| {
+                        registry.highlighted(now, source, serial, row);
+                    });
+                }
+                ToServer::UiMenuClosed { serial, reason } => {
+                    self.ui_report(|registry, _, _| {
+                        registry.game_closed(source, serial, reason);
+                    });
+                }
+                ToServer::UiDialogAnswer { id, choice } => {
+                    self.ui_report(|registry, _, _| {
+                        registry.answered(source, id, choice);
+                    });
+                }
+                ToServer::UiSupport(support) => {
+                    if support != romevi_session::ui::Support::ALL {
+                        info!(
+                            "resource",
+                            "#{source}'s game cannot show all of the game's own UI (interactions {}, menus {}, notices {}, objective {}): resources are told 'unsupported' for what it cannot",
+                            support.interactions,
+                            support.menu,
+                            support.notices,
+                            support.objective
+                        );
+                    }
+                    super::ui_api::lock(&self.ui)
+                        .registry
+                        .support(source, support);
+                }
                 // The server takes shots, vehicles', peds', pickups' and the streets' packets,
                 // explosions, projectiles, fire and the games' word on burning and hooks before
                 // the resources see them.
@@ -778,10 +845,88 @@ impl Host {
         }
     }
 
+    /// A game's UI report, checked by the registry against the world as it is now.
+    /// The players as the UI registry sees them, read again: where they are, alive, spawned,
+    /// their bucket.
+    pub(super) fn ui_refresh(&mut self) {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let mut state = super::ui_api::lock(&self.ui);
+        let book = &self.book;
+        super::ui_api::refresh(
+            &mut state,
+            &self.players,
+            |id| players::is_spawned(book, id),
+            shared.as_deref(),
+        );
+    }
+
+    fn ui_report(
+        &mut self,
+        report: impl FnOnce(&mut crate::ui::Registry, &super::ui_api::Live, Instant),
+    ) {
+        self.ui_refresh();
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let mut state = super::ui_api::lock(&self.ui);
+        let super::ui_api::UiState { registry, players } = &mut *state;
+        let live = super::ui_api::Live {
+            players,
+            world: shared,
+        };
+        report(registry, &live, Instant::now());
+    }
+
+    /// What the UI registry wants sent, sent; what resources should hear, fired.
+    fn ui_outgoing(&mut self) {
+        let (out, fired) = {
+            let mut state = super::ui_api::lock(&self.ui);
+            (state.registry.take_out(), state.registry.take_fired())
+        };
+        for (player, packet) in out {
+            if let Ok(target) = i64::try_from(player) {
+                self.send(target, &packet);
+            }
+        }
+        for fired in fired {
+            let (hook, args) = fired.hook();
+            self.runtime.fire(hook, &args);
+        }
+    }
+
+    /// The UI registry's maintain step (`crate::ui::Registry::maintain`), at most every
+    /// [`crate::ui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
+    pub fn ui_maintain(&mut self, now: Instant) {
+        if self
+            .ui_maintained
+            .is_some_and(|at| now.saturating_duration_since(at) < crate::ui::MAINTAIN_EVERY)
+        {
+            return;
+        }
+        self.ui_maintained = Some(now);
+        self.ui_refresh();
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let refused = {
+            let mut state = super::ui_api::lock(&self.ui);
+            let super::ui_api::UiState { registry, players } = &mut *state;
+            let live = super::ui_api::Live {
+                players,
+                world: shared,
+            };
+            registry.maintain(&live, now);
+            registry.take_refused()
+        };
+        if refused > 0 {
+            debug!(
+                "resource",
+                "interaction_refused: {refused} use(s) of interactions did not count (too far, too soon, not shown to the player, or gone)"
+            );
+        }
+    }
+
     pub fn outgoing(&mut self) -> Vec<WorldAction> {
         let mut drops = std::mem::take(&mut self.actions);
         // Bound local event chains as well as network event queues.
         for _ in 0..16 {
+            self.ui_outgoing();
             let events = self.runtime.drain();
             let orders = players::orders(&self.book);
             let money = self.money_changes();
@@ -1530,6 +1675,7 @@ impl Host {
     /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
     fn stopped(&self, name: &str) {
         players::stopped(&self.book, name);
+        super::ui_api::lock(&self.ui).registry.stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.resource_stopped(name);
         }

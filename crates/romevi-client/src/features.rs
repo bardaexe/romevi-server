@@ -91,6 +91,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let shown = guests() && session.in_world();
     crate::others::tick(&game, shown, &session.others());
     crate::indoors::tick(&game, session.in_world(), reading.as_ref());
+    // Resources' interactions, menus and notices.
+    crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.
     // SAFETY: as above.
     unsafe { crate::hits::tick(image, reading.as_ref(), me) };

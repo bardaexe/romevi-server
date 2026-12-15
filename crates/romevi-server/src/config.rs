@@ -510,6 +510,8 @@ mod tests {
             ("money_start_cash", "500"),
             ("money_start_bank", "2147483647"),
             ("money_from_game", "off"),
+            ("interaction_limit", "4096"),
+            ("interaction_resource_limit", "100"),
         ];
         assert_eq!(
             good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -548,6 +550,8 @@ mod tests {
             ("money_start_cash", "2147483648"),
             ("money_start_bank", "-1"),
             ("money_from_game", "sometimes"),
+            ("interaction_limit", "65537"),
+            ("interaction_resource_limit", "-1"),
         ] {
             std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
             let error = format!(

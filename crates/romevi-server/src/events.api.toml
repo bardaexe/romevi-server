@@ -153,6 +153,18 @@ args = [{ name = "bucket", type = "integer", doc = "The bucket's number." }]
 see = ["ref:hook/Bucket.OnClosed", "ref:method/Bucket:Close", "ref:setting/routing_bucket_idle_seconds"]
 
 [[event]]
+name = "romevi:dialogAnswered"
+summary = "A dialog (`Dialog.Ask`) ended for a player: with their choice, or with none."
+source = "0"
+args = [
+  { name = "dialog", type = "integer", doc = "The dialog's id." },
+  { name = "player", type = "integer" },
+  { name = "choice", type = "integer?", doc = "The choice's number, 1 the first; nil when they backed out, it timed out, was closed or replaced." },
+  { name = "left", type = "boolean", doc = "True when it ended because the player left." },
+]
+see = ["ref:function/Dialog.Ask"]
+
+[[event]]
 name = "romevi:pedDamaged"
 summary = "The server took a hit on a shared ped and lowered its health."
 source = "the player who hit it, or 0 (a ped did)"

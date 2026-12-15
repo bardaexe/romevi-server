@@ -1,0 +1,178 @@
+[[class]]
+name = "Interaction"
+kind = "class"
+sides = ["server"]
+summary = "A prompt of the game's own at a place, on an entity or on a player, that players press or hold."
+description = """
+Players near it see the game's own prompt with your words and the key they use for the game's
+"use" action (their own binding, or their pad's button). When one presses it, or holds it for
+`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server
+raises the hook only when the interaction is there, enabled and shown to that player, the
+player is spawned, alive and within `radius` + 2 m of it by the server's own place for them,
+and long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a
+use does in the hook, on the server.
+
+An interaction belongs to the resource that made it: another resource's are not in `Get` or
+`All`, and its hook hears only its own. It goes when its entity or player goes, and when its
+resource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set
+`interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m.
+A game that cannot show the game's prompts is sent none.
+"""
+see = ["ref:shape/InteractionOptions", "ref:hook/Interaction.OnUsed"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `Interaction`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new interaction at a place, on an entity or on a player."
+description = """
+On an entity or a player it follows them. Raises when the server or the resource is at its
+interaction limit, or an option is not what it should be.
+"""
+params = [
+  { name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|table", doc = "A place, or what it is on." },
+  { name = "options", type = "InteractionOptions" },
+]
+returns = [{ type = "Interaction" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's interaction with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Interaction?", doc = "Nil when there is none, or it is gone." }]
+
+[[class.function]]
+name = "All"
+summary = "Every interaction of this resource, by id."
+returns = [{ type = "Interaction[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "GetTarget"
+summary = "What it was made on: the place (a `Vector3`), or the entity or player."
+returns = [{ type = "Vector3|Vehicle|Ped|Object|Player" }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Where it is now."
+returns = [{ type = "Vector3?", doc = "Nil when it is gone, or its entity or player is not in the world." }]
+
+[[class.method]]
+name = "SetPosition"
+summary = "Moves an interaction made at a place."
+description = "Raises for one made on an entity or a player: it follows them."
+params = [{ name = "position", type = "Vector3|Vector4|table" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetLabel"
+summary = "Its words."
+returns = [{ type = "string" }]
+
+[[class.method]]
+name = "SetLabel"
+summary = "Changes its words; the games that show it follow."
+params = [{ name = "label", type = "string", doc = "1 to 60 bytes of text: no key names, no colour codes." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetHold"
+summary = "How long it is held, in milliseconds; 0 for a press."
+returns = [{ type = "integer" }]
+
+[[class.method]]
+name = "SetHold"
+summary = "Makes it a press (0) or a hold."
+params = [{ name = "hold", type = "integer", doc = "0, or 200 to 10000 milliseconds." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetRadius"
+summary = "How near a player must be, in metres."
+returns = [{ type = "number" }]
+
+[[class.method]]
+name = "SetRadius"
+summary = "Changes how near a player must be."
+params = [{ name = "radius", type = "number", doc = "0.5 to 10 metres." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "IsEnabled"
+summary = "Whether it is shown (to players without an override of their own)."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetEnabled"
+summary = "Shows it, or hides it from everyone without an override of their own."
+params = [{ name = "enabled", type = "boolean" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "SetEnabledFor"
+summary = "Shows it to one player, or hides it from them, whatever `SetEnabled` says."
+params = [
+  { name = "player", type = "Player" },
+  { name = "enabled", type = "boolean", optional = true, doc = "Nil takes the player's override off." },
+]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetVisibleTo"
+summary = "The players it is shown to, when it is shown only to some."
+returns = [{ type = "Player[]?", doc = "Nil when everyone may see it." }]
+
+[[class.method]]
+name = "SetVisibleTo"
+summary = "Shows it only to these players, or to everyone again."
+params = [{ name = "players", type = "Player|Player[]", optional = true, doc = "Nil: everyone." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "GetBucket"
+summary = "The routing bucket it is shown in, when only one."
+returns = [{ type = "integer?", doc = "Nil when it is shown in every bucket." }]
+
+[[class.method]]
+name = "SetBucket"
+summary = "Shows it only to players in one routing bucket, or in every bucket again."
+description = "An interaction on an entity or a player is shown only in their bucket in any case."
+params = [{ name = "bucket", type = "Bucket|integer", optional = true, doc = "Nil: every bucket." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes it away from every game."
+returns = [{ type = "boolean", doc = "False when it was gone already." }]
+
+[[class.hook]]
+name = "OnUsed"
+summary = "A player pressed one of this resource's interactions, or held it its time, and the server agreed."
+asks = false
+args = [
+  { name = "interaction", type = "Interaction" },
+  { name = "player", type = "Player" },
+]
+
+[[shape]]
+name = "InteractionOptions"
+summary = "What `Interaction.Create` takes about an interaction."
+fields = [
+  { name = "label", type = "string", doc = "Its words: 1 to 60 bytes of text, no key names, no colour codes." },
+  { name = "hold", type = "integer", optional = true, doc = "0 (a press) or 200 to 10000 milliseconds held. 0 if left out." },
+  { name = "radius", type = "number", optional = true, doc = "How near a player must be: 0.5 to 10 metres. 1.5 if left out." },
+  { name = "enabled", type = "boolean", optional = true, doc = "True if left out." },
+  { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
+  { name = "offset", type = "Vector3|table", optional = true, doc = "From an entity or a player: where on them it is, in metres along the world's axes." },
+  { name = "facing", type = "boolean", optional = true, doc = "False shows it without the player turned to it. True if left out: the game's own rule." },
+  { name = "onFoot", type = "boolean", optional = true, doc = "Hidden from players in a vehicle. True if left out." },
+]

@@ -29,6 +29,9 @@ mod storage;
 mod streams_tests;
 #[cfg(test)]
 mod tests;
+mod ui_api;
+#[cfg(test)]
+mod ui_tests;
 
 /// Start each resource of `names` in `root` alone, as the server starts resources, with `world`'s
 /// entity functions; tick it once and stop it (`crate::surface::start_scripts`). For each, none
@@ -469,6 +472,8 @@ fn run(mut host: host::Host, receive: mpsc::Receiver<Request>, shared: Weak<Shar
             }
             apply(&server, &mut host);
         }
+        // The game's own UI: interactions near each player, menus and dialogs that end.
+        host.ui_maintain(Instant::now());
         apply(&server, &mut host);
         drop(server);
     }

@@ -22,6 +22,7 @@ Inside the game, the server is in charge. Your resources can:
 - place and move the player, and decide when others see them;
 - run any named native of the game, with any arguments, through `player.Native`;
 - show their page over the game and take the keyboard and mouse for it;
+- show the game's own prompts, list menu and notices with their words;
 - run their in-game functions in the game.
 
 So a server can make its own session unpleasant: kill the player, cover the screen. The
@@ -90,6 +91,9 @@ Anything their game sends:
 - an in-game function's reports ([`task:OnReport`](ref:method/Task:OnReport)) and results;
 - the answer to a native (`player.Native.Await...`);
 - a key press ([`Key.OnPressed`](ref:hook/Key.OnPressed));
+- that they used an interaction or chose a menu row (the server checks that it exists, that they
+  may see it, are alive and near, and that the row was in the menu they were sent, but not why
+  they chose it);
 - what they type: a command's arguments and options;
 - a car their game proposes, and the pedestrians and traffic of their streets.
 

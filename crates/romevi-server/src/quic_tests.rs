@@ -541,7 +541,7 @@ fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
     // Another version, or more after the version, is refused.
     for (line, answer) in [
         ("FILES 16", "ERROR version"),
-        ("FILES 17 x", "ERROR bad-frame"),
+        ("FILES 18 x", "ERROR bad-frame"),
     ] {
         let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
         wire.write(line).unwrap();

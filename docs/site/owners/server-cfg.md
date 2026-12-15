@@ -254,6 +254,8 @@ set hit_rewind_ms 250
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set resource_entity_limit n`](ref:setting/resource_entity_limit) | Vehicles, peds and objects one resource may have at once, 0 to 4096 | 1024 | live |
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
+| [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
+| [`set interaction_resource_limit n`](ref:setting/interaction_resource_limit) | Interactions one resource may have at once, 0 to 65536 | 256 | live |
 
 ```cfg
 set vehicle_abandon_seconds 900

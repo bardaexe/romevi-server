@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "17",
+  "protocol": "18",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -24,19 +24,19 @@
   },
   "counts": {
     "aces": 32,
-    "classes": 36,
+    "classes": 39,
     "commands": 37,
-    "convars": 40,
-    "events": 41,
+    "convars": 42,
+    "events": 42,
     "globals": 2,
     "manifest": 8,
-    "members": 315,
+    "members": 360,
     "natives": 6829,
     "page": 3,
     "principals": 7,
-    "reasons": 13,
-    "settings": 63,
-    "shapes": 23
+    "reasons": 14,
+    "settings": 65,
+    "shapes": 31
   },
   "classes": [
     {
@@ -910,6 +910,120 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/database.api.toml"
+    },
+    {
+      "id": "ref:class/Dialog",
+      "name": "Dialog",
+      "kind": "group",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A question to one player, with up to five answers, in the game's own look.",
+      "description": "The choices are shown in the game's list menu, with the title above them and the text on a card.\nA player has one dialog at a time, and a dialog and a `Menu` share the game's list: asking\nreplaces what they had open, and opening a menu ends a dialog (its answer is nil). The answer the\ngame reports is checked against the choices the server sent.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/Dialog.Ask",
+          "name": "Ask",
+          "sides": [
+            "server"
+          ],
+          "summary": "Asks a player; the promise resolves with the number of their choice.",
+          "description": "The promise resolves with the choice's number (1 the first), or with nil when they dismissed it\n(back), it timed out, a script closed it or something else replaced it. When the player leaves,\na thread waiting on it ends quietly. When they cannot be asked now, the answer is `false` and why\ninstead of a promise.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "DialogOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise|boolean",
+              "doc": "The promise, or false when they cannot be asked now."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-spawned",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Ask a player to pick one of three answers within ten seconds",
+              "lua": "Command.Register('pick', function(player)\n    if not player then return end\n    local asked, why = Dialog.Ask(player, { text = 'Which door?', choices = { 'Left', 'Middle', 'Right' }, timeout = 10000 })\n    if not asked then return print('Not asked:', why) end\n    print(player.Name, 'chose', asked:Await())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/dialog.api.toml"
+        },
+        {
+          "id": "ref:function/Dialog.Close",
+          "name": "Close",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes a player's dialog down; its promise resolves with nil.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when they had none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a player's dialog down with a command",
+              "lua": "Command.Register('nevermind', function(player)\n    if not player then return end\n    Dialog.Close(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/dialog.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Ask a player a yes or no question and print the answer",
+          "lua": "Command.Register('ask', function(player)\n    if not player then return end\n    local asked = Dialog.Ask(player, { title = 'Garage', text = 'Paint the car red?' })\n    if asked and asked:Await() == 1 then\n        print(player.Name, 'said yes')\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/dialog.api.toml"
     },
     {
       "id": "ref:class/Discord",
@@ -2918,6 +3032,759 @@
       "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
     },
     {
+      "id": "ref:class/Interaction",
+      "name": "Interaction",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A prompt of the game's own at a place, on an entity or on a player, that players press or hold.",
+      "description": "Players near it see the game's own prompt with your words and the key they use for the game's\n\"use\" action (their own binding, or their pad's button). When one presses it, or holds it for\n`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server\nraises the hook only when the interaction is there, enabled and shown to that player, the\nplayer is spawned, alive and within `radius` + 2 m of it by the server's own place for them,\nand long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a\nuse does in the hook, on the server.\n\nAn interaction belongs to the resource that made it: another resource's are not in `Get` or\n`All`, and its hook hears only its own. It goes when its entity or player goes, and when its\nresource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set\n`interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m.\nA game that cannot show the game's prompts is sent none.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Interaction.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Interaction.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is an `Interaction`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is an interaction",
+              "lua": "local sign = Interaction.Create(Vector3(-990.0, -2695.0, 20.0), {\n    label = 'Read the sign',\n})\nprint(Interaction.Is(sign), Interaction.Is('sign'))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:function/Interaction.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new interaction at a place, on an entity or on a player.",
+          "description": "On an entity or a player it follows them. Raises when the server or the resource is at its\ninteraction limit, or an option is not what it should be.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Vector3|Vector4|Vehicle|Ped|Object|Player|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place, or what it is on."
+            },
+            {
+              "name": "options",
+              "type": "InteractionOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Interaction",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a prompt that must be held for a second at a place",
+              "lua": "local door = Interaction.Create(Vector3(-985.0, -2700.0, 20.0), {\n    label = 'Knock', hold = 1000, radius = 2.0,\n})\nprint('Made interaction', door.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:function/Interaction.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's interaction with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Interaction?",
+              "doc": "Nil when there is none, or it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the label of the interaction whose id is given",
+              "lua": "Command.Register('interaction', function(player, args)\n    local interaction = Interaction.Get(args[1])\n    if interaction then\n        print(interaction:GetLabel())\n    else\n        print('No interaction with that id')\n    end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:function/Interaction.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every interaction of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Interaction[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every interaction of this resource",
+              "lua": "Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })\n\nCommand.Register('interactions', function()\n    for _, interaction in ipairs(Interaction.All()) do\n        print(interaction.Id, interaction:GetLabel())\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Interaction:GetTarget",
+          "name": "GetTarget",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it was made on: the place (a `Vector3`), or the entity or player.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3|Vehicle|Ped|Object|Player",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print what an interaction was made on",
+              "lua": "Command.Register('prompthere', function(player)\n    if not player then return end\n    local interaction = Interaction.Create(player, { label = 'Say hello', offset = Vector3(0.0, 0.0, 1.0) })\n    print(interaction:GetTarget())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetPosition",
+          "name": "GetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Where it is now.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": "Nil when it is gone, or its entity or player is not in the world."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print where an interaction on a player is now",
+              "lua": "Command.Register('where', function(player)\n    if not player then return end\n    local interaction = Interaction.Create(player, { label = 'Say hello' })\n    print(interaction:GetPosition())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetPosition",
+          "name": "SetPosition",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves an interaction made at a place.",
+          "description": "Raises for one made on an entity or a player: it follows them.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a prompt to where the player stands",
+              "lua": "local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Browse the stall' })\n\nCommand.Register('movestall', function(player)\n    if not player then return end\n    stall:SetPosition(player:GetPosition())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetLabel",
+          "name": "GetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its words.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print an interaction's words",
+              "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {\n    label = 'Buy a coffee',\n})\nprint(counter:GetLabel())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetLabel",
+          "name": "SetLabel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes its words; the games that show it follow.",
+          "description": "",
+          "params": [
+            {
+              "name": "label",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 60 bytes of text: no key names, no colour codes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Change a prompt's words when the shop closes",
+              "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })\n\nCommand.Register('closeshop', function()\n    counter:SetLabel('Closed')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetHold",
+          "name": "GetHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "How long it is held, in milliseconds; 0 for a press.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how long a prompt is held",
+              "lua": "local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {\n    label = 'Crack the safe', hold = 3000,\n})\nprint(safe:GetHold())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetHold",
+          "name": "SetHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it a press (0) or a hold.",
+          "description": "",
+          "params": [
+            {
+              "name": "hold",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "0, or 200 to 10000 milliseconds."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a prompt a press instead of a hold",
+              "lua": "local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { label = 'Open the safe', hold = 3000 })\n\nCommand.Register('easysafe', function()\n    safe:SetHold(0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetRadius",
+          "name": "GetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "How near a player must be, in metres.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how near players must be to a prompt",
+              "lua": "local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), {\n    label = 'Look down the well', radius = 3.0,\n})\nprint(well:GetRadius())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetRadius",
+          "name": "SetRadius",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how near a player must be.",
+          "description": "",
+          "params": [
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.5 to 10 metres."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let players use a prompt from further away",
+              "lua": "local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { label = 'Look down the well' })\n\nCommand.Register('widewell', function()\n    well:SetRadius(5.0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:IsEnabled",
+          "name": "IsEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is shown (to players without an override of their own).",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a prompt is shown",
+              "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {\n    label = 'Buy a coffee', enabled = false,\n})\nprint(counter:IsEnabled())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetEnabled",
+          "name": "SetEnabled",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it, or hides it from everyone without an override of their own.",
+          "description": "",
+          "params": [
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide or show a prompt with a command",
+              "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })\n\nCommand.Register('counter', function(player, args)\n    counter:SetEnabled(args[1] == 'on')\nend, { params = { { name = 'state', choices = { 'on', 'off' } } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetEnabledFor",
+          "name": "SetEnabledFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it to one player, or hides it from them, whatever `SetEnabled` says.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "enabled",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil takes the player's override off."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a prompt from a player once they used it",
+              "lua": "local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Take a gift' })\n\nInteraction.OnUsed(function(interaction, player)\n    if interaction == gift then\n        gift:SetEnabledFor(player, false)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetVisibleTo",
+          "name": "GetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players it is shown to, when it is shown only to some.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]?",
+              "doc": "Nil when everyone may see it."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who may see a prompt",
+              "lua": "Command.Register('secret', function(player)\n    if not player then return end\n    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Search', visibleTo = player })\n    for _, who in ipairs(secret:GetVisibleTo()) do\n        print(who.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetVisibleTo",
+          "name": "SetVisibleTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to these players, or to everyone again.",
+          "description": "",
+          "params": [
+            {
+              "name": "players",
+              "type": "Player|Player[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: everyone."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a prompt only to the player who asked",
+              "lua": "local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Open your locker' })\n\nCommand.Register('mylocker', function(player)\n    if not player then return end\n    locker:SetVisibleTo(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:GetBucket",
+          "name": "GetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "The routing bucket it is shown in, when only one.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "Nil when it is shown in every bucket."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which routing bucket a prompt is shown in",
+              "lua": "local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {\n    label = 'Enter the arena', bucket = 1,\n})\nprint(prompt:GetBucket())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetBucket",
+          "name": "SetBucket",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it only to players in one routing bucket, or in every bucket again.",
+          "description": "An interaction on an entity or a player is shown only in their bucket in any case.",
+          "params": [
+            {
+              "name": "bucket",
+              "type": "Bucket|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: every bucket."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a prompt only in routing bucket 2",
+              "lua": "local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {\n    label = 'Enter the arena',\n})\nprompt:SetBucket(2)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes it away from every game.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was gone already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a prompt away after its first use",
+              "lua": "local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Claim the prize' })\n\nInteraction.OnUsed(function(interaction, player)\n    if interaction == prize then\n        player:Notify('You claimed the prize.')\n        prize:Delete()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Interaction.OnUsed",
+          "name": "OnUsed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "interaction",
+              "type": "Interaction",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player pressed one of this resource's interactions, or held it its time, and the server agreed.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player they used a prompt",
+              "lua": "Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Ring the bell' })\n\nInteraction.OnUsed(function(interaction, player)\n    print(player.Name, 'used', interaction:GetLabel())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:shape/InteractionOptions",
+        "ref:hook/Interaction.OnUsed"
+      ],
+      "examples": [
+        {
+          "title": "Sell a coffee to whoever presses the counter's prompt",
+          "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })\n\nInteraction.OnUsed(function(interaction, player)\n    if interaction == counter then\n        player:Notify('Enjoy your coffee.')\n    end\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
       "id": "ref:class/Json",
       "name": "Json",
       "kind": "group",
@@ -3226,6 +4093,630 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/key.api.toml"
+    },
+    {
+      "id": "ref:class/Menu",
+      "name": "Menu",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A list of items shown in the game's own list menu, opened for one player at a time.",
+      "description": "A menu is made once and opened for players. Its items are plain tables (`MenuItem`). A player's\ngame is sent only what a row shows: the label, the description, the price as text, the category\nand whether it is greyed. Never an item's id or `data`. The player moves through the rows with\nthe game's menu buttons. A row of a category opens the items of that category, and back\nreturns. When they choose an item, the game reports the row and the server checks it against\nthe opening it sent: `Menu.OnSelected` gets the server's own item. A price is only text: take\nmoney in the hook.\n\nA player has one menu open at a time (a `Dialog` counts as one). Opening another replaces it.\nIt closes when they press back on its first list, die, leave, go further than 5 m from where it\nhangs, or when the game's own menu, map or pause menu takes over, and when a script closes or\ndeletes it: `Menu.OnClosed` says which. While it is open, the controls that would act behind it\n(attack, aim, melee, enter a vehicle, the phone) do nothing.\n\nStyle `'list'` is the game's list menu. Style `'shop'` (the game's shop screen) is not available\nyet: `menu:Open` answers `false, 'unsupported'` for it. A player whose game cannot show the list\nmenu gets `false, 'unsupported'` too. A menu belongs to the resource that made it.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Menu.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Menu.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Menu`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is a menu",
+              "lua": "local menu = Menu.Create({\n    items = { { id = 1, label = 'Water' } },\n})\nprint(Menu.Is(menu), Menu.Is({}))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:function/Menu.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new menu; it is shown to nobody until opened.",
+          "description": "Raises when an option or an item is not what it should be.",
+          "params": [
+            {
+              "name": "options",
+              "type": "MenuOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Menu",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a menu with a category and a greyed item",
+              "lua": "local menu = Menu.Create({\n    title = 'Bakery',\n    items = {\n        { id = 'bread', label = 'Bread', price = 3, description = 'Baked this morning.' },\n        { id = 'cake', label = 'Cake', price = 12, category = 'Sweet', disabled = true },\n    },\n})\nprint('Made menu', menu.Id)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:function/Menu.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's menu with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Menu?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open the menu whose id is given",
+              "lua": "Menu.Create({ title = 'Water', items = { { id = 1, label = 'Still' }, { id = 2, label = 'Sparkling' } } })\n\nCommand.Register('openmenu', function(player, args)\n    if not player then return end\n    local menu = Menu.Get(args[1])\n    if menu then menu:Open(player) end\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:function/Menu.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every menu of this resource, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Menu[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every menu of this resource",
+              "lua": "Menu.Create({ title = 'Water', items = { { id = 1, label = 'Still' } } })\n\nCommand.Register('menus', function()\n    for _, menu in ipairs(Menu.All()) do\n        print(menu.Id)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:function/Menu.GetOpen",
+          "name": "GetOpen",
+          "sides": [
+            "server"
+          ],
+          "summary": "The menu of this resource a player has open.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Menu?",
+              "doc": "Nil when they have none open, or another resource's."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Close whatever menu of this resource a player has open",
+              "lua": "Command.Register('closemenu', function(player)\n    if not player then return end\n    local menu = Menu.GetOpen(player)\n    if menu then menu:Close(player) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Menu:GetItems",
+          "name": "GetItems",
+          "sides": [
+            "server"
+          ],
+          "summary": "Copies of its items, in order.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "MenuItem[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every item of a menu",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nfor _, item in ipairs(menu:GetItems()) do\n    print(item.id, item.label, item.price)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:SetItems",
+          "name": "SetItems",
+          "sides": [
+            "server"
+          ],
+          "summary": "Replaces every item; the players who have it open see the new rows.",
+          "description": "With no items it closes for everyone (`'script'`). Raises when an item is not what it should be.",
+          "params": [
+            {
+              "name": "items",
+              "type": "MenuItem[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "At most 256, with at most 32 categories."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Replace a menu's items with a command",
+              "lua": "local menu = Menu.Create({ title = 'Today', items = { { id = 'soup', label = 'Soup', price = 5 } } })\n\nCommand.Register('newday', function()\n    menu:SetItems({ { id = 'salad', label = 'Salad', price = 6 }, { id = 'pie', label = 'Pie', price = 4 } })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:SetItem",
+          "name": "SetItem",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes one item; the players who have it open see the change.",
+          "description": "Raises when the menu has no item with this id.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "changes",
+              "type": "MenuItemChanges",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Mark an item sold out for everyone",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('nolatte', function()\n    menu:SetItem('latte', { disabled = true, description = 'Sold out.' })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:Open",
+          "name": "Open",
+          "sides": [
+            "server"
+          ],
+          "summary": "Opens it for one player, replacing what they had open.",
+          "description": "Raises when the menu has no items. `false, 'unsupported'` for style `'shop'`, and for a player\nwhose game cannot show the list menu.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "MenuOpenOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-spawned",
+            "too-far",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open a menu where the player stands and say why when it cannot",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('coffee', function(player)\n    if not player then return end\n    local ok, why = menu:Open(player, { at = player:GetPosition(), highlight = 'latte' })\n    if not ok then print('Not opened:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:Close",
+          "name": "Close",
+          "sides": [
+            "server"
+          ],
+          "summary": "Closes it for one player, or for everyone who has it open.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was not open for them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Close a menu once an item is chosen",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nMenu.OnSelected(function(chosen, player)\n    if chosen == menu then\n        menu:Close(player)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:IsOpenFor",
+          "name": "IsOpenFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a player has it open.",
+          "description": "",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a player has a menu open",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('looking', function(player)\n    if not player then return end\n    print(menu:IsOpenFor(player))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:GetPlayers",
+          "name": "GetPlayers",
+          "sides": [
+            "server"
+          ],
+          "summary": "The players who have it open.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print who has a menu open",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('customers', function()\n    for _, player in ipairs(menu:GetPlayers()) do\n        print(player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:method/Menu:Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Closes it everywhere (`'deleted'`) and forgets it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was deleted already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Close a menu for everyone and forget it",
+              "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('closecafe', function()\n    menu:Delete()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Menu.OnSelected",
+          "name": "OnSelected",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "menu",
+              "type": "Menu",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "selection",
+              "type": "MenuSelection",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player chose an item of one of this resource's menus.",
+          "description": "`selection.item` is the server's own item as that player was shown it (with the changes\n`menu:Open` gave for them), `data` included. The menu stays open: close it, change it or leave\nit.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which item a player chose",
+              "lua": "Menu.OnSelected(function(menu, player, selection)\n    print(player.Name, 'chose', selection.item.label, 'from menu', menu.Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:hook/Menu.OnHighlighted",
+          "name": "OnHighlighted",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "menu",
+              "type": "Menu",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "selection",
+              "type": "MenuSelection",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player moved to an item of one of this resource's menus: for a preview the server shows.",
+          "description": "At most five a second per player; quicker moves are not heard.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print each item a player moves to",
+              "lua": "Menu.OnHighlighted(function(menu, player, selection)\n    print(player.Name, 'is looking at', selection.item.label)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        },
+        {
+          "id": "ref:hook/Menu.OnClosed",
+          "name": "OnClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "menu",
+              "type": "Menu",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "'back'|'script'|'replaced'|'too-far'|'died'|'left'|'busy'|'deleted'",
+              "optional": false,
+              "variadic": false,
+              "doc": "`'back'` they pressed back; `'script'` `menu:Close`; `'replaced'` another menu or a dialog was opened for them; `'too-far'` they went more than 5 m from where it hangs, or that is gone; `'died'`; `'left'` they left the server; `'busy'` the game's own menu, map or pause menu took over; `'deleted'` `menu:Delete`."
+            }
+          ],
+          "asks": false,
+          "summary": "One of this resource's menus closed for a player, and why.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print why a menu closed",
+              "lua": "Menu.OnClosed(function(menu, player, reason)\n    print('Menu', menu.Id, 'closed for', player.Name, 'because', reason)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:shape/MenuItem",
+        "ref:hook/Menu.OnSelected"
+      ],
+      "examples": [
+        {
+          "title": "Open a coffee menu with a command and answer each choice",
+          "lua": "local menu = Menu.Create({\n    title = 'Coffee',\n    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },\n})\n\nCommand.Register('coffee', function(player)\n    if not player then return end\n    menu:Open(player)\nend)\n\nMenu.OnSelected(function(chosen, player, selection)\n    player:Notify(selection.item.label .. ' ordered.')\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
     },
     {
       "id": "ref:class/Native",
@@ -7454,6 +8945,140 @@
           "see": [],
           "examples": [],
           "defined_in": "crates/romevi-script/src/api/ingamefunction.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Notify",
+          "name": "Notify",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows the player a notice of the game's own.",
+          "description": "The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help\ntip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a\nline under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the\ntitle and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text\nwithout one. At most ten a second per player: more are not shown, and the answer is\n`false, 'limit'`.",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "At most 200 bytes."
+            },
+            {
+              "name": "options",
+              "type": "NoticeOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unsupported",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Welcome every player who spawns with a card",
+              "lua": "Player.OnSpawned(function(player)\n    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/notice.api.toml"
+        },
+        {
+          "id": "ref:method/Player:ClearNotices",
+          "name": "ClearNotices",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes down the notices the player is shown, of one kind or all.",
+          "description": "",
+          "params": [
+            {
+              "name": "kind",
+              "type": "'toast'|'tip'|'card'|'big'|'banner'",
+              "optional": true,
+              "variadic": false,
+              "doc": "Every kind if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take down every notice a player is shown",
+              "lua": "Command.Register('quiet', function(player)\n    if not player then return end\n    player:ClearNotices()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/notice.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetObjective",
+          "name": "SetObjective",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets the line of the game's own that says what the player should do now; nil clears it.",
+          "description": "",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "At most 200 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell every player who spawns where to go",
+              "lua": "Player.OnSpawned(function(player)\n    player:SetObjective('Go to the airport.')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/notice.api.toml"
         },
         {
           "id": "ref:method/Player:GetProfile",
@@ -12295,6 +13920,41 @@
       "defined_in": "crates/romevi-script/src/api/database.api.toml"
     },
     {
+      "id": "ref:shape/DialogOptions",
+      "name": "DialogOptions",
+      "summary": "What `Dialog.Ask` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 60 bytes."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 200 bytes."
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "doc": "1 to 5 labels of 1 to 60 bytes. `{ 'Yes', 'No' }` if left out."
+        },
+        {
+          "name": "timeout",
+          "type": "integer",
+          "optional": true,
+          "doc": "Milliseconds until it ends with nil. None if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/dialog.api.toml"
+    },
+    {
       "id": "ref:shape/DiscordButton",
       "name": "DiscordButton",
       "summary": "A button on a player's Discord profile.",
@@ -12482,6 +14142,246 @@
       "defined_in": "crates/romevi-script/src/api/http.api.toml"
     },
     {
+      "id": "ref:shape/InteractionOptions",
+      "name": "InteractionOptions",
+      "summary": "What `Interaction.Create` takes about an interaction.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "Its words: 1 to 60 bytes of text, no key names, no colour codes."
+        },
+        {
+          "name": "hold",
+          "type": "integer",
+          "optional": true,
+          "doc": "0 (a press) or 200 to 10000 milliseconds held. 0 if left out."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": true,
+          "doc": "How near a player must be: 0.5 to 10 metres. 1.5 if left out."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": "True if left out."
+        },
+        {
+          "name": "visibleTo",
+          "type": "Player|Player[]",
+          "optional": true,
+          "doc": "Only these players see it. Everyone if left out."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "Only players in this routing bucket see it. Every bucket if left out."
+        },
+        {
+          "name": "offset",
+          "type": "Vector3|table",
+          "optional": true,
+          "doc": "From an entity or a player: where on them it is, in metres along the world's axes."
+        },
+        {
+          "name": "facing",
+          "type": "boolean",
+          "optional": true,
+          "doc": "False shows it without the player turned to it. True if left out: the game's own rule."
+        },
+        {
+          "name": "onFoot",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Hidden from players in a vehicle. True if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
+      "id": "ref:shape/MenuItem",
+      "name": "MenuItem",
+      "summary": "One item of a menu.",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string|integer",
+          "optional": false,
+          "doc": "Unique in the menu."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": "1 to 120 bytes."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 120 bytes: the row's second line."
+        },
+        {
+          "name": "price",
+          "type": "integer",
+          "optional": true,
+          "doc": "A whole number, 0 or more, shown after the currency. Only text: it takes nothing by itself."
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 60 bytes. Items with a category are shown under a row of that name that opens them."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Shown greyed, and never chosen."
+        },
+        {
+          "name": "data",
+          "type": "any",
+          "optional": true,
+          "doc": "Anything the resource wants back in the hooks. Never sent to a game."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
+      "id": "ref:shape/MenuItemChanges",
+      "name": "MenuItemChanges",
+      "summary": "What `menu:SetItem` and `perPlayer` change of an item.",
+      "description": "",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": "1 to 120 bytes."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 120 bytes."
+        },
+        {
+          "name": "price",
+          "type": "integer",
+          "optional": true,
+          "doc": "A whole number, 0 or more."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
+      "id": "ref:shape/MenuOpenOptions",
+      "name": "MenuOpenOptions",
+      "summary": "What `menu:Open` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "at",
+          "type": "Vector3|Vector4|Vehicle|Ped|Object|Player|Interaction",
+          "optional": true,
+          "doc": "Where it hangs: it closes when the player goes further than 5 m from it. Mid-screen if left out."
+        },
+        {
+          "name": "highlight",
+          "type": "string|integer",
+          "optional": true,
+          "doc": "The id of the item highlighted first."
+        },
+        {
+          "name": "perPlayer",
+          "type": "table<string|integer, MenuItemChanges>",
+          "optional": true,
+          "doc": "Changes to items by id, for this player only: their own prices, their own greyed rows."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
+      "id": "ref:shape/MenuOptions",
+      "name": "MenuOptions",
+      "summary": "What `Menu.Create` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 60 bytes. Shown above the rows."
+        },
+        {
+          "name": "style",
+          "type": "'list'|'shop'",
+          "optional": true,
+          "doc": "`'list'` if left out. `'shop'` is not available yet."
+        },
+        {
+          "name": "items",
+          "type": "MenuItem[]",
+          "optional": true,
+          "doc": "At most 256, with at most 32 categories. None if left out."
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "optional": true,
+          "doc": "What is put before a price: at most 8 bytes. `'$'` if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
+      "id": "ref:shape/MenuSelection",
+      "name": "MenuSelection",
+      "summary": "What `Menu.OnSelected` and `Menu.OnHighlighted` get.",
+      "description": "",
+      "fields": [
+        {
+          "name": "item",
+          "type": "MenuItem",
+          "optional": false,
+          "doc": "The server's item, as this player was shown it, with its `data`."
+        },
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its place in the menu's items, 1 the first."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/menu.api.toml"
+    },
+    {
       "id": "ref:shape/MoneyBalances",
       "name": "MoneyBalances",
       "summary": "What `Player.GetMoney` gives: both balances of an account.",
@@ -12538,6 +14438,35 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/NoticeOptions",
+      "name": "NoticeOptions",
+      "summary": "What `player:Notify` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "kind",
+          "type": "'toast'|'tip'|'card'|'big'|'banner'",
+          "optional": true,
+          "doc": "`'toast'` if left out."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "doc": "At most 60 bytes: for `'card'`, `'big'` and `'banner'`."
+        },
+        {
+          "name": "duration",
+          "type": "integer",
+          "optional": true,
+          "doc": "1000 to 30000 milliseconds. The kind's own if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/notice.api.toml"
     },
     {
       "id": "ref:shape/PedDeath",
@@ -13007,7 +14936,7 @@
     {
       "id": "ref:reason/limit",
       "name": "limit",
-      "summary": "A balance would pass its most, 2,147,483,647; nothing changed.",
+      "summary": "Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -13056,6 +14985,12 @@
       "id": "ref:reason/too-far",
       "name": "too-far",
       "summary": "It is too far away.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/unsupported",
+      "name": "unsupported",
+      "summary": "The player's game cannot show this part of the game's own interface.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
@@ -13262,6 +15197,50 @@
       "fields": [],
       "since": null,
       "see": [],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
+      "id": "ref:event/romevi:dialogAnswered",
+      "name": "romevi:dialogAnswered",
+      "audience": "resources",
+      "summary": "A dialog (`Dialog.Ask`) ended for a player: with their choice, or with none.",
+      "description": "",
+      "source": "0",
+      "args": [
+        {
+          "name": "dialog",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": "The dialog's id."
+        },
+        {
+          "name": "player",
+          "type": "integer",
+          "optional": false,
+          "variadic": false,
+          "doc": ""
+        },
+        {
+          "name": "choice",
+          "type": "integer?",
+          "optional": false,
+          "variadic": false,
+          "doc": "The choice's number, 1 the first; nil when they backed out, it timed out, was closed or replaced."
+        },
+        {
+          "name": "left",
+          "type": "boolean",
+          "optional": false,
+          "variadic": false,
+          "doc": "True when it ended because the player left."
+        }
+      ],
+      "fields": [],
+      "since": null,
+      "see": [
+        "ref:function/Dialog.Ask"
+      ],
       "defined_in": "crates/romevi-server/src/events.api.toml"
     },
     {
@@ -16002,6 +17981,52 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/interaction_limit",
+      "name": "interaction_limit",
+      "summary": "How many interactions (`Interaction`) the server has at once, every resource's together.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 65536",
+      "range": {
+        "min": 0.0,
+        "max": 65536.0,
+        "unit": null
+      },
+      "default": "2048",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set interaction_limit \"2048\"",
+      "see": [
+        "ref:class/Interaction"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/interaction_resource_limit",
+      "name": "interaction_resource_limit",
+      "summary": "How many interactions (`Interaction`) one resource may have at once.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 65536",
+      "range": {
+        "min": 0.0,
+        "max": 65536.0,
+        "unit": null
+      },
+      "default": "256",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set interaction_resource_limit \"256\"",
+      "see": [
+        "ref:class/Interaction"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/jewelry_stores",
       "name": "jewelry_stores",
       "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -16959,6 +18984,22 @@
       "type": "whole",
       "default": "200",
       "setting": "ref:setting/hit_rewind_ms"
+    },
+    {
+      "id": "ref:convar/interaction_limit",
+      "name": "interaction_limit",
+      "summary": "How many interactions (`Interaction`) the server has at once, every resource's together.",
+      "type": "whole",
+      "default": "2048",
+      "setting": "ref:setting/interaction_limit"
+    },
+    {
+      "id": "ref:convar/interaction_resource_limit",
+      "name": "interaction_resource_limit",
+      "summary": "How many interactions (`Interaction`) one resource may have at once.",
+      "type": "whole",
+      "default": "256",
+      "setting": "ref:setting/interaction_resource_limit"
     },
     {
       "id": "ref:convar/jewelry_stores",

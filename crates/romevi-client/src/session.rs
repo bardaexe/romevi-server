@@ -435,6 +435,7 @@ impl Session {
                     crate::peds::clear();
                     crate::objects::clear();
                     crate::streets::clear();
+                    crate::ui::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     romevi_session::features::clear();
@@ -538,6 +539,8 @@ fn turn(
     asked.extend(crate::peds::requests());
     asked.extend(crate::objects::requests());
     asked.extend(crate::streets::requests());
+    // What the player did with the game's UI for resources.
+    asked.extend(crate::ui::requests());
     if !asked.is_empty() {
         match connection.push_all(&asked) {
             Ok(_) => {}

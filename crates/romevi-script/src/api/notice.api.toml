@@ -1,0 +1,43 @@
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "Notify"
+summary = "Shows the player a notice of the game's own."
+description = """
+The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help
+tip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a
+line under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the
+title and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text
+without one. At most ten a second per player: more are not shown, and the answer is
+`false, 'limit'`.
+"""
+params = [
+  { name = "text", type = "string", doc = "At most 200 bytes." },
+  { name = "options", type = "NoticeOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported", "limit"]
+
+[[extend.method]]
+name = "ClearNotices"
+summary = "Takes down the notices the player is shown, of one kind or all."
+params = [{ name = "kind", type = "'toast'|'tip'|'card'|'big'|'banner'", optional = true, doc = "Every kind if left out." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[extend.method]]
+name = "SetObjective"
+summary = "Sets the line of the game's own that says what the player should do now; nil clears it."
+params = [{ name = "text", type = "string", optional = true, doc = "At most 200 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[shape]]
+name = "NoticeOptions"
+summary = "What `player:Notify` takes."
+fields = [
+  { name = "kind", type = "'toast'|'tip'|'card'|'big'|'banner'", optional = true, doc = "`'toast'` if left out." },
+  { name = "title", type = "string", optional = true, doc = "At most 60 bytes: for `'card'`, `'big'` and `'banner'`." },
+  { name = "duration", type = "integer", optional = true, doc = "1000 to 30000 milliseconds. The kind's own if left out." },
+]

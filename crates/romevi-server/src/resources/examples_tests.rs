@@ -58,7 +58,14 @@ fn every_example_resource_starts_without_an_error() {
     let names = names(&root);
     assert_eq!(
         names,
-        ["arena", "compound", "hud-demo", "nui-demo", "valet"],
+        [
+            "arena",
+            "coffee-shop",
+            "compound",
+            "hud-demo",
+            "nui-demo",
+            "valet"
+        ],
         "a new example is started by this test too"
     );
     let database =

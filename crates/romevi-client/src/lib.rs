@@ -34,5 +34,6 @@ pub mod settings;
 pub mod storage;
 mod streets;
 mod telemetry;
+mod ui;
 mod vehicles;
 mod world;

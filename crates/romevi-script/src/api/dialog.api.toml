@@ -1,0 +1,43 @@
+[[class]]
+name = "Dialog"
+kind = "group"
+sides = ["server"]
+summary = "A question to one player, with up to five answers, in the game's own look."
+description = """
+The choices are shown in the game's list menu, with the title above them and the text on a card.
+A player has one dialog at a time, and a dialog and a `Menu` share the game's list: asking
+replaces what they had open, and opening a menu ends a dialog (its answer is nil). The answer the
+game reports is checked against the choices the server sent.
+"""
+
+[[class.function]]
+name = "Ask"
+summary = "Asks a player; the promise resolves with the number of their choice."
+description = """
+The promise resolves with the choice's number (1 the first), or with nil when they dismissed it
+(back), it timed out, a script closed it or something else replaced it. When the player leaves,
+a thread waiting on it ends quietly. When they cannot be asked now, the answer is `false` and why
+instead of a promise.
+"""
+params = [
+  { name = "player", type = "Player" },
+  { name = "options", type = "DialogOptions" },
+]
+returns = [{ type = "Promise|boolean", doc = "The promise, or false when they cannot be asked now." }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-spawned", "unsupported"]
+
+[[class.function]]
+name = "Close"
+summary = "Takes a player's dialog down; its promise resolves with nil."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "boolean", doc = "False when they had none." }]
+
+[[shape]]
+name = "DialogOptions"
+summary = "What `Dialog.Ask` takes."
+fields = [
+  { name = "title", type = "string", optional = true, doc = "At most 60 bytes." },
+  { name = "text", type = "string", optional = true, doc = "At most 200 bytes." },
+  { name = "choices", type = "string[]", optional = true, doc = "1 to 5 labels of 1 to 60 bytes. `{ 'Yes', 'No' }` if left out." },
+  { name = "timeout", type = "integer", optional = true, doc = "Milliseconds until it ends with nil. None if left out." },
+]

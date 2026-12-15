@@ -1,0 +1,39 @@
+# Examples of the entries notice.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:method/Player:Notify"]]
+title = "Welcome every player who spawns with a card"
+lua = '''
+Player.OnSpawned(function(player)
+    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })
+end)
+'''
+
+[["ref:method/Player:ClearNotices"]]
+title = "Take down every notice a player is shown"
+lua = '''
+Command.Register('quiet', function(player)
+    if not player then return end
+    player:ClearNotices()
+end)
+'''
+
+[["ref:method/Player:SetObjective"]]
+title = "Tell every player who spawns where to go"
+lua = '''
+Player.OnSpawned(function(player)
+    player:SetObjective('Go to the airport.')
+end)
+'''

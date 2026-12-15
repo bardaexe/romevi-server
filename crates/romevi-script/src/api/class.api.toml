@@ -38,12 +38,16 @@ name = "refused"
 summary = "A handler of a hook that asks refused it."
 
 [[reason]]
+name = "unsupported"
+summary = "The player's game cannot show this part of the game's own interface."
+
+[[reason]]
 name = "invalid"
 summary = "The amount is not one: negative, or not a whole number."
 
 [[reason]]
 name = "limit"
-summary = "A balance would pass its most, 2,147,483,647; nothing changed."
+summary = "Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed."
 
 [[reason]]
 name = "not-enough"

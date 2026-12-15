@@ -12,6 +12,10 @@ A resource can draw an HTML page over each player's game: a HUD, a menu, a shop,
 is ordinary HTML, CSS and JavaScript. **Its other end is the resource's server script**: the
 server sends the page messages, and answers what the page calls.
 
+For a prompt in the world, a plain list of items, a yes-or-no question or a notice, the game's
+own UI may be all you need, with no page: see
+[Interactions, menus and notices](interactions-and-menus.md).
+
 ## The manifest
 
 ```lua

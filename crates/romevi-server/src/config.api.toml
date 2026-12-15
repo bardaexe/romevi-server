@@ -496,3 +496,15 @@ summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a r
 description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing."
 example = "off"
 see = ["ref:hook/Player.OnMoneyChanging"]
+
+[[setting]]
+name = "interaction_limit"
+summary = "How many interactions (`Interaction`) the server has at once, every resource's together."
+example = "2048"
+see = ["ref:class/Interaction"]
+
+[[setting]]
+name = "interaction_resource_limit"
+summary = "How many interactions (`Interaction`) one resource may have at once."
+example = "256"
+see = ["ref:class/Interaction"]
