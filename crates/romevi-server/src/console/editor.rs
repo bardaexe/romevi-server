@@ -6,16 +6,16 @@ use super::{Flow, Quit, builtin, command_names, execute, spec_of};
 use crate::{Shared, log};
 use nu_ansi_term::{Color as Ansi, Style};
 use reedline::{
-    Color, Completer, DescriptionMode, Emacs, ExternalPrinter, FileBackedHistory, Hinter, History,
-    IdeMenu, KeyCode, KeyModifiers, MenuBuilder, Prompt, PromptEditMode, PromptHistorySearch,
-    PromptHistorySearchStatus, Reedline, ReedlineEvent, ReedlineMenu, Signal, Span, StyledText,
-    Suggestion, default_emacs_keybindings,
+    Completer, CompletionResult, DescriptionMode, Emacs, ExternalPrinter, FileBackedHistory,
+    Hinter, History, IdeMenu, KeyCode, KeyModifiers, MenuBuilder, Prompt, PromptEditMode,
+    PromptHistorySearch, PromptHistorySearchStatus, Reedline, ReedlineEvent, ReedlineMenu, Signal,
+    Span, StyledText, Suggestion, default_emacs_keybindings,
 };
 use romevi_script::ParamKind;
 use std::{
     borrow::Cow,
     path::PathBuf,
-    sync::{Weak, atomic::Ordering},
+    sync::{Weak, atomic::Ordering, mpsc::TrySendError},
     time::{Duration, Instant},
 };
 
@@ -25,9 +25,11 @@ pub(super) fn run(shared: Weak<Shared>, history: Option<PathBuf>, quit: Quit) {
     let printer = ExternalPrinter::<String>::new(4096);
     let lines = printer.sender();
     log::capture(move |line| {
-        if let Err(full) = lines.try_send(line) {
+        if let Err(TrySendError::Full(line) | TrySendError::Disconnected(line)) =
+            lines.try_send(line)
+        {
             // The printer is behind: write it straight out rather than lose it.
-            eprintln!("{}", full.into_inner());
+            eprintln!("{line}");
         }
     });
     let mut keys = default_emacs_keybindings();
@@ -101,7 +103,7 @@ pub(super) fn run(shared: Weak<Shared>, history: Option<PathBuf>, quit: Quit) {
                     return;
                 }
             }
-            Ok(Signal::CtrlC) => {
+            Ok(Signal::CtrlC(_)) => {
                 if interrupted.is_some_and(|at| at.elapsed() < Duration::from_secs(3)) {
                     drop(server);
                     log::release_sink();
@@ -190,7 +192,13 @@ fn matches(candidate: &str, word: &str) -> bool {
 pub(super) struct Complete(pub(super) Weak<Shared>);
 
 impl Completer for Complete {
-    fn complete(&mut self, line: &str, pos: usize) -> Vec<Suggestion> {
+    fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
+        CompletionResult::fresh(self.suggestions(line, pos))
+    }
+}
+
+impl Complete {
+    fn suggestions(&self, line: &str, pos: usize) -> Vec<Suggestion> {
         let Some(shared) = self.0.upgrade() else {
             return Vec::new();
         };
@@ -589,16 +597,16 @@ impl Prompt for ConsolePrompt {
         Cow::Owned(format!("({failing}search: {}) ", search.term))
     }
 
-    fn get_prompt_color(&self) -> Color {
-        Color::AnsiValue(213)
+    fn get_prompt_color(&self) -> Ansi {
+        Ansi::Fixed(213)
     }
 
-    fn get_indicator_color(&self) -> Color {
-        Color::AnsiValue(244)
+    fn get_indicator_color(&self) -> Ansi {
+        Ansi::Fixed(244)
     }
 
-    fn get_prompt_right_color(&self) -> Color {
-        Color::AnsiValue(242)
+    fn get_prompt_right_color(&self) -> Ansi {
+        Ansi::Fixed(242)
     }
 }
 
