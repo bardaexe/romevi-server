@@ -2384,8 +2384,9 @@ Writing the documentation (phase 8) showed gaps, closed with these:
 | The class list and rules block of `tools/skills/romevi-resources/SKILL.md` | Classes | The skill for AI assistants; the rest of the skill is checked, not generated. |
 | `tools/vscode/data/api` | A copy of `docs/api` | The extension. |
 
-The portal copies `docs/api/romevi-api.json` and `docs/site` at its own build, as today, so its
-pages and its MCP always answer from the same file.
+The docs site (the `romevi-docs` repository, https://docs.romevi.net) copies
+`docs/api/romevi-api.json` and `docs/site` with its sync script and publishes them to the portal
+API, so its pages and the MCP always answer from the same file.
 
 ### 8.5 Checks that fail the build
 
@@ -2407,7 +2408,7 @@ pages and its MCP always answer from the same file.
    example starts as a resource in the test host without an error.
 5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md`, `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
    pass the same name check as examples, so an old name cannot come back in prose. Neither
-   `docs/site` nor any description in the reference (what the portal and its MCP show) names a
+   `docs/site` nor any description in the reference (what the docs site and the MCP show) names a
    file of the repository: a path under `docs/`, `tools/` or `crates/`, `README.md`, or a `.rs`
    or `.toml` file fails the check (section 9, "Complete on its own").
 6. **Nothing drifted.** Every generated file equals what would be generated now.
@@ -2418,15 +2419,16 @@ pages and its MCP always answer from the same file.
 
 ## 9. Documentation
 
-The site's pages live in `docs/site` and are served by the portal, which also generates the
+The site's pages live in `docs/site` and are served by the docs site (https://docs.romevi.net, the
+`romevi-docs` repository), which also generates the
 reference pages from `docs/api/romevi-api.json`. No page mentions another platform, and there is
 no page about moving from one. Every code block is in the new API and passes the name check
 (8.5, rule 5).
 
-**Complete on its own.** What the portal shows (the pages of `docs/site`, the reference pages and
+**Complete on its own.** What the docs site shows (the pages of `docs/site`, the reference pages and
 the MCP's answers, all made from the reference's descriptions) never sends the reader to a file of
 the repository: no `docs/...`, `README.md`, `tools/...`, `crates/...`, and no `.rs` or `.toml`
-file. A page says what is needed where it is needed, or links to another page of the portal. The
+file. A page says what is needed where it is needed, or links to another page of the site. The
 words check (8.5, rule 5) fails on a repository path in `docs/site` or in a description of the
 reference.
 

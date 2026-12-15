@@ -1,6 +1,6 @@
 # ROME VI server configuration. Every setting is a line here; the console takes the same
 # commands while the server runs. Lines starting with # are comments.
-# The full list, with every value each setting takes: https://portal.romevi.net/docs/owners/server-cfg
+# The full list, with every value each setting takes: https://docs.romevi.net/docs/owners/server-cfg
 
 # --- Identity ---------------------------------------------------------------------------
 

@@ -3,7 +3,7 @@
 //! - No tracked file names another platform. The porting material the owner kept is the
 //!   exception (the porting page, the porting guide and the porting skill), and so are the
 //!   design notes, which have to name what they replaced.
-//! - What the portal shows never sends the reader to a file of the repository: no page of the
+//! - What the docs site shows never sends the reader to a file of the repository: no page of the
 //!   site and no description in the reference names one.
 //! - Every code block of the site and of the skills is in the API as the reference has it:
 //!   Lua that compiles, whose every class, function, method, property, hook and native exists

@@ -9,9 +9,9 @@ time, and the resources it depends on first.
 It is not a translation line by line. Most of the work is moving what a client script did to
 the server, where the resource's one program runs.
 
-The portal shows the same guide under "Moving over", with every name linked to its reference
+The docs site (https://docs.romevi.net) shows the same guide under "Moving over", with every name linked to its reference
 entry. The reference itself, with every argument, result and limit, is
-[`api/romevi-api.json`](api/romevi-api.json), the portal's reference pages, and the ROME VI docs
+[`api/romevi-api.json`](api/romevi-api.json), the docs site's reference pages, and the ROME VI docs
 MCP server (`https://api.romevi.net/mcp`).
 
 ## What changes
