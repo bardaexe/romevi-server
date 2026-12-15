@@ -15733,7 +15733,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "off",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15750,7 +15750,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15767,7 +15767,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15784,7 +15784,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15801,7 +15801,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15818,7 +15818,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15835,7 +15835,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15852,7 +15852,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15869,7 +15869,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15937,7 +15937,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15954,7 +15954,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -15971,7 +15971,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16009,7 +16009,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16060,7 +16060,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16077,7 +16077,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "off",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16094,7 +16094,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16128,7 +16128,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16213,7 +16213,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16230,7 +16230,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16349,7 +16349,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "off",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16442,7 +16442,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16483,7 +16483,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16703,7 +16703,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16811,7 +16811,7 @@
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": null,
+      "default": "off",
       "live": true,
       "console": "set",
       "convar": true,
@@ -16861,7 +16861,7 @@
       "name": "activities",
       "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
       "type": "switch",
-      "default": null,
+      "default": "off",
       "setting": "ref:setting/activities"
     },
     {
@@ -16869,7 +16869,7 @@
       "name": "atms",
       "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/atms"
     },
     {
@@ -16877,7 +16877,7 @@
       "name": "banks",
       "summary": "Bank branches in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/banks"
     },
     {
@@ -16885,7 +16885,7 @@
       "name": "barbers",
       "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/barbers"
     },
     {
@@ -16893,7 +16893,7 @@
       "name": "bars",
       "summary": "Bars in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/bars"
     },
     {
@@ -16901,7 +16901,7 @@
       "name": "car_washes",
       "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/car_washes"
     },
     {
@@ -16909,7 +16909,7 @@
       "name": "clothing_shops",
       "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/clothing_shops"
     },
     {
@@ -16917,7 +16917,7 @@
       "name": "clubs",
       "summary": "Nightclubs and strip clubs, as places to go (not the clubs' missions) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/clubs"
     },
     {
@@ -16925,7 +16925,7 @@
       "name": "convenience_stores",
       "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/convenience_stores"
     },
     {
@@ -16933,7 +16933,7 @@
       "name": "garages",
       "summary": "Garages in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/garages"
     },
     {
@@ -16941,7 +16941,7 @@
       "name": "gas_stations",
       "summary": "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/gas_stations"
     },
     {
@@ -16949,7 +16949,7 @@
       "name": "gun_shops",
       "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/gun_shops"
     },
     {
@@ -16965,7 +16965,7 @@
       "name": "jewelry_stores",
       "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/jewelry_stores"
     },
     {
@@ -16973,7 +16973,7 @@
       "name": "liquor_stores",
       "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/liquor_stores"
     },
     {
@@ -16981,7 +16981,7 @@
       "name": "map_idle_entry",
       "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
       "type": "switch",
-      "default": null,
+      "default": "off",
       "setting": "ref:setting/map_idle_entry"
     },
     {
@@ -16989,7 +16989,7 @@
       "name": "map_revealed",
       "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/map_revealed"
     },
     {
@@ -16997,7 +16997,7 @@
       "name": "mod_shops",
       "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/mod_shops"
     },
     {
@@ -17029,7 +17029,7 @@
       "name": "pawn_shops",
       "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/pawn_shops"
     },
     {
@@ -17037,7 +17037,7 @@
       "name": "pay_and_spray",
       "summary": "Pay 'n' Spray (respray and repair) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/pay_and_spray"
     },
     {
@@ -17069,7 +17069,7 @@
       "name": "real_estate",
       "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
       "type": "switch",
-      "default": null,
+      "default": "off",
       "setting": "ref:setting/real_estate"
     },
     {
@@ -17093,7 +17093,7 @@
       "name": "restaurants",
       "summary": "Restaurants and food trucks in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/restaurants"
     },
     {
@@ -17109,7 +17109,7 @@
       "name": "safehouses",
       "summary": "Safehouses in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/safehouses"
     },
     {
@@ -17149,7 +17149,7 @@
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
       "type": "switch",
-      "default": null,
+      "default": "on",
       "setting": "ref:setting/tattoo_shops"
     },
     {
@@ -17173,7 +17173,7 @@
       "name": "world_events",
       "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
       "type": "switch",
-      "default": null,
+      "default": "off",
       "setting": "ref:setting/world_events"
     }
   ],
