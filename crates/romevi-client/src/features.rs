@@ -110,8 +110,19 @@ fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread.
     match unsafe { story::tick(image, verified, owner, &mut state.isolation, Instant::now()) } {
         Ok(pass) => {
-            if pass.ended > 0 {
-                tracing::debug!("free roam: ended {} game script threads", pass.ended);
+            for hash in &pass.asked {
+                tracing::info!("free roam: script {hash:08X} asked to exit");
+            }
+            for hash in &pass.left {
+                tracing::info!("free roam: script {hash:08X} left when asked");
+            }
+            for hash in &pass.ended {
+                tracing::warn!("free roam: script {hash:08X} did not leave when asked; ended");
+            }
+            for hash in &pass.unasked {
+                tracing::warn!(
+                    "free roam: script {hash:08X} could not be asked to exit; ended at once"
+                );
             }
             if pass.isolated != state.isolated {
                 state.isolated = pass.isolated;

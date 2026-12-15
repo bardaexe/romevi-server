@@ -1,32 +1,47 @@
 //! Free roam: the game's own story never runs while the player is online.
 //!
 //! A fresh online save starts the game's story (its prologue). Once the player is in control in
-//! the world, the framework ends every game script thread but its own, every frame, so missions,
-//! cutscenes and their scripts stop and stay stopped. This is what the previous framework's
-//! `story_isolation` did (recovered from the protocol 10 client, see `docs/framework/GAME.md`):
+//! the world, the framework asks every mission and other story script to leave, the way the
+//! game's own script launcher does, and ends the ones that do not. It keeps the story's own
+//! script, `story000` ([`STORY_HASH`]): that script runs the pause menu and the map, which do not
+//! open without it. From then on the game may start no other script by name
+//! ([`start_allowed`], used by `hooks::starts`).
 //!
 //! 1. **Ready:** the player is really in control: the game's own position for the player (native
 //!    91) is within [`READY_DISTANCE`] of the pose in memory, natives 78 and 80 (for the player
 //!    index native 39 gives) say yes, natives 79 and 90 say no.
-//! 2. **Settled:** ready for [`SETTLE`] without a break. From then on it stays settled.
-//! 3. **Sweep**, every frame once settled: end each other thread that is running or waiting
-//!    (state 1 or 2), and check the framework's thread survived each one.
-//! 4. **Isolated:** [`CLEAN_PASSES`] sweeps in a row found nothing left to end. Any thread that
-//!    starts later is ended by the next sweep and the story is not isolated until it is clean again.
+//! 2. **Settled:** ready for [`SETTLE`] without a break. From then on it stays settled, and
+//!    [`begun`] is true.
+//! 3. **Plan**, every frame once settled, over the threads that are alive (state 1 or 2):
+//!    - **keep** `story000`, the framework's own thread and every animation script thread (the
+//!      other kind, [`script::Kind::Animation`]); they are never touched;
+//!    - **ask** each other script thread to exit (`_REQUEST_THREAD_EXIT`), once per thread;
+//!    - **end** (`TERMINATE_THREAD`) a thread still alive [`GRACE`] after it was asked, and check
+//!      the framework's thread survived it.
+//! 4. **Isolated:** [`CLEAN_PASSES`] plans in a row found no script thread alive but `story000`
+//!    and the framework's. A script that starts later anyway is asked to leave in turn, and the
+//!    story is not isolated until it is gone.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::image::Image;
 use crate::natives::{self, Verified};
 use crate::player::Pose;
-use crate::script::{self, OWNED_PRIORITY};
+use crate::script::{self, Kind, OWNED_PRIORITY};
 
 /// How long the player must have been in control before the story is ended.
 pub const SETTLE: Duration = Duration::from_secs(2);
 /// How far the game's idea of the player's position may be from the pose in memory.
 pub const READY_DISTANCE: f32 = 50.0;
-/// Sweeps in a row that end nothing before the story counts as isolated.
+/// Plans in a row that find no script to ask or end before the story counts as isolated.
 pub const CLEAN_PASSES: u8 = 2;
+/// How long a script asked to exit has to leave before it is ended.
+pub const GRACE: Duration = Duration::from_secs(10);
+/// The game's story script, `story000`. It runs the pause menu and the map (it alone imports
+/// their script library), so it is never asked to exit or ended. The framework's own thread is a
+/// copy of it.
+pub const STORY_HASH: u32 = script::HOST_SCRIPT_HASH;
 
 /// The local player's index (fits a byte).
 pub const PLAYER_INDEX: usize = 39;
@@ -55,6 +70,22 @@ pub const REQUIRED: [usize; 7] = [
 /// Thread states that are alive: running and waiting.
 const ALIVE: [u32; 2] = [1, 2];
 
+/// Set once free roam has begun asking the story to leave; from then on only [`STORY_HASH`] may
+/// start ([`start_allowed`]). Never cleared: the game's story does not come back in a session.
+static BEGUN: AtomicBool = AtomicBool::new(false);
+
+/// Whether free roam has begun asking the story to leave.
+pub fn begun() -> bool {
+    BEGUN.load(Ordering::Acquire)
+}
+
+/// Whether the game may start the script `hash` by name: everything before free roam has
+/// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
+/// copy of it).
+pub fn start_allowed(hash: u32, begun: bool) -> bool {
+    !begun || hash == STORY_HASH
+}
+
 /// What the readiness natives answered, in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Readiness {
@@ -82,19 +113,66 @@ impl Readiness {
     }
 }
 
-/// Where free roam is: waiting for the player, settling, or sweeping.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// One script thread: its id and the hash of its script.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Script {
+    pub id: u32,
+    pub hash: u32,
+}
+
+/// A script asked to exit, and when.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Asked {
+    script: Script,
+    at: Instant,
+    /// Ended after [`GRACE`]: it did not leave when asked.
+    ended: bool,
+}
+
+/// What to do with the live threads this frame.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Plan {
+    /// Kept as they are: `story000` and the animation scripts (thread ids).
+    pub keep: Vec<u32>,
+    /// To ask to exit: not asked before.
+    pub ask: Vec<Script>,
+    /// To end: asked [`GRACE`] ago or longer and still alive.
+    pub end: Vec<Script>,
+    /// Of `end`, the ones ended for the first time (for the log).
+    pub late: Vec<Script>,
+    /// Asked earlier, still within [`GRACE`].
+    pub waiting: usize,
+    /// Asked earlier and gone now: they left as asked.
+    pub left: Vec<Script>,
+}
+
+impl Plan {
+    /// Whether no script but `story000` and the framework's is alive.
+    pub fn clean(&self) -> bool {
+        self.ask.is_empty() && self.end.is_empty() && self.waiting == 0
+    }
+}
+
+/// Where free roam is: waiting for the player, settling, or keeping the story out.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Isolation {
     ready_since: Option<Instant>,
     settled: bool,
     clean: u8,
+    asked: Vec<Asked>,
 }
 
 /// What one frame did.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pass {
-    /// Threads ended this frame.
-    pub ended: u32,
+    /// Scripts asked to exit this frame (their hashes).
+    pub asked: Vec<u32>,
+    /// Scripts that left after they were asked.
+    pub left: Vec<u32>,
+    /// Scripts ended this frame because they did not leave within [`GRACE`] of being asked.
+    pub ended: Vec<u32>,
+    /// Scripts ended at once because the game would not take the exit request.
+    pub unasked: Vec<u32>,
     /// Whether the story is isolated after this frame.
     pub isolated: bool,
 }
@@ -105,20 +183,21 @@ impl Isolation {
             ready_since: None,
             settled: false,
             clean: 0,
+            asked: Vec::new(),
         }
     }
 
-    /// Whether sweeping has begun: the player was ready for [`SETTLE`].
+    /// Whether free roam has begun: the player was ready for [`SETTLE`].
     pub fn settled(&self) -> bool {
         self.settled
     }
 
-    /// Whether the last [`CLEAN_PASSES`] sweeps ended nothing.
+    /// Whether the last [`CLEAN_PASSES`] plans found nothing to ask, wait for or end.
     pub fn isolated(&self) -> bool {
         self.clean >= CLEAN_PASSES
     }
 
-    /// Note this frame's readiness; true when the sweep should run.
+    /// Note this frame's readiness; true when the story should be kept out.
     pub fn settle(&mut self, ready: bool, now: Instant) -> bool {
         if self.settled {
             return true;
@@ -134,27 +213,62 @@ impl Isolation {
         self.settled
     }
 
-    /// Count a sweep that ended `ended` threads.
-    pub fn swept(&mut self, ended: u32) -> Pass {
-        self.clean = if ended == 0 {
+    /// Decide what to do with `threads` this frame, and remember what is asked. `owner` is the
+    /// framework's thread.
+    pub fn plan(&mut self, threads: &[script::Thread], owner: u32, now: Instant) -> Plan {
+        let live: Vec<&script::Thread> = threads
+            .iter()
+            .filter(|t| t.id != 0 && t.id != owner && ALIVE.contains(&t.state))
+            .collect();
+        let alive = |s: &Script| live.iter().any(|t| t.id == s.id && t.hash == s.hash);
+        let mut plan = Plan::default();
+        self.asked.retain(|a| {
+            let still = alive(&a.script);
+            if !still && !a.ended {
+                plan.left.push(a.script);
+            }
+            still
+        });
+        for thread in live.iter().copied() {
+            if thread.kind == Kind::Animation || thread.hash == STORY_HASH {
+                plan.keep.push(thread.id);
+                continue;
+            }
+            let script = Script {
+                id: thread.id,
+                hash: thread.hash,
+            };
+            match self.asked.iter_mut().find(|a| a.script == script) {
+                None => {
+                    self.asked.push(Asked {
+                        script,
+                        at: now,
+                        ended: false,
+                    });
+                    plan.ask.push(script);
+                }
+                Some(asked) if now.saturating_duration_since(asked.at) >= GRACE => {
+                    if !asked.ended {
+                        asked.ended = true;
+                        plan.late.push(script);
+                    }
+                    plan.end.push(script);
+                }
+                Some(_) => plan.waiting += 1,
+            }
+        }
+        plan
+    }
+
+    /// Count a plan: clean when it found no script to ask, wait for or end.
+    pub fn swept(&mut self, plan: &Plan) -> bool {
+        self.clean = if plan.clean() {
             self.clean.saturating_add(1).min(CLEAN_PASSES)
         } else {
             0
         };
-        Pass {
-            ended,
-            isolated: self.isolated(),
-        }
+        self.isolated()
     }
-}
-
-/// Which threads to end: every live one but the framework's.
-pub fn doomed(threads: &[script::Thread], owner: u32) -> Vec<u32> {
-    threads
-        .iter()
-        .filter(|t| t.id != 0 && t.id != owner && ALIVE.contains(&t.state))
-        .map(|t| t.id)
-        .collect()
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -191,7 +305,8 @@ pub unsafe fn readiness(image: &Image) -> Readiness {
     }
 }
 
-/// One frame of free roam: wait for the player, then end every other script thread.
+/// One frame of free roam: wait for the player, then ask the story's scripts to leave and end
+/// the ones that stay.
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick` of thread `owner`), on the game's main
@@ -216,11 +331,27 @@ pub unsafe fn tick(
     if !isolation.settle(ready, now) {
         return Ok(Pass::default());
     }
-    let mut ended = 0;
-    for id in doomed(&script::threads(image), owner) {
+    BEGUN.store(true, Ordering::Release);
+    let plan = isolation.plan(&script::threads(image), owner, now);
+    let mut pass = Pass {
+        left: plan.left.iter().map(|s| s.hash).collect(),
+        ended: plan.late.iter().map(|s| s.hash).collect(),
+        ..Pass::default()
+    };
+    let mut end = plan.end.clone();
+    for script in &plan.ask {
+        // SAFETY: the caller's promise; the request takes a thread id.
+        if unsafe { script::request_exit(image, script.id) }.is_ok() {
+            pass.asked.push(script.hash);
+        } else {
+            // The game would not take the request: end it now, as before there was one.
+            pass.unasked.push(script.hash);
+            end.push(*script);
+        }
+    }
+    for script in end {
         // SAFETY: the caller's promise; TERMINATE_THREAD takes a thread id.
-        unsafe { natives::call(image, natives::TERMINATE_THREAD, &[u64::from(id)]) };
-        ended += 1;
+        unsafe { natives::call(image, natives::TERMINATE_THREAD, &[u64::from(script.id)]) };
         let ours = unsafe { script::lookup(image, owner) }.is_some_and(|t| {
             t.hash == script::HOST_SCRIPT_HASH
                 && t.state == script::OWNED_STATE
@@ -231,23 +362,44 @@ pub unsafe fn tick(
             return Err(Error::Lost);
         }
     }
-    Ok(isolation.swept(ended))
+    pass.isolated = isolation.swept(&plan);
+    Ok(pass)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn thread(id: u32, state: u32) -> script::Thread {
+    const MISSION: u32 = 0x72E7_3A29;
+    const SHOP: u32 = 0x9866_AF61;
+    const ANIMATION: u32 = 0xB407_AF85;
+    const OWNER: u32 = 3;
+
+    fn thread(id: u32, hash: u32, state: u32, kind: Kind) -> script::Thread {
         script::Thread {
             address: 0x1000 + u64::from(id),
+            kind,
             id,
-            hash: 7,
+            hash,
             state,
             priority: 0,
             stack: 0,
             context: 1,
         }
+    }
+
+    fn mission(id: u32) -> script::Thread {
+        thread(id, MISSION, 2, Kind::Program)
+    }
+
+    /// The prologue: the game's `story000`, the framework's copy, a mission, an animation script.
+    fn prologue() -> Vec<script::Thread> {
+        vec![
+            thread(1, STORY_HASH, 2, Kind::Program),
+            thread(OWNER, STORY_HASH, 1, Kind::Program),
+            mission(5),
+            thread(9, ANIMATION, 2, Kind::Animation),
+        ]
     }
 
     fn ready() -> Readiness {
@@ -302,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn sweeps_only_after_settling_and_then_for_good() {
+    fn begins_only_after_settling_and_then_for_good() {
         let start = Instant::now();
         let mut isolation = Isolation::default();
         assert!(!isolation.settle(true, start));
@@ -317,33 +469,128 @@ mod tests {
     }
 
     #[test]
-    fn isolated_after_two_clean_sweeps_and_not_after_a_story_thread_returns() {
+    fn keeps_the_story_script_the_owner_and_the_animation_scripts() {
+        let now = Instant::now();
         let mut isolation = Isolation::default();
-        assert_eq!(
-            isolation.swept(14),
-            Pass {
-                ended: 14,
-                isolated: false
-            }
-        );
-        assert!(!isolation.swept(0).isolated);
-        assert!(isolation.swept(0).isolated);
-        assert!(isolation.swept(0).isolated);
-        assert!(!isolation.swept(1).isolated, "a mission script came back");
-        assert!(!isolation.swept(0).isolated);
-        assert!(isolation.swept(0).isolated);
+        let threads = [
+            thread(1, STORY_HASH, 2, Kind::Program),
+            thread(2, STORY_HASH, 1, Kind::Program), // a story000 in the other live state
+            thread(OWNER, STORY_HASH, 1, Kind::Program),
+            thread(9, ANIMATION, 2, Kind::Animation),
+            thread(10, MISSION, 1, Kind::Animation), // the kind decides, not the hash
+        ];
+        // Over and over, well past the grace time: never asked, never ended.
+        for seconds in [0, 5, 11, 60, 600] {
+            let plan = isolation.plan(&threads, OWNER, now + Duration::from_secs(seconds));
+            assert_eq!(plan.keep, vec![1, 2, 9, 10]);
+            assert!(plan.ask.is_empty() && plan.end.is_empty(), "{plan:?}");
+            assert!(plan.clean());
+        }
     }
 
     #[test]
-    fn ends_every_live_thread_but_the_framework() {
+    fn a_mission_is_asked_once_and_ended_after_the_grace_time() {
+        let now = Instant::now();
+        let mut isolation = Isolation::default();
+        let five = Script {
+            id: 5,
+            hash: MISSION,
+        };
+        let plan = isolation.plan(&prologue(), OWNER, now);
+        assert_eq!(plan.ask, vec![five]);
+        assert!(plan.end.is_empty());
+        // Not asked again on the next passes, and not ended within the grace time.
+        for at in [Duration::from_millis(16), Duration::from_millis(9_999)] {
+            let plan = isolation.plan(&prologue(), OWNER, now + at);
+            assert!(plan.ask.is_empty() && plan.end.is_empty(), "{plan:?}");
+            assert_eq!(plan.waiting, 1);
+            assert!(!plan.clean());
+        }
+        // Still there after the grace time: ended, and logged the first time only.
+        let plan = isolation.plan(&prologue(), OWNER, now + GRACE);
+        assert_eq!((plan.end.clone(), plan.late), (vec![five], vec![five]));
+        let plan = isolation.plan(&prologue(), OWNER, now + GRACE + Duration::from_millis(16));
+        assert_eq!((plan.end, plan.late), (vec![five], vec![]));
+        // Gone once ended: not reported as having left.
+        let gone = [prologue()[0], prologue()[1]];
+        let plan = isolation.plan(&gone, OWNER, now + GRACE + Duration::from_secs(1));
+        assert!(plan.left.is_empty() && plan.clean(), "{plan:?}");
+    }
+
+    #[test]
+    fn a_mission_that_leaves_when_asked_is_not_ended() {
+        let now = Instant::now();
+        let mut isolation = Isolation::default();
+        isolation.plan(&prologue(), OWNER, now);
+        let gone = [prologue()[0], prologue()[1], prologue()[3]];
+        let plan = isolation.plan(&gone, OWNER, now + Duration::from_secs(2));
+        assert_eq!(
+            plan.left,
+            vec![Script {
+                id: 5,
+                hash: MISSION
+            }]
+        );
+        assert!(plan.clean());
+        // The same mission started again later (a new thread id) is asked again.
+        let again = [prologue()[0], mission(14)];
+        let plan = isolation.plan(&again, OWNER, now + Duration::from_secs(30));
+        assert_eq!(
+            plan.ask,
+            vec![Script {
+                id: 14,
+                hash: MISSION
+            }]
+        );
+        assert!(plan.left.is_empty());
+    }
+
+    #[test]
+    fn dead_and_idless_threads_are_left_alone() {
+        let mut isolation = Isolation::default();
         let threads = [
-            thread(1, 2),
-            thread(5, 1),
-            thread(9, 2),
-            thread(11, 0), // not running
-            thread(12, 3), // killed already
-            thread(0, 2),  // no id
+            thread(11, SHOP, 0, Kind::Program), // not running
+            thread(12, SHOP, 3, Kind::Program), // ended already
+            thread(0, SHOP, 2, Kind::Program),  // no id
+            thread(13, SHOP, 2, Kind::Program),
         ];
-        assert_eq!(doomed(&threads, 9), vec![1, 5]);
+        let plan = isolation.plan(&threads, OWNER, Instant::now());
+        assert_eq!(plan.ask, vec![Script { id: 13, hash: SHOP }]);
+        assert!(plan.keep.is_empty());
+    }
+
+    #[test]
+    fn isolated_after_two_clean_plans_tolerating_the_story_script() {
+        let now = Instant::now();
+        let mut isolation = Isolation::default();
+        let pass = |isolation: &mut Isolation, threads: &[script::Thread], s: u64| {
+            let plan = isolation.plan(threads, OWNER, now + Duration::from_secs(s));
+            isolation.swept(&plan)
+        };
+        assert!(
+            !pass(&mut isolation, &prologue(), 0),
+            "the mission is asked"
+        );
+        let only_story = [prologue()[0], prologue()[1], prologue()[3]];
+        assert!(!pass(&mut isolation, &only_story, 1));
+        assert!(pass(&mut isolation, &only_story, 2));
+        assert!(pass(&mut isolation, &only_story, 3));
+        // A mission that slips in anyway makes it not isolated until it is gone again.
+        let back = [prologue()[0], prologue()[1], mission(20)];
+        assert!(!pass(&mut isolation, &back, 4), "asked");
+        assert!(!pass(&mut isolation, &back, 5), "waiting");
+        assert!(!pass(&mut isolation, &only_story, 6));
+        assert!(pass(&mut isolation, &only_story, 7));
+    }
+
+    #[test]
+    fn only_the_story_script_starts_once_free_roam_has_begun() {
+        for hash in [STORY_HASH, MISSION, SHOP, ANIMATION, 0] {
+            assert!(start_allowed(hash, false), "{hash:08X} before");
+        }
+        assert!(start_allowed(STORY_HASH, true));
+        for hash in [MISSION, SHOP, ANIMATION, 0] {
+            assert!(!start_allowed(hash, true), "{hash:08X} after");
+        }
     }
 }

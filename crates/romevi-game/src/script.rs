@@ -21,9 +21,11 @@ const SCRIPT_FACTORY: u64 = 0x29D_E990;
 const THREAD_TABLE_SIZE: u64 = 0x98C_1840;
 const THREAD_TABLE: u64 = 0x98C_1848;
 const MAX_TABLE: u32 = 0x1000;
-/// Every script thread starts with this vtable.
+/// Every script thread of a game script program (the story, its missions, the framework's own)
+/// starts with this vtable: [`Kind::Program`].
 const THREAD_VTABLE: u64 = 0x630_8290;
-/// The other kind of script thread the game runs (most of the 30 running in the prologue).
+/// The other kind of script thread the game runs (most of the 30 running in the prologue): the
+/// per-entity animation scripts, [`Kind::Animation`].
 const THREAD_VTABLE_2: u64 = 0x655_EFE0;
 /// Game functions: thread id -> thread, current thread id, enter and leave a thread's scope.
 const LOOKUP_THREAD: u64 = 0x4F6_1F30;
@@ -57,10 +59,20 @@ mod field {
     pub const SPAN: usize = 0x350;
 }
 
+/// Which of the game's two kinds of script thread a thread is (by its vtable).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A thread of a script program: the story, a mission, a shop, the framework's own.
+    Program,
+    /// A per-entity animation script: no part of the story.
+    Animation,
+}
+
 /// What the game reports about one script thread.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Thread {
     pub address: u64,
+    pub kind: Kind,
     pub id: u32,
     pub hash: u32,
     pub state: u32,
@@ -96,12 +108,14 @@ pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
     }
     let u32_at = |at: usize| u32::from_le_bytes(block[at..at + 4].try_into().expect("4 bytes"));
     let u64_at = |at: usize| u64::from_le_bytes(block[at..at + 8].try_into().expect("8 bytes"));
-    let vtable = u64_at(0);
-    if vtable != image_base + THREAD_VTABLE && vtable != image_base + THREAD_VTABLE_2 {
-        return None;
-    }
+    let kind = match u64_at(0).checked_sub(image_base) {
+        Some(THREAD_VTABLE) => Kind::Program,
+        Some(THREAD_VTABLE_2) => Kind::Animation,
+        _ => return None,
+    };
     Some(Thread {
         address,
+        kind,
         id: u32_at(field::ID),
         hash: u32_at(field::HASH),
         state: u32::from(block[field::STATE]),
@@ -211,6 +225,32 @@ pub unsafe fn lookup(image: &Image, id: u32) -> Option<Thread> {
         unsafe { std::mem::transmute(image.at(LOOKUP_THREAD) as usize) };
     let address = unsafe { lookup(id) };
     thread_at(image, address).filter(|t| t.id == id)
+}
+
+/// `_REQUEST_THREAD_EXIT(thread id)`: its id and handler. It only sets the thread's exit request
+/// (thread `+0x3A8 = 3`, through the worker at `+0x44815E0`), which the game's scripts poll with
+/// `IS_THREAD_EXIT_REQUESTED`: the game's own way to ask a script to leave and clean up.
+pub const REQUEST_EXIT: natives::Native = natives::Native {
+    id: 0xA852_9B93_821B_9BCE,
+    offset: 0x446_1290,
+};
+
+/// Ask thread `id` to exit, the game's way ([`REQUEST_EXIT`]): the thread ends itself when its
+/// script next looks.
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+pub unsafe fn request_exit(image: &Image, id: u32) -> Result<(), natives::Refused> {
+    // SAFETY: the caller's promise; the native takes one cell, a thread id, and no address.
+    unsafe {
+        natives::invoke_cells(
+            image,
+            REQUEST_EXIT.id,
+            REQUEST_EXIT.offset,
+            &[u64::from(id)],
+        )
+    }
+    .map(|_| ())
 }
 
 /// The id of the thread whose scope the game is in.
@@ -361,6 +401,7 @@ mod tests {
             t,
             Thread {
                 address: 0x5000_0000,
+                kind: Kind::Program,
                 id: 42,
                 hash: HOST_SCRIPT_HASH,
                 state: 2,
@@ -375,7 +416,8 @@ mod tests {
     fn decodes_the_other_kind_of_script_thread() {
         let mut b = block(0x1_4000_0000);
         b[..8].copy_from_slice(&(0x1_4000_0000 + THREAD_VTABLE_2).to_le_bytes());
-        assert_eq!(decode(0x1_4000_0000, 0x5000_0000, &b).unwrap().id, 42);
+        let t = decode(0x1_4000_0000, 0x5000_0000, &b).unwrap();
+        assert_eq!((t.id, t.kind), (42, Kind::Animation));
     }
 
     #[test]
