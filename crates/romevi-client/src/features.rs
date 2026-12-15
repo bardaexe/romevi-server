@@ -124,6 +124,12 @@ fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
                     "free roam: script {hash:08X} could not be asked to exit; ended at once"
                 );
             }
+            for hash in romevi_game::hooks::starts::refused() {
+                tracing::info!(
+                    "free roam: start of script {hash:08X} refused ({} refused so far)",
+                    romevi_game::hooks::starts::refused_count()
+                );
+            }
             if pass.isolated != state.isolated {
                 state.isolated = pass.isolated;
                 if pass.isolated {

@@ -246,6 +246,11 @@ native; the server sees the player leave with that reason.
 `GET_CLOSEST_VEHICLE` is safe to call: the game's own version of it faults near a vehicle without
 seats, and ROME VI repairs that in the game.
 
+[`START_NEW_SCRIPT_WITH_NAME_HASH`](ref:native/START_NEW_SCRIPT_WITH_NAME_HASH) starts nothing
+once the player's game has reached free roam, which on a server it has by the time a resource
+calls it: it answers 0, no thread. ROME VI refuses the game's script starts there so that the
+game's story, its missions and their scripts stay out of the server's world.
+
 Which natives can reach outside the game (files, network) has not been reviewed one by one.
 
 ## Drawing on screen

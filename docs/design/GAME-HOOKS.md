@@ -1,9 +1,10 @@
 # Game hooks: damage, explosions, projectiles, fire
 
 What the game executable does when something is hurt, explodes, is launched or burns, where the
-framework hooks it, and what is proven so far. Code: `crates/romevi-game/src/hooks/` (addresses
-in `sites.rs`, decoding in `decode.rs`, the policy in `policy.rs`) and
-`crates/romevi-client/src/hits.rs` (the fight's use of them).
+framework hooks it, and what is proven so far. One more hook lives beside them, free roam's
+refusal of later script starts (`hooks/starts.rs`, section 6). Code:
+`crates/romevi-game/src/hooks/` (addresses in `sites.rs`, decoding in `decode.rs`, the policy in
+`policy.rs`) and `crates/romevi-client/src/hits.rs` (the fight's use of them).
 
 Build: `game_scarlett_master.exe`, Xbox Series build 1.0.2.1 (the one `image::SUPPORTED_BLAKE3`
 names). Offsets are from the image base (`0x140000000` in the file). Every function was found in
@@ -218,6 +219,7 @@ natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-N
 | `next_frame()`, `frame()` | The frame count passes run on. |
 | `drain() -> (Vec<Event>, dropped)` | What was observed: `Damage { damage, decision }` (`decision.claim`: the local player hurt someone else), `Explosion` and `Fire` (each with `ordered`: made inside `ordered`), `Projectile`, `Shot`. At most 1024 wait. |
 | `entity_address(&Image, value: u128)` | A script entity value to the entity's address, through the game's own lookup (`+0x7BA630`, used by `GET_ENTITY_HEALTH`); main thread only. |
+| `starts::install(&Image) -> i32` | Free roam's, not the policy's: installed on its own during attach, whatever the `ROMEVI_GAME_HOOKS` switch says. Replaces the one call to the start-by-name worker (`+0x3DDF4AB` → `+0x3DDF4F0`, `E8 40 00 00 00`; checked before the runtime is asked, -1 when the bytes differ). Once free roam has begun (`story::begun`), a start of any script but `story000` (`0x5B5EEFFE`) answers 0, "no thread". `starts::refused()` gives each refused hash once, `refused_count()` counts them all. See `docs/framework/GAME.md`, "Free roam". |
 
 Decisions, in order:
 

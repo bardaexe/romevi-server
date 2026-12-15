@@ -139,6 +139,15 @@ fn attach(host: &HostV1) -> Result<(), String> {
             "GET_CLOSEST_VEHICLE could not be repaired (the runtime answered {code}): it can end the game near a vehicle without seats"
         ),
     }
+    // Free roam refuses the game's later script starts, hooks or not.
+    match romevi_game::hooks::starts::install(image) {
+        0 => tracing::info!(
+            "free roam: the game's script starts are watched (only the story script starts once free roam begins)"
+        ),
+        code => tracing::warn!(
+            "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
+        ),
+    }
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
         crate::hits::install(image);

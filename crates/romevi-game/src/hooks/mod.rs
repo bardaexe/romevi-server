@@ -8,10 +8,13 @@
 //! | fire | 26 calls to the four fire creators | call replaced | observe, block |
 //! | projectile | 3 calls to projectile set-up | call-site before-hook | observe |
 //! | shot | 18 calls to `CWeapon::Fire` | call-site before-hook | observe |
+//! | script start | the one call to the start-by-name worker ([`starts::SITE`]) | call replaced | refuse starts once free roam has begun |
 //!
-//! Nothing is patched unless the framework calls [`install`] (the client does so only when the
-//! `ROMEVI_GAME_HOOKS` switch is on), and an installed hook passes every call through untouched
-//! until [`enable`]d. The default [`Policy`] allows everything and records nothing.
+//! Nothing above the last line is patched unless the framework calls [`install`] (the client does
+//! so only when the `ROMEVI_GAME_HOOKS` switch is on), and an installed hook passes every call
+//! through untouched until [`enable`]d. The default [`Policy`] allows everything and records
+//! nothing. The script start is free roam's, not the policy's: [`starts::install`] patches it on
+//! its own, always.
 //!
 //! The hooks run on whichever game thread makes the call. They decode with guarded reads, decide
 //! under a short lock and never call into the game while holding it. A panic in a hook is caught
@@ -23,6 +26,7 @@
 pub mod decode;
 pub mod policy;
 pub mod sites;
+pub mod starts;
 
 use std::cell::Cell;
 use std::collections::VecDeque;

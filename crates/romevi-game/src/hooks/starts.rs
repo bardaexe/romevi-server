@@ -1,0 +1,138 @@
+//! Script starts by name: once free roam has begun, the game may start no script but the story's
+//! own (`story::start_allowed`).
+//!
+//! Every start of a script by its name hash goes through one call: `START_NEW_SCRIPT_WITH_NAME_HASH`
+//! (`+0x3DDF420`) calls the worker [`WORKER`] at [`SITE`] (`E8 40 00 00 00`) with the name hash in
+//! `ecx`, the boxed arguments in `rdx` and the stack size in `r8d`; the worker returns the new
+//! thread's id in `eax`. That call is the worker's only reference in the image, so the game's
+//! scripts and the framework's own start all pass here. Replaced, a refused start answers 0, the
+//! value the game's scripts already treat as "no thread". Starts by delegate (`+0x3DDF3E8`) start
+//! a thread of the caller's own program and are left alone.
+//!
+//! Installed whether or not the game hooks are on, during attach. If the runtime refuses (the
+//! bytes at the site differ: another build), free roam still keeps the story out by asking each
+//! new script to leave (`story::tick`), only later.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
+
+use crate::image::Image;
+use crate::story;
+
+/// The call to the worker inside `START_NEW_SCRIPT_WITH_NAME_HASH`, and the worker.
+pub const SITE: u64 = 0x3DD_F4AB;
+pub const WORKER: u64 = 0x3DD_F4F0;
+/// The bytes at [`SITE`]: `call rel32` to [`WORKER`].
+pub const CALL: [u8; 5] = [0xE8, 0x40, 0x00, 0x00, 0x00];
+
+/// The worker: `(name hash, boxed arguments, stack size, r9)` -> thread id. `r9` is not an
+/// argument; it is passed on as it came.
+type Start = unsafe extern "C" fn(u64, u64, u64, u64) -> u64;
+
+static WORKER_AT: AtomicU64 = AtomicU64::new(0);
+static REFUSED: AtomicU64 = AtomicU64::new(0);
+
+/// The hashes refused so far (each once), and how many of them [`refused`] has handed out.
+struct Refusals {
+    hashes: Vec<u32>,
+    reported: usize,
+}
+
+static REFUSALS: Mutex<Refusals> = Mutex::new(Refusals {
+    hashes: Vec::new(),
+    reported: 0,
+});
+
+fn refusals() -> MutexGuard<'static, Refusals> {
+    REFUSALS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Note a refused start: counted, and its hash kept once.
+fn note(hash: u32) {
+    REFUSED.fetch_add(1, Ordering::Relaxed);
+    let mut refusals = refusals();
+    if !refusals.hashes.contains(&hash) {
+        refusals.hashes.push(hash);
+    }
+}
+
+/// The hashes refused for the first time since the last call, for the log.
+pub fn refused() -> Vec<u32> {
+    let mut refusals = refusals();
+    let new = refusals.hashes[refusals.reported..].to_vec();
+    refusals.reported = refusals.hashes.len();
+    new
+}
+
+/// How many starts were refused in all.
+pub fn refused_count() -> u64 {
+    REFUSED.load(Ordering::Relaxed)
+}
+
+/// What the call at [`SITE`] reaches instead of the worker.
+extern "C" fn start_by_name(hash: u64, args: u64, stack: u64, r9: u64) -> u64 {
+    // The name hash is `ecx`: the upper half of the register is not part of it.
+    let name = hash as u32;
+    if !story::start_allowed(name, story::begun()) {
+        let _ = std::panic::catch_unwind(|| note(name));
+        return 0;
+    }
+    let worker = WORKER_AT.load(Ordering::Acquire);
+    // SAFETY: set to the game's worker before the call was replaced; it gets the caller's own
+    // registers.
+    unsafe {
+        let worker: Start = std::mem::transmute(worker as usize);
+        worker(hash, args, stack, r9)
+    }
+}
+
+/// Replace the call. Only while the runtime is attaching the framework; once. Returns the
+/// runtime's code (0: replaced), or -1 without asking the runtime when the bytes at the site are
+/// not [`CALL`].
+pub fn install(image: &Image) -> i32 {
+    if image.read::<5>(image.at(SITE)) != Some(CALL) {
+        return -1;
+    }
+    WORKER_AT.store(image.at(WORKER), Ordering::Release);
+    let host = image.host();
+    // SAFETY: the runtime checks the call at the site goes to the worker; the replacement takes
+    // the worker's arguments and gives its result, or 0 (no thread) for a refused start.
+    unsafe {
+        (host.replace)(
+            image.at(SITE),
+            image.at(WORKER),
+            start_by_name as *const () as u64,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_site_calls_the_worker() {
+        for offset in [SITE, WORKER] {
+            assert!(offset > 0x1000 && offset + 8 <= crate::image::MIN_IMAGE_SIZE);
+        }
+        assert_eq!(CALL[0], 0xE8);
+        let rel = i32::from_le_bytes(CALL[1..].try_into().unwrap());
+        assert_eq!(
+            SITE.wrapping_add(5).wrapping_add_signed(i64::from(rel)),
+            WORKER
+        );
+    }
+
+    #[test]
+    fn each_refused_hash_is_reported_once_and_every_refusal_counted() {
+        let before = refused_count();
+        refused();
+        for hash in [0x72E7_3A29, 0x9866_AF61, 0x72E7_3A29] {
+            note(hash);
+        }
+        assert_eq!(refused(), vec![0x72E7_3A29, 0x9866_AF61]);
+        note(0x72E7_3A29);
+        assert!(refused().is_empty());
+        assert_eq!(refused_count() - before, 4);
+    }
+}

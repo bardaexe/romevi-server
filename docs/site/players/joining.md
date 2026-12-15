@@ -27,8 +27,9 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
 1. Make sure a build is selected (press **Play** on a channel first: see
    [Builds and channels](builds-and-channels.md)).
 2. Press **Join**. The launcher says "Starting ROME VI…" and starts the game.
-3. The game loads as usual. Once you are in control, ROME VI ends the game's story and the
-   server puts you in its world.
+3. The game loads as usual. Once you are in control, ROME VI ends the game's story (its
+   missions leave, and no new ones start) and the server puts you in its world. The pause menu
+   and the map work as usual.
 
 **Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
 

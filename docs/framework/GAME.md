@@ -77,8 +77,11 @@ Natives must run inside a game script. The previous framework started one of its
 
 A fresh online save starts the game's story. The previous framework's `story_isolation.rs`
 (`leonida-client.dll` 0.1.15, sha256 `2a24efd2…edc0f`: readiness `0x1801EA860`, sweep `0x1801EB980`,
-settle timer `0x18019E1E0`, thread list `0x1801A1270`) kept it from running; `crates/romevi-game/src/story.rs`
-does the same:
+settle timer `0x18019E1E0`, thread list `0x1801A1270`) kept it from running by ending every
+other script thread each frame. That also ended the story's own script, which the pause menu and
+the map need, and cut missions off instead of letting them leave, so the game still held one as
+current. `crates/romevi-game/src/story.rs` keeps the readiness gate and keeps the story out the
+game's own way:
 
 1. **Ready**, all at once:
    - the position native 91 gives (three f32 packed into the first result slots: x, y in slot 0,
@@ -91,13 +94,40 @@ does the same:
    at `+0x4501320` (39), `+0x3CD2F10` (91), `+0x3CCE040` (79), `+0x3CD48C0` (78), `+0x4503310` (80)
    and `+0x445FE00` (90).
 2. **Settled** once ready for 2 seconds without a break; from then on it stays settled.
-3. **Sweep**, every frame once settled, inside the framework's scope: read the game's script threads (its id -> thread table:
-   size at `+0x98C1840`, `{u32 id, u32, u64 thread}` entries at `+0x98C1848`; a thread's vtable is
-   `+0x6308290` or `+0x655EFE0`) and end (native 95, the thread id) every thread with
-   an id, other than the framework's, whose state is 1 or 2. After each, check the framework's
-   thread is still state 1, priority 100, with a context.
-4. **Isolated** after two sweeps in a row end nothing; a sweep that ends something makes it not
-   isolated again.
+3. **Plan**, every frame once settled, inside the framework's scope: read the game's script
+   threads (its id -> thread table: size at `+0x98C1840`, `{u32 id, u32, u64 thread}` entries at
+   `+0x98C1848`) and take those with an id, other than the framework's, whose state is 1 or 2:
+   - **keep** the game's story script `story000` (hash `0x5B5EEFFE`) and every thread of the
+     other kind (vtable `+0x655EFE0`: the per-entity animation scripts, such as `B407AF85`).
+     `story000` runs the pause menu and the map: of the programs that run as threads, only it
+     imports their script library (`17CA1D94`: `_LAUNCH_GAME_MODE`, the page callbacks, the
+     "map" and "pause_menu" apps) and the pause-map messages (`0E8E47D1`). Ended, the map does not
+     open;
+   - **ask** each other script thread (vtable `+0x6308290`: the missions, the shop, ...) to exit,
+     once per thread: `_REQUEST_THREAD_EXIT` (`0xA8529B93821B9BCE`, handler `+0x4461290`, worker
+     `+0x44815E0`) only sets the thread's exit request (thread `+0x3A8 = 3`), which the game's
+     scripts poll with `IS_THREAD_EXIT_REQUESTED`; they clean up (the current mission, cutscenes,
+     the UI state) and end themselves. The game's own script launcher (`08D17348`) does the same:
+     ask first, end as the last resort;
+   - **end** (native 95, the thread id) a thread still alive 10 s after it was asked, logging
+     `free roam: script XXXXXXXX did not leave when asked; ended`. After each, check the
+     framework's thread is still state 1, priority 100, with a context. If the game will not take
+     the exit request (another build), the thread is ended at once.
+4. **Isolated** after two plans in a row find no script thread alive but `story000` and the
+   framework's; a script that appears later makes it not isolated until it is gone.
+
+From the first plan on, the game may start no script by name but `story000` (which also covers
+the framework's own start of its copy). Every start by name goes through one call:
+`START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
+(`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the stack size in `r8d`;
+the new thread's id in `eax`). That call is the worker's only reference in the image.
+`romevi-game/src/hooks/starts.rs` replaces it during attach, hooks switch or not: a refused start
+answers 0, which the game's scripts already treat as "no thread", and each refused hash is
+logged once (`free roam: start of script XXXXXXXX refused`). The story does not move on when a
+mission leaves (leaving is not completing), so it tries the same mission again: expect one such
+line for the opening mission `72E73A29`. Starts by delegate (`+0x3DDF3E8`) start a thread of the
+caller's own program and are left alone. If the runtime refuses the replace (the bytes differ),
+one warning says so and a script that starts later is asked to leave like the others.
 
 Only then does the client report `LOADED <epoch> free-roam`. The server lets no one into its world
 without it, and removes a player whose game has not reported it within 5 minutes (`ERROR story`).

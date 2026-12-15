@@ -70,9 +70,11 @@ end)
 
 1. The player picks your server in the launcher and presses Join. The launcher signs them in and
    starts the game.
-2. Once the player is in control in their game, the game ends every game script but ROME VI's,
-   and keeps doing so: **the game's own story never runs on a server.** Only then does it tell
-   the server it has reached free roam.
+2. Once the player is in control in their game, ROME VI asks the game's missions to leave, the
+   way the game itself does, and ends any that are still there 10 seconds later. From then on the
+   game may start no mission or other script of its story: **the game's own story never runs on
+   a server.** The story's main script stays, because it runs the pause menu and the map, so both
+   open as usual. Only then does the game tell the server it has reached free roam.
 3. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
    server's world.
 4. The player is **hidden** from everyone until a resource spawns them.
