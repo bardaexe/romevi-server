@@ -17,6 +17,9 @@ pub trait Duplex: Read + Write {
     fn set_read_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()>;
     /// How long one write may wait; `None` waits without limit.
     fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()>;
+    /// Where this stream's bytes go among the others of its connection: higher first (0 by
+    /// default). A stream with no others (an in-memory pipe) has nothing to do.
+    fn set_priority(&mut self, _priority: i32) {}
 }
 
 /// A QUIC stream: a read that waited its time fails with `TimedOut`; one whose connection ended
@@ -30,6 +33,9 @@ impl Duplex for romevi_quic::Stream {
         romevi_quic::Stream::set_write_timeout(self, timeout);
         Ok(())
     }
+    fn set_priority(&mut self, priority: i32) {
+        romevi_quic::Stream::set_priority(self, priority);
+    }
 }
 
 impl<D: Duplex + ?Sized> Duplex for Box<D> {
@@ -38,6 +44,9 @@ impl<D: Duplex + ?Sized> Duplex for Box<D> {
     }
     fn set_write_timeout(&mut self, timeout: Option<Duration>) -> io::Result<()> {
         (**self).set_write_timeout(timeout)
+    }
+    fn set_priority(&mut self, priority: i32) {
+        (**self).set_priority(priority);
     }
 }
 
@@ -57,6 +66,11 @@ impl<S: Duplex> Wire<S> {
     /// Buffered input is discarded; callers must not resume the session protocol.
     pub fn into_inner(self) -> S {
         self.0.into_inner()
+    }
+
+    /// Where this stream's bytes go among the others of its connection ([`Duplex::set_priority`]).
+    pub fn set_priority(&mut self, priority: i32) {
+        self.0.get_mut().set_priority(priority);
     }
 
     /// The next frame, however long it takes to start: what a side that waits for the other's

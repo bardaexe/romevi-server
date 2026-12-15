@@ -59,12 +59,20 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 ///   resource (its version is the hash of its page), and `EVENT romevi:spawned <args>`,
 ///   answered `OK`: the game is in the world after a spawn. A resource's scripts stay on the
 ///   server; what a game gets of a resource is its page.
+/// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
+///
+/// The pages' files come on a stream of their own, the files stream ([`Connection::files`]):
+/// `FILES 17` (the seat is the connection's), answered `FILES`, and then, one request at a time:
+///
 /// - `UI <resource>`, answered `UI <size> <hash>`: the index of the resource's page
 ///   ([`resource::ui::UiIndex`]), or `UI 0 -` when it has none.
 /// - `BLOB <hash> <offset>`, answered `DATA <length>` and then `length` raw bytes: a piece
 ///   (at most [`resource::ui::BLOB_CHUNK`]) of the index or of a page's file, named by its
 ///   BLAKE3 hash.
-/// - `PUSH <length>` followed by packets ([`packet::ToServer`], one a line), answered `OK`.
+///
+/// Both ends send the files stream's bytes after those of every other stream
+/// ([`files::PRIORITY`]), so a page being downloaded never holds up a request, a push or the
+/// players' state. One files stream a connection at a time.
 ///
 /// Players' state goes as QUIC datagrams ([`datagram`]): a game's sync ([`state::Sync`]: its own
 /// player's state and the entities it simulates) and the server's view in answer
@@ -126,11 +134,15 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// TLS authenticates them), and `SYNC`/`VIEW` frames, `DATAGRAM`, `KEEPALIVE` and `PING` are
 /// gone (the transport keeps the connection alive). The game pins the server's key; the
 /// server closes a connection with a code when it removes a player.
+/// Phase 6, still 17 (nothing of 17 had shipped): the pages' files (`UI`, `BLOB`) left the
+/// control stream for a stream of their own (`FILES`), sent after the others.
 /// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
 /// and a server talk only when both are 17.
 pub const VERSION: &str = "17";
 pub mod datagram;
 pub mod discovery;
+pub mod files;
+pub use files::{Files, FilesLink};
 pub mod memory;
 pub mod natives;
 pub mod packet;
@@ -651,6 +663,18 @@ impl Connection {
     /// Why the connection ended, once it has.
     pub fn closed(&self) -> Option<Error> {
         self.quic.closed().map(Error::from)
+    }
+
+    /// Open the files stream: the files of the resources' pages (`UI`, `BLOB`), sent after
+    /// everything else on the connection. Open it again after [`Connection::resume`]: a stream
+    /// belongs to the connection it was opened on.
+    pub fn files(&self) -> Result<Files, Error> {
+        self.files_link().open()
+    }
+
+    /// What opens a files stream on this connection later, from another thread.
+    pub fn files_link(&self) -> FilesLink {
+        FilesLink(self.quic.clone())
     }
 
     /// A new stream on this connection for a companion channel (voice): its first line says

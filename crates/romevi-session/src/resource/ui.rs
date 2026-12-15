@@ -3,8 +3,8 @@
 //! A resource with `ui_page` has a UI bundle: the page and every file `files` lists (HTML,
 //! CSS, JavaScript, images, fonts...). The server describes it with an index (JSON: the page
 //! and each file's path, size and BLAKE3 hash) and sends the index and the files as blobs,
-//! each named by its hash (`UI`, `BLOB`). A game keeps them by hash and downloads only what it
-//! does not have.
+//! each named by its hash (`UI`, `BLOB`, on the connection's files stream: [`crate::files`]). A
+//! game keeps them by hash and downloads only what it does not have.
 use super::{PathProblem, hash, validate_hash};
 use crate::Error;
 use serde::{Deserialize, Serialize};

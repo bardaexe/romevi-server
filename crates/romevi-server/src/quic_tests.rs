@@ -390,3 +390,254 @@ fn a_launcher_asks_signs_in_and_holds_its_lease_on_one_connection() {
     assert!(again.starts_with("SERVER 1 "), "{again}");
     drop(held);
 }
+
+/// A file of a running page that the server serves (`BLOB`): its name.
+fn serve_blob(server: &Server, bytes: Vec<u8>) -> String {
+    let name = romevi_session::resource::hash(&bytes);
+    let mut blobs = server.shared.blobs.write().unwrap();
+    let mut all = (**blobs).clone();
+    all.insert(name.clone(), Arc::new(bytes));
+    *blobs = Arc::new(all);
+    name
+}
+
+/// Bytes no text transfer would survive, `size` of them.
+fn noise(size: usize) -> Vec<u8> {
+    (0..size as u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+        .collect()
+}
+
+/// The longest a game waited for a request's answer (`POLL`), a push (an order from the server)
+/// and a view, over `rounds` rounds.
+fn waits(
+    server: &Server,
+    game: &mut Connection,
+    pushed: &romevi_session::Listener,
+    rounds: u32,
+    first_sequence: u32,
+) -> [Duration; 3] {
+    let mut longest = [Duration::ZERO; 3];
+    for round in 0..rounds {
+        let started = Instant::now();
+        assert_eq!(game.snapshot().unwrap().players.len(), 1);
+        longest[0] = longest[0].max(started.elapsed());
+        let started = Instant::now();
+        server
+            .shared
+            .set_player_health(game.player_id, 120.0 + round as f32)
+            .unwrap();
+        loop {
+            match pushed.wait(WAIT) {
+                Some(Pushed::Events(events))
+                    if events.iter().any(|event| event.name == referee::DAMAGE) =>
+                {
+                    break;
+                }
+                Some(Pushed::Closed(error)) => panic!("the push stream ended: {error}"),
+                None => panic!("nothing was pushed"),
+                Some(_) => {}
+            }
+        }
+        longest[1] = longest[1].max(started.elapsed());
+        let started = Instant::now();
+        game.synchronize_waiting(0, first_sequence + round, pose(round as f32), &[], WAIT)
+            .unwrap();
+        longest[2] = longest[2].max(started.elapsed());
+    }
+    longest
+}
+
+#[test]
+fn a_page_downloads_on_its_own_stream_and_holds_up_no_request_push_or_view() {
+    let server = serve(4);
+    let mut game = enter(&server, "player", 0.0);
+    let pushed = game.listen().unwrap();
+    // The largest file a page may have.
+    let size = romevi_session::resource::ui::MAX_FILE;
+    let bytes = noise(size);
+    let name = serve_blob(&server, bytes.clone());
+    // With nothing else on the connection: every kind of round trip made once, then measured.
+    waits(&server, &mut game, &pushed, 2, 2);
+    let quiet = waits(&server, &mut game, &pushed, 5, 4);
+
+    // The page downloads again and again on its stream until the measuring is done.
+    let mut files = game.files().unwrap();
+    let pieces = Arc::new(AtomicUsize::new(0));
+    let done = Arc::new(AtomicBool::new(false));
+    let downloader = {
+        let (pieces, done) = (Arc::clone(&pieces), Arc::clone(&done));
+        thread::spawn(move || {
+            let mut whole = 0;
+            while !done.load(Ordering::Acquire) {
+                let mut got = Vec::with_capacity(size);
+                while got.len() < size {
+                    got.extend(files.blob_chunk(&name, size, got.len()).unwrap());
+                    pieces.fetch_add(1, Ordering::AcqRel);
+                }
+                assert!(got == bytes, "the file came changed");
+                whole += 1;
+            }
+            whole
+        })
+    };
+    let until = Instant::now() + WAIT;
+    while pieces.load(Ordering::Acquire) == 0 {
+        assert!(Instant::now() < until, "the download did not start");
+        thread::sleep(Duration::from_millis(1));
+    }
+    let before = pieces.load(Ordering::Acquire);
+    let busy = waits(&server, &mut game, &pushed, 10, 9);
+    let during = pieces.load(Ordering::Acquire) - before;
+    done.store(true, Ordering::Release);
+    assert!(downloader.join().unwrap() >= 1);
+    // The download went on the whole time, and nothing waited much longer than it did alone.
+    // (The bound is loose: a slow machine is slow both times; what it rules out is waiting for
+    // a page's pieces, which take seconds here.)
+    assert!(during >= 2, "only {during} pieces came while measuring");
+    for ((what, quiet), busy) in ["an answer", "a push", "a view"]
+        .iter()
+        .zip(quiet)
+        .zip(busy)
+    {
+        let bound = quiet * 4 + Duration::from_millis(750);
+        assert!(
+            busy <= bound,
+            "{what} took {busy:?} during the download, {quiet:?} without"
+        );
+    }
+}
+
+#[test]
+fn the_files_stream_is_the_seats_one_at_a_time_and_keeps_the_limits() {
+    let server = serve(4);
+    let address = server.local_addr().unwrap();
+    let name = serve_blob(&server, noise(3 * romevi_session::resource::ui::BLOB_CHUNK));
+    // A connection without a seat has no files.
+    let stranger = romevi_session::connect(address, Trust::Loopback).unwrap();
+    let open = |quic: &romevi_quic::Connection| {
+        romevi_session::Files::over(
+            Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap(),
+        )
+    };
+    assert!(matches!(open(&stranger), Err(Error::Key)));
+
+    // A game's control stream, by hand: page files are not asked for there any more.
+    let quic = romevi_session::connect(address, Trust::Loopback).unwrap();
+    let mut control = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+    control
+        .write(&format!("JOIN {VERSION} {PLAYER_ROLE} player -"))
+        .unwrap();
+    assert!(control.read().unwrap().starts_with("JOINED "));
+    for frame in [format!("BLOB {name} 0"), "UI hud".to_owned()] {
+        control.write(&frame).unwrap();
+        assert_eq!(control.read().unwrap(), "ERROR frame", "{frame}");
+    }
+    control.write("POLL").unwrap();
+    assert!(control.read().unwrap().starts_with("STATE "));
+    // Another version, or more after the version, is refused.
+    for (line, answer) in [
+        ("FILES 16", "ERROR version"),
+        ("FILES 17 x", "ERROR bad-frame"),
+    ] {
+        let mut wire = Wire::over(quic.open_bi(Some(Instant::now() + WAIT)).unwrap()).unwrap();
+        wire.write(line).unwrap();
+        assert_eq!(wire.read().unwrap(), answer);
+    }
+
+    // One files stream at a time; when it ends, another may open.
+    let mut files = open(&quic).unwrap();
+    assert!(matches!(open(&quic), Err(Error::BadFrame)));
+    assert!(
+        files
+            .ui("hud")
+            .is_err_and(|error| matches!(error, Error::Resource))
+    );
+    // A piece is at most `BLOB_CHUNK`, and requests keep the control stream's gap.
+    let size = 3 * romevi_session::resource::ui::BLOB_CHUNK;
+    let started = Instant::now();
+    assert_eq!(files.blob(&name, size).unwrap().len(), size);
+    let requests = 4;
+    for _ in 1..requests {
+        files.blob_chunk(&name, size, 0).unwrap();
+    }
+    assert!(started.elapsed() >= MIN_REQUEST_GAP * (3 + requests - 1));
+    // A file no running page has is not served, whatever its hash.
+    assert!(matches!(
+        files.blob_chunk(&"0".repeat(64), 10, 0),
+        Err(Error::Resource)
+    ));
+    drop(files);
+    let until = Instant::now() + WAIT;
+    let mut files = loop {
+        match open(&quic) {
+            Ok(files) => break files,
+            Err(Error::BadFrame) => {
+                assert!(Instant::now() < until, "the first files stream never ended");
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => panic!("{error}"),
+        }
+    };
+    assert_eq!(
+        files.blob_chunk(&name, size, 0).unwrap().len(),
+        romevi_session::resource::ui::BLOB_CHUNK
+    );
+
+    // A seat taken back on another connection: the old connection's files stream ends, and the
+    // new connection opens its own.
+    let mut game = enter(&server, "taken", 0.0);
+    let mut old = game.files().unwrap();
+    assert!(old.blob_chunk(&name, size, 0).is_ok());
+    game.resume().unwrap();
+    assert!(old.blob_chunk(&name, size, 0).is_err());
+    let mut new = game.files().unwrap();
+    assert!(new.blob_chunk(&name, size, 0).is_ok());
+}
+
+#[test]
+fn a_page_downloads_whole_on_a_network_that_loses_and_reorders() {
+    let network = MemoryNetwork::new(11);
+    let address = "10.1.0.1:46060".parse().unwrap();
+    let server = Server::bind_on(
+        ServerOptions {
+            listen: address,
+            capacity: 4,
+            key: String::new(),
+        },
+        network.link(address),
+    );
+    server.serve_in_background();
+    let size = 4 * romevi_session::resource::ui::BLOB_CHUNK + 1;
+    let bytes = noise(size);
+    let name = serve_blob(&server, bytes.clone());
+    let endpoint = romevi_quic::Endpoint::client_on(
+        network.link(([10, 1, 0, 2], 50000).into()),
+        romevi_quic::Config::game(),
+    )
+    .unwrap();
+    let quic = endpoint
+        .connect(address, Trust::Key(server.server_key()))
+        .unwrap();
+    let mut game = Connection::join_over(quic, "player", "").unwrap();
+    game.report_loaded(0).unwrap();
+    let mut files = game.files().unwrap();
+    network.set_conditions(Conditions {
+        loss: 0.10,
+        reorder: 0.20,
+        jitter: Duration::from_millis(20),
+        delay: Duration::from_millis(5),
+        ..Conditions::default()
+    });
+    let downloader = thread::spawn(move || files.blob(&name, size));
+    // Requests and views keep coming while it downloads, and the file arrives whole.
+    let mut sequence = 1;
+    while !downloader.is_finished() || sequence <= 3 {
+        assert_eq!(game.snapshot().unwrap().players.len(), 1);
+        game.synchronize_waiting(0, sequence, pose(sequence as f32), &[], WAIT)
+            .unwrap();
+        sequence += 1;
+    }
+    assert!(downloader.join().unwrap().unwrap() == bytes);
+    assert!(network.traffic().dropped > 0);
+}

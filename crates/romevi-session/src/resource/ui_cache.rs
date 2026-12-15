@@ -5,7 +5,7 @@ use super::{
     ui::{self, UiEntry, UiIndex},
     validate_hash, validate_name,
 };
-use crate::{Connection, Error};
+use crate::{Duplex, Error, files::Files};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -13,6 +13,7 @@ use std::{
 };
 
 /// The pages of one server, by resource.
+#[derive(Clone)]
 pub struct UiCache {
     root: PathBuf,
 }
@@ -51,8 +52,8 @@ impl Page {
     }
 }
 
-/// What is left to download for a page, a piece at a time, so that the game's own traffic is
-/// never held up by a large page.
+/// What is left to download for a page, a piece at a time (on the files stream, which never
+/// holds up the game's own traffic).
 pub struct Download {
     resource: String,
     entry: UiEntry,
@@ -121,10 +122,10 @@ impl UiCache {
     }
 
     /// Fetch one more piece. `Some(page)` once nothing is left.
-    pub fn step(
+    pub fn step<S: Duplex>(
         &self,
         download: &mut Download,
-        connection: &mut Connection,
+        files: &mut Files<S>,
     ) -> Result<Option<Page>, Error> {
         let (hash_, size, mut bytes) = match download.current.take() {
             Some(current) => current,
@@ -137,7 +138,7 @@ impl UiCache {
             },
         };
         if size > 0 {
-            let chunk = connection.blob_chunk(&hash_, size, bytes.len())?;
+            let chunk = files.blob_chunk(&hash_, size, bytes.len())?;
             bytes.extend_from_slice(&chunk);
         }
         if bytes.len() < size {
@@ -167,13 +168,17 @@ impl UiCache {
     }
 
     /// Bring a page up to date in one go (tests, tools).
-    pub fn sync(&self, connection: &mut Connection, resource: &str) -> Result<Option<Page>, Error> {
-        let Some(entry) = connection.ui(resource)? else {
+    pub fn sync<S: Duplex>(
+        &self,
+        files: &mut Files<S>,
+        resource: &str,
+    ) -> Result<Option<Page>, Error> {
+        let Some(entry) = files.ui(resource)? else {
             return Ok(None);
         };
         let mut download = self.begin(resource, entry)?;
         loop {
-            if let Some(page) = self.step(&mut download, connection)? {
+            if let Some(page) = self.step(&mut download, files)? {
                 return Ok(Some(page));
             }
         }

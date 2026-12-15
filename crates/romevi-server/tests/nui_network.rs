@@ -1,5 +1,6 @@
 //! A headless client against a real server on a loopback socket: a resource's page (NUI) is
-//! downloaded and cached by hash, the server talks to it and it calls the server back.
+//! downloaded on the files stream and cached by hash, the server talks to it and it calls the
+//! server back.
 
 use romevi_server::{Server, ServerOptions};
 use romevi_session::{
@@ -157,15 +158,16 @@ fn no_packets(listener: &Listener) -> bool {
 fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     let mut fixture = Fixture::start();
     let mut a = Connection::join(fixture.address, "alice", "").unwrap();
-    let mut b = Connection::join(fixture.address, "bob", "").unwrap();
+    let b = Connection::join(fixture.address, "bob", "").unwrap();
     let (heard_a, heard_b) = (a.listen().unwrap(), b.listen().unwrap());
     let home = fixture.root.join("cache");
     let cache = UiCache::new(&home, &fixture.address.to_string()).unwrap();
+    let (mut files_a, mut files_b) = (a.files().unwrap(), b.files().unwrap());
 
     // The page: the files the manifest names, of any kind, and nothing else.
-    assert!(a.ui("plain").unwrap().is_none());
-    assert!(matches!(a.ui("missing"), Err(Error::Resource)));
-    let page = cache.sync(&mut a, "hud").unwrap().unwrap();
+    assert!(files_a.ui("plain").unwrap().is_none());
+    assert!(matches!(files_a.ui("missing"), Err(Error::Resource)));
+    let page = cache.sync(&mut files_a, "hud").unwrap().unwrap();
     assert_eq!(page.index.page, "ui/index.html");
     let paths: Vec<_> = page.index.files.iter().map(|f| f.path.as_str()).collect();
     assert_eq!(
@@ -184,12 +186,12 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     assert!(page.read("ui/notes.md").is_none() && page.read("server.lua").is_none());
 
     // Kept by hash: a second player on this machine, or a second join, downloads nothing.
-    let entry = b.ui("hud").unwrap().unwrap();
+    let entry = files_b.ui("hud").unwrap().unwrap();
     assert_eq!(entry.hash, page.version);
     assert_eq!(cache.begin("hud", entry).unwrap().left(), 0);
     // A file that is not a running page's is not served, whatever its hash.
     assert!(matches!(
-        a.blob_chunk(&"0".repeat(64), 10, 0),
+        files_a.blob_chunk(&"0".repeat(64), 10, 0),
         Err(Error::Resource)
     ));
     // The page is part of the resource's version.
@@ -315,7 +317,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     fixture.console.write_all(b"refresh\n").unwrap();
     let until = Instant::now() + Duration::from_secs(5);
     let entry = loop {
-        let entry = a.ui("hud").unwrap().unwrap();
+        let entry = files_a.ui("hud").unwrap().unwrap();
         if entry.hash != page.version {
             break entry;
         }
@@ -324,7 +326,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     let download = cache.begin("hud", entry).unwrap();
     // The index and the page; the image and the font are already here.
     assert_eq!(download.left(), 1);
-    let changed = cache.sync(&mut a, "hud").unwrap().unwrap();
+    let changed = cache.sync(&mut files_a, "hud").unwrap().unwrap();
     assert_eq!(
         changed.read("ui/index.html").unwrap(),
         b"<html><body>hud 2</body></html>"
@@ -332,6 +334,7 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     assert_ne!(version(&mut a), before);
     cache.prune(&[&changed]).unwrap();
     assert!(page.read("ui/index.html").is_none() && changed.read("ui/logo.png").is_some());
+    drop((files_a, files_b));
     drop(a);
     drop(b);
 }

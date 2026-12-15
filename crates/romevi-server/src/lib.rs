@@ -67,10 +67,10 @@ mod token;
 mod validate;
 use validate::MotionCheck;
 
-/// Streams served at once (a thread each): a player's control and push streams, its voice and
-/// its launcher's lease, at the most players the protocol carries, and room for those joining
-/// or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
-const MAX_STREAM_WORKERS: usize = 4 * romevi_session::PLAYER_CEILING + 64;
+/// Streams served at once (a thread each): a player's control, push and files streams, its voice
+/// and its launcher's lease, at the most players the protocol carries, and room for those
+/// joining or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
+const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
 const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);
 /// The largest sync a game sends: a full sample, its header and its reports.
 const MAX_SYNC: usize = 64
@@ -143,7 +143,7 @@ pub struct Server {
 }
 
 /// The QUIC connection a stream arrived on, and the seat bound to it once `JOIN` or `RESUME`
-/// succeeded on its control stream: `LISTEN` and `VOICEJOIN` act for that seat.
+/// succeeded on its control stream: `LISTEN`, `FILES` and `VOICEJOIN` act for that seat.
 pub(crate) struct Link {
     /// None for a test's in-memory streams.
     quic: Option<romevi_quic::Connection>,
@@ -151,6 +151,8 @@ pub(crate) struct Link {
     seat: Mutex<Option<(PlayerId, u64)>>,
     /// A control stream was opened on it (one a connection).
     control: AtomicBool,
+    /// A files stream is open on it (one at a time).
+    files: AtomicBool,
 }
 
 impl Link {
@@ -159,6 +161,7 @@ impl Link {
             quic,
             seat: Mutex::new(None),
             control: AtomicBool::new(false),
+            files: AtomicBool::new(false),
         }
     }
 
@@ -486,6 +489,15 @@ fn serve_connection(shared: &Arc<Shared>, connection: romevi_quic::Connection) {
     }
 }
 
+/// A connection's files stream, open while this is kept.
+struct FilesOpen<'a>(&'a Link);
+
+impl Drop for FilesOpen<'_> {
+    fn drop(&mut self) {
+        self.0.files.store(false, Ordering::Release);
+    }
+}
+
 /// One stream being served; counted while it is.
 struct StreamSlot(Arc<Shared>);
 
@@ -774,8 +786,8 @@ impl Shared {
 
     /// One stream of `link` whose first line, `hello`, was read: a look at the server
     /// (`PUBLIC`, `INSPECT`), a launcher's sign-in (`AUTH`) or lease (`LAUNCHER`), a player's
-    /// push stream (`LISTEN`) or voice (`VOICEJOIN`), or a game's control stream (`JOIN`,
-    /// `RESUME`).
+    /// push stream (`LISTEN`), files stream (`FILES`) or voice (`VOICEJOIN`), or a game's
+    /// control stream (`JOIN`, `RESUME`).
     fn serve_stream<S: Duplex>(
         &self,
         mut wire: Wire<S>,
@@ -796,6 +808,9 @@ impl Shared {
         }
         if hello.split_whitespace().next() == Some("LISTEN") {
             return self.serve_listen(wire, hello, link);
+        }
+        if hello.split_whitespace().next() == Some("FILES") {
+            return self.serve_files(wire, hello, link);
         }
         if hello.split_whitespace().next() == Some("INSPECT") {
             let response = authenticate(hello, &self.key)
@@ -870,54 +885,43 @@ impl Shared {
                 // for the seat; this one stops answering.
                 return Ok(());
             }
-            // The frames that carry raw bytes: a page's files and packets.
-            match frame.split_whitespace().next() {
-                Some("BLOB") => {
-                    match self.blob(&frame) {
-                        Ok(chunk) => {
-                            wire.write_with_bytes(&format!("DATA {}", chunk.len()), &chunk)?
-                        }
-                        Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
-                    }
-                    continue;
+            // The frame that carries raw bytes: packets. (A page's files come on the files
+            // stream: `UI` and `BLOB` here are bad frames.)
+            if frame.split_whitespace().next() == Some("PUSH") {
+                let mut fields = frame.split_whitespace().skip(1);
+                let length: usize = romevi_session::parse_field(fields.next())?;
+                // An oversized or malformed PUSH leaves bytes that are not frames on the
+                // stream: it ends here.
+                if fields.next().is_some()
+                    || length == 0
+                    || length > romevi_session::packet::MAX_PACKET
+                {
+                    wire.write("ERROR bad-frame")?;
+                    return Ok(());
                 }
-                Some("PUSH") => {
-                    let mut fields = frame.split_whitespace().skip(1);
-                    let length: usize = romevi_session::parse_field(fields.next())?;
-                    // An oversized or malformed PUSH leaves bytes that are not frames on the
-                    // stream: it ends here.
-                    if fields.next().is_some()
-                        || length == 0
-                        || length > romevi_session::packet::MAX_PACKET
-                    {
-                        wire.write("ERROR bad-frame")?;
-                        return Ok(());
-                    }
-                    let packet = wire.read_bytes(length)?;
-                    // Fights, vehicles, explosions, projectiles and fire are the server's own
-                    // packets; the rest are the resources'.
-                    let requester = Requester {
-                        id: member.id,
-                        connection: member.connection,
-                    };
-                    if let Some(answered) = self.own_packet(&requester, &packet) {
-                        match answered {
-                            Ok(()) => wire.write("OK")?,
-                            Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
-                        }
-                        continue;
-                    }
-                    let pushed = match self.resources.get() {
-                        Some(service) => service.push(member.id, member.connection, packet),
-                        None => Err(Error::Resource),
-                    };
-                    match pushed {
+                let packet = wire.read_bytes(length)?;
+                // Fights, vehicles, explosions, projectiles and fire are the server's own
+                // packets; the rest are the resources'.
+                let requester = Requester {
+                    id: member.id,
+                    connection: member.connection,
+                };
+                if let Some(answered) = self.own_packet(&requester, &packet) {
+                    match answered {
                         Ok(()) => wire.write("OK")?,
                         Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
                     }
                     continue;
                 }
-                _ => {}
+                let pushed = match self.resources.get() {
+                    Some(service) => service.push(member.id, member.connection, packet),
+                    None => Err(Error::Resource),
+                };
+                match pushed {
+                    Ok(()) => wire.write("OK")?,
+                    Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+                }
+                continue;
             }
             match self.request(&member, &frame) {
                 Ok(response) => wire.write(&response)?,
@@ -1092,6 +1096,70 @@ impl Shared {
             .read()
             .map(|convars| world::Settings::from_convars(&convars))
             .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
+    }
+
+    /// `FILES <version>`: the files stream of the seat its connection holds, one at a time: the
+    /// index of a resource's page (`UI`) and pieces of its files (`BLOB`), a request at a time
+    /// with the control stream's gap between two. Its bytes go after every other stream's, so a
+    /// page being downloaded never holds up a request, a push or a view. It ends when its seat
+    /// is freed or taken back on another connection.
+    fn serve_files<S: Duplex>(
+        &self,
+        mut wire: Wire<S>,
+        hello: &str,
+        link: &Link,
+    ) -> Result<(), Error> {
+        let mut fields = hello.split_whitespace().skip(1);
+        if fields.next() != Some(VERSION) {
+            return wire.write("ERROR version");
+        }
+        if fields.next().is_some() {
+            return wire.write("ERROR bad-frame");
+        }
+        let Some((id, connection)) = link.seat() else {
+            return wire.write("ERROR key");
+        };
+        let member = Requester { id, connection };
+        if let Err(error) = self.acts_for(&member) {
+            return wire.write(&format!("ERROR {}", error.code()));
+        }
+        if link.files.swap(true, Ordering::AcqRel) {
+            return wire.write("ERROR bad-frame");
+        }
+        let _open = FilesOpen(link);
+        wire.set_priority(romevi_session::files::PRIORITY);
+        wire.write("FILES")?;
+        let mut last_request = Instant::now();
+        loop {
+            let frame = wire.read_next()?;
+            if let Some(wait) = MIN_REQUEST_GAP.checked_sub(last_request.elapsed()) {
+                thread::sleep(wait);
+            }
+            last_request = Instant::now();
+            let answered = match frame.split_whitespace().next() {
+                Some("BLOB") => self.acts_for(&member).and_then(|()| {
+                    let chunk = self.blob(&frame)?;
+                    wire.write_with_bytes(&format!("DATA {}", chunk.len()), &chunk)
+                }),
+                Some("UI") => self
+                    .acts_for(&member)
+                    .and_then(|()| match self.resources.get() {
+                        Some(service) => service.frame(id, connection, &frame),
+                        None => Err(Error::Resource),
+                    })
+                    .and_then(|index| wire.write(&index)),
+                _ => Err(Error::BadFrame),
+            };
+            match answered {
+                Ok(()) => {}
+                Err(Error::Io(error)) => return Err(Error::Io(error)),
+                // The seat is not this connection's any more: the stream ends.
+                Err(error @ (Error::Key | Error::Launcher)) => {
+                    return wire.write(&format!("ERROR {}", error.code()));
+                }
+                Err(error) => wire.write(&format!("ERROR {}", error.code()))?,
+            }
+        }
     }
 
     /// `BLOB <hash> <offset>`: a piece of a running resource's page.
@@ -1347,7 +1415,9 @@ impl Shared {
             frame,
         )
     }
-    fn request_for(&self, member: &Requester, frame: &str) -> Result<String, Error> {
+    /// Whether `member`'s connection still acts for its seat: it holds the seat, and its
+    /// launcher's lease is valid when the server asks for one.
+    fn acts_for(&self, member: &Requester) -> Result<(), Error> {
         if !self
             .lobby
             .lock()
@@ -1369,10 +1439,12 @@ impl Shared {
                 return Err(Error::Launcher);
             }
         }
-        if matches!(
-            frame.split_whitespace().next(),
-            Some("RESOURCES" | "EVENT" | "UI")
-        ) {
+        Ok(())
+    }
+
+    fn request_for(&self, member: &Requester, frame: &str) -> Result<String, Error> {
+        self.acts_for(member)?;
+        if matches!(frame.split_whitespace().next(), Some("RESOURCES" | "EVENT")) {
             return match self.resources.get() {
                 Some(service) => service.frame(member.id, member.connection, frame),
                 None if frame == "RESOURCES" => Ok("RESOURCES 0".into()),

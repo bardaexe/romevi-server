@@ -1,31 +1,39 @@
-//! Keeping the pages (NUI) of the server's resources up to date, on the session thread: which
-//! resources have a page, downloading what is missing a piece at a time between two
-//! synchronisations, and carrying what the server and the pages say to each other. The
-//! server's packets all come this way (pushed, [`deliver`]), so the natives it runs here and
-//! their answers do too.
+//! Keeping the pages (NUI) of the server's resources up to date: which resources have a page
+//! (read on the session thread), downloading what is missing on a thread of its own over the
+//! connection's files stream (`romevi-files`), and carrying what the server and the pages say
+//! to each other. The files stream's bytes go after everything else on the connection, so a
+//! page being downloaded never holds up the game's requests, the server's pushes or the
+//! players' state. The server's packets all come this way (pushed, [`deliver`]), so the natives
+//! it runs here and their answers do too.
 use romevi_session::{
-    Connection, Error,
+    Connection, Duplex, Error, Files,
     packet::{ToClient, ToServer},
-    resource::ui_cache::{Download, UiCache},
+    resource::ui_cache::{Page, UiCache},
 };
 use std::{
     collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 
 /// How often the list of running resources is read again.
 const LIST_EVERY: Duration = Duration::from_secs(5);
-/// How long one turn may spend downloading before the game's motion is sent again.
-const TURN: Duration = Duration::from_millis(30);
+/// How long after the files stream ended it is opened again.
+const OPEN_AGAIN: Duration = Duration::from_secs(1);
 
 pub struct Pages {
     cache: Option<UiCache>,
     listed: Option<Instant>,
-    /// Running resources by the version last looked at.
+    /// Running resources by the version last asked for.
     seen: BTreeMap<String, String>,
-    /// Resources whose page is to be asked for.
-    asking: Vec<String>,
-    downloading: Option<Download>,
+    /// The thread that downloads, while its files stream lasts.
+    files: Option<Fetcher>,
+    /// When it was last started.
+    started: Option<Instant>,
 }
 
 impl Pages {
@@ -42,22 +50,24 @@ impl Pages {
             cache,
             listed: None,
             seen: BTreeMap::new(),
-            asking: Vec::new(),
-            downloading: None,
+            files: None,
+            started: None,
         }
     }
 
-    /// The connection was lost and taken back: the server starts over with this game.
+    /// The connection was lost and taken back: the server starts over with this game, and the
+    /// files stream (the old connection's) is gone.
     pub fn reconnected(&mut self) {
         crate::nui::release_focus();
         crate::natives::clear();
         crate::ingame::reconnected();
-        self.listed = None;
-        self.downloading = None;
+        self.restart();
+        self.started = None;
     }
 
     /// The game left: no page stays.
     pub fn close(&mut self) {
+        self.files = None;
         crate::natives::clear();
         crate::ingame::reconnected();
         for resource in crate::nui::pages().into_keys() {
@@ -65,11 +75,38 @@ impl Pages {
         }
     }
 
-    /// One turn, after a synchronisation. Errors are the connection's.
+    /// The files thread is let go; every running page is looked at again with the next one.
+    fn restart(&mut self) {
+        self.files = None;
+        self.listed = None;
+        self.seen.clear();
+    }
+
+    /// One turn, after a synchronisation: what the files thread brought, and the list of
+    /// running resources now and then. It never waits for a download. Errors are the
+    /// connection's.
     pub fn turn(&mut self, connection: &mut Connection) -> Result<(), Error> {
-        let started = Instant::now();
         self.talk(connection)?;
+        if self.cache.is_none() {
+            return Ok(());
+        }
+        self.collect();
         let Some(cache) = &self.cache else {
+            return Ok(());
+        };
+        if self.files.is_none() && self.started.is_none_or(|at| at.elapsed() >= OPEN_AGAIN) {
+            self.started = Some(Instant::now());
+            let link = connection.files_link();
+            match Fetcher::start(move || link.open(), cache.clone()) {
+                Ok(fetcher) => {
+                    self.files = Some(fetcher);
+                    self.listed = None;
+                    self.seen.clear();
+                }
+                Err(error) => tracing::warn!("pages (NUI): the files thread: {error}"),
+            }
+        }
+        let Some(files) = &self.files else {
             return Ok(());
         };
         if self.listed.is_none_or(|at| at.elapsed() >= LIST_EVERY) {
@@ -79,70 +116,60 @@ impl Pages {
                 .into_iter()
                 .map(|info| (info.name, info.version_hash))
                 .collect();
-            for resource in crate::nui::pages().into_keys() {
-                if !running.contains_key(&resource) {
-                    crate::nui::unload(&resource);
+            let shown = crate::nui::pages();
+            for resource in shown.keys() {
+                if !running.contains_key(resource) {
+                    crate::nui::unload(resource);
                 }
             }
             for (name, version) in &running {
                 // The framework's own page's name is not a resource's to take.
-                if self.seen.get(name) != Some(version)
-                    && !self.asking.contains(name)
-                    && name != crate::profile_prompt::RESOURCE
-                {
-                    self.asking.push(name.clone());
+                if self.seen.get(name) != Some(version) && name != crate::profile_prompt::RESOURCE {
+                    files.ask(name, shown.get(name).cloned());
                 }
             }
             self.seen = running;
         }
-        while started.elapsed() < TURN {
-            if let Some(download) = &mut self.downloading {
-                match cache.step(download, connection) {
-                    Ok(Some(page)) => {
-                        self.downloading = None;
-                        if crate::nui::start() {
-                            tracing::info!(
-                                "page of {}: {} files ready",
-                                page.resource,
-                                page.index.files.len()
-                            );
-                            crate::nui::page(&page);
-                        }
-                    }
-                    Ok(None) => {}
-                    // The resource stopped or its page changed under the download: the
-                    // next listing asks again.
-                    Err(Error::Resource | Error::BadFrame) => {
-                        self.downloading = None;
-                        self.listed = None;
-                    }
-                    Err(error) => return Err(error),
-                }
-                continue;
-            }
-            let Some(resource) = self.asking.pop() else {
-                break;
-            };
-            match connection.ui(&resource) {
-                Ok(Some(entry)) => {
-                    if crate::nui::pages().get(&resource) == Some(&entry.hash) {
-                        continue;
-                    }
-                    match cache.begin(&resource, entry) {
-                        Ok(download) => self.downloading = Some(download),
-                        Err(error) => tracing::warn!("page of {resource}: {error}"),
+        Ok(())
+    }
+
+    /// What the files thread brought since the last turn: pages to show or to take away.
+    fn collect(&mut self) {
+        let Some(files) = &self.files else {
+            return;
+        };
+        let mut ended = None;
+        while let Some(fetched) = files.take() {
+            match fetched {
+                Fetched::Page(page) => {
+                    if crate::nui::start() {
+                        tracing::info!(
+                            "page of {}: {} files ready",
+                            page.resource,
+                            page.index.files.len()
+                        );
+                        crate::nui::page(&page);
                     }
                 }
-                Ok(None) => {
+                Fetched::NoPage(resource) => {
                     if crate::nui::pages().contains_key(&resource) {
                         crate::nui::unload(&resource);
                     }
                 }
-                Err(Error::Resource) => {}
-                Err(error) => return Err(error),
+                // The resource stopped or its page changed under the download: the next
+                // listing asks again.
+                Fetched::Again(resource) => {
+                    self.seen.remove(&resource);
+                    self.listed = None;
+                }
+                Fetched::Ended(error) => ended = Some(error),
             }
         }
-        Ok(())
+        if let Some(error) = ended {
+            // The next synchronisation finds out whether the connection is gone.
+            tracing::warn!("pages (NUI): the files stream ended ({error})");
+            self.restart();
+        }
     }
 
     /// What the pages and the natives the server ran have to say to the server.
@@ -222,6 +249,137 @@ impl Pages {
     }
 }
 
+/// A page to bring up to date: the resource, and the version of its page shown now.
+struct Job {
+    resource: String,
+    shown: Option<String>,
+}
+
+/// What the files thread brought.
+#[derive(Debug)]
+enum Fetched {
+    /// A page, all of its files on disk.
+    Page(Page),
+    /// The resource has no page (any more).
+    NoPage(String),
+    /// The resource stopped, or its page changed while it came.
+    Again(String),
+    /// The files stream ended, and why; the thread stopped.
+    Ended(Error),
+}
+
+/// The files thread (`romevi-files`): it opens the files stream and downloads the pages it is
+/// asked for, one after the other. Dropping it stops it after the piece it is fetching.
+struct Fetcher {
+    jobs: mpsc::Sender<Job>,
+    fetched: mpsc::Receiver<Fetched>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Fetcher {
+    /// Start the thread: `open` opens the files stream (on the thread), `cache` keeps the files.
+    fn start<S: Duplex + Send + 'static>(
+        open: impl FnOnce() -> Result<Files<S>, Error> + Send + 'static,
+        cache: UiCache,
+    ) -> std::io::Result<Self> {
+        let (jobs, asked) = mpsc::channel();
+        let (send, fetched) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = Arc::clone(&stop);
+        std::thread::Builder::new()
+            .name("romevi-files".into())
+            .spawn(move || {
+                let mut files = match open() {
+                    Ok(files) => files,
+                    Err(error) => {
+                        let _ = send.send(Fetched::Ended(error));
+                        return;
+                    }
+                };
+                while let Ok(job) = asked.recv() {
+                    if stopped.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let Some(fetched) = fetch(&mut files, &cache, job, &stopped) else {
+                        continue;
+                    };
+                    let ended = matches!(fetched, Fetched::Ended(_));
+                    if send.send(fetched).is_err() || ended {
+                        return;
+                    }
+                }
+            })?;
+        Ok(Self {
+            jobs,
+            fetched,
+            stop,
+        })
+    }
+
+    /// Bring `resource`'s page up to date; `shown` is the version shown now.
+    fn ask(&self, resource: &str, shown: Option<String>) {
+        let _ = self.jobs.send(Job {
+            resource: resource.to_owned(),
+            shown,
+        });
+    }
+
+    /// What the thread brought, if anything waits.
+    fn take(&self) -> Option<Fetched> {
+        match self.fetched.try_recv() {
+            Ok(fetched) => Some(fetched),
+            Err(mpsc::TryRecvError::Empty) => None,
+            // The thread ended without saying why (it could not start its work).
+            Err(mpsc::TryRecvError::Disconnected) => Some(Fetched::Ended(Error::Io(
+                std::io::ErrorKind::UnexpectedEof.into(),
+            ))),
+        }
+    }
+}
+
+impl Drop for Fetcher {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// One page brought up to date over `files`: none when nothing is to be done (the version
+/// shown is the server's, the resource is not running, the cache refused it).
+fn fetch<S: Duplex>(
+    files: &mut Files<S>,
+    cache: &UiCache,
+    job: Job,
+    stop: &AtomicBool,
+) -> Option<Fetched> {
+    let entry = match files.ui(&job.resource) {
+        Ok(Some(entry)) => entry,
+        Ok(None) => return Some(Fetched::NoPage(job.resource)),
+        Err(Error::Resource) => return None,
+        Err(error) => return Some(Fetched::Ended(error)),
+    };
+    if job.shown.as_deref() == Some(entry.hash.as_str()) {
+        return None;
+    }
+    let mut download = match cache.begin(&job.resource, entry) {
+        Ok(download) => download,
+        Err(error) => {
+            tracing::warn!("page of {}: {error}", job.resource);
+            return None;
+        }
+    };
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return None;
+        }
+        match cache.step(&mut download, files) {
+            Ok(Some(page)) => return Some(Fetched::Page(page)),
+            Ok(None) => {}
+            Err(Error::Resource | Error::BadFrame) => return Some(Fetched::Again(job.resource)),
+            Err(error) => return Some(Fetched::Ended(error)),
+        }
+    }
+}
+
 /// The keys log (`ROMEVI_KEYS_LOG=1`): the in-game functions' reports among `answers`, and what
 /// became of them.
 fn log_reports(answers: &[ToServer], what: &str) {
@@ -259,5 +417,116 @@ pub fn deliver(packets: Vec<ToClient>) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use romevi_session::{
+        VERSION, Wire, memory,
+        resource::{hash, ui::UiIndex},
+    };
+
+    /// A server's files stream in memory: `hud` has a page, `plain` none, `gone` is not running.
+    /// It answers until the game's end goes.
+    fn serve(theirs: memory::Pipe, index: Vec<u8>, blobs: BTreeMap<String, Vec<u8>>) {
+        let mut wire = Wire::over(theirs).unwrap();
+        assert_eq!(wire.read().unwrap(), format!("FILES {VERSION}"));
+        wire.write("FILES").unwrap();
+        while let Ok(frame) = wire.read_next() {
+            let fields: Vec<&str> = frame.split_whitespace().collect();
+            match fields.as_slice() {
+                ["UI", "hud"] => wire
+                    .write(&format!("UI {} {}", index.len(), hash(&index)))
+                    .unwrap(),
+                ["UI", "plain"] => wire.write("UI 0 -").unwrap(),
+                ["UI", _] => wire.write("ERROR resource").unwrap(),
+                ["BLOB", name, offset] => {
+                    let offset: usize = offset.parse().unwrap();
+                    let bytes = if *name == hash(&index) {
+                        &index
+                    } else {
+                        &blobs[*name]
+                    };
+                    let end = bytes
+                        .len()
+                        .min(offset + romevi_session::resource::ui::BLOB_CHUNK);
+                    wire.write_with_bytes(&format!("DATA {}", end - offset), &bytes[offset..end])
+                        .unwrap();
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    fn next(fetcher: &Fetcher) -> Fetched {
+        fetcher
+            .fetched
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the files thread brought nothing")
+    }
+
+    #[test]
+    fn the_files_thread_downloads_pages_on_its_own_stream() {
+        let home = std::env::temp_dir().join(format!("romevi-pages-{}", std::process::id()));
+        let cache = UiCache::new(&home, "127.0.0.1:46060").unwrap();
+        // A picture larger than one piece, and the page.
+        let picture: Vec<u8> = (0..600_000u32).map(|i| (i % 251) as u8).collect();
+        let page = b"<html>hud</html>".to_vec();
+        let files: BTreeMap<String, Vec<u8>> = [
+            ("ui/index.html".to_owned(), page.clone()),
+            ("ui/logo.png".to_owned(), picture.clone()),
+        ]
+        .into();
+        let index = UiIndex::build("ui/index.html", &files).unwrap();
+        let blobs = files
+            .values()
+            .map(|bytes| (hash(bytes), bytes.clone()))
+            .collect();
+        let index = index.encode().unwrap();
+        let (ours, theirs) = memory::pipe();
+        let closer = ours.closer();
+        let side = std::thread::spawn(move || serve(theirs, index, blobs));
+        let fetcher = Fetcher::start(move || Files::over(Wire::over(ours)?), cache).unwrap();
+
+        fetcher.ask("hud", None);
+        let Fetched::Page(shown) = next(&fetcher) else {
+            panic!("no page");
+        };
+        assert_eq!(shown.resource, "hud");
+        assert_eq!(shown.read("ui/logo.png").unwrap(), picture);
+        assert_eq!(shown.read("ui/index.html").unwrap(), page);
+        // The version shown is the server's: nothing to do. A resource that stopped: nothing
+        // either. One without a page says so. (They are answered in order.)
+        fetcher.ask("hud", Some(shown.version.clone()));
+        fetcher.ask("gone", None);
+        fetcher.ask("plain", None);
+        assert!(matches!(next(&fetcher), Fetched::NoPage(resource) if resource == "plain"));
+        // Already on disk: the page comes again without its files.
+        fetcher.ask("hud", None);
+        assert!(matches!(next(&fetcher), Fetched::Page(again) if again.version == shown.version));
+        // The stream ends: the thread says so and stops.
+        closer();
+        fetcher.ask("hud", Some("0".repeat(64)));
+        assert!(matches!(next(&fetcher), Fetched::Ended(_)));
+        side.join().unwrap();
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_files_stream_that_cannot_open_ends_the_thread() {
+        let home = std::env::temp_dir().join(format!("romevi-pages-off-{}", std::process::id()));
+        let cache = UiCache::new(&home, "127.0.0.1:46060").unwrap();
+        let (ours, theirs) = memory::pipe();
+        let side = std::thread::spawn(move || {
+            let mut wire = Wire::over(theirs).unwrap();
+            wire.read().unwrap();
+            wire.write("ERROR key").unwrap();
+        });
+        let fetcher = Fetcher::start(move || Files::over(Wire::over(ours)?), cache).unwrap();
+        assert!(matches!(next(&fetcher), Fetched::Ended(Error::Key)));
+        side.join().unwrap();
+        let _ = std::fs::remove_dir_all(&home);
     }
 }
