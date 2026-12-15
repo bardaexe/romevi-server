@@ -11,10 +11,10 @@
 //! a pointer that happens to be valid (corrupting the game instead of faulting) is not
 //! caught, and a native stopped half-way may leave a structure half written. Every native
 //! holds the game's native lock while it runs: one stopped half-way never lets it go, and no
-//! native could run again. The callers check that lock after a fault (`crate::lock`,
-//! `crate::natives::fault_checked`) and end the game when it was left held, rather than let
-//! it freeze. It turns the common crash (a null or wild pointer) into an error; it does not
-//! make a bad call safe.
+//! native could run again. So the callers end the game after any fault inside a native
+//! (`crate::natives::fault_checked`), naming it, rather than let it freeze; what the lock reads
+//! then (`crate::lock`) goes in the log. It turns the common crash (a null or wild pointer)
+//! from a frozen or vanished game into a clear ending; it does not make a bad call safe.
 
 /// Why a guarded call did not finish: the exception's code and the address it happened at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

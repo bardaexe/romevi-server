@@ -1473,8 +1473,9 @@ different things; `Native.` in front always tells them apart.
   changes, the old name stops working, and the release notes list it; the old name stays findable
   in search.
 - A native's older names (aliases) are for search only. They cannot be called.
-- A native without a name cannot be called (11 today), and neither can the two that crash the game
-  on purpose.
+- A native without a name cannot be called (11 today), and neither can three others: the two that
+  crash the game on purpose, and `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, which takes a
+  script array a script cannot give.
 - A name that is built at run time is indexed: `Native.Ped[name](...)`.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
   SET_PED_ARMOUR?`, or `GET_ENTITY_COORDS is in Native.Entity`.

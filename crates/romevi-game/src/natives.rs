@@ -535,53 +535,49 @@ pub enum Refused {
     /// The handler at that offset is not the native's: another game build.
     #[error("this game build has no such native")]
     Absent,
-    /// The native faulted (a wrong argument, most often) and let go of the game's native lock
-    /// first: the game goes on.
-    #[error("the native failed in the game with {0}: check its arguments")]
-    Faulted(crate::guard::Fault),
-    /// The native faulted while it held the game's native lock ([`crate::lock`]): no native
-    /// can run again, so the game cannot go on. Only returned when no [`on_locked_fault`]
-    /// handler is set (that handler ends the game first).
-    #[error(
-        "the native failed in the game with {0} while it held the game's native lock, so the game cannot go on"
-    )]
-    FaultedLocked(crate::guard::Fault),
+    /// The native faulted (a wrong argument, most often). Every native holds the game's native
+    /// lock while it runs ([`crate::lock`]), and one stopped half-way may never let it go: no
+    /// native, the game's own included, could run again. Only returned when no [`on_fault`]
+    /// handler is set; that handler ends the game first.
+    #[error("the native failed in the game with {0}, so the game cannot go on")]
+    Faulted(crate::guard::Fault, crate::lock::Held),
 }
 
-/// What runs when a native faults holding the game's native lock: given the native's id (none
-/// for one of the framework's own calls into the game) and the fault, it ends the game.
-pub type LockedFault = fn(Option<u64>, crate::guard::Fault) -> !;
+/// What runs when a call into the game faults while it may hold the game's native lock: given
+/// the native's id (none for one of the framework's own calls into the game), the fault and
+/// whether the lock was left held as far as it can be read, it ends the game.
+pub type OnFault = fn(Option<u64>, crate::guard::Fault, crate::lock::Held) -> !;
 
-static LOCKED_FAULT: std::sync::OnceLock<LockedFault> = std::sync::OnceLock::new();
+static ON_FAULT: std::sync::OnceLock<OnFault> = std::sync::OnceLock::new();
 
-/// Set what ends the game when a native faults holding the game's native lock. Once.
-pub fn on_locked_fault(handler: LockedFault) {
-    let _ = LOCKED_FAULT.set(handler);
+/// Set what ends the game when a native faults. Once.
+pub fn on_fault(handler: OnFault) {
+    let _ = ON_FAULT.set(handler);
 }
 
-/// A guarded call into the game failed with `fault`; `before` is the native lock before it.
-/// When the fault left the lock held, the handler ends the game; without one, the fault is
-/// [`Refused::FaultedLocked`].
+/// A guarded call into the game that takes the game's native lock (a native, or the framework's
+/// own call under it) failed with `fault`; `before` is the lock before it. The handler set by
+/// [`on_fault`] ends the game, whatever the lock reads: a fault inside a native is never gone on
+/// from, since the lock may be held (and if it reads let go, what the native did is half done).
+/// Without a handler the fault is [`Refused::Faulted`].
 pub fn fault_checked(
     image: &Image,
     id: Option<u64>,
     before: Option<crate::lock::State>,
     fault: crate::guard::Fault,
 ) -> Refused {
-    if !crate::lock::left_held(image, before) {
-        return Refused::Faulted(fault);
+    let held = crate::lock::after_fault(image, before);
+    if let Some(handler) = ON_FAULT.get() {
+        handler(id, fault, held);
     }
-    if let Some(handler) = LOCKED_FAULT.get() {
-        handler(id, fault);
-    }
-    Refused::FaultedLocked(fault)
+    Refused::Faulted(fault, held)
 }
 
 /// Call the native whose handler is at `offset`, if it is the one registered as `id`, with the
 /// first `count` of `args` laid out as the game's script VM lays them out (an entity and a
 /// vector two cells each); its results land in `results`. The call is guarded
-/// ([`crate::guard`]): a native that faults fails this call, unless it faulted holding the
-/// game's native lock ([`fault_checked`]), which ends the game.
+/// ([`crate::guard`]): a native that faults ends the game ([`fault_checked`]), since it may have
+/// left the game's native lock held.
 ///
 /// This is how the natives outside [`CATALOG`] are called: the whole table of the supported
 /// build (`romevi_session::natives`) names each by id and handler. The cells are the call's

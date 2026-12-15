@@ -508,7 +508,7 @@ pub unsafe fn entity_value(image: &Image, address: u64, kind: u8) -> Option<u128
     };
     let before = crate::lock::state(image);
     // SAFETY: the caller's promise; `call` lives on this frame through the call. A fault ends
-    // the call through the guard, and the game when it left the native lock held.
+    // the call through the guard, and then the game: it faulted holding the native lock.
     if let Err(fault) = unsafe { crate::guard::call(value_of, (&raw mut call).cast()) } {
         crate::natives::fault_checked(image, None, before, fault);
         return None;

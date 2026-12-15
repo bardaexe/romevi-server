@@ -469,7 +469,8 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 - turns the police off: no wanted level, the server keeps none.
 
 The natives it uses are the table's (`romevi-session/data/natives.tsv`), each run under the
-fault guard; a native that fails is logged once by name (`... failed in this game`).
+fault guard; a native that is refused is logged once by name (`... failed in this game`), and one
+that faults ends the game like any other (below).
 
 **Routing buckets.** A resource may put the player in another routing bucket (a world of its own
 on the same server: `player:SetBucket(bucket)`). `romevi:world` is then the bucket's: it names it
@@ -539,14 +540,19 @@ packet (`ToClient::Native`, the native by its hash, with the resource that asked
 thread queues it (`romevi-client/src/natives.rs`); the frame tick runs the queue inside the
 framework's script scope, at most 256 a frame: the native is looked up in the build's table
 (`romevi_session::natives`, the same file the server checked the call against), refused if the
-table refuses it (a native with no name there, or one known to crash), its arguments laid out
+table refuses it (a native with no name there, one known to crash, or one that takes a script
+array), its arguments laid out
 as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
 ever a string or a buffer made here, never a number the server sent; a number for a one-cell
 `int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
-handler checked to identify itself, and called under a guard (`romevi-game/src/guard.rs`): a
-native that faults ends its call with an error instead of the game, unless it faulted holding
-the game's native lock (`romevi-game/src/lock.rs`): then no native could run again, and the game
-ends at once, naming the resource and the native. `GET_CLOSEST_VEHICLE`'s own fault near a
+handler checked to identify itself, and called under a guard (`romevi-game/src/guard.rs`). A
+native that faults may hold the game's native lock (`romevi-game/src/lock.rs`), and then no native
+could run again and the game would freeze, so after any fault the game ends at once
+(`crate::fatal::end`): `framework.log` names the resource, the native with its arguments, the
+fault and whether the lock was still held, the server is told, and the launcher shows the player
+a short reason. Where the lock is read is checked once, on the first framework frame: the lock is
+taken through the game's own function, and its owner compared with this thread's index as read
+(TLS slot 13, named by the game's own loader stub). `GET_CLOSEST_VEHICLE`'s own fault near a
 vehicle without a seat component is repaired in the game (`romevi-game/src/repair.rs`). What it returned, or why
 it failed, goes back with the next `PUSH` when the server asked for an answer.
 

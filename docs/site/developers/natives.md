@@ -60,8 +60,9 @@ front always tells them apart.
   yet (4,926 of them today). The underscore is part of the name. When a name is proven, the old
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
-- A native without a name cannot be called (11 today), and neither can the two that crash the
-  game on purpose.
+- A native without a name cannot be called (11 today), and neither can three others: the two
+  that crash the game on purpose, and `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, which takes
+  a script array that a script cannot give.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
@@ -220,6 +221,13 @@ errors you may see:
   [`GET_ENTITY_MODEL`](ref:native/GET_ENTITY_MODEL) and `Hash.Model(name)` give it: a Lua
   integer, often negative. Keep it an integer: through a float it loses its low bits and names
   another model, or none.
+- **Outfit items keep 64 bits too.** An item for
+  [`_INSERT_OUTFIT_COLLECTION_ITEM`](ref:native/_INSERT_OUTFIT_COLLECTION_ITEM) and
+  [`_UPDATE_OUTFIT_COLLECTION_ITEM`](ref:native/_UPDATE_OUTFIT_COLLECTION_ITEM), and the outfit
+  for [`_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED`](ref:native/_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED),
+  is one number: the item's key in the low 32 bits and its state in the high 32. Most garments
+  take the state `base`, `0x44E21C90`; with state 0 the game finds no such item. Build it with
+  integer operators, which keep every bit: `(0x44E21C90 << 32) | key`.
 - **A number that points into memory in use is refused**, with an error naming the native, the
   parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
   number cannot be aimed at memory.
@@ -232,16 +240,25 @@ to do. Decide money, items and permissions from what the server itself knows.
 
 ## Care
 
-A native runs in the player's game exactly as given. The game guards each call: one that faults (a
-wrong handle, a bad pointer inside the game) fails with an error naming the native, and the game
-goes on. That catches the common crash, not everything. A native that never returns, overflows the
-stack or damages the game's memory without faulting is not caught, and one stopped half-way may
-leave the game in a state it does not recover from.
+A native runs in the player's game exactly as given. The game guards each call, so a native that
+faults (a wrong handle, a number where the native expects something else) does not crash the game
+without a word. It does not go on either: **the game ends**, and says why.
 
-Every native holds the game's native lock while it runs. One that faults before it lets go of the
-lock would leave every later native, the game's own included, waiting forever: the game would
-freeze. So when that happens the game ends at once instead, and says which resource ran which
-native; the server sees the player leave with that reason.
+Every native holds the game's native lock while it runs, and one stopped half-way by a fault never
+lets go of it. Every later native, the game's own included, would wait for it forever: the game
+would freeze. So after any fault inside a native the game ends at once:
+
+- the player sees, in the launcher, which resource called which native, and is asked to tell the
+  server's owner;
+- the player's `framework.log` has the native with every argument it was given, the fault, and
+  whether the lock was still held;
+- the server's console shows the player's game ending itself, with the resource, the native and
+  the same reason.
+
+So test a native you have not used before on your own game first, with the arguments the
+reference gives, and check what a native returns before you hand it to the next. Not everything
+is caught: a native that never returns, overflows the stack or damages the game's memory without
+faulting is not.
 
 `GET_CLOSEST_VEHICLE` is safe to call: the game's own version of it faults near a vehicle without
 seats, and ROME VI repairs that in the game.
