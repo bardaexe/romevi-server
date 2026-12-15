@@ -700,6 +700,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[e
             shared.body.heading(),
             false,
             &mut starts,
+            &|| format!("shared ped {}", shared.id.get()),
         );
         let Some(guid) = copy.body.live() else {
             continue;

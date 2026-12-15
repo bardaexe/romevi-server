@@ -356,7 +356,7 @@ pub unsafe fn tick(
             t.hash == script::HOST_SCRIPT_HASH
                 && t.state == script::OWNED_STATE
                 && t.priority == OWNED_PRIORITY
-                && t.context != 0
+                && t.program != 0
         });
         if !ours {
             return Err(Error::Lost);
@@ -384,7 +384,7 @@ mod tests {
             state,
             priority: 0,
             stack: 0,
-            context: 1,
+            program: 1,
         }
     }
 

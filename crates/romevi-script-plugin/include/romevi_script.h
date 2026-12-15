@@ -5,7 +5,9 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* ABI 3. All calls for a handle occur on its creating script thread.
+/* ABI 4. Calls for a handle may come from any thread, one at a time (the game
+ * ticks its scripts on whichever worker thread is free; ABI 3 held a handle to
+ * the thread that made it).
  * Requests ({"op": ...}): define, forget, run, send, cancel, frame (in-game
  * functions: the server's fn.* packets, and one frame with the keys); callback
  * (a page's call that code in the game took). Replies: {logs, errors, packets
@@ -16,8 +18,8 @@ extern "C" {
  * the boundary. A bridge must never re-enter this DLL. NULL disables natives.
  * operation: 1=invoke the native `hash` for a resource ({"resource": name,
  * "args": [...]} -> result array, or {"error": reason}). There is no other.
- * Hosts marshal native mutations to their verified game script context; the
- * Lua VM itself remains on one dedicated OS thread even if game jobs migrate.
+ * Hosts run natives in their verified game script context; the Lua VMs are
+ * only used under the DLL's lock, whichever thread the call comes from.
  * Bridge result is byte count, negative on refusal. Check output capacity.
  */
 typedef intptr_t (*RomeviNativeBridge)(uint32_t operation, uint64_t hash,

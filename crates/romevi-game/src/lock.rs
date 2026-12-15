@@ -174,6 +174,13 @@ fn index_via(image: &Image, slot: u64) -> Option<u32> {
     image.read_u32(block.checked_add(THREAD_INDEX)?)
 }
 
+/// The game's thread-local block of the calling OS thread (through [`slot`], the game's own TLS
+/// slot): each of the game's worker threads has its own.
+pub fn block(image: &Image) -> Option<u64> {
+    let block = image.read_u64(tls_array()?.checked_add(slot(image)? * 8)?)?;
+    (block != 0).then_some(block)
+}
+
 /// This thread's index as the game's lock knows it; none until the game gave it one.
 pub fn me(image: &Image) -> Option<u32> {
     let index = index_via(image, slot(image)?)?;

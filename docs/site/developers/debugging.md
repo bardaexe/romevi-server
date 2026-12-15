@@ -179,6 +179,15 @@ Each game writes `framework.log`, in the game build's folder under `framework\ho
 - page script errors, and sites a page was refused;
 - natives refused for a bad argument, naming the native, the parameter and the resource, and
   natives that were not made because the game does not have the entity they name;
+- each native your server script ran in that game (`player.Native...` and
+  `player.Native.Await...`): `the server ran NAME(arguments) for your-resource -> [results]`, or
+  why it was refused. At most a few hundred lines a minute; past that, one line says how many were
+  left out;
+- for each ped or vehicle your resources made, and each other player's stand-in: when the game
+  starts making it, when its model has not loaded after about five seconds, when it could not be
+  made and why, and when it is there. One line each, once per entity. A shared ped with none of
+  these lines never reached that player's game: check that it is near the player and in the
+  player's bucket;
 - why the game ended, when a native failed in the game: the resource, the native with every
   argument it was given, the fault, and whether the game's native lock was still held. A native
   that fails ends the game, because it may hold that lock and the game would freeze. The launcher

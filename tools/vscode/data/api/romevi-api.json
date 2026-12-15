@@ -56154,15 +56154,15 @@
         "hash": "0x33E80177B03DA5B6",
         "params": [
           {
-            "name": "ped0",
+            "name": "ped",
             "type": "Ped"
           },
           {
-            "name": "ref1",
-            "type": "Any*"
+            "name": "request",
+            "type": "Hash64"
           },
           {
-            "name": "i2",
+            "name": "requestPart",
             "type": "int"
           },
           {
@@ -70088,11 +70088,11 @@
         "hash": "0xAFA09F8BEEEE7FB7",
         "params": [
           {
-            "name": "i0",
+            "name": "collection",
             "type": "int"
           }
         ],
-        "returns": "Entity",
+        "returns": "Hash64/2",
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
@@ -74717,11 +74717,11 @@
         "hash": "0xFCB8DFE9665755DB",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "request",
+            "type": "Hash64"
           },
           {
-            "name": "i1",
+            "name": "requestPart",
             "type": "int"
           }
         ],
@@ -77473,11 +77473,11 @@
         "hash": "0x73D9CF64D8561193",
         "params": [
           {
-            "name": "ref0",
-            "type": "Any*"
+            "name": "request",
+            "type": "Hash64"
           },
           {
-            "name": "i1",
+            "name": "requestPart",
             "type": "int"
           }
         ],

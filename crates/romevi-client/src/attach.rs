@@ -215,7 +215,8 @@ impl Tick {
 
 static TICK: Mutex<Option<Tick>> = Mutex::new(None);
 
-/// Once per frame, on the game's main thread.
+/// Once per frame, after the game's script scheduler: on whichever of the game's worker threads
+/// ran it this frame. `TICK`'s lock keeps two ticks from ever overlapping.
 fn tick() {
     let Some(image) = Image::get() else { return };
     // The key prompts' situation: the game's menus and map.
@@ -232,7 +233,8 @@ fn tick() {
             state.waiting(image, "the local player");
             return;
         }
-        // SAFETY: the frame driver runs on the game's main thread.
+        // SAFETY: the frame driver runs after the game's script scheduler, where the game's
+        // own scripts run.
         None => match unsafe { Owner::start(image, state.verified) } {
             Ok(owner) => {
                 tracing::info!("framework script thread {} started", owner.id);
