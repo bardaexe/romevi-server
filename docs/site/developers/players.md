@@ -1,6 +1,6 @@
 ---
 title: Players
-description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, teams, vehicles, permissions and leaving.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, money, teams, vehicles, permissions and leaving.
 audience: developers
 order: 16
 section: The shared world
@@ -212,6 +212,31 @@ Player.OnSpawned(function(player)
     player:SetArmour(100)
 end)
 ```
+
+## Money
+
+The server keeps each player's **cash** and **bank** balance, per portal account, across
+visits and restarts: whole dollars from 0 to 2,147,483,647 each. A change past that is refused
+with [`'limit'`](ref:reason/limit) and nothing changes; taking more than they have is refused
+with [`'not-enough'`](ref:reason/not-enough) and nothing is taken.
+
+| Method | Returns |
+| --- | --- |
+| [`player:GetCash()`](ref:method/Player:GetCash), [`player:GetBank()`](ref:method/Player:GetBank) | The balance. |
+| [`player:SetCash(amount)`](ref:method/Player:SetCash), [`player:AddCash(amount)`](ref:method/Player:AddCash), [`player:RemoveCash(amount)`](ref:method/Player:RemoveCash) | `true`, or `false` and a reason. |
+| [`player:SetBank(amount)`](ref:method/Player:SetBank), [`player:AddBank(amount)`](ref:method/Player:AddBank), [`player:RemoveBank(amount)`](ref:method/Player:RemoveBank) | The same, for the bank. |
+| [`player:Deposit(amount)`](ref:method/Player:Deposit), [`player:Withdraw(amount)`](ref:method/Player:Withdraw) | Cash to bank and back, both balances in one change. |
+
+```lua
+Command.Register('fine', function(player)
+    if not player then return end
+    local ok, reason = player:RemoveBank(250)
+    print(ok and 'Fined $250' or ('No fine: ' .. reason))
+end)
+```
+
+[`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) hears every change. Accounts that are
+not online, refusing what the game does, and more examples are on [Money](money.md).
 
 ## Teams
 

@@ -23,20 +23,20 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 31,
+    "aces": 32,
     "classes": 36,
-    "commands": 36,
-    "convars": 13,
+    "commands": 37,
+    "convars": 16,
     "events": 40,
     "globals": 2,
     "manifest": 8,
-    "members": 301,
+    "members": 315,
     "natives": 6829,
     "page": 3,
     "principals": 7,
-    "reasons": 9,
-    "settings": 36,
-    "shapes": 21
+    "reasons": 13,
+    "settings": 39,
+    "shapes": 23
   },
   "classes": [
     {
@@ -5964,6 +5964,97 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:function/Player.GetMoney",
+          "name": "GetMoney",
+          "sides": [
+            "server"
+          ],
+          "summary": "The cash and bank of a portal account, connected or not.",
+          "description": "For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same.",
+          "params": [
+            {
+              "name": "account",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "MoneyBalances?",
+              "doc": "Nil when the server never saw this account."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the cash and bank of a portal account",
+              "lua": "Command.Register('accountmoney', function(player, args)\n    local money = Player.GetMoney(args[1])\n    if money then\n        print('Cash:', money.cash, 'Bank:', money.bank)\n    else\n        print('This server never saw that account')\n    end\nend, { params = { { name = 'account', type = 'string' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:function/Player.SetMoney",
+          "name": "SetMoney",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets the cash and bank of a portal account, connected or not.",
+          "description": "Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`.",
+          "params": [
+            {
+              "name": "account",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "As `player.Account` gives it, with or without `account:`."
+            },
+            {
+              "name": "cash",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 to 2,147,483,647."
+            },
+            {
+              "name": "bank",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 to 2,147,483,647."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Reset the money of a portal account to nothing",
+              "lua": "Command.Register('resetmoney', function(player, args)\n    local ok, reason = Player.SetMoney(args[1], 0, 0)\n    print(ok and 'Reset' or ('Not reset: ' .. reason))\nend, { params = { { name = 'account', type = 'string' } }, restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
         }
       ],
       "methods": [
@@ -6885,6 +6976,414 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetCash",
+          "name": "GetCash",
+          "sides": [
+            "server"
+          ],
+          "summary": "The cash they carry, as the server keeps it.",
+          "description": "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "0 to 2,147,483,647."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how much cash a player carries when they spawn",
+              "lua": "Player.OnSpawned(function(player)\n    print(player.Name, 'carries $' .. player:GetCash())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetCash",
+          "name": "SetCash",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets their cash.",
+          "description": "`Player.OnMoneyChanged` follows with cause `script` when it changed.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Set a player's cash to an amount they type",
+              "lua": "Command.Register('setcash', function(player, args)\n    if not player then return end\n    local ok, reason = player:SetCash(args[1])\n    print(ok and 'Cash set' or ('Not set: ' .. reason))\nend, { params = { { name = 'amount', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:AddCash",
+          "name": "AddCash",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives them cash.",
+          "description": "Refused with `limit`, and nothing changes, when they would have more than 2,147,483,647.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Pay every player a salary every ten minutes",
+              "lua": "Timer.Every(600000, function()\n    for _, player in ipairs(Player.All()) do\n        player:AddCash(250)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RemoveCash",
+          "name": "RemoveCash",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes cash from them.",
+          "description": "Refused with `not-enough`, and nothing is taken, when they have less.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "not-enough",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Charge a player $500 for a repair kit",
+              "lua": "Command.Register('repairkit', function(player)\n    if not player then return end\n    local ok, reason = player:RemoveCash(500)\n    if ok then\n        print(player.Name, 'bought a repair kit')\n    else\n        print(player.Name, 'cannot pay:', reason)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetBank",
+          "name": "GetBank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Their bank balance, as the server keeps it.",
+          "description": "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "0 to 2,147,483,647."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a player's bank balance when they type a command",
+              "lua": "Command.Register('balance', function(player)\n    if not player then return end\n    print(player.Name, 'has $' .. player:GetBank(), 'in the bank')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetBank",
+          "name": "SetBank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets their bank balance.",
+          "description": "`Player.OnMoneyChanged` follows with cause `script` when it changed.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Empty a player's bank account when they spawn",
+              "lua": "Player.OnSpawned(function(player)\n    player:SetBank(0)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:AddBank",
+          "name": "AddBank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Pays money into their bank account.",
+          "description": "Refused with `limit`, and nothing changes, when the balance would pass 2,147,483,647.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Pay $1000 into the bank of every player who joins",
+              "lua": "Player.OnJoining(function(player)\n    local ok, reason = player:AddBank(1000)\n    print(player.Name, ok and 'got a welcome bonus' or reason)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RemoveBank",
+          "name": "RemoveBank",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes money from their bank account.",
+          "description": "Refused with `not-enough`, and nothing is taken, when the balance is lower.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "not-enough",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a $100 fee from the bank of a player who dies",
+              "lua": "Player.OnDied(function(player)\n    local ok = player:RemoveBank(100)\n    print(player.Name, ok and 'paid the hospital fee' or 'could not pay the hospital')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Deposit",
+          "name": "Deposit",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves cash into their bank account.",
+          "description": "One change: both balances move, or neither. `not-enough` when they carry less cash; `limit` when the bank balance would pass 2,147,483,647.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "not-enough",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put all of a player's cash in the bank",
+              "lua": "Command.Register('deposit', function(player)\n    if not player then return end\n    local ok, reason = player:Deposit(player:GetCash())\n    print(ok and 'Deposited' or ('Not deposited: ' .. reason))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:Withdraw",
+          "name": "Withdraw",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves money from their bank account to their cash.",
+          "description": "One change: both balances move, or neither. `not-enough` when the bank balance is lower; `limit` when their cash would pass 2,147,483,647.",
+          "params": [
+            {
+              "name": "amount",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whole dollars, 0 or more."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "invalid",
+            "not-enough",
+            "limit",
+            "gone",
+            "no-account"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take an amount out of the bank as cash",
+              "lua": "Command.Register('withdraw', function(player, args)\n    if not player then return end\n    local ok, reason = player:Withdraw(args[1])\n    print(ok and 'Withdrawn' or ('Not withdrawn: ' .. reason))\nend, { params = { { name = 'amount', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:Preload",
           "name": "Preload",
           "sides": [
@@ -7157,6 +7656,78 @@
             {
               "title": "Respawn a player a few seconds after they die",
               "lua": "Player.OnDied(function(player, death)\n    Timer.After(5000, function()\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0), 90.0)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnMoneyChanged",
+          "name": "OnMoneyChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "change",
+              "type": "MoneyChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A balance of a player's account changed.",
+          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print every change of a player's money",
+              "lua": "Player.OnMoneyChanged(function(player, change)\n    print(player.Name, change.account, change.old, '->', change.new, 'by', change.cause)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnMoneyChanging",
+          "name": "OnMoneyChanging",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "change",
+              "type": "MoneyChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": true,
+          "summary": "A player's game changed its money by itself; return `false` to refuse.",
+          "description": "Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it\ntook. A resource's own changes and the console's are not asked. A transfer asks once for each\nbalance; refusing either refuses both. Refused, the server's balances stay as they were.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Refuse money the game hands out above $10000 at once",
+              "lua": "Player.OnMoneyChanging(function(player, change)\n    if change.cause == 'gain' and change.new - change.old > 10000 then\n        print('Refused a gain of', change.new - change.old, 'for', player.Name)\n        return false\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -11911,6 +12482,64 @@
       "defined_in": "crates/romevi-script/src/api/http.api.toml"
     },
     {
+      "id": "ref:shape/MoneyBalances",
+      "name": "MoneyBalances",
+      "summary": "What `Player.GetMoney` gives: both balances of an account.",
+      "description": "",
+      "fields": [
+        {
+          "name": "cash",
+          "type": "integer",
+          "optional": false,
+          "doc": "Cash, 0 to 2,147,483,647."
+        },
+        {
+          "name": "bank",
+          "type": "integer",
+          "optional": false,
+          "doc": "The bank balance, 0 to 2,147,483,647."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/MoneyChange",
+      "name": "MoneyChange",
+      "summary": "What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.",
+      "description": "",
+      "fields": [
+        {
+          "name": "account",
+          "type": "'cash'|'bank'",
+          "optional": false,
+          "doc": "Which balance."
+        },
+        {
+          "name": "old",
+          "type": "integer",
+          "optional": false,
+          "doc": "Before the change."
+        },
+        {
+          "name": "new",
+          "type": "integer",
+          "optional": false,
+          "doc": "After the change."
+        },
+        {
+          "name": "cause",
+          "type": "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'",
+          "optional": false,
+          "doc": "Why it changed."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
       "id": "ref:shape/PedDeath",
       "name": "PedDeath",
       "summary": "How a ped died.",
@@ -12370,9 +12999,33 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/invalid",
+      "name": "invalid",
+      "summary": "The amount is not one: negative, or not a whole number.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/limit",
+      "name": "limit",
+      "summary": "A balance would pass its most, 2,147,483,647; nothing changed.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/locked",
       "name": "locked",
       "summary": "It is locked.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/no-account",
+      "name": "no-account",
+      "summary": "The player joined without a portal account, so the server keeps no money for them.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/not-enough",
+      "name": "not-enough",
+      "summary": "They have less money than it takes; nothing was taken.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -14311,6 +14964,66 @@
       "defined_in": "crates/romevi-server/src/console.rs"
     },
     {
+      "id": "ref:command/money",
+      "name": "money",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource",
+        "player"
+      ],
+      "group": "Players",
+      "summary": "A player's cash and bank, or change one",
+      "description": "",
+      "usage": "money <player> [cash|bank] [set|add|remove] [amount]",
+      "params": [
+        {
+          "name": "player",
+          "type": "player",
+          "optional": false,
+          "choices": [],
+          "doc": "The player's id (players lists them)"
+        },
+        {
+          "name": "account",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "cash",
+            "bank"
+          ],
+          "doc": "cash or bank"
+        },
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "set",
+            "add",
+            "remove"
+          ],
+          "doc": "set, add or remove"
+        },
+        {
+          "name": "amount",
+          "type": "integer",
+          "optional": true,
+          "choices": [],
+          "doc": "Whole dollars, 0 to 2147483647"
+        }
+      ],
+      "options": [],
+      "ace": "command.money",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console.rs"
+    },
+    {
       "id": "ref:command/players",
       "name": "players",
       "aliases": [
@@ -15076,6 +15789,74 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/money_from_game",
+      "name": "money_from_game",
+      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
+      "description": "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_from_game \"off\"",
+      "see": [
+        "ref:hook/Player.OnMoneyChanging"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_start_bank",
+      "name": "money_start_bank",
+      "summary": "The bank balance, in whole dollars, of a portal account your server sees for the first time.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_start_bank \"5000\"",
+      "see": [
+        "ref:setting/money_start_cash",
+        "ref:method/Player:GetBank"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_start_cash",
+      "name": "money_start_cash",
+      "summary": "The cash, in whole dollars, of a portal account your server sees for the first time.",
+      "description": "Given once, when the account's player first joins (or a resource first asks for their money); a change later does not touch accounts the server already keeps. The money stays in `db/world.sqlite`.",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_start_cash \"500\"",
+      "see": [
+        "ref:setting/money_start_bank",
+        "ref:command/money",
+        "ref:method/Player:GetCash"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/ped_dead_remove_seconds",
       "name": "ped_dead_remove_seconds",
       "summary": "How long a dead ped or a street wreck stays before it leaves the world; 0 for ever.",
@@ -15616,6 +16397,30 @@
       "setting": "ref:setting/hit_rewind_ms"
     },
     {
+      "id": "ref:convar/money_from_game",
+      "name": "money_from_game",
+      "summary": "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/money_from_game"
+    },
+    {
+      "id": "ref:convar/money_start_bank",
+      "name": "money_start_bank",
+      "summary": "The bank balance, in whole dollars, of a portal account your server sees for the first time.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/money_start_bank"
+    },
+    {
+      "id": "ref:convar/money_start_cash",
+      "name": "money_start_cash",
+      "summary": "The cash, in whole dollars, of a portal account your server sees for the first time.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/money_start_cash"
+    },
+    {
       "id": "ref:convar/ped_dead_remove_seconds",
       "name": "ped_dead_remove_seconds",
       "summary": "How long a dead ped or a street wreck stays before it leaves the world; 0 for ever.",
@@ -15935,6 +16740,13 @@
       "summary": "Run the console command `maxclients` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/maxclients"
+    },
+    {
+      "id": "ref:ace/command.money",
+      "object": "command.money",
+      "summary": "Run the console command `money` from a resource's `Command.Run`, or as a player.",
+      "allowed_by_default": [],
+      "command": "ref:command/money"
     },
     {
       "id": "ref:ace/command.players",

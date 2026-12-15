@@ -2,7 +2,7 @@
 title: "A worked example: deathmatch"
 description: One small complete game mode, read top to bottom - spawn points, a pistol and armour on every spawn, kills counted by account, respawns, a score command and best scores kept with Storage.
 audience: developers
-order: 25
+order: 26
 section: Going further
 ---
 

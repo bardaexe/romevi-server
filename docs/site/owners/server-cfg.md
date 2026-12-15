@@ -230,6 +230,33 @@ happens only when your server **and** the player allow it. A player who turned i
 like anyone else; there is no setting to require telemetry. See the player's view in
 [Privacy and telemetry](../players/privacy.md).
 
+## Money
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
+| [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
+| [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
+
+```cfg
+set money_start_cash 500
+set money_start_bank 5000
+```
+
+Your server keeps every player's cash and bank balance itself, per portal account, in
+`db/world.sqlite`: the same on every visit and after a restart. Each balance is a whole number
+from 0 to 2,147,483,647; a change past that is refused, never cut down to fit. Keep the `db`
+folder when moving the server.
+
+- The start amounts are given **once**, the first time an account joins. Changing them later
+  does not touch accounts your server already keeps.
+- Your resources read and change the money, and may refuse what a player's game does with it.
+  The console's [`money`](ref:command/money) command shows and changes a player's balances; see
+  [The console](console.md#money).
+- With `money_from_game off`, money the game hands out is refused and the player keeps the
+  balance your server has; money the game takes and moves between cash and bank still counts.
+  Players' games do not report money of their own yet, so for now this setting changes nothing.
+
 ## Logging
 
 | Command | What it does | Default | Console |
@@ -242,7 +269,7 @@ set verbosity debug
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
 resource` puts it back. The topics are `server`, `portal`, `player`, `admin`, `resource`,
-`script`, `hook`, `event`, `command` and `setting`. See [The console](console.md).
+`script`, `hook`, `event`, `command`, `setting` and `money`. See [The console](console.md).
 
 ## Resources and permissions
 
@@ -313,6 +340,10 @@ set population_traffic 0.8
 # Fights and entities
 set hit_rewind_ms 200
 set vehicle_abandon_seconds 600
+
+# Money
+set money_start_cash 500
+set money_start_bank 0
 
 # Logging
 set verbosity info

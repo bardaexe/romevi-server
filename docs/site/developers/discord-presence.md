@@ -2,7 +2,7 @@
 title: Discord presence
 description: Change what players' Discord profiles show while they play on your server.
 audience: developers
-order: 28
+order: 29
 section: Going further
 ---
 
