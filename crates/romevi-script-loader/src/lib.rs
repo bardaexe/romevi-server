@@ -2,11 +2,11 @@
 //! never choose DLL paths.
 use romevi_session::packet::{Function, Keys, Page, ToServer};
 use serde::{Deserialize, Serialize};
-use std::{marker::PhantomData, path::Path, rc::Rc, sync::OnceLock};
+use std::{path::Path, sync::OnceLock};
 pub mod functions;
 
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
-pub const ABI_VERSION: u32 = 3;
+pub const ABI_VERSION: u32 = 4;
 
 static LOGGER: OnceLock<fn(&str, &str)> = OnceLock::new();
 
@@ -118,15 +118,16 @@ pub(crate) fn load_local(bridge: Option<NativeBridge>) -> Result<Plugin, String>
         .and_then(|path| Plugin::load(&path, bridge).map_err(|error| error.to_string()))
 }
 
+/// The runtime. It may move between threads (ABI 4): the game ticks its scripts on whichever
+/// worker thread is free, and the runtime takes one call at a time whatever the thread. `&mut`
+/// keeps a host from making two calls at once.
 pub struct Plugin {
     handle: u64,
     submit: Submit,
     read: Read,
     destroy: Destroy,
-    // Keep every function pointer alive until after destroy. The VM stays on
-    // its creating thread, even when the hosting network/game objects are Send.
+    // Keep every function pointer alive until after destroy.
     _library: libloading::Library,
-    _thread: PhantomData<Rc<()>>,
 }
 
 impl Plugin {
@@ -137,7 +138,7 @@ impl Plugin {
         // SAFETY: this API is an explicit native-plugin boundary. The owner selects
         // a trusted local module. The bundled ABI and signatures are checked below.
         let library = unsafe { libloading::Library::new(path)? };
-        // SAFETY: names/signatures are defined by romevi_script.h ABI 3. Symbols
+        // SAFETY: names/signatures are defined by romevi_script.h ABI 4. Symbols
         // remain live because this object owns the Library until after destroy.
         let (version, create, submit, read, destroy) = unsafe {
             (
@@ -161,7 +162,6 @@ impl Plugin {
             read,
             destroy,
             _library: library,
-            _thread: PhantomData,
         })
     }
 
@@ -219,7 +219,8 @@ impl Plugin {
             return Err(Error::Abi);
         }
         // SAFETY: the live ABI-checked module borrows this initialized input for
-        // this call; Plugin cannot move between threads and keeps its handle alive.
+        // this call; `&mut self` makes it the only call on this handle, and Plugin keeps the
+        // handle alive.
         let status = unsafe { (self.submit)(self.handle, input.as_ptr(), input.len()) };
         if status < 0 {
             return Err(Error::Abi);

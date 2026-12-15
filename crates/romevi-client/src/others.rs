@@ -13,7 +13,7 @@
 //! where the driver's game has it each frame; one that rides along sits in the copy of a driver
 //! within [`PASSENGER_REACH`], or stands at its seat's place when there is none.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -187,8 +187,35 @@ fn remove(game: &Game, stand_in: StandIn) {
     }
 }
 
+/// What has been said in the log of a body's making, so each is said once per entity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Told {
+    Started,
+    Unloaded,
+    Failed,
+    Live,
+}
+
+/// The entities whose making was told, and what of it. Bounded: when full it starts over (a
+/// line may then be said again).
+static TOLD: Mutex<BTreeSet<(String, Told)>> = Mutex::new(BTreeSet::new());
+const TOLD_KEPT: usize = 8192;
+
+/// Whether `told` of `what` is to be said now: the first time only.
+pub(crate) fn first(what: &str, told: Told) -> bool {
+    let Ok(mut said) = TOLD.lock() else {
+        return false;
+    };
+    if said.len() >= TOLD_KEPT {
+        said.clear();
+    }
+    said.insert((what.to_owned(), told))
+}
+
 /// Step a body: load its model, create it, see it done. `starts` counts this frame's
-/// creations. `vehicle` makes a vehicle instead of a ped.
+/// creations. `vehicle` makes a vehicle instead of a ped. `what` names it in the log (`shared
+/// ped 70001`, `stand-in of player 3`): when its making starts, when its model has not loaded
+/// after the wait, when it fails and when it is there, each once.
 pub(crate) fn step(
     game: &Game,
     body: &mut Body,
@@ -196,7 +223,12 @@ pub(crate) fn step(
     heading: f32,
     vehicle: bool,
     starts: &mut usize,
+    what: &dyn Fn() -> String,
 ) {
+    let tell = |told: Told| {
+        let what = what();
+        first(&what, told).then_some(what)
+    };
     match body {
         Body::Loading { model, frames } => {
             let key = json!(*model as i64);
@@ -206,7 +238,15 @@ pub(crate) fn step(
                     return;
                 }
                 *starts += 1;
-                // SAFETY: `Game` is only made inside the script scope on the main thread.
+                if let Some(what) = tell(Told::Started) {
+                    tracing::info!(
+                        "{what}: making it (model {model:016X}) at [{:.1}, {:.1}, {:.1}]",
+                        at[0],
+                        at[1],
+                        at[2]
+                    );
+                }
+                // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
                 let started = unsafe {
                     if vehicle {
                         Creation::vehicle(game.image(), *model, at, heading)
@@ -217,19 +257,30 @@ pub(crate) fn step(
                 *body = match started {
                     Ok(creation) => Body::Creating(creation),
                     Err(error) => {
-                        tracing::warn!("a stand-in could not be made: {error}");
+                        failed(&tell, &error);
                         Body::Resting(RETRY_FRAMES)
                     }
                 };
             } else {
                 *frames += 1;
                 if *frames > LOAD_FRAMES && *model != FALLBACK_MODEL && !vehicle {
-                    tracing::debug!("model {model:016X} did not load; using the story player's");
+                    if let Some(what) = tell(Told::Unloaded) {
+                        tracing::info!(
+                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                             the story player's is used instead"
+                        );
+                    }
                     *body = Body::Loading {
                         model: FALLBACK_MODEL,
                         frames: 0,
                     };
                 } else if *frames > LOAD_FRAMES {
+                    if let Some(what) = tell(Told::Unloaded) {
+                        tracing::info!(
+                            "{what}: model {model:016X} did not load in {LOAD_FRAMES} frames; \
+                             asked again in {RETRY_FRAMES} frames"
+                        );
+                    }
                     *body = Body::Resting(RETRY_FRAMES);
                 }
             }
@@ -238,9 +289,14 @@ pub(crate) fn step(
             // SAFETY: as above.
             match unsafe { creation.poll(game.image()) } {
                 Progress::Waiting => {}
-                Progress::Done(guid) => *body = Body::Live(guid),
+                Progress::Done(guid) => {
+                    if let Some(what) = tell(Told::Live) {
+                        tracing::info!("{what}: it is in the game ({guid:032X})");
+                    }
+                    *body = Body::Live(guid);
+                }
                 Progress::Failed(error) => {
-                    tracing::warn!("a stand-in could not be made: {error}");
+                    failed(&tell, &error);
                     *body = Body::Resting(RETRY_FRAMES);
                 }
             }
@@ -253,6 +309,15 @@ pub(crate) fn step(
             }
         }
         Body::Live(_) => {}
+    }
+}
+
+/// A making failed: said as a warning the first time for this entity, then tried again.
+fn failed(tell: &dyn Fn(Told) -> Option<String>, error: &romevi_game::spawn::Failed) {
+    if let Some(what) = tell(Told::Failed) {
+        tracing::warn!(
+            "{what} could not be made: {error}; tried again every {RETRY_FRAMES} frames"
+        );
     }
 }
 
@@ -350,6 +415,7 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)]) 
             heading,
             false,
             &mut starts,
+            &|| format!("stand-in of player {}", id.get()),
         );
         let Some(guid) = stand_in.ped.live() else {
             continue;
@@ -422,7 +488,9 @@ fn follow(
                     frames: 0,
                 };
             }
-            step(game, car, ride.position, heading, true, starts);
+            step(game, car, ride.position, heading, true, starts, &|| {
+                format!("car of a stand-in (model {:016X})", ride.model)
+            });
             match car.live() {
                 Some(guid) => {
                     let vehicle = entity(guid);
@@ -585,6 +653,18 @@ fn leave_car(game: &Game, stand_in: &mut StandIn) {
 mod tests {
     use super::*;
     use romevi_session::Combat;
+
+    #[test]
+    fn each_step_of_an_entity_s_making_is_told_once() {
+        let what = "shared ped 4000000123 (test)";
+        assert!(first(what, Told::Started));
+        assert!(!first(what, Told::Started), "a retry is not told again");
+        assert!(first(what, Told::Unloaded));
+        assert!(first(what, Told::Live));
+        assert!(!first(what, Told::Live));
+        // Another entity has its own.
+        assert!(first("shared ped 4000000124 (test)", Told::Started));
+    }
 
     fn at(x: f32, gait: Gait, flags: u16) -> Transform {
         Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)

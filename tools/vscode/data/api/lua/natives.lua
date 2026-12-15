@@ -12328,12 +12328,12 @@ function Native_Inventory.INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS()
 function Native_Inventory._ADD_INVENTORY_ITEM_TO_PED(ped0, i1, any2, i3) end
 
 ---_APPLY_INVENTORY_ITEM_TO_PED `0x33E80177B03DA5B6`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
----@param ped0 romevi.native.Entity Ped
----@param ref1 romevi.native.Out Any*
----@param i2 integer int
+---@param ped romevi.native.Entity Ped
+---@param request integer Hash64
+---@param requestPart integer int
 ---@param b3 boolean BOOL
 ---@return boolean # BOOL
-function Native_Inventory._APPLY_INVENTORY_ITEM_TO_PED(ped0, ref1, i2, b3) end
+function Native_Inventory._APPLY_INVENTORY_ITEM_TO_PED(ped, request, requestPart, b3) end
 
 ---_APPLY_INVENTORY_UPDATES `0x1CBAF3CD83359F0E`. Name known: vise:proposed. [Reference](docs/natives/INVENTORY.md)
 function Native_Inventory._APPLY_INVENTORY_UPDATES() end
@@ -12895,7 +12895,7 @@ function Native_Inventory._SET_ITEM_PROMPT_INFO_REQUEST(entity0, p0) end
 ---@field INVENTORY_IS_INVENTORY_ITEM_EQUIPPED fun(i0: integer, any1: number|boolean|romevi.native.Handle, b2: boolean)
 ---@field INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS fun()
 ---@field _ADD_INVENTORY_ITEM_TO_PED fun(ped0: romevi.native.Entity, i1: integer, any2: number|boolean|romevi.native.Handle, i3: integer)
----@field _APPLY_INVENTORY_ITEM_TO_PED fun(ped0: romevi.native.Entity, ref1: romevi.native.Out, i2: integer, b3: boolean)
+---@field _APPLY_INVENTORY_ITEM_TO_PED fun(ped: romevi.native.Entity, request: integer, requestPart: integer, b3: boolean)
 ---@field _APPLY_INVENTORY_UPDATES fun()
 ---@field _CHECK_MISSION_INVENTORY_ACTIVE fun(b0: boolean)
 ---@field _GET_ALL_INVENTORY_ITEMS_FOR_SLOT fun(i0: integer, i1: integer, i2: integer, i3: integer, any4: number|boolean|romevi.native.Handle)
@@ -16238,9 +16238,9 @@ function Native_Misc._GET_ALL_TYPES_OF_KIT(i0, ref1) end
 function Native_Misc._GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY(i0, i1, ref2) end
 
 ---_GET_APPEARANCE_OF_OUTFIT_COLLECTION `0xAFA09F8BEEEE7FB7`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param i0 integer int
----@return romevi.native.Handle? # Entity
-function Native_Misc._GET_APPEARANCE_OF_OUTFIT_COLLECTION(i0) end
+---@param collection integer int
+---@return integer # Hash64/2
+function Native_Misc._GET_APPEARANCE_OF_OUTFIT_COLLECTION(collection) end
 
 ---_GET_ARBITRARY_STRING_HASH `0xE6F5EF355D60987E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param str0 romevi.native.Out const char*
@@ -17390,10 +17390,10 @@ function Native_Misc._GET_WRAPPER_SCRIPT_HASH(i0) end
 function Native_Misc._HAS_MAP_STATE_PENDING_CHANGE(hash0, b1) end
 
 ---_HAS_OUTFIT_REQUEST_LOADED `0xFCB8DFE9665755DB`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param ref0 romevi.native.Out Any*
----@param i1 integer int
+---@param request integer Hash64
+---@param requestPart integer int
 ---@return boolean # BOOL
-function Native_Misc._HAS_OUTFIT_REQUEST_LOADED(ref0, i1) end
+function Native_Misc._HAS_OUTFIT_REQUEST_LOADED(request, requestPart) end
 
 ---_HAS_TRANSITION_PRESET_VARIATIONS `0x84CF02E7B3799D9D`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@return boolean # BOOL
@@ -18042,9 +18042,9 @@ function Native_Misc._RELEASE_ITEM_ASSET(i0) end
 function Native_Misc._RELEASE_OUTFIT_COLLECTION(i0) end
 
 ---_RELEASE_OUTFIT_REQUEST `0x73D9CF64D8561193`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
----@param ref0 romevi.native.Out Any*
----@param i1 integer int
-function Native_Misc._RELEASE_OUTFIT_REQUEST(ref0, i1) end
+---@param request integer Hash64
+---@param requestPart integer int
+function Native_Misc._RELEASE_OUTFIT_REQUEST(request, requestPart) end
 
 ---_REMOVE_AREA `0x375442F85CEAD890`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---@param i0 integer int
@@ -19249,7 +19249,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE fun(i0: integer, ref1: romevi.native.Out)
 ---@field _GET_ALL_TYPES_OF_KIT fun(i0: integer, ref1: romevi.native.Out)
 ---@field _GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY fun(i0: integer, i1: integer, ref2: romevi.native.Out)
----@field _GET_APPEARANCE_OF_OUTFIT_COLLECTION fun(i0: integer)
+---@field _GET_APPEARANCE_OF_OUTFIT_COLLECTION fun(collection: integer)
 ---@field _GET_ARBITRARY_STRING_HASH fun(str0: romevi.native.Out)
 ---@field _GET_AREA_BOUNDING_RADIUS fun(i0: integer)
 ---@field _GET_AREA_DATA_BOOL fun(i0: integer, i1: integer, ref2: romevi.native.Out)
@@ -19461,7 +19461,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _GET_WORLD_EVENTS_OF_AREA_DEFINITION fun(i0: integer, ref1: romevi.native.Out)
 ---@field _GET_WRAPPER_SCRIPT_HASH fun(i0: integer)
 ---@field _HAS_MAP_STATE_PENDING_CHANGE fun(hash0: integer|string, b1: boolean)
----@field _HAS_OUTFIT_REQUEST_LOADED fun(ref0: romevi.native.Out, i1: integer)
+---@field _HAS_OUTFIT_REQUEST_LOADED fun(request: integer, requestPart: integer)
 ---@field _HAS_TRANSITION_PRESET_VARIATIONS fun()
 ---@field _HIT_POOL_CUE_BALL fun(i0: integer, f1: number, f2: number, f3: number, ped4: romevi.native.Entity)
 ---@field _IMMEDIATELY_REPORT_INCIDENT fun(i0: integer)
@@ -19574,7 +19574,7 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(i0) end
 ---@field _RELEASE_ENVIRONMENT_PRESET fun(i0: integer)
 ---@field _RELEASE_ITEM_ASSET fun(i0: integer)
 ---@field _RELEASE_OUTFIT_COLLECTION fun(i0: integer)
----@field _RELEASE_OUTFIT_REQUEST fun(ref0: romevi.native.Out, i1: integer)
+---@field _RELEASE_OUTFIT_REQUEST fun(request: integer, requestPart: integer)
 ---@field _REMOVE_AREA fun(i0: integer)
 ---@field _REMOVE_AREA_ACTIVATION fun(i0: integer)
 ---@field _REMOVE_CHILD_GOAL_CONTEXT fun(i0: integer, i1: integer)

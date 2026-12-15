@@ -504,8 +504,8 @@ mod tests {
             ("real_estate", "on"),
             ("activities", "off"),
             ("world_events", "on"),
-            ("money_start_cash", "2147483647"),
-            ("money_start_bank", "500"),
+            ("money_start_cash", "500"),
+            ("money_start_bank", "2147483647"),
             ("money_from_game", "off"),
         ];
         assert_eq!(
@@ -544,6 +544,7 @@ mod tests {
             ("atms", ""),
             ("money_start_cash", "2147483648"),
             ("money_start_bank", "-1"),
+            ("money_from_game", "sometimes"),
         ] {
             std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
             let error = format!(

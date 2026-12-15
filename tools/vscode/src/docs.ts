@@ -10,8 +10,8 @@ export interface DocUrls {
 }
 
 export const DEFAULT_URLS: DocUrls = {
-  native: 'https://portal.romevi.net/docs/natives/{name}',
-  reference: 'https://portal.romevi.net/docs/reference/{kind}/{name}',
+  native: 'https://docs.romevi.net/natives/{name}',
+  reference: 'https://docs.romevi.net/reference/{kind}/{name}',
 };
 
 /** The page of a reference id (`ref:method/Player:Spawn`). */

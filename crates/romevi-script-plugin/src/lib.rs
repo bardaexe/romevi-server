@@ -9,21 +9,23 @@ use std::{
         Arc, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
-    thread::ThreadId,
 };
 mod native;
 pub use native::NativeBridge;
 
-/// 3: in-game functions only (`define` to `frame`, `callback`); `logs`, `errors`, `packets` and
-/// `pages` out. 2 also ran client scripts (`start`, `stop`, `event`, `tick`).
-pub const ABI_VERSION: u32 = 3;
+/// 4: in-game functions only (`define` to `frame`, `callback`); `logs`, `errors`, `packets` and
+/// `pages` out; a handle's calls may come from any thread, one at a time. 3 held each handle to
+/// the thread that made it; 2 also ran client scripts (`start`, `stop`, `event`, `tick`).
+pub const ABI_VERSION: u32 = 4;
 const MAX_PACKET: usize = 64 * 1024 * 1024;
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static INSTANCES: OnceLock<Mutex<BTreeMap<u64, Instance>>> = OnceLock::new();
 
+/// One runtime: its Lua states are only ever used under the [`instances`] lock, so a call may
+/// come from whichever thread the game ticks its scripts on (the game moves its script tick
+/// between worker threads from frame to frame).
 struct Instance {
     functions: Runner,
-    owner: ThreadId,
     output: Vec<u8>,
 }
 
@@ -108,7 +110,6 @@ pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64 {
                 bridge
                     .map(|bridge| Arc::new(native::Bridge(bridge)) as Arc<dyn romevi_script::Game>),
             ),
-            owner: std::thread::current().id(),
             output: Vec::new(),
         },
     );
@@ -117,8 +118,8 @@ pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64 {
 
 /// Submit UTF-8 JSON. Status 0 = success, 1 = command error, -1 = invalid call.
 /// # Safety
-/// `data` must point to `length` readable bytes for this call. Calls for a handle
-/// stay on its creating thread; the host callback must not re-enter this DLL.
+/// `data` must point to `length` readable bytes for this call. Calls for a handle may come
+/// from any thread; they are taken one at a time. The host callback must not re-enter this DLL.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn romevi_script_request(handle: u64, data: *const u8, length: usize) -> i32 {
     if data.is_null() || length > MAX_PACKET {
@@ -136,9 +137,6 @@ fn submit(handle: u64, data: &[u8]) -> i32 {
     let Some(instance) = instances.get_mut(&handle) else {
         return -1;
     };
-    if instance.owner != std::thread::current().id() {
-        return -1;
-    }
     let result = serde_json::from_slice::<Request>(data)
         .map_err(|e| e.to_string())
         .and_then(|request| instance.apply(request));
@@ -182,9 +180,6 @@ pub unsafe extern "C" fn romevi_script_read(
     let Some(instance) = instances.get(&handle) else {
         return 0;
     };
-    if instance.owner != std::thread::current().id() {
-        return 0;
-    }
     let length = instance.output.len();
     if output.is_null() || capacity < length {
         return length;
@@ -196,11 +191,7 @@ pub unsafe extern "C" fn romevi_script_read(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn romevi_script_destroy(handle: u64) {
-    if let Ok(mut instances) = instances().lock()
-        && instances
-            .get(&handle)
-            .is_some_and(|i| i.owner == std::thread::current().id())
-    {
+    if let Ok(mut instances) = instances().lock() {
         instances.remove(&handle);
     }
 }

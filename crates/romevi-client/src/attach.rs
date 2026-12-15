@@ -186,6 +186,8 @@ fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // The key prompts show the player's own keys, unless the switch is off.
+    crate::prompts::install(image);
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
         crate::hits::install(image);
@@ -251,9 +253,12 @@ impl Tick {
 
 static TICK: Mutex<Option<Tick>> = Mutex::new(None);
 
-/// Once per frame, on the game's main thread.
+/// Once per frame, after the game's script scheduler: on whichever of the game's worker threads
+/// ran it this frame. `TICK`'s lock keeps two ticks from ever overlapping.
 fn tick() {
     let Some(image) = Image::get() else { return };
+    // The key prompts' situation: the game's menus and map.
+    crate::prompts::ui(image.native_ui());
     let Ok(mut guard) = TICK.lock() else { return };
     let Some(state) = guard.as_mut() else { return };
     if state.failed {
@@ -266,7 +271,8 @@ fn tick() {
             state.waiting(image, "the local player");
             return;
         }
-        // SAFETY: the frame driver runs on the game's main thread.
+        // SAFETY: the frame driver runs after the game's script scheduler, where the game's
+        // own scripts run.
         None => match unsafe { Owner::start(image, state.verified) } {
             Ok(owner) => {
                 tracing::info!("framework script thread {} started", owner.id);

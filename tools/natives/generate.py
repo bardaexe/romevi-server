@@ -74,6 +74,21 @@ CORRECTIONS = {
     # _REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS: its second argument is a script array, read
     # through; a number there faults while the game's native lock is held.
     0x24B7F84B4D189D25: {"deny": True},
+    # An outfit request is a 12-byte id passed by value: a whole cell (its first 8 bytes) and the
+    # low 32 bits of the next (its last 4). _GET_APPEARANCE_OF_OUTFIT_COLLECTION (`@3E84BB0` ->
+    # `@3EB31A0`) writes it to the result cells as such: two numbers, given back as the request
+    # and its part. The three that take it read `mov rax, [args]` and `mov edx, [args + 8]`
+    # (`@3E89020`, `@3E8EEA0`; `@3E82A30` after the ped's two cells), never an address.
+    0xAFA09F8BEEEE7FB7: {"parameters": [("collection", "int")], "returns": "Hash64/2"},
+    0xFCB8DFE9665755DB: {"parameters": [("request", "Hash64"), ("requestPart", "int")]},
+    0x73D9CF64D8561193: {"parameters": [("request", "Hash64"), ("requestPart", "int")]},
+    0x33E80177B03DA5B6: {
+        "parameters": [("ped", "Ped"), ("request", "Hash64"), ("requestPart", "int"), ("b3", "BOOL")]
+    },
+    # Not corrected, as this table has no way to: _FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED
+    # (`@3E84630` -> `@3EB3960` -> `@2772770`) does not dress the ped. It only reads the ped and
+    # completes the collection for it (base outfits filled in, conflicts resolved); the proposed
+    # name is misleading.
 }
 
 
@@ -91,6 +106,8 @@ def correct(natives):
             if sum(cells(kind) for _, kind in new) != sum(cells(kind) for _, kind in native["parameters"]):
                 sys.exit(f"{native['name']}: its correction does not add up to its argument cells")
             native["parameters"] = list(new)
+        if "returns" in correction:
+            native["returns"] = correction["returns"]
         if correction.get("deny"):
             native["deny"] = True
 

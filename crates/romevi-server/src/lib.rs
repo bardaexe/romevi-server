@@ -48,6 +48,7 @@ mod features;
 mod fights;
 mod launcher;
 mod moderation;
+mod money;
 mod npcs;
 pub mod portal;
 mod profiles;
@@ -186,6 +187,8 @@ struct Shared {
     portal_id: std::sync::RwLock<Option<String>>,
     account_only: AtomicBool,
     world: std::sync::OnceLock<world::Service>,
+    /// Every portal account's cash and bank (`money`), in the world's database.
+    money: std::sync::OnceLock<money::Store>,
     require_launcher: AtomicBool,
     launchers: launcher::Registry,
     removals: moderation::Pending,
@@ -303,6 +306,7 @@ impl Server {
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
             world: std::sync::OnceLock::new(),
+            money: std::sync::OnceLock::new(),
             require_launcher: AtomicBool::new(account_only),
             launchers: launcher::Registry::default(),
             removals: moderation::Pending::default(),
@@ -355,11 +359,16 @@ impl Server {
     pub fn require_launcher(&self) {
         self.shared.require_launcher.store(true, Ordering::Release);
     }
+    /// The world's database (`db/world.sqlite`): its clock and weather, and the players' money.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         self.shared
             .world
             .set(world::Service::open(path, weather)?)
-            .map_err(|_| anyhow::anyhow!("shared world already configured"))
+            .map_err(|_| anyhow::anyhow!("shared world already configured"))?;
+        self.shared
+            .money
+            .set(money::Store::open(path)?)
+            .map_err(|_| anyhow::anyhow!("the money is already kept elsewhere"))
     }
     /// The UDP address the server listens on.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
@@ -1327,6 +1336,11 @@ impl Shared {
             lobby.players.len(),
             self.capacity.load(Ordering::Acquire)
         );
+        drop(lobby);
+        // An account seen for the first time gets the start amounts (`money`).
+        if let Some((_, _, account)) = &signed {
+            self.money_seen(account);
+        }
         Ok((
             Member {
                 server: self,

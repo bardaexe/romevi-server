@@ -8,7 +8,11 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
+---| 'invalid' # The amount is not one: negative, or not a whole number.
+---| 'limit' # A balance would pass its most, 2,147,483,647; nothing changed.
 ---| 'locked' # It is locked.
+---| 'no-account' # The player joined without a portal account, so the server keeps no money for them.
+---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
 ---| 'not-yours' # Another resource made it, and only that one may change it.
 ---| 'refused' # A handler of a hook that asks refused it.
@@ -88,6 +92,18 @@
 ---@field body? string The body, whatever the status. Nil only when there was no answer.
 ---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
 ---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
+
+---What `Player.GetMoney` gives: both balances of an account.
+---@class MoneyBalances
+---@field cash integer Cash, 0 to 2,147,483,647.
+---@field bank integer The bank balance, 0 to 2,147,483,647.
+
+---What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.
+---@class MoneyChange
+---@field account 'cash'|'bank' Which balance.
+---@field old integer Before the change.
+---@field new integer After the change.
+---@field cause 'script'|'purchase'|'transfer'|'gain'|'spend'|'console' Why it changed.
 
 ---How a ped died.
 ---@class PedDeath

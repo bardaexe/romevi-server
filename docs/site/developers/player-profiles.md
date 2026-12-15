@@ -2,7 +2,7 @@
 title: Player profiles
 description: Ask for a player's ROME VI nickname, picture or email with player:GetProfile; the player decides what your server gets.
 audience: developers
-order: 17
+order: 18
 section: The shared world
 ---
 

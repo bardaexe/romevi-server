@@ -46,14 +46,6 @@ pub(crate) const MAP_IDLE_ENTRY: (&str, bool) = ("map_idle_entry", false);
 pub(crate) const ACTIVITIES: (&str, bool) = ("activities", false);
 pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
 
-/// The money settings (their use is the server's money, not this module): what an account the
-/// server sees for the first time starts with, and whether money the game hands out counts.
-pub(crate) const MONEY_START_CASH: &str = "money_start_cash";
-pub(crate) const MONEY_START_BANK: &str = "money_start_bank";
-pub(crate) const MONEY_FROM_GAME: (&str, bool) = ("money_from_game", true);
-/// The most a balance can be: the game's own counter.
-pub(crate) const MONEY_LIMIT: u64 = i32::MAX as u64;
-
 /// The owner's switches as the server reads them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Features {
@@ -124,20 +116,11 @@ impl Features {
 /// What a setting of this module is when nothing sets it, as server.cfg would write it.
 pub(crate) fn default_of(name: &str) -> Option<String> {
     let on_off = |on: bool| if on { "on" } else { "off" }.to_owned();
-    if name == MONEY_START_CASH || name == MONEY_START_BANK {
-        return Some("0".to_owned());
-    }
-    [
-        MAP_REVEALED,
-        MAP_IDLE_ENTRY,
-        ACTIVITIES,
-        WORLD_EVENTS,
-        MONEY_FROM_GAME,
-    ]
-    .into_iter()
-    .chain(PLACES)
-    .find(|(known, _)| *known == name)
-    .map(|(_, on)| on_off(on))
+    [MAP_REVEALED, MAP_IDLE_ENTRY, ACTIVITIES, WORLD_EVENTS]
+        .into_iter()
+        .chain(PLACES)
+        .find(|(known, _)| *known == name)
+        .map(|(_, on)| on_off(on))
 }
 
 #[cfg(test)]
@@ -233,7 +216,6 @@ mod tests {
             MAP_IDLE_ENTRY.0,
             ACTIVITIES.0,
             WORLD_EVENTS.0,
-            MONEY_FROM_GAME.0,
         ]
         .into_iter()
         .chain(PLACES.map(|(name, _)| name))
@@ -241,20 +223,8 @@ mod tests {
             assert_eq!(world_setting(name), Some(Takes::Switch), "{name}");
             assert!(default_of(name).is_some(), "{name}");
         }
-        for name in [MONEY_START_CASH, MONEY_START_BANK] {
-            assert_eq!(
-                world_setting(name),
-                Some(Takes::Whole(0, MONEY_LIMIT, "")),
-                "{name}"
-            );
-            assert_eq!(default_of(name).as_deref(), Some("0"));
-        }
-        // The bounds of the money settings.
         let check = crate::config::check_world_setting;
-        assert!(check(MONEY_START_CASH, "2147483647").is_ok());
-        assert!(check(MONEY_START_CASH, "2147483648").is_err());
-        assert!(check(MONEY_START_BANK, "-1").is_err());
-        assert!(check(MONEY_FROM_GAME.0, "off").is_ok());
         assert!(check("gun_shops", "sometimes").is_err());
+        assert!(check("atms", "off").is_ok());
     }
 }

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 10] = [
+pub const SWITCHES: [(&str, &str); 11] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -22,6 +22,9 @@ pub const SWITCHES: [(&str, &str); 10] = [
     (GAME_HOOKS, "0"),
     // Strict handle checks in the pages' sandbox (`romevi_nui::launch::Options::strict_handles`).
     (PAGES_STRICT_HANDLES, "1"),
+    // The game's key prompts show the player's own keys (`crate::prompts`); `0` leaves the
+    // runtime's prompts as they are.
+    (KEY_PROMPTS, "1"),
 ];
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.
@@ -30,6 +33,9 @@ pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
 /// The switch that keeps strict handle checks on the page host (`romevi-nui.exe`): `1`, as its
 /// sandbox has them; `0` turns them off, for graphics drivers that crash the host with them.
 pub const PAGES_STRICT_HANDLES: &str = "ROMEVI_PAGES_STRICT_HANDLES";
+
+/// The switch that has the framework draw the game's key prompts (`crate::prompts`).
+pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 
 /// `1` logs the keys in-game functions see and the reports they send (`crate::ingame::keys_log`).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";

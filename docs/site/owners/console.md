@@ -43,6 +43,7 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `players` | Who is on: their ids, names, admins, reconnecting players, routing buckets other than 0 and portal account ids |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | [Moderation](moderation.md) |
 | `admins`, `admin add\|remove <account>` | List admins, or add and remove one until the server restarts |
+| [`money <player> [cash\|bank set\|add\|remove <amount>]`](ref:command/money) | A player's cash and bank, or change one (see below) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `hostname [name]`, `maxclients [slots]`, `voice_radius [metres]` | Show or change these settings live |
@@ -81,7 +82,33 @@ romevi › verbosity default resource   # put that topic back
 ```
 
 The topics are `server`, `portal`, `player`, `admin`, `resource`, `script`, `hook`, `event`,
-`command` and `setting`. `set verbosity debug` in `server.cfg` sets the level at start.
+`command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
+
+## Money
+
+The server keeps every player's cash and bank balance itself, per portal account, in
+`db/world.sqlite`: the same after a restart and on every visit. `money` reads and changes them
+for a player who is on the server, by their id (`players` lists the ids):
+
+```text
+romevi › money 3
+✓ Kai · #3: cash $1,500 · bank $20,000
+romevi › money 3 cash add 500
+✓ Kai · #3: cash $2,000 (was $1,500)
+romevi › money 3 bank remove 50000
+✗ Kai · #3 has only $20,000 bank; nothing was taken
+```
+
+- `set`, `add` and `remove` change one balance, `cash` or `bank`, by whole dollars.
+- A balance holds 0 to 2,147,483,647. A change past that is **refused**, and nothing changes;
+  the server never cuts a balance down to fit. Taking more than a player has takes nothing.
+- Every change is written at once and shows in the log under the `money` topic, with who made
+  it.
+- A player may run `/money` too when an ACE allows them `command.money`; admins may, as
+  `group.admin` is allowed every command. See [Permissions](permissions.md).
+
+What new players start with, and whether money the game hands out counts, are `server.cfg`
+settings: see [server.cfg](server-cfg.md#money).
 
 ## Settings on the console
 

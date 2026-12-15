@@ -5,6 +5,8 @@
 //! scope once per frame to run every feature's tick. Each step checks the game did what it
 //! should: a mismatch stops the ticks instead of guessing.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::image::Image;
 use crate::natives::{self, Verified};
 
@@ -48,8 +50,11 @@ pub const REQUIRED: [usize; 3] = [
 ];
 
 /// Where the fields this module reads sit in a script thread.
-mod field {
-    pub const CONTEXT: usize = 0x270;
+pub(crate) mod field {
+    /// The script program the thread runs: its type ranges at `+0x144` (count) and `+0x148`.
+    /// The game binds a thread to a worker's script context with it (`+0x4F67770` copies it to
+    /// the context's `+0x20`); read in the dump, it is the program object of the thread's script.
+    pub const PROGRAM: usize = 0x270;
     pub const HASH: usize = 0x2B8;
     pub const STACK: usize = 0x2E8;
     pub const STATE: usize = 0x344;
@@ -78,7 +83,8 @@ pub struct Thread {
     pub state: u32,
     pub priority: u32,
     pub stack: u64,
-    pub context: u64,
+    /// The script program it runs ([`field::PROGRAM`]); 0 while it has none.
+    pub program: u64,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -121,7 +127,7 @@ pub fn decode(image_base: u64, address: u64, block: &[u8]) -> Option<Thread> {
         state: u32::from(block[field::STATE]),
         priority: u32_at(field::PRIORITY),
         stack: u64_at(field::STACK),
-        context: u64_at(field::CONTEXT),
+        program: u64_at(field::PROGRAM),
     })
 }
 
@@ -201,7 +207,7 @@ pub fn list_report(image: &Image) -> String {
 pub fn host(image: &Image) -> Option<Thread> {
     threads(image)
         .into_iter()
-        .find(|t| t.hash == HOST_SCRIPT_HASH && t.state == HOST_RUNNING && t.context != 0)
+        .find(|t| t.hash == HOST_SCRIPT_HASH && t.state == HOST_RUNNING && t.program != 0)
 }
 
 /// Whether the game has booted and uses the script factory the framework supports.
@@ -218,7 +224,8 @@ pub fn game_ready(image: &Image) -> Result<(), Error> {
 /// The thread with `id`, through the game's own lookup.
 ///
 /// # Safety
-/// On the game's main thread (from a hook), after [`game_ready`].
+/// On the thread that runs the game's scripts this frame (from the frame driver), after
+/// [`game_ready`].
 pub unsafe fn lookup(image: &Image, id: u32) -> Option<Thread> {
     // SAFETY: the game's id -> thread lookup; it takes any id and returns null when unknown.
     let lookup: unsafe extern "C" fn(u32) -> u64 =
@@ -239,7 +246,7 @@ pub const REQUEST_EXIT: natives::Native = natives::Native {
 /// script next looks.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`).
 pub unsafe fn request_exit(image: &Image, id: u32) -> Result<(), natives::Refused> {
     // SAFETY: the caller's promise; the native takes one cell, a thread id, and no address.
     unsafe {
@@ -265,11 +272,22 @@ unsafe fn current_id(image: &Image) -> u32 {
     id
 }
 
+/// The script thread whose scope [`within`] is running its body in now; 0 outside. The process's,
+/// not an OS thread's: the frame driver may run on another worker thread each frame, and the
+/// ticks never overlap.
+static SCOPED: AtomicU64 = AtomicU64::new(0);
+
+/// The address of the script thread whose scope the framework is in now ([`within`]).
+pub fn scoped() -> Option<u64> {
+    Some(SCOPED.load(Ordering::Acquire)).filter(|&thread| thread != 0)
+}
+
 /// Run `body` inside `thread`'s scope: enter, check the game switched to it, run, leave, and check
 /// the game restored the scope it was in before. `body` only runs if the switch happened.
 ///
 /// # Safety
-/// On the game's main thread (from a hook), after [`game_ready`], with `thread` freshly read.
+/// On the thread that runs the game's scripts this frame (from the frame driver), after
+/// [`game_ready`], with `thread` freshly read.
 pub unsafe fn within<R>(
     image: &Image,
     thread: &Thread,
@@ -284,7 +302,18 @@ pub unsafe fn within<R>(
     let before = unsafe { current_id(image) };
     unsafe { enter(thread.address, 0, saved.as_mut_ptr(), 1, 0) };
     let entered = unsafe { current_id(image) } == thread.id;
-    let result = entered.then(body);
+    let result = entered.then(|| {
+        let outer = SCOPED.swap(thread.address, Ordering::AcqRel);
+        // Put back however `body` ends: a panic unwinds through here to the frame driver.
+        struct Restore(u64);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                SCOPED.store(self.0, Ordering::Release);
+            }
+        }
+        let _restore = Restore(outer);
+        body()
+    });
     unsafe { leave(saved.as_mut_ptr()) };
     if unsafe { current_id(image) } != before {
         return Err(Error::Scope);
@@ -303,7 +332,7 @@ impl Owner {
     /// cannot be set up is ended again.
     ///
     /// # Safety
-    /// On the game's main thread (from a hook), once.
+    /// On the thread that runs the game's scripts this frame (from the frame driver), once.
     pub unsafe fn start(image: &Image, verified: Verified) -> Result<Owner, Error> {
         if !verified.all(&REQUIRED) {
             return Err(Error::Natives(
@@ -317,7 +346,8 @@ impl Owner {
         game_ready(image)?;
         let host = host(image).ok_or(Error::NoHost)?;
 
-        // SAFETY (all calls below): main thread, game ready, natives verified, inside a scope.
+        // SAFETY (all calls below): the scripts' thread, game ready, natives verified, inside a
+        // scope.
         let started = unsafe {
             within(image, &host, || {
                 natives::call(
@@ -349,7 +379,7 @@ impl Owner {
                 t.hash == host.hash
                     && t.state == OWNED_STATE
                     && t.priority == OWNED_PRIORITY
-                    && t.context != 0
+                    && t.program != 0
             });
         if !set {
             // End the half-set-up copy from the host's scope so it does not run on its own.
@@ -366,7 +396,7 @@ impl Owner {
     /// Run `body` inside the framework's script scope, after checking the thread is still ours.
     ///
     /// # Safety
-    /// On the game's main thread (from a hook).
+    /// On the thread that runs the game's scripts this frame (from the frame driver).
     pub unsafe fn tick<R>(&self, image: &Image, body: impl FnOnce() -> R) -> Result<R, Error> {
         let thread = unsafe { lookup(image, self.id) }
             .filter(|t| {
@@ -384,7 +414,7 @@ mod tests {
     fn block(base: u64) -> Vec<u8> {
         let mut b = vec![0u8; field::SPAN];
         b[..8].copy_from_slice(&(base + THREAD_VTABLE).to_le_bytes());
-        b[field::CONTEXT..field::CONTEXT + 8].copy_from_slice(&0xAAAA_0000u64.to_le_bytes());
+        b[field::PROGRAM..field::PROGRAM + 8].copy_from_slice(&0xAAAA_0000u64.to_le_bytes());
         b[field::HASH..field::HASH + 4].copy_from_slice(&HOST_SCRIPT_HASH.to_le_bytes());
         b[field::STACK..field::STACK + 8].copy_from_slice(&0x1000u64.to_le_bytes());
         b[field::STATE] = 2;
@@ -407,7 +437,7 @@ mod tests {
                 state: 2,
                 priority: 100,
                 stack: 0x1000,
-                context: 0xAAAA_0000
+                program: 0xAAAA_0000
             }
         );
     }

@@ -115,6 +115,15 @@ owner which menu it was.
 - If a runtime on the **SYSTEM** page shows **Needs repair**, press **Repair**. Ray
   Reconstruction needs the optional DLSS Ray Reconstruction runtime installed there.
 
+## The game shows a button instead of a key
+
+A prompt shows a controller button when no key fits it: the button has no key on the build's
+**Game settings** tab, **Controls**, or its key has no cap to draw (a rare key of some
+keyboards). Set a key for that button, or another key. If every prompt shows controller
+pictures, check **Button prompts** on the same page: with **Automatic**, a controller that sends
+input (a stick that drifts, a pad left on a button) counts as the device you used last; choose
+**Keys** there. See [Keys the game shows](in-the-game.md#keys-the-game-shows).
+
 ## Logs
 
 - **The launcher's job logs** (install, update, play): `%LOCALAPPDATA%\romevi\logs`.

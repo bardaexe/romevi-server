@@ -2,7 +2,7 @@
 title: Fights and damage
 description: How the server decides every hit, the weapon table, the rules a resource sets with Fight, and the damage and death hooks.
 audience: developers
-order: 18
+order: 19
 section: The shared world
 ---
 

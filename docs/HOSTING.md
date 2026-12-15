@@ -864,8 +864,8 @@ no other files. The console takes the same commands while the server runs, where
 | `set map_idle_entry on\|off` | Keeps the game's "Explore Leonida" map entry (off: removed) | `set` |
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
-| `set money_start_cash n`, `set money_start_bank n` | A new player's cash and bank, 0 to 2147483647 (0); not yet active | `set` |
-| `set money_from_game on\|off` | Money the game hands out counts (on); not yet active | `set` |
+| `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
+| `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -909,6 +909,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
+| `money <player> [cash\|bank set\|add\|remove <amount>]` | A player's cash and bank, or change one; refused past 2,147,483,647 or below 0 (ACE `command.money`) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | Permissions, until a restart ([Permissions](#permissions-aces-and-principals)) |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
@@ -921,7 +922,7 @@ and `trace`) hooks, commands and every event resources handle.
 
 `verbosity debug resource` shows more for one topic only; `verbosity default resource`
 puts it back. Topics: `server`, `portal`, `player`, `admin`, `resource`, `script`,
-`hook`, `event`, `command`, `setting`. `set verbosity debug` in server.cfg sets the
+`hook`, `event`, `command`, `setting`, `money`. `set verbosity debug` in server.cfg sets the
 level at start. `license_key`, endpoints, the directory and the world settings are
 read at start only: change them in server.cfg and restart. A variable whose name
 contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
@@ -1189,7 +1190,7 @@ Command.Register('clean', function(player)
 end)
 ```
 
-- **Names.** The one name [the reference](https://portal.romevi.net/docs/natives) gives the native, in its domain
+- **Names.** The one name [the reference](https://docs.romevi.net/natives) gives the native, in its domain
   (`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE`); a domain is the game's namespace with its first
   letter in upper case (`Ped`, `Entity`, `Vehicle`). There is no second spelling and no call by
   hash; a name built at run time is indexed (`player.Native.Ped[name](...)`). A name that starts
@@ -1292,7 +1293,7 @@ end)
 | In the game, inside the function | Does |
 |---|---|
 | `Thread.Wait(ms)` | Waits; `Thread.Wait(0)` is the next frame |
-| `Native.<Domain>.<NAME>(...)`, `Native.Out(kind)` | Every native of the [table](https://portal.romevi.net/docs/natives), run at once in that game, returning its result |
+| `Native.<Domain>.<NAME>(...)`, `Native.Out(kind)` | Every native of the [table](https://docs.romevi.net/natives), run at once in that game, returning its result |
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse: `'E'`, `'F5'`, `'LSHIFT'`, `'RETURN'`, `'MOUSE_LEFT'`, or a Windows virtual key. Nothing is down while a page has the keyboard or the game is not in front |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor)`, `Nui.OnCallback(name, fn)` | The resource's own page in that game, without going through the server. A callback registered here is answered here (`fn(data)`, its return value) |
 | `Server.OnMessage(fn)` | What `task:Send(data)` sends |
@@ -1326,7 +1327,7 @@ player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
   100,000 instructions between two waits; 2 ms a frame for all of them together; string
   patterns count their steps against the same 100,000, so any pattern works and none can hang
   the game. A function past one fails, and the game goes on. Natives are the named ones of the
-  [reference](https://portal.romevi.net/docs/natives) only. [The framework's security page](https://portal.romevi.net/docs/developers/security)
+  [reference](https://docs.romevi.net/natives) only. [The framework's security page](https://docs.romevi.net/developers/security)
   has the whole list. A resource defines at most 256 functions (1 MiB of text together,
   64 KiB each), has at most 64 runs going in one game and 4,096 in all.
 - **Trust.** A report, and what a function returns, come from the player's game, which the
@@ -1416,7 +1417,7 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | File | Belongs to | Holds |
 |---|---|---|
 | `db/profiles.redb` | the server | player profiles, sign-in keys, bans |
-| `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)) |
+| `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)); every portal account's cash and bank (table `money`) |
 | `db/framework.sqlite` | your resources | what resources save with `Storage` and `Database` (characters, money) |
 
 Back up the `db` folder while the server is stopped (or use an SQLite-aware

@@ -5,6 +5,7 @@
 //! Nothing here keeps multiplayer state. The client decides what to do; this crate does it in the
 //! game.
 
+pub mod callhook;
 pub mod frame;
 pub mod guard;
 pub mod hooks;
@@ -16,6 +17,7 @@ pub mod natives;
 pub mod player;
 pub mod pools;
 pub mod probe;
+pub mod prompts;
 pub mod repair;
 pub mod script;
 pub mod spawn;

@@ -1,6 +1,6 @@
 # ROME VI server configuration. Every setting is a line here; the console takes the same
 # commands while the server runs. Lines starting with # are comments.
-# The full list, with every value each setting takes: https://portal.romevi.net/docs/owners/server-cfg
+# The full list, with every value each setting takes: https://docs.romevi.net/owners/server-cfg
 
 # --- Identity ---------------------------------------------------------------------------
 
@@ -94,10 +94,12 @@ set world_events off
 
 # --- Money ------------------------------------------------------------------------------
 
-# What a player starts with the first time they join (0 to 2147483647), and whether money the
-# game hands out (loot, pawn shop sales, robberies) counts. Not yet active.
+# The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
+# db/world.sqlite. What a portal account starts with the first time it joins:
 set money_start_cash 0
 set money_start_bank 0
+
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
 set money_from_game on
 
 # --- Resources --------------------------------------------------------------------------

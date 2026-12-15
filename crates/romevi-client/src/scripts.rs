@@ -1,10 +1,17 @@
 //! Lua in this game: the in-game functions servers send (`crate::ingame`).
 //!
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
-//! function. The game's main thread runs it once per frame (`tick`), and its natives run at
+//! function. The framework's tick runs it once per frame (`tick`), and its natives run at
 //! once in this game through `bridge`, checked like the ones the server sends.
+//!
+//! The game ticks its scripts, and so the framework, on whichever of its worker threads is free:
+//! one frame's tick may run on another OS thread than the last. There is one runtime for the
+//! game ([`FUNCTIONS`]), so a function defined in one frame is there in the next whatever the
+//! thread, and a run goes on every frame. The ticks never overlap (`attach::TICK` holds them
+//! one at a time), and the runtime is only used under its lock.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
+use std::sync::Mutex;
 
 use romevi_game::image::Image;
 use romevi_script_loader::functions::Functions;
@@ -18,19 +25,20 @@ pub fn register_logger() {
     });
 }
 
+/// The Lua runtime's host: one for the game, whichever thread ticks.
+static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new());
+
 thread_local! {
-    /// The Lua runtime's host. It never leaves the game's main thread.
-    static FUNCTIONS: RefCell<Functions> = RefCell::new(Functions::default());
-    /// The game the scripts' natives run in, for the length of one `tick`.
+    /// The game the scripts' natives run in, for the length of one `tick`, on the thread that
+    /// runs it: the runtime calls `bridge` back on that thread, inside the tick.
     static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) };
 }
 
 /// Run the Lua frame of in-game functions. Once per frame, from the features' tick.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub unsafe fn tick(image: &Image) {
-    IMAGE.set(image);
     let mut frame = crate::ingame::frame();
     // The API objects a run is given are this game's handles for them.
     for packet in &mut frame.packets {
@@ -39,22 +47,34 @@ pub unsafe fn tick(image: &Image) {
             unsafe { crate::natives::arrive(image, args) };
         }
     }
-    let functions = FUNCTIONS.with(|functions| match functions.try_borrow_mut() {
-        Ok(mut functions) => {
-            if frame.reset {
-                functions.close();
-            }
-            Some(functions.turn(Some(bridge), frame.packets, frame.functions, &frame.keys))
-        }
-        Err(_) => None,
+    let turn = turn(&FUNCTIONS, frame.reset, |functions| {
+        IMAGE.set(image);
+        let turn = functions.turn(Some(bridge), frame.packets, frame.functions, &frame.keys);
+        IMAGE.set(std::ptr::null());
+        turn
     });
-    IMAGE.set(std::ptr::null());
-    if let Some(turn) = functions {
-        for error in &turn.errors {
-            tracing::warn!("in-game function: {error}");
-        }
-        crate::ingame::said(turn.packets, turn.pages);
+    for error in &turn.errors {
+        tracing::warn!("in-game function: {error}");
     }
+    crate::ingame::said(turn.packets, turn.pages);
+}
+
+/// One frame of `functions`, whichever thread calls: the runtime starts over first when the
+/// session was taken back. The ticks never overlap, so the lock is never waited for; one poisoned
+/// by a panic in an earlier frame is taken all the same (the runtime has no half-done state the
+/// next frame could trip over: each call into it is whole).
+fn turn(
+    functions: &Mutex<Functions>,
+    reset: bool,
+    run: impl FnOnce(&mut Functions) -> romevi_script_loader::functions::Turn,
+) -> romevi_script_loader::functions::Turn {
+    let mut functions = functions
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if reset {
+        functions.close();
+    }
+    run(&mut functions)
 }
 
 /// Who asked, when the name the runtime gives is no resource's.
@@ -72,7 +92,7 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
         natives::marshal(native, args, &mut scratch).map_err(|failure| failure.to_string())?;
         return Err("natives run only from the game's frame".into());
     }
-    // SAFETY: `IMAGE` is set only inside `tick`, whose caller promises the thread and the
+    // SAFETY: `IMAGE` is set on this thread only inside `tick`, whose caller promises the
     // scope, and the reference outlives it.
     unsafe { crate::natives::execute(&*image, resource, native, args) }
 }

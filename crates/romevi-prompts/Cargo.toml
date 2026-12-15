@@ -1,0 +1,13 @@
+[package]
+name = "romevi-prompts"
+description = "The game's key prompts drawn from the player's own keys: the icon movie, its classes, and which key each prompt shows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -476,6 +476,7 @@ pub(crate) fn tick(
             shared.body.heading(),
             true,
             &mut starts,
+            &|| format!("shared vehicle {}", shared.id.get()),
         );
         let Some(guid) = copy.body.live() else {
             continue;

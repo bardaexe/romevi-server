@@ -1,5 +1,6 @@
 //! The frame driver: once per game frame, right after the game's script scheduler, run the
-//! framework's tick on the game's main thread.
+//! framework's tick. The scheduler runs on whichever of the game's worker threads is free, so
+//! two frames' ticks may run on two OS threads (never at once).
 //!
 //! The runtime replaces the scheduler's call to its post-step at [`SITE`] with [`driver`], which
 //! calls the original first, so the game's own scripts always run exactly as before. A tick that

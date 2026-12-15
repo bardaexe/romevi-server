@@ -1,8 +1,13 @@
 //! Natives the server runs in this game.
 //!
 //! The server names a native by its hash with its arguments (`ToClient::Native`). The session
-//! thread queues the call; the game's main thread runs the queue once per frame, inside the
-//! framework's script scope, and what each native gave goes back with the next `PUSH`.
+//! thread queues the call; the framework's tick runs the queue once per frame, inside the
+//! framework's script scope, and what each native gave goes back with the next `PUSH`. Each call
+//! is written to `framework.log` with what it gave (`Trace`).
+//!
+//! The game ticks its scripts, and so the framework, on whichever of its worker threads is
+//! free, so one frame's tick may run on another OS thread than the last. What lasts from frame to
+//! frame is the process's, not a thread's; the ticks never overlap (`attach::TICK`).
 //!
 //! Nothing the server sends is taken on trust: the native must be in this build's table
 //! (`romevi_session::natives`), not refused there, its handler must identify itself in the
@@ -12,13 +17,14 @@
 //! that may not point into memory in use (`romevi_game::memory`).
 //!
 //! Every call, the server's, the Lua scripts' and the framework's own, is laid out in one
-//! fixed arena on the game's main thread ([`Scratch`] over a `romevi_game::memory::Arena`),
+//! fixed arena for the game ([`Scratch`] over a `romevi_game::memory::Arena`, [`MEMORY`]),
 //! emptied after each. If it ever runs out anyway, the game ends ([`crate::fatal`]) rather
 //! than drop calls.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Mutex, TryLockError};
+use std::time::Instant;
 
 use romevi_game::image::Image;
 use romevi_session::natives::{self, Call, Failure, SCRATCH_BYTES, Scratch};
@@ -116,15 +122,78 @@ struct Memory {
     _arena: romevi_game::memory::Arena,
 }
 
+// SAFETY: the arena's pages and the scratch over them belong to this value alone (nothing else
+// keeps a pointer into them between calls: a call's pointers live for that call only), and the
+// value is only reached under `MEMORY`'s lock. Which OS thread holds the lock does not matter.
+unsafe impl Send for Memory {}
+
+/// Made on the first call: one arena for the game, whichever thread ticks.
+static MEMORY: Mutex<Option<Memory>> = Mutex::new(None);
+/// Resource names leaked for [`RUNNING`], once each.
+static RUNNING_NAMES: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
 thread_local! {
-    /// Made on the first call; natives run on the game's main thread only.
-    static MEMORY: RefCell<Option<Memory>> = const { RefCell::new(None) };
-    /// Whose native runs now, for [`native_fault`].
+    /// Whose native runs now on this thread, for [`native_fault`], which runs on the thread
+    /// whose call faulted.
     static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAMEWORK) };
-    static RUNNING_NAMES: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
-    /// The call in the game now, for [`native_fault`]: the native and its wire arguments, set by
-    /// [`execute`] around the call only (both live on its frame for that long).
+    /// The call in the game now on this thread, for [`native_fault`]: the native and its wire
+    /// arguments, set by [`execute`] around the call only (both live on its frame for that long).
     static CALLING: Cell<Option<(*const natives::Native, *const [Value])>> = const { Cell::new(None) };
+}
+
+/// The leaked name of `resource`, the same each time.
+fn running_name(resource: &str) -> &'static str {
+    let mut names = RUNNING_NAMES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    match names.iter().find(|name| **name == resource) {
+        Some(name) => name,
+        None => {
+            let name: &'static str = Box::leak(resource.to_owned().into_boxed_str());
+            names.push(name);
+            name
+        }
+    }
+}
+
+/// Run `body` with the game's call memory, made on the first call. A call made inside another
+/// (on the thread that holds it) is refused rather than waited for.
+fn with_memory<T>(
+    memory: &Mutex<Option<Memory>>,
+    native: &natives::Native,
+    resource: &str,
+    body: impl FnOnce(&mut Memory) -> Result<T, Failed>,
+) -> Result<T, Failed> {
+    let mut memory = match memory.try_lock() {
+        Ok(memory) => memory,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => {
+            return Err(Failed::Refused(format!(
+                "{}: a native cannot run inside another",
+                native.name
+            )));
+        }
+    };
+    if memory.is_none() {
+        let arena = romevi_game::memory::Arena::new(SCRATCH_BYTES)
+            .map_err(|error| ending(resource, native, error))?;
+        // SAFETY: the arena is page-aligned, readable and writable for its size, and used by
+        // nothing else; the scratch is dropped before it (`Memory`).
+        let scratch = unsafe { Scratch::over(arena.base(), arena.size()) };
+        tracing::info!(
+            "native calls are laid out in {} bytes at {:p}, before a guard page",
+            arena.size(),
+            arena.base()
+        );
+        *memory = Some(Memory {
+            scratch,
+            _arena: arena,
+        });
+    }
+    match memory.as_mut() {
+        Some(memory) => body(memory),
+        None => Err(Failed::Refused("no memory for natives".into())),
+    }
 }
 
 /// Whose natives the framework runs now; the framework's own outside [`execute`].
@@ -293,7 +362,7 @@ pub(crate) fn execute_in(
 /// If the memory for natives runs out, the game ends here ([`crate::fatal::end`]).
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn execute(
     image: &Image,
     resource: &str,
@@ -301,44 +370,9 @@ pub(crate) unsafe fn execute(
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
     // Leaked once per resource name: few, and kept for the game's life.
-    let name = RUNNING_NAMES.with(|names| {
-        let mut names = names.borrow_mut();
-        match names.iter().find(|name| **name == resource) {
-            Some(name) => *name,
-            None => {
-                let name: &'static str = Box::leak(resource.to_owned().into_boxed_str());
-                names.push(name);
-                name
-            }
-        }
-    });
+    let name = running_name(resource);
     let previous = RUNNING.with(|running| running.replace(name));
-    let outcome = MEMORY.with(|memory| {
-        let Ok(mut memory) = memory.try_borrow_mut() else {
-            return Err(Failed::Refused(format!(
-                "{}: a native cannot run inside another",
-                native.name
-            )));
-        };
-        if memory.is_none() {
-            let arena = romevi_game::memory::Arena::new(SCRATCH_BYTES)
-                .map_err(|error| ending(resource, native, error))?;
-            // SAFETY: the arena is page-aligned, readable and writable for its size, and
-            // used by nothing else; the scratch is dropped before it (`Memory`).
-            let scratch = unsafe { Scratch::over(arena.base(), arena.size()) };
-            tracing::info!(
-                "native calls are laid out in {} bytes at {:p}, before a guard page",
-                arena.size(),
-                arena.base()
-            );
-            *memory = Some(Memory {
-                scratch,
-                _arena: arena,
-            });
-        }
-        let Some(memory) = memory.as_mut() else {
-            return Err(Failed::Refused("no memory for natives".into()));
-        };
+    let outcome = with_memory(&MEMORY, native, resource, |memory| {
         execute_in(&mut memory.scratch, resource, native, args, |call| {
             let (cells, count, results) = call.buffers();
             // Named if the native faults (`native_fault`); `native` and `args` outlive the call.
@@ -373,7 +407,7 @@ pub(crate) unsafe fn execute(
 /// Run one native now, checked like the ones the server sends.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn run(image: &Image, name: &str, args: &[Value]) -> Result<Vec<Value>, String> {
     let native = natives::table()
         .find(name)
@@ -401,7 +435,7 @@ pub(crate) fn faulted(native: &natives::Native, refused: romevi_game::natives::R
 /// (`romevi_game::lock::check`): whether what is read of it after a fault can be believed.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn check_lock(image: &Image) {
     static CHECKED: std::sync::Once = std::sync::Once::new();
     CHECKED.call_once(|| {
@@ -420,7 +454,7 @@ fn find(request: &Request) -> Result<&'static natives::Native, String> {
 /// Run the queued natives. Once per frame, from the features' tick.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub unsafe fn tick(image: &Image) {
     let batch: Vec<Request> = match QUEUE.lock() {
         Ok(mut queue) => {
@@ -435,13 +469,85 @@ pub unsafe fn tick(image: &Image) {
         let resource = request.resource.as_deref().unwrap_or(SERVER);
         // A shared vehicle the call names is this game's copy of it; a player, their ped here.
         let mut args = request.args.clone();
+        let found = find(&request);
         let outcome = natives::resolve_handles(&mut args, shared_local, ped)
-            .and_then(|()| find(&request))
+            .and_then(|()| found.clone())
             .and_then(|native| {
                 // SAFETY: the caller's promise for the thread and scope.
                 unsafe { execute(image, resource, native, &args) }
             });
+        let call = match found {
+            Ok(native) => described(native, &request.args),
+            Err(_) => format!("{}(…)", request.name),
+        };
+        if let Some(line) = TRACE.note(Instant::now(), resource, request.id, &call, &outcome) {
+            tracing::info!("{line}");
+        }
         answer(request.id, outcome);
+    }
+}
+
+/// The server's natives in `framework.log`: each call with who asked and what it gave, so a
+/// session leaves a trace of them as of the natives its in-game functions run. At most
+/// [`Trace::PER_MINUTE`] lines a minute, then one line saying how many were left out.
+struct Trace {
+    window: Mutex<(Option<Instant>, usize)>,
+}
+
+static TRACE: Trace = Trace {
+    window: Mutex::new((None, 0)),
+};
+
+impl Trace {
+    const PER_MINUTE: usize = 240;
+    /// The longest results shown, in characters.
+    const RESULT_CHARS: usize = 300;
+
+    /// The line for one call at `now`, if there is room for it this minute.
+    fn note(
+        &self,
+        now: Instant,
+        resource: &str,
+        id: u64,
+        call: &str,
+        outcome: &Result<Vec<Value>, String>,
+    ) -> Option<String> {
+        let mut window = self.window.lock().ok()?;
+        let mut left_out = String::new();
+        match window.0 {
+            Some(start) if now.duration_since(start) < std::time::Duration::from_secs(60) => {}
+            _ => {
+                if window.1 > Self::PER_MINUTE {
+                    left_out = format!(
+                        " ({} more of the server's native calls in the minute before were not written here)",
+                        window.1 - Self::PER_MINUTE
+                    );
+                }
+                *window = (Some(now), 0);
+            }
+        }
+        window.1 += 1;
+        if window.1 > Self::PER_MINUTE {
+            return None;
+        }
+        let awaited = if id == 0 { "" } else { ", awaited" };
+        let gave = match outcome {
+            Ok(results) => {
+                let results = Value::Array(results.clone()).to_string();
+                if results.chars().count() > Self::RESULT_CHARS {
+                    format!(
+                        "{}…",
+                        results.chars().take(Self::RESULT_CHARS).collect::<String>()
+                    )
+                } else {
+                    results
+                }
+            }
+            Err(why) => format!("refused: {why}"),
+        };
+        Some(format!(
+            "the server ran {call} for {resource}{awaited} -> {gave}{left_out}"
+        ))
     }
 }
 
@@ -465,8 +571,8 @@ fn failed(name: &'static str, error: &str) {
 
 impl<'a> Game<'a> {
     /// # Safety
-    /// Use it only inside the framework's script scope (from `Owner::tick`), on the game's
-    /// main thread, and drop it before the scope ends.
+    /// Use it only inside the framework's script scope (from `Owner::tick`), in the
+    /// framework's tick, and drop it before the scope ends.
     pub(crate) unsafe fn new(image: &'a Image) -> Self {
         Self { image }
     }
@@ -588,7 +694,7 @@ fn me() -> Option<romevi_session::PlayerId> {
 /// The ped this game shows for a player: the local player's own, or another's stand-in.
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
     let id = romevi_session::PlayerId::new(player);
     if Some(id) == me() {
@@ -606,7 +712,7 @@ unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
 /// or nothing when it does not have them (`romevi_session::natives::resolve_arguments`).
 ///
 /// # Safety
-/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
 pub(crate) unsafe fn arrive(image: &Image, args: &mut [Value]) {
     // SAFETY: the caller's promise.
     natives::resolve_arguments(args, &shared_local, &|player| unsafe {
@@ -871,6 +977,89 @@ mod tests {
         assert_eq!(scratch.peak(), peak);
         assert!(peak <= arena.size());
         drop(scratch);
+    }
+
+    #[test]
+    fn every_thread_that_ticks_lays_calls_out_in_the_one_arena_and_none_nests() {
+        // The game ticks the framework on whichever worker thread is free: the calls of two
+        // frames on two threads share the memory made for the first.
+        let memory: Mutex<Option<Memory>> = Mutex::new(None);
+        let native = natives::table().find("PRINTSTRING").unwrap();
+        let base = |memory: &Mutex<Option<Memory>>| {
+            with_memory(memory, native, "hud", |memory| {
+                let asked = request("PRINTSTRING", vec![json!("hello")]);
+                execute_in(&mut memory.scratch, "hud", native, &asked.args, |_| Ok(()))?;
+                Ok(memory._arena.base().as_ptr() as usize)
+            })
+            .unwrap()
+        };
+        let first = std::thread::scope(|scope| scope.spawn(|| base(&memory)).join().unwrap());
+        let second = std::thread::scope(|scope| scope.spawn(|| base(&memory)).join().unwrap());
+        assert_eq!(first, second);
+        assert_eq!(base(&memory), first);
+        // A call inside a call (on the thread holding the memory) is refused, not waited for.
+        let inner = with_memory(&memory, native, "hud", |_| {
+            Ok(with_memory(&memory, native, "hud", |_| Ok(())))
+        })
+        .unwrap();
+        match inner {
+            Err(Failed::Refused(why)) => {
+                assert!(why.contains("cannot run inside another"), "{why}")
+            }
+            other => panic!("{other:?}"),
+        }
+        // The same name, whichever thread asks.
+        let name = running_name("hud");
+        let elsewhere = std::thread::spawn(|| running_name("hud")).join().unwrap();
+        assert!(std::ptr::eq(name, elsewhere));
+    }
+
+    #[test]
+    fn the_server_s_natives_are_written_to_the_log_a_few_hundred_a_minute() {
+        let trace = Trace {
+            window: Mutex::new((None, 0)),
+        };
+        let start = Instant::now();
+        let native = natives::table().find("GET_ENTITY_MODEL").unwrap();
+        let call = described(native, &[json!("000200036B21763C863DA74A99E65474")]);
+        let line = trace
+            .note(
+                start,
+                "clothing-probe",
+                7,
+                &call,
+                &Ok(vec![json!(7715711471892928598u64)]),
+            )
+            .unwrap();
+        assert_eq!(
+            line,
+            "the server ran GET_ENTITY_MODEL(entity = \"000200036B21763C863DA74A99E65474\") for \
+             clothing-probe, awaited -> [7715711471892928598]"
+        );
+        let refused = trace
+            .note(
+                start,
+                "hud",
+                0,
+                "X(…)",
+                &Err("this game build has no such native".into()),
+            )
+            .unwrap();
+        assert!(refused.ends_with("for hud -> refused: this game build has no such native"));
+        for _ in 2..Trace::PER_MINUTE {
+            assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_some());
+        }
+        assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_none());
+        assert!(trace.note(start, "hud", 0, "X()", &Ok(vec![])).is_none());
+        // A minute on: written again, saying how many were left out.
+        let later = start + std::time::Duration::from_secs(61);
+        let line = trace.note(later, "hud", 0, "X()", &Ok(vec![])).unwrap();
+        assert!(
+            line.ends_with(
+                "(2 more of the server's native calls in the minute before were not written here)"
+            ),
+            "{line}"
+        );
     }
 
     #[test]

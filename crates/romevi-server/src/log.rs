@@ -73,7 +73,7 @@ impl Level {
 }
 
 /// The topics lines are filed under, with what they cover.
-pub const TOPICS: [(&str, &str); 10] = [
+pub const TOPICS: [(&str, &str); 11] = [
     ("server", "starting, stopping, the address and slots"),
     ("portal", "the license, heartbeats, assets"),
     ("player", "joins, leaves, sign-ins"),
@@ -87,6 +87,10 @@ pub const TOPICS: [(&str, &str); 10] = [
     ("event", "events handed to resources"),
     ("command", "commands run from the console or by players"),
     ("setting", "settings and variables changed"),
+    (
+        "money",
+        "balances changed on the console, refused changes, the money database",
+    ),
 ];
 
 static LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);

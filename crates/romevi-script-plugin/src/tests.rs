@@ -10,8 +10,8 @@ fn submit(handle: u64, text: &str) -> (i32, serde_json::Value) {
 }
 
 #[test]
-fn abi_3_takes_in_game_operations_only_and_rejects_bad_handles_and_packets() {
-    assert_eq!(romevi_script_abi_version(), 3);
+fn abi_4_takes_in_game_operations_only_and_rejects_bad_handles_and_packets() {
+    assert_eq!(romevi_script_abi_version(), 4);
     let handle = romevi_script_create(None);
     assert_ne!(handle, 0);
     let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
@@ -167,4 +167,57 @@ fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vecto
         serde_json::json!([{"t": "fn.done", "task": task, "results": [{"x": 11.0, "y": 22.0, "z": 33.0}]}])
     );
     romevi_script_destroy(handle);
+}
+
+#[test]
+fn a_function_defined_on_one_thread_runs_and_waits_on_others() {
+    // The game ticks its scripts on whichever worker thread is free: the define, the run and
+    // each frame come from a different thread here, and the run still finds its function and
+    // goes on from its wait.
+    let handle = romevi_script_create(Some(game));
+    let source = "function(offset)\n  local ped = Native.Player.PLAYER_PED_ID()\n  Thread.Wait(0)\n  return Native.Entity.GET_ENTITY_COORDS(ped, true).z + offset\nend";
+    let function = Function {
+        hash: Function::hash_of("hud/server.lua", 9, source),
+        source: source.into(),
+        file: "hud/server.lua".into(),
+        line: 9,
+        names: Vec::new(),
+    };
+    let on_another_thread = |text: String| {
+        std::thread::spawn(move || submit(handle, &text))
+            .join()
+            .unwrap()
+    };
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function});
+    assert_eq!(on_another_thread(define.to_string()).0, 0);
+    let run = serde_json::json!({"op": "run", "resource": "hud", "task": 11,
+        "function": function.hash, "args": [0.25]});
+    let (status, output) = on_another_thread(run.to_string());
+    assert_eq!(status, 0, "{output}");
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([]),
+        "the run was taken"
+    );
+    let frame = |milliseconds: u64| {
+        serde_json::json!({"op": "frame", "milliseconds": milliseconds, "keys": {}}).to_string()
+    };
+    let (_, output) = on_another_thread(frame(16));
+    assert_eq!(output["packets"], serde_json::json!([]));
+    let (_, output) = on_another_thread(frame(32));
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([{"t": "fn.done", "task": 11, "results": [30.25]}])
+    );
+    std::thread::spawn(move || romevi_script_destroy(handle))
+        .join()
+        .unwrap();
+    // Destroyed from another thread too: the handle is gone.
+    assert_eq!(submit_status(handle), -1);
+}
+
+fn submit_status(handle: u64) -> i32 {
+    let text = r#"{"op":"forget","resource":"hud"}"#;
+    // SAFETY: an owned, live input buffer.
+    unsafe { romevi_script_request(handle, text.as_ptr(), text.len()) }
 }

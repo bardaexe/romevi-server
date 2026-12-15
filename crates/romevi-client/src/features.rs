@@ -44,6 +44,10 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
     let reading = crate::local::read(&game);
+    crate::prompts::ride(
+        &game,
+        reading.as_ref().and_then(|reading| reading.ride.as_ref()),
+    );
     session.publish(reading.as_ref().and_then(crate::local::transform));
     free_roam(image, verified, owner, session);
     // SAFETY: as above.
