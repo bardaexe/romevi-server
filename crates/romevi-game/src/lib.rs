@@ -20,3 +20,4 @@ pub mod repair;
 pub mod script;
 pub mod spawn;
 pub mod story;
+pub mod ui;
