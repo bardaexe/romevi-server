@@ -1644,8 +1644,9 @@ mod tests {
         let mut complete = editor::Complete(Arc::downgrade(&shared));
         let values = |c: &mut editor::Complete, line: &str| {
             c.complete(line, line.len())
-                .into_iter()
-                .map(|s| s.value)
+                .suggestions()
+                .iter()
+                .map(|s| s.value.clone())
                 .collect::<Vec<_>>()
         };
         assert_eq!(values(&mut complete, "ki"), ["kick"]);
