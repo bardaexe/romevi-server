@@ -41,7 +41,7 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
 
 ## Push stream
 
-One QUIC connection to the server's UDP port carries a session (protocol 17,
+One QUIC connection to the server's UDP port carries a session (protocol 18,
 `romevi-session/src/lib.rs`, over `romevi-quic`). It is encrypted, and the game checks the
 server's certificate against the key the launcher gave before anything is sent. Its streams and
 datagrams:
@@ -543,6 +543,35 @@ three points in `docs/design/KEY-PROMPTS.md` and [GAME.md](GAME.md#hooks)).
 Anything unexpected at a hook site refuses the hooks before anything is written
 (`prompts: not placed, the runtime's prompts stay: ...`); a movie that cannot be built is served
 as the runtime serves it (`prompts: the icon movie not built ...`).
+
+## The game's own UI for resources
+
+`crate::ui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
+`player:Notify`, `player:SetObjective`; `docs/design/GAME-UI.md`). The server keeps everything
+(`romevi-server/src/ui.rs`) and sends a game `ui.*` packets: the interactions near its player,
+the menu to show, notices. The game reports only what the player did (`ui.used`,
+`ui.menu.selected` with the opening's serial and the row, `ui.menu.closed`, `ui.dialog.answer`),
+and the server checks each report before a resource hears it.
+
+- **Interactions** are made in the game only while the player is within their radius (taken away
+  0.75 m further out), with the interaction manager (`_REGISTER_STANDALONE_INTERACTION` with the
+  plain kind, the words through the title's interaction text function) or, for `facing = false`,
+  a button prompt on the game's use action. A press is reported once until the key goes up; a
+  button prompt's hold is measured here. Each made one is checked every second and made again
+  when the game lost it.
+- **The list menu** is run here: the framework reads the menu buttons, keeps the highlight, turns
+  pages and opens categories (`ui/runner.rs`), and lends the game eleven rarely shown labels for
+  the rows' words while it is open (`romevi_game::ui::list_menu`). It closes as `busy` when the
+  runtime says the game's own menu or map is up. A dialog is shown on it, its text as a card.
+- **Notices** are posted through the title's notice functions (SixM's recipe); the objective line
+  borrows a twelfth label.
+- Every title function is checked against its bytes first (`romevi_game::ui::code`); one that
+  does not match makes its feature unsupported, which the game tells the server once a session
+  (`ui.support`).
+
+| Switch | Default | What it does |
+| --- | --- | --- |
+| `ROMEVI_UI_POSITION_PROMPTS` | `0` | `1` shows every interaction at a place as a button prompt rather than through the interaction manager. |
 
 ## Telemetry
 

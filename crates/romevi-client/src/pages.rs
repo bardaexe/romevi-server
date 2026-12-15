@@ -412,6 +412,9 @@ pub fn deliver(packets: Vec<ToClient>) {
             | ToClient::Send { .. }
             | ToClient::Cancel { .. }) => crate::ingame::deliver(packet),
             packet => {
+                let Some(packet) = crate::ui::deliver(packet) else {
+                    continue;
+                };
                 if !crate::nui::deliver(packet) {
                     tracing::debug!("a packet this game does not handle was dropped");
                 }

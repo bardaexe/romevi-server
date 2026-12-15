@@ -425,6 +425,11 @@ pub fn ui(bits: u32) {
     }
 }
 
+/// The host's `native_ui` bits as last given to [`ui`].
+pub fn native_ui() -> u32 {
+    UI.load(Ordering::Relaxed)
+}
+
 /// What kind of vehicle a model is, asked once a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 11] = [
+pub const SWITCHES: [(&str, &str); 12] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -25,6 +25,9 @@ pub const SWITCHES: [(&str, &str); 11] = [
     // The game's key prompts show the player's own keys (`crate::prompts`); `0` leaves the
     // runtime's prompts as they are.
     (KEY_PROMPTS, "1"),
+    // Every interaction at a place is a button prompt rather than the game's interaction
+    // (`crate::ui`): for trying which looks right.
+    (crate::ui::POSITION_PROMPTS, "0"),
 ];
 
 /// The switch that installs the game hooks. Off unless the launcher turns it on.

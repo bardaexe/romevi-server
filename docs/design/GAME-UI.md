@@ -130,14 +130,17 @@ down `4403F97F`, accept `43DBF61F`, cancel `308588E6`.
 ### 5.2 The list menu
 
 One menu at a time per game, run by the framework: it reads the menu buttons itself, keeps the
-highlighted row and moves the game's highlight. Twelve labels are lent per page: one for the
+highlighted row and moves the game's highlight. Up to eleven labels are lent per page (the
+twelfth is the objective line's): one for the
 header (the menu's title, or a category's name, with the page as `2/3`), one per row, and one more
 per row that has a second line (its price and description, `_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT`).
 A page holds as many rows as its labels allow; moving down past the last row turns the page,
 up past the first turns it back. A row of a category opens it; back returns to the list; back on
 the list closes the menu (`'back'`). Disabled rows are greyed (`_UPDATE_LIST_MENU_ITEM_STATE`) and
-accept does nothing on them. While a menu is open, attack, aim, enter vehicle, the weapon wheel
-and the phone are disabled each frame.
+accept does nothing on them. While a menu is open, attack, aim, enter vehicle, melee, the phone
+and the use button are disabled each frame (the weapon wheel's action was not found in the
+table). The code: `crates/romevi-client/src/ui/` (`runner.rs` the pages and buttons, `menu.rs`
+the reports, `interactions.rs` making and taking away, `mod.rs` the game's side).
 
 ### 5.3 Notices
 

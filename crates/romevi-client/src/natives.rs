@@ -677,7 +677,7 @@ impl<'a> Game<'a> {
 }
 
 /// This game's entity for a shared one (a vehicle, ped or object), if it has its copy.
-fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128> {
+pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128> {
     crate::vehicles::local(id)
         .or_else(|| crate::peds::local(id))
         .or_else(|| crate::objects::local(id))
@@ -695,7 +695,7 @@ fn me() -> Option<romevi_session::PlayerId> {
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
-unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
+pub(crate) unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
     let id = romevi_session::PlayerId::new(player);
     if Some(id) == me() {
         // SAFETY: the caller's promise.
