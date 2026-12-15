@@ -46,7 +46,11 @@ server's certificate against the key the launcher gave before anything is sent. 
 datagrams:
 
 - **The control stream.** The session thread asks and the server answers: `JOIN` or `RESUME`,
-  then the roster (`POLL`), the framework's events, packets and page downloads.
+  then the roster (`POLL`), the list of running resources, the framework's events and packets.
+- **The files stream** (`FILES`, opened by the `romevi-files` thread). The pages' files (`UI`
+  for a page's index, `BLOB` for a piece of a file, at most 256 KiB), one request at a time.
+  Both ends send its bytes after those of every other stream, so a page being downloaded never
+  holds up a request, a push or a view; see [Pages (NUI)](#pages-nui).
 - **Datagrams.** Every 50 ms the session thread sends the player's state (a sync) and gets back
   the players near them (a view, in up to nine datagrams, see [Other players](#other-players)).
   A lost one is not sent again: the next sync and view replace it.
@@ -63,8 +67,8 @@ without an answer. The server closes it with a code when it removes the player (
 banned 2, the story 3, the launcher lease ended 4, the seat taken back elsewhere 5, the server
 stopping 6, too many connections 7): the game knows why at once, with no request of its own.
 
-The push stream ends when the seat is taken back on another connection or freed; the game opens
-it again (at most once a second). Nothing on it is asked for, so a server cannot make the game
+The push and files streams end when the seat is taken back on another connection or freed; the
+game opens them again (at most once a second). Nothing on it is asked for, so a server cannot make the game
 send anything by pushing.
 
 `ROMEVI_KEYLOGFILE` set to a path makes the game (and the server) write the connection's TLS
@@ -588,18 +592,22 @@ A resource's page (`ui_page`, see `docs/HOSTING.md`) is drawn over the game. Not
 runs in the game's process:
 
 ```text
-server ── UI / BLOB (files by hash) ──────────────▶ romevi-client.dll ── page, messages, input ─▶ romevi-nui.exe
-       ── push stream: DATA (messages, focus, replies) ▶   (session thread)                          (Servo, one view,
+server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ── page, messages, input ─▶ romevi-nui.exe
+       ── push stream: DATA (messages, focus, replies) ▶   (session and files threads)              (Servo, one view,
        ◀─ PUSH (callbacks) ────────────────────────────                    ◀─ callbacks ──────────   a frame a resource)
                                                     compose.rs ◀── picture (shared memory, BGRA premultiplied)
                                                          │ romevi_present_v1: draws it into the frame
                                                     game runtime ── romevi_input_v1: keys and mouse ─▶ DLL
 ```
 
-1. **Files.** The session thread lists the running resources every 5 seconds, asks `UI <name>` for
-   each new or changed one and downloads what its cache lacks (`<home>/server-pages/<server>/`,
-   every file under its BLAKE3 hash) a piece at a time between two synchronisations, so the
-   player's motion never waits for a page.
+1. **Files.** The session thread lists the running resources every 5 seconds and hands each new
+   or changed one to the `romevi-files` thread. That thread has the connection's files stream:
+   it asks `UI <name>` and downloads what its cache lacks (`<home>/server-pages/<server>/`, every
+   file under its BLAKE3 hash), a piece at a time, and gives the session thread each page once
+   all of its files are on disk. The files stream's bytes go after everything else on the
+   connection, at both ends, so neither the player's motion nor a request or a push waits for a
+   page. When the stream ends (the connection was lost and taken back), the thread stops and a
+   new one opens a new stream; pages already shown stay unless the server's version changed.
 2. **The host.** With the first page, the DLL starts `romevi-nui.exe` (in `nui\` beside the DLL,
    or `ROMEVI_NUI_HOST`) locked down: an AppContainer, a restricted token, a job and process
    mitigations (`romevi-nui/src/launch.rs`; `docs/framework/SECURITY.md` says what each holds,

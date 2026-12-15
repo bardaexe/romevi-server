@@ -1051,7 +1051,9 @@ and `node_modules` and dot-folders are skipped. A page built by a bundler (Vite,
 its **built** folder (`ui/dist/index.html`, `ui/dist/**/*`). Limits: 16 MiB a file, 64 MiB and
 2048 files a page, 256 MiB for all running pages together. Players download each file once:
 files are kept by content, so a restart or an unchanged file costs nothing, and a changed page
-only its changed files.
+only its changed files. The files come on a stream of their own that both ends send after
+everything else, so a large page never delays the player's movement, requests or the server's
+messages; it comes in pieces of 256 KiB, one request at a time.
 
 The server script, with the player first in every call:
 
@@ -1416,7 +1418,8 @@ with a warning; remove it.
 **The connection.** Each game, launcher and look at the server (the portal's probe,
 `inspect`) is a QUIC connection to `endpoint_add_udp`, encrypted with TLS 1.3, and the client
 checks the server's certificate against the server key before sending anything. A connection
-carries streams (a game's control stream: sign-in, resources, pages, events; its push stream:
+carries streams (a game's control stream: sign-in, resources, events; its files stream: the
+pages' files, sent after everything else so a download never delays the game; its push stream:
 what the server sends the player on its own, the moment it has it; voice; a launcher's lease)
 and datagrams (players' state and the shared vehicles, peds and objects: the games' syncs and
 the server's views). A sync is one datagram; a view is at most nine of 1008 bytes, and an

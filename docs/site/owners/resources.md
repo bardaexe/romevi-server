@@ -174,6 +174,9 @@ the page (HTML, CSS, JavaScript, images, fonts).
 - A page's file can be at most 16 MiB, and a page at most 64 MiB and 2048 files. All pages
   together can be at most 256 MiB.
 - Players are never sent a resource that is not running.
+- A page downloads after everything else the game and the server send each other, so a large
+  page never holds up the players' movement or the server's messages. Players see a page once
+  all of its files are in.
 
 ## exec: more .cfg files
 

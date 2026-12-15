@@ -37,7 +37,10 @@ files {
 - A page's own files are relative paths. A page that wants a library ships it in `files`.
 
 Players download each file once. Files are kept by their content, so a restart or an unchanged
-file costs nothing, and a changed page costs only its changed files.
+file costs nothing, and a changed page costs only its changed files. A page downloads beside the
+game's own traffic, never ahead of it: a large page does not delay the player's movement, your
+server code's events or the page messages of pages already shown. A page appears once all of
+its files are in.
 
 Limits: 16 MiB a file, 64 MiB and 2048 files a page, 256 MiB for all running pages together.
 
