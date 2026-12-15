@@ -1,0 +1,204 @@
+[[class]]
+name = "Menu"
+kind = "class"
+sides = ["server"]
+summary = "A list of items shown in the game's own list menu, opened for one player at a time."
+description = """
+A menu is made once and opened for players. Its items are plain tables (`MenuItem`). A player's
+game is sent only what a row shows: the label, the description, the price as text, the category
+and whether it is greyed. Never an item's id or `data`. The player moves through the rows with
+the game's menu buttons. A row of a category opens the items of that category, and back
+returns. When they choose an item, the game reports the row and the server checks it against
+the opening it sent: `Menu.OnSelected` gets the server's own item. A price is only text: take
+money in the hook.
+
+A player has one menu open at a time (a `Dialog` counts as one). Opening another replaces it.
+It closes when they press back on its first list, die, leave, go further than 5 m from where it
+hangs, or when the game's own menu, map or pause menu takes over, and when a script closes or
+deletes it: `Menu.OnClosed` says which. While it is open, the controls that would act behind it
+(attack, aim, melee, enter a vehicle, the phone) do nothing.
+
+Style `'list'` is the game's list menu. Style `'shop'` (the game's shop screen) is not available
+yet: `menu:Open` answers `false, 'unsupported'` for it. A player whose game cannot show the list
+menu gets `false, 'unsupported'` too. A menu belongs to the resource that made it.
+"""
+see = ["ref:shape/MenuItem", "ref:hook/Menu.OnSelected"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Menu`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Create"
+summary = "A new menu; it is shown to nobody until opened."
+description = "Raises when an option or an item is not what it should be."
+params = [{ name = "options", type = "MenuOptions" }]
+returns = [{ type = "Menu" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's menu with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Menu?" }]
+
+[[class.function]]
+name = "All"
+summary = "Every menu of this resource, by id."
+returns = [{ type = "Menu[]" }]
+
+[[class.function]]
+name = "GetOpen"
+summary = "The menu of this resource a player has open."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "Menu?", doc = "Nil when they have none open, or another resource's." }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "GetItems"
+summary = "Copies of its items, in order."
+returns = [{ type = "MenuItem[]" }]
+
+[[class.method]]
+name = "SetItems"
+summary = "Replaces every item; the players who have it open see the new rows."
+description = "With no items it closes for everyone (`'script'`). Raises when an item is not what it should be."
+params = [{ name = "items", type = "MenuItem[]", doc = "At most 256, with at most 32 categories." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetItem"
+summary = "Changes one item; the players who have it open see the change."
+description = "Raises when the menu has no item with this id."
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "changes", type = "MenuItemChanges" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "Open"
+summary = "Opens it for one player, replacing what they had open."
+description = """
+Raises when the menu has no items. `false, 'unsupported'` for style `'shop'`, and for a player
+whose game cannot show the list menu.
+"""
+params = [
+  { name = "player", type = "Player" },
+  { name = "options", type = "MenuOpenOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-spawned", "too-far", "unsupported"]
+
+[[class.method]]
+name = "Close"
+summary = "Closes it for one player, or for everyone who has it open."
+params = [{ name = "player", type = "Player", optional = true }]
+returns = [{ type = "boolean", doc = "False when it was not open for them." }]
+
+[[class.method]]
+name = "IsOpenFor"
+summary = "Whether a player has it open."
+params = [{ name = "player", type = "Player" }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetPlayers"
+summary = "The players who have it open."
+returns = [{ type = "Player[]" }]
+
+[[class.method]]
+name = "Delete"
+summary = "Closes it everywhere (`'deleted'`) and forgets it."
+returns = [{ type = "boolean", doc = "False when it was deleted already." }]
+
+[[class.hook]]
+name = "OnSelected"
+summary = "A player chose an item of one of this resource's menus."
+description = """
+`selection.item` is the server's own item as that player was shown it (with the changes
+`menu:Open` gave for them), `data` included. The menu stays open: close it, change it or leave
+it.
+"""
+asks = false
+args = [
+  { name = "menu", type = "Menu" },
+  { name = "player", type = "Player" },
+  { name = "selection", type = "MenuSelection" },
+]
+
+[[class.hook]]
+name = "OnHighlighted"
+summary = "A player moved to an item of one of this resource's menus: for a preview the server shows."
+description = "At most five a second per player; quicker moves are not heard."
+asks = false
+args = [
+  { name = "menu", type = "Menu" },
+  { name = "player", type = "Player" },
+  { name = "selection", type = "MenuSelection" },
+]
+
+[[class.hook]]
+name = "OnClosed"
+summary = "One of this resource's menus closed for a player, and why."
+asks = false
+args = [
+  { name = "menu", type = "Menu" },
+  { name = "player", type = "Player" },
+  { name = "reason", type = "'back'|'script'|'replaced'|'too-far'|'died'|'left'|'busy'|'deleted'", doc = "`'back'` they pressed back; `'script'` `menu:Close`; `'replaced'` another menu or a dialog was opened for them; `'too-far'` they went more than 5 m from where it hangs, or that is gone; `'died'`; `'left'` they left the server; `'busy'` the game's own menu, map or pause menu took over; `'deleted'` `menu:Delete`." },
+]
+
+[[shape]]
+name = "MenuOptions"
+summary = "What `Menu.Create` takes."
+fields = [
+  { name = "title", type = "string", optional = true, doc = "At most 60 bytes. Shown above the rows." },
+  { name = "style", type = "'list'|'shop'", optional = true, doc = "`'list'` if left out. `'shop'` is not available yet." },
+  { name = "items", type = "MenuItem[]", optional = true, doc = "At most 256, with at most 32 categories. None if left out." },
+  { name = "currency", type = "string", optional = true, doc = "What is put before a price: at most 8 bytes. `'$'` if left out." },
+]
+
+[[shape]]
+name = "MenuItem"
+summary = "One item of a menu."
+fields = [
+  { name = "id", type = "string|integer", doc = "Unique in the menu." },
+  { name = "label", type = "string", doc = "1 to 120 bytes." },
+  { name = "description", type = "string", optional = true, doc = "At most 120 bytes: the row's second line." },
+  { name = "price", type = "integer", optional = true, doc = "A whole number, 0 or more, shown after the currency. Only text: it takes nothing by itself." },
+  { name = "category", type = "string", optional = true, doc = "At most 60 bytes. Items with a category are shown under a row of that name that opens them." },
+  { name = "disabled", type = "boolean", optional = true, doc = "Shown greyed, and never chosen." },
+  { name = "data", type = "any", optional = true, doc = "Anything the resource wants back in the hooks. Never sent to a game." },
+]
+
+[[shape]]
+name = "MenuItemChanges"
+summary = "What `menu:SetItem` and `perPlayer` change of an item."
+fields = [
+  { name = "label", type = "string", optional = true, doc = "1 to 120 bytes." },
+  { name = "description", type = "string", optional = true, doc = "At most 120 bytes." },
+  { name = "price", type = "integer", optional = true, doc = "A whole number, 0 or more." },
+  { name = "disabled", type = "boolean", optional = true },
+]
+
+[[shape]]
+name = "MenuOpenOptions"
+summary = "What `menu:Open` takes."
+fields = [
+  { name = "at", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|Interaction", optional = true, doc = "Where it hangs: it closes when the player goes further than 5 m from it. Mid-screen if left out." },
+  { name = "highlight", type = "string|integer", optional = true, doc = "The id of the item highlighted first." },
+  { name = "perPlayer", type = "table<string|integer, MenuItemChanges>", optional = true, doc = "Changes to items by id, for this player only: their own prices, their own greyed rows." },
+]
+
+[[shape]]
+name = "MenuSelection"
+summary = "What `Menu.OnSelected` and `Menu.OnHighlighted` get."
+fields = [
+  { name = "item", type = "MenuItem", doc = "The server's item, as this player was shown it, with its `data`." },
+  { name = "index", type = "integer", doc = "Its place in the menu's items, 1 the first." },
+]

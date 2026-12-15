@@ -21,13 +21,13 @@ impl Fixture {
         std::fs::create_dir_all(&path).unwrap();
         Self(path)
     }
-    fn resource(&self, name: &str, manifest: &str, server: &str) {
+    pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) {
         let root = self.0.join(name);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("manifest.lua"), manifest).unwrap();
         std::fs::write(root.join("server.lua"), format!("{SEEN}{server}")).unwrap();
     }
-    fn host(&self, starts: &[&str]) -> Host {
+    pub(super) fn host(&self, starts: &[&str]) -> Host {
         Host::with_starts(
             self.0.clone(),
             self.0.join("framework.sqlite"),
@@ -75,7 +75,7 @@ pub(super) fn seen(host: &mut Host) -> Vec<Vec<serde_json::Value>> {
 }
 
 /// What the resources reported with `seen` since the last call, by the first value (a name).
-fn seen_named(host: &mut Host) -> Vec<(String, Vec<serde_json::Value>)> {
+pub(super) fn seen_named(host: &mut Host) -> Vec<(String, Vec<serde_json::Value>)> {
     seen(host)
         .into_iter()
         .map(|mut values| {

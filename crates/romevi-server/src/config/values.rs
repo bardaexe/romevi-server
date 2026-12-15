@@ -126,6 +126,14 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("street_cell_vehicles", Takes::Whole(0, 64, "")),
     ("street_player_peds", Takes::Whole(0, 256, "")),
     ("street_player_vehicles", Takes::Whole(0, 256, "")),
+    (
+        "interaction_limit",
+        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+    ),
+    (
+        "interaction_resource_limit",
+        Takes::Whole(0, crate::ui::MAX_LIMIT as u64, ""),
+    ),
 ];
 
 /// What shared-world setting `name` takes, if it is one.

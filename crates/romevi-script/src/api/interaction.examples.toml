@@ -1,0 +1,252 @@
+# Examples of the entries interaction.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/Interaction"]]
+title = "Sell a coffee to whoever presses the counter's prompt"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+
+Interaction.OnUsed(function(interaction, player)
+    if interaction == counter then
+        player:Notify('Enjoy your coffee.')
+    end
+end)
+'''
+
+[["ref:function/Interaction.Create"]]
+title = "Put a prompt that must be held for a second at a place"
+lua = '''
+local door = Interaction.Create(Vector3(-985.0, -2700.0, 20.0), {
+    label = 'Knock', hold = 1000, radius = 2.0,
+})
+print('Made interaction', door.Id)
+'''
+
+[["ref:function/Interaction.Is"]]
+title = "Check whether a value is an interaction"
+lua = '''
+local sign = Interaction.Create(Vector3(-990.0, -2695.0, 20.0), {
+    label = 'Read the sign',
+})
+print(Interaction.Is(sign), Interaction.Is('sign'))
+'''
+
+[["ref:function/Interaction.Get"]]
+title = "Print the label of the interaction whose id is given"
+lua = '''
+Command.Register('interaction', function(player, args)
+    local interaction = Interaction.Get(args[1])
+    if interaction then
+        print(interaction:GetLabel())
+    else
+        print('No interaction with that id')
+    end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Interaction.All"]]
+title = "Print every interaction of this resource"
+lua = '''
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+
+Command.Register('interactions', function()
+    for _, interaction in ipairs(Interaction.All()) do
+        print(interaction.Id, interaction:GetLabel())
+    end
+end)
+'''
+
+[["ref:method/Interaction:GetTarget"]]
+title = "Print what an interaction was made on"
+lua = '''
+Command.Register('prompthere', function(player)
+    if not player then return end
+    local interaction = Interaction.Create(player, { label = 'Say hello', offset = Vector3(0.0, 0.0, 1.0) })
+    print(interaction:GetTarget())
+end)
+'''
+
+[["ref:method/Interaction:GetPosition"]]
+title = "Print where an interaction on a player is now"
+lua = '''
+Command.Register('where', function(player)
+    if not player then return end
+    local interaction = Interaction.Create(player, { label = 'Say hello' })
+    print(interaction:GetPosition())
+end)
+'''
+
+[["ref:method/Interaction:SetPosition"]]
+title = "Move a prompt to where the player stands"
+lua = '''
+local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Browse the stall' })
+
+Command.Register('movestall', function(player)
+    if not player then return end
+    stall:SetPosition(player:GetPosition())
+end)
+'''
+
+[["ref:method/Interaction:GetLabel"]]
+title = "Print an interaction's words"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    label = 'Buy a coffee',
+})
+print(counter:GetLabel())
+'''
+
+[["ref:method/Interaction:SetLabel"]]
+title = "Change a prompt's words when the shop closes"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+
+Command.Register('closeshop', function()
+    counter:SetLabel('Closed')
+end)
+'''
+
+[["ref:method/Interaction:GetHold"]]
+title = "Print how long a prompt is held"
+lua = '''
+local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {
+    label = 'Crack the safe', hold = 3000,
+})
+print(safe:GetHold())
+'''
+
+[["ref:method/Interaction:SetHold"]]
+title = "Make a prompt a press instead of a hold"
+lua = '''
+local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { label = 'Open the safe', hold = 3000 })
+
+Command.Register('easysafe', function()
+    safe:SetHold(0)
+end)
+'''
+
+[["ref:method/Interaction:GetRadius"]]
+title = "Print how near players must be to a prompt"
+lua = '''
+local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), {
+    label = 'Look down the well', radius = 3.0,
+})
+print(well:GetRadius())
+'''
+
+[["ref:method/Interaction:SetRadius"]]
+title = "Let players use a prompt from further away"
+lua = '''
+local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { label = 'Look down the well' })
+
+Command.Register('widewell', function()
+    well:SetRadius(5.0)
+end)
+'''
+
+[["ref:method/Interaction:IsEnabled"]]
+title = "Print whether a prompt is shown"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    label = 'Buy a coffee', enabled = false,
+})
+print(counter:IsEnabled())
+'''
+
+[["ref:method/Interaction:SetEnabled"]]
+title = "Hide or show a prompt with a command"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+
+Command.Register('counter', function(player, args)
+    counter:SetEnabled(args[1] == 'on')
+end, { params = { { name = 'state', choices = { 'on', 'off' } } } })
+'''
+
+[["ref:method/Interaction:SetEnabledFor"]]
+title = "Hide a prompt from a player once they used it"
+lua = '''
+local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Take a gift' })
+
+Interaction.OnUsed(function(interaction, player)
+    if interaction == gift then
+        gift:SetEnabledFor(player, false)
+    end
+end)
+'''
+
+[["ref:method/Interaction:GetVisibleTo"]]
+title = "Print who may see a prompt"
+lua = '''
+Command.Register('secret', function(player)
+    if not player then return end
+    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Search', visibleTo = player })
+    for _, who in ipairs(secret:GetVisibleTo()) do
+        print(who.Name)
+    end
+end)
+'''
+
+[["ref:method/Interaction:SetVisibleTo"]]
+title = "Show a prompt only to the player who asked"
+lua = '''
+local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Open your locker' })
+
+Command.Register('mylocker', function(player)
+    if not player then return end
+    locker:SetVisibleTo(player)
+end)
+'''
+
+[["ref:method/Interaction:GetBucket"]]
+title = "Print which routing bucket a prompt is shown in"
+lua = '''
+local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    label = 'Enter the arena', bucket = 1,
+})
+print(prompt:GetBucket())
+'''
+
+[["ref:method/Interaction:SetBucket"]]
+title = "Show a prompt only in routing bucket 2"
+lua = '''
+local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    label = 'Enter the arena',
+})
+prompt:SetBucket(2)
+'''
+
+[["ref:method/Interaction:Delete"]]
+title = "Take a prompt away after its first use"
+lua = '''
+local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Claim the prize' })
+
+Interaction.OnUsed(function(interaction, player)
+    if interaction == prize then
+        player:Notify('You claimed the prize.')
+        prize:Delete()
+    end
+end)
+'''
+
+[["ref:hook/Interaction.OnUsed"]]
+title = "Tell a player they used a prompt"
+lua = '''
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Ring the bell' })
+
+Interaction.OnUsed(function(interaction, player)
+    print(player.Name, 'used', interaction:GetLabel())
+end)
+'''

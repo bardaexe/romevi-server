@@ -154,6 +154,63 @@ pub enum ToClient {
     /// Stop a run (`task:cancel()`); nothing is answered.
     #[serde(rename = "fn.cancel")]
     Cancel { resource: String, task: u64 },
+    /// The interactions this player's game shows (`Interaction`, [`crate::ui`]): those to add
+    /// or change, and the ids to take away. At most [`crate::ui::MAX_SENT_INTERACTIONS`] at once.
+    #[serde(rename = "ui.interactions")]
+    UiInteractions {
+        #[serde(default)]
+        set: Vec<crate::ui::Interaction>,
+        #[serde(default)]
+        remove: Vec<u32>,
+    },
+    /// Open a menu (`menu:Open`); one open before is replaced.
+    #[serde(rename = "ui.menu")]
+    UiMenu(crate::ui::Menu),
+    /// The open menu's rows changed: all of them, for a new serial (the old one's reports are
+    /// void). The game keeps the highlighted row where it can.
+    #[serde(rename = "ui.menu.rows")]
+    UiMenuRows {
+        serial: u32,
+        before: u32,
+        rows: Vec<crate::ui::Row>,
+    },
+    /// Close the menu of this opening.
+    #[serde(rename = "ui.menu.close")]
+    UiMenuClose { serial: u32 },
+    /// Ask the player (`Dialog.Ask`): one dialog at a time; a new one replaces it.
+    #[serde(rename = "ui.dialog")]
+    UiDialog {
+        id: u32,
+        title: String,
+        text: String,
+        choices: Vec<String>,
+    },
+    /// Take this dialog down.
+    #[serde(rename = "ui.dialog.close")]
+    UiDialogClose { id: u32 },
+    /// Show a notice (`player:Notify`): its kind (one of [`crate::ui::NOTICE_KINDS`]), title,
+    /// text and how long, in ms (the kind's own when none).
+    #[serde(rename = "ui.notice")]
+    UiNotice {
+        kind: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        title: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ms: Option<u32>,
+    },
+    /// Take down the notices showing, of one kind or all.
+    #[serde(rename = "ui.notice.clear")]
+    UiNoticeClear {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<String>,
+    },
+    /// The objective line (`player:SetObjective`); none clears it.
+    #[serde(rename = "ui.objective")]
+    UiObjective {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
 }
 
 /// From a player's game to the server.
@@ -287,6 +344,34 @@ pub enum ToServer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         native: Option<String>,
     },
+    /// The player used interaction `id` (pressed it, or held it its time). The server decides
+    /// whether that counts ([`crate::ui`]).
+    #[serde(rename = "ui.used")]
+    UiUsed { id: u32 },
+    /// The player chose row `row` (from 0, of the rows sent) of the menu of opening `serial`.
+    #[serde(rename = "ui.menu.selected")]
+    UiMenuSelected { serial: u32, row: u32 },
+    /// The player moved the highlight to row `row` of the menu of opening `serial`.
+    #[serde(rename = "ui.menu.highlighted")]
+    UiMenuHighlighted { serial: u32, row: u32 },
+    /// The game closed the menu of opening `serial` by itself, and why.
+    #[serde(rename = "ui.menu.closed")]
+    UiMenuClosed {
+        serial: u32,
+        reason: crate::ui::Closed,
+    },
+    /// The player answered dialog `id`: the choice (1 the first), or none when they dismissed
+    /// it.
+    #[serde(rename = "ui.dialog.answer")]
+    UiDialogAnswer {
+        id: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<u32>,
+    },
+    /// What this game can show of the game's own UI ([`crate::ui::Support`]): sent once a
+    /// session.
+    #[serde(rename = "ui.support")]
+    UiSupport(crate::ui::Support),
 }
 
 /// The most ambient entities one `street.propose` carries.
@@ -474,6 +559,64 @@ mod tests {
                 resource: "hud".into(),
                 task: 9,
             },
+            ToClient::UiInteractions {
+                set: vec![crate::ui::Interaction {
+                    id: 4,
+                    target: crate::ui::Target::Entity {
+                        id: 1 << 20,
+                        offset: [0.0, 0.0, 0.5],
+                    },
+                    label: "Buy a coffee".into(),
+                    hold: 600,
+                    radius: 1.5,
+                    facing: true,
+                    on_foot: false,
+                }],
+                remove: vec![2, 3],
+            },
+            ToClient::UiMenu(crate::ui::Menu {
+                serial: 7,
+                title: "Bean Machine".into(),
+                rows: vec![
+                    crate::ui::Row {
+                        label: "Espresso".into(),
+                        description: "Small and strong.".into(),
+                        price: "$4".into(),
+                        ..Default::default()
+                    },
+                    crate::ui::Row {
+                        label: "Beans".into(),
+                        category: "To take home".into(),
+                        disabled: true,
+                        ..Default::default()
+                    },
+                ],
+                highlight: 1,
+                at: Some([1.0, 2.0, 3.0]),
+            }),
+            ToClient::UiMenuRows {
+                serial: 8,
+                before: 7,
+                rows: vec![],
+            },
+            ToClient::UiMenuClose { serial: 8 },
+            ToClient::UiDialog {
+                id: 2,
+                title: "Garage".into(),
+                text: "Sell it?".into(),
+                choices: vec!["Yes".into(), "No".into()],
+            },
+            ToClient::UiDialogClose { id: 2 },
+            ToClient::UiNotice {
+                kind: "card".into(),
+                title: "Garage".into(),
+                text: "Sold.".into(),
+                ms: Some(4000),
+            },
+            ToClient::UiNoticeClear { kind: None },
+            ToClient::UiObjective {
+                text: Some("Find the car".into()),
+            },
         ] {
             assert_eq!(ToClient::decode(&packet.encode().unwrap()).unwrap(), packet);
         }
@@ -588,6 +731,22 @@ mod tests {
             ToServer::NuiReleased {
                 resource: "hud".into(),
             },
+            ToServer::UiUsed { id: 4 },
+            ToServer::UiMenuSelected { serial: 7, row: 0 },
+            ToServer::UiMenuHighlighted { serial: 7, row: 1 },
+            ToServer::UiMenuClosed {
+                serial: 7,
+                reason: crate::ui::Closed::Back,
+            },
+            ToServer::UiDialogAnswer {
+                id: 2,
+                choice: Some(1),
+            },
+            ToServer::UiDialogAnswer {
+                id: 2,
+                choice: None,
+            },
+            ToServer::UiSupport(crate::ui::Support::ALL),
         ] {
             assert_eq!(ToServer::decode(&packet.encode().unwrap()).unwrap(), packet);
         }

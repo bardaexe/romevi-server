@@ -478,6 +478,8 @@ mod tests {
             ("street_cell_vehicles", "6"),
             ("street_player_peds", "40"),
             ("street_player_vehicles", "24"),
+            ("interaction_limit", "4096"),
+            ("interaction_resource_limit", "100"),
         ];
         assert_eq!(
             good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -511,6 +513,8 @@ mod tests {
             ("street_cell_vehicles", "-3"),
             ("street_player_peds", "257"),
             ("street_player_vehicles", ""),
+            ("interaction_limit", "65537"),
+            ("interaction_resource_limit", "-1"),
         ] {
             std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
             let error = format!(

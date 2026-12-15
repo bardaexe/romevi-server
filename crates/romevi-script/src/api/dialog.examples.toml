@@ -1,0 +1,46 @@
+# Examples of the entries dialog.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/Dialog"]]
+title = "Ask a player a yes or no question and print the answer"
+lua = '''
+Command.Register('ask', function(player)
+    if not player then return end
+    local asked = Dialog.Ask(player, { title = 'Garage', text = 'Paint the car red?' })
+    if asked and asked:Await() == 1 then
+        print(player.Name, 'said yes')
+    end
+end)
+'''
+
+[["ref:function/Dialog.Ask"]]
+title = "Ask a player to pick one of three answers within ten seconds"
+lua = '''
+Command.Register('pick', function(player)
+    if not player then return end
+    local asked, why = Dialog.Ask(player, { text = 'Which door?', choices = { 'Left', 'Middle', 'Right' }, timeout = 10000 })
+    if not asked then return print('Not asked:', why) end
+    print(player.Name, 'chose', asked:Await())
+end)
+'''
+
+[["ref:function/Dialog.Close"]]
+title = "Take a player's dialog down with a command"
+lua = '''
+Command.Register('nevermind', function(player)
+    if not player then return end
+    Dialog.Close(player)
+end)
+'''

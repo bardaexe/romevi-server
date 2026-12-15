@@ -36,3 +36,11 @@ summary = "Another resource made it, and only that one may change it."
 [[reason]]
 name = "refused"
 summary = "A handler of a hook that asks refused it."
+
+[[reason]]
+name = "unsupported"
+summary = "The player's game cannot show this part of the game's own interface."
+
+[[reason]]
+name = "limit"
+summary = "Too many at once: a rate or a count was reached."

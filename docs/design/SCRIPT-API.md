@@ -50,8 +50,8 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -61,7 +61,7 @@ a hook returns).
 Lua's own names stay as Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and
 the rest of what the sandbox allows today. Those are the only lower-case globals.
 
-That is 33 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 36 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -1438,6 +1438,97 @@ What registering a hook, an event or a page callback returns.
 
 ---
 
+### 3.32 `Interaction`
+
+A prompt of the game's own ("press E to buy a coffee", with the player's own key) at a place, on
+a shared entity or on a player. **New.**
+
+```lua
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+Interaction.OnUsed(function(interaction, player)
+    if interaction == counter then player:Notify('Here you go.') end
+end)
+```
+
+- `Interaction.Create(target, options)`: `target` is a `Vector3`, a shared `Vehicle`, `Ped` or
+  `Object`, or a `Player`. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
+  a press, else 200 to 10000 ms), `radius` (0.5 to 10 m, 1.5), `offset`, `enabled`, `visibleTo`,
+  `bucket`, `facing` (false: a button prompt shown without the player turned to it), `onFoot`.
+- Methods: `Id`, `GetTarget`, `GetPosition`, `SetPosition`, `GetLabel`/`SetLabel`,
+  `GetHold`/`SetHold`, `GetRadius`/`SetRadius`, `IsEnabled`/`SetEnabled`,
+  `SetEnabledFor(player, enabled|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
+  `Delete`; `Interaction.Get(id)`, `Interaction.All()`.
+- **The server decides.** A game is sent only the 64 nearest it may see within 60 m, and reports
+  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player))` runs only when the
+  interaction is there, enabled and shown to that player, the player is spawned, alive and within
+  `radius` + 2 m by the server's own place for them, on foot when it asks, and the hold (at least
+  250 ms) has passed since their last use.
+- It goes with its entity or player, and with its resource. Limits are server.cfg commands:
+  `interaction_limit` (2048 in all) and `interaction_resource_limit` (256 each).
+- A game that cannot show them (another build of the title) says so once a session and is sent
+  none.
+
+### 3.33 `Menu`
+
+A list of items in the game's own list menu, opened for one player at a time. **New.**
+
+```lua
+local menu = Menu.Create({ title = 'Coffee', items = {
+    { id = 'espresso', label = 'Espresso', price = 4 },
+    { id = 'latte', label = 'Latte', price = 6, description = 'With milk.' },
+} })
+Menu.OnSelected(function(m, player, selection)
+    if m == menu then player:Notify('One ' .. selection.item.label .. '.') end
+end)
+```
+
+- `Menu.Create(options)`: `title`, `style` (`'list'`; `'shop'` is reserved and answers
+  `false, 'unsupported'` until the shop screen is done), `items` (at most 256, 32 categories),
+  `currency` (`'$'`). An item (`MenuItem`): `id`, `label`, `description`, `price` (text only),
+  `category` (a row that opens the category's items), `disabled`, `data` (kept on the server,
+  never sent to a game).
+- `menu:Open(player, { at, highlight, perPlayer })`: `true`, or `false` and `'gone'`, `'dead'`,
+  `'not-spawned'`, `'too-far'` or `'unsupported'`. `at` is where it hangs (a place, an entity, a
+  player or an `Interaction`); it closes past 5 m from it. `perPlayer` changes items for this
+  player only.
+- `SetItems`, `SetItem(id, changes)` (the players who have it open see the new rows; each send has
+  its own serial, and a choice made on old rows is ignored), `Close(player?)`, `IsOpenFor`,
+  `GetPlayers`, `GetItems`, `Delete`; `Menu.Get`, `Menu.All`, `Menu.GetOpen(player)`.
+- Hooks: `Menu.OnSelected(fn(menu, player, selection))` with `selection = { item, index }`, the
+  server's own item as that player was shown it (its `data` too), the menu staying open;
+  `Menu.OnHighlighted` (at most five a second); `Menu.OnClosed(fn(menu, player, reason))` with
+  `'back'`, `'script'`, `'replaced'`, `'too-far'`, `'died'`, `'left'`, `'busy'` (the game's own
+  menu, map or pause menu took over) or `'deleted'`.
+- **The server decides.** A game reports only "row N of serial S"; the server checks the menu is
+  open for that player with that serial, the row exists and is not greyed, and the player is
+  alive and in reach.
+
+### 3.34 `Dialog`
+
+A question to one player with up to five answers, in the game's own list menu. **New.**
+
+```lua
+local asked = Dialog.Ask(player, { title = 'Garage', text = 'Sell it?', choices = { 'Yes', 'No' } })
+if asked and asked:Await() == 1 then player:Notify('Sold.') end
+```
+
+- `Dialog.Ask(player, { title, text, choices, timeout })`: a promise of the choice's number (1 the
+  first), or nil when they backed out, it timed out, was closed (`Dialog.Close(player)`) or
+  replaced; or `false` and `'gone'`, `'dead'`, `'not-spawned'` or `'unsupported'` at once. When
+  the player leaves, a thread waiting on it ends quietly.
+- The choices are rows of the list menu, the title above them, the text on a `card` notice. A
+  dialog and a `Menu` share the list: each replaces the other.
+
+### 3.35 Notices and the objective
+
+Methods of `Player`. **New.**
+
+| Method | Returns | Meaning |
+| --- | --- | --- |
+| `player:Notify(text, { kind, title, duration })` | `true`, or `false, why` | A notice of the game's own: `'toast'` (the default), `'tip'`, `'card'`, `'big'` or `'banner'`; `duration` 1000 to 30000 ms. At most ten a second a player (`'limit'`). |
+| `player:ClearNotices(kind?)` | `true`, or `false, why` | Takes down the notices shown, of one kind or all. |
+| `player:SetObjective(text?)` | `true`, or `false, why` | The game's objective line; nil clears it. |
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives
@@ -2393,7 +2484,7 @@ pages and its MCP always answer from the same file.
 
 1. **The runtime and the reference agree, both ways, on each side.** Every class, function,
    method, property and hook the runtime's record has is in the reference, and the other way
-   round. The global names are exactly the 33 of section 1.1 plus Lua's allowed list on the
+   round. The global names are exactly the 36 of section 1.1 plus Lua's allowed list on the
    server, and exactly the list of 5.2 in a game.
 2. **Naming.** Classes and members are `PascalCase`; hooks start with `On`; a member that starts
    with `Is` or `Has` returns one boolean; a property does not start with `Get`; no two members of

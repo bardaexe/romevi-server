@@ -1,0 +1,220 @@
+# Examples of the entries menu.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/Menu"]]
+title = "Open a coffee menu with a command and answer each choice"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('coffee', function(player)
+    if not player then return end
+    menu:Open(player)
+end)
+
+Menu.OnSelected(function(chosen, player, selection)
+    player:Notify(selection.item.label .. ' ordered.')
+end)
+'''
+
+[["ref:function/Menu.Create"]]
+title = "Make a menu with a category and a greyed item"
+lua = '''
+local menu = Menu.Create({
+    title = 'Bakery',
+    items = {
+        { id = 'bread', label = 'Bread', price = 3, description = 'Baked this morning.' },
+        { id = 'cake', label = 'Cake', price = 12, category = 'Sweet', disabled = true },
+    },
+})
+print('Made menu', menu.Id)
+'''
+
+[["ref:function/Menu.Is"]]
+title = "Check whether a value is a menu"
+lua = '''
+local menu = Menu.Create({
+    items = { { id = 1, label = 'Water' } },
+})
+print(Menu.Is(menu), Menu.Is({}))
+'''
+
+[["ref:function/Menu.Get"]]
+title = "Open the menu whose id is given"
+lua = '''
+Menu.Create({ title = 'Water', items = { { id = 1, label = 'Still' }, { id = 2, label = 'Sparkling' } } })
+
+Command.Register('openmenu', function(player, args)
+    if not player then return end
+    local menu = Menu.Get(args[1])
+    if menu then menu:Open(player) end
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:function/Menu.All"]]
+title = "Print every menu of this resource"
+lua = '''
+Menu.Create({ title = 'Water', items = { { id = 1, label = 'Still' } } })
+
+Command.Register('menus', function()
+    for _, menu in ipairs(Menu.All()) do
+        print(menu.Id)
+    end
+end)
+'''
+
+[["ref:function/Menu.GetOpen"]]
+title = "Close whatever menu of this resource a player has open"
+lua = '''
+Command.Register('closemenu', function(player)
+    if not player then return end
+    local menu = Menu.GetOpen(player)
+    if menu then menu:Close(player) end
+end)
+'''
+
+[["ref:method/Menu:GetItems"]]
+title = "Print every item of a menu"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+for _, item in ipairs(menu:GetItems()) do
+    print(item.id, item.label, item.price)
+end
+'''
+
+[["ref:method/Menu:SetItems"]]
+title = "Replace a menu's items with a command"
+lua = '''
+local menu = Menu.Create({ title = 'Today', items = { { id = 'soup', label = 'Soup', price = 5 } } })
+
+Command.Register('newday', function()
+    menu:SetItems({ { id = 'salad', label = 'Salad', price = 6 }, { id = 'pie', label = 'Pie', price = 4 } })
+end)
+'''
+
+[["ref:method/Menu:SetItem"]]
+title = "Mark an item sold out for everyone"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('nolatte', function()
+    menu:SetItem('latte', { disabled = true, description = 'Sold out.' })
+end)
+'''
+
+[["ref:method/Menu:Open"]]
+title = "Open a menu where the player stands and say why when it cannot"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('coffee', function(player)
+    if not player then return end
+    local ok, why = menu:Open(player, { at = player:GetPosition(), highlight = 'latte' })
+    if not ok then print('Not opened:', why) end
+end)
+'''
+
+[["ref:method/Menu:Close"]]
+title = "Close a menu once an item is chosen"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Menu.OnSelected(function(chosen, player)
+    if chosen == menu then
+        menu:Close(player)
+    end
+end)
+'''
+
+[["ref:method/Menu:IsOpenFor"]]
+title = "Print whether a player has a menu open"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('looking', function(player)
+    if not player then return end
+    print(menu:IsOpenFor(player))
+end)
+'''
+
+[["ref:method/Menu:GetPlayers"]]
+title = "Print who has a menu open"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('customers', function()
+    for _, player in ipairs(menu:GetPlayers()) do
+        print(player.Name)
+    end
+end)
+'''
+
+[["ref:method/Menu:Delete"]]
+title = "Close a menu for everyone and forget it"
+lua = '''
+local menu = Menu.Create({
+    title = 'Coffee',
+    items = { { id = 'espresso', label = 'Espresso', price = 4 }, { id = 'latte', label = 'Latte', price = 6 } },
+})
+
+Command.Register('closecafe', function()
+    menu:Delete()
+end)
+'''
+
+[["ref:hook/Menu.OnSelected"]]
+title = "Print which item a player chose"
+lua = '''
+Menu.OnSelected(function(menu, player, selection)
+    print(player.Name, 'chose', selection.item.label, 'from menu', menu.Id)
+end)
+'''
+
+[["ref:hook/Menu.OnHighlighted"]]
+title = "Print each item a player moves to"
+lua = '''
+Menu.OnHighlighted(function(menu, player, selection)
+    print(player.Name, 'is looking at', selection.item.label)
+end)
+'''
+
+[["ref:hook/Menu.OnClosed"]]
+title = "Print why a menu closed"
+lua = '''
+Menu.OnClosed(function(menu, player, reason)
+    print('Menu', menu.Id, 'closed for', player.Name, 'because', reason)
+end)
+'''
