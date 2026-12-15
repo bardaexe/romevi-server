@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The frames both ends speak, over any byte stream: newline-terminated ASCII lines of at most
 //! [`FRAME_LIMIT`] bytes, some followed by raw bytes (at most [`MAX_DATA`]). A [`Wire`] runs over
 //! anything that is a [`Duplex`]: a QUIC stream ([`romevi_quic::Stream`]), an in-memory pipe in

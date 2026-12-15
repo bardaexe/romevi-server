@@ -6,10 +6,14 @@ the game's functions behind them. Addresses are offsets from the image base of t
 build (`larp-image-b99f876b74d4a77f.dll`, game 1.0.2.1); the build never changes.
 
 Sources: SixM (`mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`,
-`list_menu.rs`; GPL-3.0), which has the recipes from VISE (Copyright (c) 2026 letilav0, MIT) and
+`list_menu.rs`; GPL-3.0-or-later), which has the recipes from VISE (Copyright (c) 2026 letilav0, MIT) and
 vise-skate (Copyright (c) 2026 xdyujx, MIT); our own reading of the image with a disassembler;
 the game's decoded script programs (kept outside the repository; the scripts that count calls and
 arguments are in `tools/framework-re/ui/`).
+
+Code taken from SixM lives only in the GPL paths of the root `LICENSE`: `crates/romevi-game/src/ui/`
+and `crates/romevi-client/src/ui/mod.rs`. The rest of the feature (the server, the protocol, the
+client's menu and interaction logic in `crates/romevi-client/src/ui/`) is ROME VI's own.
 
 ## 1. The rule
 

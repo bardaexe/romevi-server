@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The registry of shared entities: what exists besides players, which player's game simulates
 //! each, who sits where, and when one leaves the world. Phase 2 filled it with vehicles; phase 4
 //! adds the peds and objects resources create (props, doors, pickups).

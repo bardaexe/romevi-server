@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Discord Rich Presence that server scripts set for their players.
 //!
 //! The ROME VI launcher keeps the player's Discord up to date, and while they play here it hears

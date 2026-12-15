@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What a page may load, decided here, and what it is answered. Nothing is served over a
 //! socket: the engine asks the host about every request before it makes it, and the host
 //! answers a page's own files itself, from the game ([`crate::ipc::FromHost::Read`]).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Access control entries: who (a principal) may do what (an object).
 //!
 //! `add_ace group.admin command allow` lets members of `group.admin` run every command;

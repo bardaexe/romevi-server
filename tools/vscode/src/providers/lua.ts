@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Lua scripts: the extension's own checks, and the globals of in-game function bodies
 // (completion; hover too when LuaLS is not set up). LuaLS does the rest.
 import * as vscode from 'vscode';

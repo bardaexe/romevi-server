@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The pause map's "Explore Leonida" entry: the game's fallback when the story offers nothing.
 //!
 //! The story's map library (program [`PROGRAM_HASH`], imported only by `story000`) has one

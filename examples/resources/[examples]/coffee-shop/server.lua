@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- coffee-shop: walk to the counter, press the use key, choose a coffee.
 
 local COUNTER = Vector3(-990.0, -2700.0, 20.0)

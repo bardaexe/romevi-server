@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Lua in this game: the in-game functions servers send (`crate::ingame`).
 //!
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game

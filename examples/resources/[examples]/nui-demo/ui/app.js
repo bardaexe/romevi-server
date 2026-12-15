@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // The page side. It hears the server through Nui.onMessage and calls it with Nui.call; the
 // other end is server.lua.
 

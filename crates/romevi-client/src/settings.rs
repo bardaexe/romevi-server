@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the framework's parts read from the environment, settled once at attach.
 //!
 //! The launcher sets `ROMEVI_*`, and the session, Lua and voice crates read the same names. At

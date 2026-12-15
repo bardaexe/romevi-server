@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The `Bucket` class as resources use it: real resources in the test host on a real server, with
 //! a game joined over loopback (QUIC); and `Bucket.OnClosed` through the server's own resource worker.
 use super::super::host::Host;

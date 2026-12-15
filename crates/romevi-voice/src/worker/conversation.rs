@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use super::{playback::Audio, report};
 use crate::{control, speech::Speech};
 use std::{

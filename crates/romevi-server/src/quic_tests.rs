@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Server and game end to end over QUIC: on loopback, and on an in-memory network that loses
 //! and reorders.
 use super::*;

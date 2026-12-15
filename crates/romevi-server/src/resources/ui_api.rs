@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The primitives of `Interaction`, `Menu`, `Dialog` and the notices (`P.ui`, for
 //! `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and `notice.lua`), and the
 //! world as the registry sees it ([`Live`]). The registry itself is `crate::ui`.

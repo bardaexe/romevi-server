@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! How long something the server sends takes to reach a player's game: a local server with one
 //! resource whose page callback `ping`, called by one client (the sender), sends a page message
 //! to another (the probe) with `Nui.Send`. The probe runs as the game's session thread does

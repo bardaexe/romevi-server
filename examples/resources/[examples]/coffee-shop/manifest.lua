@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- coffee-shop: a counter with the game's own prompt that opens a menu of the game's own.
 --
 -- The server decides everything: the game only reports that a player used the counter or chose a

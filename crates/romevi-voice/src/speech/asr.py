@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 """Offline English transcription for the opt-in voice test worker."""
 from dataclasses import dataclass
 from pathlib import Path

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Where the game damages, explodes, burns and shoots: the functions and every direct call to them
 //! in the supported build. Offsets from the image base; `docs/design/GAME-HOOKS.md` gives the
 //! evidence for each.

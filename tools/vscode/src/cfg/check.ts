@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // What the server would say about a server.cfg line (crates/romevi-server/src/config.rs and
 // config/values.rs), from the commands and settings of romevi-api.json.
 import { ApiCommand, ApiSetting, CommandParam, Reference } from '../api';

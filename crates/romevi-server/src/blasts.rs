@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Explosions, projectiles and fire: the server decides (phase 3 of
 //! `docs/design/SERVER-AUTHORITY.md`). This module holds the rules and the server's book; the
 //! claims, orders and events are in [`orders`].

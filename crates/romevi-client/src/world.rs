@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the server orders this game to do with its own player: put them at their spawn
 //! (`romevi:spawn`, answered with the spawn's token once done), move them (`romevi:teleport`),
 //! and, for a resource that names the player where a ped is taken, give them a weapon

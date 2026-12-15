@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Ogg sound (Opus, Vorbis) in pages, at the right speed.
 //!
 //! The engine hands GStreamer a page's media as a stream of bytes it can seek in (Servo's

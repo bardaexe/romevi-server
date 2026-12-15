@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the pages' sandbox holds, tried for real on this PC: this program starts itself the
 //! way the game starts `romevi-nui.exe` ([`romevi_nui::launch`]) and, inside, tries what a page
 //! that took over the engine would try. It prints what was allowed and what was not.

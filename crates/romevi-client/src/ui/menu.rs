@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The one menu a game shows at a time, a resource's menu or a dialog, without the game: the
 //! game's list menu is a [`Screen`]. The menu reads the buttons itself ([`Runner`]); what the
 //! player chose, where they moved and why it closed become reports for the server.

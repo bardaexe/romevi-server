@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Every example resource the package ships (`examples/resources/[examples]`) starts in the
 //! resource host, all at once and with a server's world, without an error; a player joins and
 //! leaves them, and they stop cleanly. Each is written in the scripting API only: its manifest

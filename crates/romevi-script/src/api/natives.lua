@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Native (4): the game's own functions, run in one player's game.
 --
 -- On the server the global `Native` has only `Native.Out`; a native hangs off the player whose

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! server.cfg quoting, escapes and comments; never executes its input.
 use anyhow::bail;
 

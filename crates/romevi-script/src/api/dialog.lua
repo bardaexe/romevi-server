@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Dialog (3.34): a question to one player with up to five answers, in the game's own list menu
 -- (the text as a card above it). The server keeps one dialog a player (`P.ui`, the server's
 -- `ui.rs`) and checks an answer against the choices it sent; the answer settles the promise

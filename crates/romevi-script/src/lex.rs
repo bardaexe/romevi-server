@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A tokenizer of Lua 5.4 source: what `ingame/source.rs` reads an in-game function's text
 //! with.
 

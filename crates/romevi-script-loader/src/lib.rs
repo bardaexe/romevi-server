@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Loads a trusted local runtime module, for the in-game functions servers send; Lua resources
 //! never choose DLL paths.
 use romevi_session::packet::{Function, Keys, Page, ToServer};

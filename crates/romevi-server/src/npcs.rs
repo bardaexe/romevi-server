@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Peds that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`), the server's side.
 //! They are registry entities (`crate::entities`), simulated by a nearby player's game; what the
 //! server decides of them travels in the views ([`PedDetail`]): weapon, relationship group,

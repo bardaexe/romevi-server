@@ -1,0 +1,32 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# `cargo deny check licenses`: every library the programs are built with must be under one of
+# the licenses below. The workspace's own crates (publish = false) are not checked here; their
+# licenses are the root LICENSE and scripts/check-licenses.py.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]
+all-features = true
+
+[licenses]
+# MPL-2.0: Servo and mozjs in romevi-nui.exe (NOTICE.md). No GPL, AGPL or LGPL-only library.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+    "MPL-2.0",
+]
+confidence-threshold = 0.9
+private = { ignore = true }

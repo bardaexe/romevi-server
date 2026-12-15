@@ -1,0 +1,215 @@
+# ROME VI server and framework: notices and credits
+
+Copyright (c) 2026 ROME VI and the ROME VI contributors.
+
+ROME VI (Rage Online Modding Engine VI) is not affiliated with, approved or endorsed by the
+publisher of the game it works with. All game names and marks belong to their owners.
+
+This file is shipped inside every package made from this repository (the server, and the
+framework in the game client's package).
+
+## License of this component
+
+The root `LICENSE` file is the map: the main license (the ROME VI Source-Available License
+1.0), then the paths under the GNU General Public License, then other licenses. Each source
+file names its license in its first lines. The complete source of the GPL paths of every
+published build is in this repository at the tag of that build; the ROME VI portal's Licenses
+page (https://portal.romevi.net/licenses) says where. The table repeats the map for readers of
+a shipped package:
+
+| Path | License |
+|---|---|
+| Everything not listed below | `LicenseRef-ROMEVI-1.0` (`LICENSES/ROMEVI-1.0.md`) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/`, `crates/romevi-game/src/ui/`, `crates/romevi-client/src/ui/mod.rs` | `GPL-3.0-or-later` (`LICENSES/GPL-3.0-or-later.txt`, with `ADDITIONAL-TERMS.md`) |
+| `examples/`, `tools/vscode/`, `crates/romevi-abi/`, `docs/api/`, the script API definitions (`*.api.toml`, `*.examples.toml`, `crates/romevi-script/src/api/*.lua`), `crates/romevi-session/data/natives/examples/` | `MIT` (`LICENSES/MIT.txt`) |
+| `crates/romevi-session/data/natives.tsv`, `docs/natives/` | `CC-BY-4.0` (`LICENSES/CC-BY-4.0.txt`) |
+
+In the programs built from this repository: `romevi-server` and `romevi-lua.dll` hold no GPL
+code; `romevi-client.dll` (the framework) holds the GPL key-prompt code and the game's own UI for server
+resources listed above.
+
+## ROME VI contributors
+
+See the commit history.
+
+## Code from other projects
+
+Each file taken or ported from another project names its source in its first lines.
+
+| Project and authors | Version or commit | What is used, and where | License |
+|---|---|---|---|
+| **VODKA** by skuza and contributors, a fork of larp, https://github.com/skuza-oss/vodka | v0.7.3 | `crates/larp-formats/src/gfx.rs`, `abc.rs`; `crates/larp-game/src/prompts.rs`, `prompts/playstation.rs`, `prompts/font.rs`, `prompts/hook.rs` → the key prompts: reading and writing the icon movie and its ActionScript classes (`crates/romevi-prompts/src/formats/`), reading its icons and drawing them as key caps (`crates/romevi-prompts/src/icons.rs`), the PlayStation symbols (`crates/romevi-prompts/src/playstation.rs`), the way the live icon classes are compiled (`crates/romevi-prompts/src/live.rs`), the glyph outlines from the host's fonts (`crates/romevi-client/src/prompts/font.rs`) and the two title hooks (`crates/romevi-game/src/prompts.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **larp**, as VODKA carries it | VODKA v0.7.3 | `crates/larp-loader/src/callhook.rs` → `crates/romevi-game/src/callhook.rs`, the thunks byte for byte | GPL-3.0-or-later |
+| **Darner** by tyr0nsur (TrustNo1) and contributors | as VODKA took it | `crates/darner-game/src/prompts/font.rs` and the prompt hooks, by way of VODKA → `crates/romevi-client/src/prompts/font.rs` | GPL-3.0-or-later |
+| **SixM** by traidy2222, https://github.com/traidy2222/sixm | commit `ad3eeab` | `mods/sixm/src/game_notice.rs`, `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs` → the game's own UI for server resources: the check of a function's first bytes, the HUD notices, the words of a button prompt and of a world interaction, and the list menu's lent labels (`crates/romevi-game/src/ui/`), and the natives' recipes for prompts, interactions and the list menu (`crates/romevi-client/src/ui/mod.rs`). Changed and extended as each file's header says | GPL-3.0-or-later |
+| **VISE** by letilav0, https://github.com/letilav0/VISE, as SixM carries it | as SixM took it | The addresses, record layouts and recipes behind the SixM files above → `crates/romevi-game/src/ui/` | MIT, Copyright (c) 2026 letilav0 |
+| **vise-skate** by xdyujx, https://github.com/xdyujx/vise-skate, as SixM carries it | as SixM took it | The list menu's natives' arguments and the labels it lends → `crates/romevi-game/src/ui/list_menu.rs` | MIT, Copyright (c) 2026 xdyujx |
+| **AutumnSoftwares** | the first 29 commits of this repository, 5 to 7 December 2026 | The first version of the server, the session protocol, the script runtime and the voice crate. Parts of it still survive in other files of this repository and stay under its license until they are replaced | GPL-3.0-or-later |
+| **Sprint Indoors & Hotel Fast Travel**, https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel | 1.0.1, commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second → `crates/romevi-client/src/indoors.rs`. No code: what is taken is written anew in Rust | MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
+| **vicehook** (ViceHook) by Ethan Aldrich | the SDK as published in 2026 | The layouts of the object and weapon requests (`VI_CREATE_OBJECT_ASYNC`, giving a weapon) → `crates/romevi-game/src/spawn.rs`; the weapon list and its classes → `crates/romevi-server/src/fights/weapons.rs` | MIT, Copyright (c) 2026 Ethan Aldrich |
+
+The working copy of Sprint Indoors & Hotel Fast Travel that was studied had no `LICENSE`
+file; the text below is the one in its commit (`git show 1d09979:LICENSE`), which its README
+points to.
+
+## Data from other projects
+
+`crates/romevi-session/data/natives.tsv` and the pages in `docs/natives/` are generated by
+`tools/natives/generate.py`. They describe the script natives of one game build (Xbox
+1.0.2.1, PE timestamp 1794606036): each native's 64-bit id, the offset of its handler, its
+namespace, its name, its parameters and what it returns. The table holds facts about the game
+and names people gave them; no code of the game or of these projects is in it.
+
+| Source | What is used | License and required credit |
+|---|---|---|
+| **nova-america** (`assets/natives/1794606036.json`, `reviewed-natives.jsonl`), commit `cd054535c08ee2d7b0e4aa23a2e29fe15b15590e`. A reviewed snapshot of the **ScriptHook VI NativeDB** (https://github.com/modpapi/scripthook-vi, `nativedb/db/1794606036`, base revision `57b1946d1a72ef055766ac76f2145151ee53feb6`) by the ScriptHook VI contributors | Every row: id, handler offset, namespace, name and how sure it is, parameter names and types, return type, the two natives that must never be called, earlier spellings | **CC BY 4.0** for the database (`nativedb/db/LICENSE` upstream; the rest of ScriptHook VI is GPL-3.0 and none of it is used). Credit: "NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors". Changes: reduced to the columns above; names added from the sources below |
+| **VISE** (https://github.com/letilav0/VISE, `profiles/natives.1.0.2.1.json`), commit `a716530e7ac37ef10776395b097c81eda71c8b51`. Its names come from ragetools/vi-natives and reditec's SparkIV and OpenRage | A name for natives the primary table leaves unnamed (4,712), other names as aliases (314), a namespace where none was known. Its handler offsets were only compared (all 6,829 agree) | **MIT**, Copyright (c) 2026 letilav0 |
+| **gta6-hash-database** (https://github.com/NotHGM/gta6-hash-database, `data/natives/natives.tsv`), commit `66a512b7943ac226c3d1a6764b65f2f2eeac1410` | More aliases (156), only from rows whose name its file attributes to openrage or RAGEngineer/GTAVI-Native-Database | **MIT** (the repository, Copyright (c) 2026 NotHGM; openrage, Copyright (c) 2026 OpenRage contributors; GTAVI-Native-Database, Copyright (c) 2026 RAGEngineer & Contributors) |
+
+Not taken, and why:
+
+- **OnlyMoisties/gta6-native-db**, which gta6-hash-database carries in its `ps5_handler`,
+  `params` and `return` columns: published without a license, and for the PS5 build. Those
+  columns are never read.
+- **ScriptHook VI's code, headers and generated bindings** (GPL-3.0): not needed; only the
+  CC BY 4.0 database, through nova-america's snapshot. Its newer revisions of the database
+  were not merged: regenerate from a newer snapshot to take them.
+- **VISE's deeper research files** (`docs/re-deep/discovered-unnamed-natives*.json`, the open
+  pull requests): proposals not yet in its profile.
+- A name another native already answers to (48 across the two secondary sources) is left out
+  rather than guessed at.
+
+How to make the table again is in `tools/natives/NOTICE.md`.
+
+## Libraries
+
+Built into the programs of this component. The full list with every license text is in the
+`THIRD-PARTY-LICENSES` file shipped with each program (generated at build time from
+`Cargo.lock` by `cargo about`, `about.toml`).
+
+| Library | License | Note |
+|---|---|---|
+| **Servo** 0.9.0 and **mozjs** 0.28.0 (SpiderMonkey, `mozjs_sys` 153.8.0) | MPL-2.0 (and the licenses of their own dependencies) | Built into `romevi-nui.exe`, the page host, unchanged. Their source is at https://github.com/servo/servo (tag `v0.9.0`) and https://github.com/servo/mozjs, and in the crates of those versions on crates.io. No Servo or mozjs file is changed; if one ever is, that file is published with the build |
+| **GStreamer** 1.x and its plugins, **GLib** and the libraries they build on | LGPL-2.1-or-later (GStreamer, GLib); each other library under its own license | Shipped as separate, unmodified DLLs beside `romevi-nui.exe` that can be replaced. Their license texts are shipped in `licenses/gstreamer/` beside them; their source is at https://gstreamer.freedesktop.org/src/ and https://gitlab.freedesktop.org/gstreamer/cerbero |
+| **Lua** 5.4.8 (through `mlua` and `lua-src`, built from source) | MIT, Copyright (c) 1994-2025 Lua.org, PUC-Rio | In the server and `romevi-lua.dll` |
+| quinn, rustls, aws-lc-rs, ring and about 880 other Rust packages | MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, Zlib, Unicode-3.0, CDLA-Permissive-2.0 and others | `THIRD-PARTY-LICENSES` |
+| The editor extension (`tools/vscode`): its npm build tools | MIT mostly; `jszip` is taken under MIT (it offers "MIT OR GPL-3.0-or-later") | Not shipped in a program of this repository |
+
+## Fonts and artwork
+
+| Item | Author | License |
+|---|---|---|
+| ROME VI name, logos and artwork | ROME VI | All rights reserved; not covered by any code license |
+
+## License texts
+
+The texts of the licenses of this repository are in `LICENSES/`. The notices below are the
+ones the code and data taken from other projects require to be kept.
+
+### MIT: Sprint Indoors & Hotel Fast Travel
+
+> MIT License
+>
+> Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: vicehook
+
+> MIT License
+>
+> Copyright (c) 2026 Ethan Aldrich
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: VISE, vise-skate, gta6-hash-database, openrage, GTAVI-Native-Database
+
+For VISE (Copyright (c) 2026 letilav0), vise-skate (Copyright (c) 2026 xdyujx), gta6-hash-database (Copyright (c) 2026 NotHGM),
+openrage (Copyright (c) 2026 OpenRage contributors) and GTAVI-Native-Database (Copyright (c)
+2026 RAGEngineer & Contributors):
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+### MIT: Lua
+
+> Copyright (c) 1994-2025 Lua.org, PUC-Rio.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+> THE SOFTWARE.
+
+### MPL-2.0: Servo and mozjs
+
+Servo and mozjs are subject to the terms of the Mozilla Public License, v. 2.0. A copy of that
+license is at https://mozilla.org/MPL/2.0/ and in the `THIRD-PARTY-LICENSES` file of
+`romevi-nui.exe`. The source code of the versions used is available as stated in the table
+above.
+
+### CC BY 4.0: ScriptHook VI NativeDB
+
+"NativeDB for Xbox build 1.0.2.1, ScriptHook VI contributors", licensed under the Creative
+Commons Attribution 4.0 International License (`LICENSES/CC-BY-4.0.txt`,
+https://creativecommons.org/licenses/by/4.0/). Changed: reduced to the columns listed above,
+with names added from VISE and gta6-hash-database.

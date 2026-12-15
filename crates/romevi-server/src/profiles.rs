@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `GetPlayerProfile` on the server: the scripts' calls, asked of the portal and answered.
 //!
 //! A call names a player and some of their profile fields. The server sends the player's portal

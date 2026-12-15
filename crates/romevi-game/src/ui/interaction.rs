@@ -1,9 +1,12 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's own world interactions (the prompt the game puts on someone or something, as
 //! "Y  BUY GUMBALL") with a resource's words: the interaction is registered and granted through
 //! the natives (the client does that), and its words are handed to the function that
 //! `_SET_PLAYER_ACTION_PROMPT_LABEL_TEXT` gives its string to, under the script native lock.
 //!
-//! Ported from SixM (`mods/sixm/src/game_interaction.rs`, GPL-3.0, as ROME VI); the recipe and the
+//! Ported from SixM (`mods/sixm/src/game_interaction.rs`, GPL-3.0-or-later); the recipe and the
 //! address come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT). The
 //! function is compared with its bytes before the first call.
 

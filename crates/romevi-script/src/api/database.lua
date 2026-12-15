@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Database (3.19): SQL on the server's SQLite database. Everything returns at once (1.9): the
 -- server answers from its own disk within the query's 100 ms. The server registers the
 -- primitive (crates/romevi-server/src/resources/storage.rs): P.sql(operation, sql, params) gives

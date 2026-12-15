@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Sign-in for the launcher: the one-shot `AUTH` request on the game port.
 //!
 //! Players sign in with their ROME VI portal account. The launcher, signed in to the portal

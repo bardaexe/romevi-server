@@ -1,13 +1,16 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A function of the title that the framework calls directly, and the bytes it must start with.
 //! Nothing is called before its bytes matched: the build never changes, but a function that does
 //! not start as read means the image is not the one these offsets were taken from, and then the
 //! feature that needs it reports itself unsupported instead (`docs/design/GAME-UI.md`).
 //!
 //! The pattern form (`"48 8B 05 ?? ?? ?? ?? C3"`, `??` any byte) and the check of each fixed run
-//! are ported from SixM (`mods/sixm/src/game_notice.rs`: `Code`, `runs`, `holds`; GPL-3.0, as ROME
-//! VI). The addresses come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT)
+//! are ported from SixM (`mods/sixm/src/game_notice.rs`: `Code`, `runs`, `holds`;
+//! GPL-3.0-or-later). The addresses come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT)
 //! and vise-skate (github.com/xdyujx/vise-skate, Copyright (c) 2026 xdyujx, MIT), as SixM carries
-//! them; `crates/romevi-client/NOTICE.md` holds both notices.
+//! them; the root `NOTICE.md` holds both notices.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Motion checks for each member, and what each member is sent.
 //!
 //! The client shows exactly the players it is sent with a pose. The server:

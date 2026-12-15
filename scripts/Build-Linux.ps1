@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 param([string]$ZigPath)
 $ErrorActionPreference = 'Stop'
 if (Get-Process romevi-game,romevi,larp,larp-mnk,larp-multiplayer -ErrorAction SilentlyContinue) { throw 'Close the running game before building the Linux server.' }

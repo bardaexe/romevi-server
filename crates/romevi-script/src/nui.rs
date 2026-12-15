@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A resource's page (`ui_page`) runs in each player's game; the resource's script talks to it
 //! with the `Nui` group (`api/nui.lua`), built on [`primitives`] and [`Runtime::nui_hook`].
 use crate::runtime::{Outbound, Resource, Runtime, State};

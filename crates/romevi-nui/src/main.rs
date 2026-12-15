@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `romevi-nui.exe`: the browser engine (Servo) beside the game.
 //!
 //! Started by the game, locked down ([`romevi_nui::launch`]), with the handles of its two pipes

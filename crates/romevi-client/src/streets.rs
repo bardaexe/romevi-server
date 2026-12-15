@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Shared streets, this game's side (phase 5). The server decides (`romevi-server`
 //! `streets.rs`); this game's own population fills the streets, and the server shares it.
 //!

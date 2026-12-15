@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- valet: shared vehicles kept, locked and ghosted by a resource.
 --
 -- The server decides who sits where and which game simulates each vehicle; this resource only

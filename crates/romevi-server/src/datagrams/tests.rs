@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use super::*;
 use crate::{Server, ServerOptions};
 use romevi_session::{Connection, Transform, datagram::MOTION, state::Sync};

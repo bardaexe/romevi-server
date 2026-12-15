@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Free words in the game's list menu (and the objective line) by **lending labels**: the game
 //! builds a list menu row only from a text label, so a few labels the game rarely shows are
 //! pointed at our words while a menu is open, and pointed back when it closes. The rows are then
@@ -9,7 +12,7 @@
 //! `DOES_TEXT_LABEL_EXIST` takes (named by its `lea rdi, [lock]`). Words given are never freed:
 //! the game may still hold one a moment after its label is given back.
 //!
-//! Ported from SixM (`mods/sixm/src/list_menu.rs`, GPL-3.0, as ROME VI); the recipe, the
+//! Ported from SixM (`mods/sixm/src/list_menu.rs`, GPL-3.0-or-later); the recipe, the
 //! addresses and the labels lent come from vise-skate (github.com/xdyujx/vise-skate, Copyright (c)
 //! 2026 xdyujx, MIT) and VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT). Every
 //! function is compared with its bytes before the first call.

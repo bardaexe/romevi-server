@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A long session of natives: the memory calls take does not grow.
 //!
 //! Every call is laid out in one fixed scratch arena and gives it back when it ends; whatever

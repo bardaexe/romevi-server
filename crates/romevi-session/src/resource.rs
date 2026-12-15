@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Bounded resource metadata and the framework's events (TCP); pages in `ui`.
 use crate::Error;
 use base64::{Engine as _, engine::general_purpose::STANDARD};

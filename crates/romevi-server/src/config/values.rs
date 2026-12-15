@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Supported set values and their boundary validation. Values are never logged.
 use super::Settings;
 use anyhow::{Context, bail};

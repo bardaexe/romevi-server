@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's key prompts (`docs/design/KEY-PROMPTS.md`): the framework hooks the title's icon
 //! movie and icon class lookups (`romevi_game::prompts`) at attach, serves its own copy of the
 //! icon movie (`romevi_prompts::movie`) and answers each live icon with the class to show now:

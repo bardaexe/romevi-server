@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! NUI: the pages (`ui_page`) of a server's resources, shown over the game.
 //!
 //! The game does not run a browser. `romevi-nui.exe`, a process of its own beside the game,

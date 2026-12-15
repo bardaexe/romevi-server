@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! WinMM devices owned and driven on their audio thread. No callback enters Rust.
 use crate::{FRAME_SAMPLES, VoiceError};
 use windows::{

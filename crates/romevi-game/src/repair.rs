@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Repairs of the game's own bugs that a resource's native call can reach.
 //!
 //! **`GET_CLOSEST_VEHICLE`.** Its filter (`+0x4AAD3A0`, called for each vehicle the search finds)

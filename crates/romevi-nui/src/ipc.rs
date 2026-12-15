@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the game and the NUI host tell each other: JSON, a line each, over the two pipes the
 //! game gives the host when it starts it ([`crate::launch`]). Nothing else can reach them. A
 //! file's bytes follow its [`ToHost::File`] line as they are.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! H.264 video in pages, decoded by Windows.
 //!
 //! ROME VI ships no patented codec, and GStreamer's own Windows plugins have no H.264 video

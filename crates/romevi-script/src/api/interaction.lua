@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Interaction (3.32): a prompt of the game's own at a place, on an entity or on a player, that
 -- players press or hold. The server keeps it (`P.ui`, the server's `ui.rs`): it sends each game
 -- the interactions near its player and decides whether a use counts before Interaction.OnUsed.

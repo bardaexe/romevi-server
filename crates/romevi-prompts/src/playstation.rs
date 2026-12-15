@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Ported from VODKA (by skuza, a fork of larp), `crates/larp-game/src/prompts/playstation.rs`,
 //! GPL-3.0-or-later, as ROME VI (`crates/romevi-client/NOTICE.md`).
 //!

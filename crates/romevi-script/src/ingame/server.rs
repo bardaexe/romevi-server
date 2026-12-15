@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! In-game functions on the server: defining them, running them in players' games, and what
 //! the games give back. (The module's documentation is in `ingame/mod.rs`.)
 

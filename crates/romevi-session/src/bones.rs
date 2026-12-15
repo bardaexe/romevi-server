@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game's bone tags and the body part each belongs to.
 //!
 //! A bone tag is the `joaat` hash of the bone's name in the game's ped skeleton (the game's own

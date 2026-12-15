@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Player profiles, kept in one `redb` database file on the server.
 //!
 //! - A profile belongs to one ROME VI portal account ([`crate::auth`]): its

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's own UI, for server resources: world interactions, button prompts, the list menu
 //! and HUD notices (`docs/design/GAME-UI.md`). What is here touches the title directly: the
 //! functions the natives cannot reach (free words in a prompt, an interaction and a menu row, a
@@ -9,10 +12,10 @@
 //! does (`crate::natives::fault_checked`), since the lock may be held.
 //!
 //! The recipes, addresses and record layouts come from SixM (`mods/sixm/src/game_notice.rs`,
-//! `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`; GPL-3.0, as ROME VI), which has them
+//! `game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`; GPL-3.0-or-later), which has them
 //! from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT) and vise-skate
 //! (github.com/xdyujx/vise-skate, Copyright (c) 2026 xdyujx, MIT). Both MIT notices are in
-//! `crates/romevi-client/NOTICE.md`.
+//! the root `NOTICE.md`.
 
 pub mod code;
 pub mod interaction;

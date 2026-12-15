@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What a command takes, as `Command.Register`'s options describe it: a line of help, its
 //! arguments in order and its `--options`. The server console shows it in completion and
 //! `help`, and the command is refused with its usage when the words do not fit; the handler

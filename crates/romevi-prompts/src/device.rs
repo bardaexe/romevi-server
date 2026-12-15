@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Which device the player used last, for the automatic look: a keyboard or mouse shows keys,
 //! a PlayStation pad its symbols, any other pad the Xbox pictures.
 //!

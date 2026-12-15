@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- compound: a guarded compound every player shares, with a locked gate and pickups.
 --
 -- The server keeps the guards, the gate and the pickups; a nearby player's game simulates each

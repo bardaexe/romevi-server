@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Shared streets (phase 5): pedestrians and traffic every player sees the same.
 //!
 //! The game makes its own population (its spawner, at the owner's `population_crowd` and

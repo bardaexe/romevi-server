@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Promise (3.24): a value that arrives later.
 --
 -- A promise settles once, with values (Resolve) or a reason (Reject). Resolving with another

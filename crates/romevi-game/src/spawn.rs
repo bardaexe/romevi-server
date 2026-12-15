@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Making peds, vehicles and objects of the framework's own (the other players' stand-ins, the
 //! shared world's copies), giving a ped a weapon, and the block the game's one animation native
 //! takes ([`ScriptedAnim`]).

@@ -1,0 +1,25 @@
+THIRD-PARTY LICENSES
+====================
+
+The libraries this program is built with, and the text of each of their licenses. Generated
+from Cargo.lock by cargo-about; do not edit. The program's own licenses and the credits for
+code and data from other projects are in LICENSE and NOTICE.md beside it.
+
+Libraries, by license
+---------------------
+{{#each overview}}
+{{{name}}} ({{id}}): {{count}}
+{{/each}}
+
+{{#each licenses}}
+================================================================================
+{{{name}}} ({{id}})
+
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}{{#if crate.repository}} ({{crate.repository}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

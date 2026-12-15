@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- The compound: its guards, its gate and what lies inside. Move the positions to a spot of your
 -- choosing; the models are the game's own names.
 local GUARD_MODEL = 's_m_x_aa_securityguard_00'

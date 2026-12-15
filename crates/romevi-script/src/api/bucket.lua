@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Bucket (3.7): routing buckets, separate copies of the world. One object per number: a bucket
 -- needs no creating, and the number is the bucket, so the same object comes back after a bucket
 -- closed and opened again.

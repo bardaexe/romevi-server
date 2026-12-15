@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- The server side of the page.
 --
 --   Nui.Send(player, data)               the page's Nui.onMessage handler gets `data`

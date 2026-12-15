@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Explosions, projectiles and fire, for server resources (phase 3 of
 //! `docs/design/SERVER-AUTHORITY.md`). The server decides every explosion, launch and fire a game
 //! claims, and computes the damage to players from distance; resources set the rules it decides

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's own HUD notices: the banner, the big message, the tip, the toast and the card,
 //! posted through the title's message manager with a resource's words.
 //!
@@ -6,7 +9,7 @@
 //! filter, gives it an id and frees a refused one). All of it runs under the script native lock.
 //! `_CLEAR_MESSAGE_REQUEST(type, id)` takes one down early (the client calls it).
 //!
-//! Ported from SixM (`mods/sixm/src/game_notice.rs`, GPL-3.0, as ROME VI); the addresses, record
+//! Ported from SixM (`mods/sixm/src/game_notice.rs`, GPL-3.0-or-later); the addresses, record
 //! sizes and field offsets come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0,
 //! MIT), which saw all five kinds drawing on this build. Every function is compared with its
 //! bytes before the first call; a game whose bytes differ posts nothing.

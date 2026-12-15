@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A headless client against a real server on a loopback socket: a server script defines
 //! in-game functions, runs them in players' games, and gets what the games answer.
 

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The blast referee's side of the server (`super` holds the rules and the book): claims are
 //! judged here, what was decided is ordered to the games in range over their push streams, and
 //! resources are told.

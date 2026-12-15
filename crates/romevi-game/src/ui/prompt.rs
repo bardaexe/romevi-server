@@ -1,9 +1,12 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's own button prompts (the button and its words at the bottom right) with a
 //! resource's words: the prompt is registered through the `_UI_PROMPT_*` natives (the client
 //! does that), and its words are written with the prompt builder's plain-text setter, found by
 //! the prompt's handle, under the script native lock.
 //!
-//! Ported from SixM (`mods/sixm/src/game_prompt.rs`, GPL-3.0, as ROME VI); the recipe and the two
+//! Ported from SixM (`mods/sixm/src/game_prompt.rs`, GPL-3.0-or-later); the recipe and the two
 //! addresses come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT). Both
 //! functions are compared with their bytes before the first call.
 

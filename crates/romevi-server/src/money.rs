@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Money: the cash and the bank balance of every portal account on this server, kept by the
 //! server in its own database (`db/world.sqlite`, table `money`) and changed only here.
 //!

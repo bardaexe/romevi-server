@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 // The literal arguments the decoded programs pass to some natives (the last four values pushed
 // before each call), counted.
 // node lit.mjs NATIVE_A,NATIVE_B [program,program] [out name] [rows]   -> <findings>/<out name>

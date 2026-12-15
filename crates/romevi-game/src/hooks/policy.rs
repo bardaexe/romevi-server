@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the hooks do with a call: the framework's policy, decided without the game so it can be
 //! tested. Nothing here reads memory; the hooks decode first ([`super::decode`]) and ask after.
 

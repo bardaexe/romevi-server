@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 param(
     [Parameter(Mandatory=$true)][ValidateSet('Windows','Linux')][string]$Platform,
     [string]$OutputDirectory
@@ -12,7 +15,14 @@ $destination=[IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new output directory; existing host data will never be overwritten.' }
 New-Item -ItemType Directory -Path $destination | Out-Null
 Copy-Item -LiteralPath $binary -Destination $destination
-foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
+foreach($name in @('server.cfg.example','permissions.cfg.example','LICENSE','NOTICE.md','ADDITIONAL-TERMS.md')) { Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $destination }
+# The license texts, and the licenses of every library the program is built with
+# (THIRD-PARTY-LICENSES, made from Cargo.lock by cargo-about: `cargo install --locked cargo-about --features cli`).
+Copy-Item -LiteralPath (Join-Path $repo 'LICENSES') -Destination $destination -Recurse
+if (!(Get-Command cargo-about -ErrorAction SilentlyContinue)) { throw 'Install cargo-about first: cargo install --locked cargo-about --features cli' }
+$triple=if($Platform -eq 'Windows'){'x86_64-pc-windows-msvc'}else{'x86_64-unknown-linux-musl'}
+& cargo about generate --locked -m (Join-Path $repo 'crates/romevi-server/Cargo.toml') -c (Join-Path $repo 'about.toml') --target $triple (Join-Path $repo 'about.hbs') -o (Join-Path $destination 'THIRD-PARTY-LICENSES.txt')
+if ($LASTEXITCODE -ne 0) { throw 'cargo about could not list the libraries of the server.' }
 # The hosting guide. The rest of the documentation (the guides, the porting guide, the API
 # reference and the natives) is on the docs site, https://docs.romevi.net, and not shipped.
 Copy-Item -LiteralPath (Join-Path $repo 'docs\HOSTING.md') -Destination (Join-Path $destination 'README.md')

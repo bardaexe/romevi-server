@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Who the client trusts: one pinned server key, or any key on a loopback address.
 //!
 //! A server's identity is its key's **fingerprint**: SHA-256 of the certificate's

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Natives the server runs in this game.
 //!
 //! The server names a native by its hash with its arguments (`ToClient::Native`). The session

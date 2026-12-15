@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Reading a resource's folder and a server's `resources` folder from disk, as the server does
 // (crates/romevi-server/src/resources/catalog.rs): dot-folders, node_modules and links are
 // left out; `[category]` folders hold resources, nested up to 8 deep.

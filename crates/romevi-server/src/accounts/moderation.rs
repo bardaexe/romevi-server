@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Account bans belong to the host's account database, independently of characters.
 use super::{PROFILES, Store};
 use anyhow::{Context, ensure};

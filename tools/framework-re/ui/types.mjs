@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 // The UI data model: for each script struct a program describes to the UI (_REGISTER_TYPE and
 // _REGISTER_TYPE_FIELD), its type hash and each field's name hash, offset and boxed type.
 // node types.mjs <out name> <program> [program...]   -> <findings>/<out name>

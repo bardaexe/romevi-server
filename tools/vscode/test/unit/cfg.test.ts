@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';

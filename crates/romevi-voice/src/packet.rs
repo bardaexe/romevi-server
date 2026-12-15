@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Strict, bounded Opus wire values. Speaker identity exists only in server replies.
 use crate::{MAX_PACKET, VoiceError};
 use base64::{Engine as _, engine::general_purpose::STANDARD};

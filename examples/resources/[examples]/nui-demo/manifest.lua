@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- nui-demo: a page the server drives.
 --
 -- The page below is sent to every player and drawn over their game; server.lua talks to it.

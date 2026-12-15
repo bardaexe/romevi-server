@@ -4,7 +4,7 @@ description = "Private multiplayer sessions: protocol and client (the server is 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "LicenseRef-ROMEVI-1.0 AND CC-BY-4.0"
 publish.workspace = true
 
 [dependencies]

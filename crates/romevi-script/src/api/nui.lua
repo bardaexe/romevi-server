@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Nui (3.26): a resource's page in a player's game (`ui_page`), from the server. Messages go to
 -- the page's `Nui.onMessage`; the page's `Nui.call(name, data)` is answered by the handler of
 -- `Nui.OnCallback(name, fn)`, which runs as a thread and answers with what it returns. nui.rs

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Timer (3.23): calls after a delay, or every so often. Each call runs as a thread; a call of
 -- an Every timer that is still waiting when the next is due is not started again until it ends.
 local api, P = ...

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The picture, in memory the host and the game share.
 //!
 //! One writer (the host), one reader (the game). The memory holds three pictures: the host

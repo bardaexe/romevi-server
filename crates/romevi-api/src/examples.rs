@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Rule 4 of the reference (docs/design/SCRIPT-API.md, 8.5): the examples. Each example is a
 //! server script, as the brief of section 10 says, and is checked here:
 //!

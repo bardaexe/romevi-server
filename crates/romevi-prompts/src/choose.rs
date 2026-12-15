@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What the framework's lookup hook answers, decided on the UI runtime's thread from a few
 //! numbers: the look (keys, Xbox, PlayStation), the situation, the cap each pad control shows
 //! there ([`Table`]) and what the served movie exports. No lock and no allocation: every name is

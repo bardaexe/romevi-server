@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- player:Notify, player:ClearNotices and player:SetObjective (3.35): the
 -- game's own notices and objective line, with a resource's words (`P.ui`, the server's `ui.rs`).
 local api, P = ...

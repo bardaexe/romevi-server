@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // The files of a new resource ("ROME VI: New Resource").
 
 export interface ScaffoldOptions {

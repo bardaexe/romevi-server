@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The game's own UI for server resources (`docs/design/GAME-UI.md`): interactions, the list
 //! menu (a resource's menu or a dialog), notices and the objective line.
 //!
@@ -7,6 +10,10 @@
 //! and [`Screen`] use the title's functions checked against their bytes
 //! (`romevi_game::ui`): one that does not match makes the feature unsupported, which the server
 //! hears once a session (`ui.support`) and tells the resources that ask.
+//!
+//! How the game backends make a button prompt, a world interaction and a list menu with the
+//! natives follows SixM (`mods/sixm/src/game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`;
+//! GPL-3.0-or-later), whose recipes come from VISE and vise-skate (MIT): the root `NOTICE.md`.
 
 mod interactions;
 mod menu;

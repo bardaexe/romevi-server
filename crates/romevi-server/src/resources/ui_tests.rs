@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `Interaction`, `Menu`, `Dialog` and the notices through the resource host, with a fake game:
 //! what a script asks reaches the player's packets, and what the game reports reaches the hooks
 //! only when the server agrees (`crate::ui`).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The DLL's entry points, called by the game runtime before the game starts.
 
 use std::path::PathBuf;

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 # Prints a product's newest release tag (for the patch notes' commit range), or nothing.
 #   scripts/last-tag.sh <tag prefix> [older prefix...]
 set -euo pipefail

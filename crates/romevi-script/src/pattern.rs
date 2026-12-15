@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Lua 5.4's string patterns (`string.find`, `match`, `gmatch`, `gsub`), for code a server
 //! runs in a player's game, with every step of the matcher counted against the thread's
 //! instruction budget.

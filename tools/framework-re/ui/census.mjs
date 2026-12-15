@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 // Which decoded game program calls which native, and how often: one line per native with its
 // total, the number of programs and the six programs that call it most.
 // node census.mjs   -> <findings>/ui-census.tsv

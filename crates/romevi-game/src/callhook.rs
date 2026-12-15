@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Small hooks in the title's code, for when no runtime does them for the framework (the
 //! self-hosted mode, `docs/design/VODKA-UNMODIFIED.md`): a `call rel32` redirected to a thunk
 //! (call-site redirect), a call replaced by a function of the same ABI, a function entry turned
