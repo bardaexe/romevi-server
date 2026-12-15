@@ -6,7 +6,7 @@
 //!
 //! Reads an uncompressed movie's shapes, sprites, placements and class
 //! names, writes solid vector shapes, and builds a copy of a movie with some
-//! of its shapes replaced. It does not read compressed (`CFX`) movies, and it
+//! of its shapes replaced. It does not read zlib-compressed movies, and it
 //! does not interpret scripts, fonts, bitmaps or placement matrices.
 
 use std::collections::HashMap;
@@ -927,7 +927,7 @@ mod tests {
     fn bytes_that_are_no_movie_are_not_parsed() {
         let good = movie(&[tag(END, &[])]);
         let mut compressed = good.clone();
-        compressed[..3].copy_from_slice(b"CFX");
+        compressed[0] = b'C'; // the signature of a compressed movie
         let mut wrong_length = good.clone();
         wrong_length[4] += 1;
 
@@ -1432,6 +1432,8 @@ mod tests {
 
         assert!(names_movie(&header, 32));
         assert!(!names_movie(&header, 31));
-        assert!(!names_movie(b"CFX\x0b\x20\0\0\0", 32));
+        let mut compressed = header;
+        compressed[0] = b'C';
+        assert!(!names_movie(&compressed, 32));
     }
 }
