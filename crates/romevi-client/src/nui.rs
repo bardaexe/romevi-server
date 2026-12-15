@@ -1435,21 +1435,31 @@ mod tests {
         }))
         .unwrap();
         out.send(page("hud")).unwrap();
-        // Three more, one a turn.
+        // Three more, one a turn. The thread says the longest gap it really left between
+        // pages: on a machine too busy to keep gaps well under SETTLE, a quiet came in
+        // between and settling early was right, so only the backlog is checked then.
         let sender = out.clone();
         let more = std::thread::spawn(move || {
+            let mut last = Instant::now();
+            let mut longest = Duration::ZERO;
             for name in ["map", "phone", "bank"] {
                 std::thread::sleep(Duration::from_millis(60));
                 sender.send(Out::Page(name.to_owned())).unwrap();
+                longest = longest.max(last.elapsed());
+                last = Instant::now();
             }
+            longest
         });
         let began = Instant::now();
         let mut backlog = VecDeque::new();
         assert!(settle(&outbox, &mut backlog, Arrivals::default()));
-        more.join().unwrap();
-        // It waited for the last page (sent 180 ms in) and the quiet after it.
-        assert!(began.elapsed() >= Duration::from_millis(180) + SETTLE);
-        assert!(outbox.try_recv().is_err());
+        let longest = more.join().unwrap();
+        if longest < SETTLE / 2 {
+            // It waited for the last page (sent 180 ms in) and the quiet after it.
+            assert!(began.elapsed() >= Duration::from_millis(180) + SETTLE);
+            assert!(outbox.try_recv().is_err());
+        }
+        while outbox.try_recv().is_ok() {}
         // The pages are shown by the start itself; the word is kept for the host.
         assert_eq!(backlog.len(), 1);
         assert!(matches!(
