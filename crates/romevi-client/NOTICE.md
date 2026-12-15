@@ -5,13 +5,13 @@ which licence:
 
 | Source | What is taken from it | Licence |
 |---|---|---|
-| **Sprint Indoors & Hotel Fast Travel** 1.0.1 (https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel), commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | Its table of buildings, measured in the game on build 1.0.2.1: every spot's position and heading, which spot leads where, and the spots' names (`src/travel/places.rs`). The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second (`src/indoors.rs`). The fast travel timings (the fade, the hold while the floor loads, the camera behind the player) and the spot checks (2 m around a spot, 2.5 m up or down, facing within 1.22 rad) (`src/travel/`). No code: what is taken is written anew in Rust | **MIT**, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
+| **Sprint Indoors & Hotel Fast Travel** 1.0.1 (https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel), commit `1d099796776ebc1cddef37b61b0f158ef2929b5b` | The ids of the two ped config flags for sprinting indoors and running in shops, and checking them four times a second (`src/indoors.rs`). No code: what is taken is written anew in Rust | **MIT**, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors |
 
 The working copy that was studied had no `LICENSE` file; the text below is the one in its
 commit (`git show 1d09979:LICENSE`), which its README points to.
 
-MIT code in a GPL-3.0 work is allowed with its notice kept, which this file and the headers of
-`src/travel/places.rs` and `src/indoors.rs` do:
+MIT code in a GPL-3.0 work is allowed with its notice kept, which this file and the header of
+`src/indoors.rs` do:
 
 > MIT License
 >

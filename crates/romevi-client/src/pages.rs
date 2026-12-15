@@ -123,11 +123,8 @@ impl Pages {
                 }
             }
             for (name, version) in &running {
-                // The framework's own pages' names are not a resource's to take.
-                if self.seen.get(name) != Some(version)
-                    && name != crate::profile_prompt::RESOURCE
-                    && name != crate::travel::RESOURCE
-                {
+                // The framework's own page's name is not a resource's to take.
+                if self.seen.get(name) != Some(version) && name != crate::profile_prompt::RESOURCE {
                     files.ask(name, shown.get(name).cloned());
                 }
             }

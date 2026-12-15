@@ -26,7 +26,7 @@ roam, roleplay, racing, game modes. Each server decides what its world is like.
 3. In the launcher, sign in and point it at your game files.
 4. Install a build, usually **Release**: [Builds and channels](builds-and-channels.md).
 5. Pick a server and press **Join**: [Joining a server](joining.md).
-6. Play: you can sprint indoors and fast travel in some buildings on every server:
+6. Play: you can sprint indoors on every server:
    [In the game](in-the-game.md).
 
 ## Online only

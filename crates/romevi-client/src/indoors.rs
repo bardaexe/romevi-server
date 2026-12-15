@@ -14,7 +14,8 @@
 
 // The two flag ids and the four-times-a-second check are from "Sprint Indoors & Hotel Fast Travel"
 // 1.0.1 (https://gitlab.com/Derksniff/gta6-sprint-indoors-hotel-fast-travel, commit 1d09979).
-// See `travel/places.rs` for the licence.
+// MIT, Copyright (c) 2026 Sprint Indoors & Hotel Fast Travel contributors; the notice is in
+// `NOTICE.md`.
 
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};

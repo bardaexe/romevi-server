@@ -105,12 +105,6 @@ usual.
 back from the page of` and the resource's name. If it happens often on one server, tell its
 owner which menu it was.
 
-## Fast travel does not come up
-
-Face the way in (into the lobby, into the lift, away from the room's door), step off the spot and
-on again, leave the vehicle, and wait 10 seconds after a fight. The buildings, the spots and the
-button are in [In the game](in-the-game.md#fast-travel-in-buildings).
-
 ## A game setting did not change
 
 - Look under the row on the build's **Game settings** tab. "Applies the next time the game
