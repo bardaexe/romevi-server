@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: What to do when the game will not start, crashes, or will not join, on Windows and on Linux, and how to send a problem report.
 audience: players
-order: 8
+order: 9
 section: Help
 ---
 
@@ -104,6 +104,12 @@ usual.
 `framework.log` (see [Logs](#logs)) then says `Escape held 5 s: the keyboard and mouse were taken
 back from the page of` and the resource's name. If it happens often on one server, tell its
 owner which menu it was.
+
+## Fast travel does not come up
+
+Face the way in (into the lobby, into the lift, away from the room's door), step off the spot and
+on again, leave the vehicle, and wait 10 seconds after a fight. The buildings, the spots and the
+button are in [In the game](in-the-game.md#fast-travel-in-buildings).
 
 ## A game setting did not change
 

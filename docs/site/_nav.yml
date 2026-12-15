@@ -79,6 +79,7 @@
     - title: Playing
       pages:
         - players/joining.md
+        - players/in-the-game.md
         - players/developer-mode.md
         - players/settings.md
     - title: Your data

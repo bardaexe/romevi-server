@@ -2,7 +2,7 @@
 title: Privacy and telemetry
 description: What ROME VI records while you play, why, where it goes, how long it is kept, and how to delete it.
 audience: players
-order: 7
+order: 8
 section: Your data
 ---
 

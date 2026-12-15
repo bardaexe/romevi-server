@@ -2,7 +2,7 @@
 title: Developer mode and custom builds
 description: Turn on Developer mode, play the Dev channel, start a build as the plain single-player game, and run a ROME VI build of your own from its folder.
 audience: players
-order: 5
+order: 6
 section: Playing
 ---
 

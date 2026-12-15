@@ -8,7 +8,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI. |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors and fast travel in buildings (`indoors.rs`, `travel/`). |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 3, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
@@ -484,6 +484,110 @@ range; the cars the player brought in, which a copy keeps when they leave the vi
 the change are deleted); and the streets forget what they kept of the old bucket
 (`streets::moved`: the game's own refused population, the drivers told to drive, the street
 entities dealt with). The server sends the new bucket's cells.
+
+## Sprint indoors and fast travel in buildings
+
+Two features of the DLL itself, on every server, with no key bindings, no settings, no toggles
+and no server setting: servers cannot turn them off. Both run on the game's main thread every
+frame the player is in the server's world (`features.rs` calls `indoors::tick` and
+`travel::tick` after the stand-ins), with the game's own natives: no memory patch, no hook.
+Neither has a server part, a packet or a protocol change. **Launch single-player** starts the
+plain game with no framework, so neither is there.
+
+**Sprint indoors** (`romevi-client/src/indoors.rs`). The game holds a ped to a walk indoors with
+two ped config flags: `PCF_CanSprintInInterior` (535) is kept on and
+`PCF_EnableShopSpeedRestrictions` (507) off on the local player's ped. Four times a second
+(250 ms) the DLL reads each with `GET_PED_CONFIG_FLAG` and sets it with `SET_PED_CONFIG_FLAG`
+only when the game's scripts changed it (a safe house, a respawn); a new ped is checked at once.
+Nothing is restored: there is no off. Before the first use, each id is checked against the game's
+own table of flag names (`ePedScriptConfigFlags`, records of the case-kept joaat of the name, the
+value and a zero: 535 at image `+0x61F1DB4` with `0x3651C2F2`, 507 at `+0x61F1C64` with
+`0x711A97FB`); a record not as expected leaves that flag alone and is logged once (`sprint
+indoors: the game's flag table is not as expected`). Other players' stand-ins get both flags when
+they are made (`others::own`), so a player who sprints indoors is not held to a walk in this game
+and pulled forward every few metres. The gait is already sent with the pose, so others see the
+sprint.
+
+**Fast travel in buildings** (`romevi-client/src/travel/`). A table of places is built in
+(`places.rs`): Bayside Apartments (3 ways in, 1 way out), The Y Hotel (3 in, 3 out) and Pegassi
+Residences (13 in, 10 out), every spot a position and a heading in radians, measured on build
+1.0.2.1. A spot counts as stood on within 2 m on the flat and 2.5 m up or down, facing within
+1.22 rad of its saved heading.
+
+| Standing on | Choices, in order (the first is picked at the start) |
+| --- | --- |
+| A way in, the place has floors (Pegassi) | Each floor, top first |
+| A way in, no floors | Room: the room's landing facing as saved, else outside its door turned round |
+| A door or stair door, the place has a second choice | That choice (Bayside: Lobby; The Y Hotel: Gym), then down |
+| A door or stair door, no second choice | Down: the place's landing facing as saved (its label, or Lobby), else the main entrance turned round |
+| A way out away from the home (The Y Hotel's gym lifts) | Down (Lobby), then Room |
+| A lift away from the home (Pegassi's sky garage lifts) | Each floor, top first, then down |
+
+The prompt (`offer.rs`) comes up when the player steps onto a spot facing its way and stays while
+they do; stepping off or turning away lets it linger 0.5 s. Entering the world, loading in or
+arriving from a trip on a spot offers nothing until the player leaves it and comes back. A stair
+door asks at most once every 30 s per place. No prompt while not in the server's world, in a
+vehicle, dead or dying, while a loading screen is up (`GET_IS_LOADING_SCREEN_ACTIVE`), while the
+game's menu, map or weapon wheel is open (the runtime's `native_ui`), while a page has the
+keyboard or mouse, or during a trip. For 10 s after the player lost health, shot or fought hand
+to hand, the prompt says `Not during a fight` and does not travel: a lobby door is not a way out
+of a gunfight.
+
+The one button (`input.rs`) is the game's own interact action, `INPUT_CONTEXT_Y`, read with
+`IS_CONTROL_PRESSED(0, 0xD51B784F)`: the control system keys actions by the lower-case joaat of
+their names (`input_jump` is `0xD9D0E1C0` in the runtime's own table). It is Y on a controller,
+and on a keyboard whatever key the player gave the pad's Y in the launcher's controller keys
+(`F` by default): the framework's own input poll sees the keyboard only, so the game's action is
+the one input that follows both. Held 0.6 s it travels to the choice shown; tapped (let go before
+0.35 s) it shows the next choice. A press already down when the prompt appears, or still down
+after a trip, counts only once let go. The interact button has other uses near these spots (a
+car on a parking level, a lift the game runs itself), which a hold does not trip by accident.
+
+The prompt is drawn by a page of the framework's own (`page.rs`, `assets/travel.html`, named
+`__romevi-travel`; the pages' routing refuses that name from a server's resource, as it does the
+profile prompt's). It is shown with the first prompt, never takes the keyboard or mouse, and is
+sent the whole state in one message (`{"type": "state", "prompt": {...} | null, "black": ...}`)
+when it changes and every second while anything shows; it calls nothing back. It draws low on the
+right: the place's name, the choice shown, the others dimmer, `Hold [F] / (Y)` with a ring that
+fills in 0.6 s, `Tap for the next`; and a full black layer that eases over 350 ms. If pages cannot
+be shown in this game, fast travel is off for the session (one log line); sprint indoors is not.
+
+A trip (`trip.rs`) is a state machine of what to do each frame:
+
+| Step | When | Does |
+| --- | --- | --- |
+| Fade out | at the start | the black layer on |
+| Move | 400 ms in | if the player is more than 5 m from where the trip started (a server moved them) or dead: cancel, black off. Else `REQUEST_COLLISION_AT_COORD`, `SET_ENTITY_COORDS` (seven arguments, the last `-1.0`), `SET_ENTITY_HEADING` in radians, `FREEZE_ENTITY_POSITION` on, the camera behind (`_CUT_GAMEPLAY_CAM_TO_RELATIVE_HEADING_AND_PITCH(0, 0)`) |
+| Settle | 1,000 ms after the move | let go (the player drops onto the loaded floor in the dark), camera behind |
+| Hold | 2,600 ms after the move | camera behind, the black layer off |
+| Fade in | 400 ms | the trip is over; the arrival spot counts as already stood on |
+
+Whatever ends a trip early (no ped, out of the server's world, dead) lets go of the ped that was
+frozen, if it still exists, and takes the black away; with no trip running the black is always
+off. The game's own screen fade is not used: the free-roam fix keeps the story's script alive,
+and a fade of ours on the game's fader could fight it.
+
+**Why the server accepts the jump.** The trip is the player's own position, sent like any move.
+The server's motion check (`romevi-server/src/validate.rs`) stores a pose when it is at most
+150 m/s times the time since the last accepted one (that time counted from 50 ms up to 3 s), and
+otherwise only drops the sample: no kick, no correction. A jump of `d` metres is accepted `d / 150`
+seconds after the last pose, and never beyond 450 m. The longest trip in the table is 192 m
+(Pegassi's B1 street door to the upper penthouse floor, accepted after 1.3 s), well inside the 2.6 s of
+black; a test keeps every choice under 300 m. For that long other players see the traveller at
+the door, then their stand-in is put at the new place (more than 3 m off). Everyone lands on the
+same spot: there is no "your room", and a server that wants private rooms does it with its own
+scripts and routing buckets.
+
+**The diagnostic log.** `ROMEVI_TRAVEL_LOG=1` in the game's environment (read once; not a player
+setting) logs, once a second within 15 m of any spot, the nearest spot (place, way in or out, its
+name), the distance, how far off the facing is and why no prompt is up; while a prompt is up,
+each of nine input actions (`INPUT_CONTEXT_Y`, `_CONTEXT`, `_CONTEXT_X`, `_A`, `_B`,
+`INPUT_ENTER`, `INPUT_FRONTEND_ACCEPT`, `INPUT_TALK`, `INPUT_PICKUP`) when it goes down, so a
+wrong action is found in one visit; and each step of a trip with its time. Always logged:
+`travel: <place>: <spot> to <choice>` for every trip.
+
+The table's spots, the two flag ids and the timings come from an MIT-licensed project; its
+notice is in `crates/romevi-client/NOTICE.md`.
 
 ## Telemetry
 

@@ -2,7 +2,7 @@
 title: Settings
 description: The launcher's settings, section by section, and what each one is for.
 audience: players
-order: 6
+order: 7
 section: Playing
 ---
 
