@@ -68,6 +68,9 @@ CORRECTIONS = {
             ("i5", "int"),
         ]
     },
+    # _TRY_GET_LOCATION_AT_INDEX: its second argument is an address (`mov rdx, [args + 8]`), and
+    # the worker writes the location's id there, one 32-bit value (`mov [r8], eax`).
+    0x8C7E3B143C915291: {"parameters": [("index", "int"), ("location", "Hash*")]},
     # _REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS: its second argument is a script array, read
     # through; a number there faults while the game's native lock is held.
     0x24B7F84B4D189D25: {"deny": True},

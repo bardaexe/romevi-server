@@ -14,6 +14,7 @@ pub mod memory;
 pub mod natives;
 pub mod player;
 pub mod pools;
+pub mod probe;
 pub mod repair;
 pub mod script;
 pub mod spawn;

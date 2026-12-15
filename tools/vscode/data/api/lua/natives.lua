@@ -33806,10 +33806,10 @@ function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_STRING(i0, i1, ref2) end
 function Native_Player._TRY_GET_LOCATION_ATTRIBUTE_VECTOR(i0, i1, ref2) end
 
 ---_TRY_GET_LOCATION_AT_INDEX `0x8C7E3B143C915291`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
----@param i0 integer int
----@param any1 number|boolean|romevi.native.Handle Any
+---@param index integer int
+---@param location romevi.native.Out Hash*
 ---@return boolean # BOOL
-function Native_Player._TRY_GET_LOCATION_AT_INDEX(i0, any1) end
+function Native_Player._TRY_GET_LOCATION_AT_INDEX(index, location) end
 
 ---_TRY_GET_LOCATION_CATEGORY `0x382E44B1F99F91B5`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---@param i0 integer int
@@ -34633,7 +34633,7 @@ function Native_Player._UPDATE_PLAYER_INTERACTIVE_FOCUS_PRESET_WITH_HEADING(i0, 
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_INT fun(i0: integer, i1: integer, ref2: romevi.native.Out)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_STRING fun(i0: integer, i1: integer, ref2: romevi.native.Out)
 ---@field _TRY_GET_LOCATION_ATTRIBUTE_VECTOR fun(i0: integer, i1: integer, ref2: romevi.native.Out)
----@field _TRY_GET_LOCATION_AT_INDEX fun(i0: integer, any1: number|boolean|romevi.native.Handle)
+---@field _TRY_GET_LOCATION_AT_INDEX fun(index: integer, location: romevi.native.Out)
 ---@field _TRY_GET_LOCATION_CATEGORY fun(i0: integer, ref1: romevi.native.Out)
 ---@field _TRY_GET_LOCATION_DISPLAY_INFO fun(i0: integer, i1: integer, any2: number|boolean|romevi.native.Handle)
 ---@field _TRY_GET_LOCATION_FLAGS fun(i0: integer, ref1: romevi.native.Out)

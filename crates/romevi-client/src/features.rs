@@ -125,6 +125,7 @@ fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
                     "free roam: script {hash:08X} could not be asked to exit; ended at once"
                 );
             }
+            probe_log();
             for hash in romevi_game::hooks::starts::refused() {
                 tracing::info!(
                     "free roam: start of script {hash:08X} refused ({} refused so far)",
@@ -149,6 +150,36 @@ fn free_roam(image: &Image, verified: Verified, owner: u32, session: &Session) {
                     .into(),
             );
         }
+    }
+}
+
+/// The development probe's lines (`romevi_game::probe`; nothing unless it is on): each start
+/// asked in free roam, and the save requests when their count changes.
+fn probe_log() {
+    static SAVES: Mutex<(u64, u64)> = Mutex::new((0, 0));
+    let (starts, dropped) = romevi_game::probe::starts();
+    for start in starts {
+        tracing::info!(
+            "world probe: start of script {:08X} {}{}",
+            start.hash,
+            if start.allowed { "allowed" } else { "refused" },
+            if dropped > 0 {
+                format!(" ({dropped} not logged so far)")
+            } else {
+                String::new()
+            }
+        );
+    }
+    let now = romevi_game::probe::saves();
+    if let Ok(mut seen) = SAVES.lock()
+        && *seen != now
+    {
+        *seen = now;
+        tracing::warn!(
+            "world probe: save requests so far: {} autosave, {} script save",
+            now.0,
+            now.1
+        );
     }
 }
 
