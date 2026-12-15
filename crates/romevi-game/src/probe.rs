@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Development probes for the world and economy work: off unless the `ROMEVI_WORLD_PROBE`
 //! environment variable names what to do. Never on for players: the launcher does not set it.
 //!
