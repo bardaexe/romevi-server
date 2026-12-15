@@ -126,6 +126,16 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("street_cell_vehicles", Takes::Whole(0, 64, "")),
     ("street_player_peds", Takes::Whole(0, 256, "")),
     ("street_player_vehicles", Takes::Whole(0, 256, "")),
+    // Money (`crate::money`): what a new account starts with, and whether the game's own counts.
+    (
+        "money_start_cash",
+        Takes::Whole(0, crate::money::MAX as u64, ""),
+    ),
+    (
+        "money_start_bank",
+        Takes::Whole(0, crate::money::MAX as u64, ""),
+    ),
+    ("money_from_game", Takes::Switch),
 ];
 
 /// What shared-world setting `name` takes, if it is one.

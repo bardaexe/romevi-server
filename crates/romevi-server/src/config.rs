@@ -478,6 +478,9 @@ mod tests {
             ("street_cell_vehicles", "6"),
             ("street_player_peds", "40"),
             ("street_player_vehicles", "24"),
+            ("money_start_cash", "500"),
+            ("money_start_bank", "2147483647"),
+            ("money_from_game", "off"),
         ];
         assert_eq!(
             good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -511,6 +514,9 @@ mod tests {
             ("street_cell_vehicles", "-3"),
             ("street_player_peds", "257"),
             ("street_player_vehicles", ""),
+            ("money_start_cash", "2147483648"),
+            ("money_start_bank", "-1"),
+            ("money_from_game", "sometimes"),
         ] {
             std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
             let error = format!(

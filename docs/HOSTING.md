@@ -860,6 +860,8 @@ no other files. The console takes the same commands while the server runs, where
 | `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
 | `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
+| `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
+| `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -903,6 +905,7 @@ and `trace`) hooks, commands and every event resources handle.
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
+| `money <player> [cash\|bank set\|add\|remove <amount>]` | A player's cash and bank, or change one; refused past 2,147,483,647 or below 0 (ACE `command.money`) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | Permissions, until a restart ([Permissions](#permissions-aces-and-principals)) |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
@@ -915,7 +918,7 @@ and `trace`) hooks, commands and every event resources handle.
 
 `verbosity debug resource` shows more for one topic only; `verbosity default resource`
 puts it back. Topics: `server`, `portal`, `player`, `admin`, `resource`, `script`,
-`hook`, `event`, `command`, `setting`. `set verbosity debug` in server.cfg sets the
+`hook`, `event`, `command`, `setting`, `money`. `set verbosity debug` in server.cfg sets the
 level at start. `license_key`, endpoints, the directory and the world settings are
 read at start only: change them in server.cfg and restart. A variable whose name
 contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
@@ -1410,7 +1413,7 @@ Every database lives in the `db` folder beside `server.cfg`, under fixed names:
 | File | Belongs to | Holds |
 |---|---|---|
 | `db/profiles.redb` | the server | player profiles, sign-in keys, bans |
-| `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)) |
+| `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)); every portal account's cash and bank (table `money`) |
 | `db/framework.sqlite` | your resources | what resources save with `Storage` and `Database` (characters, money) |
 
 Back up the `db` folder while the server is stopped (or use an SQLite-aware

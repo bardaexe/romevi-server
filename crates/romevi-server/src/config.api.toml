@@ -356,3 +356,23 @@ example = "48"
 name = "street_player_vehicles"
 summary = "Shared streets: how many cars one player's game simulates at most."
 example = "32"
+
+[[setting]]
+name = "money_start_cash"
+summary = "The cash, in whole dollars, of a portal account your server sees for the first time."
+description = "Given once, when the account's player first joins (or a resource first asks for their money); a change later does not touch accounts the server already keeps. The money stays in `db/world.sqlite`."
+example = "500"
+see = ["ref:setting/money_start_bank", "ref:command/money", "ref:method/Player:GetCash"]
+
+[[setting]]
+name = "money_start_bank"
+summary = "The bank balance, in whole dollars, of a portal account your server sees for the first time."
+example = "5000"
+see = ["ref:setting/money_start_cash", "ref:method/Player:GetBank"]
+
+[[setting]]
+name = "money_from_game"
+summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server."
+description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing."
+example = "off"
+see = ["ref:hook/Player.OnMoneyChanging"]

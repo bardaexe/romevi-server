@@ -61,6 +61,16 @@ set vehicle_abandon_seconds 600
 # resources close them. Bucket 0, where everyone starts, never closes.
 set routing_bucket_idle_seconds 300
 
+# --- Money ------------------------------------------------------------------------------
+
+# The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
+# db/world.sqlite. What a portal account starts with the first time it joins:
+set money_start_cash 0
+set money_start_bank 0
+
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
+set money_from_game on
+
 # --- Resources --------------------------------------------------------------------------
 
 # How many vehicles, peds and objects one resource may have at once, and how many of them

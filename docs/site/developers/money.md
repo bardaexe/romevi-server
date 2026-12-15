@@ -1,0 +1,232 @@
+---
+title: Money
+description: Cash and bank, kept by the server for every portal account. Reading and changing them, moving money between them, accounts that are not online, and the two money hooks.
+audience: developers
+order: 17
+section: The shared world
+---
+
+# Money
+
+Every player has two balances on your server: **cash** and a **bank** balance. The server keeps
+them, not the player's game and not a resource: per portal account, in the server's own
+database, across visits and restarts. Your resources read and change them with methods of
+[`Player`](ref:class/Player), and hear every change with a hook.
+
+- Each balance is a whole number of dollars from **0 to 2,147,483,647**.
+- A change that would pass that is **refused with `limit`, and nothing changes**. The server
+  never cuts a balance down to fit.
+- A change that takes more than there is is **refused with `not-enough`, and nothing is taken**.
+- The money belongs to the player's portal account ([`player.Account`](ref:property/Player.Account)),
+  on this server only. It is the same whichever routing bucket they are in.
+- A player the server sees for the first time starts with what the owner set in `server.cfg`:
+  `set money_start_cash` and `set money_start_bank` (both 0 unless set).
+
+The players' games do not show the server's money yet: the game's own cash and bank are
+separate until a later update puts the server's balances in the game's HUD, its ATMs and its
+bank app, and has the game report what it does with money. Until then money changes only
+through your resources and the console, and
+[`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) is never asked.
+
+## Reading and changing
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| [`player:GetCash()`](ref:method/Player:GetCash) | `integer` | The cash they carry. |
+| [`player:SetCash(amount)`](ref:method/Player:SetCash) | `boolean, reason?` | Sets it. |
+| [`player:AddCash(amount)`](ref:method/Player:AddCash) | `boolean, reason?` | Gives cash. |
+| [`player:RemoveCash(amount)`](ref:method/Player:RemoveCash) | `boolean, reason?` | Takes cash. |
+| [`player:GetBank()`](ref:method/Player:GetBank) | `integer` | Their bank balance. |
+| [`player:SetBank(amount)`](ref:method/Player:SetBank) | `boolean, reason?` | Sets it. |
+| [`player:AddBank(amount)`](ref:method/Player:AddBank) | `boolean, reason?` | Pays into the bank account. |
+| [`player:RemoveBank(amount)`](ref:method/Player:RemoveBank) | `boolean, reason?` | Takes from the bank account. |
+| [`player:Deposit(amount)`](ref:method/Player:Deposit) | `boolean, reason?` | Moves cash into the bank. |
+| [`player:Withdraw(amount)`](ref:method/Player:Withdraw) | `boolean, reason?` | Moves money from the bank to cash. |
+
+Every change returns `true`, or `false` and one of these reasons:
+
+| Reason | When |
+| --- | --- |
+| [`'invalid'`](ref:reason/invalid) | The amount is negative or not a whole number (`2.0` counts as whole). |
+| [`'limit'`](ref:reason/limit) | A balance would pass 2,147,483,647. |
+| [`'not-enough'`](ref:reason/not-enough) | They have less than it takes. |
+| [`'gone'`](ref:reason/gone) | The player left. |
+| [`'no-account'`](ref:reason/no-account) | The player joined without a portal account, so the server keeps no money for them. A server that requires the portal has no such players. |
+
+An amount that is not a number at all (`player:AddCash('lots')`) is a mistake in the script and
+raises an error, as everywhere in the API. `GetCash` and `GetBank` give 0 for a player who left
+or has no portal account.
+
+```lua
+Command.Register('pay', function(player)
+    if not player then return end
+    local ok, reason = player:AddCash(100)
+    if not ok then
+        print('Not paid:', reason)
+    end
+end)
+```
+
+### A deposit is one change
+
+[`player:Deposit(amount)`](ref:method/Player:Deposit) and
+[`player:Withdraw(amount)`](ref:method/Player:Withdraw) move both balances together, or
+neither: there is no moment when the money is out of one and not yet in the other, also if the
+server stops in between. The limit counts on the side that receives: a deposit that would take
+the bank past 2,147,483,647 is refused with `limit`, and the cash stays.
+
+```lua
+Command.Register('bankall', function(player)
+    if not player then return end
+    local ok, reason = player:Deposit(player:GetCash())
+    print(ok and 'All cash is in the bank' or ('Not deposited: ' .. reason))
+end)
+```
+
+## Examples
+
+### A salary on a timer
+
+```lua
+Timer.Every(600000, function()
+    for _, player in ipairs(Player.All()) do
+        player:AddBank(500)
+    end
+end)
+```
+
+### A paid command
+
+```lua
+Command.Register('heal', function(player)
+    if not player then return end
+    local ok, reason = player:RemoveCash(200)
+    if not ok then
+        print(player.Name, 'cannot pay for healing:', reason)
+        return
+    end
+    player:SetHealth(200)
+end)
+```
+
+When the player has less than $200, `RemoveCash` takes nothing and gives `false, 'not-enough'`,
+so the command stops before healing.
+
+### A transfer between players
+
+```lua
+Command.Register('give', function(player, args)
+    if not player then return end
+    local target, amount = Player.Get(args[1]), args[2]
+    if not target then return end
+    local ok, reason = player:RemoveCash(amount)
+    if not ok then
+        print('Not given:', reason)
+        return
+    end
+    if not target:AddCash(amount) then
+        player:AddCash(amount)
+    end
+end, { params = { { name = 'id', type = 'integer' }, { name = 'amount', type = 'integer' } } })
+```
+
+The money is taken first; when the other player cannot take it (they left, or their cash is at
+the limit), it goes back.
+
+## Accounts that are not online
+
+A player who is not on the server still has their money.
+[`Player.GetMoney(account)`](ref:function/Player.GetMoney) reads it and
+[`Player.SetMoney(account, cash, bank)`](ref:function/Player.SetMoney) sets both at once, by
+the portal account as [`player.Account`](ref:property/Player.Account) gives it (with or without
+`account:`).
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Player.GetMoney(account)`](ref:function/Player.GetMoney) | `{ cash, bank }?` | Both balances; nil when the server never saw this account. |
+| [`Player.SetMoney(account, cash, bank)`](ref:function/Player.SetMoney) | `boolean, reason?` | Sets both. `invalid`, `limit`. An account the server never saw is kept from then on. |
+
+```lua
+Command.Register('richest', function(_, args)
+    local money = Player.GetMoney(args[1])
+    if not money then
+        print('That account never played here')
+        return
+    end
+    print('Cash', money.cash, 'Bank', money.bank)
+end, { params = { { name = 'account', type = 'string' } }, restricted = true })
+```
+
+Both work for an account that is online too; then its player hears the change as with the
+methods.
+
+## Hearing changes
+
+[`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) runs for each balance that changed,
+whoever changed it: a resource, the console's `money` command, or the player's game. A deposit
+is heard twice: once for the cash, once for the bank.
+
+```lua
+Player.OnMoneyChanged(function(player, change)
+    print(player.Name, change.account, change.old, '->', change.new, change.cause)
+end)
+```
+
+`change` has four fields:
+
+| Field | Meaning |
+| --- | --- |
+| `account` | `'cash'` or `'bank'`. |
+| `old`, `new` | The balance before and after. |
+| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale), `'spend'` (money the game took: a fee, a bet) or `'purchase'`. |
+
+The hook runs shortly after the change, never in the middle of the call that made it: a
+handler that changes money again does not run inside your own `AddCash`.
+
+## Refusing what the game does
+
+[`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) is a hook that asks. It is asked
+only for a change the player's game makes by itself: a transfer at an ATM, money the game hands
+out, money it takes. A handler that returns `false` refuses it, and the server's balances stay
+as they were. Your resources' own changes and the console's are never asked.
+
+```lua
+Player.OnMoneyChanging(function(player, change)
+    if change.cause == 'gain' and change.new - change.old > 10000 then
+        return false
+    end
+end)
+```
+
+A transfer asks once for each balance it moves; refusing either refuses both. As with every hook
+that asks, the answer is what the handler returns before it first waits.
+
+The owner can also turn the game's handouts off for the whole server with
+`set money_from_game off`: then every `'gain'` is refused before any handler is asked, while
+transfers and spends still count.
+
+**Until anti-cheat exists, what a player's game reports is the game's word.** A modified game can
+report money it never had. `Player.OnMoneyChanging` and `money_from_game off` are the tools
+against that for now.
+
+## On the console
+
+The owner reads and changes a player's money on the server's console:
+
+```text
+romevi › money 3
+✓ Kai · #3: cash $1,500 · bank $20,000
+romevi › money 3 cash add 500
+✓ Kai · #3: cash $2,000 (was $1,500)
+```
+
+`money <player> cash|bank set|add|remove <amount>` changes one balance, with the same limits as
+the methods. A change on the console is heard as cause `'console'`. A player may run it too
+when an ACE allows them `command.money`, and a resource with
+[`Command.Run`](ref:function/Command.Run) when it is allowed `command.money`.
+
+## What the server keeps
+
+The balances are in the server's `db/world.sqlite`, one row per portal account. Every change is
+written at once, in one transaction, and the database itself refuses a balance below 0 or above
+2,147,483,647. Keep this file when moving the server: it holds everyone's money.

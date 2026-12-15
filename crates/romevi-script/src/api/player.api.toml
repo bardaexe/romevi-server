@@ -259,6 +259,101 @@ params = [{ name = "owner", type = "Player|integer", optional = true, doc = "The
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "not-spawned"]
 
+[[class.method]]
+name = "GetCash"
+summary = "The cash they carry, as the server keeps it."
+description = "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_cash`. 0 for a player without a portal account, and once they left."
+returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
+
+[[class.method]]
+name = "SetCash"
+summary = "Sets their cash."
+description = "`Player.OnMoneyChanged` follows with cause `script` when it changed."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "limit", "gone", "no-account"]
+
+[[class.method]]
+name = "AddCash"
+summary = "Gives them cash."
+description = "Refused with `limit`, and nothing changes, when they would have more than 2,147,483,647."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "limit", "gone", "no-account"]
+
+[[class.method]]
+name = "RemoveCash"
+summary = "Takes cash from them."
+description = "Refused with `not-enough`, and nothing is taken, when they have less."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "not-enough", "gone", "no-account"]
+
+[[class.method]]
+name = "GetBank"
+summary = "Their bank balance, as the server keeps it."
+description = "The server keeps it for their portal account, across visits and restarts. A player the server sees for the first time starts with `money_start_bank`. 0 for a player without a portal account, and once they left."
+returns = [{ type = "integer", doc = "0 to 2,147,483,647." }]
+
+[[class.method]]
+name = "SetBank"
+summary = "Sets their bank balance."
+description = "`Player.OnMoneyChanged` follows with cause `script` when it changed."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "limit", "gone", "no-account"]
+
+[[class.method]]
+name = "AddBank"
+summary = "Pays money into their bank account."
+description = "Refused with `limit`, and nothing changes, when the balance would pass 2,147,483,647."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "limit", "gone", "no-account"]
+
+[[class.method]]
+name = "RemoveBank"
+summary = "Takes money from their bank account."
+description = "Refused with `not-enough`, and nothing is taken, when the balance is lower."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "not-enough", "gone", "no-account"]
+
+[[class.method]]
+name = "Deposit"
+summary = "Moves cash into their bank account."
+description = "One change: both balances move, or neither. `not-enough` when they carry less cash; `limit` when the bank balance would pass 2,147,483,647."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "not-enough", "limit", "gone", "no-account"]
+
+[[class.method]]
+name = "Withdraw"
+summary = "Moves money from their bank account to their cash."
+description = "One change: both balances move, or neither. `not-enough` when the bank balance is lower; `limit` when their cash would pass 2,147,483,647."
+params = [{ name = "amount", type = "integer", doc = "Whole dollars, 0 or more." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "not-enough", "limit", "gone", "no-account"]
+
+[[class.function]]
+name = "GetMoney"
+summary = "The cash and bank of a portal account, connected or not."
+description = "For an account whose player is not here: a shop that pays out later, a leaderboard. For a player who is here, `player:GetCash()` and `player:GetBank()` say the same."
+params = [{ name = "account", type = "string", doc = "As `player.Account` gives it (`account:3f2a-77`), with or without `account:`." }]
+returns = [{ type = "MoneyBalances?", doc = "Nil when the server never saw this account." }]
+
+[[class.function]]
+name = "SetMoney"
+summary = "Sets the cash and bank of a portal account, connected or not."
+description = "Both at once, in one change. An account the server never saw is kept from now on with these balances. When its player is here, `Player.OnMoneyChanged` follows for each balance that changed, with cause `script`."
+params = [
+  { name = "account", type = "string", doc = "As `player.Account` gives it, with or without `account:`." },
+  { name = "cash", type = "integer", doc = "Whole dollars, 0 to 2,147,483,647." },
+  { name = "bank", type = "integer", doc = "Whole dollars, 0 to 2,147,483,647." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["invalid", "limit"]
+
 [[class.hook]]
 name = "OnJoining"
 summary = "A player's game reached the server's world."
@@ -321,4 +416,51 @@ fields = [
   { name = "weapon", type = "integer", doc = "The killing weapon's 32-bit hash; 0 for none." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 when unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },
+]
+
+[[class.hook]]
+name = "OnMoneyChanged"
+summary = "A balance of a player's account changed."
+description = """
+Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after
+the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
+resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
+bank app), `gain` (money the game handed out), `spend` (money the game took) or `purchase`.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "change", type = "MoneyChange" },
+]
+
+[[class.hook]]
+name = "OnMoneyChanging"
+summary = "A player's game changed its money by itself; return `false` to refuse."
+description = """
+Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
+took. A resource's own changes and the console's are not asked. A transfer asks once for each
+balance; refusing either refuses both. Refused, the server's balances stay as they were.
+"""
+asks = true
+args = [
+  { name = "player", type = "Player" },
+  { name = "change", type = "MoneyChange" },
+]
+
+[[shape]]
+name = "MoneyChange"
+summary = "What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance."
+fields = [
+  { name = "account", type = "'cash'|'bank'", doc = "Which balance." },
+  { name = "old", type = "integer", doc = "Before the change." },
+  { name = "new", type = "integer", doc = "After the change." },
+  { name = "cause", type = "'script'|'purchase'|'transfer'|'gain'|'spend'|'console'", doc = "Why it changed." },
+]
+
+[[shape]]
+name = "MoneyBalances"
+summary = "What `Player.GetMoney` gives: both balances of an account."
+fields = [
+  { name = "cash", type = "integer", doc = "Cash, 0 to 2,147,483,647." },
+  { name = "bank", type = "integer", doc = "The bank balance, 0 to 2,147,483,647." },
 ]

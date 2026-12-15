@@ -161,8 +161,8 @@ end)
 - Handlers run in the order they were registered, the resources in the order they started. Each
   runs until it ends or first waits, then the next one starts. An error in one is logged with the
   resource, the hook and the traceback, and the others still run.
-- **Hooks that ask.** Four hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
-  `Pickup.OnPickingUp` and `Streets.OnProposed`. A handler that returns `false` refuses; any other
+- **Hooks that ask.** Five hooks are questions: `Vehicle.OnProposed`, `Vehicle.OnEntering`,
+  `Pickup.OnPickingUp`, `Streets.OnProposed` and `Player.OnMoneyChanging`. A handler that returns `false` refuses; any other
   result allows. One refusal is enough, and every handler still runs. The answer is what the
   handler returns before it first waits: a handler that waits first has allowed (the debug log
   says so).
@@ -180,7 +180,9 @@ Three cases, told apart the same way everywhere:
 | **The world says no**: the thing is there, the request is valid, the state forbids it. | `false, reason`. | `player:SetHealth(100)` on a dead player: `false, 'dead'` |
 
 `reason` is one word from a fixed list in the reference: `gone`, `dead`, `not-spawned`, `taken`,
-`locked`, `too-far`, `bucket`, `not-yours`, `refused`. Each method's reference entry lists the ones
+`locked`, `too-far`, `bucket`, `not-yours`, `refused`, and for money `invalid`, `limit`,
+`not-enough` and `no-account`. Money takes `invalid` for a negative or fractional amount
+instead of raising: an amount is data a player typed as often as a mistake in the script. Each method's reference entry lists the ones
 it can give.
 
 Work that is awaited fails by raising, in the thread that waits: `task:Await()` raises when the
@@ -707,6 +709,8 @@ A player connected to the server. Server scripts only.
 | `Player.GetByAccount(account)` | `Player?` | The connected player of this portal account. **New.** |
 | `Player.All()` | `Player[]` | Every player in the server's world, by id. |
 | `Player.Count()` | `integer` | How many there are. **New.** |
+| `Player.GetMoney(account)` | `{ cash, bank }?` | The balances of a portal account, connected or not; nil when the server never saw it. **New.** |
+| `Player.SetMoney(account, cash, bank)` | `boolean, reason?` | Sets both for a portal account, connected or not. `invalid`, `limit`. **New.** |
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -738,6 +742,10 @@ A player connected to the server. Server scripts only.
 | `player:GetWeapon()` | `integer?` | The hash of the weapon the server gave, or nil. **New.** |
 | `player:SetTeam(team?)` | `boolean` | Their team, for friendly fire: a name of 1 to 64 bytes, or nil for none. |
 | `player:GetTeam()` | `string?` | Their team. **New.** |
+| `player:GetCash()`, `player:GetBank()` | `integer` | Their cash and bank balance, as the server keeps them per portal account (3.1.2). **New.** |
+| `player:SetCash(amount)`, `player:AddCash(amount)`, `player:RemoveCash(amount)` | `boolean, reason?` | Change their cash. `invalid`, `limit`, `not-enough` (remove), `gone`, `no-account`. **New.** |
+| `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
+| `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
@@ -760,6 +768,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
 | `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, part, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
+| `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
+| `Player.OnMoneyChanging(fn)` | `fn(player, change)` | **Asks.** Their game changed its own money (a transfer, a gain, a spend). Return `false` to refuse: the server's balances stay. A resource's own change and the console's are not asked. **New.** |
 <!-- bone: the game's bone tag (a joaat hash of the bone's name), 0 unknown. part: 'head', 'neck', 'torso', 'pelvis', 'leftArm', 'rightArm', 'leftHand', 'rightHand', 'leftLeg', 'rightLeg', 'leftFoot', 'rightFoot', or nil; the server names it from the tag. A death's bone and part are the killing blow's. -->
 
 #### 3.1.1 Profiles
@@ -770,6 +780,18 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 player decides field by field for this server, is asked at most once per field in a play session,
 and has two minutes to answer. A shared but empty field is `''`. The promise rejects only when the
 portal cannot be reached. The consent rules are today's and are not changed by this design.
+
+#### 3.1.2 Money
+
+The server keeps two balances per portal account and per server: cash and bank, each a whole
+number from 0 to 2,147,483,647 (the game's own counter). A change past it is refused with
+`limit` and nothing changes; there is no silent clamp, and the database's `CHECK` holds the same
+range. Taking more than there is gives `not-enough` and takes nothing. A deposit or a withdrawal
+is one transaction; the limit counts on the receiving side. An account seen for the first time
+starts with the owner's `money_start_cash` and `money_start_bank`, once. The console's `money`
+(ACE `command.money`) shows and changes a connected player's balances, heard as cause
+`'console'`. `set money_from_game off` refuses the game's own gains before any handler is
+asked.
 
 ### 3.2 `Entity`
 

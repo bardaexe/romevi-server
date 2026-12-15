@@ -2,7 +2,7 @@
 title: Explosions, projectiles and fire
 description: How the server decides blasts, launches and fires, the damage table, and World's rules, functions and hooks.
 audience: developers
-order: 21
+order: 22
 section: The shared world
 ---
 

@@ -90,7 +90,7 @@ together.
 
 ## Hooks that ask
 
-Four hooks are questions: the server asks before it lets something happen. A handler that returns
+Five hooks are questions: the server asks before it lets something happen. A handler that returns
 `false` refuses; any other result, or none, allows.
 
 | Hook | What a refusal does |
@@ -99,6 +99,7 @@ Four hooks are questions: the server asks before it lets something happen. A han
 | [`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering) | The player does not get the seat. |
 | [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp) | The player does not get the pickup. |
 | [`Streets.OnProposed`](ref:hook/Streets.OnProposed) | A pedestrian or car of a player's streets is kept out of the shared streets. |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | A change a player's game made to its own money is not taken; the server's balances stay. |
 
 ```lua
 Vehicle.OnEntering(function(vehicle, player, seat)
@@ -134,6 +135,8 @@ Each hook's page tells what its handler gets and when it runs.
 | [`Player.OnLeft`](ref:hook/Player.OnLeft) | `fn(player, reason)` | [Players](players.md) |
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | `fn(player, hit)` | [Fights](fights.md) |
 | [`Player.OnDied`](ref:hook/Player.OnDied) | `fn(player, death)` | [Fights](fights.md) |
+| [`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) | `fn(player, change)` | [Money](money.md) |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) (asks) | `fn(player, change)` | [Money](money.md) |
 | [`Entity.OnCreated`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | [Vehicles](vehicles.md) |
 | [`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | [Vehicles](vehicles.md) |
 | [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) | `fn(entity, simulator, previous)` | [Vehicles](vehicles.md) |

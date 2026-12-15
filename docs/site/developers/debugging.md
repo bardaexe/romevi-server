@@ -2,7 +2,7 @@
 title: Debugging
 description: Where errors show up and how to read them, the messages the API gives for common mistakes, how to see more on the console, and the player's framework.log.
 audience: developers
-order: 26
+order: 27
 section: Going further
 ---
 
