@@ -1655,7 +1655,8 @@ mod tests {
         for (name, _) in crate::config::WORLD_SETTINGS {
             execute(&shared, &format!("set {name} 1"));
             assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name}");
-            execute(&shared, &format!("set {name} 1000000"));
+            // Above every range, the money's 2147483647 included.
+            execute(&shared, &format!("set {name} 9999999999"));
             assert_eq!(shared.convars.read().unwrap()[*name], "1", "{name} refused");
             execute(&shared, &format!("unset {name}"));
         }
