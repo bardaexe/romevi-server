@@ -29,6 +29,9 @@ The runtime (`romevi_host.rs` in the runtime repository) loads the DLL named by
 | entry | `+0x2362D70` | `56 48 83 EC 20` | Once per game update: sample the local player for the server. |
 | entry | `+0x24A5900` | `41 57 41 56 41 55` (push r15, r14, r13) | Script thread step; when its return address is `+0x21F1FE9`, run guest spawning on the script thread. |
 | call replace | `+0x29ED097` → `+0x3DEC110` | the original call | Script scheduler: run framework natives after the game's scripts each frame. |
+| pointer slot | `+0x62F3388` | a pointer to code (the game's or a runtime's hook) | The key prompts: the UI runtime's movie address function. The framework's function calls what it held first, then answers the icon movie with its own copy. |
+| entry (detour) | `+0x58F2B90` | `56 57 53 48 83 EC 60`, or a runtime's `E9` / `FF 25` jump | The key prompts: `ApplicationDomain.getDefinition`; icon classes are looked up as the framework's live classes, which fall back to the asked name. |
+| function | `+0xEBBA60` | code | The key prompts: the UI runtime's string assign, called to write the answer. |
 
 ## Script natives
 

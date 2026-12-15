@@ -1,6 +1,6 @@
 ---
 title: In the game
-description: Running and sprinting indoors, on every server.
+description: Running and sprinting indoors, and the keys the game shows, on every server.
 audience: players
 order: 5
 section: Playing
@@ -8,14 +8,51 @@ section: Playing
 
 # In the game
 
-On every ROME VI server you can run indoors. It is always on: there is nothing to turn on, no
-key to set up and no setting for it.
+On every ROME VI server you can run indoors, and the game's button prompts show your own keys.
 
 ## Running indoors
 
 You can run and sprint inside buildings, homes and shops, as you do outside. Other players see
 you sprint indoors too.
 
+Running indoors is always on: there is nothing to turn on, no key to set up and no setting for
+it.
+
 ## It cannot be turned off
 
 Running indoors is part of ROME VI on every server. Neither you nor a server can turn it off.
+
+## Keys the game shows
+
+The game was made for controllers: wherever it tells you which button to press ("Jump",
+"Enter vehicle", "Set destination"), it shows a button picture. When you play with the keyboard
+and mouse, ROME VI shows your key there instead, drawn as a key cap: `Space`, `E`, `Shift`,
+`LMB` (left mouse button), `M↑` (move the mouse up).
+
+- **Your own keys.** The cap shows the key you set for that button on the build's **Game
+  settings** tab, **Controls**. Change a key there while you play: within about a second the
+  prompts on screen show the new key.
+- **Menus and the map.** In the pause menu and on the map the menu keys come first: `↵`
+  (Enter) to choose, `⌫` (Backspace) to go back, Esc, Tab and the arrow keys. Mouse buttons are
+  left out there, because the mouse points and clicks in menus.
+- **On foot** a prompt shows the first key set for its button. With the sprint key set to tap
+  or hold, the prompt for sprinting shows that key.
+- **In vehicles** the prompts follow the keys the car, boat or aircraft uses: the handbrake key
+  as driver, the throttle and brake keys, and the yaw keys in an aircraft. A passenger sees the
+  keys of on foot. When you leave the vehicle, the prompts are the on-foot keys again.
+- **Controllers.** With a controller the game shows the controller's own pictures:
+  PlayStation symbols for a PlayStation pad, the usual pictures for any other pad.
+- **Where no key fits**, the game keeps the controller picture: a button you have set no key
+  for, a key that has no cap (a rare key of some keyboards), and a few actions the game never
+  shows a prompt for.
+
+**Button prompts** on the same **Controls** page chooses what the prompts show:
+
+| Button prompts | What the game shows |
+| --- | --- |
+| Automatic | Follows the device you used last: your keys after a key press or a mouse move, the controller's pictures after a button press on a controller. At the start, a connected controller's pictures. |
+| Keys | Always your keys |
+| Xbox | Always the Xbox pictures |
+| PlayStation | Always the PlayStation symbols |
+
+Punctuation keys show the character your keyboard layout prints on them.

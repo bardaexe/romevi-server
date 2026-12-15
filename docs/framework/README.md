@@ -10,6 +10,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 | --- | --- | --- |
 | `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors (`indoors.rs`). |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
+| `crates/romevi-prompts` | library | The key prompts, with no game: the framework's copy of the game's icon movie (a key cap for every key, PlayStation symbols, live icons), the bindings file read as the launcher writes it, and which key each pad button shows in menus, on foot and in vehicles. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
 | `crates/romevi-script-plugin` | `romevi-lua.dll` | The Lua runtime of in-game functions (C ABI 3, `include/romevi_script.h`). The framework loads it when the server first sends an in-game function (`crates/romevi-client/src/scripts.rs`, `ingame.rs`). |
 | `crates/romevi-nui` | `romevi-nui.exe` (feature `engine`; `media` adds sound and video), library | The pages (NUI) of the server's resources: a browser engine (Servo) in a program beside the game, started locked down (`launch.rs`), what its pages may load (`web.rs`), the picture it shares with the game, and the level of their sound. |
@@ -510,6 +511,38 @@ sprint.
 
 The two flag ids and the four-times-a-second check come from an MIT-licensed project; its
 notice is in `crates/romevi-client/NOTICE.md`.
+
+## Key prompts
+
+The game shows a pad button's picture wherever it names a button. The framework shows the
+player's own key there instead, following the launcher's controls page while the game runs
+(`romevi-client/src/prompts/`, the pure part in `crates/romevi-prompts`, design and the title's
+three points in `docs/design/KEY-PROMPTS.md` and [GAME.md](GAME.md#hooks)).
+
+- At attach it hooks the UI runtime's movie address function and its class lookup. When the
+  game's store hands the icon movie over, the framework keeps it; when a movie loads it, the
+  framework answers with its own copy, built once (more only when the keys of a grouped icon
+  change): the title's icons, the PlayStation symbols, one key cap per key and the live icons.
+- A live icon asks every frame which class to show (`romevi_probe.I<N>`); the lookup answers from
+  atomics: the look (Button prompts: automatic, keys, Xbox, PlayStation), the situation (menu
+  and map from the host, the vehicle and seat from natives once a frame) and the table of the
+  cap each pad button shows in each situation, made from the bindings file.
+- The bindings file is the one the launcher writes (`LARP_MNK_BINDINGS`), read every 300 ms and
+  applied once two reads agree. Its `Prompts` line chooses the look; without one,
+  `LARP_PROMPTS`; without either, automatic. Without the file nothing is redirected.
+- The device used last: a key, mouse button, wheel or pointer move in the framework's input
+  poll; XInput pads (the system's `xinput1_4.dll`); other pads as raw HID reports on a
+  message-only window, Sony's (vendor `054C`) as PlayStation. Raw input is taken only for game
+  pads and joysticks, and only when nothing in the process has it.
+
+| Switch | Default | What it does |
+| --- | --- | --- |
+| `ROMEVI_KEY_PROMPTS` | `1` | `0` leaves the runtime's prompts as they are: no hook is placed. |
+| `ROMEVI_PROMPTS_TRACE` | `0` | `1` logs what the hooks see to `framework.log` (`prompts trace: ...`): the hook sites, each movie request, icon lookups (first time, then counted every 30 s), the situation and the device. With `ROMEVI_KEY_PROMPTS=0` the hooks are placed and only log. |
+
+Anything unexpected at a hook site refuses the hooks before anything is written
+(`prompts: not placed, the runtime's prompts stay: ...`); a movie that cannot be built is served
+as the runtime serves it (`prompts: the icon movie not built ...`).
 
 ## Telemetry
 

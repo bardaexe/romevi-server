@@ -55,7 +55,9 @@ experimental: try them one at a time. Each build also has settings of its own on
 
 The game's own settings, the performance overlay, the controls and shader preparation are on each
 build's **Game settings** tab, on the PLAY page, and most change while you play (see
-[Game settings](builds-and-channels.md#game-settings)).
+[Game settings](builds-and-channels.md#game-settings)). The keys the game's button prompts
+show follow the **Controls** page too, while you play (see
+[Keys the game shows](in-the-game.md#keys-the-game-shows)).
 
 **Strict handle checks for server pages** (Shaders and launch, on Windows) is on by default.
 Server pages run in a sandbox apart from the game, and this setting keeps one extra protection
