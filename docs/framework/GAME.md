@@ -156,24 +156,40 @@ return a task; the entity is in the task once the game finishes it, some frames 
   reason `joaat("Default")` at `+0x24`, the rest 0), a cancel token (0), and the token for the
   give task type (`0x8DD851918FCDCCA4`). A weapon's key is the hash of its upper-case
   `WEAPONSPEC_` name. The task holds no entity: its error at `+0x20` is 0 when given.
-- The token: the thread's TLS array (`gs:[0x58]`) holds the game's block in one slot (searched,
-  0 to 127, then kept); its script context is at block `+0x1478`, and the context's method at
-  vtable `+0x20` gives the running program. The program's type ranges are 24-byte entries
-  (count `+0x144`, entries `+0x148`): `{module, _, first token, end}`; a module's type records,
-  136 bytes each with the type hash at `+0x10`, are at `[module + 0x30]`. The token is the
-  matching record's number.
+- The token: the program is the framework's own script thread's (thread `+0x270`, the program
+  object the game binds a thread's context to: `+0x4F67770` copies it to the context's
+  `+0x20`), the same whichever of the game's worker threads ticks. The program's type ranges
+  are 24-byte entries (count `+0x144`, entries `+0x148`): `{module, _, first token, end}`; a
+  module's type records, 136 bytes each with the type hash at `+0x10`, are at
+  `[module + 0x30]`. The token is the matching record's number.
+- The calling program, as the game finds it: the create and give natives turn the token into a
+  task type through the worker thread's script context (the game's thread block, TLS slot 13,
+  `+0x1478`), whose method at vtable `+0x20` (`+0x3DD2E0`) walks the context's stack of script
+  frames down from `[ctx + 0x48]` to the first live one (`[frame + 0x18]` not 0) and gives its
+  program (`[frame + 8]`); `+0x192D3C0` and `+0x4BEC380` call it. The framework's scope runs no
+  script code, so that stack is empty (the dump shows `[ctx + 0x48]` one frame below the stack's
+  base, with nothing live below) and the walk finds no program: this is why every give and
+  creation failed with "the game's script program could not be found". For the length of the
+  native call the context gets one frame of the framework's program as its top
+  (`spawn::ScriptFrame`: `+8` the program, `+0x10`/`+0x18` the context's stack addresses
+  `[ctx + 0x28]`/`[ctx + 0x30]`, `+0x28` -1), checked through the game's own lookup first, and
+  its old top back right after. The rest of those natives' code (six calls deep) reads only the
+  context's thread (`[ctx + 8]`).
 - The task is held with the engine's strong-handle helpers: pin `+0x381A110 (holder, task)`,
-  release `+0x205D410 (holder)`. The held task is found each frame through block `+0x1470` →
-  slots `[+0x1610]`, stride `[+0x161C]`, slot `(handle >> 4) & 0xFFFFFF`, low 56 bits. Status
-  byte `+0x12`: 3 running, 5 done; error at `+0x20`; the entity's two cells at `+0x28`.
-  A task is released only once done (an early release corrupts the heap); one not done after 300
-  frames stays held.
+  release `+0x205D410 (holder)`. The pin selects the strong-handle table of handle mode 2
+  (`+0x644B10` with mode 2 puts `[+0xABC3B80 + 0xA0 + 2 * 8]` in the thread block's `+0x1470`
+  for the pin only), so the held task is found each frame through that global (`+0xABC3C30`),
+  whichever thread polls: slots `[+0x1610]`, stride `[+0x161C]`, slot
+  `(handle >> 4) & 0xFFFFFF`, low 56 bits. Status byte `+0x12`: 3 running, 5 done; error at
+  `+0x20`; the entity's two cells at `+0x28`. A task is released only once done (an early
+  release corrupts the heap); one not done after 300 frames stays held.
 
 Every read goes through the runtime's checked read and every call into the engine through the
 fault guard, so a wrong guess fails the creation, not the game. ROME VI has not run this in the
 game yet: the script program the framework's thread runs must have the create task types among
 its records, which vicehook's scripts did. If it does not, stand-ins are not made and the log
-says `this script program has no create task type`.
+says `this script program has no create task type`. A fault inside the create native itself
+(were the frame not enough) ends the game, as any native's fault does, naming the native.
 
 Stand-ins are deleted with `DELETE_ENTITY`, which takes the entity by address: the DLL passes it
 the address of its own 16 bytes holding the entity (`natives.rs`, `Game::delete`). The one

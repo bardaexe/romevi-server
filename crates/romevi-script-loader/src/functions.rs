@@ -1,5 +1,6 @@
 //! In-game functions in this game: the server's `fn.*` packets, run by the trusted local Lua
-//! runtime on the game's main thread, whatever else the server runs. The runtime is loaded with
+//! runtime in the game's script tick (one runtime for the game, whichever thread ticks),
+//! whatever else the server runs. The runtime is loaded with
 //! the first packet; a game that cannot load it fails each run at once, so the server's script
 //! is told.
 use crate::{Callback, Error, NativeBridge, Output, Plugin};
@@ -43,6 +44,15 @@ pub struct Functions {
 }
 
 impl Functions {
+    /// No runtime yet: it is loaded with the first packet.
+    pub const fn new() -> Self {
+        Self {
+            plugin: None,
+            refused: None,
+            started: None,
+        }
+    }
+
     /// One frame: hand over what the server sent and what the pages called, then run.
     pub fn turn(
         &mut self,
@@ -129,3 +139,10 @@ impl Functions {
         self.started = None;
     }
 }
+
+// The runtime is kept for the whole game and used by whichever of the game's threads ticks:
+// it must be able to move between them.
+const _: () = {
+    const fn sendable<T: Send>() {}
+    sendable::<Functions>();
+};

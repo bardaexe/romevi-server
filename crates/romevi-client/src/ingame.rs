@@ -1,5 +1,6 @@
-//! In-game functions: the server's `fn.*` packets, carried from the session thread to the game's
-//! main thread, where the Lua runtime runs them once a frame (`tick`), and their answers back.
+//! In-game functions: the server's `fn.*` packets, carried from the session thread to the
+//! framework's tick, where the Lua runtime runs them once a frame (`crate::scripts::tick`), and
+//! their answers back.
 //! Also the pages' calls that code in this game took (`Nui.OnCallback` in an in-game function),
 //! and the keys in-game functions read.
 //!

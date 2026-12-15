@@ -18,6 +18,24 @@
 //! and every call into the engine through [`crate::guard`], so a wrong guess fails the creation
 //! instead of the game.
 //!
+//! **Which program.** The game finds "the calling script program" through the worker thread's
+//! script context (`[block + 0x1478]`, the context the scope put there), whose method at
+//! `+0x20` (`+0x3DD2E0`) walks the context's stack of script frames down from `[ctx + 0x48]` to
+//! the first live one (`[frame + 0x18]` not 0) and gives its program (`[frame + 8]`). The
+//! create and give natives call it themselves to turn the token into a task type (`+0x192D3C0`,
+//! `+0x4BEC380`). A scope the framework enters runs no script code: the context's stack is empty
+//! there (read in the dump: `[ctx + 0x48]` is the stack's base less one frame, and below it lies
+//! whatever memory comes before), so the walk finds no program, or a stale one, and faults or
+//! answers nonsense. Vicehook's calls ran inside a script's own native call, where a frame was
+//! live. So here the program is the framework's own script thread's ([`script::field::PROGRAM`],
+//! the same for whichever OS thread ticks), and for the length of the native call the context
+//! is given one frame of that program ([`ScriptFrame`]) and its old top back afterwards.
+//!
+//! **Which handle table.** A pinned task is held in the strong-handle table of handle mode 2:
+//! the pin helper selects it (`+0x644B10` with mode 2 puts `[+0xABC3B80 + 0xA0 + 2 * 8]` in the
+//! thread's block at `+0x1470` for the length of the pin), so a task is read back through that
+//! table ([`HANDLES`]), not through whatever the polling thread's block holds then.
+//!
 //! None of this was tried in the game by ROME VI yet: see `docs/framework/README.md`.
 
 use std::ffi::c_void;
@@ -48,16 +66,25 @@ const GIVE_USUAL_QUANTITY: u32 = 2;
 pub const MAX_FRAMES: u32 = 300;
 /// The task's status byte when it is done.
 const DONE: u64 = 5;
-/// TLS slots searched for the game's block.
-const SLOTS: u64 = 128;
-/// The game's script context in its TLS block, and the strong-handle table's context.
+/// The worker thread's script context in the game's thread block ([`crate::lock::block`]).
 const BLOCK_SCRIPT: u64 = 0x1478;
-const BLOCK_HANDLES: u64 = 0x1470;
+/// In a script context: the thread it is bound to, and the top of its stack of script frames.
+const CONTEXT_THREAD: u64 = 0x08;
+const CONTEXT_TOP: u64 = 0x48;
+/// In a script context: the two stack addresses a frame keeps (read from a context's first
+/// frame in the dump).
+const CONTEXT_STACK: [u64; 2] = [0x28, 0x30];
+/// The context's method that gives the calling program, from its vtable.
+const PROGRAM_OF: u64 = 0x20;
+/// The global that holds the strong-handle table of handle mode 2, the one the pin helper uses.
+const HANDLES: u64 = 0xABC_3B80 + 0xA0 + 2 * 8;
 
 /// Why a creation failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Failed {
-    #[error("the game's script program could not be found on this thread")]
+    #[error(
+        "the framework's script program could not be found, or the game did not take it as the calling program"
+    )]
     NoProgram,
     #[error("this script program has no create task type")]
     NoTaskType,
@@ -135,65 +162,125 @@ fn in_image(image: &Image, address: u64) -> bool {
     address >= image.base && address < image.base + image.size
 }
 
-/// This thread's TLS array (`gs:[0x58]`).
-#[cfg(all(windows, target_arch = "x86_64"))]
-fn tls_array() -> u64 {
-    let array: u64;
-    // SAFETY: reads this thread's TEB field; no memory is written.
-    unsafe {
-        std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags));
+/// A script frame as the game's context keeps them, 0x38 bytes: `+8` the program it runs, `+0x10`
+/// and `+0x18` stack addresses (`+0x18` not 0 marks a live frame), `+0x28` -1. Given to the
+/// framework's scope for the length of a create or give native, so the game's own lookup of the
+/// calling program ([`PROGRAM_OF`]) finds the framework's program.
+#[repr(C, align(16))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScriptFrame(pub [u64; 7]);
+
+impl ScriptFrame {
+    /// A live frame of `program`, with the context's two stack addresses (`stack`); a 0 among
+    /// them is made 1, so the frame still reads as live.
+    pub fn new(program: u64, stack: [u64; 2]) -> Self {
+        let live = |value: u64| value.max(1);
+        Self([
+            0,
+            program,
+            live(stack[0]),
+            live(stack[1]),
+            live(stack[1]),
+            u64::MAX,
+            0,
+        ])
     }
-    array
 }
 
-#[cfg(not(all(windows, target_arch = "x86_64")))]
-fn tls_array() -> u64 {
-    0
+/// What the game's lookup (`+0x3DD2E0`) answers for a context whose top frame is at `top`:
+/// down from `top`, the first frame whose `+0x18` is not 0, and its program. `read` reads a
+/// u64; none when the walk leaves readable memory, or after `limit` frames.
+pub fn walk(top: u64, limit: usize, read: impl Fn(u64) -> Option<u64>) -> Option<u64> {
+    let mut frame = top;
+    for _ in 0..limit {
+        if read(frame.checked_add(0x18)?)? != 0 {
+            return read(frame.checked_add(8)?);
+        }
+        frame = frame.checked_sub(0x38)?;
+    }
+    None
 }
 
-/// The game's TLS block and the script program its context runs, through `slot`.
-///
-/// # Safety
-/// On the game's script thread, inside the framework's script scope.
-unsafe fn program_via(image: &Image, slot: u64) -> Option<(u64, u64)> {
-    let block = image.read_u64(tls_array().checked_add(slot * 8)?)?;
-    let context = image.read_u64(block.checked_add(BLOCK_SCRIPT)?)?;
-    let table = image.read_u64(context)?;
-    let program_of = image.read_u64(table.checked_add(0x20)?)?;
-    if !in_image(image, table) || !in_image(image, program_of) {
-        return None;
-    }
-    // SAFETY: a method of the game's script context (its table and the method are in the
-    // game's code), with the context as `this`; guarded.
-    let program = unsafe { call(program_of, context, 0) }?;
+/// The program `thread` runs, if it is one whose task types can be found.
+fn program_of(image: &Image, thread: u64) -> Option<u64> {
+    let program = image.read_u64(thread.checked_add(crate::script::field::PROGRAM as u64)?)?;
     let count = image.read_u32(program.checked_add(0x144)?)?;
     let ranges = image.read_u64(program.checked_add(0x148)?)?;
-    (count > 0 && image.read::<24>(ranges).is_some()).then_some((block, program))
+    (count > 0 && image.read::<24>(ranges).is_some()).then_some(program)
 }
 
-/// Where the game's block is found, once known.
-static SLOT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
-
-/// The game's TLS block and current script program.
+/// Write `value` at `address`, guarded.
 ///
 /// # Safety
-/// On the game's script thread, inside the framework's script scope.
-unsafe fn program(image: &Image) -> Option<(u64, u64)> {
-    use std::sync::atomic::Ordering;
-    let known = SLOT.load(Ordering::Relaxed);
-    if known < SLOTS {
-        // SAFETY: the caller's promise.
-        if let Some(found) = unsafe { program_via(image, known) } {
-            return Some(found);
+/// `address` must be a u64 of the game's that may be written now.
+unsafe fn write(address: u64, value: u64) -> bool {
+    #[repr(C)]
+    struct Write {
+        address: u64,
+        value: u64,
+    }
+    unsafe extern "C" fn store(argument: *mut c_void) {
+        // SAFETY: `argument` is a `Write` on the caller's stack; the address is the caller's
+        // promise, and a fault ends the call through the guard.
+        unsafe {
+            let write = &*argument.cast::<Write>();
+            (write.address as *mut u64).write_volatile(write.value);
         }
     }
-    (0..SLOTS).find_map(|slot| {
-        // SAFETY: as above.
-        let found = unsafe { program_via(image, slot) }?;
-        SLOT.store(slot, Ordering::Relaxed);
-        tracing::debug!("the game's TLS slot is {slot}");
-        Some(found)
-    })
+    let mut write = Write { address, value };
+    // SAFETY: the caller's promise; `write` lives on this frame through the call.
+    unsafe { crate::guard::call(store, (&raw mut write).cast()) }.is_ok()
+}
+
+/// The calling OS thread's script context, if it is bound to `thread` (the scope put it there),
+/// and the address of its lookup of the calling program.
+fn context(image: &Image, thread: u64) -> Option<(u64, u64)> {
+    let block = crate::lock::block(image)?;
+    let context = image.read_u64(block.checked_add(BLOCK_SCRIPT)?)?;
+    if context == 0 || image.read_u64(context.checked_add(CONTEXT_THREAD)?)? != thread {
+        return None;
+    }
+    let table = image.read_u64(context)?;
+    let method = image.read_u64(table.checked_add(PROGRAM_OF)?)?;
+    (in_image(image, table) && in_image(image, method)).then_some((context, method))
+}
+
+/// Run `body` (a create or give native) with the framework's program as the calling program:
+/// the context gets [`ScriptFrame`] of `program` as its top frame, checked through the game's
+/// own lookup, and its old top back afterwards.
+///
+/// # Safety
+/// Inside the framework's script scope of `thread`, on the thread running it.
+unsafe fn as_program<T>(
+    image: &Image,
+    thread: u64,
+    program: u64,
+    body: impl FnOnce() -> Result<T, Failed>,
+) -> Result<T, Failed> {
+    let (context, method) = context(image, thread).ok_or(Failed::NoProgram)?;
+    let top = context + CONTEXT_TOP;
+    let old = image.read_u64(top).ok_or(Failed::NoProgram)?;
+    let stack = CONTEXT_STACK.map(|at| image.read_u64(context + at).unwrap_or(0));
+    let frame = Box::new(ScriptFrame::new(program, stack));
+    // SAFETY: `top` is the context's own field, read just now; it is put back below before
+    // anything else can run on this context (the scope is the framework's until it leaves).
+    if !unsafe { write(top, std::ptr::from_ref(&*frame) as u64) } {
+        return Err(Failed::NoProgram);
+    }
+    // SAFETY: the game's own method of this context, with it as `this`; guarded.
+    let found = unsafe { call(method, context, 0) };
+    let outcome = if found == Some(program) {
+        body()
+    } else {
+        tracing::warn!(
+            "the game's lookup of the calling script program gave {found:#X?}, not the framework's {program:#X}"
+        );
+        Err(Failed::NoProgram)
+    };
+    // SAFETY: as above.
+    unsafe { write(top, old) };
+    drop(frame);
+    outcome
 }
 
 /// The program's token for a task type: its type ranges are 24-byte entries
@@ -430,16 +517,23 @@ impl Creation {
         task_type: u64,
         cells: impl Fn(u32) -> [u64; N],
     ) -> Result<Self, Failed> {
-        // SAFETY: the caller's promise.
-        let (_, program) = unsafe { program(image) }.ok_or(Failed::NoProgram)?;
+        // The framework's own script thread, whose scope this runs in, and its program: the
+        // same whichever of the game's worker threads ticks.
+        let thread = crate::script::scoped().ok_or(Failed::NoProgram)?;
+        let program = program_of(image, thread).ok_or(Failed::NoProgram)?;
         let token = cached_token(image, program, task_type).ok_or(Failed::NoTaskType)?;
         // SAFETY: the caller's promise for the thread and scope; the cells are the native's,
         // none of them an address.
-        let results = unsafe { crate::natives::invoke_cells(image, id, offset, &cells(token)) }
-            .map_err(|refused| match refused {
-                crate::natives::Refused::Absent => Failed::Absent,
-                crate::natives::Refused::Faulted(..) => Failed::Faulted,
-            })?;
+        let results = unsafe {
+            as_program(image, thread, program, || {
+                crate::natives::invoke_cells(image, id, offset, &cells(token)).map_err(|refused| {
+                    match refused {
+                        crate::natives::Refused::Absent => Failed::Absent,
+                        crate::natives::Refused::Faulted(..) => Failed::Faulted,
+                    }
+                })
+            })
+        }?;
         let task = results[0];
         if image.read::<0x40>(task).is_none() {
             return Err(Failed::NoTask);
@@ -459,11 +553,10 @@ impl Creation {
         })
     }
 
-    /// Where the strong handle points now (the runtime moves objects).
-    unsafe fn task(&self, image: &Image) -> Option<u64> {
-        // SAFETY: the caller's promise.
-        let (block, _) = unsafe { program(image) }?;
-        let context = image.read_u64(block + BLOCK_HANDLES)?;
+    /// Where the strong handle points now (the runtime moves objects), through the table the
+    /// pin used ([`HANDLES`]), whichever thread asks.
+    fn task(&self, image: &Image) -> Option<u64> {
+        let context = image.read_u64(image.at(HANDLES))?;
         let slots = image.read_u64(context + 0x1610)?;
         let stride = image.read_u32(context + 0x161C)?;
         let handle = self.holder[0] as u32;
@@ -482,8 +575,7 @@ impl Creation {
             return Progress::Failed(Failed::TimedOut);
         }
         self.frames += 1;
-        // SAFETY: the caller's promise.
-        let task = unsafe { self.task(image) };
+        let task = self.task(image);
         if let Some(bytes) = task.and_then(|task| image.read::<56>(task)) {
             let cell = |i: usize| {
                 u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().unwrap_or_default())
@@ -681,6 +773,34 @@ impl ScriptedAnim {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_game_s_lookup_finds_the_framework_s_program_in_its_frame_and_none_in_an_empty_stack() {
+        // An idle context as the dump shows one: the top is the stack's base less one frame,
+        // and the frames below hold nothing live.
+        let memory: std::collections::BTreeMap<u64, u64> =
+            (0..64u64).map(|cell| (0x1000 + cell * 8, 0)).collect();
+        let read = |address: u64| memory.get(&address).copied();
+        assert_eq!(walk(0x1000 + 4 * 0x38, 16, read), None);
+        // With the framework's frame on top, its program, whatever lies below.
+        let frame = ScriptFrame::new(0x1714_6800_0000, [0x1309_C6E20, 0x1309_C2E20]);
+        let at = 0x8000u64;
+        let read = |address: u64| {
+            let cell = address.checked_sub(at)? / 8;
+            frame.0.get(usize::try_from(cell).ok()?).copied()
+        };
+        assert_eq!(walk(at, 16, read), Some(0x1714_6800_0000));
+        // A stack address of 0 would make the frame look dead: it is made 1.
+        let frame = ScriptFrame::new(7, [0, 0]);
+        assert!(frame.0[3] != 0 && frame.0[1] == 7 && frame.0[5] == u64::MAX);
+        assert_eq!(
+            std::mem::size_of::<ScriptFrame>(),
+            0x38 + 8,
+            "seven cells, 16-aligned"
+        );
+        // The pin helper's table of handle mode 2.
+        assert_eq!(HANDLES, 0xABC_3C30);
+    }
 
     #[test]
     fn cells_are_laid_out_as_the_game_s_own_calls() {
