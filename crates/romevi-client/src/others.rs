@@ -269,6 +269,7 @@ fn own(game: &Game, ped: &Value) {
     game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(true)]);
     game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(false)]);
     game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(true)]);
+    crate::indoors::free(game, ped);
 }
 
 pub(crate) fn vector(v: [f32; 3]) -> Value {
