@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Other players as a game shows them: each view's samples kept on the server's clock, and a
 //! pose for any moment between two of them (interpolation).
 //!

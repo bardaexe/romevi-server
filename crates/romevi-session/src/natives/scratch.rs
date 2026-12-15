@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The memory one native call is given.
 //!
 //! Everything ROME VI makes for a call (its argument and result cells, the strings it hands

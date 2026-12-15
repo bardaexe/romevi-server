@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Which resource a file is in and what its manifest makes of it, read from disk (or from the
 // open editor) and kept until the manifest changes.
 import * as fs from 'fs';

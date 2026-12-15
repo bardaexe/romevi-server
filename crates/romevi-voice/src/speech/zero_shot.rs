@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Optional owner-configured local TTS runner; never executes on a title thread.
 use crate::VoiceError;
 use std::{

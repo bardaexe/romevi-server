@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 # show.py without logging boilerplate.
 import re,sys,subprocess
 out=subprocess.run([sys.executable,'-I','show.py',*sys.argv[1:]],capture_output=True,text=True,encoding='utf-8').stdout

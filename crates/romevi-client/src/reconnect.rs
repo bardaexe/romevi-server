@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Getting back on the server after the connection to it is lost.
 //!
 //! When the session's connection drops, the game does not close at once: for [`WINDOW`] (60 s)

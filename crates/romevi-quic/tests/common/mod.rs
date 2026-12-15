@@ -1,5 +1,7 @@
-#![allow(dead_code)]
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+#![allow(dead_code)]
 use std::{
     net::{SocketAddr, UdpSocket},
     sync::{

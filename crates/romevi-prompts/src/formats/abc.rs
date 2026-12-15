@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Ported from VODKA (by skuza, a fork of larp), `crates/larp-formats/src/abc.rs`,
 //! GPL-3.0-or-later, as ROME VI (`crates/romevi-client/NOTICE.md`). Added here: the branches
 //! and the loose comparison the framework's live icons need.

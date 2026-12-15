@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Deliberately supported server.cfg directives; never executes a shell or Lua.
 use anyhow::{Context, bail};
 use romevi_session::resource;

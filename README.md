@@ -71,4 +71,36 @@ world/economy databases or operator configuration.
 Native shared traffic and complete character appearance/model switching remain
 unfinished on the client. A running server does not imply the complete native gameplay flow is ready.
 
-Licensed GPL-3.0-or-later.
+## License
+
+ROME VI is **source-available**, not open source. Most of this repository is under the ROME VI
+Source-Available License 1.0 (`LICENSES/ROMEVI-1.0.md`): you may read the code, build it, run
+it for development and testing, change it and send changes back, but not redistribute it or
+builds of it. Public servers run the official builds from the ROME VI portal. Resources and
+scripts you write against the scripting API are yours, on any terms you choose.
+
+Some paths are under other licenses, listed in the root `LICENSE`:
+
+- the key-prompt code (`crates/romevi-prompts/` and the files that hook it into the game) is
+  free software under the GNU General Public License 3.0 or later, with the additional terms
+  in `ADDITIONAL-TERMS.md`;
+- the examples, the script API definitions, `crates/romevi-abi/`, `docs/api/` and the editor
+  extension are under the MIT License, so you can copy from them freely;
+- the native table and the native pages are under CC BY 4.0.
+
+Each source file names its license in its first lines. `python scripts/check-licenses.py`
+checks them; CI runs it with `cargo deny check licenses`.
+
+## Credits
+
+ROME VI uses code and data from other projects: VODKA, larp and Darner (the key prompts),
+Sprint Indoors & Hotel Fast Travel, vicehook, the ScriptHook VI NativeDB and the native name
+lists built on it, Servo, GStreamer, Lua and many Rust libraries. `NOTICE.md` credits each of
+them with its license; every program ships with a `THIRD-PARTY-LICENSES` file. Contributions
+are welcome: see `CONTRIBUTING.md`.
+
+## Trademarks
+
+"ROME VI" and "Rage Online Modding Engine VI" and the ROME VI logos are not licensed by any of
+the licenses above. ROME VI is not affiliated with, approved or endorsed by the publisher of
+the game it works with; all game names and marks belong to their owners.

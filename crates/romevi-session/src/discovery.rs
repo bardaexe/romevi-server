@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Public metadata only (`PUBLIC 1`, answered `SERVER 1 <base64 JSON>`). Discovery never sends
 //! a key, ticket or player roster. The server's key is not in it: a key learned from the server
 //! itself proves nothing (the portal vouches for it).

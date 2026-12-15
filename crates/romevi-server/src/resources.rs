@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Private resource service. Lua and SQLite live on a single bounded-tick worker.
 use crate::{Server, Shared};
 use romevi_script::ScriptPlayer;

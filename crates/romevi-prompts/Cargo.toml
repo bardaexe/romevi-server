@@ -4,7 +4,7 @@ description = "The game's key prompts drawn from the player's own keys: the icon
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "GPL-3.0-or-later"
 publish.workspace = true
 
 [dependencies]

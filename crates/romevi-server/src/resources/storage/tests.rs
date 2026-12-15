@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! `Storage` and `Database` as resources use them: real resources started in the test host,
 //! ticked by hand.
 use super::super::host::Host;

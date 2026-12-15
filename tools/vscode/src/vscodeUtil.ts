@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Small bridges between the extension's offsets and findings and VS Code's types.
 import * as vscode from 'vscode';
 import { Finding } from './findings';

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 # Decompile every function of one binary into <out>/funcs.c, with string refs, in address order.
 import sys, os, json
 import idapro

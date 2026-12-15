@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The in-memory network: loss, reordering, duplication and delay, repeatable by seed.
 
 #![cfg(feature = "server")]

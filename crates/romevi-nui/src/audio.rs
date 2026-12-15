@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The pages' sound follows the game's.
 //!
 //! Windows mixes each program's sound in a session of its own, with a volume and a mute (what

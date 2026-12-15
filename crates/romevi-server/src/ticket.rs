@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Sign-in tickets: what the launcher gets from the server after the portal's
 //! join ticket proved who the player is ([`crate::auth`]), and what the game
 //! later shows to join.

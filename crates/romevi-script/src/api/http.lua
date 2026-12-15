@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Http (3.25): requests from the server to the web. Each returns a promise of a response that
 -- never rejects: no answer is a response too (status 0, and why in `error`). The body is kept
 -- whatever the status. The requests themselves are http.rs's, shared with the old

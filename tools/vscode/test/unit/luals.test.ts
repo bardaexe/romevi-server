@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // LuaLS itself on the shipped examples, with the library and plugin: run when LUALS points at a
 // lua-language-server executable (it is not installed by npm).
 import assert from 'node:assert/strict';

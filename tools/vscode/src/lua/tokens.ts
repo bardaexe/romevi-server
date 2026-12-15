@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // A Lua 5.4 tokenizer good enough for the editor: it never throws, and an unfinished string
 // or comment (as while typing) runs to the end of its line or of the text.
 

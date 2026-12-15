@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game's natives, from `crates/romevi-session/data/natives.tsv` as the runtime reads it.
 use crate::model::{Native, NativeParam, Natives, RefusedName};
 use romevi_session::natives;

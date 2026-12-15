@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use romevi_script::manifest::{self, Manifest, ManifestError};
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 use std::{

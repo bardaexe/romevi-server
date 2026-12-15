@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Player (3.1): a player connected to the server.
 --
 -- One object per player id (ids are never reused while the server runs). An object of a player

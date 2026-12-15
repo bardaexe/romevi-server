@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Packets: what the server and a player's game tell each other beyond events.
 //!
 //! A packet is one JSON document of up to [`MAX_PACKET`] bytes on one line, sent as raw bytes

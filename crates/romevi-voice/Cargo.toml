@@ -4,7 +4,7 @@ description = "Bounded proximity voice transport and local companion speech"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+license = "LicenseRef-ROMEVI-1.0"
 publish.workspace = true
 
 [dependencies]

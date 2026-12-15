@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The live icons: small AVM2 classes the framework's icon movie defines, one per icon number
 //! (`romevi_live.Icon<N>`), which the title is given in place of its own icon classes.
 //!

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The push stream: what the server sends a player on its own (resource events, packets for
 //! its pages and its natives), as soon as the server has it, on a stream of its own beside the
 //! request/answer one, on the same connection. Nothing is polled for.

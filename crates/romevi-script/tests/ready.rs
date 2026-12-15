@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! A player the resources are told of before their game is ready for natives and in-game
 //! functions (docs/design/SCRIPT-API.md, 8.3.2, phase 5 part B): what is sent to that game
 //! waits for it, in order, and what waits for an answer gets it once the game is ready. A

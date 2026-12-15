@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // docs/api/romevi-api.json, as the extension reads it. The schema is
 // docs/api/romevi-api.schema.json; only the fields the extension uses are typed here.
 

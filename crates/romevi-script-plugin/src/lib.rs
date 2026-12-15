@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Stable C ABI around the Lua VMs of in-game functions in a player's game. No server
 //! dependency or network access.
 use romevi_script::ingame::Runner;

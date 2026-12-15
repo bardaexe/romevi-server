@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The server's handlers over a byte stream that is not a QUIC stream (`romevi_session::memory`):
 //! every conversation is a stream whose first line says what it is, whatever carries it. The
 //! streams of one [`Link`] are those of one connection.

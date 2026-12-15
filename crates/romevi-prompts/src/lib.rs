@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The key prompts: the framework's copy of the title's icon movie, with a key cap for every
 //! key, the PlayStation symbols and live icons, and what each prompt shows now (the player's
 //! keys for the pad control it names, in the situation the player is in).

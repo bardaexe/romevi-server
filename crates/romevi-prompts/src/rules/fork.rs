@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The vehicle rows for the runtime ROME VI ships: what its `eval_pad`
 //! (`crates/larp-hle/src/modules/gameinput/mnk.rs`) presses each pad control with, in a car, a
 //! boat and an aircraft, with `KeyboardDriving = 1`.

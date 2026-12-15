@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Fights between players, this game's side: what it reports, and the server's orders it
 //! carries out. The server is the referee (`romevi-server` `fights.rs`); this game never decides
 //! damage.

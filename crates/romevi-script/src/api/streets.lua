@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Streets (3.12): the game's own traffic and pedestrians, which each player's game proposes to
 -- share. A model kept out is refused for every game; a proposal is put to Streets.OnProposed
 -- only while a resource has a handler.

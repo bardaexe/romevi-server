@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The transport's numbers: timeouts, windows, buffers and the server's limits.
 
 use std::{path::PathBuf, sync::Arc, time::Duration};

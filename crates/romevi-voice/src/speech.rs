@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Windows English speech in a bounded child process, away from title/audio threads.
 use crate::VoiceError;
 use std::{

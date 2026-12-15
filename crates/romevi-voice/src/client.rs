@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The voice channel: a stream of the game's own connection to the server, attached to its seat
 //! without taking another (`VOICEJOIN <version>`, answered `VOICEJOINED <id>`; the seat is the
 //! connection's).

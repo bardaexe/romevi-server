@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A game pad's controls, as the game's prompts picture them, and the virtual keys this crate
 //! names.
 

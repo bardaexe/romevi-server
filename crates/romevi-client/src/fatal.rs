@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Ending the game on purpose.
 //!
 //! The memory natives are called with is fixed and emptied after every call

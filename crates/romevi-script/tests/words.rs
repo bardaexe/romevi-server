@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The words of everything ROME VI ships (rule 5 of the reference's checks):
 //!
 //! - No tracked file names another platform. The porting material the owner kept is the

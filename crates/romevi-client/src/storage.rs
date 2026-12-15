@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Which save scope the game runs with. The runtime asks before the game loads its saves: a
 //! server's world (32 hex characters, kept in lower case) or none (single player).
 

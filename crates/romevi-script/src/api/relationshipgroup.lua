@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- RelationshipGroup (3.9): how groups of peds feel about each other. Players are in the group
 -- PLAYER. A group is known to the server once a resource made it (Create, or a ped:SetGroup by
 -- name); PLAYER always is.

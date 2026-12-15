@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Reading what a hooked call was given: the damage, the explosion, the fire, the projectile, the
 //! shot. Every read goes through [`Memory`], the runtime's guarded read in the game and a byte
 //! buffer in tests, so a bad pointer gives `None`, never a fault.

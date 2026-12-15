@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // server.cfg (and the other .cfg files of a server's folder): completion of commands, settings
 // and their values, argument hints, hover, and the server's checks as diagnostics.
 import * as fs from 'fs';

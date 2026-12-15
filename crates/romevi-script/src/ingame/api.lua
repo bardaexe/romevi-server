@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 -- The scripting API inside an in-game function (5.2): Native, Thread.Wait, Timer.Now, Key,
 -- Nui, Server.Report and Server.OnMessage, and Resource.Name, beside Json, Hash and the vectors
 -- (their own files, which the server runs too). It runs in each resource's Lua state in a

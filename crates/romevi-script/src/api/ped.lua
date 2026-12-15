@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Ped (3.4): a shared ped the server keeps (its health, armour, weapon and task), an Entity.
 -- Orders are carried out by the game of the player who simulates it. Its helpers are in
 -- entity.lua.

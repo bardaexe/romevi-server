@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Players' state as QUIC datagrams: the `romevi-state` thread takes each datagram from the
 //! endpoint, answers a game's sync ([`Shared::sync`]) and sends the view back in up to nine
 //! parts. The connection is the seat (bound when `JOIN` or `RESUME` succeeded on it); TLS

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 use crate::{Shared, key_matches};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce, aead::Aead};
 use romevi_quic::Close;

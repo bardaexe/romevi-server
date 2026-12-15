@@ -38,3 +38,9 @@ ROME VI is young, and these guides say so where it matters. Much of the shared w
 (vehicles, peds, objects, explosions, the shared streets) is built on the server and in the
 game client but **has not been tried in the game yet**. Pages mark those parts with
 "Not tried in the game yet". Treat them as designed and built, not as proven.
+
+## Licenses
+
+ROME VI's own code is source-available; the parts that come from free software stay under the
+GPL, and the code examples in these docs are under the MIT License, so you can copy them into
+your resources. [Licenses and credits](players/licenses.md) has the details and the credits.

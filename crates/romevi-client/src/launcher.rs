@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game's link to the ROME VI launcher. Online play needs the launcher open: it signs the
 //! player in and holds the server's presence lease. The launcher passes a private pipe and a
 //! secret (`ROMEVI_LAUNCHER_PIPE`, `ROMEVI_LAUNCHER_SECRET`); every line on it is authenticated

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Glyph outlines from the host's fonts, for the key caps' labels, and the character the
 //! player's keyboard layout prints on a punctuation key. It reads outlines through GDI and draws
 //! nothing.

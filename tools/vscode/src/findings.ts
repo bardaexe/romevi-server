@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // A problem found in a file, by offsets, before it becomes a VS Code diagnostic.
 
 export type Severity = 'error' | 'warning' | 'information' | 'hint';

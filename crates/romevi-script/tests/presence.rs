@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Discord presence set by server scripts (presence.rs).
 use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::resource::{self, cache::CachedResource};

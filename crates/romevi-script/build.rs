@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Lists the API's Lua files (`src/api/*.lua`) for the runtime: `class.lua` first, the others in
 //! name order. A new class is a new file there, and nothing else to register.
 use std::{env, fs, path::PathBuf};

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What scripts find where they run: the globals of a server script and of an in-game function,
 //! and the classes the class helper recorded, as the runtime itself installs them. The API
 //! reference (`crates/romevi-api`) is checked against these lists, so a class added without a

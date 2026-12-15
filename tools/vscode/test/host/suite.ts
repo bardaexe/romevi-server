@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: MIT
+
 // Extension-host tests: the extension in a real VS Code, on the folder run.ts makes.
 import assert from 'node:assert/strict';
 import * as path from 'path';

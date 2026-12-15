@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's key prompts: the three points through which the framework hands the title its own
 //! copy of the icon movie and answers the title's lookups of icon classes
 //! (`docs/design/KEY-PROMPTS.md`).

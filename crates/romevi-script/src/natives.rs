@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Game natives from the server: `player.Native.<Domain>.NAME(...)` runs a native in that
 //! player's game, and `player.Native.Await.<Domain>.NAME(...)` waits for what it returned
 //! (`api/natives.lua`). The arguments are checked against the table here, where the script can

@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Server (3.13): its settings, and its tick.
 local api, P = ...
 local type, tonumber, mathtype, tointeger = type, tonumber, math.type, math.tointeger

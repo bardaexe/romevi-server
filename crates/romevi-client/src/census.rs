@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! The game's own population, read from its pools (`romevi_game::pools`): every live vehicle and
 //! ped, with no native called and no game lock taken. The shared streets find their population
 //! here (`crate::streets`).

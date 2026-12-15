@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! What the shared world costs at 8, 32, 64 and 128 players with populated streets: headless games
 //! on loopback TCP, each syncing every 50 ms as the game does, walking, proposing what its
 //! population made in its cells and reporting what it simulates. The population is pedestrians

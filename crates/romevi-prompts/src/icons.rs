@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's icon movie: which icon pictures which pad controls, how the movie is recognised
 //! and read, and how an icon is drawn anew as a key cap with a label.
 //!

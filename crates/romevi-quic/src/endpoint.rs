@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! An endpoint: one UDP socket, one `quinn_proto::Endpoint` with all its connections behind one
 //! mutex, and one std I/O thread (`romevi-quic`) that drives them.
 //!

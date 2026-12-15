@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 ROME VI and the ROME VI contributors.
+-- SPDX-License-Identifier: MIT
+
 -- Object (3.5): a shared object, a prop every game shows in the same place. An Entity; a
 -- Pickup is an Object too. Its helpers are in entity.lua.
 local api = ...

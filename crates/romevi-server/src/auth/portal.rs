@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
 //! Checking the portal's join tickets.
 //!
 //! The launcher is signed in to the ROME VI portal (its own OAuth 2.0 server). To join, it asks
