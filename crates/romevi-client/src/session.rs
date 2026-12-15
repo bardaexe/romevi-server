@@ -435,6 +435,7 @@ impl Session {
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
                     romevi_session::features::clear();
+                    crate::places::clear();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });

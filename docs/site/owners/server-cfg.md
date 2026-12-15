@@ -216,12 +216,18 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
-**Not yet active.** The switches are read and sent to every game today, but no place opens yet.
-A kind of place opens in a later update, once everything bought there goes through your server
-and every other player sees it: what a player wears, the weapons they carry, how their car
-looks. The map switches come first. Until then every place stays as it is in the game today,
-whatever its switch says. `real_estate` stays off by default even then: buying a home needs the
-server to keep who owns which house, which is a feature of its own.
+**The map works today.** With `map_revealed on` each player's radar and pause map have no fog
+once they are in the world; turned off, the fog comes back within a few seconds. With
+`map_idle_entry off` the game's "Explore Leonida" entry, which the game shows when it has nothing
+else on offer, is not on the map. Each game checks the game's own code first and changes nothing
+it does not recognise: its log (`framework.log`) says so in a `map:` line.
+
+**The places are not yet active.** Their switches are read and sent to every game today, but no
+place opens yet. A kind of place opens in a later update, once everything bought there goes
+through your server and every other player sees it: what a player wears, the weapons they
+carry, how their car looks. Until then every place stays as it is in the game today, whatever its
+switch says. `real_estate` stays off by default even then: buying a home needs the server to
+keep who owns which house, which is a feature of its own.
 
 ## Money
 

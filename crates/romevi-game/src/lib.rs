@@ -10,6 +10,7 @@ pub mod guard;
 pub mod hooks;
 pub mod image;
 pub mod lock;
+pub mod map;
 pub mod memory;
 pub mod natives;
 pub mod player;
