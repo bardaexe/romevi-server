@@ -148,6 +148,8 @@ fn attach(host: &HostV1) -> Result<(), String> {
             "free roam: script starts are not refused on this build (the runtime answered {code}); a script that starts in free roam is asked to leave instead"
         ),
     }
+    // The key prompts show the player's own keys, unless the switch is off.
+    crate::prompts::install(image);
     // The game hooks only when the switch says so; without them the game runs unpatched.
     if std::env::var(settings::GAME_HOOKS).as_deref() == Ok("1") {
         crate::hits::install(image);

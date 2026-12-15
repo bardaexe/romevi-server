@@ -22,6 +22,7 @@ mod others;
 mod pages;
 mod peds;
 mod profile_prompt;
+mod prompts;
 mod reconnect;
 mod scripts;
 pub mod session;
