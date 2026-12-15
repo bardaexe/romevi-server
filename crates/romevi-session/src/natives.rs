@@ -1591,8 +1591,9 @@ mod tests {
             .count();
         // 17 model keys from the sources, and 9 traced (docs/design/NATIVES-TRACED.md): six
         // natives take a door's 64-bit handle, three a model key. Four outfit natives take a
-        // 64-bit item (`tools/natives/generate.py`'s corrections).
-        assert_eq!(keyed, 30);
+        // 64-bit item, three an outfit request's first 8 bytes (`tools/natives/generate.py`'s
+        // corrections).
+        assert_eq!(keyed, 33);
         // GET_ENTITY_MODEL gives a key back whole, for the next native.
         let get = table.find("GET_ENTITY_MODEL").unwrap();
         let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -1831,6 +1832,45 @@ mod tests {
                 let call = marshal(native, &wire, &mut scratch).unwrap();
                 assert_eq!(call.cells()[1], item, "{name}");
             }
+        }
+        // An outfit request: 12 bytes by value, given back as two numbers and passed on as
+        // two cells, never an address.
+        let appearance = table.find("_GET_APPEARANCE_OF_OUTFIT_COLLECTION").unwrap();
+        assert_eq!(
+            (appearance.result, appearance.result_cells),
+            (Some(Kind::Hash64), 2)
+        );
+        let mut call = marshal(appearance, &[json!(3)], &mut scratch).unwrap();
+        let request = 0x8123_4567_89AB_CDEF_u64;
+        let mut cells = [0; RESULT_CELLS];
+        cells[..2].copy_from_slice(&[request, 0x55]);
+        let given = results_of(&mut call, cells);
+        drop(call);
+        assert_eq!(given, [json!(request as i64), json!(0x55)]);
+        // The argument's place, and its cell's (after a ped's two cells).
+        for (name, at, cell) in [
+            ("_HAS_OUTFIT_REQUEST_LOADED", 0, 0),
+            ("_RELEASE_OUTFIT_REQUEST", 0, 0),
+            ("_APPLY_INVENTORY_ITEM_TO_PED", 1, 2),
+        ] {
+            let native = table.find(name).unwrap();
+            let mut args: Vec<Value> = native
+                .parameters
+                .iter()
+                .map(|p| {
+                    if p.kind == Kind::Guid {
+                        Value::Null
+                    } else {
+                        json!(0)
+                    }
+                })
+                .collect();
+            args[at] = given[0].clone();
+            args[at + 1] = given[1].clone();
+            let wire = prepare_exact(native, &args).unwrap();
+            let call = marshal(native, &wire, &mut scratch).unwrap();
+            assert_eq!(call.cells()[cell..cell + 2], [request, 0x55], "{name}");
+            assert!(call.numbers().all(|(index, _)| index != at), "{name}");
         }
         // Not callable: its second argument is a script array.
         let conflicts = table
@@ -2099,10 +2139,17 @@ mod tests {
                     continue;
                 }
                 assert!(
-                    // An outfit's item, outfit and the overrides' pairs: numbers only.
+                    // An outfit's item, outfit, request and the overrides' pairs: numbers only.
                     matches!(
                         parameter.name,
-                        "modelKey" | "door" | "iplKey" | "item" | "outfit" | "any3" | "any4"
+                        "modelKey"
+                            | "door"
+                            | "iplKey"
+                            | "item"
+                            | "outfit"
+                            | "request"
+                            | "any3"
+                            | "any4"
                     ),
                     "{}: `{}` is a 64-bit key of another kind: say whether it takes a name",
                     native.name,

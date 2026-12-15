@@ -228,6 +228,14 @@ errors you may see:
   is one number: the item's key in the low 32 bits and its state in the high 32. Most garments
   take the state `base`, `0x44E21C90`; with state 0 the game finds no such item. Build it with
   integer operators, which keep every bit: `(0x44E21C90 << 32) | key`.
+- **An outfit request is two numbers.**
+  [`_GET_APPEARANCE_OF_OUTFIT_COLLECTION`](ref:native/_GET_APPEARANCE_OF_OUTFIT_COLLECTION) gives
+  back a request as two values: `request` (64 bits) and `requestPart` (32 bits). Pass both, in that
+  order, to [`_HAS_OUTFIT_REQUEST_LOADED`](ref:native/_HAS_OUTFIT_REQUEST_LOADED),
+  [`_APPLY_INVENTORY_ITEM_TO_PED`](ref:native/_APPLY_INVENTORY_ITEM_TO_PED) (after the ped) and
+  [`_RELEASE_OUTFIT_REQUEST`](ref:native/_RELEASE_OUTFIT_REQUEST), unchanged:
+  `local request, part = Native.Misc._GET_APPEARANCE_OF_OUTFIT_COLLECTION(collection)`, then
+  `Native.Misc._HAS_OUTFIT_REQUEST_LOADED(request, part)`.
 - **A number that points into memory in use is refused**, with an error naming the native, the
   parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
   number cannot be aimed at memory.
