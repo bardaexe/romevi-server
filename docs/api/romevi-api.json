@@ -26,8 +26,8 @@
     "aces": 31,
     "classes": 36,
     "commands": 36,
-    "convars": 13,
-    "events": 40,
+    "convars": 40,
+    "events": 41,
     "globals": 2,
     "manifest": 8,
     "members": 301,
@@ -35,7 +35,7 @@
     "page": 3,
     "principals": 7,
     "reasons": 9,
-    "settings": 36,
+    "settings": 63,
     "shapes": 21
   },
   "classes": [
@@ -12855,6 +12855,66 @@
       "defined_in": "crates/romevi-server/src/events.api.toml"
     },
     {
+      "id": "ref:event/romevi:features",
+      "name": "romevi:features",
+      "audience": "game",
+      "summary": "What exists in every game (the map, each kind of place, the game's activities and street events), as the owner set it in server.cfg: sent beside `romevi:world`, and again within a few seconds of a change.",
+      "description": "A game that does not know a place name ignores it; a place the message does not name is off. Without this message a game changes nothing.",
+      "source": "",
+      "args": [],
+      "fields": [
+        {
+          "name": "schema",
+          "type": "integer",
+          "optional": false,
+          "doc": "1."
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "optional": false,
+          "doc": "When it was made; a game keeps the newest."
+        },
+        {
+          "name": "mapRevealed",
+          "type": "boolean",
+          "optional": false,
+          "doc": "`map_revealed`."
+        },
+        {
+          "name": "mapIdleEntry",
+          "type": "boolean",
+          "optional": false,
+          "doc": "`map_idle_entry`."
+        },
+        {
+          "name": "places",
+          "type": "table",
+          "optional": false,
+          "doc": "Each place setting's name (`gun_shops`, `atms`...) and whether it is on."
+        },
+        {
+          "name": "activities",
+          "type": "boolean",
+          "optional": false,
+          "doc": "`activities`."
+        },
+        {
+          "name": "worldEvents",
+          "type": "boolean",
+          "optional": false,
+          "doc": "`world_events`."
+        }
+      ],
+      "since": null,
+      "see": [
+        "ref:setting/map_revealed",
+        "ref:setting/map_idle_entry",
+        "ref:setting/gun_shops"
+      ],
+      "defined_in": "crates/romevi-server/src/events.api.toml"
+    },
+    {
       "id": "ref:event/romevi:fire",
       "name": "romevi:fire",
       "audience": "resources",
@@ -14953,6 +15013,159 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/activities",
+      "name": "activities",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set activities \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/atms",
+      "name": "atms",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set atms \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/banks",
+      "name": "banks",
+      "summary": "Bank branches in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set banks \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/barbers",
+      "name": "barbers",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set barbers \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/bars",
+      "name": "bars",
+      "summary": "Bars in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set bars \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/car_washes",
+      "name": "car_washes",
+      "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set car_washes \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/clothing_shops",
+      "name": "clothing_shops",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set clothing_shops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/clubs",
+      "name": "clubs",
+      "summary": "Nightclubs and strip clubs, as places to go (not the clubs' missions) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set clubs \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/convenience_stores",
+      "name": "convenience_stores",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set convenience_stores \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/directory_endpoint",
       "name": "directory_endpoint",
       "summary": "Skipped with a note: advertising to another server list was removed; the portal runs the server list.",
@@ -15004,6 +15217,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/garages",
+      "name": "garages",
+      "summary": "Garages in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set garages \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/gas_stations",
+      "name": "gas_stations",
+      "summary": "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set gas_stations \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/gun_shops",
+      "name": "gun_shops",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set gun_shops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
@@ -15021,6 +15285,23 @@
       "convar": true,
       "status": "active",
       "example": "set hit_rewind_ms \"200\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/jewelry_stores",
+      "name": "jewelry_stores",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set jewelry_stores \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -15059,6 +15340,57 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/liquor_stores",
+      "name": "liquor_stores",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set liquor_stores \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/map_idle_entry",
+      "name": "map_idle_entry",
+      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set map_idle_entry \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/map_revealed",
+      "name": "map_revealed",
+      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set map_revealed \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/master_directory",
       "name": "master_directory",
       "summary": "Skipped with a note: the central host's server list was removed; the portal runs the server list.",
@@ -15072,6 +15404,116 @@
       "convar": false,
       "status": "ignored",
       "example": "set master_directory \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/mod_shops",
+      "name": "mod_shops",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set mod_shops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_from_game",
+      "name": "money_from_game",
+      "summary": "Whether money the game itself hands out counts: loot, pawn shop sales, robberies. Not yet active.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_from_game \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_start_bank",
+      "name": "money_start_bank",
+      "summary": "The bank balance a player starts with the first time they join this server. Not yet active.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_start_bank \"5000\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/money_start_cash",
+      "name": "money_start_cash",
+      "summary": "Cash a player starts with the first time they join this server. Not yet active: money arrives in a later update.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 2147483647",
+      "range": {
+        "min": 0.0,
+        "max": 2147483647.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set money_start_cash \"500\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pawn_shops",
+      "name": "pawn_shops",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pawn_shops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/pay_and_spray",
+      "name": "pay_and_spray",
+      "summary": "Pay 'n' Spray (respray and repair) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set pay_and_spray \"off\"",
       "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -15178,6 +15620,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/real_estate",
+      "name": "real_estate",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set real_estate \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/require_launcher",
       "name": "require_launcher",
       "summary": "No longer a setting: the server stops at start if server.cfg has it.",
@@ -15254,6 +15713,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/restaurants",
+      "name": "restaurants",
+      "summary": "Restaurants and food trucks in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set restaurants \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/routing_bucket_idle_seconds",
       "name": "routing_bucket_idle_seconds",
       "summary": "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets.",
@@ -15275,6 +15751,23 @@
         "ref:method/Bucket:Close",
         "ref:hook/Bucket.OnClosed"
       ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/safehouses",
+      "name": "safehouses",
+      "summary": "Safehouses in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set safehouses \"off\"",
+      "see": [],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -15481,6 +15974,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/tattoo_shops",
+      "name": "tattoo_shops",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set tattoo_shops \"off\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/telemetry",
       "name": "telemetry",
       "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
@@ -15572,6 +16082,23 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/world_events",
+      "name": "world_events",
+      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
+      "description": "",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "off",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_events \"on\"",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_population",
       "name": "world_population",
       "summary": "Skipped with a note: the shared world's population file was removed (protocol 12).",
@@ -15608,12 +16135,188 @@
   ],
   "convars": [
     {
+      "id": "ref:convar/activities",
+      "name": "activities",
+      "summary": "The game's activities (gym, golf, races, shooting range and the like) in every player's game. Off by default. Not yet active.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/activities"
+    },
+    {
+      "id": "ref:convar/atms",
+      "name": "atms",
+      "summary": "Cash machines in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/atms"
+    },
+    {
+      "id": "ref:convar/banks",
+      "name": "banks",
+      "summary": "Bank branches in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/banks"
+    },
+    {
+      "id": "ref:convar/barbers",
+      "name": "barbers",
+      "summary": "Barbers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/barbers"
+    },
+    {
+      "id": "ref:convar/bars",
+      "name": "bars",
+      "summary": "Bars in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/bars"
+    },
+    {
+      "id": "ref:convar/car_washes",
+      "name": "car_washes",
+      "summary": "Car washes in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/car_washes"
+    },
+    {
+      "id": "ref:convar/clothing_shops",
+      "name": "clothing_shops",
+      "summary": "Clothing stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/clothing_shops"
+    },
+    {
+      "id": "ref:convar/clubs",
+      "name": "clubs",
+      "summary": "Nightclubs and strip clubs, as places to go (not the clubs' missions) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/clubs"
+    },
+    {
+      "id": "ref:convar/convenience_stores",
+      "name": "convenience_stores",
+      "summary": "Convenience stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/convenience_stores"
+    },
+    {
+      "id": "ref:convar/garages",
+      "name": "garages",
+      "summary": "Garages in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/garages"
+    },
+    {
+      "id": "ref:convar/gas_stations",
+      "name": "gas_stations",
+      "summary": "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/gas_stations"
+    },
+    {
+      "id": "ref:convar/gun_shops",
+      "name": "gun_shops",
+      "summary": "Gun shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/gun_shops"
+    },
+    {
       "id": "ref:convar/hit_rewind_ms",
       "name": "hit_rewind_ms",
       "summary": "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that.",
       "type": "whole",
       "default": "200",
       "setting": "ref:setting/hit_rewind_ms"
+    },
+    {
+      "id": "ref:convar/jewelry_stores",
+      "name": "jewelry_stores",
+      "summary": "Jewellers in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/jewelry_stores"
+    },
+    {
+      "id": "ref:convar/liquor_stores",
+      "name": "liquor_stores",
+      "summary": "Liquor stores in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/liquor_stores"
+    },
+    {
+      "id": "ref:convar/map_idle_entry",
+      "name": "map_idle_entry",
+      "summary": "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/map_idle_entry"
+    },
+    {
+      "id": "ref:convar/map_revealed",
+      "name": "map_revealed",
+      "summary": "The whole map uncovered in every player's game: no fog on the radar or the pause map.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/map_revealed"
+    },
+    {
+      "id": "ref:convar/mod_shops",
+      "name": "mod_shops",
+      "summary": "Car and bike mod shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/mod_shops"
+    },
+    {
+      "id": "ref:convar/money_from_game",
+      "name": "money_from_game",
+      "summary": "Whether money the game itself hands out counts: loot, pawn shop sales, robberies. Not yet active.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/money_from_game"
+    },
+    {
+      "id": "ref:convar/money_start_bank",
+      "name": "money_start_bank",
+      "summary": "The bank balance a player starts with the first time they join this server. Not yet active.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/money_start_bank"
+    },
+    {
+      "id": "ref:convar/money_start_cash",
+      "name": "money_start_cash",
+      "summary": "Cash a player starts with the first time they join this server. Not yet active: money arrives in a later update.",
+      "type": "whole",
+      "default": "0",
+      "setting": "ref:setting/money_start_cash"
+    },
+    {
+      "id": "ref:convar/pawn_shops",
+      "name": "pawn_shops",
+      "summary": "Pawn shops in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pawn_shops"
+    },
+    {
+      "id": "ref:convar/pay_and_spray",
+      "name": "pay_and_spray",
+      "summary": "Pay 'n' Spray (respray and repair) in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/pay_and_spray"
     },
     {
       "id": "ref:convar/ped_dead_remove_seconds",
@@ -15640,6 +16343,14 @@
       "setting": "ref:setting/population_traffic"
     },
     {
+      "id": "ref:convar/real_estate",
+      "name": "real_estate",
+      "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Not yet active.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/real_estate"
+    },
+    {
       "id": "ref:convar/resource_entity_limit",
       "name": "resource_entity_limit",
       "summary": "How many vehicles, peds and objects one resource may have at once.",
@@ -15656,12 +16367,28 @@
       "setting": "ref:setting/resource_ped_limit"
     },
     {
+      "id": "ref:convar/restaurants",
+      "name": "restaurants",
+      "summary": "Restaurants and food trucks in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/restaurants"
+    },
+    {
       "id": "ref:convar/routing_bucket_idle_seconds",
       "name": "routing_bucket_idle_seconds",
       "summary": "How long a routing bucket other than 0 that no player is in stays open, in seconds; then it closes as `bucket:Close` closes it (its entities leave the world). 0: only resources close buckets.",
       "type": "whole",
       "default": "300",
       "setting": "ref:setting/routing_bucket_idle_seconds"
+    },
+    {
+      "id": "ref:convar/safehouses",
+      "name": "safehouses",
+      "summary": "Safehouses in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/safehouses"
     },
     {
       "id": "ref:convar/street_cell_peds",
@@ -15696,6 +16423,14 @@
       "setting": "ref:setting/street_player_vehicles"
     },
     {
+      "id": "ref:convar/tattoo_shops",
+      "name": "tattoo_shops",
+      "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/tattoo_shops"
+    },
+    {
       "id": "ref:convar/telemetry",
       "name": "telemetry",
       "summary": "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both.",
@@ -15710,6 +16445,14 @@
       "type": "whole",
       "default": "600",
       "setting": "ref:setting/vehicle_abandon_seconds"
+    },
+    {
+      "id": "ref:convar/world_events",
+      "name": "world_events",
+      "summary": "The game's random street events in every player's game. Off by default. Not yet active.",
+      "type": "switch",
+      "default": "off",
+      "setting": "ref:setting/world_events"
     }
   ],
   "manifest": [
@@ -130673,12 +131416,12 @@
         "hash": "0x8C7E3B143C915291",
         "params": [
           {
-            "name": "i0",
+            "name": "index",
             "type": "int"
           },
           {
-            "name": "any1",
-            "type": "Any"
+            "name": "location",
+            "type": "Hash*"
           }
         ],
         "returns": "BOOL",

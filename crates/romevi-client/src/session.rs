@@ -434,6 +434,7 @@ impl Session {
                     crate::streets::clear();
                     crate::blasts::clear();
                     romevi_session::shared_world::clear();
+                    romevi_session::features::clear();
                     self.set_status(Status::Online {
                         player: connection.player_id.get(),
                     });
@@ -500,6 +501,15 @@ fn turn(
         crate::vehicles::moved();
         crate::streets::moved();
     }
+    // What exists in this game: the map, the places. Kept for the main thread (`places`).
+    let before = romevi_session::features::current();
+    if let Err(error) = romevi_session::features::receive(events) {
+        tracing::warn!("the server's features were not understood: {error}");
+    }
+    crate::places::received(
+        before.as_ref(),
+        romevi_session::features::current().as_ref(),
+    );
     crate::world::orders(events);
     crate::fight::orders(events);
     crate::vehicles::orders(events);

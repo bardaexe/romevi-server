@@ -21,6 +21,7 @@ mod objects;
 mod others;
 mod pages;
 mod peds;
+mod places;
 mod profile_prompt;
 mod reconnect;
 mod scripts;

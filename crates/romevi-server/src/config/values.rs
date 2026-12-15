@@ -126,6 +126,41 @@ pub(crate) const WORLD_SETTINGS: &[(&str, Takes)] = &[
     ("street_cell_vehicles", Takes::Whole(0, 64, "")),
     ("street_player_peds", Takes::Whole(0, 256, "")),
     ("street_player_vehicles", Takes::Whole(0, 256, "")),
+    // The map and the places in every game (`crate::features`).
+    ("map_revealed", Takes::Switch),
+    ("map_idle_entry", Takes::Switch),
+    ("gun_shops", Takes::Switch),
+    ("clothing_shops", Takes::Switch),
+    ("barbers", Takes::Switch),
+    ("tattoo_shops", Takes::Switch),
+    ("pawn_shops", Takes::Switch),
+    ("jewelry_stores", Takes::Switch),
+    ("convenience_stores", Takes::Switch),
+    ("liquor_stores", Takes::Switch),
+    ("restaurants", Takes::Switch),
+    ("bars", Takes::Switch),
+    ("mod_shops", Takes::Switch),
+    ("pay_and_spray", Takes::Switch),
+    ("car_washes", Takes::Switch),
+    ("gas_stations", Takes::Switch),
+    ("clubs", Takes::Switch),
+    ("banks", Takes::Switch),
+    ("atms", Takes::Switch),
+    ("safehouses", Takes::Switch),
+    ("garages", Takes::Switch),
+    ("real_estate", Takes::Switch),
+    ("activities", Takes::Switch),
+    ("world_events", Takes::Switch),
+    // Money: up to the game's own counter.
+    (
+        "money_start_cash",
+        Takes::Whole(0, crate::features::MONEY_LIMIT, ""),
+    ),
+    (
+        "money_start_bank",
+        Takes::Whole(0, crate::features::MONEY_LIMIT, ""),
+    ),
+    ("money_from_game", Takes::Switch),
 ];
 
 /// What shared-world setting `name` takes, if it is one.

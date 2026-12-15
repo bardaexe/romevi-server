@@ -298,6 +298,22 @@ fields = [
 see = ["ref:setting/population_crowd", "ref:setting/world_weather", "ref:method/Player:SetBucket"]
 
 [[event]]
+name = "romevi:features"
+audience = "game"
+summary = "What exists in every game (the map, each kind of place, the game's activities and street events), as the owner set it in server.cfg: sent beside `romevi:world`, and again within a few seconds of a change."
+description = "A game that does not know a place name ignores it; a place the message does not name is off. Without this message a game changes nothing."
+fields = [
+  { name = "schema", type = "integer", doc = "1." },
+  { name = "revision", type = "integer", doc = "When it was made; a game keeps the newest." },
+  { name = "mapRevealed", type = "boolean", doc = "`map_revealed`." },
+  { name = "mapIdleEntry", type = "boolean", doc = "`map_idle_entry`." },
+  { name = "places", type = "table", doc = "Each place setting's name (`gun_shops`, `atms`...) and whether it is on." },
+  { name = "activities", type = "boolean", doc = "`activities`." },
+  { name = "worldEvents", type = "boolean", doc = "`world_events`." },
+]
+see = ["ref:setting/map_revealed", "ref:setting/map_idle_entry", "ref:setting/gun_shops"]
+
+[[event]]
 name = "romevi:teleport"
 audience = "game"
 summary = "To a player's game: a resource moved them (`player:SetPosition`) to `{x, y, z}`."

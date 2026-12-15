@@ -219,7 +219,7 @@ pub fn world_setting_default(name: &str) -> Option<String> {
         "street_cell_vehicles" => crate::streets::DEFAULT_CELL_VEHICLES.to_string(),
         "street_player_peds" => crate::streets::DEFAULT_PLAYER_PEDS.to_string(),
         "street_player_vehicles" => crate::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
-        _ => return None,
+        _ => return crate::features::default_of(name),
     })
 }
 

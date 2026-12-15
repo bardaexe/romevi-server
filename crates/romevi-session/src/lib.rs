@@ -138,9 +138,12 @@ pub const DEFAULT_ADDRESS: &str = "127.0.0.1:46060";
 /// control stream for a stream of their own (`FILES`), sent after the others.
 /// Protocols 12, 13, 14 and 15 never shipped; neither did 16 outside its owner's tests. A game
 /// and a server talk only when both are 17.
+/// Still 17: the push stream carries `romevi:features` beside `romevi:world` ([`features`]); a
+/// game that does not know it ignores it, and one that does applies nothing without it.
 pub const VERSION: &str = "17";
 pub mod datagram;
 pub mod discovery;
+pub mod features;
 pub mod files;
 pub use files::{Files, FilesLink};
 pub mod memory;

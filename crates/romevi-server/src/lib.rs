@@ -44,6 +44,7 @@ mod datagrams;
 pub mod discovery;
 mod driving;
 mod entities;
+mod features;
 mod fights;
 mod launcher;
 mod moderation;
@@ -1052,17 +1053,21 @@ impl Shared {
             // The owner's settings and the player's bucket are read again at least every seat
             // check: a change reaches every game within one, and a bucket's at once (`World`).
             let settings = self.world_settings();
+            let features = self.features();
             let (place, stamp) = self.place_of(id);
             if again
                 || clock.is_none_or(|at| at.elapsed() >= CLOCK_EVERY)
-                || sent != Some((settings, stamp))
+                || sent != Some((settings, features, stamp))
             {
                 if let Some(world) = self.world.get() {
                     let event = world.event_in(settings, &place)?;
-                    wire.write(&format!("EVENTS {}", event.token()?))?;
+                    // What exists in the game (the map, the places) goes with it, as an event
+                    // of its own: a game that does not know it ignores it.
+                    let features = features.event(world::now())?;
+                    wire.write(&format!("EVENTS {} {}", event.token()?, features.token()?))?;
                 }
                 clock = Some(Instant::now());
-                sent = Some((settings, stamp));
+                sent = Some((settings, features, stamp));
                 again = false;
             }
             let next = pushed.recv_timeout(push::SEAT_CHECK_EVERY);
@@ -1096,6 +1101,14 @@ impl Shared {
             .read()
             .map(|convars| world::Settings::from_convars(&convars))
             .unwrap_or_else(|_| world::Settings::from_convars(&Default::default()))
+    }
+
+    /// What exists in every game (the map, the places), from the convars.
+    pub(crate) fn features(&self) -> features::Features {
+        self.convars
+            .read()
+            .map(|convars| features::Features::from_convars(&convars))
+            .unwrap_or_default()
     }
 
     /// `FILES <version>`: the files stream of the seat its connection holds, one at a time: the

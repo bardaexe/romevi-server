@@ -9,6 +9,8 @@ mod tokenize;
 mod values;
 pub(crate) use tokenize::words;
 pub(crate) use values::{Takes, WORLD_SETTINGS, check_world_setting, switch};
+#[cfg(test)]
+pub(crate) use values::world_setting;
 #[derive(Debug, Default)]
 pub struct Settings {
     pub hostname: Option<String>,
@@ -478,6 +480,33 @@ mod tests {
             ("street_cell_vehicles", "6"),
             ("street_player_peds", "40"),
             ("street_player_vehicles", "24"),
+            ("map_revealed", "off"),
+            ("map_idle_entry", "on"),
+            ("gun_shops", "off"),
+            ("clothing_shops", "on"),
+            ("barbers", "off"),
+            ("tattoo_shops", "on"),
+            ("pawn_shops", "off"),
+            ("jewelry_stores", "on"),
+            ("convenience_stores", "off"),
+            ("liquor_stores", "on"),
+            ("restaurants", "off"),
+            ("bars", "on"),
+            ("mod_shops", "off"),
+            ("pay_and_spray", "on"),
+            ("car_washes", "off"),
+            ("gas_stations", "on"),
+            ("clubs", "off"),
+            ("banks", "on"),
+            ("atms", "off"),
+            ("safehouses", "on"),
+            ("garages", "off"),
+            ("real_estate", "on"),
+            ("activities", "off"),
+            ("world_events", "on"),
+            ("money_start_cash", "2147483647"),
+            ("money_start_bank", "500"),
+            ("money_from_game", "off"),
         ];
         assert_eq!(
             good.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
@@ -511,6 +540,10 @@ mod tests {
             ("street_cell_vehicles", "-3"),
             ("street_player_peds", "257"),
             ("street_player_vehicles", ""),
+            ("map_revealed", "sometimes"),
+            ("atms", ""),
+            ("money_start_cash", "2147483648"),
+            ("money_start_bank", "-1"),
         ] {
             std::fs::write(root.join("server.cfg"), format!("set {key} \"{value}\"\n")).unwrap();
             let error = format!(

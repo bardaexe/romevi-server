@@ -61,6 +61,45 @@ set vehicle_abandon_seconds 600
 # resources close them. Bucket 0, where everyone starts, never closes.
 set routing_bucket_idle_seconds 300
 
+# --- Map and places ---------------------------------------------------------------------
+
+# The whole map uncovered (no fog), and whether the game's own "Explore Leonida" entry stays
+# on the map.
+set map_revealed on
+set map_idle_entry off
+
+# Each kind of place, on or off. Not yet active: places open in a later update.
+set gun_shops on
+set clothing_shops on
+set barbers on
+set tattoo_shops on
+set pawn_shops on
+set jewelry_stores on
+set convenience_stores on
+set liquor_stores on
+set restaurants on
+set bars on
+set mod_shops on
+set pay_and_spray on
+set car_washes on
+set gas_stations on
+set clubs on
+set banks on
+set atms on
+set safehouses on
+set garages on
+set real_estate off
+set activities off
+set world_events off
+
+# --- Money ------------------------------------------------------------------------------
+
+# What a player starts with the first time they join (0 to 2147483647), and whether money the
+# game hands out (loot, pawn shop sales, robberies) counts. Not yet active.
+set money_start_cash 0
+set money_start_bank 0
+set money_from_game on
+
 # --- Resources --------------------------------------------------------------------------
 
 # How many vehicles, peds and objects one resource may have at once, and how many of them
