@@ -32,12 +32,6 @@ size = 114
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-api/src/classes/assemble.rs"
-what = "fn assemble"
-size = 253
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-api/src/classes/check.rs"
 what = "fn check_classes"
 size = 141
