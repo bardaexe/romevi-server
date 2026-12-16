@@ -83,6 +83,12 @@ size = 82
 reason = "today"
 
 [[exception]]
+path = "crates/romevi-client/src/game/making.rs"
+what = "fn step"
+size = 95
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-client/src/hits.rs"
 what = "fn tick"
 size = 124
@@ -113,75 +119,9 @@ size = 244
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/objects.rs"
-what = "fn advance"
-size = 213
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "file"
-size = 955
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn advance"
-size = 157
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn follow"
-size = 129
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/others.rs"
-what = "fn step"
-size = 95
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-client/src/pages.rs"
 what = "fn talk"
 size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "file"
-size = 750
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "fn advance"
-size = 253
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/peds.rs"
-what = "fn start"
-size = 91
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "file"
-size = 651
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "fn fog_of_war"
-size = 83
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/places.rs"
-what = "fn holds"
-size = 156
 reason = "today"
 
 [[exception]]
@@ -206,30 +146,6 @@ reason = "today"
 path = "crates/romevi-client/src/session.rs"
 what = "fn turn"
 size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "file"
-size = 1028
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn discover"
-size = 94
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn propose"
-size = 71
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-client/src/streets.rs"
-what = "fn tick"
-size = 135
 reason = "today"
 
 [[exception]]
@@ -263,31 +179,55 @@ size = 95
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "file"
-size = 702
+path = "crates/romevi-client/src/world/others/follow.rs"
+what = "fn follow"
+size = 129
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "fn advance"
-size = 164
+path = "crates/romevi-client/src/world/peds/tasks.rs"
+what = "fn start"
+size = 91
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
-what = "fn carry_out"
-size = 135
+path = "crates/romevi-client/src/world/places/fog.rs"
+what = "fn fog_of_war"
+size = 83
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/vehicles.rs"
+path = "crates/romevi-client/src/world/places/holds.rs"
+what = "fn holds"
+size = 156
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/spawn/environment.rs"
+what = "fn environment"
+size = 86
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/streets/look.rs"
+what = "fn discover"
+size = 94
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/streets/look.rs"
+what = "fn propose"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world/vehicles/seat.rs"
 what = "fn seat"
 size = 96
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/world/spawn.rs"
-what = "fn environment"
-size = 86
+path = "crates/romevi-client/src/world/vehicles/tick.rs"
+what = "fn carry_out"
+size = 135
 reason = "today"

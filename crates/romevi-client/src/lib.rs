@@ -11,26 +11,19 @@ mod fight;
 mod frame;
 mod game;
 mod hits;
-mod indoors;
 mod ingame;
 mod natives;
 mod notice;
 pub mod nui;
-mod objects;
-mod others;
 mod pages;
-mod peds;
-mod places;
 pub mod platform;
 mod profile_prompt;
 mod prompts;
 mod reconnect;
 mod scripts;
 pub mod session;
-mod streets;
 mod telemetry;
 mod ui;
-mod vehicles;
 mod world;
 
 // The public paths of the modules that moved into `platform`.

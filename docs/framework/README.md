@@ -8,7 +8,7 @@ protocol, the Lua runtime and voice. One commit changes both ends, and `cargo te
 
 | Crate | Builds | What it does |
 | --- | --- | --- |
-| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors (`indoors.rs`). |
+| `crates/romevi-client` | `romevi_client.dll`, shipped as `romevi-client.dll` | Attaches to the runtime, talks to the launcher, joins the server, carries out the server's orders (spawns, natives, pages, in-game functions), draws the in-game UI, and lets the player sprint indoors (`world/indoors.rs`). |
 | `crates/romevi-game` | library | What the framework knows about the game: the supported build, its script natives, the framework's script thread, the frame driver, the local player, the hooks on damage, explosions, fires, projectiles and shots. |
 | `crates/romevi-prompts` | library | The key prompts, with no game: the framework's copy of the game's icon movie (a key cap for every key, PlayStation symbols, live icons), the bindings file read as the launcher writes it, and which key each pad button shows in menus, on foot and in vehicles. |
 | `crates/romevi-abi` | library | The runtime's side of the contract: the host table, registers and UI frames, byte for byte. |
@@ -119,7 +119,7 @@ rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
 
 `player:Spawn(position, heading)` and `player:SetPosition(position)` on the server reach the game
 as the events `romevi:spawn` (a place, a heading and a one-time token) and `romevi:teleport`
-(`romevi-client/src/world/spawn.rs`). The frame tick puts the player's ped there with the game's
+(`romevi-client/src/world/spawn/`). The frame tick puts the player's ped there with the game's
 natives; for a spawn the session thread then answers `romevi:spawned` with the token, and only
 then does the server show the player. An order that arrives before the player has a ped waits
 for the next frame.
@@ -142,7 +142,7 @@ view. A view carries the server's clock; the game shows the others 100 ms behind
 interpolated between views and extrapolated at most 250 ms when one is late
 (`romevi-session/src/remote.rs`).
 
-Each player in the view gets a **stand-in** in this game (`romevi-client/src/others.rs`): a ped
+Each player in the view gets a **stand-in** in this game (`romevi-client/src/world/others/`): a ped
 of their model (the story player's when it does not load), made when they come into range and
 deleted when they leave it. The game has no `CREATE_PED`; stand-ins are made through the async
 creation natives the game's own scripts use (`romevi-game/src/entities/spawn/`, the recipe vicehook
@@ -192,7 +192,7 @@ A stand-in looks after itself:
 
 Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
 and which game simulates each; the games simulate and show (`romevi-server/src/world/entities/`,
-`world/vehicles/`, `world/rules/vehicles/`). The DLL's side is `romevi-client/src/vehicles.rs`:
+`world/vehicles/`, `world/rules/vehicles/`). The DLL's side is `romevi-client/src/world/vehicles/`:
 
 - **Copies.** The views list the shared vehicles near the player (250 m in, 275 m out, as for
   players), as entities with a server id (from 1 048 576), a model, a body (position,
@@ -249,14 +249,14 @@ heading only (pitch and roll come from the game's physics).
 
 ## Peds and objects
 
-Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `world/peds/`, `world/objects/`).
+Phase 4 (`romevi-client/src/world/peds/`, `world/objects/`; the server's `world/peds/`, `world/objects/`).
 Resources create shared peds and objects on the server; views carry them like vehicles, with a
 detail part each (a ped's weapon, relationship group, maximum health, flags and task with its
 number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, and a door's hash
 in the door system).
 
 - **Peds.** Every listed ped gets a copy (the game's ped creation, as for stand-ins). A copy
-  this game does not simulate moves as a player's stand-in does (`others::walk`): toward where
+  this game does not simulate moves as a player's stand-in does (`game::motion::walk`): toward where
   the views have it, interpolated, with `TASK_GO_STRAIGHT_TO_COORD` at the gait its speed gives
   (walk below 2.5 m/s, run below 5, sprint above), a new task at most every 250 ms; it is put
   there only when more than 3 m off, dead or frozen. It keeps its task, does not ragdoll, is
@@ -309,7 +309,7 @@ hiding pickups.
 
 ## Shared streets
 
-Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/entities/pools.rs`; the server's
+Phase 5 (`romevi-client/src/world/streets/`, `game/census.rs`; `romevi-game/src/entities/pools.rs`; the server's
 `world/streets/`). The game's own population fills the streets, and the server shares it: two
 players together see one crowd.
 
@@ -501,7 +501,7 @@ change to the batch format.
 
 The server sends `romevi:world` (schema 2, `romevi-session/src/shared_world.rs`) when the push
 stream opens, every minute and when its owner changes a setting. Every frame the DLL
-(`romevi-client/src/world/spawn.rs`):
+(`romevi-client/src/world/spawn/`):
 
 - holds the game's clock and sets it to the server's (which runs 30 times real time);
 - sets the server's weather, when it has one;
@@ -532,11 +532,11 @@ entities dealt with). The server sends the new bucket's cells.
 
 A feature of the DLL itself, on every server, with no key bindings, no settings, no toggles and
 no server setting: servers cannot turn it off. It runs on the game's main thread every frame the
-player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `indoors::tick`
+player is in the server's world (`romevi-client/src/frame/schedule.rs` calls `world::indoors::tick`
 after the stand-ins), with the game's own natives: no memory patch, no hook. It has no server
 part, packet or protocol change. **Launch single-player** starts the plain game with no framework, so it is not there.
 
-**Sprint indoors** (`romevi-client/src/indoors.rs`). The game holds a ped to a walk indoors with
+**Sprint indoors** (`romevi-client/src/world/indoors.rs`, the flags in `game/ped_flags.rs`). The game holds a ped to a walk indoors with
 two ped config flags: `PCF_CanSprintInInterior` (535) is kept on and
 `PCF_EnableShopSpeedRestrictions` (507) off on the local player's ped. Four times a second
 (250 ms) the DLL reads each with `GET_PED_CONFIG_FLAG` and sets it with `SET_PED_CONFIG_FLAG`
@@ -546,7 +546,7 @@ own table of flag names (`ePedScriptConfigFlags`, records of the case-kept joaat
 value and a zero: 535 at image `+0x61F1DB4` with `0x3651C2F2`, 507 at `+0x61F1C64` with
 `0x711A97FB`); a record not as expected leaves that flag alone and is logged once (`sprint
 indoors: the game's flag table is not as expected`). Other players' stand-ins get both flags when
-they are made (`others::own`), so a player who sprints indoors is not held to a walk in this game
+they are made (`world/others/stand_in.rs`, `own`), so a player who sprints indoors is not held to a walk in this game
 and pulled forward every few metres. The gait is already sent with the pose, so others see the
 sprint.
 

@@ -1,0 +1,229 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The orders carried out on the game's main thread, once the game is in free roam in the
+//! server's world.
+
+use romevi_game::image::Image;
+use romevi_game::spawn::{Creation, Progress};
+use serde_json::{Value, json};
+
+use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, WAIT_LOG_EVERY, WAIT_LOGGED};
+
+/// The natives that carry an order out, in order, given the player's ped.
+pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static str, Vec<Value>)> {
+    let place = |position: &[f64; 3]| {
+        (
+            "SET_ENTITY_COORDS",
+            vec![
+                ped.clone(),
+                json!({"x": position[0], "y": position[1], "z": position[2]}),
+                json!(false),
+                json!(false),
+                json!(false),
+                json!(false),
+            ],
+        )
+    };
+    match order {
+        Order::Spawn {
+            position, heading, ..
+        } => vec![
+            // Back to life first, if dead (a respawn); it does nothing to the living.
+            ("RESURRECT_PED", vec![ped.clone()]),
+            place(position),
+            // The game's headings are degrees.
+            (
+                "SET_ENTITY_HEADING",
+                vec![ped.clone(), json!(heading.to_degrees())],
+            ),
+        ],
+        Order::Teleport { position } => vec![place(position)],
+        Order::Armour { amount } => vec![("SET_PED_ARMOUR", vec![ped.clone(), json!(amount)])],
+        // Given by the game's give task ([`give`]); this puts it in hand after.
+        Order::Weapon { weapon } => vec![select(ped, *weapon)],
+    }
+}
+
+/// Put `weapon` in `ped`'s hand.
+pub(super) fn select(ped: &Value, weapon: u32) -> (&'static str, Vec<Value>) {
+    (
+        "SET_CURRENT_PED_WEAPON",
+        vec![
+            ped.clone(),
+            json!(weapon),
+            json!(true),
+            json!(0),
+            json!(false),
+            json!(false),
+            json!(0),
+        ],
+    )
+}
+
+/// A ped as natives give it (a handle's hex digits) as the give task takes it.
+pub(super) fn guid(ped: &Value) -> Option<u128> {
+    u128::from_str_radix(ped.as_str()?, 16).ok()
+}
+
+/// Start giving `weapon` to `ped` (this game's player): this build gives a weapon only by the
+/// game's give task, `VI_GIVE_ITEM_TO_PED_ASYNC` (`romevi_game::spawn`). A give already going is
+/// replaced; one the game refuses is put in hand all the same, in case the player has it.
+///
+/// # Safety
+/// As [`tick`].
+pub(super) unsafe fn give(image: &Image, ped: &Value, weapon: u32) -> Result<(), String> {
+    let started = guid(ped)
+        .ok_or_else(|| "the player's ped is not a handle".to_owned())
+        // SAFETY: the caller's promise; `guid` is this game's player's ped.
+        .and_then(|guid| unsafe { Creation::give(image, guid, weapon) }.map_err(|e| e.to_string()));
+    match started {
+        Ok(task) => {
+            if let Ok(mut giving) = GIVING.lock() {
+                *giving = Some((task, weapon, ped.clone()));
+            }
+            Ok(())
+        }
+        Err(error) => {
+            tracing::info!(
+                "weapon {weapon:08X} not given ({error}); put in hand if the player has it"
+            );
+            let (native, args) = select(ped, weapon);
+            // SAFETY: the caller's promise.
+            unsafe { crate::natives::run(image, native, &args) }.map(|_| ())
+        }
+    }
+}
+
+/// Follow the give going, if any: once the game has given the weapon, put it in hand.
+///
+/// # Safety
+/// As [`tick`].
+pub(super) unsafe fn giving(image: &Image) {
+    let Ok(mut giving) = GIVING.lock() else {
+        return;
+    };
+    let Some((task, weapon, ped)) = giving.as_mut() else {
+        return;
+    };
+    // SAFETY: the caller's promise.
+    match unsafe { task.poll(image) } {
+        Progress::Waiting => return,
+        Progress::Done(_) => tracing::info!("given the weapon the server chose"),
+        Progress::Failed(error) => {
+            tracing::info!(
+                "weapon {weapon:08X} not given ({error}); put in hand if the player has it"
+            );
+        }
+    }
+    let (native, args) = select(ped, *weapon);
+    // SAFETY: the caller's promise.
+    if let Err(error) = unsafe { crate::natives::run(image, native, &args) } {
+        tracing::info!("weapon {weapon:08X} not put in hand: {error}");
+    }
+    *giving = None;
+}
+
+/// Say why an order waits, every few seconds at most.
+pub(super) fn waits(why: &str) {
+    if let Ok(mut logged) = WAIT_LOGGED.lock()
+        && logged.is_none_or(|at| at.elapsed() >= WAIT_LOG_EVERY)
+    {
+        *logged = Some(std::time::Instant::now());
+        tracing::info!("an order of the server waits: {why}");
+    }
+}
+
+/// Orders not carried out yet go back to the front, in their order, before any that came
+/// meanwhile; past [`KEPT`] the oldest go.
+pub(super) fn keep(waiting: impl DoubleEndedIterator<Item = Order>) {
+    if let Ok(mut orders) = ORDERS.lock() {
+        for order in waiting.rev() {
+            orders.push_front(order);
+        }
+        while orders.len() > KEPT {
+            orders.pop_front();
+        }
+    }
+}
+
+/// Carry out what the server ordered. Once per frame, from the features' tick. `in_world`:
+/// the game is in free roam in the server's world. Until then the orders wait: the game's
+/// story would move the player on, and the server would not count the spawn.
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), on the game's main thread.
+pub unsafe fn tick(image: &Image, in_world: bool) {
+    if in_world {
+        // SAFETY: the caller's promise, passed on.
+        unsafe { giving(image) };
+    }
+    let batch: Vec<Order> = match ORDERS.lock() {
+        Ok(mut orders) => orders.drain(..).collect(),
+        Err(_) => return,
+    };
+    if batch.is_empty() {
+        return;
+    }
+    if !in_world {
+        waits("the game is not in free roam in the server's world yet");
+        keep(batch.into_iter());
+        return;
+    }
+    let mut batch = batch.into_iter();
+    while let Some(order) = batch.next() {
+        // SAFETY: the caller's promise, passed on.
+        let done = unsafe { crate::natives::run(image, "PLAYER_PED_ID", &[]) }
+            .and_then(|results| {
+                results
+                    .into_iter()
+                    .next()
+                    .filter(|ped| !ped.is_null())
+                    .ok_or_else(|| "the player has no ped yet".to_owned())
+            })
+            .and_then(|ped| match order {
+                // SAFETY: as above.
+                Order::Weapon { weapon } => unsafe { give(image, &ped, weapon) },
+                _ => {
+                    for (native, args) in steps(&order, &ped) {
+                        // SAFETY: as above.
+                        unsafe { crate::natives::run(image, native, &args) }?;
+                    }
+                    Ok(())
+                }
+            });
+        match (done, order) {
+            (Ok(()), Order::Spawn { token, .. }) => {
+                tracing::info!("placed at the spawn the server chose");
+                decided(crate::telemetry::decision::RESPAWN);
+                if let Ok(mut done) = DONE.lock() {
+                    done.push(token);
+                }
+            }
+            (Ok(()), Order::Teleport { .. }) => decided(crate::telemetry::decision::POSITION_SET),
+            (Ok(()), Order::Weapon { .. } | Order::Armour { .. }) => {}
+            // Not in the world yet: this order and those after it are tried again next frame.
+            (Err(error), order) => {
+                waits(&error);
+                keep(std::iter::once(order).chain(batch));
+                return;
+            }
+        }
+    }
+}
+
+/// Telemetry: the server decided `decision` about this player.
+pub(super) fn decided(decision: u16) {
+    use crate::telemetry::{Entity, Record};
+    let player = crate::frame::session().and_then(|session| match session.status() {
+        crate::session::Status::Online { player } => Some(romevi_session::PlayerId::new(player)),
+        _ => None,
+    });
+    crate::telemetry::record(Record::Decision {
+        decision,
+        entity: player.map_or(Entity::None, Entity::Player),
+        weapon: 0,
+        value: 0.0,
+        code: 0,
+    });
+}

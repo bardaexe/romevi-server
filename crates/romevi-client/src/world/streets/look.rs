@@ -1,0 +1,365 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One census's dealing with the game's population: what is this game's to propose, and what
+//! to delete or sweep away.
+
+use std::collections::BTreeSet;
+use std::time::Instant;
+
+use romevi_game::pools;
+use romevi_session::entity::{Kind, status};
+use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
+use romevi_session::{DRIVER, MAX_SEAT};
+use serde_json::json;
+
+use crate::game::Game;
+use crate::game::local::Reading;
+
+use super::appearance::appearance;
+use super::deletions::delete;
+use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
+use super::tick::{Census, near_making};
+
+/// What is proposed is this near the player (the server takes up to 150 m).
+pub(super) const REACH: f32 = 140.0;
+
+/// One census's dealing with the game's population.
+pub(super) struct Look<'a> {
+    pub(super) game: &'a Game<'a>,
+    pub(super) streets: &'a mut Streets,
+    pub(super) census: &'a Census<'a>,
+    pub(super) known: &'a BTreeSet<u64>,
+    /// Where the framework is making a stand-in or copy: nothing near is dealt with.
+    pub(super) making: &'a [[f32; 3]],
+    /// The ambient population two censuses in a row found.
+    pub(super) agreed: &'a BTreeSet<u32>,
+    pub(super) reading: &'a Reading,
+    pub(super) now: Instant,
+}
+
+/// A car's occupant: its seat, its value and what the census found of it.
+pub(super) struct Occupant {
+    pub(super) seat: i8,
+    pub(super) guid: u128,
+    pub(super) found: pools::Found,
+}
+
+impl Look<'_> {
+    /// Whether `found` is the game's ambient population and still to be dealt with.
+    pub(super) fn untouched(&self, found: &pools::Found) -> bool {
+        pools::ambient(found.population)
+            && self.agreed.contains(&found.handle)
+            && !self.known.contains(&found.address)
+            && !near_making(found.position, self.making)
+            && !self.streets.own.contains_key(&found.handle)
+            && !self.streets.deleting.contains_key(&found.handle)
+            && !self.streets.stuck.contains(&found.handle)
+            && !self
+                .streets
+                .proposed
+                .values()
+                .any(|own| own.handle == found.handle)
+            && !self
+                .streets
+                .accepted
+                .iter()
+                .any(|(_, own)| own.handle == found.handle)
+    }
+
+    /// The census's own, nearest first.
+    pub(super) fn nearest(&self, census: &pools::Census) -> Vec<pools::Found> {
+        let mut found: Vec<pools::Found> = census
+            .found
+            .iter()
+            .filter(|found| self.untouched(found))
+            .copied()
+            .collect();
+        let at = self.reading.position;
+        found.sort_by(|a, b| distance(a.position, at).total_cmp(&distance(b.position, at)));
+        found
+    }
+
+    /// The script value of `found`, and that it is no script's (`IS_ENTITY_A_MISSION_ENTITY`).
+    pub(super) fn value(&self, found: &pools::Found, kind: u8) -> Option<u128> {
+        // SAFETY: from the features' tick, inside the framework's script scope on the game's
+        // main thread; `found` is live (this census found it).
+        let value =
+            unsafe { romevi_game::hooks::entity_value(self.game.image(), found.address, kind) }?;
+        let entity = handle_value(value);
+        let script = self
+            .game
+            .bool("IS_ENTITY_A_MISSION_ENTITY", std::slice::from_ref(&entity))
+            || (kind == pools::PED
+                && self
+                    .game
+                    .bool("IS_PED_A_PLAYER", std::slice::from_ref(&entity)));
+        (!script).then_some(value)
+    }
+
+    /// Everyone in a car, by seat: `None` when someone in it is not the game's ambient
+    /// population (the player, a copy, a script's), and the car is left alone.
+    pub(super) fn occupants(&self, car: u128) -> Option<Vec<Occupant>> {
+        let vehicle = handle_value(car);
+        let passengers = self
+            .game
+            .int(
+                "GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS",
+                std::slice::from_ref(&vehicle),
+            )
+            .unwrap_or(0)
+            .clamp(0, i64::from(MAX_SEAT));
+        let mut occupants = Vec::new();
+        for seat in DRIVER..passengers as i8 {
+            let Some(ped) = self
+                .game
+                .entity("GET_PED_IN_VEHICLE_SEAT", &[vehicle.clone(), json!(seat)])
+                .as_ref()
+                .and_then(guid)
+            else {
+                continue;
+            };
+            // SAFETY: as in `value`.
+            let address = unsafe { romevi_game::hooks::entity_address(self.game.image(), ped) }?;
+            let found = *self.census.peds.at(address)?;
+            if !pools::ambient(found.population)
+                || self.known.contains(&address)
+                || self
+                    .game
+                    .bool("IS_ENTITY_A_MISSION_ENTITY", &[handle_value(ped)])
+                || self.game.bool("IS_PED_A_PLAYER", &[handle_value(ped)])
+            {
+                return None;
+            }
+            occupants.push(Occupant {
+                seat,
+                guid: ped,
+                found,
+            });
+        }
+        Some(occupants)
+    }
+
+    /// Leave one alone for a while: it cannot be proposed.
+    pub(super) fn keep(&mut self, handle: u32) {
+        self.streets.own.insert(handle, self.now);
+    }
+
+    /// Propose what is in this game's cells and near; delete what is in another's.
+    pub(super) fn discover(&mut self) -> Vec<Ambient> {
+        let mut proposals = Vec::new();
+        for car in self.nearest(self.census.vehicles) {
+            if proposals.len() >= MAX_STREET_PROPOSALS {
+                break;
+            }
+            let mine = self
+                .streets
+                .cells
+                .contains(&cell_of(car.position, self.streets.size));
+            if mine && distance(car.position, self.reading.position) > REACH {
+                continue;
+            }
+            let Some(value) = self.value(&car, pools::VEHICLE) else {
+                self.keep(car.handle);
+                continue;
+            };
+            let Some(occupants) = self.occupants(value) else {
+                self.keep(car.handle);
+                continue;
+            };
+            if !mine {
+                // Another game populates it: its copies stand for this.
+                for occupant in &occupants {
+                    delete(
+                        self.game,
+                        self.streets,
+                        occupant.found.handle,
+                        occupant.guid,
+                        self.now,
+                    );
+                }
+                delete(self.game, self.streets, car.handle, value, self.now);
+                continue;
+            }
+            if proposals.len() + 1 + occupants.len() > MAX_STREET_PROPOSALS {
+                continue;
+            }
+            let Some(reference) = self.propose(&mut proposals, Kind::Vehicle, &car, value, None)
+            else {
+                self.keep(car.handle);
+                continue;
+            };
+            for occupant in &occupants {
+                self.propose(
+                    &mut proposals,
+                    Kind::Ped,
+                    &occupant.found,
+                    occupant.guid,
+                    Some((reference, occupant.seat)),
+                );
+            }
+        }
+        for ped in self.nearest(self.census.peds) {
+            if proposals.len() >= MAX_STREET_PROPOSALS {
+                break;
+            }
+            let mine = self
+                .streets
+                .cells
+                .contains(&cell_of(ped.position, self.streets.size));
+            if mine && distance(ped.position, self.reading.position) > REACH {
+                continue;
+            }
+            let Some(value) = self.value(&ped, pools::PED) else {
+                self.keep(ped.handle);
+                continue;
+            };
+            // A pedestrian in a car comes with the car, or not at all.
+            if self.game.bool(
+                "IS_PED_IN_ANY_VEHICLE",
+                &[
+                    handle_value(value),
+                    json!(false),
+                    json!(false),
+                    json!(false),
+                ],
+            ) {
+                self.keep(ped.handle);
+                continue;
+            }
+            if !mine {
+                delete(self.game, self.streets, ped.handle, value, self.now);
+                continue;
+            }
+            if self
+                .propose(&mut proposals, Kind::Ped, &ped, value, None)
+                .is_none()
+            {
+                self.keep(ped.handle);
+            }
+        }
+        proposals
+    }
+
+    /// Propose one: its reference, or none when its state cannot be read.
+    pub(super) fn propose(
+        &mut self,
+        proposals: &mut Vec<Ambient>,
+        kind: Kind,
+        found: &pools::Found,
+        value: u128,
+        seat: Option<(u32, i8)>,
+    ) -> Option<u32> {
+        let game = self.game;
+        let entity = handle_value(value);
+        let one = std::slice::from_ref(&entity);
+        let model = game.int("GET_ENTITY_MODEL", one).unwrap_or(0) as u64;
+        if model == 0 {
+            return None;
+        }
+        let (position, rotation, velocity, engine, body, flags) = match kind {
+            Kind::Vehicle => {
+                let state = crate::world::vehicles::state(game, &entity, 0)?;
+                let mut flags = state.flags;
+                if crate::world::vehicles::parked(game, &entity, flags, state.velocity) {
+                    flags |= status::PARKED;
+                }
+                (
+                    state.position,
+                    state.rotation,
+                    state.velocity,
+                    state.engine,
+                    state.body,
+                    flags,
+                )
+            }
+            _ => (
+                game.vector("GET_ENTITY_COORDS", &[entity.clone(), json!(true)])?,
+                game.vector("GET_ENTITY_ROTATION", &[entity.clone(), json!(2)])
+                    .unwrap_or_default(),
+                game.vector("GET_ENTITY_SPEED_VECTOR", &[entity.clone(), json!(false)])
+                    .unwrap_or_default(),
+                game.int("GET_ENTITY_HEALTH", one).unwrap_or(200) as f32,
+                0.0,
+                0,
+            ),
+        };
+        let appearance = appearance(game, kind, &entity);
+        let streets = &mut *self.streets;
+        streets.references = streets.references.wrapping_add(1).max(1);
+        let reference = streets.references;
+        proposals.push(Ambient {
+            reference,
+            kind: kind.code(),
+            model,
+            position,
+            rotation,
+            velocity,
+            engine,
+            body,
+            flags,
+            seat,
+            appearance,
+        });
+        streets.proposed.insert(
+            reference,
+            Proposed {
+                guid: value,
+                handle: found.handle,
+                kind,
+                model,
+                since: self.now,
+            },
+        );
+        Some(reference)
+    }
+
+    /// A routing bucket without population: what the game's own population made goes, and
+    /// only that. A car goes with its people, and not at all when someone in it is not the
+    /// population's.
+    pub(super) fn sweep(&mut self) {
+        for car in self.nearest(self.census.vehicles) {
+            let Some(value) = self.value(&car, pools::VEHICLE) else {
+                self.keep(car.handle);
+                continue;
+            };
+            let Some(occupants) = self.occupants(value) else {
+                self.keep(car.handle);
+                continue;
+            };
+            for occupant in &occupants {
+                delete(
+                    self.game,
+                    self.streets,
+                    occupant.found.handle,
+                    occupant.guid,
+                    self.now,
+                );
+            }
+            delete(self.game, self.streets, car.handle, value, self.now);
+        }
+        for ped in self.nearest(self.census.peds) {
+            if self.streets.deleting.contains_key(&ped.handle) {
+                continue;
+            }
+            let Some(value) = self.value(&ped, pools::PED) else {
+                self.keep(ped.handle);
+                continue;
+            };
+            // One in a car goes with it.
+            if self.game.bool(
+                "IS_PED_IN_ANY_VEHICLE",
+                &[
+                    handle_value(value),
+                    json!(false),
+                    json!(false),
+                    json!(false),
+                ],
+            ) {
+                self.keep(ped.handle);
+                continue;
+            }
+            delete(self.game, self.streets, ped.handle, value, self.now);
+        }
+    }
+}

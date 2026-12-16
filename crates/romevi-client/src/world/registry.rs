@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Server id to game handle, for every kind: what this game has for the shared vehicles, peds
-//! and objects, and for the other players' stand-ins. Each feature writes its own entries; every
+//! and objects, and for the other players' stand-ins; and the streets' word on an empty routing
+//! bucket. Each feature writes its own entries; every
 //! other module reads them here instead of reaching into the feature.
 //!
 //! A feature writes when its handles may have changed: at the end of its frame step, and when it
@@ -36,6 +37,8 @@ struct Registry {
     riders: BTreeMap<PlayerId, (u128, i8)>,
     /// The cars of the player's own this game keeps: never proposed, never removed.
     kept: Vec<u128>,
+    /// The streets say the player's routing bucket has no population: the game spawns none.
+    streets_empty: bool,
 }
 
 static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
@@ -49,6 +52,7 @@ impl Registry {
             stand_ins: BTreeMap::new(),
             riders: BTreeMap::new(),
             kept: Vec::new(),
+            streets_empty: false,
         }
     }
 }
@@ -108,6 +112,11 @@ pub(crate) fn write_objects(copies: BTreeMap<EntityId, u128>) {
 /// The other players' stand-ins.
 pub(crate) fn write_stand_ins(stand_ins: BTreeMap<PlayerId, Entry>) {
     write(|registry| registry.stand_ins = stand_ins);
+}
+
+/// The streets' word on the player's routing bucket: true when it has no population.
+pub(crate) fn write_streets_empty(empty: bool) {
+    write(|registry| registry.streets_empty = empty);
 }
 
 /// This game's entity for a shared vehicle, if it has its copy.
@@ -187,6 +196,12 @@ pub(crate) fn stand_ins_making() -> Vec<[f32; 3]> {
     read(Vec::new(), |registry| making(&registry.stand_ins))
 }
 
+/// Whether the server said the player's routing bucket has no population: the game spawns
+/// none (`crate::world::spawn` holds every density at 0).
+pub(crate) fn streets_empty() -> bool {
+    read(false, |registry| registry.streets_empty)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -241,6 +256,7 @@ mod tests {
         assert!(registry.vehicles.is_empty() && registry.peds.is_empty());
         assert!(registry.objects.is_empty() && registry.stand_ins.is_empty());
         assert!(registry.riders.is_empty() && registry.kept.is_empty());
+        assert!(!registry.streets_empty);
     }
 
     /// The one test that goes through the shared registry: each feature's write replaces its own
@@ -271,10 +287,13 @@ mod tests {
         assert_eq!(stand_in(player), Some(0x77));
         assert_eq!(stand_ins(), vec![(player, 0x77)]);
         assert_eq!(stand_ins_making(), vec![[4.0, 5.0, 6.0]]);
+        write_streets_empty(true);
+        assert!(streets_empty());
 
         // The peds' next write leaves the vehicles' entries alone.
         write_peds(BTreeMap::new());
         assert_eq!(ped(id(5)), None);
         assert_eq!(vehicle(id(3)), Some(0x30));
+        assert!(streets_empty());
     }
 }

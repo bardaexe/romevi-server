@@ -12,7 +12,7 @@
 //!   launch of the local player's once its velocity is measured over two frames
 //!   (`blast.projectile`), and a fire that is not spreading from one this game already has
 //!   (`blast.fire`). A shared vehicle this game simulates is named by the server's id (its copy,
-//!   `crate::vehicles`), and its explosion is always claimed (the others' copies cannot go off
+//!   `crate::world::vehicles`), and its explosion is always claimed (the others' copies cannot go off
 //!   by themselves). The game shows its own at once; the session thread sends the claims with
 //!   the server's time of what the game was showing.
 //! - **Burning.** With the hooks, the local player's burning (`IS_ENTITY_ON_FIRE`) starting and

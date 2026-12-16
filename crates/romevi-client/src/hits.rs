@@ -8,7 +8,7 @@
 //!
 //! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game
 //!   and deal none (their shots are for show). The copies of shared vehicles this game does not
-//!   simulate (`crate::vehicles`) become its vehicle copies: they take no damage and catch no
+//!   simulate (`crate::world::vehicles`) become its vehicle copies: they take no damage and catch no
 //!   fire here, their health being their simulating game's word, but still hit what they run
 //!   into;
 //! - the local player's shots (`CWeapon::Fire`) and the damage they did to stand-ins (the damage
@@ -21,7 +21,7 @@
 //!   that started here, naming the shared vehicles this game simulates by the server's id; the
 //!   local player's explosion and fire damage is withheld, the server's to decide (phase 3).
 //!
-//! Shared peds (phase 4, `crate::peds`): the copies of those another game simulates are
+//! Shared peds (phase 4, `crate::world::peds`): the copies of those another game simulates are
 //! stand-ins too; the damage the local player does to a shared ped, and the damage a ped this
 //! game simulates does to the local player, a stand-in or a shared ped, is withheld and becomes
 //! a report, the ped's naming it as its shooter (claimed by this game, which simulates it).

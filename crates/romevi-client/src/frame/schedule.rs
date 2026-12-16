@@ -45,7 +45,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: as above.
     unsafe { crate::world::tick(image, session.in_world()) };
     crate::world::environment(&game);
-    crate::places::tick(&game, session.in_world());
+    crate::world::places::tick(&game, session.in_world());
     // SAFETY: as above.
     unsafe { crate::natives::tick(image) };
     // SAFETY: as above.
@@ -60,7 +60,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, session.in_world(), reading.as_ref());
     // The streets first: what this game's population gave is adopted before copies are made.
-    crate::streets::tick(
+    crate::world::streets::tick(
         &game,
         me,
         session.in_world(),
@@ -73,24 +73,24 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         .filter(|e| e.kind == romevi_session::entity::Kind::Vehicle)
         .cloned()
         .collect();
-    crate::vehicles::tick(&game, me, session.in_world(), &vehicles, reading.as_ref());
-    crate::peds::tick(&game, me, session.in_world(), &entities);
-    crate::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
+    crate::world::vehicles::tick(&game, me, session.in_world(), &vehicles, reading.as_ref());
+    crate::world::peds::tick(&game, me, session.in_world(), &entities);
+    crate::world::objects::tick(&game, me, session.in_world(), &entities, reading.as_ref());
     // The other players near this one, as stand-ins.
     let shown = settings::guests() && session.in_world();
     let age = |player| session.sample_age(player);
-    crate::others::tick(
+    crate::world::others::tick(
         &game,
         shown,
         &session.others(),
-        &crate::others::Seen {
+        &crate::world::others::Seen {
             population: population.as_ref(),
             me: reading.as_ref().map(|reading| reading.position),
             age: &age,
             now: Instant::now(),
         },
     );
-    crate::indoors::tick(&game, session.in_world(), reading.as_ref());
+    crate::world::indoors::tick(&game, session.in_world(), reading.as_ref());
     // Resources' interactions, menus and notices.
     crate::ui::tick(&game, me.is_some(), session.in_world(), reading.as_ref());
     // The local player's shots and hits, and the server's fight orders: health, deaths.

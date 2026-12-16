@@ -43,7 +43,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | Request/answer connection | `romevi-session/src/control/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/net/control/requests.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
-| Orders | `romevi-client/src/world/spawn.rs`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
+| Orders | `romevi-client/src/world/spawn/`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
 | Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
@@ -304,8 +304,8 @@ Scope and order only. Each phase is playable by itself.
 binary views with deltas and interest (`romevi-session/src/state/`,
 `romevi-server/src/world/views/`; players enter at 250 m and leave at 275 m, pair by pair),
 interpolation (`romevi-session/src/remote.rs`), stand-ins made through the game's async
-creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/others.rs`), clock, weather,
-population convars and police off (`romevi-client/src/world/spawn.rs`), and telemetry to the portal
+creation natives (`romevi-game/src/entities/spawn/`, `romevi-client/src/game/making.rs`), clock, weather,
+population convars and police off (`romevi-client/src/world/spawn/environment.rs`), and telemetry to the portal
 (`romevi-client/src/telemetry.rs`). The server keeps no wanted level any more. Not yet tried in
 the game: see `docs/framework/README.md` and GAME.md.
 
@@ -331,7 +331,7 @@ its changed parts; a view keeps to one datagram, the viewer's own vehicles first
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
 simulating game's reports in its syncs, the script interface (`resources/vehicles.rs`, in
 `docs/HOSTING.md`), native calls naming a shared entity by id, and the game's side
-(`romevi-client/src/vehicles.rs`: copies, reports, seats asked, cars proposed). Not tried in
+(`romevi-client/src/world/vehicles/`: copies, reports, seats asked, cars proposed). Not tried in
 the game yet; `docs/framework/README.md` lists what is unverified. Two differences from
 section 6: creations, removals, hand-overs and seat changes do not travel as TCP events but in
 the views, whose deltas are repeated until the game confirms a view that has them (on UDP
@@ -391,7 +391,7 @@ says when it ended (`ped.task`). Relationship groups are a server table pushed t
 (`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
 `world/objects/`): checked, put to resources, checked again, first taker wins, respawned or removed.
 A resource's peds and objects leave when it stops; limits per resource are convars. In the game
-(`peds.rs`, `objects.rs`): copies, tasks, reports, the hooks' policy extended with the peds this
+(`world/peds/`, `world/objects/`): copies, tasks, reports, the hooks' policy extended with the peds this
 game simulates (`Policy::set_simulated_peds`), door locks and pickup claims. Not done: weapons
 given to peds, animations by name and adding relationship groups in the game (no usable native
 traced); shared ambient population (phase 5).
@@ -403,7 +403,7 @@ for ever; `Removal::Dead`), kept the same way. Doors are FiveM's door system: a 
 map door by a hash it picks, the model and the place (`AddDoorToSystem`), and names it by that
 hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in the object's
 detail. Copies of peds another game simulates walk after the views as stand-ins do
-(`others::walk`), instead of being put there each frame.
+(`game::motion::walk`), instead of being put there each frame.
 
 Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`world/streets/`, in the
 server and the game): no game network layer was usable (section 4), so the streets are registry

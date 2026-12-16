@@ -1,0 +1,224 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A stand-in, the list of them, and what is done to one: made the framework's own, killed,
+//! removed, made again.
+
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+use std::time::Instant;
+
+use romevi_session::PlayerId;
+use serde_json::{Value, json};
+
+use crate::game::making::Body;
+use crate::game::{Game, entity};
+use crate::world::registry;
+
+/// Frames a stand-in whose ped (or car) left the game rests before it is made again: a ped the
+/// game keeps removing is not made every frame.
+pub(super) const REMAKE_FRAMES: u32 = 30;
+
+pub(super) struct StandIn {
+    /// The model it is made with: its player's, or the story player's; 0 while it waits for a
+    /// sample that names one ([`first_model`]).
+    pub(super) model: u64,
+    /// Frames it waited for its player's model.
+    pub(super) waited: u32,
+    /// Which making of its player's stand-in this is (1 for the first), for the log.
+    pub(super) making: u32,
+    pub(super) ped: Body,
+    /// The copy of the vehicle this stand-in drives.
+    pub(super) car: Option<(u64, Body)>,
+    pub(super) tasked: Option<Instant>,
+    pub(super) jumping: bool,
+    /// The vehicle and seat it was put in.
+    pub(super) seated: Option<(u128, i8)>,
+    /// Made the framework's own ([`own`]).
+    pub(super) owned: bool,
+    /// Shown dead, on the server's order or its player's state.
+    pub(super) dead: bool,
+    /// Put where its player is once made ([`put`]).
+    pub(super) placed: bool,
+    /// The copy of its vehicle was a live entity of the game on some frame (as `seen_valid`).
+    pub(super) car_valid: bool,
+    /// Its ped was a live entity of the game on some frame since it was made: only then is a
+    /// ped that is not one any more gone (one never seen live keeps its value, which the check
+    /// line reports).
+    pub(super) seen_valid: bool,
+    /// Where its player is (the pose's place), for the streets: nothing near what is being made
+    /// is swept ([`making`]).
+    pub(super) place: [f32; 3],
+    /// Another model its player has, asked for, and the frames it has been asked for.
+    pub(super) asking: Option<(u64, u32)>,
+    /// A model that did not load in time, and the frames before it is asked for again.
+    pub(super) refused: Option<(u64, u32)>,
+    /// When its ped was made, and when its check line was last written.
+    pub(super) live_since: Option<Instant>,
+    pub(super) checked: Option<Instant>,
+    /// What it was last told, for the check line.
+    pub(super) told: &'static str,
+}
+
+impl StandIn {
+    pub(super) fn new(making: u32) -> Self {
+        Self {
+            model: 0,
+            waited: 0,
+            making,
+            ped: Body::Resting(0),
+            car: None,
+            tasked: None,
+            jumping: false,
+            seated: None,
+            owned: false,
+            dead: false,
+            placed: false,
+            car_valid: false,
+            seen_valid: false,
+            place: [0.0; 3],
+            asking: None,
+            refused: None,
+            live_since: None,
+            checked: None,
+            told: "nothing",
+        }
+    }
+
+    /// Its name in the log: each making has its own, so each is told.
+    pub(super) fn name(&self, player: PlayerId) -> String {
+        format!(
+            "stand-in of player {} (making {})",
+            player.get(),
+            self.making
+        )
+    }
+}
+
+/// The stand-ins, and how many times each player's was made (kept when one is removed, so a
+/// stand-in made again when its player comes back into range has a new making number).
+pub(super) struct StandIns {
+    pub(super) list: BTreeMap<PlayerId, StandIn>,
+    pub(super) made: BTreeMap<PlayerId, u32>,
+}
+
+pub(super) static STAND_INS: Mutex<StandIns> = Mutex::new(StandIns {
+    list: BTreeMap::new(),
+    made: BTreeMap::new(),
+});
+
+/// This feature's entries in the registry: each stand-in's ped, and its place while its ped or
+/// car is being made (the game may have an entity there that is not the framework's yet, and the
+/// streets leave what is near it alone).
+pub(super) fn publish(stand_ins: &StandIns) {
+    let entries = stand_ins
+        .list
+        .iter()
+        .map(|(player, stand_in)| {
+            let making =
+                stand_in.ped.making() || stand_in.car.as_ref().is_some_and(|(_, car)| car.making());
+            let entry = registry::Entry {
+                live: stand_in.ped.live(),
+                simulating: false,
+                making: making.then_some(stand_in.place),
+            };
+            (*player, entry)
+        })
+        .collect();
+    registry::write_stand_ins(entries);
+}
+
+/// The server says `player` died: their stand-in dies in this game (`killer`: the killer's
+/// stand-in, or null).
+pub(crate) fn kill(game: &Game, player: PlayerId, killer: &Value) {
+    let Ok(mut stand_ins) = STAND_INS.lock() else {
+        return;
+    };
+    if let Some(stand_in) = stand_ins.list.get_mut(&player) {
+        die(game, stand_in, killer);
+    }
+}
+
+pub(super) fn die(game: &Game, stand_in: &mut StandIn, killer: &Value) {
+    let Some(guid) = stand_in.ped.live() else {
+        return;
+    };
+    if stand_in.dead {
+        return;
+    }
+    stand_in.dead = true;
+    let ped = entity(guid);
+    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(false)]);
+    game.run(
+        "SET_ENTITY_HEALTH",
+        &[ped, json!(0), killer.clone(), json!(false), json!(false)],
+    );
+}
+
+pub(super) fn remove(game: &Game, stand_in: StandIn) {
+    if let Some(guid) = stand_in.ped.live() {
+        game.delete(guid);
+    }
+    if let Some(guid) = stand_in.car.and_then(|(_, car)| car.live()) {
+        game.delete(guid);
+    }
+}
+
+/// Make a stand-in the framework's own, out of the game's hands.
+pub(super) fn own(game: &Game, ped: &Value) {
+    game.run(
+        "SET_ENTITY_AS_MISSION_ENTITY",
+        &[ped.clone(), json!(true), json!(true)],
+    );
+    game.run(
+        "SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+        &[ped.clone(), json!(true)],
+    );
+    game.run("SET_PED_KEEP_TASK", &[ped.clone(), json!(true)]);
+    game.run("SET_PED_CAN_RAGDOLL", &[ped.clone(), json!(false)]);
+    game.run("SET_ENTITY_INVINCIBLE", &[ped.clone(), json!(true)]);
+    // Shown, whatever the creation left it as (harmless when it was).
+    game.run("SET_ENTITY_VISIBLE", &[ped.clone(), json!(true)]);
+    game.run("RESET_ENTITY_ALPHA", std::slice::from_ref(ped));
+    crate::game::ped_flags::free(game, ped);
+}
+
+/// The number of `player`'s next making.
+pub(super) fn next_making(made: &mut BTreeMap<PlayerId, u32>, player: PlayerId) -> u32 {
+    let made = made.entry(player).or_default();
+    *made = made.saturating_add(1);
+    *made
+}
+
+/// A stand-in made again, as making `making`, from `ped` (loading, or resting first): all it
+/// knew of its last ped is forgotten. The car it drove, to delete.
+pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<u128> {
+    stand_in.ped = ped;
+    stand_in.making = making;
+    stand_in.owned = false;
+    stand_in.dead = false;
+    stand_in.tasked = None;
+    stand_in.seated = None;
+    stand_in.jumping = false;
+    stand_in.placed = false;
+    stand_in.seen_valid = false;
+    stand_in.car_valid = false;
+    stand_in.asking = None;
+    stand_in.live_since = None;
+    stand_in.checked = None;
+    stand_in.told = "nothing";
+    stand_in.car.take().and_then(|(_, car)| car.live())
+}
+
+/// A stand-in that no longer drives gives its copy up.
+pub(super) fn leave_car(game: &Game, stand_in: &mut StandIn) {
+    if let Some((_, car)) = stand_in.car.take()
+        && let Some(guid) = car.live()
+    {
+        game.delete(guid);
+        if stand_in.seated.is_some_and(|(seated, _)| seated == guid) {
+            stand_in.seated = None;
+        }
+    }
+    stand_in.car_valid = false;
+}

@@ -133,10 +133,11 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher
   frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
-  game/         calls.rs (the `Game` facade), local, census
+  game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
+                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
   natives/      natives the server runs in this game
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
-                registry.rs (server id to game handle, for every kind), spawn, others/,
+                registry.rs (server id to game handle, for every kind), spawn/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
   combat/       fight, hits, blasts/
   net/          session/, reconnect, telemetry/
@@ -259,6 +260,58 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/natives.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/natives/handles.rs` |
 | `romevi-client/src/world.rs` | `romevi-client/src/world/spawn.rs` (`crate::world::{tick, environment}` re-exported) |
 | `romevi-client/src/vehicles.rs` (`local`, `copies`, `making`, `kept`, `rider`), `peds.rs` (`local`, `copies`, `making`), `objects.rs` (`local`), `others.rs` (`stand_in`, `live`, `making`) | `romevi-client/src/world/registry.rs` (`vehicle`, `vehicles`, `vehicles_making`, `kept_cars`, `rider`, `ped`, `peds`, `peds_making`, `object`, `stand_in`, `stand_ins`, `stand_ins_making`, and `vehicle_of` for `vehicles::shared`), written by each feature's `publish`; the features' `tick` bodies are `advance` |
+| `romevi-client/src/others.rs` (module doc) | `romevi-client/src/world/others/mod.rs` (`crate::world::others::{tick, Seen, kill}`) |
+| `romevi-client/src/others.rs` (`FALLBACK_MODEL`, `LOAD_FRAMES`, `RETRY_FRAMES`, `STARTS_PER_FRAME`, `Body`, `Told`, `TOLD`, `TOLD_KEPT`, `first`, `step`, `failed`) | `romevi-client/src/game/making.rs` (`crate::game::making`) |
+| `romevi-client/src/others.rs` (`SNAP_DISTANCE`, `TASK_EVERY`, `LEAD`, `Move`, `distance`, `plan`, `vector`, `put`, `walk`, `gait_of`, `pose_of`) | `romevi-client/src/game/motion.rs` (`crate::game::motion`) |
+| `romevi-client/src/others.rs` (`REMAKE_FRAMES`, `StandIn`, `StandIns`, `STAND_INS`, `publish`, `kill`, `die`, `remove`, `own`, `next_making`, `restart`, `leave_car`) | `romevi-client/src/world/others/stand_in.rs` |
+| `romevi-client/src/others.rs` (`MODEL_WAIT_FRAMES`, `first_model`, `ModelStep`, `model_step`, `follow_model`) | `romevi-client/src/world/others/model.rs` |
+| `romevi-client/src/others.rs` (`CHECK_FIRST`, `CHECK_EVERY`, `check_due`, `Readings`, `check_line`, `check`) | `romevi-client/src/world/others/check.rs` |
+| `romevi-client/src/others.rs` (`PASSENGER_REACH`, `follow`, `opening`) | `romevi-client/src/world/others/follow.rs` |
+| `romevi-client/src/others.rs` (`Seen`, `tick`, `Presence`, `presence`, `worth_telling`) | `romevi-client/src/world/others/tick.rs` |
+| `romevi-client/src/others.rs` (tests) | `romevi-client/src/world/others/tests.rs`; the making's and motion's tests in `game/making.rs`, `game/motion.rs` |
+| `romevi-client/src/vehicles.rs` (module doc) | `romevi-client/src/world/vehicles/mod.rs` (`crate::world::vehicles::{tick, orders, requests, reports, clear, moved, adopt, state, parked, telemetry_entity}`) |
+| `romevi-client/src/vehicles.rs` (`PROPOSAL`, `SEAT`, `SEAT_ORDER`, `KEPT`, `Order`, `read`, `orders`, `requests`, `reports`, `clear`, `moved`) | `romevi-client/src/world/vehicles/orders.rs` |
+| `romevi-client/src/vehicles.rs` (`Copy`, `Vehicles`, `VEHICLES`, `publish`, `shared`, `telemetry_entity`, `adopt`, `guid`) | `romevi-client/src/world/vehicles/copies.rs` |
+| `romevi-client/src/vehicles.rs` (`state`, `AT_REST`, `parked`, `place`, `take_up`, `wreck`, `record`) | `romevi-client/src/world/vehicles/body.rs` |
+| `romevi-client/src/vehicles.rs` (`RELEASED_WITHIN`, `tick`, `advance`, `leave_bucket`, `left_behind`, `carry_out`) | `romevi-client/src/world/vehicles/tick.rs` |
+| `romevi-client/src/vehicles.rs` (`PROPOSE_AGAIN`, `ASK_AGAIN`, `OUT_FOR`, `seat`) | `romevi-client/src/world/vehicles/seat.rs` |
+| `romevi-client/src/vehicles.rs` (tests) | `romevi-client/src/world/vehicles/tests.rs` |
+| `romevi-client/src/peds.rs` (module doc) | `romevi-client/src/world/peds/mod.rs` (`crate::world::peds::{tick, orders, requests, reports, clear, adopt, damaged}`) |
+| `romevi-client/src/peds.rs` (`RELATIONSHIPS`, `Relations`, `read_relations`, `orders`, `requests`, `reports`, `clear`) | `romevi-client/src/world/peds/orders.rs` |
+| `romevi-client/src/peds.rs` (`Copy`, `Armed`, `Peds`, `PEDS`, `publish`, `adopt`, `damaged`, `kill`, `record`, `state`) | `romevi-client/src/world/peds/copies.rs` |
+| `romevi-client/src/peds.rs` (`ARRIVED`, `SETTLE`, `GO_TO_TASK`, `NO_TASK`, `target`, `start`, `animation`, `animate`, `ended`) | `romevi-client/src/world/peds/tasks.rs` |
+| `romevi-client/src/peds.rs` (`GIVES_PER_FRAME`, `select`, `arm`, `apply`) | `romevi-client/src/world/peds/detail.rs` |
+| `romevi-client/src/peds.rs` (`tick`, `advance`) | `romevi-client/src/world/peds/tick.rs` |
+| `romevi-client/src/peds.rs` (tests) | `romevi-client/src/world/peds/tests.rs` |
+| `romevi-client/src/objects.rs` (module doc) | `romevi-client/src/world/objects/mod.rs` (`crate::world::objects::{tick, orders, requests, reports, clear}`) |
+| `romevi-client/src/objects.rs` (`PICKUP`, `KEPT`, `Answer`, `read`, `orders`, `requests`, `reports`, `clear`) | `romevi-client/src/world/objects/orders.rs` |
+| `romevi-client/src/objects.rs` (`LOAD_FRAMES`, `STARTS_PER_FRAME`, `Body`, `Copy`, `Objects`, `OBJECTS`, `publish`, `record`, `state`, `create`, `made`, `apply`) | `romevi-client/src/world/objects/copies.rs` |
+| `romevi-client/src/objects.rs` (`OPENED`, `DOOR_NEAR`, `DOOR_SEARCH`, `distance`, `door`) | `romevi-client/src/world/objects/doors.rs` |
+| `romevi-client/src/objects.rs` (`REACH`, `CLAIM_AGAIN`, `tick`, `advance`) | `romevi-client/src/world/objects/tick.rs` |
+| `romevi-client/src/objects.rs` (tests) | `romevi-client/src/world/objects/tests.rs` |
+| `romevi-client/src/streets.rs` (module doc) | `romevi-client/src/world/streets/mod.rs` (`crate::world::streets::{tick, orders, requests, clear, moved, empty}`) |
+| `romevi-client/src/streets.rs` (`STREETS`, `ANSWER`, `APPEARANCE`, `KEPT`, `Order`, `read`, `orders`, `empty`, `requests`, `clear`, `moved`, `forget_bucket`) | `romevi-client/src/world/streets/orders.rs` |
+| `romevi-client/src/streets.rs` (`handle_value`, `Proposed`, `Deleting`, `Deletions`, `Streets`, `Dressing`, `STATE`, `cell_of`, `distance`, `guid`) | `romevi-client/src/world/streets/state.rs` |
+| `romevi-client/src/streets.rs` (`LISTED_WITHIN`, `KEEP_OWN`, `MAKING_REACH`, `tick`, `Census`, `forget_gone`, `framework_known`, `making`, `near_making`, `Framework`) | `romevi-client/src/world/streets/tick.rs` |
+| `romevi-client/src/streets.rs` (`CHECK_DELETION`, `Next`, `second_try`, `delete`, `check_deletions`, `deletes`) | `romevi-client/src/world/streets/deletions.rs` |
+| `romevi-client/src/streets.rs` (`ASK_AGAIN`, `appearance`, `dress`, `put_on`) | `romevi-client/src/world/streets/appearance.rs` |
+| `romevi-client/src/streets.rs` (`REACH`, `Look`, `Occupant`) | `romevi-client/src/world/streets/look.rs` |
+| `romevi-client/src/streets.rs` (`WANDER_SPEED`, `WANDER_STYLE`, `answered`, `drive`, `dealt`) | `romevi-client/src/world/streets/answers.rs` |
+| `romevi-client/src/streets.rs` (tests) | `romevi-client/src/world/streets/tests.rs` |
+| `romevi-client/src/world/streets/orders.rs` (`empty`) | `romevi-client/src/world/registry.rs` (`streets_empty`, written by the streets' frame) |
+| `romevi-client/src/places.rs` (module doc) | `romevi-client/src/world/places/mod.rs` (`crate::world::places::{tick, received, clear, holds}`) |
+| `romevi-client/src/places.rs` (`mod grid`) | `romevi-client/src/world/places/grid.rs` |
+| `romevi-client/src/places.rs` (`FOG_EVERY`, `FOG_ID`, `SHOULD_UPDATE`, `IS_REVEALED`, `REVEAL`, `RESET`, `Reveal`, `Walk`, `Step`, `reveal_step`, `Progress`, `walk`, `revealed_line`, `fog_due`, `fog_of_war`) | `romevi-client/src/world/places/fog.rs` |
+| `romevi-client/src/places.rs` (`HOLDS_EVERY`, `HOLD`, `ATMS`, `SHOPS`, `REAL_ESTATE`, `NAMED`, `SHOP_TYPES`, `category`, `Decision`, `decide`, `Found`, `Holding`, `held_line`, `Holds`, `HOLDS`, `holds`) | `romevi-client/src/world/places/holds.rs` |
+| `romevi-client/src/places.rs` (`CHECK_EVERY`, `Done`, `DONE`, `received`, `describe`, `wanted_entry`, `entry_line`, `tick`, `clear`) | `romevi-client/src/world/places/tick.rs` |
+| `romevi-client/src/places.rs` (tests) | `romevi-client/src/world/places/tests.rs` |
+| `romevi-client/src/indoors.rs` (module doc, `EVERY`, `wanted`, `due`, `LAST`, `tick`, their tests) | `romevi-client/src/world/indoors.rs` (`crate::world::indoors::tick`) |
+| `romevi-client/src/indoors.rs` (`Flag`, `CAN_SPRINT_IN_INTERIOR`, `SHOP_SPEED_RESTRICTIONS`, `record_matches`, `known`, `flags`, `get`, `set`, `free`, their tests) | `romevi-client/src/game/ped_flags.rs` (the stand-ins call `crate::game::ped_flags::free`) |
+| `romevi-client/src/world/spawn.rs` (module doc) | `romevi-client/src/world/spawn/mod.rs` (`crate::world::spawn::{tick, environment, orders, answers, clear}`) |
+| `romevi-client/src/world/spawn.rs` (`SPAWN`, `SPAWNED`, `TELEPORT`, `GIVE_WEAPON`, `ARMOUR`, `KEPT`, `Order`, `ORDERS`, `DONE`, `GIVING`, `WAIT_LOGGED`, `WAIT_LOG_EVERY`, `read`, `orders`, `answers`, `clear`) | `romevi-client/src/world/spawn/orders.rs` |
+| `romevi-client/src/world/spawn.rs` (`steps`, `select`, `guid`, `give`, `giving`, `waits`, `keep`, `tick`, `decided`) | `romevi-client/src/world/spawn/tick.rs` |
+| `romevi-client/src/world/spawn.rs` (`RECEIVED`, `Reading`, `reading`, `time_of_day`, `SET_AT`, `SET_EVERY`, `CLOCK_RATE`, `clock`, `environment`) | `romevi-client/src/world/spawn/environment.rs` |
+| `romevi-client/src/world/spawn.rs` (tests) | `romevi-client/src/world/spawn/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |

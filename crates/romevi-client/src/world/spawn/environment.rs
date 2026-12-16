@@ -1,0 +1,146 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The server's world settings carried out every frame: its clock and weather, how full the
+//! streets are, and no police.
+
+use std::sync::Mutex;
+
+use serde_json::json;
+
+/// The world settings in force (the server's world, the reading, its clock, its routing bucket
+/// and its weather) and when they arrived, for the clock between two of them.
+pub(super) static RECEIVED: Mutex<Option<(Reading, std::time::Instant)>> = Mutex::new(None);
+
+/// What tells one `romevi:world` apart from the one before: within a second, a routing bucket
+/// may change, or its time or weather.
+pub(super) type Reading = (String, u64, u32, u32, u32, bool);
+
+pub(super) fn reading(world: &romevi_session::shared_world::Environment) -> Reading {
+    (
+        world.id.clone(),
+        world.revision,
+        world.seconds,
+        world.bucket,
+        world.weather,
+        world.frozen,
+    )
+}
+
+/// The time of day a reading of the world shows `elapsed` after it arrived: it stands still
+/// when the bucket's clock is frozen.
+pub(crate) fn time_of_day(
+    world: &romevi_session::shared_world::Environment,
+    elapsed: std::time::Duration,
+) -> u32 {
+    if world.frozen {
+        world.seconds
+    } else {
+        clock(world.seconds, elapsed)
+    }
+}
+
+/// When the weather and the police were last set.
+pub(super) static SET_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+/// How often the weather and the police are set again.
+pub(super) const SET_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The server's clock runs this many times faster than real time.
+pub(super) const CLOCK_RATE: u64 = 30;
+
+/// The time of day (seconds after midnight) `elapsed` after a reading of `seconds`.
+pub(crate) fn clock(seconds: u32, elapsed: std::time::Duration) -> u32 {
+    let advanced = u64::from(seconds)
+        + elapsed.as_secs() * CLOCK_RATE
+        + u64::from(elapsed.subsec_millis()) * CLOCK_RATE / 1000;
+    (advanced % 86_400) as u32
+}
+
+/// Carry the server's world settings out; once a frame. Nothing before the server sent them.
+pub(crate) fn environment(game: &crate::game::Game) {
+    let Some(world) = romevi_session::shared_world::current() else {
+        if let Ok(mut received) = RECEIVED.lock() {
+            *received = None;
+        }
+        return;
+    };
+    let now = reading(&world);
+    let (elapsed, changed) = match RECEIVED.lock() {
+        Ok(mut received) => {
+            let before = received.as_ref().map(|(seen, _)| seen.clone());
+            let fresh = before.as_ref() != Some(&now);
+            if fresh {
+                *received = Some((now.clone(), std::time::Instant::now()));
+            }
+            // Another routing bucket or weather: set at once, not at the next second.
+            let changed = before
+                .is_some_and(|(_, _, _, bucket, weather, _)| (bucket, weather) != (now.3, now.4));
+            (
+                received
+                    .as_ref()
+                    .map_or(std::time::Duration::ZERO, |(_, at)| at.elapsed()),
+                changed,
+            )
+        }
+        Err(_) => return,
+    };
+    if changed && let Ok(mut at) = SET_AT.lock() {
+        *at = None;
+    }
+    // The streets, every frame: these natives last one frame. A routing bucket the server says
+    // has no population spawns none, whatever the settings say.
+    let (crowd, traffic) = if crate::world::registry::streets_empty() {
+        (0.0, 0.0)
+    } else {
+        world.population()
+    };
+    for (native, value) in [
+        ("SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
+        ("SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", crowd),
+        ("SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+        ("SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+        ("SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", traffic),
+    ] {
+        game.run(native, &[json!(value)]);
+    }
+    // The clock: the game's own is held, and set to the server's.
+    let seconds = time_of_day(&world, elapsed);
+    game.run("PAUSE_CLOCK", &[json!(true), json!(false)]);
+    game.run(
+        "SET_CLOCK_TIME",
+        &[
+            json!(seconds / 3600),
+            json!(seconds / 60 % 60),
+            json!(seconds % 60),
+            json!(false),
+        ],
+    );
+    let due = SET_AT.lock().is_ok_and(|mut at| {
+        let due = at.is_none_or(|at| at.elapsed() >= SET_EVERY);
+        if due {
+            *at = Some(std::time::Instant::now());
+        }
+        due
+    });
+    if due {
+        if world.weather != 0 {
+            game.run(
+                "SET_CURR_WEATHER_STATE",
+                &[
+                    json!(world.weather),
+                    json!(world.weather),
+                    json!(0.0),
+                    json!(true),
+                ],
+            );
+        }
+        game.run("SET_MAX_WANTED_LEVEL", &[json!(0)]);
+        if let Some(player) = game.int("PLAYER_ID", &[]) {
+            game.run(
+                "CLEAR_PLAYER_WANTED_LEVEL",
+                &[json!(format!("{:032X}", player as u32))],
+            );
+        }
+    }
+}

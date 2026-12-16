@@ -1,0 +1,431 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The vehicles' frame: the copies made, put and read back, the player's cars left in the old
+//! routing bucket, and the server's answers and orders carried out (proposals accepted or refused,
+//! seats granted, refused or ordered).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
+
+use romevi_session::PlayerId;
+use romevi_session::entity::{self, EntityId, PackedBody, Report, status};
+use serde_json::{Value, json};
+
+use crate::game::local::Reading;
+use crate::game::{Game, entity as handle, making};
+use crate::telemetry::{self, Entity, Record, decision};
+use crate::world::registry;
+
+use super::body::{place, record, state, take_up, wreck};
+use super::copies::{Copy, VEHICLES, Vehicles, guid, publish};
+use super::orders::KEPT;
+use super::orders::Order;
+use super::seat::seat;
+
+/// A car of the player's own let go of this shortly before the player changed routing bucket
+/// left their view because of the change: it goes.
+pub(super) const RELEASED_WITHIN: Duration = Duration::from_secs(2);
+
+/// Once a frame: the copies of `entities` (the server's vehicles near this player,
+/// interpolated), what this game simulates read back, and the local player's seat. `me` is
+/// this player's server id; with `shown` false (not in the server's world) there are none.
+/// The registry has the copies afterwards.
+pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+) {
+    advance(game, me, shown, entities, reading);
+    if let Ok(vehicles) = VEHICLES.lock() {
+        publish(&vehicles);
+    }
+}
+
+/// The frame's work of [`tick`], in its steps.
+fn advance(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    reading: Option<&Reading>,
+) {
+    let Ok(mut guard) = VEHICLES.lock() else {
+        return;
+    };
+    let vehicles = &mut *guard;
+    if !shown || vehicles.reset {
+        drop_copies(game, vehicles);
+        if !shown {
+            return;
+        }
+    }
+    if std::mem::take(&mut vehicles.moved) {
+        leave_bucket(game, vehicles, Instant::now());
+    }
+    let ped = reading.map(|reading| reading.ped.clone());
+    carry_out(game, vehicles, ped.as_ref(), reading);
+    drop_gone(game, vehicles, entities);
+    let mut starts = 0;
+    let mut reports = Vec::new();
+    let mut riders = BTreeMap::new();
+    for shared in entities {
+        show(
+            game,
+            vehicles,
+            me,
+            shared,
+            &mut starts,
+            &mut reports,
+            &mut riders,
+        );
+    }
+    vehicles.reports = reports;
+    vehicles.riders = riders;
+    if let (Some(me), Some(reading)) = (me, reading) {
+        seat(game, vehicles, me, entities, reading);
+    }
+}
+
+/// Every copy goes (the session ended, or the player is not in the server's world); the cars
+/// the player brought in are kept.
+fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
+    for (_, copy) in std::mem::take(&mut vehicles.copies) {
+        if let Some(guid) = copy.body.live() {
+            if copy.adopted {
+                vehicles.kept.insert(guid);
+            } else {
+                game.delete(guid);
+            }
+        }
+    }
+    vehicles.riders.clear();
+    vehicles.reports.clear();
+    (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
+    vehicles.reset = false;
+    vehicles.released.clear();
+}
+
+/// Copies of what left this game's view go.
+fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
+    let listed: BTreeSet<EntityId> = entities.iter().map(|entity| entity.id).collect();
+    let gone: Vec<EntityId> = vehicles
+        .copies
+        .keys()
+        .filter(|id| !listed.contains(id))
+        .copied()
+        .collect();
+    for id in gone {
+        if let Some(copy) = vehicles.copies.remove(&id)
+            && let Some(guid) = copy.body.live()
+        {
+            if copy.adopted {
+                vehicles.kept.insert(guid);
+                if vehicles.released.len() == KEPT {
+                    vehicles.released.pop_front();
+                }
+                vehicles.released.push_back((guid, Instant::now()));
+            } else {
+                game.delete(guid);
+            }
+        }
+    }
+}
+
+/// One shared vehicle's copy this frame: made, simulated here or put where the views have it,
+/// and the other players in it seated.
+fn show(
+    game: &Game,
+    vehicles: &mut Vehicles,
+    me: Option<PlayerId>,
+    shared: &entity::Shared,
+    starts: &mut usize,
+    reports: &mut Vec<Report>,
+    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
+) {
+    let copy = vehicles.copies.entry(shared.id).or_insert_with(|| Copy {
+        model: shared.model,
+        body: making::Body::Loading {
+            model: shared.model,
+            frames: 0,
+        },
+        place: shared.body.position,
+        adopted: false,
+        simulating: None,
+        generation: 0,
+        wrecked: false,
+    });
+    copy.place = shared.body.position;
+    if matches!(copy.body, making::Body::Resting(0)) {
+        copy.body = making::Body::Loading {
+            model: copy.model,
+            frames: 0,
+        };
+    }
+    making::step(
+        game,
+        &mut copy.body,
+        shared.body.position,
+        shared.body.heading(),
+        true,
+        starts,
+        &|| format!("shared vehicle {}", shared.id.get()),
+    );
+    let Some(guid) = copy.body.live() else {
+        return;
+    };
+    let vehicle = handle(guid);
+    let simulating = me.is_some() && shared.simulator == me;
+    simulate_or_follow(game, copy, &vehicle, shared, simulating, reports);
+    seat_riders(game, &vehicles.riders, me, shared, guid, &vehicle, riders);
+}
+
+/// A copy this game simulates is its own to drive and damage: a new generation is taken up
+/// once, and its state read back for the report. Any other is put where the views have it, and
+/// wrecked with the server's.
+fn simulate_or_follow(
+    game: &Game,
+    copy: &mut Copy,
+    vehicle: &Value,
+    shared: &entity::Shared,
+    simulating: bool,
+    reports: &mut Vec<Report>,
+) {
+    if copy.simulating != Some(simulating) {
+        game.run(
+            "SET_ENTITY_AS_MISSION_ENTITY",
+            &[vehicle.clone(), json!(true), json!(true)],
+        );
+        // This game's own to drive and damage, or a copy only the server moves.
+        game.run(
+            "SET_ENTITY_INVINCIBLE",
+            &[vehicle.clone(), json!(!simulating)],
+        );
+        if copy.simulating.is_some() {
+            record(
+                decision::SIMULATION,
+                shared.id,
+                if simulating { 1.0 } else { 0.0 },
+                0,
+            );
+        }
+        copy.simulating = Some(simulating);
+    }
+    if simulating {
+        // A new generation (a hand-over, or a resource's change) is taken up once; the
+        // car this game brought in is where it is.
+        if copy.generation != shared.generation {
+            if copy.generation != 0 || !copy.adopted {
+                take_up(game, vehicle, &shared.body);
+            }
+            copy.generation = shared.generation;
+        }
+        if let Some(state) = state(game, vehicle, shared.body.flags)
+            && let Ok(body) = PackedBody::pack(&state)
+        {
+            reports.push(Report {
+                id: shared.id,
+                generation: shared.generation,
+                body,
+            });
+        }
+    } else {
+        copy.generation = shared.generation;
+        place(game, vehicle, &shared.body);
+        if shared.body.flags & status::DESTROYED != 0 && !copy.wrecked {
+            copy.wrecked = true;
+            wreck(game, vehicle);
+        }
+    }
+}
+
+/// The other players in it: their stand-ins seated in the copy (`seated`: where they sat last
+/// frame), and listed in `riders`.
+fn seat_riders(
+    game: &Game,
+    seated: &BTreeMap<PlayerId, (u128, i8)>,
+    me: Option<PlayerId>,
+    shared: &entity::Shared,
+    guid: u128,
+    vehicle: &Value,
+    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
+) {
+    for (seat, player) in &shared.seats {
+        if Some(*player) == me {
+            continue;
+        }
+        let Some(stand_in) = registry::stand_in(*player) else {
+            continue;
+        };
+        if seated.get(player) != Some(&(guid, *seat)) {
+            game.run(
+                "SET_PED_INTO_VEHICLE",
+                &[handle(stand_in), vehicle.clone(), json!(seat)],
+            );
+        }
+        riders.insert(*player, (guid, *seat));
+    }
+}
+
+/// The player changed routing bucket: every copy is the old bucket's, the cars they brought in
+/// too (gone when they leave the view, not kept), and those let go of within
+/// [`RELEASED_WITHIN`] before `now` left with the change: they go now.
+pub(super) fn leave_bucket(game: &Game, vehicles: &mut Vehicles, now: Instant) {
+    for guid in left_behind(vehicles, now) {
+        game.delete(guid);
+    }
+}
+
+/// What [`leave_bucket`] deletes, with the copies marked as the old bucket's.
+pub(super) fn left_behind(vehicles: &mut Vehicles, now: Instant) -> Vec<u128> {
+    for copy in vehicles.copies.values_mut() {
+        copy.adopted = false;
+    }
+    let mut gone = Vec::new();
+    for (guid, at) in std::mem::take(&mut vehicles.released) {
+        if now.saturating_duration_since(at) <= RELEASED_WITHIN {
+            vehicles.kept.remove(&guid);
+            gone.push(guid);
+        }
+    }
+    gone
+}
+
+/// The server's answers and orders.
+fn carry_out(game: &Game, vehicles: &mut Vehicles, ped: Option<&Value>, reading: Option<&Reading>) {
+    let orders: Vec<Order> = vehicles.orders.drain(..).collect();
+    for order in orders {
+        match order {
+            Order::Proposal {
+                reference,
+                entity,
+                code,
+            } => {
+                let Some((_, car, model, _)) =
+                    vehicles.proposal.filter(|(asked, ..)| *asked == reference)
+                else {
+                    continue;
+                };
+                vehicles.proposal = None;
+                match entity.filter(|_| code == 0) {
+                    Some(id) => {
+                        vehicles.copies.insert(
+                            id,
+                            Copy {
+                                model,
+                                body: making::Body::Live(car),
+                                place: [0.0; 3],
+                                adopted: true,
+                                simulating: None,
+                                generation: 0,
+                                wrecked: false,
+                            },
+                        );
+                        record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);
+                    }
+                    None => {
+                        vehicles.kept.insert(car);
+                        telemetry::record(Record::Decision {
+                            decision: decision::VEHICLE_REFUSED,
+                            entity: Entity::Vehicle(0),
+                            weapon: 0,
+                            value: 0.0,
+                            code,
+                        });
+                    }
+                }
+            }
+            Order::Seat {
+                entity,
+                seat,
+                granted,
+                code,
+            } => {
+                if vehicles
+                    .asked
+                    .is_some_and(|(asked, at, _)| (asked, at) == (entity, seat))
+                {
+                    vehicles.asked = None;
+                }
+                record(
+                    if granted {
+                        decision::SEAT_GRANTED
+                    } else {
+                        decision::SEAT_REFUSED
+                    },
+                    entity,
+                    f32::from(seat),
+                    code,
+                );
+                if granted {
+                    continue;
+                }
+                // Refused: stop getting in, or get out.
+                let Some(ped) = ped else { continue };
+                let copy = vehicles
+                    .copies
+                    .get(&entity)
+                    .and_then(|copy| copy.body.live());
+                let inside = reading
+                    .and_then(|reading| reading.vehicle.as_ref())
+                    .and_then(guid);
+                match copy.filter(|copy| inside == Some(*copy)) {
+                    Some(copy) => {
+                        game.run(
+                            "TASK_LEAVE_VEHICLE",
+                            &[
+                                ped.clone(),
+                                handle(copy),
+                                json!(16),
+                                json!(0),
+                                json!(0),
+                                json!(0),
+                            ],
+                        );
+                    }
+                    None => {
+                        game.run(
+                            "CLEAR_PED_TASKS",
+                            &[ped.clone(), json!(false), json!(false)],
+                        );
+                    }
+                }
+            }
+            Order::Put { entity, seat } => {
+                let Some(ped) = ped else { continue };
+                let Some(copy) = vehicles
+                    .copies
+                    .get(&entity)
+                    .and_then(|copy| copy.body.live())
+                else {
+                    continue;
+                };
+                match seat {
+                    Some(seat) => {
+                        game.run(
+                            "SET_PED_INTO_VEHICLE",
+                            &[ped.clone(), handle(copy), json!(seat)],
+                        );
+                        record(decision::SEAT_ORDERED, entity, f32::from(seat), 0);
+                    }
+                    None => {
+                        game.run(
+                            "TASK_LEAVE_VEHICLE",
+                            &[
+                                ped.clone(),
+                                handle(copy),
+                                json!(0),
+                                json!(0),
+                                json!(0),
+                                json!(0),
+                            ],
+                        );
+                        record(decision::SEAT_ORDERED, entity, -2.0, 0);
+                    }
+                }
+            }
+        }
+    }
+}

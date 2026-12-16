@@ -23,9 +23,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use romevi_session::{PlayerId, action};
 
-use crate::game::local::Reading;
 use crate::platform::launcher::{self, Link, Request};
 use crate::session::Session;
+use crate::{game::local::Reading, world::vehicles};
 
 /// A batch is made this often...
 const BATCH_EVERY: Duration = Duration::from_secs(60);
@@ -550,7 +550,7 @@ pub(crate) fn frame(session: &Session, reading: Option<&Reading>) {
     let seat = reading.ride.map_or(0, |ride| ride.seat);
     if recorder.vehicle != reading.vehicle || (reading.vehicle.is_some() && recorder.seat != seat) {
         if let Some(vehicle) = &recorder.vehicle {
-            let (seat, entity) = (recorder.seat, crate::vehicles::telemetry_entity(vehicle));
+            let (seat, entity) = (recorder.seat, vehicles::telemetry_entity(vehicle));
             push(
                 &mut recorder,
                 Record::Action {
@@ -567,7 +567,7 @@ pub(crate) fn frame(session: &Session, reading: Option<&Reading>) {
                 Record::Action {
                     action: act::ENTER_VEHICLE,
                     weapon: reading.weapon,
-                    entity: crate::vehicles::telemetry_entity(vehicle),
+                    entity: vehicles::telemetry_entity(vehicle),
                     arg: i32::from(reading.ride.map_or(0, |ride| ride.seat)),
                 },
             );
