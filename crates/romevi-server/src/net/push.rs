@@ -4,7 +4,6 @@
 //! A seat's push stream (`LISTEN`): what the server sends a player on its own.
 use crate::{
     app::Hub,
-    features,
     net::connection::Link,
     world::{self, decisions},
 };
@@ -20,7 +19,7 @@ pub(crate) struct WorldSent {
     /// When it was last sent.
     pub(crate) at: Option<Instant>,
     /// The owner's settings, the features and the player's place it was sent for.
-    pub(crate) with: Option<(world::Settings, features::Features, (u32, u64))>,
+    pub(crate) with: Option<(world::Settings, world::features::Features, (u32, u64))>,
     /// Something changed that the read above does not see: send it again.
     pub(crate) stale: bool,
 }

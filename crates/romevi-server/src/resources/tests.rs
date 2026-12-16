@@ -1541,7 +1541,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     let runtime = &mut host.runtime;
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
     let car = server.shared.vehicles()[0];
-    let pending = |seat| super::super::driving::Pending::Seat {
+    let pending = |seat| crate::world::vehicles::Pending::Seat {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         entity: car,
@@ -1688,7 +1688,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         seat: None,
         appearance: Default::default(),
     };
-    let asked = crate::streets::Asked {
+    let asked = crate::world::streets::Asked {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         proposals: vec![
@@ -2047,7 +2047,7 @@ fn a_player_s_health_set_by_a_resource_is_ordered_to_their_game_as_damage() {
     assert_eq!(
         ordered
             .iter()
-            .find(|event| event.name == crate::referee::DAMAGE)
+            .find(|event| event.name == crate::world::fights::DAMAGE)
             .map(|event| event.args[0]["health"].clone()),
         Some(serde_json::json!(120.0))
     );
@@ -2113,7 +2113,7 @@ fn the_compound_example_guards_its_door_and_pickups() {
                 .unwrap_or(false)
         })
         .unwrap();
-    let picking = super::super::driving::Pending::Pickup {
+    let picking = crate::world::vehicles::Pending::Pickup {
         player: romevi_session::PlayerId::new(1),
         connection: 1,
         entity: pickup,

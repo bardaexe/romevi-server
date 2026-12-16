@@ -485,14 +485,14 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
 
     told(
         &mut world,
-        crate::npcs::created(car, Kind::Vehicle, 0x99, "maker")
+        crate::world::peds::created(car, Kind::Vehicle, 0x99, "maker")
             .unwrap()
             .1,
         0,
     );
     told(
         &mut world,
-        crate::npcs::created(pickup, Kind::Object, 0x77, "maker")
+        crate::world::peds::created(pickup, Kind::Object, 0x77, "maker")
             .unwrap()
             .1,
         0,
@@ -528,7 +528,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
     );
     told(
         &mut world,
-        crate::npcs::left_vehicle(guard, car, 1).unwrap().1,
+        crate::world::peds::left_vehicle(guard, car, 1).unwrap().1,
         0,
     );
     shared.wreck_vehicle(car).unwrap();
@@ -548,14 +548,14 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
     );
     told(
         &mut world,
-        crate::npcs::died_event(guard, Some(n(thief)), 7, 0)
+        crate::world::peds::died_event(guard, Some(n(thief)), 7, 0)
             .unwrap()
             .1,
         0,
     );
     told(
         &mut world,
-        crate::npcs::died_event(thief, None, 0, 0).unwrap().1,
+        crate::world::peds::died_event(thief, None, 0, 0).unwrap().1,
         0,
     );
     told(
@@ -574,7 +574,11 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         ),
         1,
     );
-    told(&mut world, crate::props::respawned(pickup).unwrap().1, 0);
+    told(
+        &mut world,
+        crate::world::objects::respawned(pickup).unwrap().1,
+        0,
+    );
     // Gone, the entity still reads as what it was.
     assert!(shared.delete_entity(car));
     told(
@@ -589,7 +593,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
     let door = shared.add_door("maker", 77, 0x66, [1.0, 2.0, 3.0]).unwrap();
     told(
         &mut world,
-        crate::npcs::created(door, Kind::Object, 0x66, "maker")
+        crate::world::peds::created(door, Kind::Object, 0x66, "maker")
             .unwrap()
             .1,
         0,
@@ -631,7 +635,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         )
         .unwrap();
     let pickup = EntityId::new(pickup).unwrap();
-    let seat = |seat| super::super::driving::Pending::Seat {
+    let seat = |seat| crate::world::vehicles::Pending::Seat {
         player: PlayerId::new(1),
         connection: 1,
         entity: car,
@@ -643,7 +647,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
             allowed
         );
     }
-    let proposal = |model| super::super::driving::Pending::Propose {
+    let proposal = |model| crate::world::vehicles::Pending::Propose {
         player: PlayerId::new(1),
         connection: 1,
         reference: 1,
@@ -658,7 +662,7 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         &proposal(0x99).event(),
         1
     ));
-    let take = |player| super::super::driving::Pending::Pickup {
+    let take = |player| crate::world::vehicles::Pending::Pickup {
         player: PlayerId::new(player),
         connection: 1,
         entity: pickup,

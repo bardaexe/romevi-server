@@ -3,7 +3,7 @@
 
 //! `Interaction`, `Menu`, `Dialog` and the notices through the resource host, with a fake game:
 //! what a script asks reaches the player's packets, and what the game reports reaches the hooks
-//! only when the server agrees (`crate::ui`).
+//! only when the server agrees (`crate::world::gameui`).
 
 use super::host::Host;
 use super::tests::{Fixture, player, seen_named};
@@ -381,7 +381,7 @@ fn notices_reach_the_game_within_their_rate() {
         .iter()
         .filter(|p| matches!(p, ToClient::UiNotice { .. }))
         .count();
-    assert_eq!(notices, crate::ui::NOTICES_PER_SECOND);
+    assert_eq!(notices, crate::world::gameui::NOTICES_PER_SECOND);
     assert!(packets.contains(&ToClient::UiObjective {
         text: Some("Find the car".into())
     }));

@@ -45,7 +45,7 @@ movement is gone. Where the text below says TCP, read a QUIC stream.
 | Push stream | `romevi-session/src/push.rs`, server `serve_listen` | A second TCP connection: the server sends events (`EVENTS`) and packets (`DATA`) the moment it has them |
 | Orders | `romevi-client/src/world.rs`, `natives/` | `romevi:spawn` (answered with a one-time token), `romevi:teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/fights.rs` (`Standing`) | Kept by the server from each game's own report |
+| Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::event`) | The server's clock and weather, sent as `romevi:world` when a stream opens and every minute |
 
 Findings that matter for this page:
@@ -197,7 +197,7 @@ depends most of all on the game-network study.
 The game's police are **off and not shared**: the framework keeps them from appearing in
 every game. The wanted level is **the resources' business**: a resource decides what stars
 mean and shows them on one player, some, or all, with natives. The server keeps no wanted
-level of its own; the one in `Standing` (`fights.rs`), and its spreading to nearby players,
+level of its own; the one in `Standing` (`world/fights/standing.rs`), and its spreading to nearby players,
 goes.
 
 ### 3.8 Created NPCs, objects, doors, pickups
@@ -311,10 +311,10 @@ the game: see `docs/framework/README.md` and GAME.md.
 
 Phase 1, server side: position history by the server's clock (which every view carries, so a
 game's report names what it was showing), the shot packet (`fight.shot`), the hit-rewind rule
-with `hit_rewind_ms`, the weapon table (`romevi-server/src/fights/weapons.rs`), the resources'
+with `hit_rewind_ms`, the weapon table (`romevi-server/src/world/fights/weapons.rs`), the resources'
 rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `RemoveSafeZone`),
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
-`romevi:playerDied` (`fights.rs`, `referee.rs`). In the game: the orders are carried out and
+`romevi:playerDied` (`world/fights/`, `app/ops/fights.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/fight.rs`). The game's hit reports come from the
 engine hooks (`romevi-client/src/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
 reports none.
@@ -322,9 +322,10 @@ reports none.
 Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,
 never reused while the server runs; generations; the simulating player; seats; a grid of
 128 m cells for interest; abandonment with `vehicle_abandon_seconds` and FiveM's orphan
-modes), the decisions (`driving.rs`: proposals and seats checked, put to the resources as
-cancellable events, checked again and settled; hand-overs and given-up seats every 100 ms;
-the answers and orders on the push streams), entities in views (`romevi-session/src/state.rs`
+modes), the decisions (`world/vehicles/`, with the hub's side in `app/ops/vehicles/`:
+proposals and seats checked, put to the resources as cancellable events, checked again and
+settled; hand-overs and given-up seats every 100 ms; the answers and orders on the push
+streams), entities in views (`romevi-session/src/state.rs`
 and `entity.rs`, `romevi-server/src/world/views/`: an entity at rest costs nothing, a change only
 its changed parts; a view keeps to one datagram, the viewer's own vehicles first, then the
 nearest weighted by how long each waited; the simulator is not sent its own motion), the
@@ -343,7 +344,7 @@ server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
 `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`), orders
 the other games in range to show it (`romevi:explosion` within 400 m, `romevi:projectile` near
 the path, `romevi:fire` within 250 m), and computes the damage from distance with its table by
-explosion type (`romevi-server/src/blasts/kinds.rs`), judged at the claimer's time within the
+explosion type (`romevi-server/src/world/blasts/kinds.rs`), judged at the claimer's time within the
 rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
 phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
 `romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the
@@ -352,12 +353,12 @@ thrower's stand-in, the orders carried out, and the local player's explosion and
 withheld for the server's.
 
 Phase 3 with vehicles: a claim may name a shared vehicle by id, and the registry decides it
-(`vehicle_claim` in `blasts/orders.rs`): only the game that simulates it may claim its
+(`vehicle_claim` in `app/ops/blasts/`): only the game that simulates it may claim its
 explosion or fire. The explosion makes it a wreck as that game has it, with no new generation
 (`Registry::wreck_reported`), and raises `romevi:vehicleDestroyed`; a simulating game's report
 that first shows it wrecked raises it too, and a wreck stays one. A vehicle's health is its
 simulating game's word: the server computes no damage to vehicles (`vehicles_near` and
-`damage_vehicle` in `driving.rs` stay for the server's own word, unused). The game names the
+`damage_vehicle` in `app/ops/vehicles/` stay for the server's own word, unused). The game names the
 vehicles it simulates in its claims (its copies, resolved to addresses by `hits.rs`); copies
 of vehicles another game simulates are vehicle copies of the hooks' policy (no damage, no fire
 unless ordered, collisions kept), and a copy the server has as a wreck is wrecked by an
@@ -385,10 +386,10 @@ view). A ped's health is the server's: reports only lower it (`Registry::report`
 own word (`SetEntityHealth`) raises a generation. Hits on peds and by peds (a game claims for the
 peds it simulates, `fight.shot` with `shooter`) go through phase 1's `judge`, generalised to
 `Fighter { id, dead, history, position }`, the ped's history kept at the server's clock from its
-reports (`npcs.rs`). Tasks are the resource's; the simulating game runs each number once and
+reports (`world/peds/`). Tasks are the resource's; the simulating game runs each number once and
 says when it ended (`ped.task`). Relationship groups are a server table pushed to every game
 (`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
-`props.rs`): checked, put to resources, checked again, first taker wins, respawned or removed.
+`world/objects/`): checked, put to resources, checked again, first taker wins, respawned or removed.
 A resource's peds and objects leave when it stops; limits per resource are convars. In the game
 (`peds.rs`, `objects.rs`): copies, tasks, reports, the hooks' policy extended with the peds this
 game simulates (`Policy::set_simulated_peds`), door locks and pickup claims. Not done: weapons
@@ -404,7 +405,7 @@ hash (`DoorSystemSetDoorState`, `RemoveDoorFromSystem`); views carry the hash in
 detail. Copies of peds another game simulates walk after the views as stand-ins do
 (`others::walk`), instead of being put there each frame.
 
-Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`streets.rs`, in the
+Phase 5, still protocol 15 (nothing of it had shipped). **Shared streets** (`world/streets/`, in the
 server and the game): no game network layer was usable (section 4), so the streets are registry
 entities like the rest, and the population is the games' own, at the owner's density. The server
 gives out the map's 128 m cells: each cell within 160 m of a player in the world has one
@@ -424,7 +425,7 @@ registry indexes who simulates what (a view no longer walks every entity for it)
 reuse the registry's grid; `sv_maxclients` goes up to `PLAYER_CEILING` (128) with
 `MAX_PLAYERS` (8) the default, the license's plan still the limit; every server setting is a
 server.cfg command checked at start and on the console (`config::WORLD_SETTINGS`). Measured
-(`streets/load.rs`, headless games over loopback TCP, release build):
+(`app/ops/streets/load.rs`, headless games over loopback TCP, release build):
 
 | Players | Where | Syncs a second | Server time a sync | Of one core | In, a player | Out, a player | Street entities | Entities a view |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

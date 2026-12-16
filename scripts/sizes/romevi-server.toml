@@ -8,6 +8,12 @@ exempt = [
 ]
 
 [[exception]]
+path = "crates/romevi-server/src/app/ops/streets/load.rs"
+what = "fn run"
+size = 108
+reason = "today"
+
+[[exception]]
 path = "crates/romevi-server/src/app/ops/sync.rs"
 what = "fn answer_sync"
 size = 134
@@ -23,42 +29,6 @@ reason = "today"
 path = "crates/romevi-server/src/bin/romevi-server.rs"
 what = "fn serve"
 size = 154
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts.rs"
-what = "file"
-size = 546
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts/orders.rs"
-what = "file"
-size = 642
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts/orders.rs"
-what = "fn blast_harm"
-size = 78
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts/orders.rs"
-what = "fn blast_order"
-size = 72
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts/orders.rs"
-what = "fn explode"
-size = 71
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/blasts/tests.rs"
-what = "file"
-size = 1084
 reason = "today"
 
 [[exception]]
@@ -122,27 +92,9 @@ size = 153
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-server/src/driving.rs"
-what = "file"
-size = 677
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/money.rs"
-what = "fn command"
-size = 85
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/net/control/join.rs"
 what = "fn join"
 size = 114
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/npcs.rs"
-what = "file"
-size = 553
 reason = "today"
 
 [[exception]]
@@ -155,12 +107,6 @@ reason = "today"
 path = "crates/romevi-server/src/profiles.rs"
 what = "fn send"
 size = 71
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/referee.rs"
-what = "fn judge_shot"
-size = 172
 reason = "today"
 
 [[exception]]
@@ -250,7 +196,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/host.rs"
 what = "file"
-size = 1621
+size = 1620
 reason = "today"
 
 [[exception]]
@@ -286,7 +232,7 @@ reason = "today"
 [[exception]]
 path = "crates/romevi-server/src/resources/host.rs"
 what = "fn with_assets"
-size = 1696
+size = 1695
 reason = "today"
 
 [[exception]]
@@ -323,36 +269,6 @@ reason = "today"
 path = "crates/romevi-server/src/resources/ui_api.rs"
 what = "fn primitives"
 size = 155
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets.rs"
-what = "fn assign"
-size = 74
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets.rs"
-what = "fn settle_one"
-size = 103
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets/load.rs"
-what = "fn run"
-size = 108
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/streets/tests.rs"
-what = "file"
-size = 1198
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-server/src/ui.rs"
-what = "file"
-size = 938
 reason = "today"
 
 [[exception]]

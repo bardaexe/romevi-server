@@ -101,12 +101,12 @@ that list.
 | `console` | `log`, `config`, `app` |
 | `reference`, `bin` | everything |
 
-Inside `world`: `decisions`, `routing`, `motion` and `fights` use none of the others; `entities`
-uses `routing` and `fights`; `happening` and `views` use `entities`; the features (`vehicles`,
-`peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use those and never each
-other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
-`thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app` or
-`crate::resources`: time is an argument, which also keeps the tests free of real time.
+Inside `world`: `decisions`, `routing` and `motion` use none of the others; `fights` uses
+`decisions`; `entities` uses `routing` and `fights`; `happening` and `views` use `entities`; the
+features (`vehicles`, `peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use
+those and never each other; `sync` and `mod.rs` use all of them. No file under `world/` names
+`Mutex`, `RwLock`, `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app`
+or `crate::resources`: time is an argument, which also keeps the tests free of real time.
 
 ## romevi-client
 
@@ -278,3 +278,68 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/views.rs`: `Viewer`, `Header`, `distance` | `src/world/views/viewer.rs` |
 | `romevi-server/src/views.rs`: `mod tests` | `src/world/views/tests.rs` |
 | `romevi-server/src/validate.rs` | `src/world/motion.rs` |
+| `romevi-server/src/fights.rs`: module documentation, the constants | `src/world/fights/mod.rs` |
+| `romevi-server/src/fights.rs`: `History` | `src/world/fights/history.rs` |
+| `romevi-server/src/fights.rs`: `Death`, `Standing` | `src/world/fights/standing.rs` |
+| `romevi-server/src/fights.rs`: `Zone`, `Owners`, `Owned`, `Rules` | `src/world/fights/rules.rs` |
+| `romevi-server/src/fights.rs`: `Refusal`, `Fighter`, `distance`, `rewound`, `Shot`, `judge` | `src/world/fights/shot.rs` |
+| `romevi-server/src/fights.rs`: `mod tests` | `src/world/fights/tests.rs` |
+| `romevi-server/src/fights/weapons.rs` | `src/world/fights/weapons.rs` |
+| `romevi-server/src/referee.rs`: `DAMAGE`, `REFUSED`, `PLAYER_DAMAGED`, `PLAYER_DIED`, `part`, `died` (and their two tests) | `src/world/fights/orders.rs` |
+| `romevi-server/src/referee.rs`: `Hub::{rewind_window, shot, judge_shot, set_player_health, reported_death}`, `watchers` | `src/app/ops/fights.rs`; its server tests `src/app/ops/fights/tests.rs` |
+| `romevi-server/src/referee.rs`: `Hub::send` | `src/app/dispatch.rs` |
+| `romevi-server/src/blasts.rs`: module documentation, the constants, `distance`, `finite`, `path_distance` | `src/world/blasts/mod.rs` |
+| `romevi-server/src/blasts.rs`: `Zone`, `Owned`, `Rules` | `src/world/blasts/rules.rs` |
+| `romevi-server/src/blasts.rs`: `Flight`, `Fire`, `Burn`, `Exposure`, `Book` and its book-keeping | `src/world/blasts/book.rs` |
+| `romevi-server/src/blasts.rs`: `Book::{claim, judge_explosion, judge_launch, expire_flights, judge_fire}` | `src/world/blasts/claims.rs` |
+| `romevi-server/src/blasts/kinds.rs` | `src/world/blasts/kinds.rs` |
+| `romevi-server/src/blasts/orders.rs`: `EXPLOSION`, `PROJECTILE`, `FIRE`, `REFUSED`, `id_or_zero`, `id_or_null`, `event`, `refuse` | `src/world/blasts/orders.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Boom`, `Moment`, `vehicle_claim`, the hub's checks of a claimer | `src/app/ops/blasts/mod.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Hub::{blast_claim, explosion_claim, launch_claim, fire_claim, burning_claim, hooks_said}` | `src/app/ops/blasts/claims.rs` |
+| `romevi-server/src/blasts/orders.rs`: `Hub::{fire_orders, explode, blast_harm, blast_order, exposure}` | `src/app/ops/blasts/effects.rs` |
+| `romevi-server/src/blasts/tests.rs` | the book's tests `src/world/blasts/tests.rs`; the server tests `src/app/ops/blasts/tests.rs` |
+| `romevi-server/src/driving.rs`: module documentation, the event names | `src/world/vehicles/mod.rs` |
+| `romevi-server/src/driving.rs`: `model_value`, `event`, `seat_order`, `entered` | `src/world/vehicles/events.rs` |
+| `romevi-server/src/driving.rs`: `Pending`, `Pending::{player, connection}` | `src/world/vehicles/pending.rs` |
+| `romevi-server/src/driving.rs`: `told` | `src/app/ops/happenings.rs` |
+| `romevi-server/src/driving.rs`: `Hub::{in_world, seconds, lifetimes, presences, maintain_entities, member_at}` | `src/app/ops/vehicles/mod.rs` |
+| `romevi-server/src/driving.rs`: `Pending::{event, refused}`, `Hub::{check, propose, ask_seat, ask, settle, apply, left_vehicle}` | `src/app/ops/vehicles/proposals.rs` |
+| `romevi-server/src/driving.rs`: what resources do with entities (`Hub::{create_vehicle, delete_entity, ...}`) | `src/app/ops/vehicles/resources.rs` |
+| `romevi-server/src/driving/tests.rs` | `src/app/ops/vehicles/tests.rs` |
+| `romevi-server/src/npcs.rs`: module documentation, the event names and limits | `src/world/peds/mod.rs` |
+| `romevi-server/src/npcs.rs`: `Relations` | `src/world/peds/relations.rs` |
+| `romevi-server/src/npcs.rs`: `shoot`, `fighter`, `invincible`, `Blow`, `source`, `died_event`, `credited` | `src/world/peds/damage.rs` |
+| `romevi-server/src/npcs.rs`: `created`, `left_vehicle` | `src/world/peds/events.rs` |
+| `romevi-server/src/npcs.rs`: `watchers`, `hurt`, the `impl Hub` (creation, tasks, health, relationship groups) | `src/app/ops/peds.rs` |
+| `romevi-server/src/npcs/tests.rs` | `src/app/ops/peds/tests.rs` |
+| `romevi-server/src/props.rs`: module documentation | `src/world/objects/mod.rs` |
+| `romevi-server/src/props.rs`: the pickups' events and limits, `answer`, `respawned` | `src/world/objects/pickups.rs` |
+| `romevi-server/src/props.rs`: `may_take`, `taken`, the `impl Hub` (objects, doors, pickups) | `src/app/ops/objects.rs` |
+| `romevi-server/src/props/tests.rs` | `src/app/ops/objects/tests.rs` |
+| `romevi-server/src/streets/tests.rs`: the tests over loopback | `src/streets/server_tests.rs` (then `src/app/ops/streets/tests.rs`) |
+| `romevi-server/src/streets.rs`: module documentation, the constants, `relevant`, `populate_event` | `src/world/streets/mod.rs` |
+| `romevi-server/src/streets.rs`: `Cells`, `reach`, `cells_within` | `src/world/streets/cells.rs` |
+| `romevi-server/src/streets.rs`: `Answer`, `settle`, `settle_one` and its steps, `appearance_of`, `appearances`, `Asked`, `with_their_cars` | `src/world/streets/settle.rs` |
+| `romevi-server/src/streets.rs`: the `impl Hub` (models kept out, limits, proposals, appearances) | `src/app/ops/streets.rs` |
+| `romevi-server/src/streets/tests.rs`: the registry's tests | `src/world/streets/tests.rs` |
+| `romevi-server/src/streets/server_tests.rs` | `src/app/ops/streets/tests.rs` |
+| `romevi-server/src/streets/load.rs` | `src/app/ops/streets/load.rs` |
+| `romevi-server/src/buckets.rs`: module documentation, `DEFAULT_IDLE`, `ZERO_FOLLOWS` | `src/world/buckets/mod.rs` |
+| `romevi-server/src/buckets.rs`: the `impl Hub` (players and entities moved, a bucket's settings, a bucket closed) | `src/app/ops/buckets.rs` |
+| `romevi-server/src/buckets/tests.rs` | `src/app/ops/buckets/tests.rs` |
+| `romevi-server/src/ui.rs`: module documentation, the constants | `src/world/gameui/mod.rs` |
+| `romevi-server/src/ui.rs`: `PlayerView`, `EntityView`, `View`, `distance`, `plus`, `target_position` | `src/world/gameui/view.rs` |
+| `romevi-server/src/ui.rs`: `PlayerUi`, `Fired`, `DIALOG_ANSWERED`, `Refused`, `Registry` and its book-keeping, the players and resources coming and going, `maintain` | `src/world/gameui/registry.rs` |
+| `romevi-server/src/ui.rs`: `Spec`, `Entry`, `Registry::{create, exists, update, enable_for, delete, position_of, shown_to, used, stream}` | `src/world/gameui/interactions.rs` |
+| `romevi-server/src/ui.rs`: `Anchor`, `OpenMenu`, the menus' `Registry` methods, `maintain_menu`, `clean_rows` | `src/world/gameui/menus.rs` |
+| `romevi-server/src/ui.rs`: `OpenDialog`, `Registry::{ask, answered, close_dialog}` | `src/world/gameui/dialogs.rs` |
+| `romevi-server/src/ui.rs`: `Registry::{notify, clear_notices, objective}` | `src/world/gameui/notices.rs` |
+| `romevi-server/src/ui/tests.rs` | `src/world/gameui/tests.rs` |
+| `romevi-server/src/money.rs`: module documentation, `MAX`, `account_key`, `Proposal`, `dollars` | `src/world/money/mod.rs` |
+| `romevi-server/src/money.rs`: `Purse`, `Cause`, `Balances`, `Change`, `Refusal`, `Changed` | `src/world/money/balances.rs` |
+| `romevi-server/src/money.rs`: `Settings` | `src/world/money/settings.rs` |
+| `romevi-server/src/money.rs`: `WAITING`, `now`, `Store`, `insert`, `storage` | `src/app/ops/money/store.rs` |
+| `romevi-server/src/money.rs`: the `impl Hub` (`money`, `money_settings`, `money_seen`, `money_proposed`, `settle_money`) | `src/app/ops/money/mod.rs` |
+| `romevi-server/src/money.rs`: `command` | `src/app/ops/money/command.rs` |
+| `romevi-server/src/money/tests.rs` | `src/app/ops/money/tests.rs` |
+| `romevi-server/src/features.rs` | `src/world/features.rs` |

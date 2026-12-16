@@ -3,7 +3,7 @@
 
 //! The primitives of `Interaction`, `Menu`, `Dialog` and the notices (`P.ui`, for
 //! `romevi-script`'s `api/interaction.lua`, `menu.lua`, `dialog.lua` and `notice.lua`), and the
-//! world as the registry sees it ([`Live`]). The registry itself is `crate::ui`.
+//! world as the registry sees it ([`Live`]). The registry itself is `crate::world::gameui`.
 //!
 //! Every primitive answers as the Lua files expect: a value, or `nil` (or `false`) and a word
 //! (`gone`, `dead`, `not-spawned`, `too-far`, `unsupported`, `limit`...).
@@ -20,7 +20,7 @@ use romevi_session::ui::{Row, Target};
 use serde::Deserialize;
 
 use crate::app::Hub;
-use crate::ui::{Anchor, EntityView, PlayerView, Refused, Registry, Spec, View};
+use crate::world::gameui::{Anchor, EntityView, PlayerView, Refused, Registry, Spec, View};
 
 /// The registry and the players as it last saw them.
 #[derive(Default)]
@@ -94,8 +94,8 @@ pub(super) fn limits(world: Option<&Hub>) -> (usize, usize) {
             .and_then(|convars| convars.get(name)?.trim().parse::<usize>().ok())
     };
     (
-        read("interaction_limit").unwrap_or(crate::ui::DEFAULT_LIMIT),
-        read("interaction_resource_limit").unwrap_or(crate::ui::DEFAULT_RESOURCE_LIMIT),
+        read("interaction_limit").unwrap_or(crate::world::gameui::DEFAULT_LIMIT),
+        read("interaction_resource_limit").unwrap_or(crate::world::gameui::DEFAULT_RESOURCE_LIMIT),
     )
 }
 

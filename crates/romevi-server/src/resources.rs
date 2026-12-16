@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use crate::{Server, app::Hub};
+use crate::{Server, app::Hub, world::streets::Asked, world::vehicles::Pending};
 use romevi_script::ScriptPlayer;
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -124,11 +124,11 @@ enum Request {
     /// What the server tells resources on its own: each with the player it concerns.
     Events(Vec<(u64, romevi_session::resource::Event)>),
     /// A decision resources may refuse.
-    Decide(crate::driving::Pending),
+    Decide(Pending),
     /// A game's street proposals.
-    Street(crate::streets::Asked),
+    Street(Asked),
     /// A change a game made to its own money.
-    Money(crate::money::Proposal),
+    Money(crate::world::money::Proposal),
     /// A console line.
     Console(String),
     /// Stop every resource, then answer.
@@ -183,7 +183,7 @@ impl Service {
 
     /// Ask the resources about a decision; it is settled once they answered. False (the
     /// decision is handed back) when their queue is full.
-    pub fn decide(&self, pending: crate::driving::Pending) -> Result<(), crate::driving::Pending> {
+    pub fn decide(&self, pending: Pending) -> Result<(), Pending> {
         self.0
             .try_send(Request::Decide(pending))
             .map_err(|error| match error {
@@ -195,7 +195,7 @@ impl Service {
 
     /// Ask the resources about a game's street proposals; they are settled once the resources
     /// answered. The proposals are handed back when the resources' queue is full.
-    pub(crate) fn street(&self, asked: crate::streets::Asked) -> Result<(), crate::streets::Asked> {
+    pub(crate) fn street(&self, asked: Asked) -> Result<(), Asked> {
         self.0
             .try_send(Request::Street(asked))
             .map_err(|error| match error {
@@ -213,8 +213,8 @@ impl Service {
     )]
     pub(crate) fn money(
         &self,
-        proposal: crate::money::Proposal,
-    ) -> Result<(), crate::money::Proposal> {
+        proposal: crate::world::money::Proposal,
+    ) -> Result<(), crate::world::money::Proposal> {
         self.0
             .try_send(Request::Money(proposal))
             .map_err(|error| match error {

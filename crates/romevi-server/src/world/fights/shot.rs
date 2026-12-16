@@ -1,0 +1,144 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! A shot judged: where the target was when the shooter saw it, and whether the hit counts.
+use super::{
+    HIT_TOLERANCE, History, MAX_RANGE, MELEE_REACH, ORIGIN_SLACK, RAY_SLACK, Rules, Standing,
+    weapons,
+};
+use romevi_session::PlayerId;
+use romevi_session::packet::Hit;
+
+/// Why a hit was not taken. The code goes to the shooter's game (`romevi:refused`) and its
+/// telemetry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Refusal {
+    /// The shooter is not in the world, or dead.
+    Shooter = 1,
+    /// No such target in the world, or the shooter itself.
+    Target = 2,
+    /// The target is dead already.
+    Dead = 3,
+    /// The hit point was not near the target when the shooter saw it.
+    Missed = 4,
+    /// The shot did not leave near the shooter.
+    Origin = 5,
+    /// The ray does not pass near the point.
+    Ray = 6,
+    /// A blow from out of reach.
+    Reach = 7,
+    /// The shooter or the target is in a safe zone.
+    SafeZone = 8,
+    /// Teammates, with friendly fire off.
+    FriendlyFire = 9,
+    /// A resource made the target invincible (a shared ped, `SetEntityInvincible`).
+    Invincible = 10,
+}
+
+/// One side of a hit, as the referee sees it: a player, or a shared ped (by its entity id).
+pub(crate) struct Fighter<'a> {
+    pub id: u64,
+    pub dead: bool,
+    pub history: &'a History,
+    /// Where it is now; none when not in the world.
+    pub position: Option<[f32; 3]>,
+}
+
+impl<'a> Fighter<'a> {
+    /// A player as their standing has them.
+    pub(crate) fn player(id: PlayerId, standing: &'a Standing, position: Option<[f32; 3]>) -> Self {
+        Self {
+            id: id.get(),
+            dead: standing.dead(),
+            history: &standing.history,
+            position,
+        }
+    }
+}
+
+/// The straight-line distance between two points, in metres.
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
+}
+
+/// The time a hit is judged at: what the shooter saw, but no older than the window and no
+/// later than now.
+pub(crate) fn rewound(seen: u32, now: u32, window: u32) -> u32 {
+    let ago = now.wrapping_sub(seen) as i32;
+    if ago < 0 {
+        now
+    } else if ago as u32 > window {
+        now.wrapping_sub(window)
+    } else {
+        seen
+    }
+}
+
+/// What a shot is: its weapon, its ray and its hit.
+pub(crate) struct Shot {
+    pub seen: u32,
+    pub weapon: u32,
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+    pub hit: Hit,
+}
+
+/// Judge a hit at server time `now` with the rewind `window`: the points of damage it takes,
+/// or why it is refused.
+pub(crate) fn judge(
+    shot: &Shot,
+    now: u32,
+    window: u32,
+    shooter: &Fighter,
+    target: &Fighter,
+    rules: &Rules,
+) -> Result<f32, Refusal> {
+    let from = shooter.position.ok_or(Refusal::Shooter)?;
+    if shooter.dead {
+        return Err(Refusal::Shooter);
+    }
+    if target.id == shooter.id {
+        return Err(Refusal::Target);
+    }
+    let now_at = target.position.ok_or(Refusal::Target)?;
+    if target.dead {
+        return Err(Refusal::Dead);
+    }
+    let when = rewound(shot.seen, now, window);
+    let then = target.history.at(when).unwrap_or(now_at);
+    let point = shot.hit.point;
+    if !point.iter().all(|c| c.is_finite()) || distance(point, then) > HIT_TOLERANCE {
+        return Err(Refusal::Missed);
+    }
+    if weapons::class(shot.weapon).close() {
+        let attacker = shooter.history.at(when).unwrap_or(from);
+        if distance(attacker, then).min(distance(from, then)) > MELEE_REACH {
+            return Err(Refusal::Reach);
+        }
+    } else {
+        if distance(shot.origin, from) > ORIGIN_SLACK {
+            return Err(Refusal::Origin);
+        }
+        let length = shot.direction.iter().map(|c| c * c).sum::<f32>().sqrt();
+        if !length.is_finite() || length < 0.5 {
+            return Err(Refusal::Ray);
+        }
+        let unit = shot.direction.map(|c| c / length);
+        let to: [f32; 3] = std::array::from_fn(|i| point[i] - shot.origin[i]);
+        let along: f32 = (0..3).map(|i| to[i] * unit[i]).sum();
+        let off = (distance(point, shot.origin).powi(2) - along * along)
+            .max(0.0)
+            .sqrt();
+        if along < -RAY_SLACK || along > MAX_RANGE || off > RAY_SLACK {
+            return Err(Refusal::Ray);
+        }
+    }
+    if rules.safe(from) || rules.safe(then) || rules.safe(now_at) {
+        return Err(Refusal::SafeZone);
+    }
+    if !rules.friendly_fire && rules.teammates(PlayerId::new(shooter.id), PlayerId::new(target.id))
+    {
+        return Err(Refusal::FriendlyFire);
+    }
+    Ok(rules.damage(shot.weapon))
+}

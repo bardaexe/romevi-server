@@ -692,7 +692,7 @@ fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "list_aces" => list_aces(shared),
         "list_principals" => list_principals(shared),
         "test_ace" => test_ace(shared, args[0], args[1]),
-        "money" => match crate::money::command(shared, args, "the console") {
+        "money" => match crate::app::ops::money::command(shared, args, "the console") {
             Ok(text) => done(&text),
             Err(why) => fail(&why),
         },

@@ -4,8 +4,7 @@
 //! Everyone on the server: the roster, the seats behind it and the shared world ([`Lobby`]).
 use crate::{
     datagrams,
-    fights::Standing,
-    world::{entities, motion::MotionCheck, views},
+    world::{entities, fights::Standing, motion::MotionCheck, views},
 };
 use romevi_session::{Motion, Player, PlayerId};
 use std::{

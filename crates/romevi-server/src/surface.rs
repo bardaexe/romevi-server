@@ -223,28 +223,28 @@ pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 /// What a shared-world setting is when nothing sets it, as the server reads it.
 pub fn world_setting_default(name: &str) -> Option<String> {
     let world = crate::world::Settings::from_convars(&Default::default());
-    let money = crate::money::Settings::from_convars(&Default::default());
+    let money = crate::world::money::Settings::from_convars(&Default::default());
     let seconds = |duration: std::time::Duration| duration.as_secs().to_string();
     Some(match name {
         "population_crowd" => world.crowd.to_string(),
         "population_traffic" => world.traffic.to_string(),
         "telemetry" => if world.telemetry { "on" } else { "off" }.to_owned(),
-        "hit_rewind_ms" => crate::fights::DEFAULT_REWIND_MS.to_string(),
+        "hit_rewind_ms" => crate::world::fights::DEFAULT_REWIND_MS.to_string(),
         "vehicle_abandon_seconds" => seconds(crate::world::entities::DEFAULT_ABANDON),
         "ped_dead_remove_seconds" => seconds(crate::world::entities::DEFAULT_DEAD),
-        "routing_bucket_idle_seconds" => seconds(crate::buckets::DEFAULT_IDLE),
+        "routing_bucket_idle_seconds" => seconds(crate::world::buckets::DEFAULT_IDLE),
         "resource_entity_limit" => crate::world::entities::DEFAULT_RESOURCE_LIMIT.to_string(),
         "resource_ped_limit" => crate::world::entities::DEFAULT_RESOURCE_PEDS.to_string(),
-        "street_cell_peds" => crate::streets::DEFAULT_CELL_PEDS.to_string(),
-        "street_cell_vehicles" => crate::streets::DEFAULT_CELL_VEHICLES.to_string(),
-        "street_player_peds" => crate::streets::DEFAULT_PLAYER_PEDS.to_string(),
-        "street_player_vehicles" => crate::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
-        "interaction_limit" => crate::ui::DEFAULT_LIMIT.to_string(),
-        "interaction_resource_limit" => crate::ui::DEFAULT_RESOURCE_LIMIT.to_string(),
+        "street_cell_peds" => crate::world::streets::DEFAULT_CELL_PEDS.to_string(),
+        "street_cell_vehicles" => crate::world::streets::DEFAULT_CELL_VEHICLES.to_string(),
+        "street_player_peds" => crate::world::streets::DEFAULT_PLAYER_PEDS.to_string(),
+        "street_player_vehicles" => crate::world::streets::DEFAULT_PLAYER_VEHICLES.to_string(),
+        "interaction_limit" => crate::world::gameui::DEFAULT_LIMIT.to_string(),
+        "interaction_resource_limit" => crate::world::gameui::DEFAULT_RESOURCE_LIMIT.to_string(),
         "money_start_cash" => money.start.cash.to_string(),
         "money_start_bank" => money.start.bank.to_string(),
         "money_from_game" => if money.from_game { "on" } else { "off" }.to_owned(),
-        _ => return crate::features::default_of(name),
+        _ => return crate::world::features::default_of(name),
     })
 }
 

@@ -1,0 +1,279 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Two headless games against a real server on loopback (QUIC) (no resources, so no spawn step):
+//! a car brought in, its simulator, seats asked and refused, a hand-over, and the car leaving.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use romevi_session::entity::{Body, EntityId, PackedBody, Report};
+use romevi_session::packet::ToServer;
+use romevi_session::{Connection, DRIVER, Pushed, Transform, Update};
+use serde_json::Value;
+
+use crate::world::vehicles::Pending;
+use crate::{Server, ServerOptions};
+
+const MODEL: u64 = 0x0123_4567_89AB_CDEF;
+
+fn pose(x: f32) -> Transform {
+    Transform::new([x, 0.0, 0.0], 0.0).unwrap()
+}
+
+/// The next event named `name` on a push stream: its first argument.
+fn next(stream: &romevi_session::Listener, name: &str) -> Value {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        if let Some(Pushed::Events(events)) = stream.wait(Duration::from_millis(100))
+            && let Some(event) = events.into_iter().find(|event| event.name == name)
+        {
+            return event.args[0].clone();
+        }
+    }
+    panic!("no {name} came");
+}
+
+struct Game {
+    connection: Connection,
+    sequence: u32,
+    x: f32,
+}
+
+impl Game {
+    fn sync(&mut self, reports: &[Report]) -> Update {
+        self.sequence += 1;
+        self.connection
+            .synchronize_waiting(
+                0,
+                self.sequence,
+                Some(pose(self.x)),
+                reports,
+                std::time::Duration::from_secs(5),
+            )
+            .unwrap()
+    }
+}
+
+fn entity(update: &Update, id: EntityId) -> Option<&romevi_session::entity::Shared> {
+    update.entities.iter().find(|entity| entity.id == id)
+}
+
+#[test]
+fn two_games_share_a_car_its_seats_and_its_simulation() {
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server.serve_in_background();
+    let shared = Arc::clone(&server.shared);
+    let address = server.local_addr().unwrap();
+    let join = |name: &str, x: f32| {
+        let mut connection = Connection::join(address, name, "").unwrap();
+        connection.report_loaded(0).unwrap();
+        Game {
+            connection,
+            sequence: 0,
+            x,
+        }
+    };
+    let (mut a, mut b) = (join("alice", 0.0), join("bob", 8.0));
+    a.sync(&[]);
+    b.sync(&[]);
+    let (a_stream, b_stream) = (
+        a.connection.listen().unwrap(),
+        b.connection.listen().unwrap(),
+    );
+    let (a_id, b_id) = (a.connection.player_id, b.connection.player_id);
+    let propose = |game: &mut Game, reference: u32, model: u64, x: f32| {
+        game.connection
+            .push(&ToServer::Propose {
+                reference,
+                model,
+                position: [x, 0.0, 0.0],
+                rotation: [0.0, 0.0, 90.0],
+                velocity: [0.0; 3],
+                engine: 1000.0,
+                body: 1000.0,
+                flags: 1,
+                seat: DRIVER,
+            })
+            .unwrap();
+    };
+
+    // A takes a car from traffic and proposes it: shared, with A at the wheel.
+    propose(&mut a, 7, MODEL, 1.0);
+    let answer = next(&a_stream, "romevi:proposal");
+    assert_eq!(
+        (answer["reference"].as_u64(), answer["code"].as_u64()),
+        (Some(7), Some(0))
+    );
+    let car = EntityId::new(answer["entity"].as_u64().unwrap()).unwrap();
+    let view = a.sync(&[]);
+    let mine = entity(&view, car).expect("A's view has the car").clone();
+    assert_eq!(mine.simulator, Some(a_id));
+    assert_eq!(mine.seats, [(DRIVER, a_id)]);
+    assert_eq!(mine.model, MODEL);
+    // A's game drives it on: B sees it move.
+    let moved = Body {
+        position: [3.0, 0.0, 0.0],
+        ..mine.body
+    };
+    let report = Report {
+        id: car,
+        generation: mine.generation,
+        body: PackedBody::pack(&moved).unwrap(),
+    };
+    a.sync(&[report]);
+    let view = b.sync(&[]);
+    let seen = entity(&view, car).expect("B's view has the car");
+    assert_eq!(seen.body.position, [3.0, 0.0, 0.0]);
+    assert_eq!(seen.simulator, Some(a_id));
+    // B's own report of it is not taken: B does not simulate it.
+    b.sync(&[Report {
+        body: PackedBody::pack(&Body {
+            position: [50.0, 0.0, 0.0],
+            ..moved
+        })
+        .unwrap(),
+        ..report
+    }]);
+    assert_eq!(entity(&b.sync(&[]), car).unwrap().body.position[0], 3.0);
+
+    // B asks for the wheel: taken. A passenger seat: granted.
+    let ask = |game: &mut Game, entity: EntityId, seat: i8| {
+        game.connection
+            .push(&ToServer::Seat {
+                entity: entity.get(),
+                seat,
+            })
+            .unwrap();
+    };
+    ask(&mut b, car, DRIVER);
+    let answer = next(&b_stream, "romevi:seat");
+    assert_eq!(
+        (answer["granted"].as_bool(), answer["code"].as_u64()),
+        (Some(false), Some(2))
+    );
+    ask(&mut b, car, 0);
+    let answer = next(&b_stream, "romevi:seat");
+    assert_eq!(answer["granted"].as_bool(), Some(true));
+    // A car far away: too far to get in.
+    let far = shared
+        .create_vehicle("test", MODEL, &Body::at([200.0, 0.0, 0.0], 0.0))
+        .unwrap();
+    ask(&mut b, far, 0);
+    assert_eq!(next(&b_stream, "romevi:seat")["code"].as_u64(), Some(7));
+    // A resource refuses (as a `Vehicle.OnEntering` handler that returns false does).
+    let connection = shared.lobby.lock().unwrap().seats[&b_id].connection;
+    shared.settle(
+        Pending::Seat {
+            player: b_id,
+            connection,
+            entity: car,
+            seat: 1,
+        },
+        true,
+    );
+    assert_eq!(next(&b_stream, "romevi:seat")["code"].as_u64(), Some(4));
+
+    // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.
+    a.connection
+        .push(&ToServer::Leave { entity: car.get() })
+        .unwrap();
+    ask(&mut b, car, DRIVER);
+    assert_eq!(
+        next(&b_stream, "romevi:seat")["granted"].as_bool(),
+        Some(true)
+    );
+    let view = b.sync(&[]);
+    let theirs = entity(&view, car).unwrap().clone();
+    assert_eq!(theirs.simulator, Some(b_id));
+    assert_eq!(theirs.seats, [(DRIVER, b_id)]);
+    assert_eq!(theirs.generation, mine.generation + 1);
+    // A's late report, of the old generation, is dropped; B's counts.
+    a.sync(&[Report {
+        body: PackedBody::pack(&Body {
+            position: [9.0, 0.0, 0.0],
+            ..moved
+        })
+        .unwrap(),
+        ..report
+    }]);
+    b.sync(&[Report {
+        id: car,
+        generation: theirs.generation,
+        body: PackedBody::pack(&Body {
+            position: [5.0, 0.0, 0.0],
+            ..moved
+        })
+        .unwrap(),
+    }]);
+    let view = a.sync(&[]);
+    let seen = entity(&view, car).unwrap();
+    assert_eq!(seen.body.position[0], 5.0);
+    assert_eq!(seen.simulator, Some(b_id));
+
+    // Proposals that are not one: no model, or not for the wheel.
+    propose(&mut a, 8, 0, 0.0);
+    assert_eq!(
+        next(&a_stream, "romevi:proposal")["code"].as_u64(),
+        Some(10)
+    );
+    a.connection
+        .push(&ToServer::Propose {
+            reference: 9,
+            model: MODEL,
+            position: [0.0; 3],
+            rotation: [0.0; 3],
+            velocity: [0.0; 3],
+            engine: 1000.0,
+            body: 1000.0,
+            flags: 0,
+            seat: 0,
+        })
+        .unwrap();
+    assert_eq!(next(&a_stream, "romevi:proposal")["code"].as_u64(), Some(8));
+
+    // A resource deletes the car: both games forget it; B is out of it.
+    assert!(shared.delete_entity(car));
+    assert!(entity(&a.sync(&[]), car).is_none());
+    assert!(entity(&b.sync(&[]), car).is_none());
+    assert_eq!(shared.vehicle_of(b_id), None);
+    assert!(!shared.delete_entity(car));
+}
+
+#[test]
+fn a_seated_player_who_leaves_the_server_gives_up_the_car() {
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let shared = Arc::clone(&server.shared);
+    let car = shared
+        .create_vehicle("test", MODEL, &Body::at([0.0; 3], 0.0))
+        .unwrap();
+    let now = Instant::now();
+    let presence = |id: u64, active: bool| crate::world::entities::Presence {
+        id: romevi_session::PlayerId::new(id),
+        position: Some([0.0; 3]),
+        active,
+    };
+    let mut lobby = shared.lobby.lock().unwrap();
+    let player = romevi_session::PlayerId::new(1);
+    lobby
+        .entities
+        .sit(player, car, DRIVER, None, true, now)
+        .unwrap();
+    let happened = lobby.entities.maintain(now, &[presence(1, false)], None);
+    assert!(happened.contains(&crate::world::entities::Happening::Left {
+        player,
+        entity: car,
+        seat: DRIVER
+    }));
+    assert_eq!(lobby.entities.get(car).unwrap().simulator, None);
+}

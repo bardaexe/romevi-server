@@ -1,0 +1,72 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! Fights between players: the server is the referee (protocol 14, phase 1 of
+//! `docs/design/SERVER-AUTHORITY.md`).
+//!
+//! - **Health.** The server keeps every player's health ([`Standing`]). A game may report its
+//!   player with less (its own world hurt them: a fall, drowning), but with more only as fast as
+//!   [`REGEN_PER_SECOND`] allows, or all of it after a respawn. Others are shown the server's
+//!   value. A resource sets it with `SetPlayerHealth` ([`Standing::set`]), and the games are
+//!   ordered to show it like damage.
+//! - **Hits.** The shooter's game reports each shot (`fight.shot`) with what it hit. The server
+//!   judges the hit against where the target was when the shooter saw it ([`History`]), looking
+//!   back at most the hit-rewind window (`hit_rewind_ms`, [`DEFAULT_REWIND_MS`]): a shooter on a
+//!   slow connection is not punished for it within that limit. The checks are basic sanity, not
+//!   anti-cheat: the hit point is near the target then, the ray passes near the point, the shot
+//!   leaves near the shooter, a blow lands within reach, and a game does not shoot faster than
+//!   any weapon can (`ERROR rate` past [`MAX_SHOTS_PER_SECOND`]).
+//! - **Damage** comes from the server's weapon table ([`weapons`]), then the resources' rules
+//!   ([`Rules`]: weapon damage, friendly fire between teams, safe zones). The server lowers the
+//!   health it keeps and orders every game concerned to show it; at zero the player is dead.
+//! - **Coming back** is `player:Spawn` only ([`Standing::respawn`]).
+//!
+//! The server keeps no wanted level: police are off in every game, and what stars mean is the
+//! resources' business.
+//!
+//! Here: where a player was ([`History`]), their health and fight state ([`Standing`]), the
+//! resources' rules ([`Rules`]), how a shot is judged ([`judge`]) and what the referee orders
+//! games and tells resources (`orders`); the weapon table is [`weapons`].
+mod history;
+pub(crate) mod orders;
+mod rules;
+mod shot;
+mod standing;
+pub(crate) mod weapons;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use history::History;
+pub(crate) use orders::{DAMAGE, PLAYER_DAMAGED, REFUSED, died, part};
+pub(crate) use rules::{Owners, Rules};
+pub(crate) use shot::{Fighter, Refusal, Shot, judge, rewound};
+pub(crate) use standing::{Death, Standing};
+
+use std::time::Duration;
+
+/// After a resource sets a player's health, how long their game has to take it up: until then
+/// its reports of life (sent before it had the order) do not change it.
+pub(crate) const SET_GRACE: Duration = Duration::from_secs(2);
+/// The hit-rewind window when `hit_rewind_ms` is not set, and the most it may be.
+pub(crate) const DEFAULT_REWIND_MS: u32 = 200;
+pub(crate) const MAX_REWIND_MS: u32 = 1000;
+/// A hit point this near the target's place at the time counts (a body's reach from its root,
+/// with room for the game's own interpolation).
+pub(crate) const HIT_TOLERANCE: f32 = 2.5;
+/// A shot leaves this near its shooter (the camera can be well behind the character).
+pub(crate) const ORIGIN_SLACK: f32 = 10.0;
+/// The ray passes this near the point it hit.
+pub(crate) const RAY_SLACK: f32 = 1.5;
+/// No weapon reaches farther.
+pub(crate) const MAX_RANGE: f32 = 1500.0;
+/// A blow lands within this of its attacker.
+pub(crate) const MELEE_REACH: f32 = 3.5;
+/// Shots a second no weapon exceeds.
+pub(crate) const MAX_SHOTS_PER_SECOND: u32 = 30;
+/// A death within this long of a hit is that attacker's kill.
+pub(crate) const KILL_CREDIT: Duration = Duration::from_secs(10);
+/// The maximum health assumed until a game reports its own.
+const DEFAULT_MAX_HEALTH: f32 = 200.0;
+/// The most health may rise per second of server time without a respawn, in the game's units.
+pub(crate) const REGEN_PER_SECOND: f32 = 5.0;

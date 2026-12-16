@@ -1,0 +1,282 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One registry for the server: what each player's game was sent and can show, what is to be
+//! sent and what resources are to hear; the players and the resources coming and going.
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::time::Instant;
+
+use romevi_session::packet::ToClient;
+use romevi_session::ui::{Support, Target};
+
+use super::dialogs::OpenDialog;
+use super::interactions::Entry;
+use super::menus::OpenMenu;
+use super::view::View;
+
+#[derive(Default)]
+pub(super) struct PlayerUi {
+    /// The interactions this player's game has, and the version it was sent.
+    pub(super) sent: BTreeMap<u32, u64>,
+    /// When they last used each interaction (a use that counted).
+    pub(super) uses: BTreeMap<u32, Instant>,
+    pub(super) menu: Option<OpenMenu>,
+    pub(super) dialog: Option<OpenDialog>,
+    pub(super) notices: VecDeque<Instant>,
+    /// What their game said it can show; everything until it says.
+    pub(super) support: Option<Support>,
+}
+
+impl PlayerUi {
+    pub(super) fn support(&self) -> Support {
+        self.support.unwrap_or(Support::ALL)
+    }
+}
+
+/// What resources are to hear, as the hooks' ids and arguments.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Fired {
+    /// `Interaction.OnUsed(interaction, player)`.
+    Used { id: u32, player: u64 },
+    /// `Menu.OnSelected(menu, player, selection)`: `row` from 0.
+    Selected { menu: u32, player: u64, row: u32 },
+    /// `Menu.OnHighlighted`.
+    Highlighted { menu: u32, player: u64, row: u32 },
+    /// `Menu.OnClosed(menu, player, reason)`.
+    Closed {
+        menu: u32,
+        player: u64,
+        reason: &'static str,
+    },
+    /// A dialog's answer: its choice (1 the first), none when dismissed, timed out or replaced;
+    /// `left` when the player left.
+    Answered {
+        id: u32,
+        player: u64,
+        choice: Option<u32>,
+        left: bool,
+    },
+}
+
+impl Fired {
+    /// The hook's id and its arguments, as `Runtime::fire` takes them.
+    pub(crate) fn hook(&self) -> (&'static str, Vec<serde_json::Value>) {
+        use serde_json::json;
+        match *self {
+            Fired::Used { id, player } => ("Interaction.OnUsed", vec![json!(id), json!(player)]),
+            Fired::Selected { menu, player, row } => (
+                "Menu.OnSelected",
+                vec![json!(menu), json!(player), json!(row + 1)],
+            ),
+            Fired::Highlighted { menu, player, row } => (
+                "Menu.OnHighlighted",
+                vec![json!(menu), json!(player), json!(row + 1)],
+            ),
+            Fired::Closed {
+                menu,
+                player,
+                reason,
+            } => (
+                "Menu.OnClosed",
+                vec![json!(menu), json!(player), json!(reason)],
+            ),
+            Fired::Answered {
+                id,
+                player,
+                choice,
+                left,
+            } => (
+                DIALOG_ANSWERED,
+                vec![json!(id), json!(player), json!(choice), json!(left)],
+            ),
+        }
+    }
+}
+
+/// The internal hook `Dialog.Ask`'s promises listen on.
+pub(crate) const DIALOG_ANSWERED: &str = "romevi:dialogAnswered";
+
+/// Why a call was refused, as the Lua API returns it.
+pub(crate) type Refused = &'static str;
+
+/// One registry for the server.
+#[derive(Default)]
+pub(crate) struct Registry {
+    pub(super) next_id: u32,
+    pub(super) next_serial: u32,
+    pub(super) next_menu: u32,
+    pub(super) interactions: BTreeMap<u32, Entry>,
+    pub(super) players: BTreeMap<u64, PlayerUi>,
+    pub(super) out: Vec<(u64, ToClient)>,
+    pub(super) fired: Vec<Fired>,
+    /// Uses that did not count since the last [`Registry::take_refused`], for the log.
+    pub(super) refused: u64,
+}
+
+impl Registry {
+    pub(super) fn next_id(&mut self) -> u32 {
+        self.next_id = self.next_id.wrapping_add(1).max(1);
+        self.next_id
+    }
+
+    /// A new menu's id, unique on the server (hooks are fired to every resource by it).
+    pub(crate) fn new_menu_id(&mut self) -> u32 {
+        self.next_menu = self.next_menu.wrapping_add(1).max(1);
+        self.next_menu
+    }
+
+    pub(super) fn next_serial(&mut self) -> u32 {
+        self.next_serial = self.next_serial.wrapping_add(1).max(1);
+        self.next_serial
+    }
+
+    pub(super) fn player(&mut self, id: u64) -> &mut PlayerUi {
+        self.players.entry(id).or_default()
+    }
+
+    pub(super) fn send(&mut self, player: u64, packet: ToClient) {
+        // A game that takes nothing does not grow the server's memory.
+        if self.out.len() >= 8192 {
+            self.out.remove(0);
+        }
+        self.out.push((player, packet));
+    }
+
+    /// What is to be sent, to whom, oldest first.
+    pub(crate) fn take_out(&mut self) -> Vec<(u64, ToClient)> {
+        std::mem::take(&mut self.out)
+    }
+
+    /// What resources are to hear, oldest first.
+    pub(crate) fn take_fired(&mut self) -> Vec<Fired> {
+        std::mem::take(&mut self.fired)
+    }
+
+    /// How many uses did not count since the last call.
+    pub(crate) fn take_refused(&mut self) -> u64 {
+        std::mem::take(&mut self.refused)
+    }
+
+    // --- The games, the resources, the world ----------------------------------------------
+
+    /// What `player`'s game said it can show.
+    pub(crate) fn support(&mut self, player: u64, support: Support) {
+        let state = self.player(player);
+        state.support = Some(support);
+        if !support.interactions {
+            // Taken away in the game at the next maintain; nothing more is sent.
+            state.sent.clear();
+        }
+    }
+
+    /// `player`'s game reconnected: it has nothing of what was sent; their menu and dialog end
+    /// as if they left, and their interactions are sent again.
+    pub(crate) fn reconnected(&mut self, player: u64) {
+        self.end_player(player);
+        self.players.remove(&player);
+    }
+
+    /// `player` left.
+    pub(crate) fn left(&mut self, player: u64) {
+        self.end_player(player);
+        self.players.remove(&player);
+        for entry in self.interactions.values_mut() {
+            entry.overrides.remove(&player);
+        }
+    }
+
+    pub(super) fn end_player(&mut self, player: u64) {
+        let Some(state) = self.players.get_mut(&player) else {
+            return;
+        };
+        if let Some(open) = state.menu.take() {
+            self.fired.push(Fired::Closed {
+                menu: open.menu,
+                player,
+                reason: "left",
+            });
+        }
+        if let Some(dialog) = state.dialog.take() {
+            self.fired.push(Fired::Answered {
+                id: dialog.id,
+                player,
+                choice: None,
+                left: true,
+            });
+        }
+    }
+
+    /// Resource `name` stopped: its interactions, menus and dialogs go (it hears nothing).
+    pub(crate) fn stopped(&mut self, name: &str) {
+        let gone: Vec<u32> = self
+            .interactions
+            .iter()
+            .filter(|(_, entry)| entry.resource == name)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in gone {
+            self.interactions.remove(&id);
+        }
+        let mut closes = Vec::new();
+        for (player, state) in &mut self.players {
+            if state
+                .menu
+                .as_ref()
+                .is_some_and(|open| open.resource == name)
+                && let Some(open) = state.menu.take()
+            {
+                closes.push((
+                    *player,
+                    ToClient::UiMenuClose {
+                        serial: open.serial,
+                    },
+                ));
+            }
+            if state.dialog.as_ref().is_some_and(|d| d.resource == name)
+                && let Some(dialog) = state.dialog.take()
+            {
+                closes.push((*player, ToClient::UiDialogClose { id: dialog.id }));
+            }
+        }
+        for (player, packet) in closes {
+            self.send(player, packet);
+        }
+    }
+
+    /// Everything that changes with the world: interactions whose entity or player went are
+    /// deleted; menus close when their player died, went too far or their anchor went; dialogs
+    /// time out; and each game is sent the interactions near its player.
+    pub(crate) fn maintain(&mut self, view: &dyn View, now: Instant) {
+        let connected: BTreeSet<u64> = view.players().into_iter().collect();
+        let gone_players: Vec<u64> = self
+            .players
+            .keys()
+            .filter(|id| !connected.contains(id))
+            .copied()
+            .collect();
+        for player in gone_players {
+            self.left(player);
+        }
+        // Interactions on something that is gone go with it.
+        let lost: Vec<u32> = self
+            .interactions
+            .iter()
+            .filter(|(_, entry)| match entry.spec.target {
+                Target::Position(_) => false,
+                Target::Entity { id, .. } => view.entity(id).is_none(),
+                Target::Player { id, .. } => view.player(id).is_none(),
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in lost {
+            self.interactions.remove(&id);
+        }
+        for player in connected {
+            let Some(seen) = view.player(player) else {
+                continue;
+            };
+            self.maintain_menu(view, now, player, &seen);
+            self.stream(view, player, &seen);
+        }
+    }
+}

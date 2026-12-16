@@ -12,7 +12,7 @@ use romevi_session::entity::{
 };
 use romevi_session::{DRIVER, PlayerId};
 
-use crate::fights::History;
+use crate::world::fights::History;
 
 /// What becomes of an entity nobody uses (`entity:SetLifetime`'s modes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +140,7 @@ pub(crate) struct Entity {
     pub kind: Kind,
     pub model: u64,
     pub origin: Origin,
-    /// The routing bucket it is in (`crate::buckets`).
+    /// The routing bucket it is in (`crate::world::buckets`).
     pub bucket: u32,
     pub simulator: Option<PlayerId>,
     pub generation: u32,
@@ -163,7 +163,7 @@ pub(crate) struct Entity {
     /// Since when a ped is dead, as maintenance saw it.
     pub(super) dead_since: Option<Instant>,
     pub(super) cell: (i32, i32),
-    /// How one of the streets' own looks, as its game proposed it (`crate::streets`).
+    /// How one of the streets' own looks, as its game proposed it (`crate::world::streets`).
     pub appearance: romevi_session::packet::Appearance,
 }
 

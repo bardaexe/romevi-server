@@ -631,7 +631,7 @@ impl Host {
                     );
                 }
                 // The game's own UI: what the player used, chose, answered; the registry decides
-                // whether it counts (`crate::ui`).
+                // whether it counts (`crate::world::gameui`).
                 ToServer::UiUsed { id } => {
                     self.ui_report(|registry, live, now| {
                         registry.used(live, now, source, id);
@@ -881,7 +881,7 @@ impl Host {
 
     fn ui_report(
         &mut self,
-        report: impl FnOnce(&mut crate::ui::Registry, &super::ui_api::Live, Instant),
+        report: impl FnOnce(&mut crate::world::gameui::Registry, &super::ui_api::Live, Instant),
     ) {
         self.ui_refresh();
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade);
@@ -911,13 +911,12 @@ impl Host {
         }
     }
 
-    /// The UI registry's maintain step (`crate::ui::Registry::maintain`), at most every
-    /// [`crate::ui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
+    /// The UI registry's maintain step (`crate::world::gameui::Registry::maintain`), at most every
+    /// [`crate::world::gameui::MAINTAIN_EVERY`]: the players as it sees them are read again first.
     pub fn ui_maintain(&mut self, now: Instant) {
-        if self
-            .ui_maintained
-            .is_some_and(|at| now.saturating_duration_since(at) < crate::ui::MAINTAIN_EVERY)
-        {
+        if self.ui_maintained.is_some_and(|at| {
+            now.saturating_duration_since(at) < crate::world::gameui::MAINTAIN_EVERY
+        }) {
             return;
         }
         self.ui_maintained = Some(now);
@@ -1572,7 +1571,7 @@ impl Host {
         );
         let args: Vec<&str> = command.split_whitespace().skip(1).collect();
         info!("command", "{by} ran {command}");
-        let answer = crate::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
+        let answer = crate::app::ops::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
         self.reply(source, &answer);
     }
 
@@ -1746,7 +1745,7 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`crate::npcs`).
+    /// Resource `name` stopped: the peds and objects it made leave the world (`app::ops::peds`).
     fn stopped(&self, name: &str) {
         players::stopped(&self.book, name);
         super::ui_api::lock(&self.ui).registry.stopped(name);
@@ -1765,7 +1764,7 @@ impl Host {
 
     /// The balances that changed since the last turn, each with the player of its account. A
     /// change to an account nobody here plays is not heard.
-    fn money_changes(&self) -> Vec<(u64, crate::money::Changed)> {
+    fn money_changes(&self) -> Vec<(u64, crate::world::money::Changed)> {
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return Vec::new();
         };
@@ -1786,7 +1785,7 @@ impl Host {
     /// Put a change a player's game made to its own money to the resources
     /// (`Player.OnMoneyChanging`, once for each balance it changes): whether they allowed it.
     /// One the server would refuse anyway is not put to them.
-    pub(super) fn money_asked(&mut self, proposal: &crate::money::Proposal) -> bool {
+    pub(super) fn money_asked(&mut self, proposal: &crate::world::money::Proposal) -> bool {
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return true;
         };

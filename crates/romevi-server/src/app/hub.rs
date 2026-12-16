@@ -4,9 +4,10 @@
 //! What every thread of the server shares ([`Hub`]), and who is asking ([`Requester`]).
 use crate::{
     app::{Lobby, Seat, catalog},
-    auth, blasts, features, fights, launcher, moderation, money,
+    auth, launcher, moderation,
     net::{connection::Links, load::Load},
-    npcs, profiles, resources, voice, world,
+    profiles, resources, voice,
+    world::{self, blasts, fights},
 };
 use romevi_quic::{Close, Endpoint, Fingerprint};
 use romevi_session::{FREE_ROAM_WITHIN, PlayerId};
@@ -31,7 +32,7 @@ pub(crate) struct Hub {
     /// The world database, once set.
     pub(crate) world: std::sync::OnceLock<world::Service>,
     /// The players' money, once set.
-    pub(crate) money: std::sync::OnceLock<money::Store>,
+    pub(crate) money: std::sync::OnceLock<crate::app::ops::money::Store>,
     /// Every seat needs a live launcher lease. Never turned off once on.
     pub(crate) require_launcher: AtomicBool,
     /// The launchers' leases.
@@ -82,7 +83,7 @@ pub(crate) struct Hub {
     /// Explosions, projectiles and fires.
     pub(crate) blasts: Mutex<blasts::Book>,
     /// The relationship groups.
-    pub(crate) relations: Mutex<npcs::Relations>,
+    pub(crate) relations: Mutex<world::peds::Relations>,
     /// Models kept out of the streets, by resource.
     pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream channel, with the number of the connection it belongs to.
@@ -235,10 +236,10 @@ impl Hub {
     }
 
     /// What exists in every game (the map, the places), from the convars.
-    pub(crate) fn features(&self) -> features::Features {
+    pub(crate) fn features(&self) -> world::features::Features {
         self.convars
             .read()
-            .map(|convars| features::Features::from_convars(&convars))
+            .map(|convars| world::features::Features::from_convars(&convars))
             .unwrap_or_default()
     }
 }

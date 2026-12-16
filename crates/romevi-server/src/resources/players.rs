@@ -364,7 +364,7 @@ fn seats(
     Ok(())
 }
 
-/// The money of portal accounts (`crate::money`), each named as `player.Account` gives it:
+/// The money of portal accounts (`crate::world::money`), each named as `player.Account` gives it:
 /// `P.money(account)` its cash and bank (nothing when the server never saw it),
 /// `P.playerMoney(account)` a player's (their start amounts the first time), and
 /// `P.changeMoney(account, change, purse, amount, second, player)` (`change` `'set'`, `'add'`,
@@ -377,7 +377,7 @@ fn money(
     p: &mlua::Table,
     world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
-    use crate::money::{Balances, Cause, Change, Purse, account_key};
+    use crate::world::money::{Balances, Cause, Change, Purse, account_key};
     let Some(world) = world else {
         return Ok(());
     };
@@ -496,16 +496,20 @@ pub(super) fn fire(runtime: &mut Runtime, players: &Players, event: &Event, sour
 
 /// What `Player.OnMoneyChanged` and `Player.OnMoneyChanging` hand over about one balance.
 fn money_change(
-    purse: crate::money::Purse,
+    purse: crate::world::money::Purse,
     old: i64,
     new: i64,
-    cause: crate::money::Cause,
+    cause: crate::world::money::Cause,
 ) -> Value {
     json!({ "account": purse.name(), "old": old, "new": new, "cause": cause.name() })
 }
 
 /// `Player.OnMoneyChanged`: a balance of `player`'s account changed.
-pub(super) fn money_changed(runtime: &mut Runtime, player: u64, changed: &crate::money::Changed) {
+pub(super) fn money_changed(
+    runtime: &mut Runtime,
+    player: u64,
+    changed: &crate::world::money::Changed,
+) {
     hook(
         runtime,
         "Player.OnMoneyChanged",
@@ -521,12 +525,15 @@ pub(super) fn money_changed(runtime: &mut Runtime, player: u64, changed: &crate:
 pub(super) fn money_asked(
     runtime: &mut Runtime,
     player: u64,
-    old: crate::money::Balances,
-    new: crate::money::Balances,
-    cause: crate::money::Cause,
+    old: crate::world::money::Balances,
+    new: crate::world::money::Balances,
+    cause: crate::world::money::Cause,
 ) -> bool {
     let mut allowed = true;
-    for purse in [crate::money::Purse::Cash, crate::money::Purse::Bank] {
+    for purse in [
+        crate::world::money::Purse::Cash,
+        crate::world::money::Purse::Bank,
+    ] {
         if old.of(purse) != new.of(purse) {
             let change = money_change(purse, old.of(purse), new.of(purse), cause);
             allowed &= hook(runtime, "Player.OnMoneyChanging", &[json!(player), change]);

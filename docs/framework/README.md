@@ -192,7 +192,7 @@ A stand-in looks after itself:
 
 Vehicles are shared (phase 2): the server keeps a registry of them and decides who sits where
 and which game simulates each; the games simulate and show (`romevi-server/src/world/entities/`,
-`driving.rs`). The DLL's side is `romevi-client/src/vehicles.rs`:
+`world/vehicles/`, `app/ops/vehicles/`). The DLL's side is `romevi-client/src/vehicles.rs`:
 
 - **Copies.** The views list the shared vehicles near the player (250 m in, 275 m out, as for
   players), as entities with a server id (from 1 048 576), a model, a body (position,
@@ -249,7 +249,7 @@ heading only (pitch and roll come from the game's physics).
 
 ## Peds and objects
 
-Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `npcs.rs`, `props.rs`).
+Phase 4 (`romevi-client/src/peds.rs`, `objects.rs`; the server's `world/peds/`, `world/objects/`).
 Resources create shared peds and objects on the server; views carry them like vehicles, with a
 detail part each (a ped's weapon, relationship group, maximum health, flags and task with its
 number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, and a door's hash
@@ -310,7 +310,7 @@ hiding pickups.
 ## Shared streets
 
 Phase 5 (`romevi-client/src/streets.rs`, `census.rs`; `romevi-game/src/pools.rs`; the server's
-`streets.rs`). The game's own population fills the streets, and the server shares it: two
+`world/streets/`). The game's own population fills the streets, and the server shares it: two
 players together see one crowd.
 
 - **Settings.** `street_cell_peds 0` with `street_cell_vehicles 0` turns sharing off, whatever a
@@ -391,7 +391,7 @@ getter and the setter go through different ped components).
 
 ## Fights
 
-The server is the referee (`romevi-server/src/fights.rs`, `referee.rs`). The DLL's side is
+The server is the referee (`romevi-server/src/world/fights/`, with the hub's side in `app/ops/fights.rs`). The DLL's side is
 `romevi-client/src/fight.rs`:
 
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
@@ -444,8 +444,9 @@ deaths, and the server's decisions (damage, death, refused hits).
 
 ## Explosions, projectiles and fire
 
-The server decides them (`romevi-server/src/blasts.rs`, `blasts/orders.rs`); the DLL's side is
-`romevi-client/src/blasts.rs`, fed by the game hooks (so only with `ROMEVI_GAME_HOOKS=1`):
+The server decides them (`romevi-server/src/world/blasts/`, with the hub's side in
+`app/ops/blasts/`); the DLL's side is `romevi-client/src/blasts.rs`, fed by the game hooks (so
+only with `ROMEVI_GAME_HOOKS=1`):
 
 - **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is
   claimed (`PUSH`, `blast.explosion`, with the server's time of what the game was showing),
@@ -586,9 +587,9 @@ as the runtime serves it (`prompts: the icon movie not built ...`).
 
 ## The game's own UI for resources
 
-`crate::ui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
+`crate::world::gameui` shows what resources ask of the game's own UI (`Interaction`, `Menu`, `Dialog`,
 `player:Notify`, `player:SetObjective`; `docs/design/GAME-UI.md`). The server keeps everything
-(`romevi-server/src/ui.rs`) and sends a game `ui.*` packets: the interactions near its player,
+(`romevi-server/src/world/gameui/`) and sends a game `ui.*` packets: the interactions near its player,
 the menu to show, notices. The game reports only what the player did (`ui.used`,
 `ui.menu.selected` with the opening's serial and the row, `ui.menu.closed`, `ui.dialog.answer`),
 and the server checks each report before a resource hears it.
