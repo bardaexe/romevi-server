@@ -29,7 +29,7 @@ pub(crate) mod views;
 pub(crate) use service::{Service, Settings};
 
 use romevi_session::{Player, PlayerId};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 /// Everything the players share, under the server's one lock. `L` is the server's side of each
@@ -56,6 +56,8 @@ pub(crate) struct World<L> {
     pub(crate) blasts: blasts::Book,
     /// The relationship groups resources set.
     pub(crate) relations: peds::Relations,
+    /// The models resources keep out of the streets, and which resources keep each out.
+    pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
 }
 
 impl<L> World<L> {
@@ -71,6 +73,7 @@ impl<L> World<L> {
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
+            street_models: BTreeMap::new(),
         }
     }
 }

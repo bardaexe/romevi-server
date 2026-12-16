@@ -1712,7 +1712,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
         ],
     };
     host.players(vec![player(1)]);
-    let events = server.shared.street_events(&asked);
+    let events = server.shared.world(|world| world.street_events(&asked));
     assert_eq!(
         events.iter().map(|(r, _)| *r).collect::<Vec<_>>(),
         [2, 3, 4, 5, 6, 7],

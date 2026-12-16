@@ -255,7 +255,9 @@ impl Hub {
             }
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Street { entities } => self.propose_street(member, &entities),
-            ToServer::Appearance { entities } => self.street_appearance(member, &entities),
+            ToServer::Appearance { entities } => {
+                self.decide(|world| world.street_appearance(member, &entities))
+            }
             _ => return None,
         })
     }

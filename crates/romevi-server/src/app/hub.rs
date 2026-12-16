@@ -82,8 +82,6 @@ pub(crate) struct Hub {
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// Explosions, projectiles and fires.
-    /// Models kept out of the streets, by resource.
-    pub(crate) street_models: Mutex<BTreeMap<u64, std::collections::BTreeSet<String>>>,
     /// Each player's push stream channel, with the number of the connection it belongs to.
     pub(crate) streams:
         Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
@@ -264,6 +262,12 @@ impl Hub {
     pub(crate) fn blast_order(&self, resource: &str, blast: romevi_script::Blast) {
         let timing = self.blast_timing();
         let decisions = self.world(|world| world.blast_order(resource, blast, timing));
+        self.dispatch(decisions);
+    }
+
+    /// Resource `name` stopped, carried out as the script host does: for the tests.
+    pub(crate) fn resource_stopped(&self, name: &str) {
+        let decisions = self.world(|world| world.resource_stopped(name));
         self.dispatch(decisions);
     }
 

@@ -173,10 +173,12 @@ impl<L> World<L> {
         )
     }
 
-    /// Resource `name` stopped: the rules it set for fights, explosions, projectiles and fire go,
-    /// and what it made (vehicles, peds, objects) leaves the world, but what it keeps by its
-    /// orphan mode (2, `SetEntityOrphanMode`).
+    /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
+    /// it set for fights, explosions, projectiles and fire go, and what it made (vehicles, peds,
+    /// objects) leaves the world, but what it keeps by its orphan mode (2,
+    /// `SetEntityOrphanMode`).
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
+        self.set_street_model_allowed(name, None, true);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);
         let mut happenings = Vec::new();

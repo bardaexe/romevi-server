@@ -211,4 +211,20 @@ impl Hub {
     pub(crate) fn relationship(&self, group: u32, other: u32) -> Option<u8> {
         self.world(|world| world.relationship(group, other))
     }
+
+    /// `SetStreetModelAllowed(model, allowed)` from `resource`.
+    pub(crate) fn set_street_model_allowed(
+        &self,
+        resource: &str,
+        model: Option<u64>,
+        allowed: bool,
+    ) {
+        self.world(|world| world.set_street_model_allowed(resource, model, allowed));
+    }
+
+    /// Whether a resource keeps `model` out of the streets.
+    #[cfg(test)]
+    pub(crate) fn street_model_refused(&self, model: u64) -> bool {
+        self.world(|world| world.street_model_refused(model))
+    }
 }

@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the resources are asked before the world settles it: a vehicle, a seat or a pickup a
-//! game asked for. Each goes to the script host's queue; a full queue refuses it, and a server
+//! game asked for, and the streets' population a game proposed. Each goes to the script host's queue; a full queue refuses it, and a server
 //! without resources settles it at once.
+use std::collections::BTreeSet;
+
 use romevi_session::Error;
+use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 
 use crate::app::{Hub, Requester};
 use crate::world::decisions::Decisions;
 use crate::world::entities::Refusal;
+use crate::world::rules::streets::street_answer;
+use crate::world::streets::{Answer, Asked};
 use crate::world::vehicles::Pending;
 
 impl Hub {
@@ -58,5 +63,44 @@ impl Hub {
             self.put_to_resources(pending);
         }
         Ok(())
+    }
+
+    /// `street.propose` from `member`'s game: put to the resources (`romevi:streetEntity`, each
+    /// one a hook may refuse), then settled and answered `romevi:street`.
+    pub(crate) fn propose_street(
+        &self,
+        member: &Requester,
+        proposals: &[Ambient],
+    ) -> Result<(), Error> {
+        if proposals.is_empty() || proposals.len() > MAX_STREET_PROPOSALS {
+            return Err(Error::BadFrame);
+        }
+        let asked = Asked {
+            player: member.id,
+            connection: member.connection,
+            proposals: proposals.to_vec(),
+        };
+        match self.resources.get() {
+            Some(service) => {
+                if let Err(asked) = service.street(asked) {
+                    let busy = asked
+                        .proposals
+                        .iter()
+                        .map(|p| Answer::Refused(p.reference, Refusal::Busy))
+                        .collect();
+                    self.dispatch(street_answer(asked.player, busy));
+                }
+            }
+            None => self.settle_street(asked, &BTreeSet::new()),
+        }
+        Ok(())
+    }
+
+    /// The resources answered `asked` (`cancelled`: the references a handler cancelled): the
+    /// world settles it within the owner's limits.
+    pub(crate) fn settle_street(&self, asked: Asked, cancelled: &BTreeSet<u32>) {
+        let (limits, moment) = (self.street_limits(), self.moment());
+        let decisions = self.world(|world| world.settle_street(asked, cancelled, limits, moment));
+        self.dispatch(decisions);
     }
 }

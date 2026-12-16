@@ -1745,12 +1745,12 @@ impl Host {
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`app::ops::peds`).
+    /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
     fn stopped(&self, name: &str) {
         players::stopped(&self.book, name);
         super::ui_api::lock(&self.ui).registry.stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
-            shared.resource_stopped(name);
+            shared.dispatch(shared.world(|world| world.resource_stopped(name)));
         }
     }
 

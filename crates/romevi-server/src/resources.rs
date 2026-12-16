@@ -476,7 +476,7 @@ fn handle(
         Request::Street(asked) => {
             let mut refused = std::collections::BTreeSet::new();
             if host.street_heard() {
-                for (reference, event) in server.street_events(&asked) {
+                for (reference, event) in server.world(|world| world.street_events(&asked)) {
                     if host.street(&event, asked.player.get()) {
                         refused.insert(reference);
                     }
