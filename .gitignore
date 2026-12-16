@@ -21,3 +21,4 @@ population.json
 
 # Server owners put their own resources here; server.cfg `ensure` lines start them.
 /resources/*
+__pycache__/

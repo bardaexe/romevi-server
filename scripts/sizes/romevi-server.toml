@@ -1,0 +1,410 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-server for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+]
+
+[[exception]]
+path = "crates/romevi-server/src/auth/portal.rs"
+what = "fn verify"
+size = 89
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/bin/romevi-server.rs"
+what = "fn serve"
+size = 154
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts.rs"
+what = "file"
+size = 546
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts/orders.rs"
+what = "file"
+size = 642
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts/orders.rs"
+what = "fn blast_harm"
+size = 78
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts/orders.rs"
+what = "fn blast_order"
+size = 72
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts/orders.rs"
+what = "fn explode"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/blasts/tests.rs"
+what = "file"
+size = 1084
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/buckets.rs"
+what = "file"
+size = 564
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "file"
+size = 1463
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "fn builtins"
+size = 431
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "fn exec"
+size = 79
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "fn help"
+size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "fn set"
+size = 92
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console.rs"
+what = "fn status"
+size = 105
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console/editor.rs"
+what = "file"
+size = 571
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console/editor.rs"
+what = "fn run"
+size = 116
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console/editor.rs"
+what = "fn suggestions"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/console/editor.rs"
+what = "fn values"
+size = 153
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/driving.rs"
+what = "file"
+size = 677
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/entities.rs"
+what = "file"
+size = 1239
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/entities.rs"
+what = "fn choose"
+size = 154
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/entities.rs"
+what = "fn create_with"
+size = 81
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/entities.rs"
+what = "fn maintain"
+size = 127
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/entities.rs"
+what = "fn sit"
+size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/lib.rs"
+what = "file"
+size = 1613
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/lib.rs"
+what = "fn answer_sync"
+size = 134
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/lib.rs"
+what = "fn join"
+size = 114
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/money.rs"
+what = "fn command"
+size = 85
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/npcs.rs"
+what = "file"
+size = 553
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/portal.rs"
+what = "file"
+size = 536
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/profiles.rs"
+what = "fn send"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/referee.rs"
+what = "fn judge_shot"
+size = 172
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources.rs"
+what = "file"
+size = 582
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources.rs"
+what = "fn apply"
+size = 73
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources.rs"
+what = "fn handle"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/buckets.rs"
+what = "fn primitives"
+size = 130
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/catalog.rs"
+what = "file"
+size = 653
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/catalog.rs"
+what = "fn load_one"
+size = 77
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/catalog.rs"
+what = "fn load_with_assets"
+size = 96
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "file"
+size = 1073
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn common"
+size = 221
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn objects"
+size = 82
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn peds"
+size = 198
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn tasks"
+size = 90
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn translate"
+size = 139
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/entity_api.rs"
+what = "fn vehicles"
+size = 126
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "file"
+size = 1625
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn carry"
+size = 195
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn category"
+size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn frame"
+size = 73
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn push"
+size = 174
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn resource_command"
+size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/host.rs"
+what = "fn with_assets"
+size = 1696
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/players.rs"
+what = "fn money"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/players.rs"
+what = "fn primitives"
+size = 134
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/players/tests.rs"
+what = "file"
+size = 998
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/storage.rs"
+what = "fn primitives"
+size = 84
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/tests.rs"
+what = "file"
+size = 2717
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/resources/ui_api.rs"
+what = "fn primitives"
+size = 155
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/streets.rs"
+what = "file"
+size = 523
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/streets.rs"
+what = "fn assign"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/streets.rs"
+what = "fn settle_one"
+size = 103
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/streets/load.rs"
+what = "fn run"
+size = 108
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/streets/tests.rs"
+what = "file"
+size = 1198
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/ui.rs"
+what = "file"
+size = 938
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-server/src/views.rs"
+what = "fn entities"
+size = 98
+reason = "today"

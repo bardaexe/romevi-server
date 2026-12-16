@@ -1,0 +1,130 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Layers of romevi-server for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
+
+[crate]
+uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-script", "romevi-voice"]
+
+[modules]
+log = []
+config = ["log"]
+store = ["log", "config"]
+# The world's rules. Inside it: the base parts use no other part; features use the base parts and
+# never each other; `world` itself (mod.rs) and `world/sync` use everything in it.
+world = ["log", "config", "world"]
+"world/decisions" = ["log", "config"]
+"world/routing" = ["log", "config"]
+"world/motion" = ["log", "config"]
+"world/fights" = ["log", "config", "world/decisions"]
+"world/entities" = ["log", "config", "world/decisions", "world/routing", "world/fights", "world/motion"]
+"world/happening" = ["log", "config", "world/decisions", "world/entities"]
+"world/views" = ["log", "config", "world/entities", "world/routing"]
+"world/roster" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/entities"]
+"world/vehicles" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/peds" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/objects" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/streets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/blasts" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/gameui" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/money" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/buckets" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+"world/features" = ["log", "config", "world/decisions"]
+"world/sync" = ["log", "config", "world"]
+identity = ["log", "config", "store"]
+portal = ["log", "config", "identity"]
+resources = ["log", "config", "store", "world", "identity"]
+net = ["log", "config", "world", "identity", "resources/service"]
+"resources/service" = ["log", "config", "store", "world", "identity", "resources"]
+app = ["log", "config", "store", "world", "identity", "portal", "resources", "net"]
+console = ["log", "config", "app"]
+reference = ["log", "config", "store", "world", "identity", "portal", "resources", "net", "app", "console"]
+
+# Where today's modules go (plan section 2.3). An entry leaves when its module has moved.
+[plan]
+lib = "app"
+accounts = "store/accounts"
+auth = "identity/auth"
+blasts = "world/blasts"
+buckets = "world/buckets"
+datagrams = "net/datagrams"
+discovery = "net/discovery"
+driving = "world/vehicles"
+entities = "world/entities"
+features = "world/features"
+fights = "world/fights"
+launcher = "identity/launcher"
+moderation = "identity/moderation"
+money = "world/money"
+names = "identity/names"
+npcs = "world/peds"
+profiles = "portal/profiles"
+props = "world/objects"
+referee = "world/fights"
+streets = "world/streets"
+surface = "reference"
+ticket = "identity/ticket"
+token = "identity/token"
+ui = "world/gameui"
+validate = "world/motion"
+views = "world/views"
+voice = "net/voice"
+
+# The world's rules are pure: no locks, threads, clocks or sockets; time is an argument.
+[[forbidden]]
+paths = ["src/world/**", "src/world.rs"]
+words = ["Mutex", "RwLock", "thread", "mpsc", "Instant::now", "SystemTime::now", "crate::net", "crate::app", "crate::resources"]
+
+# One class, one stem: a class's server half is named as the class.
+[[stems]]
+each = "crates/romevi-server/src/resources/api/*.rs"
+needs = ["crates/romevi-script/src/api/{}.api.toml"]
+except = ["mod"]
+
+[known]
+crates = [
+]
+edges = [
+    "config -> identity",
+    "config -> resources",
+    "config -> world/entities",
+    "config -> world/gameui",
+    "config -> world/money",
+    "console -> world/money",
+    "identity -> app",
+    "net -> app",
+    "portal -> app",
+    "portal -> console",
+    "portal -> resources",
+    "resources -> app",
+    "resources -> console",
+    "resources -> reference",
+    "store -> identity",
+    "world/blasts -> app",
+    "world/blasts -> world/vehicles",
+    "world/buckets -> app",
+    "world/buckets -> resources",
+    "world/buckets -> world",
+    "world/buckets -> world/vehicles",
+    "world/entities -> world/buckets",
+    "world/entities -> world/streets",
+    "world/fights -> app",
+    "world/fights -> resources",
+    "world/fights -> world/peds",
+    "world/money -> app",
+    "world/objects -> app",
+    "world/objects -> world/vehicles",
+    "world/peds -> app",
+    "world/peds -> world/vehicles",
+    "world/streets -> app",
+    "world/streets -> world/buckets",
+    "world/vehicles -> app",
+    "world/vehicles -> world/objects",
+    "world/vehicles -> world/peds",
+    "world/vehicles -> world/streets",
+]
+forbidden = [
+    "src/world.rs: SystemTime::now",
+]
+stems = [
+]

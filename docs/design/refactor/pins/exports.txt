@@ -1,0 +1,9 @@
+romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_attach_host_v1(host: *const HostV1) -> i32
+romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_input_v1(input: *const Input) -> u32
+romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_present_v1(present: *const Present)
+romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_storage_context_v1( online: u32, world: *const u8, length: usize, ) -> i32
+romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_abi_version() -> u32
+romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64
+romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_destroy(handle: u64)
+romevi-script-plugin: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_script_read( handle: u64, output: *mut u8, capacity: usize, ) -> usize
+romevi-script-plugin: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_script_request(handle: u64, data: *const u8, length: usize) -> i32

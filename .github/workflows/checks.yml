@@ -1,0 +1,47 @@
+name: Checks
+
+# Every pull request: formatting, lints, every test, the API reference, licenses, and the layer,
+# size and pin rules of docs/design/ARCHITECTURE.md. No secrets. The client and the game DLL
+# build for Windows only, so this runs on Windows.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - uses: Swatinem/rust-cache@v2
+      - name: Licenses of every source file
+        run: python scripts/check-licenses.py
+      - name: Layers
+        run: python scripts/check-layers.py
+      - name: Sizes
+        run: python scripts/check-sizes.py
+      - name: Pins
+        run: python scripts/pins.py --check
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: The API reference matches the code
+        run: cargo run -p romevi-api --locked -- --check

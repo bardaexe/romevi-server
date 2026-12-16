@@ -1,0 +1,128 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-api for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+]
+
+[[exception]]
+path = "crates/romevi-api/src/build.rs"
+what = "file"
+size = 819
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/build.rs"
+what = "fn assemble"
+size = 173
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/build.rs"
+what = "fn commands"
+size = 148
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/build.rs"
+what = "fn permissions"
+size = 73
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/build.rs"
+what = "fn settings"
+size = 114
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/classes.rs"
+what = "file"
+size = 895
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/classes.rs"
+what = "fn add_members"
+size = 114
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/classes.rs"
+what = "fn assemble"
+size = 253
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/classes.rs"
+what = "fn check_classes"
+size = 141
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/classes.rs"
+what = "fn check_record"
+size = 131
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "file"
+size = 1693
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn check"
+size = 79
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn check_one"
+size = 101
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn entries"
+size = 104
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn field"
+size = 108
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn lex"
+size = 88
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn name"
+size = 76
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/examples.rs"
+what = "fn new"
+size = 79
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/luals.rs"
+what = "fn domains"
+size = 92
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-api/src/luals.rs"
+what = "fn new_class"
+size = 149
+reason = "today"

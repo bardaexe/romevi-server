@@ -1,0 +1,299 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-client for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+    "crates/romevi-client/src/prompts/**",
+    "crates/romevi-client/src/ui/mod.rs",
+    "crates/romevi-client/src/gameui/mod.rs",
+]
+
+[[exception]]
+path = "crates/romevi-client/src/attach.rs"
+what = "fn attach"
+size = 110
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/blasts.rs"
+what = "file"
+size = 816
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/blasts.rs"
+what = "fn decide"
+size = 102
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/blasts.rs"
+what = "fn tick"
+size = 89
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/compose.rs"
+what = "file"
+size = 706
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/compose.rs"
+what = "fn blit"
+size = 80
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/compose.rs"
+what = "fn new"
+size = 103
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/compose.rs"
+what = "fn present"
+size = 87
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/compose.rs"
+what = "fn upload"
+size = 119
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/features.rs"
+what = "fn tick"
+size = 83
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/fight.rs"
+what = "fn tick"
+size = 102
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/hits.rs"
+what = "fn tick"
+size = 124
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/local.rs"
+what = "fn read"
+size = 82
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/natives.rs"
+what = "file"
+size = 526
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/notice.rs"
+what = "fn paint"
+size = 83
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/nui.rs"
+what = "file"
+size = 1229
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/nui.rs"
+what = "fn listen"
+size = 76
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/nui.rs"
+what = "fn run"
+size = 244
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/objects.rs"
+what = "fn tick"
+size = 213
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/others.rs"
+what = "file"
+size = 962
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/others.rs"
+what = "fn follow"
+size = 129
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/others.rs"
+what = "fn step"
+size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/others.rs"
+what = "fn tick"
+size = 157
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/pages.rs"
+what = "fn talk"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/peds.rs"
+what = "file"
+size = 754
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/peds.rs"
+what = "fn start"
+size = 91
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/peds.rs"
+what = "fn tick"
+size = 253
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/places.rs"
+what = "file"
+size = 651
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/places.rs"
+what = "fn fog_of_war"
+size = 83
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/places.rs"
+what = "fn holds"
+size = 156
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/session.rs"
+what = "file"
+size = 697
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/session.rs"
+what = "fn play"
+size = 145
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/session.rs"
+what = "fn run"
+size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/session.rs"
+what = "fn turn"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/streets.rs"
+what = "file"
+size = 1032
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/streets.rs"
+what = "fn discover"
+size = 94
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/streets.rs"
+what = "fn propose"
+size = 71
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/streets.rs"
+what = "fn tick"
+size = 135
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/telemetry.rs"
+what = "file"
+size = 780
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/telemetry.rs"
+what = "fn frame"
+size = 85
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/telemetry.rs"
+what = "fn run"
+size = 106
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/telemetry.rs"
+what = "fn write"
+size = 100
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/ui/interactions.rs"
+what = "fn step"
+size = 95
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/vehicles.rs"
+what = "file"
+size = 707
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/vehicles.rs"
+what = "fn carry_out"
+size = 135
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/vehicles.rs"
+what = "fn seat"
+size = 96
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/vehicles.rs"
+what = "fn tick"
+size = 164
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-client/src/world.rs"
+what = "fn environment"
+size = 86
+reason = "today"

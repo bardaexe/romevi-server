@@ -1,0 +1,219 @@
+# Architecture: how the code is laid out, and the rules that keep it so
+
+This is the rule contributors read before they add a file, a module or a crate. The checks named
+here run on every pull request (`.github/workflows/checks.yml`) and locally with the same commands.
+
+## Principles
+
+1. **A folder is one subject, a file is one job, a function is one step.**
+2. **Data flows down, effects come back up as values.** The world's rules take what happened and
+   the time, and return decisions. They never lock, send, log to a player, or read the clock
+   themselves.
+3. **One definition of each thing.** A setting, a console command, an order to a game, a hook:
+   declared once, as data, and read by the code, the console, the reference and the docs.
+4. **Names say the subject.** "nui" is a resource's page. "gameui" is the game's own interactions,
+   menus and notices. "ui" alone is not used for a module name.
+5. **Ported GPL files are not reshaped.** They stay where `scripts/license-map.toml` puts them,
+   whole, so they can still be compared with their sources.
+
+## Crates
+
+| Crate | One job | May use (workspace crates) |
+|---|---|---|
+| `romevi-abi` | The runtime's contract with the client DLL | none |
+| `romevi-quic` | QUIC transport | none |
+| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout | none |
+| `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | `romevi-natives` |
+| `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe | `romevi-session`, `romevi-quic` |
+| `romevi-voice` | Proximity voice | none |
+| `romevi-prompts` | Key prompts (GPL) | none |
+| `romevi-game` | Knowledge of the game build | `romevi-abi` |
+| `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
+| `romevi-script` | The Lua runtime and the API's classes | `romevi-session`, `romevi-natives` |
+| `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
+| `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
+| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader |
+| `romevi-server` | The dedicated server | natives, session, link, quic, script, voice |
+| `romevi-api` | The reference | server, script, session, natives |
+
+The release workflows of this repo and of the runtime repo build by crate name and output path:
+`romevi-client` (`romevi_client.dll`), `romevi-script-plugin` (`romevi_script_plugin.dll`),
+`romevi-nui` (`romevi-nui.exe`, features `media` and `engine`), `romevi-server`. These names, the
+DLLs' exported functions and the `repr(C)` layouts that cross a DLL or process boundary do not
+change; tests pin them. The page host depends on `romevi-session` alone, so a build cache keyed on
+`crates/romevi-nui/**` and `crates/romevi-session/**` is complete.
+
+## romevi-server
+
+```
+src/
+  lib.rs              the module list and the public names
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs
+  log.rs
+  config/             server.cfg: registry.rs (every command and setting, the one table),
+                      reader.rs, tokenize.rs, values.rs, retired.rs
+  store/              what is on disk: accounts, bans, world, money, scripts
+  world/              the rules. Pure: no locks, threads, clocks, sockets
+    mod.rs            World: the one owner of everything below
+    decisions.rs      what a rule returns: orders to games, notices for hooks, removals
+    happening.rs      what happened to an entity, and how it is told
+    roster.rs         players and the world side of a seat
+    motion.rs  routing.rs  sync.rs  features.rs
+    entities/  views/  fights/  blasts/  vehicles/  peds/  objects/  streets/  buckets/
+    gameui/  money/
+  identity/           who may join and act: auth, tickets, tokens, names, launcher, moderation,
+                      permissions
+  portal/             the license lease, the server list, profile calls
+  resources/          the script host: service.rs (the thread), host/, catalog, entry,
+                      api/ (one file per class, named as the class), hooks.rs
+  net/                connections and streams: accept, connection, control/, push, files,
+                      datagrams, voice, discovery, load
+  console/            editor, completion, painting, commands/
+  app/                the composition root: server.rs, hub.rs (what every thread shares),
+                      dispatch.rs (carries decisions out)
+  reference.rs        typed tables for romevi-api
+```
+
+A world rule is called the same way everywhere:
+
+```rust
+let decisions = hub.world(|world| world.something(args, now));
+hub.dispatch(decisions);
+```
+
+A setting is declared by the module that owns it as a `config::Setting` value and listed once in
+`config/registry.rs`; the reader, the console's `set`, `Server.GetSetting` and the reference read
+that list.
+
+### Layers (lowest first; a module may use only the ones named)
+
+| Module | May use |
+|---|---|
+| `log` | nothing |
+| `config` | `log` |
+| `store` | `log`, `config` |
+| `world` | `log`, `config` |
+| `identity` | `log`, `config`, `store` |
+| `portal` | `log`, `config`, `identity` |
+| `resources` | `log`, `config`, `store`, `world`, `identity` |
+| `net` | `log`, `config`, `world`, `identity`, `resources::service` |
+| `app` | everything above |
+| `console` | `log`, `config`, `app` |
+| `reference`, `bin` | everything |
+
+Inside `world`: `decisions`, `routing`, `motion` and `fights` use none of the others; `entities`
+uses `routing` and `fights`; `happening` and `views` use `entities`; the features (`vehicles`,
+`peds`, `objects`, `streets`, `blasts`, `gameui`, `money`, `buckets`) use those and never each
+other; `sync` and `mod.rs` use all of them. No file under `world/` names `Mutex`, `RwLock`,
+`thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app` or
+`crate::resources`: time is an argument, which also keeps the tests free of real time.
+
+## romevi-client
+
+```
+src/
+  lib.rs
+  attach/       the four `extern "C"` entry points, setup, tick
+  platform/     settings.rs (every environment read), storage, log, fatal, launcher
+  frame/        schedule.rs (the per-frame order, in one place), snapshot, free_roam, probe
+  game/         calls.rs (the `Game` facade), local, census
+  natives/      natives the server runs in this game
+  world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
+                registry.rs (server id to game handle, for every kind), spawn, others/,
+                vehicles/, peds/, objects/, streets/, places/, indoors
+  combat/       fight, hits, blasts/
+  net/          session/, reconnect, telemetry/
+  pages/        host/, compose/, files, notice, profile_prompt
+  ingame/       mailbox, scripts
+  gameui/       mod.rs (GPL), menu, runner, interactions
+  prompts/      (GPL)
+```
+
+| Module | May use |
+|---|---|
+| `platform` | nothing of the crate |
+| `game` | `platform` |
+| `natives` | `platform`, `game`, `world::registry` |
+| `world` | `platform`, `game`; across its features only `registry` |
+| `combat` | `platform`, `game`, `world::registry` |
+| `ingame`, `gameui`, `prompts` | `platform`, `game`, `world::registry` |
+| `pages` | `platform`, `ingame`, `prompts` |
+| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui` |
+| `frame` | everything above |
+| `attach` | everything |
+
+`std::env::var` is read only in `platform/settings.rs`, `platform/launcher.rs` and `attach/`. The
+order of the per-frame steps (streets before vehicles before peds before objects before others;
+hits before the ordered fight and blasts) is behaviour: it lives in `frame/schedule.rs` alone and
+is pinned.
+
+## Sizes
+
+| What | Aim | Limit |
+|---|---|---|
+| A source file (code lines; tests, comments and blank lines not counted) | 150 to 350 | 500 |
+| A test file | | 900 |
+| A function | up to 40 lines | 70 |
+| A function that is one `match` whose arms are one call each | | 120 |
+| `lib.rs`, `main.rs` and `mod.rs` | the module list and re-exports | 150 |
+
+The ported GPL files are exempt (`crates/romevi-prompts/**`, `romevi-game/src/callhook.rs`,
+`romevi-game/src/prompts.rs`, `romevi-game/src/ui/**`, `romevi-client/src/prompts/**`,
+`romevi-client/src/gameui/mod.rs`); so are data tables and generated code, each listed with a reason.
+
+## The checks
+
+| Script | Reads | What it checks |
+|---|---|---|
+| `scripts/check-licenses.py` | `scripts/license-map.toml` | every file names the license of its path |
+| `scripts/check-layers.py` | `scripts/layers/<crate>.toml` | the crates a crate names, the modules a module references, forbidden words, class stems |
+| `scripts/check-sizes.py` | `scripts/sizes/<crate>.toml` | file and function sizes |
+| `scripts/pins.py --check` | `docs/design/refactor/pins/` | what in-game code does, read from the source |
+
+Each layers file has a `[known]` list and each sizes file `[[exception]]` entries: what is wrong
+today. They may only get shorter. A new violation is fixed, not recorded; `--prune` removes entries
+that no longer occur. A layers file's `[plan]` table says where a module that has not moved yet
+belongs; it is checked as if it were there already.
+
+### Pins
+
+Code that only runs inside the game has no test that can run it, so what it does is pinned:
+
+| Pin | Where | What it proves |
+|---|---|---|
+| Native calls per function of `romevi-client` | `pins/natives.txt` | a move or split kept every call |
+| The frame's steps in order | `pins/frame.txt` | the schedule moved whole |
+| Hex numbers, byte strings and `const` values of `romevi-game` | `pins/game-constants.txt` | no offset, pattern or id changed |
+| Exported functions with their signatures | `pins/exports.txt` | the DLLs' entry points |
+| `unsafe` counts and every `// SAFETY:` text | `pins/unsafe.txt` | an `unsafe` block moved with its comment and none appeared |
+| Statics of the client and game with type and first value | `pins/statics.txt` | no state changed kind or start value |
+| Layouts of what crosses a DLL or process boundary | tests in their crates | `repr(C)` sizes and offsets |
+| The protocol's bytes | `pins/wire.txt`, a test in `romevi-session` | the wire |
+| The parsed starter `server.cfg`, `permissions.cfg` and the console's help | `pins/config.txt`, `pins/console-help.txt` | server.cfg and the console |
+
+A pin that changes on purpose is rewritten in the same commit (`python scripts/pins.py --write`, or
+the test's own write switch), and the commit message says why.
+
+## How to add
+
+- **A class of the script API**: `romevi-script/src/api/<class>.lua`, `<class>.api.toml`,
+  `<class>.examples.toml`; its Rust side, if any, in `romevi-script/src/classes/<class>.rs`; its
+  server side in `romevi-server/src/resources/api/<class>.rs`. The stems match (checked).
+- **A setting**: a `config::Setting` value in the module that owns it, listed in
+  `config/registry.rs`. The console, `Server.GetSetting`, the reference and the docs follow.
+- **A console command**: one entry in the table of its group under `console/commands/`.
+- **An order from the server to a game**: one variant of the order enum in `romevi-session`; both
+  sides match on it.
+
+## Commits
+
+Two kinds, never mixed: a **move** (files and items change place, bodies are identical, only `use`
+lines and visibility change; review with `git diff --color-moved=zebra -M`) and an **edit**.
+
+## Old path to new path
+
+Filled in as code moves; parked branches are ported by it.
+
+| Old | New |
+|---|---|
+| (nothing moved yet) | |

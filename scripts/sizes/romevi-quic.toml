@@ -1,0 +1,26 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-quic for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+]
+
+[[exception]]
+path = "crates/romevi-quic/src/endpoint.rs"
+what = "file"
+size = 1022
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-quic/src/endpoint.rs"
+what = "fn run"
+size = 81
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-quic/src/endpoint.rs"
+what = "fn start"
+size = 80
+reason = "today"

@@ -12,6 +12,7 @@ on:
     paths:
       - crates/romevi-server/**
       - crates/romevi-session/**
+      - crates/romevi-quic/**
       - crates/romevi-script/**
       - crates/romevi-script-loader/**
       - crates/romevi-voice/**

@@ -1,0 +1,29 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-game for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+    "crates/romevi-game/src/callhook.rs",
+    "crates/romevi-game/src/prompts.rs",
+    "crates/romevi-game/src/ui/**",
+]
+
+[[exception]]
+path = "crates/romevi-game/src/hooks/mod.rs"
+what = "file"
+size = 403
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-game/src/natives.rs"
+what = "file"
+size = 576
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-game/src/spawn.rs"
+what = "file"
+size = 516
+reason = "today"

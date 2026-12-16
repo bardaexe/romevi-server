@@ -1,0 +1,20 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-script-loader for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+]
+
+[[exception]]
+path = "crates/romevi-script-loader/src/functions.rs"
+what = "fn turn"
+size = 77
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script-loader/src/lib.rs"
+what = "file"
+size = 236
+reason = "today"

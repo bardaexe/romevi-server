@@ -1,0 +1,145 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Layers of romevi-client for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
+
+[crate]
+uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader"]
+
+[modules]
+platform = []
+game = ["platform"]
+natives = ["platform", "game", "world/registry"]
+world = ["platform", "game", "world"]
+"world/registry" = ["platform", "game"]
+"world/spawn" = ["platform", "game", "world/registry"]
+"world/others" = ["platform", "game", "world/registry"]
+"world/vehicles" = ["platform", "game", "world/registry"]
+"world/peds" = ["platform", "game", "world/registry"]
+"world/objects" = ["platform", "game", "world/registry"]
+"world/streets" = ["platform", "game", "world/registry"]
+"world/places" = ["platform", "game", "world/registry"]
+"world/indoors" = ["platform", "game", "world/registry"]
+combat = ["platform", "game", "world/registry"]
+ingame = ["platform", "game", "world/registry"]
+gameui = ["platform", "game", "world/registry"]
+prompts = ["platform", "game", "world/registry"]
+pages = ["platform", "ingame", "prompts"]
+net = ["platform", "world!", "combat!", "pages!", "gameui!"]
+frame = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net"]
+attach = ["platform", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame"]
+
+# Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
+[plan]
+lib = "attach"
+blasts = "combat/blasts"
+census = "game/census"
+compose = "pages/compose"
+fatal = "platform/fatal"
+features = "frame/schedule"
+fight = "combat/fight"
+hits = "combat/hits"
+indoors = "world/indoors"
+launcher = "platform/launcher"
+local = "game/local"
+log = "platform/log"
+notice = "pages/notice"
+nui = "pages/host"
+objects = "world/objects"
+others = "world/others"
+peds = "world/peds"
+places = "world/places"
+profile_prompt = "pages/profile_prompt"
+reconnect = "net/reconnect"
+scripts = "ingame/scripts"
+session = "net/session"
+settings = "platform/settings"
+storage = "platform/storage"
+streets = "world/streets"
+telemetry = "net/telemetry"
+ui = "gameui"
+vehicles = "world/vehicles"
+world = "world/spawn"
+
+# The environment is read in one place.
+[[forbidden]]
+paths = ["src/**"]
+except = ["src/platform/settings.rs", "src/platform/launcher.rs", "src/attach/*", "src/settings.rs", "src/launcher.rs", "src/attach.rs"]
+words = ["env::var", "env::var_os"]
+
+[known]
+crates = [
+]
+edges = [
+    "combat -> natives",
+    "combat -> net",
+    "combat -> world/others",
+    "combat -> world/peds",
+    "combat -> world/vehicles",
+    "game -> natives",
+    "gameui -> natives",
+    "gameui -> prompts",
+    "gameui -> world/others",
+    "ingame -> natives",
+    "ingame -> pages",
+    "natives -> frame",
+    "natives -> net",
+    "natives -> world/objects",
+    "natives -> world/others",
+    "natives -> world/peds",
+    "natives -> world/vehicles",
+    "net -> game",
+    "net -> ingame",
+    "net -> world/objects",
+    "net -> world/peds",
+    "net -> world/places",
+    "net -> world/spawn",
+    "net -> world/streets",
+    "net -> world/vehicles",
+    "pages -> gameui",
+    "pages -> natives",
+    "pages -> net",
+    "platform -> frame",
+    "platform -> gameui",
+    "platform -> net",
+    "prompts -> natives",
+    "world/indoors -> natives",
+    "world/objects -> natives",
+    "world/objects -> net",
+    "world/objects -> world/others",
+    "world/others -> natives",
+    "world/others -> world/indoors",
+    "world/others -> world/vehicles",
+    "world/peds -> natives",
+    "world/peds -> net",
+    "world/peds -> world/others",
+    "world/peds -> world/vehicles",
+    "world/places -> frame",
+    "world/places -> natives",
+    "world/places -> net",
+    "world/spawn -> frame",
+    "world/spawn -> natives",
+    "world/spawn -> net",
+    "world/spawn -> world/streets",
+    "world/streets -> natives",
+    "world/streets -> net",
+    "world/streets -> world/others",
+    "world/streets -> world/peds",
+    "world/streets -> world/vehicles",
+    "world/vehicles -> natives",
+    "world/vehicles -> net",
+    "world/vehicles -> world/others",
+]
+forbidden = [
+    "src/features.rs: env::var",
+    "src/ingame.rs: env::var",
+    "src/nui.rs: env::var",
+    "src/nui.rs: env::var_os",
+    "src/prompts/mod.rs: env::var",
+    "src/prompts/mod.rs: env::var_os",
+    "src/session.rs: env::var",
+    "src/telemetry.rs: env::var",
+    "src/ui/mod.rs: env::var",
+]
+stems = [
+]

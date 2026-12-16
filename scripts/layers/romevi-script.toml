@@ -1,0 +1,23 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Layers of romevi-script for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
+
+[crate]
+uses = ["romevi-session", "romevi-natives"]
+
+# One class, one stem: a class's Rust half is named as the class.
+[[stems]]
+each = "crates/romevi-script/src/classes/*.rs"
+needs = ["crates/romevi-script/src/api/{}.lua"]
+except = ["mod", "install", "threads", "timers"]
+
+[known]
+crates = [
+]
+edges = [
+]
+forbidden = [
+]
+stems = [
+]

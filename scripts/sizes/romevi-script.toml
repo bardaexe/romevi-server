@@ -1,0 +1,152 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+#
+# Size exceptions of romevi-script for scripts/check-sizes.py. Entries may only be removed or lowered:
+# run `python scripts/check-sizes.py --prune` after a change.
+
+exempt = [
+]
+
+[[exception]]
+path = "crates/romevi-script/src/classes.rs"
+what = "file"
+size = 968
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/classes.rs"
+what = "fn fire_in"
+size = 86
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/classes.rs"
+what = "fn server"
+size = 127
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/classes.rs"
+what = "fn threads"
+size = 108
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/commands.rs"
+what = "fn command"
+size = 78
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/exports.rs"
+what = "fn primitives"
+size = 124
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/http.rs"
+what = "fn deliver_http"
+size = 85
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/game.rs"
+what = "file"
+size = 797
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/game.rs"
+what = "fn install_api"
+size = 109
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/game.rs"
+what = "fn turn"
+size = 104
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/server.rs"
+what = "file"
+size = 771
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/server.rs"
+what = "fn primitives"
+size = 76
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/ingame/source.rs"
+what = "fn extract"
+size = 81
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/lex.rs"
+what = "fn tokens"
+size = 80
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/manifest.rs"
+what = "fn install"
+size = 144
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/nui.rs"
+what = "fn primitives"
+size = 74
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/pattern.rs"
+what = "file"
+size = 670
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/pattern.rs"
+what = "fn do_match"
+size = 82
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/pattern.rs"
+what = "fn install"
+size = 153
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/players.rs"
+what = "fn primitives"
+size = 147
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/runtime.rs"
+what = "file"
+size = 598
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/runtime.rs"
+what = "fn prepare"
+size = 75
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/src/spec.rs"
+what = "fn parse"
+size = 93
+reason = "today"
+
+[[exception]]
+path = "crates/romevi-script/tests/words.rs"
+what = "file"
+size = 1116
+reason = "today"
