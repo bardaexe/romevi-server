@@ -203,7 +203,7 @@ size = 156
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-client/src/world/spawn.rs"
+path = "crates/romevi-client/src/world/spawn/environment.rs"
 what = "fn environment"
 size = 86
 reason = "today"

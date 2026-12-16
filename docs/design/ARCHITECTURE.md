@@ -120,7 +120,7 @@ src/
                 motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
   natives/      natives the server runs in this game
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
-                registry.rs (server id to game handle, for every kind), spawn, others/,
+                registry.rs (server id to game handle, for every kind), spawn/, others/,
                 vehicles/, peds/, objects/, streets/, places/, indoors
   combat/       fight, hits, blasts/
   net/          session/, reconnect, telemetry/
@@ -290,6 +290,11 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/places.rs` (tests) | `romevi-client/src/world/places/tests.rs` |
 | `romevi-client/src/indoors.rs` (module doc, `EVERY`, `wanted`, `due`, `LAST`, `tick`, their tests) | `romevi-client/src/world/indoors.rs` (`crate::world::indoors::tick`) |
 | `romevi-client/src/indoors.rs` (`Flag`, `CAN_SPRINT_IN_INTERIOR`, `SHOP_SPEED_RESTRICTIONS`, `record_matches`, `known`, `flags`, `get`, `set`, `free`, their tests) | `romevi-client/src/game/ped_flags.rs` (the stand-ins call `crate::game::ped_flags::free`) |
+| `romevi-client/src/world/spawn.rs` (module doc) | `romevi-client/src/world/spawn/mod.rs` (`crate::world::spawn::{tick, environment, orders, answers, clear}`) |
+| `romevi-client/src/world/spawn.rs` (`SPAWN`, `SPAWNED`, `TELEPORT`, `GIVE_WEAPON`, `ARMOUR`, `KEPT`, `Order`, `ORDERS`, `DONE`, `GIVING`, `WAIT_LOGGED`, `WAIT_LOG_EVERY`, `read`, `orders`, `answers`, `clear`) | `romevi-client/src/world/spawn/orders.rs` |
+| `romevi-client/src/world/spawn.rs` (`steps`, `select`, `guid`, `give`, `giving`, `waits`, `keep`, `tick`, `decided`) | `romevi-client/src/world/spawn/tick.rs` |
+| `romevi-client/src/world/spawn.rs` (`RECEIVED`, `Reading`, `reading`, `time_of_day`, `SET_AT`, `SET_EVERY`, `CLOCK_RATE`, `clock`, `environment`) | `romevi-client/src/world/spawn/environment.rs` |
+| `romevi-client/src/world/spawn.rs` (tests) | `romevi-client/src/world/spawn/tests.rs` |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |
 | `romevi-server/src/lib.rs`: `Shared` (now `Hub`), `Requester`, `principals`, `is_admin`, `profile_call`, `playing_accounts`, `requires_*`, `lease_live`, `expire_lobby`, `world_settings`, `features` | `src/app/hub.rs` |
