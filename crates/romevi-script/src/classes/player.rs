@@ -69,6 +69,14 @@ pub(crate) fn primitives(
     owner: &str,
     aces: crate::ace::Aces,
 ) -> mlua::Result<()> {
+    lookups(resource, p, aces)?;
+    orders(resource, p, owner)?;
+    movement(resource, p)?;
+    world_orders(resource, p, owner)
+}
+
+/// `Player`'s reads: the ids, a player's table, and whether a player may do something.
+fn lookups(resource: &Resource, p: &Table, aces: crate::ace::Aces) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     p.set(
@@ -104,6 +112,12 @@ pub(crate) fn primitives(
             Ok((Some(aces.allowed(&principals, &object)), None))
         })?,
     )?;
+    Ok(())
+}
+
+/// `Player`'s orders: a kick and a command run for the player.
+fn orders(resource: &Resource, p: &Table, owner: &str) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     p.set(
         "kickPlayer",
@@ -135,6 +149,12 @@ pub(crate) fn primitives(
             )
         })?,
     )?;
+    Ok(())
+}
+
+/// `Player`'s orders that place the player: spawn, despawn and teleport.
+fn movement(resource: &Resource, p: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
     p.set(
         "spawnPlayer",
@@ -180,6 +200,12 @@ pub(crate) fn primitives(
             )
         })?,
     )?;
+    Ok(())
+}
+
+/// `Fight`'s and `World`'s orders: a fight rule and an explosion.
+fn world_orders(resource: &Resource, p: &Table, owner: &str) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
     let (state, name) = (Arc::clone(&resource.state), owner.to_owned());
     p.set(
         "fightRule",

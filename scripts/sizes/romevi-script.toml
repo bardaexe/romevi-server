@@ -44,12 +44,6 @@ size = 74
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/classes/player.rs"
-what = "fn primitives"
-size = 147
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-script/src/classes/server.rs"
 what = "fn server"
 size = 127
@@ -86,12 +80,6 @@ size = 81
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/manifest/install.rs"
-what = "fn install"
-size = 144
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-script/src/runtime/resource.rs"
 what = "fn prepare"
 size = 75
@@ -107,12 +95,6 @@ reason = "today"
 path = "crates/romevi-script/src/sandbox/pattern.rs"
 what = "fn do_match"
 size = 82
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/sandbox/pattern/strings.rs"
-what = "fn install"
-size = 153
 reason = "today"
 
 [[exception]]

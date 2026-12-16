@@ -10,6 +10,15 @@ use std::sync::Arc;
 
 /// The key functions, and an error for every other name the manifest reads.
 pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    install_lists(lua, reading)?;
+    install_texts(lua, reading)?;
+    install_page(lua, reading)?;
+    install_sites(lua, reading)?;
+    refuse_unknown(lua, reading)
+}
+
+/// The list keys (`scripts`, `files`, ... and their singulars): each entry checked and kept.
+fn install_lists(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     for (plural, singular) in LISTS {
         for name in [plural, singular] {
             key(lua, reading, name, move |reading, at, value| {
@@ -39,6 +48,11 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
             })?;
         }
     }
+    Ok(())
+}
+
+/// The text keys (`description`, `author`, `version`).
+fn install_texts(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     for name in TEXTS {
         key(lua, reading, name, move |reading, _, value| {
             let Value::String(text) = value else {
@@ -57,6 +71,11 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
             Ok(Ok(()))
         })?;
     }
+    Ok(())
+}
+
+/// `ui_page`: the resource's page.
+fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     key(lua, reading, "ui_page", |reading, at, value| {
         let Value::String(path) = value else {
             return Ok(Err(format!(
@@ -82,6 +101,11 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         reading.page = Some((path, at));
         Ok(Ok(()))
     })?;
+    Ok(())
+}
+
+/// `ui_sites` and `ui_site`: the sites the page may reach.
+fn install_sites(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     for name in ["ui_sites", "ui_site"] {
         key(lua, reading, name, move |reading, at, value| {
             let given = match value {
@@ -132,6 +156,11 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
             Ok(Ok(()))
         })?;
     }
+    Ok(())
+}
+
+/// Every other name the manifest reads: an error that names it, and the closest key.
+fn refuse_unknown(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     // Lua's own functions are globals already; any other name read is not a key.
     let shared = Arc::clone(reading);
     let unknown =
