@@ -1,0 +1,155 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The functions a manifest calls (`script`, `files`, `ui_page`, ...), installed in its sandbox.
+
+use super::*;
+use mlua::{Lua, Value};
+use romevi_session::resource::ui;
+use std::sync::Arc;
+
+/// The key functions, and an error for every other name the manifest reads.
+pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    for (plural, singular) in LISTS {
+        for name in [plural, singular] {
+            key(lua, reading, name, move |reading, at, value| {
+                let entries = match names(plural, singular, value)? {
+                    Ok(entries) => entries,
+                    Err(why) => return Ok(Err(why)),
+                };
+                for entry in entries {
+                    if plural == "files" {
+                        // Every entry may be a page's file; only some are the scripts' data.
+                        if let Err(why) = check_page_file(&entry) {
+                            return Ok(Err(why));
+                        }
+                        reading.ui_files.push(entry.clone());
+                        if let Err(why) = check(plural, &entry) {
+                            reading
+                                .page_only
+                                .get_or_insert_with(|| ManifestError::new(at, why));
+                            continue;
+                        }
+                    } else if let Err(why) = check(plural, &entry) {
+                        return Ok(Err(why));
+                    }
+                    reading.lists.entry(plural).or_default().push(entry);
+                }
+                Ok(Ok(()))
+            })?;
+        }
+    }
+    for name in TEXTS {
+        key(lua, reading, name, move |reading, _, value| {
+            let Value::String(text) = value else {
+                return Ok(Err(format!(
+                    "`{name}` takes quoted text ('...'), not {}",
+                    kind(value)
+                )));
+            };
+            let text = text.to_string_lossy();
+            if text.chars().count() > TEXT || text.chars().any(char::is_control) {
+                return Ok(Err(format!(
+                    "`{name}` is one line of at most {TEXT} characters"
+                )));
+            }
+            reading.texts.insert(name, text);
+            Ok(Ok(()))
+        })?;
+    }
+    key(lua, reading, "ui_page", |reading, at, value| {
+        let Value::String(path) = value else {
+            return Ok(Err(format!(
+                "`ui_page` takes a quoted file name ('ui/index.html'), not {}",
+                kind(value)
+            )));
+        };
+        let path = path.to_string_lossy();
+        if path.contains("://") {
+            return Ok(Err(format!(
+                "`ui_page` is `{path}`: a page on the web cannot be a resource's page; ship the \
+                 page's files with the resource"
+            )));
+        }
+        if reading.page.is_some() {
+            return Ok(Err(
+                "`ui_page` is set twice; a resource has one page".to_owned()
+            ));
+        }
+        if let Err(why) = ui::check_path(&path) {
+            return Ok(Err(format!("in `ui_page`, {why}")));
+        }
+        reading.page = Some((path, at));
+        Ok(Ok(()))
+    })?;
+    for name in ["ui_sites", "ui_site"] {
+        key(lua, reading, name, move |reading, at, value| {
+            let given = match value {
+                Value::String(site) => vec![site.to_string_lossy()],
+                Value::Table(table) => {
+                    let mut sites = Vec::new();
+                    for entry in sequence(table)? {
+                        match entry {
+                            Value::String(site) => sites.push(site.to_string_lossy()),
+                            other => {
+                                return Ok(Err(format!(
+                                    "`{name}` lists sites in quotes, not {}",
+                                    kind(&other)
+                                )));
+                            }
+                        }
+                    }
+                    sites
+                }
+                other => {
+                    return Ok(Err(format!(
+                        "`{name}` takes sites in quotes ({{ 'https://cdn.example.com' }}), not {}",
+                        kind(other)
+                    )));
+                }
+            };
+            let mut sites = Vec::with_capacity(given.len());
+            for site in given {
+                match ui::check_site(&site) {
+                    Ok(site) => sites.push(site),
+                    Err(why) => return Ok(Err(format!("in `{name}`, {why}"))),
+                }
+            }
+            if reading.sites.len() + sites.len() > ui::MAX_SITES {
+                return Ok(Err(format!(
+                    "a page reaches at most {} sites",
+                    ui::MAX_SITES
+                )));
+            }
+            if reading.sites_at.is_none() {
+                reading.sites_at = at;
+            }
+            for site in sites {
+                if !reading.sites.contains(&site) {
+                    reading.sites.push(site);
+                }
+            }
+            Ok(Ok(()))
+        })?;
+    }
+    // Lua's own functions are globals already; any other name read is not a key.
+    let shared = Arc::clone(reading);
+    let unknown =
+        lua.create_function(move |lua, (_, name): (Value, Value)| -> mlua::Result<()> {
+            let at = line(lua);
+            let message = match &name {
+                Value::String(text) => {
+                    let key = text.to_string_lossy();
+                    gone(&key).unwrap_or_else(|| match near(&key, KEYS) {
+                        Some(close) => format!("unknown key '{key}' (did you mean '{close}'?)"),
+                        None => format!("unknown key '{key}'"),
+                    })
+                }
+                other => format!("unknown key '{}'", kind(other)),
+            };
+            Err(refuse(&shared, at, message))
+        })?;
+    let meta = lua.create_table()?;
+    meta.set("__index", unknown)?;
+    lua.globals().set_metatable(Some(meta))
+}

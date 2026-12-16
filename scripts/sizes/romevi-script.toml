@@ -62,27 +62,15 @@ size = 108
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/ingame/game.rs"
-what = "file"
-size = 797
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/game.rs"
+path = "crates/romevi-script/src/ingame/game/install.rs"
 what = "fn install_api"
 size = 109
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/ingame/game.rs"
+path = "crates/romevi-script/src/ingame/game/space.rs"
 what = "fn turn"
 size = 104
-reason = "today"
-
-[[exception]]
-path = "crates/romevi-script/src/ingame/server.rs"
-what = "file"
-size = 771
 reason = "today"
 
 [[exception]]
@@ -98,7 +86,7 @@ size = 81
 reason = "today"
 
 [[exception]]
-path = "crates/romevi-script/src/manifest.rs"
+path = "crates/romevi-script/src/manifest/install.rs"
 what = "fn install"
 size = 144
 reason = "today"

@@ -317,3 +317,15 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-script/src/output.rs` | `romevi-script/src/sandbox/output.rs` |
 | `romevi-script/src/failure.rs` | `romevi-script/src/sandbox/failure.rs` |
 | `romevi-script/src/lex.rs` | `romevi-script/src/sandbox/lex.rs` |
+| `romevi-script/src/manifest.rs` (module doc, `FILE`, `KEYS`, the limits) | `romevi-script/src/manifest/mod.rs` |
+| `romevi-script/src/manifest.rs` (`Manifest` and how it is read) | `romevi-script/src/manifest/read.rs` |
+| `romevi-script/src/manifest.rs` (`ManifestError`, `note`, `located`) | `romevi-script/src/manifest/error.rs` |
+| `romevi-script/src/manifest.rs` (`gone`, `near`, `distance`, `kind`, `check`, `check_page_file`) | `romevi-script/src/manifest/keys.rs` |
+| `romevi-script/src/manifest.rs` (`Reading`, `line`, `locked`, `refuse`, `sequence`, `key`, `names`) | `romevi-script/src/manifest/reading.rs` |
+| `romevi-script/src/manifest.rs` (`install`) | `romevi-script/src/manifest/install.rs` |
+| `romevi-script/src/manifest.rs` (tests) | `romevi-script/src/manifest/tests.rs` |
+| `romevi-script/src/ingame/game.rs` (`Keyboard`, `same_key`) | `romevi-script/src/ingame/game/keyboard.rs` |
+| `romevi-script/src/ingame/game.rs` (`Space`, `Run`, `impl Space`) | `romevi-script/src/ingame/game/space.rs` |
+| `romevi-script/src/ingame/game.rs` (`Runner::install_api`, `install_page`) | `romevi-script/src/ingame/game/install.rs` |
+| `romevi-script/src/ingame/server.rs` (`define`, `start`, `everyone`, `send`, `cancel`, `one_to_wire`, `to_wire`, `targets`) | `romevi-script/src/ingame/server/calls.rs` |
+| `romevi-script/src/ingame/server.rs` (`Runtime::{player_joined, player_left, function_*, stop_functions, define_again, take_run, settle_api, report_api}`) | `romevi-script/src/ingame/server/games.rs` |

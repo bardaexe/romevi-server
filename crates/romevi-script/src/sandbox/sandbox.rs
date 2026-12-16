@@ -18,7 +18,7 @@ pub const INSTRUCTIONS: usize = 100_000;
 const STEP: usize = 1000;
 
 /// What a run that used its whole budget fails with. `ingame/mod.rs`, `failure.rs`,
-/// `manifest.rs` and `classes/exports.rs` look for these words.
+/// `manifest/` and `classes/exports.rs` look for these words.
 const LIMIT: &str = "resource instruction limit";
 
 /// The globals of Lua's base library a resource must not have: they load code, or reach the
