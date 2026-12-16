@@ -11,7 +11,7 @@ use serde_json::json;
 use crate::world::entities::Refusal;
 
 pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
-const PICKUP: &str = "romevi:pickup";
+pub(crate) const PICKUP: &str = "romevi:pickup";
 pub(crate) const COLLECTED: &str = "romevi:pickupCollected";
 pub(crate) const RESPAWNED: &str = "romevi:pickupRespawned";
 /// A player takes a pickup from within this of it, by the server's place for them.

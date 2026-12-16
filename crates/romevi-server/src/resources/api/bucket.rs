@@ -153,7 +153,7 @@ pub(in crate::resources) fn hooks(
     runtime: &mut romevi_script::Runtime,
     event: &romevi_session::resource::Event,
 ) {
-    if event.name == "routingBucketClosed" && runtime.listens_to("Bucket.OnClosed") {
+    if event.name == crate::world::buckets::CLOSED && runtime.listens_to("Bucket.OnClosed") {
         runtime.fire("Bucket.OnClosed", &event.args);
     }
 }

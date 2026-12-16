@@ -12,7 +12,7 @@ use romevi_session::resource::Event;
 use serde_json::json;
 
 use crate::world::World;
-use crate::world::buckets::ZERO_FOLLOWS;
+use crate::world::buckets::{self, ZERO_FOLLOWS};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
 use crate::world::routing::{Lockdown, Place, Sky};
@@ -295,7 +295,7 @@ impl<L> World<L> {
         }
         told(happenings, decisions);
         if self.entities.routing.close(bucket)
-            && let Ok(event) = Event::new("routingBucketClosed", vec![json!(bucket)])
+            && let Ok(event) = Event::new(buckets::CLOSED, vec![json!(bucket)])
         {
             decisions.resources.push((0, event));
         }

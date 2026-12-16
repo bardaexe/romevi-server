@@ -10,7 +10,7 @@ use crate::{
     docs::{Param, Return},
     model,
 };
-use romevi_script::surface::ClassRecord;
+use romevi_script::reference::ClassRecord;
 use std::collections::BTreeSet;
 
 pub(super) fn check_classes(

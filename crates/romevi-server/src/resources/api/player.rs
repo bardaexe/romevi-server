@@ -16,6 +16,8 @@
 //!   ([`install`]).
 //! - **The hooks** ([`fire`], [`street`]): what the server tells resources as the old events is
 //!   also fired as the new hooks, `Player.OnDamaged`, `World.OnExplosion` and the rest.
+use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
+use crate::world::fights::orders::{PLAYER_DAMAGED, PLAYER_DIED};
 use romevi_script::{Runtime, ScriptPlayer, mlua};
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
@@ -48,9 +50,9 @@ mod start_tests;
 mod tests;
 
 /// To a player's game: give its player this weapon (a `WEAPONSPEC_` key) and put it in hand.
-const GIVE_WEAPON: &str = "romevi:giveWeapon";
+pub(in crate::resources) const GIVE_WEAPON: &str = "romevi:giveWeapon";
 /// To a player's game: set its player's armour.
-const ARMOUR: &str = "romevi:armour";
+pub(in crate::resources) const ARMOUR: &str = "romevi:armour";
 /// The most armour a resource sets.
 const MAX_ARMOUR: i64 = 100;
 
@@ -468,22 +470,22 @@ pub(in crate::resources) fn fire(
         crate::resources::entry::PLAYER_SPAWNED => {
             hook(runtime, "Player.OnSpawned", &[json!(source)]);
         }
-        "romevi:playerDamaged" => {
+        PLAYER_DAMAGED => {
             hook(runtime, "Player.OnDamaged", &[json!(source), first]);
         }
-        "romevi:playerDied" => {
+        PLAYER_DIED => {
             if let Some(kit) = book(players).kits.get_mut(&source) {
                 kit.armour = 0;
             }
             hook(runtime, "Player.OnDied", &[json!(source), first]);
         }
-        "romevi:explosion" => {
+        EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);
         }
-        "romevi:projectile" => {
+        PROJECTILE => {
             hook(runtime, "World.OnProjectile", &[json!(source), first]);
         }
-        "romevi:fire" => {
+        FIRE => {
             hook(runtime, "World.OnFire", &[first, json!(source)]);
         }
         _ => {}

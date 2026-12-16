@@ -506,6 +506,8 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/resources/tests.rs` (`Fixture`, `grant`, `SEEN`, `seen`, `seen_named`, `player`, `game_frame`) | stays: what the resources' tests share |
 | `romevi-server/src/resources/tests.rs` (the tests) | by subject: `src/resources/host/{lifecycle,commands,presence,players,frames,outbound}_tests.rs`, `src/resources/api/{vehicle,streets,ped,database}/tests.rs`, `api/player/health_tests.rs`, `api/bucket/calls_tests.rs`, `src/resources/thread_tests.rs` |
 | `romevi-server/src/surface.rs` (the typed tables and probes the reference reads) | `src/reference.rs` (`romevi_server::reference`) |
+| `romevi-api/src/facts.rs`: `event_names`, `literals`, `without_tests`, `source` (event names scanned out of every `.rs` of the server and the runtime) | `romevi_server::reference::events` (the world's `world::EVENTS` and the script host's `resources::EVENTS`, lists of the constants) and `romevi_script::reference::EVENTS`; a test in `src/reference.rs` scans the server's source so a name written by hand cannot be left out |
+| `romevi-api`: `romevi_script::surface::{ClassRecord, Global, in_game, in_game_records, baseline_server, baseline_game}`, `romevi_script::manifest::KEYS` | `romevi_script::reference` (`MANIFEST_KEYS`, `EVENTS`, and the probes re-exported) |
 | `romevi-session/src/lib.rs` (`PlayerId`, `Player`) | `romevi-session/src/ids.rs` |
 | `romevi-session/src/lib.rs` (`Error`) | `romevi-session/src/error.rs` |
 | `romevi-session/src/lib.rs` (`DEFAULT_ADDRESS`, `FRAME_LIMIT`, `MAX_PLAYERS`, `PLAYER_CEILING`, `FREE_ROAM_WITHIN`, `FREE_ROAM`, `RECONNECT_WINDOW`, `CONNECT_TIMEOUT`, `FRAME_TIMEOUT`, `MODE`, `PLAYER_ROLE`, `MAX_DATA`) | `romevi-session/src/limits.rs` |

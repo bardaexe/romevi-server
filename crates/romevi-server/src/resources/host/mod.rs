@@ -32,7 +32,7 @@ use std::{
 };
 
 /// To a player: a resource moved them to `[x, y, z]`.
-const TELEPORT: &str = "romevi:teleport";
+pub(super) const TELEPORT: &str = "romevi:teleport";
 const NOT_PERMITTED: &str = "Command unavailable or not permitted.";
 /// The most passes of one frame step: a chain of handlers that keeps answering itself goes on
 /// in the next turn.

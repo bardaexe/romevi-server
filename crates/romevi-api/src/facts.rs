@@ -1,11 +1,12 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the code says, read from the running code where it can be (the globals scripts get,
-//! the console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
-//! manifest's keys) and from the source where it cannot (the events the server raises).
-use romevi_script::surface::{self, ClassRecord, Global};
-use romevi_server::reference as server;
+//! What the code says, read from the running code: the globals scripts get, the classes, the
+//! console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
+//! manifest's keys and the events, all as the server's and the runtime's typed tables give them
+//! (`romevi_server::reference`, `romevi_script::reference`). No source file is read.
+use romevi_script::reference::{self as script_reference, ClassRecord, Global};
+use romevi_server::reference::{self as server_reference, ConsoleCommand, Takes};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
@@ -18,11 +19,11 @@ pub struct Facts {
     pub ingame: Vec<Global>,
     pub base_server: Vec<Global>,
     pub base_game: Vec<Global>,
-    pub commands: Vec<server::ConsoleCommand>,
+    pub commands: Vec<ConsoleCommand>,
     pub player_commands: Vec<&'static str>,
     pub restart: Vec<&'static str>,
     pub start_only: Vec<&'static str>,
-    pub world: Vec<(&'static str, server::Takes)>,
+    pub world: Vec<(&'static str, Takes)>,
     pub levels: Vec<(&'static str, &'static str)>,
     pub topics: Vec<(&'static str, &'static str)>,
     /// The keys a manifest may have.
@@ -50,31 +51,35 @@ impl Facts {
             .and_then(|rest| rest.split_whitespace().next())
             .unwrap_or_default()
             .to_owned();
-        let (server, classes) = server::script_surface()?;
+        let (server, classes) = server_reference::script_surface()?;
         Ok(Self {
             records: BTreeMap::from([
                 ("server", classes),
                 (
                     "ingame",
-                    surface::in_game_records().map_err(|e| anyhow::anyhow!("{e}"))?,
+                    script_reference::in_game_records().map_err(|e| anyhow::anyhow!("{e}"))?,
                 ),
             ]),
             server,
-            ingame: lua(surface::in_game())?,
-            base_server: lua(surface::baseline_server())?,
-            base_game: lua(surface::baseline_game())?,
-            commands: server::console_commands(),
-            player_commands: server::player_commands(),
-            restart: server::restart_settings(),
-            start_only: server::start_only(),
-            world: server::world_settings(),
-            levels: server::log_levels(),
-            topics: server::log_topics(),
-            manifest_keys: romevi_script::manifest::KEYS.to_vec(),
-            default_aces: server::default_aces(),
-            events: event_names(root)?,
-            directives: names(server::directives()),
-            settings: names(server::server_settings()),
+            ingame: lua(script_reference::in_game())?,
+            base_server: lua(script_reference::baseline_server())?,
+            base_game: lua(script_reference::baseline_game())?,
+            commands: server_reference::console_commands(),
+            player_commands: server_reference::player_commands(),
+            restart: server_reference::restart_settings(),
+            start_only: server_reference::start_only(),
+            world: server_reference::world_settings(),
+            levels: server_reference::log_levels(),
+            topics: server_reference::log_topics(),
+            manifest_keys: script_reference::MANIFEST_KEYS.to_vec(),
+            default_aces: server_reference::default_aces(),
+            events: server_reference::events()
+                .into_iter()
+                .chain(script_reference::EVENTS.iter().copied())
+                .map(str::to_owned)
+                .collect(),
+            directives: names(server_reference::directives()),
+            settings: names(server_reference::server_settings()),
             game_build,
         })
     }
@@ -86,84 +91,6 @@ impl Facts {
             _ => (&self.ingame, &self.base_game),
         }
     }
-}
-
-/// A source file, with `\n` line ends whatever the checkout has.
-fn source(path: &Path) -> anyhow::Result<String> {
-    Ok(std::fs::read_to_string(path)?.replace("\r\n", "\n"))
-}
-
-/// A file's code without its test module: the first `#[cfg(test)] mod name {` (a test module
-/// in a file of its own, `mod tests;`, leaves the code after it).
-fn without_tests(text: &str) -> &str {
-    let marker = "#[cfg(test)]\nmod ";
-    text.match_indices(marker)
-        .find(|(at, _)| {
-            let rest = &text[at + marker.len()..];
-            rest.lines()
-                .next()
-                .is_some_and(|line| line.trim_end().ends_with('{'))
-        })
-        .map_or(text, |(at, _)| &text[..at])
-}
-
-/// The string literals of `text`, in order.
-fn literals(text: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    let mut rest = text;
-    while let Some(start) = rest.find('"') {
-        let after = &rest[start + 1..];
-        let Some(end) = after.find('"') else { break };
-        found.push(&after[..end]);
-        rest = &after[end + 1..];
-    }
-    found
-}
-
-/// The names of events in the server's and the runtime's code: `"romevi:..."` literals, and
-/// the plain ones they raise by name (`Event::new("name", ...)`, `name: "name".into()`).
-fn event_names(root: &Path) -> anyhow::Result<BTreeSet<String>> {
-    let mut files = Vec::new();
-    for dir in ["crates/romevi-server/src", "crates/romevi-script/src"] {
-        crate::docs::find(&root.join(dir), ".rs", &mut files)?;
-    }
-    let mut names = BTreeSet::new();
-    for file in files {
-        let name = file.file_name().unwrap_or_default().to_string_lossy();
-        if name == "tests.rs" || name.ends_with("_tests.rs") {
-            continue;
-        }
-        let text = source(&file)?;
-        let code = without_tests(&text);
-        for literal in literals(code) {
-            if let Some(rest) = literal.strip_prefix("romevi:")
-                && !rest.is_empty()
-                && rest
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"+-_".contains(&b))
-            {
-                names.insert(literal.to_owned());
-            }
-        }
-        for marker in ["Event::new(\"", "name: \""] {
-            for (at, _) in code.match_indices(marker) {
-                let after = &code[at + marker.len()..];
-                if let Some(end) = after.find('"') {
-                    let name = &after[..end];
-                    let raised =
-                        after[end..].starts_with("\".into()") || marker.starts_with("Event");
-                    if raised
-                        && !name.is_empty()
-                        && name.bytes().all(|b| b.is_ascii_alphanumeric())
-                        && name.as_bytes()[0].is_ascii_lowercase()
-                    {
-                        names.insert(name.to_owned());
-                    }
-                }
-            }
-        }
-    }
-    Ok(names)
 }
 
 /// The names of a list, as a set.

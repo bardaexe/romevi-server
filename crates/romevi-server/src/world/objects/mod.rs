@@ -28,5 +28,5 @@
 mod pickups;
 
 pub(crate) use pickups::{
-    COLLECTED, MAX_RESPAWN, PICKING_UP, PICKUP_REACH, RESPAWNED, answer, respawned,
+    COLLECTED, MAX_RESPAWN, PICKING_UP, PICKUP, PICKUP_REACH, RESPAWNED, answer, respawned,
 };

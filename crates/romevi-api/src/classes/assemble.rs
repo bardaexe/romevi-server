@@ -10,7 +10,7 @@ use crate::{
     docs::{self, Loaded},
     model,
 };
-use romevi_script::surface::ClassRecord;
+use romevi_script::reference::ClassRecord;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) fn assemble(

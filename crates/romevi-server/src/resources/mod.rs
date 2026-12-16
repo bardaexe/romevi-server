@@ -25,5 +25,16 @@ mod streams_tests;
 #[cfg(test)]
 mod tests;
 mod thread;
+
+/// The events the script host raises or hears by name (the world's are `world::EVENTS`): the
+/// reference lists them (`crate::reference::events`).
+pub(crate) const EVENTS: &[&str] = &[
+    entry::SPAWN,
+    entry::SPAWNED,
+    entry::PLAYER_SPAWNED,
+    host::TELEPORT,
+    api::player::GIVE_WEAPON,
+    api::player::ARMOUR,
+];
 #[cfg(test)]
 mod thread_tests;

@@ -52,6 +52,9 @@ pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
 /// `routing_bucket_idle_seconds`.
 pub(crate) const DEFAULT_IDLE: Duration = Duration::from_secs(300);
 
+/// To the resources: a routing bucket closed (`Bucket.OnClosed`), with its number.
+pub(crate) const CLOSED: &str = "routingBucketClosed";
+
 /// Why a time or weather is refused for bucket 0.
 pub(crate) const ZERO_FOLLOWS: &str =
     "bucket 0 follows the server's time and weather (world_weather): set another bucket's";
