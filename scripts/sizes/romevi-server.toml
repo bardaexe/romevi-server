@@ -8,12 +8,6 @@ exempt = [
 ]
 
 [[exception]]
-path = "crates/romevi-server/src/app/ops/money/command.rs"
-what = "fn command"
-size = 85
-reason = "today"
-
-[[exception]]
 path = "crates/romevi-server/src/app/ops/streets/load.rs"
 what = "fn run"
 size = 108
