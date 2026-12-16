@@ -13,5 +13,5 @@ exempt = [
 [[exception]]
 path = "crates/romevi-game/src/hooks/mod.rs"
 what = "file"
-size = 403
+size = 340
 reason = "today"
