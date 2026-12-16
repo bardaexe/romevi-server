@@ -389,7 +389,7 @@ peds it simulates, `fight.shot` with `shooter`) go through phase 1's `judge`, ge
 reports (`world/peds/`). Tasks are the resource's; the simulating game runs each number once and
 says when it ended (`ped.task`). Relationship groups are a server table pushed to every game
 (`romevi:relationships`). Pickups go through the cancellable decision flow (`Pending::Pickup`,
-`props.rs`): checked, put to resources, checked again, first taker wins, respawned or removed.
+`world/objects/`): checked, put to resources, checked again, first taker wins, respawned or removed.
 A resource's peds and objects leave when it stops; limits per resource are convars. In the game
 (`peds.rs`, `objects.rs`): copies, tasks, reports, the hooks' policy extended with the peds this
 game simulates (`Policy::set_simulated_peds`), door locks and pickup claims. Not done: weapons

@@ -1,29 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Objects that resources create (phase 4 of `docs/design/SERVER-AUTHORITY.md`): props, doors
-//! and pickups, the server's side. They are registry entities (`crate::world::entities`) of kind
-//! object, whose detail ([`ObjectDetail`]) says what they are for.
-//!
-//! - **Props.** Physical, simulated by a nearby game like a vehicle nobody drives, or frozen
-//!   (`FreezeEntityPosition`), and then nobody simulates them: the server's place is all there
-//!   is.
-//! - **Doors**: a resource adds a door of the map to the door system
-//!   (`Door.Add(name, model, position)`): a hash of `door:<resource>:<name>` names it from then
-//!   on, and the door is the map's door of that model near that point. The server holds
-//!   whether it is locked; every game near it applies that. Opening an unlocked door is each
-//!   game's own.
-//! - **Pickups.** A game whose player reaches one says so (`pickup.take`). The server checks the
-//!   player is in the world, alive, within [`PICKUP_REACH`] and that the pickup is there, puts it
-//!   to the resources (`romevi:pickingUp` `{pickup, model}`, which a handler refuses with
-//!   `CancelEvent()`), checks again, and the first taker has it: the game is answered
-//!   `romevi:pickup` `{entity, granted, code}`, resources hear `romevi:pickupCollected`
-//!   `{pickup, model}` with the taker as `source`, and the pickup is hidden for everyone. It comes
-//!   back after the resource's respawn time (`romevi:pickupRespawned` `{pickup}`), or, without
-//!   one, leaves the world. What a pickup gives is the resource's to decide.
-//!
-//! Map props (lamp posts, fences) are not shared.
-
+//! Objects that resources create, the hub's side (`world::objects` names the pickups' events):
+//! props, doors and pickups made, locked and taken.
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Detail, EntityId, Kind, ObjectDetail, Role, object_flag};
@@ -34,36 +13,8 @@ use serde_json::json;
 use crate::app::{Hub, Lobby, Requester};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{self, Refusal};
+use crate::world::objects::{COLLECTED, MAX_RESPAWN, PICKUP_REACH, answer};
 use crate::world::vehicles::Pending;
-
-pub(crate) const PICKING_UP: &str = "romevi:pickingUp";
-const PICKUP: &str = "romevi:pickup";
-const COLLECTED: &str = "romevi:pickupCollected";
-const RESPAWNED: &str = "romevi:pickupRespawned";
-/// A player takes a pickup from within this of it, by the server's place for them.
-pub(crate) const PICKUP_REACH: f32 = 3.0;
-/// The longest a pickup takes to come back.
-pub(crate) const MAX_RESPAWN: Duration = Duration::from_secs(24 * 60 * 60);
-
-/// The answer to a game's `pickup.take`: granted, or refused with `code`.
-pub(crate) fn answer(entity: EntityId, refused: Option<Refusal>) -> Option<Event> {
-    Event::new(
-        PICKUP,
-        vec![json!({
-            "entity": entity.get(),
-            "granted": refused.is_none(),
-            "code": refused.map_or(0, |code| code as u32),
-        })],
-    )
-    .ok()
-}
-
-/// A pickup came back: resources hear it.
-pub(crate) fn respawned(entity: EntityId) -> Option<(u64, Event)> {
-    Event::new(RESPAWNED, vec![json!({"pickup": entity.get()})])
-        .ok()
-        .map(|event| (0, event))
-}
 
 /// Whether `player`, at `at`, may take pickup `entity` now.
 pub(crate) fn may_take(

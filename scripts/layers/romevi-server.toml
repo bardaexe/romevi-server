@@ -54,7 +54,6 @@ moderation = "identity/moderation"
 money = "world/money"
 names = "identity/names"
 profiles = "portal/profiles"
-props = "world/objects"
 streets = "world/streets"
 surface = "reference"
 ticket = "identity/ticket"
@@ -97,8 +96,6 @@ edges = [
     "world/buckets -> world/vehicles",
     "world/entities -> world/streets",
     "world/money -> app",
-    "world/objects -> app",
-    "world/objects -> world/vehicles",
     "world/streets -> app",
 ]
 forbidden = [

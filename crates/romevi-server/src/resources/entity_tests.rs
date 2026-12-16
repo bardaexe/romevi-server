@@ -574,7 +574,11 @@ fn entity_hooks_hear_the_server_and_hooks_that_ask_can_refuse() {
         ),
         1,
     );
-    told(&mut world, crate::props::respawned(pickup).unwrap().1, 0);
+    told(
+        &mut world,
+        crate::world::objects::respawned(pickup).unwrap().1,
+        0,
+    );
     // Gone, the entity still reads as what it was.
     assert!(shared.delete_entity(car));
     told(

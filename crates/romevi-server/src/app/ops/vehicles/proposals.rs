@@ -34,7 +34,7 @@ impl Pending {
                 (ENTERING, json!({"vehicle": entity.get(), "seat": seat}))
             }
             Self::Pickup { entity, model, .. } => (
-                crate::props::PICKING_UP,
+                crate::world::objects::PICKING_UP,
                 json!({"pickup": entity.get(), "model": model_value(*model)}),
             ),
         };
@@ -55,7 +55,7 @@ impl Pending {
                 SEAT,
                 json!({"entity": entity.get(), "seat": seat, "granted": false, "code": code as u32}),
             ),
-            Self::Pickup { entity, .. } => crate::props::answer(*entity, Some(code)),
+            Self::Pickup { entity, .. } => crate::world::objects::answer(*entity, Some(code)),
         };
         if let Some(answer) = answer {
             decisions.order([self.player()], &answer);
@@ -104,7 +104,7 @@ impl Hub {
                 ..
             } => lobby.entities.may_sit(*player, *entity, *seat, at),
             Pending::Pickup { player, entity, .. } => {
-                crate::props::may_take(lobby, *player, *entity, at)
+                crate::app::ops::objects::may_take(lobby, *player, *entity, at)
             }
         }
     }
@@ -193,7 +193,7 @@ impl Hub {
     fn apply(&self, lobby: &mut Lobby, pending: &Pending, now: Instant, decisions: &mut Decisions) {
         match pending {
             Pending::Pickup { player, entity, .. } => {
-                crate::props::taken(lobby, *player, *entity, now, decisions)
+                crate::app::ops::objects::taken(lobby, *player, *entity, now, decisions)
             }
             Pending::Propose {
                 player,

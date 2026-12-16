@@ -5,6 +5,7 @@
 pub(crate) mod blasts;
 pub(crate) mod fights;
 pub(crate) mod happenings;
+pub(crate) mod objects;
 pub(crate) mod peds;
 pub(crate) mod sync;
 pub(crate) mod vehicles;

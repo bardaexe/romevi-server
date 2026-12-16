@@ -22,7 +22,7 @@ pub(crate) enum Pending {
         entity: EntityId,
         seat: i8,
     },
-    /// A pickup the player's game takes (phase 4, `crate::props`).
+    /// A pickup the player's game takes (phase 4, `crate::world::objects`).
     Pickup {
         player: PlayerId,
         connection: u64,

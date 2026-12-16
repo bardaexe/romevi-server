@@ -312,3 +312,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/npcs.rs`: `created`, `left_vehicle` | `src/world/peds/events.rs` |
 | `romevi-server/src/npcs.rs`: `watchers`, `hurt`, the `impl Hub` (creation, tasks, health, relationship groups) | `src/app/ops/peds.rs` |
 | `romevi-server/src/npcs/tests.rs` | `src/app/ops/peds/tests.rs` |
+| `romevi-server/src/props.rs`: module documentation | `src/world/objects/mod.rs` |
+| `romevi-server/src/props.rs`: the pickups' events and limits, `answer`, `respawned` | `src/world/objects/pickups.rs` |
+| `romevi-server/src/props.rs`: `may_take`, `taken`, the `impl Hub` (objects, doors, pickups) | `src/app/ops/objects.rs` |
+| `romevi-server/src/props/tests.rs` | `src/app/ops/objects/tests.rs` |
